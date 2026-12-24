@@ -1,4 +1,5 @@
 import { placesOn } from "../map/linePlace";
+import type { ProfileMeta } from "../map/profiles";
 // Main-thread side of the clock worker (T-025). Never waits on it: requests go out, answers
 // arrive as messages. Each "state" becomes the `world` snapshot (game/world.ts) and the
 // renderer's buffers; "trips" go to the renderer; network snapshots go to whoever registered
@@ -729,7 +730,7 @@ export class ClockClient {
   private lastLines: ClockState["lines"] = [];
   /** the last network posted, as merged (`mergeNet`), and the run profiles posted since */
   private lastNet: NetworkBuffers | null = null;
-  private lastService: { phases: Float32Array; meta: Float32Array } | null = null;
+  private lastService: { phases: Float32Array; meta: ProfileMeta } | null = null;
 
   /** T-3803: the last money record posted (as a state's or a "money" message's), and its serial */
   private money: { serial: number; m: MoneyState } | null = null;

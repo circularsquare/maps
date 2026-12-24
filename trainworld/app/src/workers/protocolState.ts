@@ -1,6 +1,7 @@
 // Messages from the clock worker to the main thread: state rows, money, patches, and replies (T-025).
 
 import type { BuildingInput, KeepInput, OuterGroup } from "../game/types";
+import type { ProfileMeta } from "../map/profiles";
 import type { LineShape } from "../game/lineShape";
 import type { Loan } from "../game/loan";
 import type { FareArea } from "../game/fareCurve";
@@ -527,7 +528,7 @@ export interface ClockRender {
    * m), run 0 of each line resampled (x, y, world units), per line id (first sample, count,
    * length m, step m). Only service posts need phases and meta here. The network carries the full tables. */
   phases: Float32Array;
-  meta: Float32Array;
+  meta: ProfileMeta;
   samples: Float64Array;
   sampleSide?: Float32Array;
   lineTable: Float32Array;

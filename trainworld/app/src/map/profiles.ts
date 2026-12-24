@@ -1,7 +1,7 @@
 // Train profile indices (T-3542, T-3346 stage 2). Each (line, run, slot) has its slot's profile and
-// up to `PROFILE_VARS - 1` train-by-train variants (a local's own waits at passing stations, an express
-// timed behind its local): profile `((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + var`, one entry
-// of `TrackApi.profile_meta` (4 floats) each, laid out in that order. A slot is a demand period
+// its train-by-train variants (a local's own waits at passing stations, an express timed behind its
+// local): profile `((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + var`. The index only names a
+// profile; its row in `TrackApi.profile_meta` is where `metaAt` finds it. A slot is a demand period
 // (game/periods.ts `PERIODS`, slot = period); periods every line runs alike share the first one's (the
 // sim's `Network::period_slot`), and a trip names the slot and variant it runs. A slot no period uses,
 // and a variant a run has not, has no phases.
@@ -9,13 +9,11 @@
 /** The sim's `params::SLOTS` (the clock worker checks it against `TrackApi.profile_slots`). */
 export const SLOTS = 5;
 /** The sim's `timing::PROFILE_VARS` (checked against `TrackApi.profile_vars`). */
-export const PROFILE_VARS = 17;
-/** Profiles a run has: its slots' and their variants. */
+export const PROFILE_VARS = 256;
+/** Profile indices a run takes: its slots' and their variants'. */
 export const PROFILES_PER_RUN = SLOTS * PROFILE_VARS;
-/** Profiles a line has: both runs'. */
+/** Profile indices a line takes: both runs'. */
 export const PROFILES_PER_LINE = 2 * PROFILES_PER_RUN;
-/** `profile_meta` floats per line. */
-export const META_PER_LINE = PROFILES_PER_LINE * 4;
 /** A trip time within this of a profile phase's start is in that phase, s: trainEval.ts `phaseAt` and `TRAIN_EVAL_GLSL`
  * (`trainDist`). The shader works trip time out in float32, off by up to about 2.5
  * float32 steps of its largest operand: 2^-9 s below 2^15 s (9 h), 2^-8 s up to 2^16 s (18 h), so under 0.01 s. A train
@@ -39,6 +37,84 @@ export const ROW_SLOT = [0, 3, 4] as const;
 
 export const profileOf = (line: number, run: number, slot: number, v = 0): number => ((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + v;
 export const profileLine = (p: number): number => Math.floor(p / PROFILES_PER_LINE);
+
+declare const PROFILE_META: unique symbol;
+declare const META_ROW: unique symbol;
+/** `TrackApi.profile_meta`, laid out as it says there. No index of its own: a profile's numbers are read at `metaAt`. */
+export interface ProfileMeta extends ArrayBufferView { readonly [PROFILE_META]: true; slice(): ProfileMeta }
+/** Where a profile's row lies in a `ProfileMeta` (`metaAt`) */
+export type MetaRow = number & { readonly [META_ROW]: true };
+
+const floats = (meta: ProfileMeta) => meta as unknown as Float32Array;
+/** `TrackApi.profile_meta`'s answer as the table it is */
+export const asProfileMeta = (raw: Float32Array): ProfileMeta => raw as unknown as ProfileMeta;
+/** How many lines the table has. */
+export const metaLines = (meta: ProfileMeta): number => floats(meta)[2];
+
+/** The row of profile `p`; one the table has not (a line gone, a variant its line no longer runs) has the row of zeros
+ * after the lines' own. The train shader's twin is in trainEval.ts `trainDist`. */
+export function metaAt(meta: ProfileMeta, p: number): MetaRow {
+  const m = floats(meta), lines = m[2], l = Math.min(profileLine(p), lines) * 4;
+  const v = p % PROFILE_VARS, width = m[l + 1];
+  return (v < width ? m[l] + (Math.floor(p / PROFILE_VARS) % (2 * SLOTS)) * width + v : lines) * 4 as MetaRow;
+}
+/** The row's first phase in the phase tables. */
+export const phaseFirst = (meta: ProfileMeta, row: MetaRow): number => floats(meta)[row];
+/** The row's phases, 0 for a profile there is not. */
+export const phaseCount = (meta: ProfileMeta, row: MetaRow): number => floats(meta)[row + 1];
+/** The row's trip, s: its run plus its turnaround. */
+export const tripSeconds = (meta: ProfileMeta, row: MetaRow): number => floats(meta)[row + 2];
+/** The length of the row's path, m. */
+export const pathLength = (meta: ProfileMeta, row: MetaRow): number => floats(meta)[row + 3];
+
+/** Line `l`'s rows as (first, past the last), 4 floats a row. */
+function lineRows(meta: ProfileMeta, l: number): [number, number] {
+  const m = floats(meta), first = m[l * 4] * 4;
+  return [first, first + 2 * SLOTS * m[l * 4 + 1] * 4];
+}
+
+/** Line `l`'s phases, which lie together: the first, and how many. */
+export function linePhases(meta: ProfileMeta, l: number): [first: number, count: number] {
+  if (l >= metaLines(meta)) return [0, 0];
+  const m = floats(meta), [from, to] = lineRows(meta, l);
+  let count = 0;
+  for (let o = from; o < to; o += 4) count += m[o + 1];
+  return [phaseFirst(meta, metaAt(meta, profileOf(l, 0, 0))), count];
+}
+
+/** The table with each row's first phase, `first` of line `l`, moved to `to(l, first)`; 0 for a row of no phases. */
+export function movePhases(meta: ProfileMeta, to: (l: number, first: number) => number): ProfileMeta {
+  const out = meta.slice(), m = floats(out);
+  for (let l = 0; l < metaLines(meta); l++) {
+    const [from, end] = lineRows(meta, l);
+    for (let o = from; o < end; o += 4) m[o] = m[o + 1] > 0 ? to(l, m[o]) : 0;
+  }
+  return out;
+}
+
+/** Whether every line's phases lie in its rows' order from its first row's on, as `linePhases` takes them. */
+export function phasesInOrder(meta: ProfileMeta): boolean {
+  const m = floats(meta);
+  for (let l = 0; l < metaLines(meta); l++) {
+    const [from, to] = lineRows(meta, l);
+    for (let o = from, at = m[from]; o < to; at += m[o + 1], o += 4) if (m[o + 1] > 0 && m[o] !== at) return false;
+  }
+  return true;
+}
+
+/** A table made here and not by the sim (the front page's drawing, tests): `lines` lines, and per profile its index, first
+ * phase, phase count, trip seconds and path length. */
+export function packMeta(lines: number, rows: readonly (readonly [p: number, first: number, count: number, seconds: number, length: number])[]): ProfileMeta {
+  const width = new Array<number>(lines).fill(0);
+  for (const [p] of rows) width[profileLine(p)] = Math.max(width[profileLine(p)], profileVar(p) + 1);
+  const heads: number[] = [];
+  let at = lines + 1;
+  for (const w of width) heads.push(at, w, lines, 0), (at += 2 * SLOTS * w);
+  const m = new Float32Array(at * 4), meta = asProfileMeta(m);
+  m.set(heads);
+  for (const [p, ...row] of rows) m.set(row, metaAt(meta, p));
+  return meta;
+}
 
 const byLine = new WeakMap<Float32Array, { offsets: Int32Array; indices: Int32Array }>();
 

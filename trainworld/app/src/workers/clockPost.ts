@@ -1,6 +1,7 @@
 // The network diagram's graph, and posting to the main thread only what changed (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
+import { packMeta } from "../map/profiles";
 import { anchor, worldToLocal, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, type Anchor } from "../map/geo";
 import { cutEdgeLinks, drawSetSince, localEdges, localNetwork, pointsSetSince, writesOf } from "../map/network";
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
@@ -220,6 +221,7 @@ export function localLoads() {
 
 /** the phase tables of a state that does not use them (the network's are posted as changes) */
 export const NO_PHASES = new Float32Array(0);
+export const NO_META = packMeta(0, []);
 
 /** The network as it is posted: whole (a copy of its edges' points in one buffer), or with
  * `patch` and the fields the client already has left out. */

@@ -19,7 +19,7 @@ import { display, shade as uiShade } from "../../game/ui";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { linesByNum, stationNames, stopsById, world } from "../../game/world";
 import { t } from "../../i18n";
-import { profileRun } from "../../map/profiles";
+import { metaAt, phaseCount, phaseFirst, profileRun, tripSeconds } from "../../map/profiles";
 import { live } from "../../map/live";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
@@ -77,7 +77,7 @@ const runOf = (p: number) => profileRun(p);
  * first moves on after its stand there (at once from the first stop); the last stop's is its
  * arrival. NaN where the profile never gets there. */
 function stopTimes(net: NetworkBuffers, p: number, offs: number[]): Float64Array {
-  const first = net.meta[p * 4], count = net.meta[p * 4 + 1], tripS = net.meta[p * 4 + 2];
+  const row = metaAt(net.meta, p), first = phaseFirst(net.meta, row), count = phaseCount(net.meta, row), tripS = tripSeconds(net.meta, row);
   const out = new Float64Array(offs.length).fill(NaN);
   // a first-off bus route leaves s = 0 before its first stop (`offs[0] > 0`)
   let k = 0, at = !(offs.length > 0 && count > 0 && offs[0] > net.phases[first * 4 + 1] + 1.5), arrived = 0;
@@ -258,7 +258,7 @@ function useColumns(srcs: Src[], rows0: number, rows1: number, day0: number): { 
       const times = new Map<number, Float64Array>();
       for (const trip of lineTrips(d)) {
         const { p, dep } = trip;
-        if (!net.meta[p * 4 + 1]) continue;
+        if (!phaseCount(net.meta, metaAt(net.meta, p))) continue;
         const run = runOf(p);
         let tt = times.get(p);
         if (!tt) {

@@ -48,7 +48,7 @@ import {
   type TrackStrokes,
 } from "./networkTypes";
 import { rowWays, WAY_HDR } from "./lineTails";
-import { ROW_SLOT, profileOf } from "./profiles";
+import { ROW_SLOT, metaAt, pathLength, phaseCount, phaseFirst, profileOf, tripSeconds } from "./profiles";
 import { backPathOf, foldedRowWindows, runPathOf } from "./runRows";
 import { fault } from "./selfTest";
 import {
@@ -319,8 +319,8 @@ function phaseDelta(was: Float32Array, now: Float32Array, len1: number): number[
 function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[], r: ClockState["render"], strokesOf: (e: number) => TrackStrokes | undefined, lens: number[], built: (e: number) => boolean, windows: readonly number[], keep?: SpeedsKeep): TrainSpeeds | null {
   if (!l.ok || !l.running || Math.max(...l.trains) <= 0) return null;
   const runs = [0, 1].map((run) => {
-    const m = profileOf(l.id, run, ROW_SLOT[SPEED_LEVEL]) * 4;
-    return { first: r.meta[m], count: r.meta[m + 1], len: r.meta[m + 3] };
+    const [first, count, , len] = speedRow(l.id, run, r);
+    return { first, count, len };
   });
   if (runs.some((p) => !(p.count > 0))) return null;
   // (T-4153: each run's phases found by stepping from the last one found, as `speedAt` finds them while they are in order)
@@ -391,33 +391,34 @@ function phaseFinder(ph: Float32Array, first: number, count: number): (x: number
   };
 }
 
-/** T-4153: the profile meta `speedPhases` reads of a line (first phase, count, seconds and length of each run) */
+/** The profile train speeds are read from, of a line's run: first phase, phase count, trip seconds and path length */
+function speedRow(id: number, run: number, r: ClockState["render"]): [first: number, count: number, seconds: number, len: number] {
+  const m = r.meta, row = metaAt(m, profileOf(id, run, ROW_SLOT[SPEED_LEVEL]));
+  return [phaseFirst(m, row), phaseCount(m, row), tripSeconds(m, row), pathLength(m, row)];
+}
+/** T-4153: the profile meta `speedPhases` reads of a line (`speedRow` of each run) */
 function metaOf(id: number, r: ClockState["render"]): Float64Array {
   const out = new Float64Array(8);
-  for (const run of [0, 1]) {
-    const m = profileOf(id, run, ROW_SLOT[SPEED_LEVEL]) * 4;
-    for (let j = 0; j < 4; j++) out[run * 4 + j] = r.meta[m + j];
-  }
+  for (const run of [0, 1]) out.set(speedRow(id, run, r), run * 4);
   return out;
 }
 /** (T-3966: its first phase's place in `phases` aside, which moves when an earlier line's tables change length) */
 const sameMetaOf = (kept: Float64Array, id: number, r: ClockState["render"]) => {
   for (const run of [0, 1]) {
-    const m = profileOf(id, run, ROW_SLOT[SPEED_LEVEL]) * 4;
-    for (let j = 1; j < 4; j++) if (!Object.is(kept[run * 4 + j], r.meta[m + j])) return false;
+    const row = speedRow(id, run, r);
+    for (let j = 1; j < 4; j++) if (!Object.is(kept[run * 4 + j], row[j])) return false;
   }
   return true;
 };
 /** the length of each of a line's runs as it was (`metaOf`), to the last bit */
-const sameRunLens = (kept: Float64Array, id: number, r: ClockState["render"]) => [0, 1].every((run) => Object.is(kept[run * 4 + 3], r.meta[profileOf(id, run, ROW_SLOT[SPEED_LEVEL]) * 4 + 3]));
+const sameRunLens = (kept: Float64Array, id: number, r: ClockState["render"]) => [0, 1].every((run) => Object.is(kept[run * 4 + 3], speedRow(id, run, r)[3]));
 /** `speedPhases` of a line now is `kept`, bit for bit (`bits`: `r.phases`' own) */
 function samePhasesOf(kept: Float32Array, id: number, r: ClockState["render"], bits: Uint32Array): boolean {
   const keptBits = new Uint32Array(kept.buffer, kept.byteOffset, kept.length);
   let n = 4;
   for (const run of [0, 1]) {
-    const m = profileOf(id, run, ROW_SLOT[SPEED_LEVEL]) * 4;
-    if (!Object.is(kept[run * 2], Math.fround(r.meta[m + 1])) || !Object.is(kept[run * 2 + 1], Math.fround(r.meta[m + 3]))) return false;
-    const first = r.meta[m], count = r.meta[m + 1];
+    const [first, count, , len] = speedRow(id, run, r);
+    if (!Object.is(kept[run * 2], Math.fround(count)) || !Object.is(kept[run * 2 + 1], Math.fround(len))) return false;
     if (!(count > 0)) continue;
     if (n + count * 4 > kept.length) return false;
     for (let j = 0, o = first * 4; j < count * 4; j++) if (keptBits[n + j] !== bits[o + j]) return false;
@@ -430,9 +431,8 @@ function speedPhases(id: number, r: ClockState["render"]): Float32Array {
   let n = 0;
   const at: [number, number][] = [];
   for (const run of [0, 1]) {
-    const m = profileOf(id, run, ROW_SLOT[SPEED_LEVEL]) * 4;
-    const first = r.meta[m], count = r.meta[m + 1];
-    parts.push(r.meta[m + 1], r.meta[m + 3]);
+    const [first, count, , len] = speedRow(id, run, r);
+    parts.push(count, len);
     at.push([first, count > 0 ? count : 0]);
     n += count > 0 ? count * 4 : 0;
   }
@@ -1536,7 +1536,7 @@ export function buildSpeeds(
       // (same phases and timing: the entries of the old path that line up with the new one's, from its start and from its end, take their numbers where their piece, length, distance along and strokes are as they were)
       const ph = runs ? (phSame ? sp!.ph : speedPhases(l.id, r)) : null;
       // (phases that differ in a few places: the entries along those places are worked out again)
-      const bad = sp && sp.out && runs && ph && sameRunLens(sp.meta, l.id, r) ? (phSame ? [] : phaseDelta(sp.ph!, ph, r.meta[profileOf(l.id, 1, ROW_SLOT[SPEED_LEVEL]) * 4 + 3])) : null;
+      const bad = sp && sp.out && runs && ph && sameRunLens(sp.meta, l.id, r) ? (phSame ? [] : phaseDelta(sp.ph!, ph, speedRow(l.id, 1, r)[3])) : null;
       const old = bad ? sp! : null;
       let keep: SpeedsKeep | undefined;
       if (old) {

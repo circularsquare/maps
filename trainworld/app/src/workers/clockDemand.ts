@@ -1,6 +1,7 @@
 // Boarding and the hour's trips, and the snapshot demand runs on (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
+import { asProfileMeta } from "../map/profiles";
 import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { headwaysFor, headwaysIn } from "../game/newLine";
@@ -252,7 +253,7 @@ function bayTimes() {
     const bad = [...termEnds.keys()].filter((l) => !sameNumbers(a.line_phases(l), tables(l)));
     if (bad.length) console.error(`T-4149 check: the kept phase tables of lines ${bad.slice(0, 8).join(", ")} differ from the model's`);
   }
-  const out = profileTimes(a.profile_meta(), termEnds.keys(), tables);
+  const out = profileTimes(asProfileMeta(a.profile_meta()), termEnds.keys(), tables);
   cs.timing.bays = (cs.timing.bays ?? 0) + performance.now() - t0;
   return out;
 }

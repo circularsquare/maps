@@ -8,7 +8,7 @@ import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame, tripAt, type TrainLook } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
-import { META_PER_LINE, PHASE_EPS_S, profileOf } from "./profiles";
+import { packMeta, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
 import { BAY_OTHER, BAY_OWN, BAY_RUNS_ON, bayP, endClear, otherRow, profileTimes, TRAIN_ROW_GLSL, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
 
@@ -39,7 +39,7 @@ const jumpPhases = new Float32Array([
   50, 180, 0, 0,
   50, 180, 0, 0.5,
 ]);
-const jumpNet = { phases: jumpPhases, meta: new Float32Array([0, 4, 100, 1000]) } as unknown as NetworkBuffers;
+const jumpNet = { phases: jumpPhases, meta: packMeta(1, [[0, 0, 4, 100, 1000]]) } as unknown as NetworkBuffers;
 assert(profileS(jumpNet, 0, 50) === 180, `at the jump it is on the far side, got ${profileS(jumpNet, 0, 50)}`);
 assert(profileS(jumpNet, 0, 50 - PHASE_EPS_S / 2) === 180, `just short of the jump it is on the far side, got ${profileS(jumpNet, 0, 50 - PHASE_EPS_S / 2)}`);
 const before = profileS(jumpNet, 0, 49);
@@ -61,7 +61,6 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
 
 // 3. arriveS single-source parity: networkEval.arriveS matches terminalBays.profileTimes.arrive
 {
-  const meta = new Float32Array(META_PER_LINE);
   const pBrake = profileOf(0, 0, 0), pHold = profileOf(0, 1, 0);
   // braking last phase: t=40, s=200, v=12, a=-0.8 -> arrive = 40 + 12 / 0.8 = 55
   // standing last phase: t=72, s=300, v=0, a=0 -> arrive = 72
@@ -71,8 +70,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     0, 0, 10, 0,
     72, 300, 0, 0,
   ]);
-  meta.set([0, 2, 100, 290], pBrake * 4);
-  meta.set([2, 2, 120, 300], pHold * 4);
+  const meta = packMeta(1, [[pBrake, 0, 2, 100, 290], [pHold, 2, 2, 120, 300]]);
   const net = { phases: ph, meta } as unknown as NetworkBuffers;
   const times = profileTimes(meta, [0], () => ph);
   assert(near(arriveS(net, pBrake), 55) && near(arriveS(net, pBrake), times.get(pBrake)!.arrive), "arriveS matches profileTimes on braking phase");
@@ -162,10 +160,8 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
 
 // 6. Numeric parity: trainDist (GLSL from TRAIN_EVAL_GLSL vs profileS + trainFrame)
 {
-  const meta = new Float32Array(META_PER_LINE);
   const p0 = profileOf(0, 0, 0), p1 = profileOf(0, 1, 0);
-  meta.set([0, 4, 100, 1000], p0 * 4);
-  meta.set([0, 4, 100, 1000], p1 * 4);
+  const meta = packMeta(1, [[p0, 0, 4, 100, 1000], [p1, 0, 4, 100, 1000]]);
   const sharedTable = new Float32Array([0, 5, 1000, 250]);
   const splitTable = new Float32Array([0, 5, 1000, 250, 5, 5, 1000, 250]);
 
@@ -194,7 +190,8 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     cl: typeof clamp,
   ) => { ok: boolean; L?: { x: number; y: number; z: number; w: number }; d?: number; line?: number; runLen?: number; own?: boolean };
 
-  const mTex = (i: number) => ({ x: meta[i * 4], y: meta[i * 4 + 1], z: meta[i * 4 + 2], w: meta[i * 4 + 3] });
+  const texels = new Float32Array(meta.buffer);
+  const mTex = (i: number) => ({ x: texels[i * 4], y: texels[i * 4 + 1], z: texels[i * 4 + 2], w: texels[i * 4 + 3] });
   const pTex = (i: number) => ({ x: jumpPhases[i * 4], y: jumpPhases[i * 4 + 1], z: jumpPhases[i * 4 + 2], w: jumpPhases[i * 4 + 3] });
 
   for (const [label, table, backBase] of [["shared", sharedTable, 0], ["own-back", splitTable, 1]] as const) {
@@ -425,8 +422,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     const lines = builder.build(), samples = Float32Array.from(track.flat());
     const sampleBand = new Float32Array(count * 2), sampleCurve = new Float32Array(count * 2), walk = strokeWalk(), span = { first: 0, end: lines.count, from: 0, to: 1, rev: reverse };
     for (let i = 0; i < count; i++) sampleOnStroke(lines, walk, span, i / (count - 1), false, track[i][0], track[i][1], STEP_M, sampleBand, sampleCurve, i * 2);
-    const meta = new Float32Array(META_PER_LINE);
-    for (const p of profiles) meta.set([0, 1, len, len], p * 4);
+    const meta = packMeta(1, profiles.map((p) => [p, 0, 1, len, len] as const));
     const n = {
       samples, sampleSide: new Float32Array(count).fill(side), sampleBand, sampleCurve, lines, meta,
       lineTable: Float32Array.of(0, count, len, STEP_M), phases: Float32Array.of(0, 0, 1, 0),

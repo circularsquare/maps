@@ -1473,7 +1473,7 @@ void main() {
 const POS_GLSL = `
 uniform float u_time;        // game seconds since the render epoch
 uniform highp sampler2D u_phases;  // RGBA32F: t, s, v, a
-uniform highp sampler2D u_meta;    // RGBA32F per profile: first phase, count, trip s, length m
+uniform highp sampler2D u_meta;    // RGBA32F, the profile table (profiles.ts metaAt)
 uniform highp sampler2D u_samples; // RG32F: run 0 of each line, x/y local units
 uniform highp sampler2D u_lines;   // RGBA32F per line: first sample, count, length m, step m
 uniform highp sampler2D u_bend_at; // R32F per sample: its bend points' first times 32 plus their count (T-4075, network.ts bendAt)

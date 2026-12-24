@@ -23,6 +23,7 @@
 // The result is the same as `new StateRows().read(...)` on the same model, rows field for field
 // (checks/incremental-state-rows.mjs, which runs it on the Asia save too; `?patch=check` compares them in the page).
 import type { TrackApi } from "../wasm/track/sim";
+import type { ProfileMeta } from "../map/profiles";
 import { backPathOf } from "../map/runRows";
 import { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
@@ -991,7 +992,7 @@ export class StateRows {
   /** T-3966: each line's table as `phases` last laid them out (the kept arrays: never to be changed) */
   get phaseTablesLaid(): ReadonlyMap<number, Float32Array> { return this.phaseCache.tablesLaid; }
 
-  phases(a: TrackApi, meta?: Float32Array): Float32Array {
+  phases(a: TrackApi, meta?: ProfileMeta): Float32Array {
     return this.phaseCache.phases(a, meta, StateRows.wholePhases, StateRows.alternate);
   }
 

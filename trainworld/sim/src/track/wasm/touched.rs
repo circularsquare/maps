@@ -145,7 +145,7 @@ impl TrackApi {
             for k in 0..SLOTS {
                 one(&ls.runs[r].prof[k]);
                 if self.w.net.slot_worked(k) {
-                    for x in ls.runs[r].vars[k].iter().take(crate::track::timing::PROFILE_VARS - 1) {
+                    for x in ls.runs[r].vars[k].iter() {
                         one(&x.prof);
                     }
                 }

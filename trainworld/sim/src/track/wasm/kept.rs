@@ -21,7 +21,6 @@
 use super::*;
 use crate::track::net::{app_entry, with_part, PathEntry, Spreads};
 use crate::track::service::LineSvc;
-use crate::track::timing::PROFILE_VARS;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 use std::hash::{Hash, Hasher};
@@ -503,15 +502,17 @@ fn units_key(n: &Network, s: &LineSvc, l: usize, weight: f64, ways: &Ways) -> u6
     h
 }
 
-/// line `li`'s rows of `profile_meta` but their first phase: per profile (run, slot, variant) its phase count, trip
-/// seconds and path length, zeros where it has none
+/// line `li`'s rows of `profile_meta` but their first phase: per run and slot as many as its fullest slot has profiles,
+/// each its phase count, trip seconds and path length, zeros where it has none; no rows for an absent line
 fn meta_rows_of(w: &TrackWorld, li: usize) -> Vec<[f32; 3]> {
-    let Some(l) = w.svc_geom(li as u32) else { return vec![[0.0; 3]; 2 * SLOTS * PROFILE_VARS] };
-    let mut out = Vec::with_capacity(2 * SLOTS * PROFILE_VARS);
+    let Some(l) = w.svc_geom(li as u32) else { return vec![] };
+    let has = |r: usize, k: usize| if w.net.slot_worked(k) { 1 + l.runs[r].vars[k].len() } else { 0 };
+    let width = (0..2 * SLOTS).map(|x| has(x / SLOTS, x % SLOTS)).max().unwrap_or(0);
+    let mut out = Vec::with_capacity(2 * SLOTS * width);
     for r in 0..2 {
         for k in 0..SLOTS {
-            for v in 0..PROFILE_VARS {
-                out.push(if w.net.slot_worked(k) && (v == 0 || v <= l.runs[r].vars[k].len()) {
+            for v in 0..width {
+                out.push(if v < has(r, k) {
                     [l.prof_of(r, k, v as u8).phases.len() as f32, l.trip_len_var(&w.net, li as u32, r, k, v as u8) as f32, l.runs[r].len as f32]
                 } else {
                     [0.0; 3]
@@ -1093,19 +1094,22 @@ impl Kept {
         }
     }
 
-    /// `profile_meta`: the rows laid out again from the first line whose rows moved (each row's first phase follows
-    /// every row before it), then a copy
+    /// `profile_meta`: the rows laid out again from the first line whose rows moved (each line's rows and each row's
+    /// first phase follow every one before), then a copy
     pub(super) fn meta(&mut self) -> Vec<f32> {
         if let Some(from) = self.meta_from.take() {
-            let block = 2 * SLOTS * PROFILE_VARS;
-            self.meta.resize(self.meta_rows.len() * block * 4, 0.0);
+            let lines = self.meta_rows.len();
+            let mut at = lines + 1 + self.meta_rows[..from].iter().map(Vec::len).sum::<usize>();
             let mut first: usize = self.meta_rows[..from].iter().flatten().map(|r| r[0] as usize).sum();
+            self.meta.resize(at * 4, 0.0);
+            self.meta[lines * 4..][..4].fill(0.0);
             for (l, rows) in self.meta_rows.iter().enumerate().skip(from) {
-                for (j, r) in rows.iter().enumerate() {
-                    let at = (l * block + j) * 4;
-                    self.meta[at..at + 4].copy_from_slice(&[first as f32, r[0], r[1], r[2]]);
+                self.meta[l * 4..][..4].copy_from_slice(&[at as f32, (rows.len() / (2 * SLOTS)) as f32, lines as f32, 0.0]);
+                for r in rows {
+                    self.meta.extend([first as f32, r[0], r[1], r[2]]);
                     first += r[0] as usize;
                 }
+                at += rows.len();
             }
         }
         self.meta.clone()

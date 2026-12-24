@@ -111,14 +111,16 @@ impl TrackApi {
     pub fn profile_slots(&self) -> u32 {
         SLOTS as u32
     }
-    /// T-3346 stage 2: profiles per (line, run, slot), the slot's and its train-by-train variants:
-    /// the innermost stride of a trip's profile index; the app's copy is map/profiles.ts `PROFILE_VARS`.
+    /// T-3346 stage 2: the numbers a profile index keeps per (line, run, slot), the slot's and its train-by-train
+    /// variants': the innermost stride of a trip's profile index; the app's copy is map/profiles.ts `PROFILE_VARS`.
     pub fn profile_vars(&self) -> u32 {
         PROFILE_VARS as u32
     }
-    /// Per profile `((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + var`: first phase, phase
-    /// count, trip seconds (run plus turnaround), path length m. Absent lines, slots not worked out
-    /// and variants a run has not have count 0.
+    /// The profiles' table, rows of 4 numbers. One per line: its first profile's row, how many profiles its fullest slot
+    /// has (`width`), and how many lines there are. Then a row of zeros, which stands for every profile a line has not (all
+    /// of an absent line's, whose `width` is 0). Then per line its profiles, `width` for each run and slot in turn: first
+    /// phase, phase count, trip seconds (run plus turnaround), path length m; count 0 for one it has not. Read only
+    /// through the app's `metaAt` (map/profiles.ts), its shader twin `trainDist`, and the tests' `meta_row`.
     pub fn profile_meta(&mut self) -> Vec<f32> {
         // (T-4299: each line's rows kept, `wasm/kept.rs`)
         self.kept_now();
@@ -753,7 +755,7 @@ impl TrackApi {
                 out.extend(l.runs[r].prof[k].phases.iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
                 // T-3346 stage 2: its variants after it, as `profile_meta` counts them
                 if self.w.net.slot_worked(k) {
-                    for x in l.runs[r].vars[k].iter().take(PROFILE_VARS - 1) {
+                    for x in l.runs[r].vars[k].iter() {
                         out.extend(x.prof.phases.iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
                     }
                 }
@@ -870,7 +872,7 @@ pub(super) fn sample_path_points(
     pts
 }
 
-/// The place in `profile_meta` of a trip of `line` on this run, slot and variant (T-3346 stage 2).
+/// The profile index of a trip of `line` on this run, slot and variant (T-3346 stage 2).
 fn profile_index(line: u32, (run, slot, var): (u8, u8, u8)) -> u32 {
     ((line * 2 + run as u32) * SLOTS as u32 + slot as u32) * PROFILE_VARS as u32 + var as u32
 }

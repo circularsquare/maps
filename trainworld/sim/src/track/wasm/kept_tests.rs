@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::upgrades;
-use crate::track::wasm::test_util::tool_station;
+use crate::track::wasm::test_util::{meta_line, meta_phases, tool_station};
 
 const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 4.0, 6.0];
 
@@ -178,14 +178,11 @@ fn t6837_end_stop_drop_meta_matches_phases_while_owed() {
     a.settle_owed();
     assert!(!a.owes(), "setup starts settled");
 
-    let stride = 2 * SLOTS * crate::track::timing::PROFILE_VARS;
     let slice_of = |meta: &[f32], phases: &[f32], l: u32| -> Vec<f32> {
-        let base = l as usize * stride;
         let mut out = vec![];
-        for j in 0..stride {
-            let at = (base + j) * 4;
-            let first = meta[at] as usize * 4;
-            let count = meta[at + 1] as usize * 4;
+        for (j, row) in meta_line(meta, l as usize).enumerate() {
+            let first = row[0] as usize * 4;
+            let count = row[1] as usize * 4;
             assert!(first + count <= phases.len(), "line {l} profile {j}: [{first}..{}) exceeds phases len {}", first + count, phases.len());
             out.extend_from_slice(&phases[first..first + count]);
         }
@@ -194,7 +191,7 @@ fn t6837_end_stop_drop_meta_matches_phases_while_owed() {
     let check_step = |a: &mut TrackApi, l1_before: &[f32], l1_stamp_before: f64, what: &str| {
         let meta = a.profile_meta();
         let phases = a.phases();
-        let counted: usize = meta.chunks_exact(4).map(|r| r[1] as usize).sum();
+        let counted = meta_phases(&meta);
         assert_eq!(phases.len() / 4, counted, "{what}: phases length ({}) != profile_meta count ({counted})", phases.len() / 4);
         assert_eq!(slice_of(&meta, &phases, l1), l1_before, "{what}: untouched line {l1} phases shifted");
         assert_eq!(a.line_phases(l1), l1_before, "{what}: untouched line {l1} line_phases moved");

@@ -14,7 +14,7 @@ class Element {
 }
 globalThis.location = { search: '' };
 globalThis.document = { visibilityState: 'visible', documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, addEventListener() {}, createElement: () => new Element(), createDocumentFragment: () => new Element(), fonts: { ready: Promise.resolve() } };
-const { NetworkRenderer, pick, trackAt, discAt, startClock, CapacityMarkers, selection, tool, addFinder, startHover, HOME_ANCHOR, toLngLat } = await loadApp(`
+const { NetworkRenderer, pick, trackAt, discAt, startClock, CapacityMarkers, selection, tool, addFinder, startHover, HOME_ANCHOR, toLngLat, packMeta } = await loadApp(`
   export { NetworkRenderer } from '@app/src/map/renderer.ts';
   export { pick, trackAt } from '@app/src/map/pick.ts';
   export { discAt } from '@app/src/map/demandHover.ts';
@@ -22,7 +22,8 @@ const { NetworkRenderer, pick, trackAt, discAt, startClock, CapacityMarkers, sel
   export { CapacityMarkers } from '@app/src/map/capacityMarkers.ts';
   export { selection, tool } from '@app/src/game/ui.ts';
   export { addFinder, startHover } from '@app/src/map/demandHover.ts';
-  export { HOME_ANCHOR, toLngLat } from '@app/src/map/geo.ts';`);
+  export { HOME_ANCHOR, toLngLat } from '@app/src/map/geo.ts';
+  export { packMeta } from '@app/src/map/profiles.ts';`);
 startClock(0).setRunning(false);
 const F = a => new Float32Array(a);
 const strokes = (ys, colours, edges = colours) => ({ count: ys.length, seg: F(ys.flatMap(y => [-30, y, 30, y])), colour: new Uint32Array(colours), edge: new Uint32Array(edges), flags: new Float32Array(ys.length) });
@@ -30,7 +31,7 @@ const n = {
   stations: F([0, 0, 0, 3, 0, 0]), stationIds: ['under', 'over'], stationCount: 2,
   lines: strokes([0, 3], [1, 2]), track: strokes([0, 3], [10, 20]),
   junctionIds: [], junctions: F([]),
-  meta: F(Array.from({ length: PROFILES_PER_LINE + 1 }, (_, i) => i === 0 || i === PROFILES_PER_LINE ? [0, 1, 100, 100] : [0, 0, 0, 0]).flat()),
+  meta: packMeta(2, [[0, 0, 1, 100, 100], [PROFILES_PER_LINE, 0, 1, 100, 100]]),
   phases: F([0, 0, 0, 0]), lineTable: F([0, 2, 100, 100, 2, 2, 100, 100]),
   samples: F([0, 0, 100, 0, 3, 0, 103, 0]),
 };

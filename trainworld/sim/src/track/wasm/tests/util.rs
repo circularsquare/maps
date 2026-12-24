@@ -6,7 +6,9 @@ use crate::track::bus::HandAt;
 use crate::track::ends::LaidEnds;
 use crate::track::world::Op;
 use crate::track::net::{EdgeData, Network, SavedStops};
+use crate::track::params::SLOTS;
 use crate::track::runs::ones_of;
+use crate::track::timing::PROFILE_VARS;
 
 #[path = "scenes.rs"]
 pub(crate) mod scenes;
@@ -49,6 +51,26 @@ pub(crate) fn mid_of(a: &TrackApi, e: u32) -> (f64, f64) {
     let len = a.w.net.edge_len[e as usize];
     let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), len / 2.0);
     (x, y)
+}
+
+/// `profile_meta`'s row of a profile index (the app's `metaAt`, map/profiles.ts).
+pub(crate) fn meta_row(meta: &[f32], profile: usize) -> [f32; 4] {
+    let row = |i: usize| -> [f32; 4] { meta[i * 4..][..4].try_into().unwrap() };
+    let lines = meta[2] as usize;
+    let [first, width, ..] = row((profile / (2 * SLOTS * PROFILE_VARS)).min(lines)).map(|x| x as usize);
+    let (slot, var) = (profile / PROFILE_VARS % (2 * SLOTS), profile % PROFILE_VARS);
+    row(if var < width { first + slot * width + var } else { lines })
+}
+
+/// Line `l`'s profiles' rows in `profile_meta`, in the order of their index.
+pub(crate) fn meta_line(meta: &[f32], l: usize) -> impl Iterator<Item = [f32; 4]> + '_ {
+    let block = 2 * SLOTS * PROFILE_VARS;
+    (l * block..(l + 1) * block).map(move |p| meta_row(meta, p))
+}
+
+/// The phases `profile_meta` counts over every line.
+pub(crate) fn meta_phases(meta: &[f32]) -> usize {
+    (0..meta[2] as usize).flat_map(|l| meta_line(meta, l)).map(|r| r[1] as usize).sum()
 }
 
 /// The api at the tests' place, with a new game's money.

@@ -49,7 +49,7 @@ import { brtJoins, busPlaceOf, busPlaces, busStopLinks } from "../game/busLinks"
 import { drawnConnections } from "../game/busConnections";
 import { dotGroups } from "../game/complexView";
 import { checkPatches, worldDiff } from "../game/worldDiff";
-import { ROW_SLOT, profileOf } from "./profiles";
+import { ROW_SLOT, metaAt, phaseCount, phaseFirst, profileOf, type ProfileMeta } from "./profiles";
 import { FADED_ALPHA } from "./networkTypes";
 import { inactiveText } from "../game/lineRunning";
 import type { BusAhead } from "./busAhead";
@@ -498,7 +498,7 @@ export interface BusStyle {
    * the Speed view reads, and the plain track's colour */
   paint: TrackPaint | null;
   phases: Float32Array;
-  meta: Float32Array;
+  meta: ProfileMeta;
   trackRgb: Float32Array;
   /** T-4262: the target drawn into has a stencil buffer; absent: asked of GL (a getParameter waits for the GPU) */
   stencil?: boolean;
@@ -1249,7 +1249,7 @@ export class BusLayer {
   /** what the colours `cBuf` holds were made from */
   private coloursFor: unknown[] = [];
   /** the run profiles the last draw had, for the hover's speeds */
-  private keyframes: { phases: Float32Array; meta: Float32Array } | null = null;
+  private keyframes: { phases: Float32Array; meta: ProfileMeta } | null = null;
 
   /** Per route segment the display's colour packed (-1 the line's own, -2 plain track). */
   private segColours(b: Built, s: BusStyle): Float32Array {
@@ -1353,13 +1353,13 @@ function pointAlong(seg: Float32Array, cum: Float64Array, r: [number, number], s
 
 /** T-2452: the faster of a line's two runs at `f` of the way along run 0's stretch `k`, km/h, from
  * the run profiles as the rail track's Speed view reads them; null without a profile. */
-function runSpeed(l: BusSource, k: number, f: number, phases: Float32Array, meta: Float32Array): number | null {
+function runSpeed(l: BusSource, k: number, f: number, phases: Float32Array, meta: ProfileMeta): number | null {
   const S = l.stopS, n = S?.[0].length ?? 0;
   if (!S || k < 0 || k > n - 2) return null;
   let best: number | null = null;
   for (const run of [0, 1]) {
-    const m = profileOf(l.id, run, ROW_SLOT[SPEED_LEVEL]) * 4;
-    const first = meta[m], count = meta[m + 1];
+    const row = metaAt(meta, profileOf(l.id, run, ROW_SLOT[SPEED_LEVEL]));
+    const first = phaseFirst(meta, row), count = phaseCount(meta, row);
     if (!(count > 0)) continue;
     // run 1 runs the stops backwards: its stretch n - 2 - k is run 0's k
     const j = run === 0 ? k : n - 2 - k, g = run === 0 ? f : 1 - f;

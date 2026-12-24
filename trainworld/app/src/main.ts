@@ -161,7 +161,7 @@ import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
 import { modeColours } from "./game/palette";
 import { setClockDiagnosis } from "./game/diagnostics";
-import { PROFILES } from "./map/profiles";
+import { PROFILES, metaAt, phaseCount, phaseFirst } from "./map/profiles";
 
 // The mode colours are the network's, not the theme's (T-084): the top bar's split uses them. They
 // follow the bubble scheme (T-833).
@@ -1138,7 +1138,7 @@ if (DEBUG) {
         if (error > maxM) {
           maxM = error;
           const profile = src.data[i * 2];
-          const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
+          const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
           const phase = phaseAt(n, first, count, tau), k = phase * 4, start = n.phases[k];
           const next = phase + 1 < first + count ? n.phases[k + 4] : null;
           const speed = n.phases[k + 2] + n.phases[k + 3] * Math.max(0, tau - start);
