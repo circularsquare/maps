@@ -545,6 +545,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-12-24 (T-7505): which cities are inactive changes only at a reload, so no line, trip or pack has to be switched under a running game. Trains of inactive lines stay owned and reserved, so making a city active again never needs them bought twice.
 - 2026-12-23 (Anita, T-7552): a city's bubbles always show within seconds, whatever is calculating, and no memory saving is worth making them wait: "definitely not an acceptable trade to save memory... lets not undo it again in the future". While trips are calculated, bubbles without their train share yet are gray and the hover says so; she wants them fast to see where to build. Ends what T-3493 accepted (2026-11-29).
 - 2026-12-23 (T-6338): a release's real network starts are converted by its own build (`freeze.py build`); data/packs/real and freezes keep the originals.
 - 2026-12-22 (Anita): edit speed is good enough as it is, calculation speed is set aside, and no speedups that only help players with many cores. notes/T-7518-plan.md
