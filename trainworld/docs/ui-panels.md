@@ -815,7 +815,8 @@ The browser, memory, language, the last load failure, the currency, and:
   picture hold anything, as shown and as drawn from the network's own buffers (for the report only), and every WebGL error taken since the page opened.
 - `graphicsLoss` [T-7649]: the last loss of the graphics ([Loading](#loading)).
 
-`app/public/privacy.html` has to name every fact in a report. No place, name or id goes in these three.
+`app/public/privacy.html` has to name every fact in a report. No game name or id goes in these three; `state` names the
+areas whose data is downloading or failed.
 
 ## Finances tab (id `money`)
 
