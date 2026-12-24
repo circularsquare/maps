@@ -1,5 +1,7 @@
 # T-7631 plan: passing tracks end joined, and crossovers don't count as tracks
 
+**Checked twice; the second (T-7631-check2.md) passes and confirms the crossover test used here.** Master's held-saves result on 12-24, at T-7558's landing (2fdff544d): 10 saves, 382 lines, 0 failures. T-7617 lands before this and may pin new routes: take its landing's result as the one to compare with.
+
 By reading, 2026-12-24, against tree t7617 as it stands uncommitted (`addtrack.rs` and `net/conns.rs` there equal master). Start after it lands, and re-read the names below first. Nothing was run. Cause: notes/T-7631.md. Paths are under `sim/src/track/`. Budget row: sim. About 90 minutes for one agent (a guess).
 
 ## The rule
