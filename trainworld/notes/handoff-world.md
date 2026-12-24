@@ -1,10 +1,10 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-23 23:00
+Updated: 2026-12-23 23:02
 
-State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator: handing over
-itself about 23:00 on 12-23 (was local_d859d0b8-c1ae-4a91-aa95-832ec00fac37; its successor is on notes/handoff.md's Orchestrator line).
+State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator since 12-23 23:00:
+trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (asked 23:01 for its "merged and memory run done" line).
 Its landings come first: it writes "pause for T-x", then "landed". World data takes 4 cores while Anita is up, 6 when she's in bed or
 5+ stay free; tonight ask it before going over 4. Successor: run `reports.py register <your session id>` at takeover, else builders'
 reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
@@ -22,7 +22,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Requeue a stopped job only after `rebuildq.py pause`. `world_run.py solve ... --dry` takes over 5 min a country: units2.py shows the groups in seconds.
    Then, not queued: Puerto Rico (reach from the census), Trinidad and Tobago, Guyana, Bahamas, US Virgin Islands, 29 one-zone countries, 25 lone zones
    (these need the zone built again). Nigeria isn't a priority (hers, 12-22).
-2. **Real commuting data next** (searches by a helper): Bangladesh, then Argentina (she expects it higher), Iraq, Afghanistan, Ecuador,
+2. **Real commuting data** (helper `reach-data` running since 12-23 23:01, result in scratch/reach-data/findings.md): Bangladesh, then Argentina (she expects it higher), Iraq, Afghanistan, Ecuador,
    Azerbaijan. No data: 7 km (her call). Also question the half share for farm and family workers. Docs of all this: T-7178.
 3. **T-6730, trips abroad (high priority, her 12-23)**: design settled, plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
@@ -40,7 +40,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    `local_b36dd195-1aad-4e10-be88-3d83bdd9cd66` (owns notes/T-6730*.md, T-7559.md), Domestic long trips
    `local_778f28aa-bde0-44cb-a3df-61a877d41f79` (owns notes/T-7600*.md); it hands off to a new session on her word. Say "domestic", not "at home", to her.
 6. **Networks**: never run `realnet.py ship` for nyc hon tor ber mos osa mad sai fuk before T-7569.
-7. **Open world tasks**. Ready: T-7178, T-3838 (Reggio's landmass, small), T-6814 (US code clean-up), T-7217 (outlier check), T-4020 (measure
+7. **Open world tasks**. Helper `plan-world` is planning T-3838 (Reggio's landmass) and T-6814 (US code clean-up) since 23:01. Ready: T-7178 (after the T-5548 solves), T-7217 (outlier check), T-4020 (measure
    four airports). T-6846: tree t6846 is kept for its builder.
 - **Changelog** (hers, 12-22: "please dont put stuff in changelog without thinking about it"): is the item missing from the published version? c991 is hidden.
 - notes/zone-fixes-by-country.md before any country's run. A second zone needing Moose Jaw's `gate_relax` on school_rate goes to her.
