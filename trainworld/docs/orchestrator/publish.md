@@ -71,6 +71,8 @@ deploys i think, or after changing something that we think probably would affect
   with Cores on Auto and the drawing players get, refuses the pair when they didn't load the same or one drew no map or lines (it leaves a picture of each), then times 3 pairs in turns.
   `--saves nyc,tokyo` adds Tokyo; `--on laptop` times on her laptop, which is quieter. Start it without the core hold: it takes 2 cores to see what loads and holds 4 only during each timed opening.
   `--first-open` is a different question: opening an older save for the first time, converting included.
+- **Never judge speed on New York's real network** (her 12-23: "it's a small save and not at all representative of what players build"). Pass `--saves` with
+  saves players made until T-7590 makes them the default.
 - **The first edit on a save with many cities** (goal P1, checked at releases by her 12-23 "sure, yes"): beside New York, open the new build and the
   version before it at the same moment on the Arab Homeland save (day 2305, about 100 cities), place one piece of blueprint track, and time until trips are
   final. Do it as soon as the release copy exists, before the long session. New York alone has 4 cities and hid a wait 7 times as long (notes/T-7589.md;

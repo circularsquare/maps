@@ -466,7 +466,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
-- T-7481 [P2] {L:fares} The sim's old running cost sums are deleted
+- T-7481 [P2] {L:fares} The sim's old running cost sums are deleted (taking, 2026-12-23, agent t7481)
   - Context: Points use profit's running cost since landing A. running_cost_period, set_line_run_factors and line_run_factor in sim/ have no caller in the app any more; only tests and two tools use them.
   - Goal: Those sums are gone and their tests use line_run_rates; edits do slightly less work
   - Other: notes/T-7466.md
@@ -526,7 +526,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7567 [P2] {L:releases} A publish stops when its uploaded data fails the check
+- T-7567 [P2] {L:releases} A publish stops when its uploaded data fails the check (taking, 2026-12-23, agent t7567)
   - Context: tools/deploy.py checks the data after uploading, but ignores a failure and still prints the push commands. So a broken upload could go live. For 0.5.1 the orchestrator reads that check by eye.
   - Goal: A failed data check stops the publish and says what failed
   - Other: notes/release-review-0.5.1.md, item 2
@@ -534,6 +534,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The release copy (tree r051, from the locked c220d8030) has Anita's changelog edits. Texts added or reworded since beta 0.5.0.6 are still English or out of date in the other languages.
   - Goal: i18n.mjs --stale lists nothing in the release copy
   - Other: docs/localization.md
+- T-7590 [P1] {L:releases} Speed and figure checks run on players' own saves (taking, 2026-12-23, agent t7590)
+  - Context: Anita 12-23: New York's real network is 'a small save and not at all representative of what players build. please get rid of any tests that only look at real network nyc.' Its 4 cities hid a 7 times longer wait in 0.5.1 (T-7589).
+  - Goal: No speed, memory, edit or trip figure check uses New York's real network alone; each runs on a typical and a big save by players
+  - Other: notes/T-7590.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -699,7 +703,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
   - Goal: Several stop clicks in a row on this save each answer in about a second
   - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
-- T-7578 [P3] {L:track-rework} A new line can borrow a deleted line's traffic width
+- T-7578 [P3] {L:track-rework} A new line can borrow a deleted line's traffic width (taking, 2026-12-23, agent t7578)
   - Context: Delete a line, draw one with as many stops, then switch purpose or day before trips are calculated. The new line gets the old line's width, because figures are matched by number and stop count only (found in T-7572's review).
   - Goal: A new line is plain in Traffic until its own trips are calculated
   - Other: stretchDay in demandLayers.ts
