@@ -253,6 +253,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
+- T-7649 [P2] {L:small-fixes} {after:T-7632} Reports say when the map's graphics were lost
+  - Context: Built and reviewed with T-7628, kept out because the privacy page doesn't name it yet: a line about the last loss goes with the player's next report, and the count tells losses while calculating apart. notes/T-7628-line.patch (not test-applied yet).
+  - Goal: A report after a loss says what the game was doing, and the privacy page names it
+  - Other: notes/T-7628.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -531,7 +535,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7617 draws new track as one curve. Widening a station still slides the track that joins it sideways, which can bend it. This lays that track again as one curve. About 90 minutes for one agent (a guess).
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-7648 [P2] {L:track-drawing} Count the station edits T-7619 would refuse
+- T-7648 [P2] {L:track-drawing} Count the station edits T-7619 would refuse (taking, 2026-12-24, agent t7648)
   - Context: T-7617 left one count for lack of time: how many stations in our held saves have a joining track without room for its curve. The script exists (scratch/t7617/t7617_count_tmp.rs).
   - Goal: Anita can answer T-7619's question with a real count
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
