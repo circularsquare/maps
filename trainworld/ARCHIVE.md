@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7700 [P3] {L:cleanup} The plain-words demand page moves into the wiki (2026-12-24): Two new wiki pages, on buses and on weekends and holidays, and the two worked examples in how-people-choose; Anita's two ceiling tests are defined in docs/demand.md. Figures the code can't fill in were dropped and are listed in notes/T-7700.md. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7671 [P2] {L:small-fixes} Riders said to stay aboard after a new turnback (2026-12-24): Riders no longer stay aboard at a last stop whose trains turn around past it, and the alert at a track end names the track and says to change the route. On the two player saves no line or station changed. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7654 [P2] {L:edit-speed} Adding one train can slow an unrelated line by minutes (2026-12-24): The rule that held lines to one headway at a junction is gone, about 450 lines of code with it. An edit on the biggest save moves 1 other line by a minute or more where it moved 6; on a London save 2 where it moved 7. No line on the typical save changed riders by 0.1%. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7652 [P2] {L:edit-speed} Opening a save drops train spacing lines no longer need (2026-12-24): closed without code: Not needed: T-7654 deleted the spacing records this would have dropped.

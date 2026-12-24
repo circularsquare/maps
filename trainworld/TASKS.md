@@ -448,7 +448,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
   - Context: On hold (her 12-19 ~21:00: "okay we can hodl the assing track thing i guess", after her doubt "it seems hard"): no plan; look again after T-7185 lands, if players still report expresses stuck where both stop. Her 12-19 yes (a-2026-12-19-63): at a passing station where the express and the local both stop, the slower line takes the passing track and the express keeps the through platform, so it can pass. From notes/passing-tracks-sweep-2026-12-19.md and T-7119's plan 'Not asked for'.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
-- T-7200 [P2] {L:passing-tracks} The line panel shows each end's wait
+- T-7200 [P2] {L:passing-tracks} The line panel shows each end's wait (taking, 2026-12-24, agent t7200)
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
 - T-7416 [P3] {L:passing-tracks} New York's A uses the passing track at Fulton St
@@ -816,10 +816,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The reviews of 12-24 think about 30% of the text can go without losing a rule: history, repeats, quoted game texts. The track doc splits into seven files, and the interface principles get a short page of their own.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-7700 [P3] {L:cleanup} The plain-words demand page moves into the wiki (taking, 2026-12-24, agent t7700)
-  - Context: Anita 12-24: drop docs/demand-plain.md; nine of its statements are out of date, and the wiki fills its figures in from the code. Her two ceiling tests and the worked examples move to the wiki first.
-  - Goal: One place explains demand in plain words, with figures that update themselves
-  - Other: notes/docs-review/demand.md
 - T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
