@@ -395,8 +395,6 @@ impl TrackApi {
                 }
                 self.w.rebuild_service();
                 crate::progress::step("trains and stops");
-                // T-2669: the last game's lines' prices are not this one's; the app sends them again
-                self.run_factor.clear();
                 self.placed_turnbacks.clear();
                 if std::mem::take(&mut self.w.net.unmarked_crossovers) {
                     self.w.net.mark_laid_crossovers();

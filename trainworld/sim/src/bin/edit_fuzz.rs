@@ -521,7 +521,7 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
 }
 
 fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
-    let _ = (a.line_shift(l), a.line_cars_cap(l), a.line_summary(l), a.line_dwell_split(l), a.line_tram(l), a.line_run_factor(l), a.line_train_cost(l), a.line_fast(l));
+    let _ = (a.line_shift(l), a.line_cars_cap(l), a.line_summary(l), a.line_dwell_split(l), a.line_tram(l), a.line_run_rates(l), a.line_train_cost(l), a.line_fast(l));
     let _ = a.line_stretch_speeds(l);
     let _ = a.passed_stations(l);
     // stop_tiers is left out: tens of seconds a line on Vienna's longest lines natively (T-4116 notes), which

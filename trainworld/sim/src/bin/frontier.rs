@@ -402,7 +402,7 @@ fn main() {
         // money a weekday, US$ at the game's economy (x100): fares as incomeFor (the base on each ride, one line so
         // every trip is one ride; the rate times the line's multiple on each passenger-km; the curve's extra)
         let fares_day = (base as f64 * board_day + mul as f64 * per_km as f64 * pkm_day + extra_day) * ECONOMY;
-        let running_day: f64 = (0..PERIODS).map(|q| a.running_cost_period(q) * (PERIOD_HOURS[q].1 - PERIOD_HOURS[q].0)).sum::<f64>() * 1e6;
+        let running_day: f64 = a.line_run_rates(id).iter().zip(PERIOD_HOURS).map(|(run, (from, to))| run * (to - from)).sum();
         let upkeep_day = a.upkeep()[0] * 1e6;
         let li = a.lines_info();
         let row: Vec<f64> = li.chunks_exact(LINE_INFO_STRIDE).find(|r| r[0] as u32 == id).unwrap().to_vec();

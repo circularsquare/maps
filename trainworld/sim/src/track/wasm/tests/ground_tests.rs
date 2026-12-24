@@ -267,7 +267,7 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     let (xo, turn, unrun) = (2.0 * 0.05813 * 0.06, 0.05813 * (0.1 - 0.06), 0.05813 * (0.1 + 0.06));
     assert!((up[0] - 3.2 - xo).abs() < 1e-9 && (up[3] - 10.11626).abs() < 1e-9 && up[4] == 11.0, "{up:?}");
     let hours = [8.0, 10.0, 6.0];
-    let day: f64 = (0..3).map(|l| hours[l] * a.running_cost(l)).sum();
+    let day: f64 = hours.iter().zip([0, 3, 4]).map(|(h, q)| h * run_hour(&a, q)).sum();
     let len = a.lines_info()[9] / 1000.0;
     assert!((day - 2000.0 * len / 10.0 * (4.0 + 2.0 * 6.0) * ECONOMY / 1e6).abs() < 1e-6, "{day} for {len} km");
     let s = a.line_upkeep(&hours);

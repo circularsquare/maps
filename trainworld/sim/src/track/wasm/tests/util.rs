@@ -71,6 +71,11 @@ pub(crate) fn meets_of(kinds: &str) -> String {
     }
 }
 
+/// The lines' running cost an hour in demand period `k % 5` on kind of day `k / 5`, US$M (`TrackApi::line_run_rates`).
+pub(crate) fn run_hour(a: &TrackApi, k: usize) -> f64 {
+    (0..a.w.svc.lines.len() as u32).map(|l| a.line_run_rates(l)[k]).sum::<f64>() / 1e6
+}
+
 /// `api_bare`, money no object.
 pub(crate) fn api_rich() -> TrackApi {
     api_rich_side(true)

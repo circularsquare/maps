@@ -88,8 +88,6 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     same(&mut a, "a station removed");
     assert_eq!(a.undo(), 0);
     same(&mut a, "its removal undone");
-    a.set_line_run_factors(&[la as f64, 0.5]);
-    same(&mut a, "a line's prices");
     let saved = a.save();
     assert!(a.load(&saved));
     same(&mut a, "loaded");

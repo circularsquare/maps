@@ -271,9 +271,6 @@ pub struct TrackApi {
     last_brt_station: u32,
     /// T-4080: the kept stop the last `name_keep` or `connect_keep` left (`last_keep`).
     last_keep: u32,
-    /// T-2669: per line id, its running cost over the world price list (its countries' prices,
-    /// `set_line_run_factors`); 1 for a line not listed. Never saved: the app sends it.
-    run_factor: Vec<f64>,
     /// T-3647: the save level of the game the next `load` opens (`set_load_level`), else this build's.
     load_level: u32,
     /// What the last `load`'s one-time cycle mend did (`mend.rs`).
@@ -482,7 +479,6 @@ impl TrackApi {
             last_port: u32::MAX,
             last_brt_station: u32::MAX,
             last_keep: u32::MAX,
-            run_factor: vec![],
             load_level: save::LEVEL,
             mend: Default::default(),
             bind_new: true,

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::bus::{self, KIND_CROSSING, KIND_END, KIND_MIDDLE, KIND_STATION, ROAD_FACTOR};
-use crate::track::wasm::test_util::tool_station;
+use crate::track::wasm::test_util::{run_hour, tool_station};
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -87,10 +87,10 @@ fn a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed() {
     let rail_only = {
         let mut r = api();
         rail(&mut r, 10, 5000.0);
-        r.running_cost(0)
+        run_hour(&r, 0)
     };
     let bus_hour = a.w.net.line_tph[b as usize][0] as f64 * 2.0 * road / 1000.0 * RUN_COST_BUS_KM * ECONOMY / 1e6;
-    assert!((a.running_cost(0) - rail_only - bus_hour).abs() < bus_hour.max(1e-3) * 1e-6);
+    assert!((run_hour(&a, 0) - rail_only - bus_hour).abs() < bus_hour.max(1e-3) * 1e-6);
     // upkeep: $3k a road-km a game day
     let up = a.upkeep();
     assert!((up[5] - road / 1000.0 * 0.003).abs() < (road / 1000.0 * 0.003) * 1e-6 && (up[6] - road / 1000.0).abs() < (road / 1000.0) * 1e-6, "{up:?}");
@@ -709,11 +709,11 @@ fn a_bus_line_runs_five_periods() {
     assert_eq!(a.line_row_headways(b), vec![480, 480, 480, 900, 1800]);
     let tph = |a: &TrackApi, s: usize| a.w.net.line_tph[b as usize][s] as f64;
     assert!((tph(&a, 1) - 7.5).abs() < 0.01, "midday at high's 8 minutes: {}", tph(&a, 1));
-    let cost = |a: &mut TrackApi| (0..5).map(|k| a.running_cost_period(k)).collect::<Vec<_>>();
-    let before = cost(&mut a);
+    let cost = |a: &TrackApi| (0..5).map(|k| run_hour(a, k)).collect::<Vec<_>>();
+    let before = cost(&a);
     assert_eq!(a.set_line_row_headways(b, vec![480, 1200, 480, 900, 1800]), 0, "{}", a.issues());
     assert!((tph(&a, 1) - 3.0).abs() < 0.01 && (tph(&a, 0) - 7.5).abs() < 0.01 && (tph(&a, 2) - 7.5).abs() < 0.01, "a 20 minute midday: {:?}", a.w.net.line_tph[b as usize]);
-    let after = cost(&mut a);
+    let after = cost(&a);
     assert!(after[1] < before[1] && [0, 2, 3, 4].iter().all(|&k| after[k] == before[k]), "only midday's cost moves: {before:?} {after:?}");
     // its buses by count, then a midday count of its own
     assert_eq!(a.clear_auto_headway(b), 0, "{}", a.issues());
@@ -1736,7 +1736,7 @@ fn articulated_buses_carry_buy_run_save_and_undo() {
     assert!(!plain.windows(4).any(|w| w == b"LBZ1"));
     let (standard, run) = (cars_needed(&a.w)[2], a.stop_times(l, 0, 0).to_vec());
     assert!(standard > 0 && a.fleets()[2] == standard && a.w.svc.lines[l as usize].crush() == BUS_CRUSH);
-    let (cash, running) = (a.cash(), a.running_cost(0));
+    let (cash, running) = (a.cash(), run_hour(&a, 0));
     assert!(running > 0.0);
     assert_eq!(a.set_bus_size(l, BusSize::Articulated.code()), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[l as usize];
@@ -1746,7 +1746,7 @@ fn articulated_buses_carry_buy_run_save_and_undo() {
     assert!(art == standard && cars_needed(&a.w)[2] == 0 && a.fleets()[2] == standard && a.fleets()[7] == art);
     assert!((cash - a.cash() - art as f64 * ART_BUS_PRICE).abs() < 1e-6, "{}", cash - a.cash());
     let want = running * ART_RUN_COST_BUS_KM / RUN_COST_BUS_KM;
-    assert!((a.running_cost(0) - want).abs() < 1e-12, "{} {want}", a.running_cost(0));
+    assert!((run_hour(&a, 0) - want).abs() < 1e-12, "{} {want}", run_hour(&a, 0));
     // undone: Standard again, the articulated buses kept as spares; redone
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!((a.bus_size(l), cars_needed(&a.w)[7], a.fleets()[7]), (BusSize::Standard.code(), 0, art));

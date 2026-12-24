@@ -385,15 +385,15 @@ Web first, so it can be shared as a link.
   run profiles' phase tables are kept per line the same way and laid end to end only when a line's
   differ; what the track model prices (the cost sums, the construct-all quote) asks the water mask
   once for a node while the node and the mask stay as they are (T-1540). The money and the lists a state reads whole
-  (upkeep, the cost sums, fleet needs, running cost, each line's upkeep share, the station upgrades' upkeep, the junction
+  (upkeep, the cost sums, fleet needs, each line's upkeep share, the station upgrades' upkeep, the junction
   conflicts, crossings, busy stations, `profile_meta` and the 15 flag lists) are kept per record in the track model
   (`wasm/kept.rs`): a record's old part comes off and its new one goes on, summed exactly (steps of 2^-64), so a
   fresh build gives the same bits and the old float sums agree to a part in 1e9. Parts move for the records an edit names (applied edits, the ends of
-  their edges, re-priced edges, the lines the service noted), the lines whose price factor the app moved and the
+  their edges, re-priced edges, the lines the service noted) and the
   passages and buildings (set outside an edit). A station with platform faces follows nearby track before and after
   the edit, changed spread pushes and both its old and current spread groups. Built stations with held sides and
   their partners need fresh prices after any edge or node change because planned curves can reach farther.
-  Fleet needs and running costs follow service notes and changes to line money. A load, a reload or a water mask
+  Fleet needs follow service notes and changes to line money. A load, a reload or a water mask
   change builds everything whole. Each state's
   first read also compares every line's money key and the passages and buildings, a net for a namer missing. The worker patches its flag lists from the
   model's log of records whose flags moved (`take_flag_changes`). The track limits, markers, full track and turn limits

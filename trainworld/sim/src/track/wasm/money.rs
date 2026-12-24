@@ -88,38 +88,6 @@ impl TrackApi {
             ART_BUS_PRICE, ART_RUN_COST_BUS_KM,
         ]
     }
-    /// Running cost of the running lines per hour at a demand level, US$M: trains an hour in each
-    /// direction times the line's length and cars, at the game's economy scale (T-081). T-3521: `level` 3
-    /// to 5 is a weekend's (3 + level), each line at its own trains then (`Network::line_tph_on`).
-    pub fn running_cost(&self, level: usize) -> f64 {
-        running_cost_with(&self.w, &self.run_factor, (level / ROWS).min(DAY_ROWS - 1), ROW_SLOT[level % ROWS])
-    }
-    /// T-2669: each line's running cost over the world price list, as `[line id, factor]` pairs (its
-    /// countries' prices, worked out by the app); a line not listed pays the world price. Replaces
-    /// the last list. T-4299: the lines whose factor moved are named to the kept money, which the clock drains the cash by.
-    pub fn set_line_run_factors(&mut self, pairs: &[f64]) {
-        let mut now: Vec<f64> = vec![];
-        for p in pairs.chunks_exact(2) {
-            let (id, f) = (p[0] as usize, p[1]);
-            if !f.is_finite() || f <= 0.0 { continue }
-            if now.len() <= id { now.resize(id + 1, 1.0) }
-            now[id] = f;
-        }
-        let at = |v: &[f64], l: usize| v.get(l).copied().unwrap_or(1.0).to_bits();
-        let moved: Vec<u32> = (0..now.len().max(self.run_factor.len())).filter(|&l| at(&now, l) != at(&self.run_factor, l)).map(|l| l as u32).collect();
-        self.kept.note_lines(&moved);
-        self.run_factor = now;
-    }
-    /// T-2669: a line's running cost over the world price list (1 unless the app set one).
-    pub fn line_run_factor(&self, line: u32) -> f64 {
-        self.run_factor.get(line as usize).copied().unwrap_or(1.0)
-    }
-    /// T-3542: `running_cost` in demand period `k % 5` (`PERIOD_HOURS`) on kind of day `k / 5`
-    /// (weekdays, weekends): at the slot serving the period.
-    pub fn running_cost_period(&mut self, k: usize) -> f64 {
-        self.kept_now();
-        self.kept.running((k / 5).min(DAY_ROWS - 1) * 5 + k % 5)
-    }
     /// Line `line`'s running cost, US$ a game hour at world prices, in each demand period (`PERIOD_HOURS`) on weekdays,
     /// then on weekends; zeros for a line not running. The clock charges these and every profit figure reads them, times
     /// the line's countries' prices (the app's `runFactorOf`). T-835: before a period with no service trains run to their
@@ -155,7 +123,7 @@ impl TrackApi {
     /// reported too.
     pub fn kept_check(&mut self, hours: &[f64]) -> String {
         self.kept_now();
-        let mut whole = kept::Kept::from_whole(&self.w, &self.run_factor, hours.to_vec());
+        let mut whole = kept::Kept::from_whole(&self.w, hours.to_vec());
         let mut out = vec![];
         let same = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits());
         let near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1e-6));
@@ -163,11 +131,10 @@ impl TrackApi {
         if k.groups != whole.groups { out.push("station groups".into()); }
         let costs = k.costs(h).to_vec();
         let (t, b) = h.net.total_and_built_cost();
-        let pairs: [(&str, Vec<f64>, Vec<f64>); 10] = [
+        let pairs: [(&str, Vec<f64>, Vec<f64>); 9] = [
             ("upkeep", k.upkeep(h), whole.upkeep(h)),
             ("costs", costs.clone(), whole.costs(h).to_vec()),
             ("fleet", k.fleet().iter().map(|&x| x as f64).collect(), whole.fleet().iter().map(|&x| x as f64).collect()),
-            ("running", (0..10).map(|i| k.running(i)).collect(), (0..10).map(|i| whole.running(i)).collect()),
             ("shares", k.shares_for(h, hours), whole.shares_for(h, hours)),
             ("station upgrade upkeep", k.upgrade_upkeep(), whole.upgrade_upkeep()),
             ("crossings", k.crossings(h), whole.crossings(h)),
@@ -248,26 +215,6 @@ impl TrackApi {
     /// The upkeep shares from each line's weight (its trains a day), as `line_upkeep` gives them.
     fn upkeep_shares(&self, w: Vec<f64>) -> Vec<f64> {
         upkeep_shares_of(&self.w, w)
-    }
-}
-
-/// The running lines' running cost per hour on kind of day `row` with each line at its rate in slot `lev`, US$M, times
-/// its price factor in `run_factor` (T-2669; 1 for a line not in it).
-pub(super) fn running_cost_with(world: &TrackWorld, run_factor: &[f64], row: usize, lev: usize) -> f64 {
-    {
-        let n = &world.net;
-        let (mut train_km, mut car_km) = ([0.0; FLEETS], [0.0; FLEETS]);
-        for (l, s) in world.svc.lines.iter().enumerate() {
-            if s.running {
-                // T-2669: priced in its countries' money, so a km costs the factor's share
-                let tk = n.line_tph_on(l, row, lev) as f64 * s.lap_m() / 1000.0 * run_factor.get(l).copied().unwrap_or(1.0);
-                let k = fleet_kind(n, l);
-                train_km[k] += tk;
-                car_km[k] += tk * s.cars as f64;
-            }
-        }
-        let sum: f64 = FLEET_ROWS.iter().enumerate().map(|(k, r)| train_km[k] * r.run_train_km + car_km[k] * r.run_car_km).sum();
-        sum * ECONOMY / 1e6
     }
 }
 

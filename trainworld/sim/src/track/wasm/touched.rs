@@ -232,7 +232,7 @@ impl TrackApi {
     pub(super) fn kept_with(&mut self, full: bool) {
         self.drain_priced();
         let noted = self.w.svc.take_kept();
-        self.kept.refresh(&self.w, &self.run_factor, noted, full);
+        self.kept.refresh(&self.w, noted, full);
     }
 
     /// a live train line's stamp; none for a bus or ferry line (whose rows read more) or a line gone

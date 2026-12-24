@@ -327,13 +327,13 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     let info = a.lines_info();
     let (len_km, tph, cars) = (info[9] / 1000.0, info[5], info[21]);
     let tk = tph * 2.0 * len_km;
-    assert!((a.running_cost(0) - (5.0 * tk + 3.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    assert!((run_hour(&a, 0) - (5.0 * tk + 3.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // back to ordinary trains and forward again: both kinds are owned, nothing is paid
     let cash = a.cash();
     assert_eq!(a.set_line_fast(id, false), 0);
     assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, hs, cash));
     let tk = a.lines_info()[5] * 2.0 * len_km;
-    assert!((a.running_cost(0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    assert!((run_hour(&a, 0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // the spare high-speed cars never serve an ordinary line that grows
     assert_eq!(a.set_train_counts(id, 6, 4, 2), 0, "{}", a.issues());
     assert!((cash - a.cash() - (cars_needed(&a.w)[0] - need) as f64 * CAR_PRICE).abs() < 1e-6);
@@ -392,7 +392,7 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     let info = a.lines_info();
     let (len_km, tph, cars) = (info[9] / 1000.0, info[5], info[21]);
     let tk = tph * 2.0 * len_km;
-    assert!((a.running_cost(0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    assert!((run_hour(&a, 0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // high-speed option is refused and the line stays ordinary
     assert_ne!(a.set_line_fast(id, true), 0);
     assert!(!a.line_fast(id));

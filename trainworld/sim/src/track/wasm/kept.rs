@@ -1,12 +1,12 @@
-//! T-4299: what a state reads of the model's money (the upkeep, the costs, the fleets' needs, the running costs, each
+//! T-4299: what a state reads of the model's money (the upkeep, the costs, the fleets' needs, each
 //! line's upkeep share and each station's upgrade upkeep), kept per record and worked out again only for the records
 //! named since the last read (notes/T-4299.md "What names a change"):
 //!  - an edge or node: in an applied edit's `Dirty` (undo, redo and owed services too), re-priced outside an edit
 //!    (`Network::take_priced`), or at an end of an edge named (a node's junction, kind and one-platform rule read the
 //!    edges at it). Spread prices follow nearby pieces and old and current groups. Held sides need a fresh
 //!    spread on any edge or node edit because their curves can reach beyond the stored pushes;
-//!  - a line: noted by the service (`Service::take_kept`: rebuilt, rescheduled, re-timed, a weekend setting), or whose
-//!    price factor the app moved (`set_line_run_factors`, `note_lines`). Fleet needs and running costs follow noted lines and changed line money;
+//!  - a line: noted by the service (`Service::take_kept`: rebuilt, rescheduled, re-timed, a weekend setting).
+//!    Fleet needs follow noted lines and changed line money;
 //!  - the passages and station buildings, set outside the undo history (`ModelChange::Extras`);
 //!  - everything: a new model, a load or reload (`Service` noting every line), the water mask changed.
 //! The edge and node totals are exact sums (`Fx`), so taking a record's old part off and adding its new one gives
@@ -92,9 +92,8 @@ struct LineMoney {
     trains: [u32; SLOTS],
     /// floats as their bits, so a comparison is exact
     round_trip: [u64; SLOTS],
-    /// (not its local time: the kept running costs are every line's, `running_cost_period`)
+    /// (no price reads this or `round_trip`: they catch a changed run nothing named, which `profile_meta` needs)
     lap_m: u64,
-    run_factor: u64,
     /// a line in the network: its ok and fleet-kind bits, `trains_of` and `line_tph` (as bits)
     net: Option<(u64, Option<[u32; 5]>, [u32; SLOTS])>,
     /// trains a day, weighting its share of the upkeep (`line_upkeep_periods`)
@@ -121,11 +120,10 @@ struct LineK {
 
 #[derive(Debug)]
 pub(super) struct Kept {
-    /// what was named since the last refresh; `all`: everything (a new model, a load); `lines` named outside the
-    /// service (a price factor moved); `extras`: the passages or buildings changed
+    /// what was named since the last refresh; `all`: everything (a new model, a load);
+    /// `extras`: the passages or buildings changed
     edges: Vec<u32>,
     nodes: Vec<u32>,
-    lines: Vec<u32>,
     extras: bool,
     all: bool,
     /// what the state's full read last found moved with nothing naming it, for `TrackApi::kept_check`
@@ -150,8 +148,6 @@ pub(super) struct Kept {
     /// moves on whenever a refresh found anything named: the lines' money is of one model state
     pub(super) gen: u64,
     fleet: [u32; FLEETS],
-    /// per kind of day (`DAY_ROWS`) and period, the running cost an hour (`running_cost_period`)
-    running: [f64; DAY_ROWS * 5],
     /// the shares, for the hours a day of each period they were asked with
     hours: Vec<f64>,
     share: Vec<Fx>,
@@ -214,7 +210,7 @@ pub(super) struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), bus_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], near: vec![], links: vec![], apart: vec![], groups: BTreeMap::new(), complex_epoch: 0, empty: Fx::default() }
+        Kept { edges: vec![], nodes: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), bus_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], near: vec![], links: vec![], apart: vec![], groups: BTreeMap::new(), complex_epoch: 0, empty: Fx::default() }
     }
 }
 
@@ -284,7 +280,7 @@ fn node_now(n: &Network, i: usize, held: &mut BTreeSet<u32>) -> NodeK {
 }
 
 /// what a line's money reads of it, and its weight for the shares at `slot_hours`
-fn line_money(w: &TrackWorld, run_factor: &[f64], slot_hours: &[f64; SLOTS], l: usize) -> LineMoney {
+fn line_money(w: &TrackWorld, slot_hours: &[f64; SLOTS], l: usize) -> LineMoney {
     let (n, s) = (&w.net, &w.svc.lines[l]);
     let in_net = l < n.line_count();
     let broken = in_net && n.line_broken.get(l).copied().unwrap_or(false);
@@ -299,7 +295,6 @@ fn line_money(w: &TrackWorld, run_factor: &[f64], slot_hours: &[f64; SLOTS], l: 
         trains: s.trains,
         round_trip: s.round_trip.map(f64::to_bits),
         lap_m: s.lap_m().to_bits(),
-        run_factor: run_factor.get(l).copied().unwrap_or(1.0).to_bits(),
         net: in_net.then(|| (n.line_ok(l as u32) as u64 | (fleet_kind(n, l) as u64) << 1, n.trains_of(l), n.line_tph[l].map(f32::to_bits))),
         weight: if !s.running || !in_net { 0.0 } else { n.slots().map(|k| n.line_tph[l][k] as f64 * slot_hours[k]).sum() },
     }
@@ -568,17 +563,9 @@ impl Kept {
         self.nodes.extend_from_slice(nodes);
     }
 
-    /// Lines whose money moved with no service note (`set_line_run_factors`).
-    pub(super) fn note_lines(&mut self, lines: &[u32]) {
-        if !self.all {
-            self.lines.extend_from_slice(lines);
-        }
-    }
-
     pub(super) fn everything(&mut self) {
         self.edges.clear();
         self.nodes.clear();
-        self.lines.clear();
         self.spreads = Arc::default();
         self.held.clear();
         self.all = true;
@@ -594,7 +581,7 @@ impl Kept {
     /// `full`: also every line's money numbers and the passages and buildings compared (a pass over the lines), a net for
     /// a change nothing named; the state's first read (`take_changed_lines`) asks it, every other read takes the named
     /// changes alone, so a change it catches is recorded as a namer missing (`unnamed`).
-    pub(super) fn refresh(&mut self, w: &TrackWorld, run_factor: &[f64], noted: Option<Vec<u32>>, full: bool) {
+    pub(super) fn refresh(&mut self, w: &TrackWorld, noted: Option<Vec<u32>>, full: bool) {
         let n = &w.net;
         if noted.is_none() || n.mask_epoch() != self.mask {
             self.all = true;
@@ -602,13 +589,12 @@ impl Kept {
         if self.all {
             let hours = std::mem::take(&mut self.hours);
             *self = Kept { all: false, mask: n.mask_epoch(), gen: self.gen + 1, complex_epoch: self.complex_epoch + 1, ..Kept::default() };
-            self.whole(w, run_factor, hours);
+            self.whole(w, hours);
             return;
         }
         let mut edges = std::mem::take(&mut self.edges);
         let mut nodes = std::mem::take(&mut self.nodes);
         let mut noted = noted.unwrap_or_default();
-        noted.append(&mut self.lines);
         noted.sort_unstable();
         noted.dedup();
         let extras = std::mem::take(&mut self.extras);
@@ -617,7 +603,7 @@ impl Kept {
             if !full {
                 return;
             }
-            self.unnamed = if let Some(what) = self.money_moved(w, run_factor) { Some(what) } else if self.extras_moved(n) { Some("the passages or buildings".into()) } else { return };
+            self.unnamed = if let Some(what) = self.money_moved(w) { Some(what) } else if self.extras_moved(n) { Some("the passages or buildings".into()) } else { return };
         }
         self.gen += 1;
         edges.sort_unstable();
@@ -705,9 +691,9 @@ impl Kept {
         // the lines whose money moved join the noted ones; the share units of those whose edges or stops moved, before and
         // after, are worked out again
         let (mut unit_edges, mut unit_nodes) = (edges, named_nodes);
-        self.lines_moved(w, run_factor, &mut noted);
+        self.lines_moved(w, &mut noted);
         if !noted.is_empty() {
-            self.fleets_and_running(w, run_factor);
+            self.fleet = cars_needed(w);
         }
         let first = unit_edges.len();
         self.lines_noted(w, &noted, &mut unit_edges, &mut unit_nodes);
@@ -782,14 +768,14 @@ impl Kept {
     }
 
     /// The parts of `w` worked out from nothing (`TrackApi::kept_check`'s twin).
-    pub(super) fn from_whole(w: &TrackWorld, run_factor: &[f64], hours: Vec<f64>) -> Kept {
+    pub(super) fn from_whole(w: &TrackWorld, hours: Vec<f64>) -> Kept {
         let mut k = Kept { all: false, mask: w.net.mask_epoch(), ..Kept::default() };
-        k.whole(w, run_factor, hours);
+        k.whole(w, hours);
         k
     }
 
     /// Every part worked out from nothing (`refresh` after a load, `from_whole`).
-    pub(super) fn whole(&mut self, w: &TrackWorld, run_factor: &[f64], hours: Vec<f64>) {
+    pub(super) fn whole(&mut self, w: &TrackWorld, hours: Vec<f64>) {
         let n = &w.net;
         self.hours = hours;
         self.e = (0..n.edge_alive.len()).map(|e| edge_now(n, e)).collect();
@@ -804,8 +790,8 @@ impl Kept {
         for k in self.n.clone() {
             self.add_node(&k, 1);
         }
-        self.lines_moved(w, run_factor, &mut vec![]);
-        self.fleets_and_running(w, run_factor);
+        self.lines_moved(w, &mut vec![]);
+        self.fleet = cars_needed(w);
         self.weighed.clear();
         self.lines_all(w);
         self.meta_all(w);
@@ -1038,13 +1024,13 @@ impl Kept {
     }
 
     /// which line's money numbers moved since they were last worked out, if any (a pass over the lines)
-    fn money_moved(&self, w: &TrackWorld, run_factor: &[f64]) -> Option<String> {
+    fn money_moved(&self, w: &TrackWorld) -> Option<String> {
         if w.svc.lines.len() != self.money.len() {
             return Some(format!("line count ({}->{})", self.money.len(), w.svc.lines.len()));
         }
         let sh = self.slot_hours(&w.net);
         for l in 0..w.svc.lines.len() {
-            let now = line_money(w, run_factor, &sh, l);
+            let now = line_money(w, &sh, l);
             if now != self.money[l] {
                 return Some(format!("line {l}'s money ({:?} -> {now:?})", self.money[l]));
             }
@@ -1062,10 +1048,10 @@ impl Kept {
 
     /// Every line's money worked out again (a pass over the lines: each one's few numbers) and the lines whose money
     /// numbers moved added to `moved`.
-    fn lines_moved(&mut self, w: &TrackWorld, run_factor: &[f64], moved: &mut Vec<u32>) {
+    fn lines_moved(&mut self, w: &TrackWorld, moved: &mut Vec<u32>) {
         let sh = self.slot_hours(&w.net);
         let nl = w.svc.lines.len();
-        let now: Vec<LineMoney> = (0..nl).map(|l| line_money(w, run_factor, &sh, l)).collect();
+        let now: Vec<LineMoney> = (0..nl).map(|l| line_money(w, &sh, l)).collect();
         for l in 0..nl.max(self.money.len()) {
             if now.get(l) != self.money.get(l) {
                 moved.push(l as u32);
@@ -1077,16 +1063,6 @@ impl Kept {
         moved.sort_unstable();
         moved.dedup();
         self.money = now;
-    }
-
-    fn fleets_and_running(&mut self, w: &TrackWorld, run_factor: &[f64]) {
-        self.fleet = cars_needed(w);
-        let mut running = [0.0; DAY_ROWS * 5];
-        for (k, r) in running.iter_mut().enumerate() {
-            let row = (k / 5).min(DAY_ROWS - 1);
-            *r = super::money::running_cost_with(w, run_factor, row, w.net.period_slot()[k % 5]);
-        }
-        self.running = running;
     }
 
     fn meta_all(&mut self, w: &TrackWorld) {
@@ -1489,10 +1465,6 @@ impl Kept {
 
     pub(super) fn fleet(&self) -> [u32; FLEETS] {
         self.fleet
-    }
-
-    pub(super) fn running(&self, k: usize) -> f64 {
-        self.running[k.min(DAY_ROWS * 5 - 1)]
     }
 
     /// whether the shares are kept for these hours (else `shares_for` works them out whole for them first)
