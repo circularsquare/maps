@@ -70,6 +70,12 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
 ## Files
 - artifacts/trainworld/scratch/t7581/stops.py and stops.txt: what a stop costs and average speeds, from the rules.
 
+- Same turn, after upkeep: the second table with every mode (T-7581.md "The second table"), which showed the metro
+  needs a 10-car cap and no new spacing rule, and that monorail's car holds more than the new train's; three sketches
+  of picking a mode (artifacts/trainworld/scratch/t7581/mockup-modes.png; leaning B with C's table behind it); one
+  pool of cars for metro, train and intercity so switching is free. Six questions are with her (Open item 1).
+  WebSearch: 15 of 200 used.
+
 ## When a turn ends (her 12-23)
 Never end on "next from me is X": do X. After answering her, go on in the same turn to the first item under "Open, in
 order" in T-7581.md that does not wait on her. Questions she can answer meanwhile go to her in a message as soon as
