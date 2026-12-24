@@ -31,7 +31,7 @@ number as far as the panel would let the player click.**
 ## What the player will see
 | They do | They see |
 |---|---|
-| Turn a terminal back into a plain station; two lines go from every 4 min to 8 | Both boxes say 8 min. The box's hover, and minus's, say what is full and "Goes back to 4 min when there's room" |
+| Turn a terminal back into a plain station; two lines go from every 4 min to 8 | Both boxes say 8 min. The box's hover, and minus's, say what is full and "Goes back to 4 min when track space is freed" |
 | Build the terminal again, now or a month later, also after saving | Both say 4 min again. Half the room gives both about 6 |
 | Reroute a line onto full track: it says "none" in red. Then make room | Its trains come back by themselves |
 | Construct a new line set to 4 min where there is no room | "none" now, 4 min once there is room |
@@ -119,6 +119,6 @@ count lines' round trips, so its lines can then wait and come back too. DECISION
 ## Not asked for (not in the build)
 After an edit that cuts lines, a note naming how many now run less often. It would warn at the moment things get messed up, which the hover doesn't.
 ## For Anita
-Ask Anita: new hover text on a line's headway or train count, under the text that says what is full. Old: none. New: "Goes back to 4 min when there's room" (or "Goes back to 12 trains when there's room"). OK?
+Ask Anita: new hover text on a line's headway or train count, under the text that says what is full. Old: none. New: "Goes back to 4 min when track space is freed" (or "Goes back to 12 trains when track space is freed"). OK?
 Ask Anita: you break a terminal, so lines A and B both drop from every 4 min to every 8. Later you run A less often to make room for a new line C. B takes that room first, because it is still going back to 4 min. To give the room to C, you'd set B to 8 min yourself, and then it stays there. OK, or should lines only go back up when you click a button on them? I'd say OK.
 VERDICT: simplest
