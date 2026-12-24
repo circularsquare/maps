@@ -180,3 +180,18 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   minutes; what to look up before building; acks due to her; when she looks). Delete
   scratch t7600/fetched_mlit/jp2015_pref_annual_rep.csv once she has agreed the plan.
 - Open with her: Beijing-Shanghai at about 21 thousand a day; whether she agrees to leave shorter long trips alone.
+
+## 12-23 20:57
+
+- Her 20:55 "ok." to: only trips over 300 km change, shorter long trips stay as today (calls table). Yes, 14.4
+  includes her 1.2.
+- The first plan check FAILED (notes/T-7600-check.md): the computed far level is undefined or in the thousands in
+  about twenty countries, and at 7-10 in Canada and Australia it puts 2-5 times the counted trips on trunk pairs.
+- The plan is rewritten a third time (commit 50ab0e382): the level is capped at 2, so 24 countries (5.3bn people) go
+  to the rule and 75 stay within 4% (France -15%, Italy -16%); nobody rises. Levels stored in
+  pipeline/far_levels.json. One landing L1, world data, after T-7577, 120 minutes.
+- Running: the same reviewer's second check (report2.md in scratch t7600/plancheck/).
+- Asked of her 20:57: the cap (nobody rises; Australia and Canada stay); publish with the trips abroad switch or
+  earlier. Still open: Beijing-Shanghai at about 21 thousand.
+- When the check passes: append it to notes/T-7600-check.md, message the world data orchestrator, delete
+  scratch t7600/fetched_mlit/jp2015_pref_annual_rep.csv.
