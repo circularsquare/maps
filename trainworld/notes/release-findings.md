@@ -3,3 +3,4 @@
 - T-7316 (12-21, review/t7316-opus-review2.md, four small ones, none visible): RunSnap::swap_into can miss a new table without an error; same_rates repeats LineRates by hand; the train key loop is written twice in service/eras.rs; two stale comments. Take with T-7313 or T-7343.
 - T-7360 (12-21, its report): the test t7286_laying_oneway_single_links_to_carrying_track (wasm/conns_tests.rs) gives add_station_as a piece id where it takes a node, so its E station is probably not on the single.
 - T-7632, privacy page: before it goes online, set its date line to that day, and check on the server how long the Cloudflare backups are kept (the page says 7 days; the README says 7, the script's default is 14).
+- **Privacy page wording for reports (T-7665, a-2026-12-24-45):** reports now say what the map was showing and whether the graphics were lost. The two changed phrases go into app/public/privacy.html on Anita's OK, before the release that carries it.
