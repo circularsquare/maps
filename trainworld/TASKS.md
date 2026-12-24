@@ -796,7 +796,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Constructing a station never stops a line that was running
   - Other: notes/T-7487.md
 - T-7736 [P2] {L:track-rework} Lines run on four tracks set two up, two down
-  - Context: Two live 0.5.1.1 reports on 12-24: a new line on planned four-track (two up, two down) says 'No route near X', and 'Unreachable stop' where one-way tracks meet two-way track at Coney Island. Stops go in, so T-7726 doesn't fix it. Cause unknown, maybe one for both.
+  - Context: Two live 0.5.1.1 reports on 12-24. Tracks are joined by position, never by direction, so an up track can meet a down track and no train passes; the game says "No route near X" about a stop and never names the joint. 11 shapes, on master too (notes/T-7736.md).
   - Goal: Such a line runs, or the game says which joint is missing
   - Other: notes/player-bugs-2026-12-24.md, Third look
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
