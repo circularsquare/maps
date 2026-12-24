@@ -1,5 +1,7 @@
 # T-7617: drawn track is one curve between the rails it joins
 
+**Call made mid-build, 12-24 02:49 (orchestrator, answering t7617):** two bounds of the new tests change. (1) A lead-in is no tighter than 0.8 of the S that fits by hand where that S is under the widest curve the speed setting allows, and no tighter than 0.75 of that widest curve where it isn't (150 m on, 3 m aside gives 1,366 m of 1,796 m, from lead_in_capped, which this task doesn't change; two loose singles give the same). The match with the reference holds everywhere. (2) Crossovers and tail merges stay as they are and aren't held to 5 cm of the reference (they stray 15 to 16 cm: one smooth ramp against two arcs). They are checked as one S with its ends on the rails, nowhere tighter than 0.65 of the S by hand.
+
 Planned by reading and by the calculations in `notes/T-7617.md`. Nothing was built or run. For the update after 0.5.1.
 
 Anita, 12-23: "can we drop the correction and do this the right way? and make certain we dont just patch more corrections? of course dont want to hold 0.5".
