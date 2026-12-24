@@ -275,7 +275,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24: 'right now we have just like 3 rows of text per type of vehicle which is hard to parse'. One row a kind with a bar: in use in the mode's color, not in use faded, spare tan, the bar longer for more vehicles. Trains becomes Vehicles.
   - Goal: One glance shows how many vehicles of each kind run, wait and are spare
   - Other: notes/T-7679.md; app/src/ui/MoneyTab.tsx
-- T-7680 [P2] {L:small-fixes} The first click after Make line works
+- T-7680 [P2] {L:small-fixes} The first click after Make line works (taking, 2026-12-24, agent t7680)
   - Context: Seen playing live 0.5.1.1 on 12-24: right after Make line the name box is open, and the first click on Copy line does nothing. Closing the box moves the button from under the pointer, so the click lands beside it. Twice out of two; other buttons there probably do the same.
   - Goal: A click on any button in the line panel works while the name box is open
   - Other: artifacts/trainworld/scratch/r0511/live/17_firstclick.png
@@ -437,6 +437,14 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route keeps ending at the station it was drawn to, also when that station was blueprint
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section
+- T-7691 [P2] {L:other-modes} {goal:T6} Every kind of train is one row in one table
+  - Context: Landing 1 of the new modes plan (T-7581, checked 12-24): speeds, car room, prices and limits of each train type stand in several places today. One type table holds them; no figure changes. Later landings add types and kinds as rows.
+  - Goal: Speed, room, price and limits of every train type are read from one table, with no change in any game
+  - Other: Plan: notes/T-7581-plan.md landing 1; notes/T-7581-check3.md
+- T-7692 [P2] {L:other-modes} {goal:T6} Each train type can have its own acceleration
+  - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
+  - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
+  - Other: Plan: notes/T-7581-plan.md landing 3; notes/T-7581-check3.md. After T-7691
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
