@@ -226,6 +226,22 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms
   - Context: Hovering a ferry port says 'Nobody waiting on the platforms': that message only tells trams from everything else. Seen while building T-7485, whose lineVehicle in game/world.ts gives the vehicle.
   - Goal: A port's hover says port, a bus stop's says stop
+- T-7599 [P2] {L:small-fixes} Setting stops on huge saves doesn't crash the game
+  - Context: In-game report 1798071765, 0.4.7.4, about 7,000 stations: the track model crashes when stops are set, and the change is lost. Cause unknown; the save is needed.
+  - Goal: Stop edits on that save apply
+  - Other: orch15/reports/findings.md 1.2
+- T-7602 [P3] {L:small-fixes} Dropping a line within its group doesn't nest groups
+  - Context: pugl, beta (video): each drop between a group's only two lines puts another group around them. Confirmed in the code: the emptied outer group stays since T-6897.
+  - Goal: That drop changes nothing
+  - Other: orch15/reports/findings.md; LinesTab.tsx 624-631
+- T-7603 [P3] {L:small-fixes} Ferries over 400 km find a way around land
+  - Context: natteru: Hurghada to Jeddah says 'No water path found'. Over 400 km only a straight line is tried. Workaround: shift click waypoints.
+  - Goal: Hurghada to Jeddah works without waypoints
+  - Other: orch15/reports/findings.md; route.ts 1011-1014
+- T-7604 [P3] {L:small-fixes} A cancelled new line gives its number back
+  - Context: natteru: line numbers went 1, 3, 4, 5. A cancelled line's number stays taken for 5 seconds; that they did this is a guess.
+  - Goal: The next line gets the lowest free number
+  - Other: orch15/reports/findings.md; lineActions.ts 44-55
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
