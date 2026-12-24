@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 14:53
+Updated: 2026-12-23 19:10
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37, since the 12-22 15:36 reboot). Its track landings come first: it writes
@@ -10,6 +10,8 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 (t6293 and t6814b's sweeps pass it). No figure should move from it; if one does, tell the main orchestrator.
 
 ## Next
+
+0. **0.5.1 is held (main orchestrator, 12-23 19:05)**: trips after an edit are slow on a big save, already so on freeze 142834. Until it says 0.5.1 is out: keep freezes 183010 and 142834, commit nothing that changes registry.json, market-rows.json or demand code, and **don't start the solve queue**, though it offered 4 cores: every run ends by syncing those two files to master.
 
 1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam, Venezuela, Canada and the 18 of 12-21/22 are all accepted (Nigeria by Anita, 12-22 14:55);
    newest publishable freeze: the last in data/frozen. Running again since 12-22 16:59: a fit measure, then 8 countries in 5 jobs (`rebuildq.py status`), reach 5 km.
