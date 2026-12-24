@@ -237,18 +237,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
-- T-7649 [P2] {L:small-fixes} Reports say when the map's graphics were lost
-  - Context: Built and reviewed with T-7628, kept out because the privacy page doesn't name it yet: a line about the last loss goes with the player's next report, and the count tells losses while calculating apart. notes/T-7628-line.patch (not test-applied yet).
-  - Goal: A report after a loss says what the game was doing, and the privacy page names it
+- T-7649 [P2] {L:small-fixes} The privacy page names what reports carry about the map
+  - Context: Reports now say what the map was showing and whether its graphics were lost. The privacy page doesn't name that yet: two phrases are drafted and wait for your OK (a-2026-12-24-45). They go in before the release that carries the new reports.
+  - Goal: The privacy page says everything a feedback report sends
   - Other: notes/T-7628.md
 - T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops
   - Context: Found from one player's racket-shaped tram (in-game report 1798113797). Right-clicking a stop to make a line with exact stops turn into a loop drops every stop made only on the way back, with no message: 7 of 16 in the scene. In 0.5.1 and on master.
   - Goal: A line turned into a loop keeps every stop it made in either direction
   - Other: notes/player-bugs-2026-12-24.md
-- T-7665 [P2] {L:small-fixes} Reports say what the map was showing (taking, 2026-12-24, agent t7665)
-  - Context: Two players on 0.5.1 saw track and lines vanish with the graphics still working, and their reports can't say why. The report gets the view, selection, what is hidden, how much was drawn and graphics errors; T-7649's line gets the time since the last network change. Two small fixes for a map that comes back after a loss.
-  - Goal: The next report of vanished lines shows whether they were faded, hidden, never drawn or lost by the graphics card
-  - Other: Plan: notes/T-7650-plan.md (Landing 2). Together with T-7649
 - T-7669 [P3] {L:small-fixes} {after:T-7661} Loop stop edits respect one-sided platforms
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for

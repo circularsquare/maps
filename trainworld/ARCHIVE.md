@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7665 [P2] {L:small-fixes} Reports say what the map was showing (2026-12-24): Reports carry a map line (view, zoom, hidden and faded lines, strokes drawn) and the last graphics loss, to find why lines vanish for some players (T-7650). Close check (Neon): done.
 - T-7679 [P2] {L:small-fixes} Vehicles list with bars in the Money tab (2026-12-24): One row per kind owned with a bar (length by the logarithm of the count, parts at true shares) and a hover; which pool a line draws on is said once, in fleets.ts. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-6535 [P2] {L:accounts-server} A stop click right before a reload is always saved (2026-12-24): closed without code: Done by later work: every reload goes through leave(), which waits for the save; the 1.5 s limit is left only on the save made when the graphics are lost.
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first (2026-12-24): closed without code: Its goal is met: tests are keyed to rules, with the gate and the clearest cuts in. The further cuts would remove about 140 of 1,443 tests, not worth a task.
