@@ -97,3 +97,5 @@ Rules of thumb from this one:
 - From her yes to live, with text changes to make after the yes: **about 2 hours**. With no changes after the yes: about 45 min (build, dry run, upload, push, verify).
 - Every text change after her yes costs a worker run and a landing, 15-40 min each; ask for the text OK early, before the benchmarks, so it overlaps.
 - Translations take ~40 min when a whole changelog is new; start them as soon as the changelog wording is OK'd.
+
+**Hotfix 0.5.1.1 (12-24):** her yes 12:55, live 13:20: about 25 min (upload 10, website push and Pages 2, then about 6 for Cloudflare's old copy of the page to run out, 10-minute cache). The final build and its checks were done before the ask, and all texts were OK'd before it.
