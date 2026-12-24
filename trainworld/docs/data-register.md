@@ -399,7 +399,7 @@ unconfirmed), not fetched; Italy has no all-mode set beyond Milan - Rome.
 | Nigeria | U tier 0 OSM; ? GRID3 schools, T-507 | U tier 0 (World Bank rate from 2011) | U OSM, no beds; ? GRID3 health facilities, T-507 | U FAAN via the press |
 | Spain, Italy, Austria, Belgium, Greece, Poland, Hungary, Netherlands, Portugal, Russia, Belarus, Ukraine, Turkey, Mexico, Sweden, Romania, Denmark, Switzerland, Serbia, Norway, Finland, Bulgaria, Czechia, Ireland, Albania, Wales, Scotland, Northern Ireland, the zones-only countries (Population above), the T-2695, T-2696 and T-2697 countries, Morocco, Algeria, Tunisia and Egypt (Population above), Israel and Palestine (Population above), the T-3620 and T-3762 countries (Population above) | U tier 0 OSM (pupils = population x World Bank 0-14 share x 0.9); ? national school registers not looked for | U tier 0 (Wikidata students where tagged, scaled to the World Bank tertiary rate) | U OSM, beds by the World Bank rule below | U OurAirports sites in the pack with Wikidata patronage, O&D share 1 (Tirana: none inside the pack) |
 
-Everywhere: places and parks from OSM, water from OSM (TIGER and StatCan in the US and Canada),
+Everywhere: places and parks from OSM, water from OSM (StatCan for Toronto only),
 world market from the packs. Airports (T-2896): U OurAirports sites; U a national authority's count where
 `pipeline/airport_passengers.csv` has one (China only so far), else U Wikidata patronage (P3872, CC0) under
 the rule in demand-worldwide.md (whole years, 2020-22 avoided, from the next rebuild); G ACI World's

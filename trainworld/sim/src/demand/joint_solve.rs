@@ -86,12 +86,10 @@ pub fn solve(args: Vec<String>) {
         let country = hv["country"].as_str().or(c["country"].as_str()).unwrap_or("US").to_uppercase();
         let curve = if fixed {
             pg.curve()
-        } else if let Some(km) = cross::commute_reach(&borders, &country) {
+        } else {
+            let km = cross::commute_reach(&borders, &country).unwrap_or_else(|| panic!("{id} ({country}): no commute reach; pipeline/borders.json needs commute_reach_default_km"));
             eprintln!("{id} ({country}): commute reach {km} km, power 1, no flat near end");
             kernel::Curve { pow: 1.0, km, flat_km: 0.0 }
-        } else {
-            let flat_km = get("--flat-km").map_or_else(|| kernel::flat_near_km(pg.decay_km, pg.decay_pow, &country), |v| v.parse().unwrap());
-            kernel::Curve { flat_km, ..pg.curve() }
         };
         let (ftab, dtab) = kernel::decay_tables(&z, curve);
         let ids: Vec<String> = hv["regions"]["ids"].as_array().map(|a| a.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect()).unwrap_or_else(|| vec!["".into()]);

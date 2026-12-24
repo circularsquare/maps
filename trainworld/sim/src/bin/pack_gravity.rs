@@ -5,8 +5,7 @@
 //!   cargo run --release --features demand --bin pack_gravity -- IN.json OUT.json
 //!       [--zone-m 2000] [--decay-km K] [--decay-pow A] [--decay-flat-km D] [--border-factor F]
 //!       [--tol 1e-4] [--coarse UNDER --ends FILE] [--threads 1]
-//!       (defaults: kernel::Params; the border factor's is 1, no effect; the flat near end's is
-//!       `kernel::flat_near_km` of the curve and the header's country, T-1091)
+//!       (defaults: kernel::Params; the border factor's is 1, no effect; the flat near end's is 0, none)
 //!
 //! `--threads` (T-3473): the balance's passes over this many threads, same result to the bit; sized to
 //! the caller's core claim, one by default.
@@ -34,7 +33,6 @@ fn main() {
     let mut p = kernel::Params::default();
     let mut tol = 1e-4f64;
     let (mut coarse, mut ends_path) = (None::<f64>, None::<String>);
-    let mut flat = None::<f32>;
     let mut keep_zones = false;
     let mut threads = 1usize;
     let mut given = vec![];
@@ -61,8 +59,8 @@ fn main() {
                 i += 1;
             }
             "--decay-flat-km" => {
-                flat = Some(val().parse().unwrap());
-                assert!(flat.unwrap() >= 0.0, "--decay-flat-km must not be negative");
+                p.decay_flat_km = val().parse().unwrap();
+                assert!(p.decay_flat_km >= 0.0, "--decay-flat-km must not be negative");
                 i += 1;
             }
             "--border-factor" => {
@@ -90,7 +88,6 @@ fn main() {
     let [inp, out] = <[String; 2]>::try_from(pos).expect("usage: pack_gravity IN.json OUT.json [--zone-m M] [--decay-km K] [--decay-pow A] [--decay-flat-km D] [--tol T]");
     let (header, bin) = pack::load_raw(&inp).unwrap_or_else(|e| panic!("{e}"));
     let city = pack::parse(&header, &bin).unwrap_or_else(|e| panic!("{e}"));
-    let hv: serde_json::Value = serde_json::from_str(&header).unwrap();
     let t0 = now_ms();
     let mut z = if keep_zones {
         assert!(coarse.is_none(), "--keep-zones keeps the pack's blocks: no --coarse");
@@ -105,13 +102,14 @@ fn main() {
         if !has("--border-factor") {
             p.border_factor = pg.border_factor;
         }
-        flat.get_or_insert(pg.flat_km);
+        if !has("--decay-flat-km") {
+            p.decay_flat_km = pg.flat_km;
+        }
         p.zone_m = pg.zone_m;
         kernel::zones_from_pack(&city, pg)
     } else {
         kernel::build_zones(&city, p.zone_m)
     };
-    p.decay_flat_km = flat.unwrap_or_else(|| kernel::flat_near_km(p.decay_km, p.decay_pow, hv["country"].as_str().unwrap_or("")));
     if let Some(under) = coarse {
         let path = ends_path.as_ref().expect("--coarse needs --ends");
         let raw = std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}"));

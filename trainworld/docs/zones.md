@@ -404,9 +404,8 @@ over every job in reach, in its own zone or another, so moving a zone line moves
 
 - **Within one pack** a pair uses the pack's own decay table and border factor, exactly as the pack
   does at runtime (with thin country's 4 km blocks too, docs/demand-kernel.md 1, T-852). Across
-  packs a block stands at the middle of its four squares. Every pack the solve balances takes the
-  its country's reach as a curve with no flat near end (T-1091's flat end is only for a pack in a
-  country with no reach) and ships it in its gravity block; a fixed neighbour keeps its own.
+  packs a block stands at the middle of its four squares. Every pack the solve balances takes
+  its country's reach as a curve with no flat near end and ships it in its gravity block; a fixed neighbour keeps its own.
 - **Across packs** a pair uses the great-circle distance between the two gravity zones' centres,
   cut at 150 km (beyond it the decay is under a thousandth of a 10 km pair's, and LODES's long
   links are mostly head-office addresses, notes/T-268.md), and a **border factor per region pair**:

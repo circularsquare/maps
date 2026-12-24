@@ -59,11 +59,11 @@ R_EARTH = 6371008.8
 # Every threshold the gate uses. `fail`/`warn`: (low, high), None for an open side; a figure outside
 # `fail` FAILs, outside `warn` WARNs. Set on the 67 packs of 2026-10-16 (notes/T-538.md). A check
 # that compares a pack with another source than its own only WARNs (the `_other` variants): a
-# census pack against GHSL, a TIGER mask against OSM water, jobs from a table against the 1% rule.
+# census pack against GHSL, Toronto's StatCan mask against OSM water, jobs from a table against the 1% rule.
 THRESHOLDS = {
     # structural
     "water_points_in_water": {"fail": (0.95, None)},       # OSM water by polylabel, in an OSM mask
-    "water_points_in_water_other": {"warn": (0.95, None)},  # ... in a TIGER or StatCan mask
+    "water_points_in_water_other": {"warn": (0.95, None)},  # ... in Toronto's StatCan mask
     "stations_on_land": {"fail": (0.95, None)},            # OSM railway=station|halt, outside the mask
     "school_rate": {"fail": (0.06, 0.35)},                 # weekday outings a resident
     "university_rate": {"fail": (0.001, 0.08)},

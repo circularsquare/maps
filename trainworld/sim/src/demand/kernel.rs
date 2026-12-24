@@ -47,16 +47,14 @@ pub struct Params {
     pub zone_m: f32,
     /// Walk band width for subzones, minutes. 0 = no bands; < 0 = one subzone per cell (exact).
     pub band_min: f32,
-    /// Gravity distance decay: f(d) = d^-decay_pow x exp(-d / decay_km), d in km (T-006: fitted
-    /// to LODES OD for New York; decay_pow 0 is the plain exponential). T-162 refitted decay_km
-    /// (29 -> 40) jointly with the US border factor on New York and Philadelphia LODES; T-198
-    /// flattened the near end to d^-0.8 exp(-d/30 km) (T-185: job-rich homes' trips were too
-    /// short). These are the US packs' values: a pack's gravity is used as shipped only when
-    /// they match it (`city_gravity`), so they change together with `build_city.py`'s.
+    /// Gravity distance decay: f(d) = d^-decay_pow x exp(-d / decay_km), d in km (decay_pow 0 is
+    /// the plain exponential). The pack's header or its country's commute reach
+    /// (`pipeline/borders.json`) sets the curve, never the country by name; a pack's gravity is
+    /// used as shipped only when these match it (`city_gravity`).
     pub decay_km: f32,
     pub decay_pow: f32,
     /// The decay is held at its value here inside this many km (T-1091, `Curve`); 0 none. A
-    /// pack's own gravity carries its value (`PackGravity::flat_km`), set by `flat_near_km`.
+    /// pack's own gravity carries its value (`PackGravity::flat_km`).
     pub decay_flat_km: f32,
     /// The decay's factor between home and work zones in different first-level regions (T-162:
     /// US states). Only for a gravity solved here or by `pack_gravity`: a pack's own gravity
@@ -321,8 +319,9 @@ impl Default for Params {
             zone_m: 2000.0,
             // T-720: a zone's cells 1 to 30 minutes from one station are not one walk
             band_min: 15.0,
-            decay_km: US_DECAY_KM,
-            decay_pow: US_DECAY_POW,
+            // only a city with no gravity block uses this curve: test cities, no shipped pack
+            decay_km: 30.0,
+            decay_pow: 0.8,
             decay_flat_km: 0.0,
             border_factor: 1.0,
             // T-371, T-372: 1.5 rather than the usual 2.0 (notes/T-371.md, T-372.md)

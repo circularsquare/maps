@@ -44,8 +44,8 @@ impl DemandApi {
         let t0 = now_ms();
         let mut city = pack::parse(header, bin)?;
         let mut base = Params { asc_rail: ASC_RAIL, ..Params::default() };
-        // T-277: a pack fitted on its own country's commuting (Toronto) ships its own distance
-        // curve; the default is the US one, so take the pack's rather than re-solve with that
+        // the pack ships its own distance curve; the default serves only a city with no gravity
+        // block, so take the pack's rather than re-solve with that
         if let Some(pg) = &city.gravity {
             if (pg.zone_m - base.zone_m).abs() < 0.5 {
                 base.decay_km = pg.decay_km;
