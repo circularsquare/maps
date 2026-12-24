@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-24 00:35
+Updated: 2026-12-24 01:14
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator since 12-23 23:00:
 trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (it sends a line when r051 is merged back; T-5548's solves then go first, and T-7505's memory run after them: tell it when they finish or stop).
@@ -47,6 +47,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 - **Kept for good**: gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz (3.6 GB). **Undo copies** in data/work: pre-T7495; pre-T6995 (2.1 GB) was
   due to go after 0.5.1, but its retired/ holds 147 files of retired Canadian zones: check they are in a kept freeze first.
 - **Open with her**: flagship-park pull (an ack); the retry limit for review-fix relaunches. **Uncommitted on purpose:** pipeline/world_plan.json, files runs write in app/src/game/. Stale: notes/T-2106/plan_edit_IDN_*.waves.json.
+- T-3838 landed (e1f95fac1); its 13 zones' market packs are right (road checked 12-24 01:12, against freeze 20261224-003355). Still to check once t5548-rest ends: drives, Cosenza - Reggio, Isle of Wight - London. pre-T6995/pre (1 GB) may go; keep its retired/ (in no freeze).
+- T-7627: 1,342 zones' direct flights name redrawn places. Add the `--air` job beside the AR/EC/IQ/AF solve.
 - registry.json's `legacyFrame` has no reader left (T-7289): drop it with the next registry change. indonesia.ps1 and brazil.ps1 end a failed build with exit 4, which the queue reads as "stopped"; backup.py leaves out .places.json. A job resumed after a sim landing gets its solve stage dropped first.
 
 ## From trainworld

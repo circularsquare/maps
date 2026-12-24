@@ -1019,6 +1019,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
   - Context: Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
+- T-7627 [P3] {L:world-rebuild} {after:T-3838 and T-5548} 1,342 zones list direct flights to places since redrawn
+  - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
+  - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
