@@ -1,0 +1,33 @@
+VERDICT: simplest
+
+1. **Simplest model:**
+   rule: where a train's run goes from one track piece to the next, the drawn line meets at one point with no gap; exceptions: none.
+   - `Tracks.meets` ([near.rs:72](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/near.rs#L72)) remains the single owner of shared places, fed into `ease_onto_doubles` ([near.rs:319](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/near.rs#L319)) and `Stops::of`/`view_places` ([table.rs:146](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/table.rs#L146), [table.rs:511](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/table.rs#L511), [table.rs:555](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/table.rs#L555)). Keeping `find_joints` for `mate`/`ties` and for ends not joined by a single run (run-to-run, branches, loop closure) is not a second model beside the new one; it answers different questions, and duplicate `stroke_of`/`drawing` in `table.rs` ([table.rs:753-763](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/table.rs#L753-L763)) are deleted.
+   - Keeping a line's side through a 60–80° corner is not a cheap alternative here: `order_bundles` ([order.rs:1-5](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/order.rs#L1-L5)) orders each bundle alone, and chains intentionally break at `JOINT_COS` so bundles don't follow lines around sharp corners; carrying order across separate bundles is rightly a separate follow-up.
+
+2. **edit time ok**
+   - No work is added to the edit path (`sim/src/track/net/` untouched). `Tracks::from_polylines` runs in the layout worker after edits; `route_joints` adds one sort and one linear pass over routed rows (43,204 on the big save), and building the row-to-stroke lookup moves work already done in `write_views` ([table.rs:753-763](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/table.rs#L753-L763)).
+
+3. **derived state: none**
+   - The row-to-stroke lookup is built in `Tracks::from_polylines` and dropped with `Tracks` at the end of `place_lines` ([mod.rs:201-211](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/mod.rs#L201-L211)); nothing is cached across edits.
+
+4. **visible: as asked**
+   - Gaps at the 8 sharp wide-station corners close at zooms ~13–16.5; the slanted crossings at lines 240 and 24 (and bulge at line 2) are the existing side-changes no longer hidden by a white gap. No new text, control, or refusal.
+
+5. **limits: ok**
+   - The stop rule ([T-7672-plan.md:76-80](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7672-plan.md#L76-L80)) compares against master's rule in the same run (no fixed speed or memory number). No penalty, refusal, or test limit is removed; 0 track rule rows added or rewritten (R37 and R39 in [track-rules.md:179-182](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L179-L182) already cover it).
+
+6. **gaps: two small implementation gaps to fix before launch**
+   - **Cut rows share the same `entry`:** `split_row_at` ([polylines.rs:708-721](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L708-L721)) clones `entry` across split pieces of one routed row (e.g. partial pair overlaps, crossovers, or a second pass over part of a piece). Step 3's "whose entry rises" ([T-7672-plan.md:62](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7672-plan.md#L62)) skips those cut-row joins, diverging from `consecutive_rows` ([polylines.rs:937-939](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L937-L939)) and `consecutiveRows` ([railPolylines.ts:442-444](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/railPolylines.ts#L442-L444)). Fix: give each row in `pack_rows` ([places_tests.rs:21-54](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/places_tests.rs#L21-L54)) a distinct `branch` (e.g. `i as f64`) so existing synthetic tests stay off `route_joints`, and pair every adjacent pair in `(line, run, branch)` after a stable sort by `(line, run, branch, entry)` (which preserves travel order on cut rows, including after `scramble_polylines` reverses a whole run).
+   - **`write_views` must still separate own-stroke rows from `drawn_by` rows:** [table.rs:777-784](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/places/table.rs#L777-L784) calls `write_stroke` (inserts bend points) only when `tracks.strokes[si].orig_row as usize == i` and `write_drawn` (no bend points) for `drawn_by` rows. Step 2 ([T-7672-plan.md:60-61](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7672-plan.md#L60-L61)) merges both into one per-row lookup on `Tracks`; state the `orig_row == i` check explicitly.
+   - **Verified ok:**
+     - **Edge shapes:** One-way lines (`sp[1]` absent) and mid-run turn backs (each row matched at its own travel end, `turned` for own strokes and nearest end within `half_m + JOINT_SLACK_M` for `drawn_by` strokes) work cleanly; two passes on the same piece on separate strokes aren't merged because only consecutive entries are paired; loop closure (`last -> first`) isn't paired by `route_joints` (matching `drawnJoins.ts:130-132`) and stays on `find_joints`.
+     - **Stop rule is checkable:** `places_real_save_route_joints_against_the_angle_rule` has `laid.tracks` and `laid.zooms[z].res.runs`, so the worker can compute gained lines and 1-hop bundle neighbours directly in the test.
+     - **Readers, allowlist, fixtures, budget:** Every reader in the plan matches master (`near.rs`, `table.rs`, `bundle.rs:905`, `bundles.rs:16`, `places_tests.rs:96,199,1533,1558`, `docs/ui-map.md:392`). `places_tests.rs` is exempt under `UNKEYED` ([track-rules.mjs:154](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L154); note the actual heading in `ui-map.md:241` is `High-speed track`). Both Done commands are allowed by [worker_allowlist.py:280,660](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L280) and [agent_cargo.py:995-1005](file:///C:/Users/anita/projects/maps/trainworld/tools/agent_cargo.py#L995-L1005) (when the worktree is named `t7672`). Both saves exist in `artifacts/trainworld/perfbench/saves/`, all 3 comparison PNGs exist in `artifacts/trainworld/review/`, master's I5 count (23) and the 2-run reproduction stop rule are stated, and the runs fit the budget.
+
+## Goals
+
+- goal Lines 2 still untrue: within-run joins are guaranteed, but joins between runs, at a loop's closing seam, and on branches still rely on the distance-and-angle rule (`find_joints`); held by nobody.
+- goals: none further away.
+
+CHECK: PASS WITH FIXES
