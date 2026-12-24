@@ -46,6 +46,7 @@ import { mergeNet } from "../map/networkEval";
 import type { NetworkBuffers } from "../map/networkTypes";
 import { setDrawParams } from "../map/trackStrokes";
 import { anchor, anchorShift, anchorWanted, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
+import { workerText } from "../game/loadText";
 import { noteOpenFailure, openedFine } from "../game/openFailures";
 import { BETA_BUILD } from "../game/trackBuild";
 import { published } from "../game/localExtras";
@@ -77,13 +78,6 @@ export {
   reloadIntoGame, reloadTarget, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
 } from "./clockSaves";
 export type { GameChoice } from "./clockSaves";
-
-/** Text from the clock worker: it sends message keys (docs/localization.md "Workers"), worded here; anything else as it is. */
-export function workerText(s: string): string;
-export function workerText(s: string | undefined): string | undefined;
-export function workerText(s: string | undefined): string | undefined {
-  return s && /^(clockWorker|issues|loadText)\.[A-Za-z]+$/.test(s) ? t(s as MessageKey) : s;
-}
 
 /** T-1815: the panels' account reads, held while track previews are asked */
 const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);

@@ -27,7 +27,7 @@ import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { isBorderPair, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
-import { loadFailKey } from "../game/loadText";
+import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
 import { setBetaChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
@@ -379,8 +379,11 @@ async function dispatch(msg: ToClock) {
               if (panicked === null) console.error("real network did not load:", err);
               return;
             }
-            if (isPanic(err)) send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why: afterLoadPanic(err), game });
-            else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), game });
+            if (isPanic(err)) {
+              const why = afterLoadPanic(err);
+              if (!cs.api) throw err; // out of memory: no empty game goes on in its place
+              send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why, game });
+            } else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), game });
           }
         }
         const empty = msg.game && { ...msg.game, real: undefined };
@@ -427,7 +430,7 @@ async function dispatch(msg: ToClock) {
       // T-2820: after a panic nothing more is asked of the model, and the error is the first one
       const panic = isPanic(err);
       const error = panic ? panicWhy(err) : String(err);
-      send({ kind: "failed", error, detail: panic ? stopModel("startup", panicDetail(err, "init")) : undefined });
+      send({ kind: "failed", error, detail: panic ? stopModel(isMemoryFailure(error) ? error : "startup",panicDetail(err, "init")) : undefined });
     });
     // T-988: the game in hand claimed on the account, the other slots settled
     void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") panicState.panicOnLoad = true; void cloudKick(); });
@@ -1096,6 +1099,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (msg.when === "afterEdit") panicState.panicAfterEdit = true;
     else if (msg.when === "preview") panicState.panicOnPreview = true;
     else if (msg.when === "read") cs.api!.edge_polyline(0xffffffff, 0);
+    else if (msg.when === "memory") cs.api!.debug_fill_memory();
     else panicNow();
   },
   debugCash: (msg) => {

@@ -1,11 +1,12 @@
 // Rust panics (T-1007): the model's recovery, and the failures that name one (T-2374).
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
-import { last_panic, TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
+import { failed_alloc, last_panic, TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { NEW_GAME_FRAME } from "../game/cities";
 import { timeZoneTable } from "../game/localTime";
 import { FLEET_FIELDS, SAVE_DAMAGED, START_CASH, StorageReadError } from "./saveFile";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
+import { allocFailed } from "./deviceMemory";
 import { letGoSlot, saves } from "./slots";
 import { TRAITS } from "./editTraits";
 import { PROFILE_VARS, SLOTS } from "../map/profiles";
@@ -14,7 +15,7 @@ import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
 import { blocksIn, groundState, masksIn, openNetwork, roadFeed, streetsIn } from "./clockGround";
 import { restart } from "./clockMain";
 import { renumberLineRecords } from "./clockEdits";
-import { bindCashSync, cs, gameNow, mode, send, setMode } from "./clockState";
+import { bindCashSync, cs, gameNow, mode, send, setMode, wasmMB } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
 import type { EditOp } from "./protocol";
 import { LINE_INFO_STRIDE } from "./infoRows";
@@ -26,6 +27,9 @@ import { LINE_INFO_STRIDE } from "./infoRows";
 // network in it as a load does, from the network as it was after the last load or edit (`kept`;
 // an edit's panic always goes back to it, any other panic to the live network when it can still be
 // read). The main thread logs the panic and tells the player ("recovered").
+//
+// A model that ran out of memory is never rebuilt: the memory stays full, and a new model would go in beside the old
+// one. It is stopped at once, and only a page reload gives the memory back.
 
 export const EDIT_UNDONE: MessageKey = "issues.internal";
 export const MODEL_RESTORED: MessageKey = "clockWorker.modelRestored";
@@ -170,11 +174,23 @@ export function isPanic(err: unknown): boolean {
   return err instanceof WebAssembly.RuntimeError || (err instanceof Error && /recursive use of an object|null pointer passed to rust/.test(err.message));
 }
 
+/** The track module's failed allocation in words, null if it has not run out of memory. */
+function ranOut(): string | null {
+  const bytes = failed_alloc();
+  return bytes > 0 ? `${allocFailed(bytes)}, ${wasmMB()} MB held` : null; // i18n-ignore
+}
+/** Asked before every rebuild, so one that ran out on the way, in a call whose error was dropped, stops there too. */
+function refuseIfRanOut() {
+  const why = ranOut();
+  if (why) throw new Error(why);
+}
+
 /** T-2820: a panic's real message. "recursive use of an object" is only the error of the next call on
- * a model a panic has already stopped, so the Rust panic's own text comes first when there is one. */
+ * a model a panic has already stopped, so the Rust panic's own text comes first when there is one. A failed
+ * allocation leaves no text (it aborts as a bare "unreachable"), so it is asked before any older panic's. */
 export function panicWhy(err: unknown): string {
   let rust = "";
-  try { rust = last_panic(); } catch { /* the module did not start */ }
+  try { rust = ranOut() ?? last_panic(); } catch { /* the module did not start */ }
   return (rust || (err instanceof Error ? err.message : String(err))).replace(/\s+/g, " ").trim();
 }
 
@@ -208,6 +224,7 @@ export function newModel(): TrackApi {
 
 /** A new, empty model in place of one a panic left unusable. */
 function replaceModel(old = cs.api!) {
+  refuseIfRanOut();
   (old as unknown as { __destroy_into_raw(): number }).__destroy_into_raw();
   newModel();
   masksIn.clear();
@@ -218,11 +235,13 @@ function replaceModel(old = cs.api!) {
 }
 
 /** T-2820: a panic while a game opens: nothing more is asked of the stopped model, and what comes
- * next (the slot it was opened over, a new game, the failure screen) starts on a new one. */
+ * next (the slot it was opened over, a new game, the failure screen) starts on a new one, or after a failed allocation
+ * on none (`cs.api` null): the page reloads into the start menu. */
 export function afterLoadPanic(err: unknown): string {
   const why = panicWhy(err);
   console.error("Rust panic while opening a game:", why); // i18n-ignore
-  replaceModel();
+  if (ranOut()) stopModel(why, why);
+  else replaceModel();
   return why;
 }
 
@@ -268,7 +287,7 @@ function adoptCopy(k: Kept) {
 async function rebuildModel(old: TrackApi, fromKept: boolean): Promise<number> {
   let k = kept;
   if (!fromKept) {
-    try { k = modelNow(old); } catch { /* held: use what was kept */ }
+    try { k = modelNow(old); } catch { /* held: use what was kept (`replaceModel` refuses if the copy ran out of memory) */ }
   }
   if (!k) throw new Error("no network was kept");
   // a copy read from the live model holds every edit; the one kept, those before the journal's
@@ -286,8 +305,8 @@ async function rebuildModel(old: TrackApi, fromKept: boolean): Promise<number> {
       let ok = false;
       try { ok = !!panicState.replayEdit && await panicState.replayEdit(e.op, e.at); } catch (err) {
         // a panic leaves the new model's borrow held: open the copy again, without the journal
-        console.error("clock: an edit made again after a panic threw; the copy is opened without the edits after it:", err); // i18n-ignore
         replaceModel();
+        console.error("clock: an edit made again after a panic threw; the copy is opened without the edits after it:", err); // i18n-ignore
         await openNetwork(k.net);
         made = 0;
         break;
@@ -332,6 +351,7 @@ export async function recover(err: unknown, what: string, notice: string, fromKe
 async function repair({ old, detail }: { old: TrackApi; detail: string }, notice: string, fromKept = false, preview = false) {
   if (panicState.modelDown) return;
   try {
+    refuseIfRanOut();
     if (preview) panicState.previewsOffAt = cs.trackVersion;
     else {
       const now = Date.now();

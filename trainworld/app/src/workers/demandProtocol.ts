@@ -494,7 +494,7 @@ export type FromDemand =
   | { kind: "closed"; memBytes: number; heap?: Heap }
   | { kind: "failed"; error: string }
   /** T-1174: the WASM panicked (or ran out of memory): every object it holds may be left borrowed,
-   * so the worker does nothing more and the page replaces it. `panic`: `last_panic()`'s text */
+   * so the worker does nothing more and the page replaces it. `panic`: the failed allocation, else `last_panic()`'s text */
   | { kind: "dead"; error: string; panic: string; memBytes: number }
   /** T-7173: a crowding or capacity call was refused and recovered in place; English line for twstats */
   | { kind: "recovered"; line: string }

@@ -24,7 +24,7 @@ import { openInactive, putInactive } from "./clockInactive";
 import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
 import { clearLedgers, ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
-import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
+import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, openFailReason, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { copyOf, cs, dayPinned, dayShift, heldCharges, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { runningRelease } from "../game/release";
@@ -514,9 +514,9 @@ export async function whole(msg: Extract<ToClock, { kind: "import" | "export" | 
     } catch (err) {
       if (isPanic(err)) {
         if (msg.kind !== "import") throw err;
-        // T-2820: rebuilt on the game the player had, then the reason this file did not open
+        // T-2820: rebuilt on the game the player had (or stopped, out of memory), then the reason this file did not open
         await recover(err, msg.kind, MODEL_RESTORED, true);
-        send({ kind: "loaded", from: "file", clock: gameNow(), error: SAVE_PANIC, why: panicWhy(err), game });
+        send({ kind: "loaded", from: "file", clock: gameNow(), ...openFailReason(err, panicWhy(err), SAVE_PANIC), game });
         return;
       }
       // "file": the main thread keeps the game it has

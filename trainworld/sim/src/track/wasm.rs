@@ -298,13 +298,14 @@ thread_local! {
 #[wasm_bindgen(start)]
 fn start() {
     std::panic::set_hook(Box::new(|info| {
+        crate::heap::clear_failed_alloc();
         let text = info.to_string();
         LAST_PANIC.with(|p| if let Ok(mut p) = p.try_borrow_mut() { *p = text; });
     }));
 }
 
-/// T-2820: the last panic's message, empty if none. Borrows no exported object, so it can be called
-/// after a panic has left a `TrackApi` unusable.
+/// T-2820: the last panic's message, empty if none (a failed allocation leaves none: `heap::failed_alloc`). Borrows no
+/// exported object, so it can be called after a panic has left a `TrackApi` unusable.
 #[cfg(all(target_arch = "wasm32", not(feature = "demand")))]
 #[wasm_bindgen]
 pub fn last_panic() -> String {
@@ -368,9 +369,19 @@ impl TrackApi {
         panic!("a test panic (T-1007)");
     }
 
+    /// The dev probe for a full memory: two blocks of the largest size there is never fit in WASM's 4 GB beside
+    /// anything else.
+    pub fn debug_fill_memory(&mut self) {
+        for _ in 0..2 {
+            std::mem::forget(std::hint::black_box(Vec::<u8>::with_capacity(isize::MAX as usize)));
+        }
+    }
+
     /// An empty network for a city: its origin and running side (right in the US).
     #[wasm_bindgen(constructor)]
     pub fn new(origin_lon: f64, origin_lat: f64, right_hand: bool) -> TrackApi {
+        #[cfg(all(target_arch = "wasm32", not(feature = "demand")))]
+        crate::heap::clear_failed_alloc();
         TrackApi {
             w: TrackWorld::new(Network::new(origin_lon, origin_lat, right_hand)),
             last: None,

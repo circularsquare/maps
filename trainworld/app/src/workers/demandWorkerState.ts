@@ -1,6 +1,6 @@
 // The demand worker's shared state and small helpers (T-2374).
 
-import { DemandApi, EverydayApi, IntercityApi, MarketPacks, last_panic, wasm_heap_bytes, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
+import { DemandApi, EverydayApi, IntercityApi, MarketPacks, failed_alloc, last_panic, wasm_heap_bytes, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
 import { CITIES, type CityId } from "../game/cities";
 import { EMPTY_ATTRACTIONS, type AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
@@ -8,6 +8,7 @@ import { type BareFigures, type ClusterFacts, type DemandNetwork, type FromDeman
 import { LOAD_SCALE, addInto, stepOf, toF32 } from "./exactSum";
 import { cellBox, periodSigs, type Box, type Cluster, type PopView } from "./demandClusters";
 import { ShownPop, type SnapFares } from "./demandShown";
+import { allocFailed } from "./deviceMemory";
 
 export type SolveJob = Extract<ToDemand, { kind: "solve" }>;
 export type Query = Exclude<ToDemand, { kind: "init" | "open" | "solve" | "go" | "whole" | "endLocal" | "close" | "corridorsAgain" | "rows" | "debugPanic" | "attractions" | "periods" | "first" | "view" | "loads" | "zones" | "facts" | "aside" }>;
@@ -477,7 +478,11 @@ export function died(err: unknown) {
   if (dead) return;
   dead = true;
   let panic = "", memBytes = 0;
-  try { panic = last_panic(); memBytes = wasm_memory_bytes(); } catch { /* the instance is past reading */ }
+  try {
+    const bytes = failed_alloc();
+    memBytes = wasm_memory_bytes();
+    panic = bytes > 0 ? allocFailed(bytes) : last_panic();
+  } catch { /* the instance is past reading */ }
   sendMessage({ kind: "dead", error: String(err), panic, memBytes });
 }
 /** T-1205: `done`'s peak is its solve's (reset as each job starts) */
@@ -495,7 +500,7 @@ export function oomNow() {
   dead = true;
   let memBytes = 0;
   try { memBytes = wasm_memory_bytes(); } catch { /* the module has not started */ }
-  sendMessage({ kind: "dead", error: "RuntimeError: unreachable executed", panic: "out of memory: 57318568 bytes could not be allocated", memBytes }); // i18n-ignore: diagnostics, not shown to players
+  sendMessage({ kind: "dead", error: "RuntimeError: unreachable executed", panic: allocFailed(57318568), memBytes }); // i18n-ignore: diagnostics, not shown to players
 }
 /** `debugPanic` now: a panic swallowed (as a pack's rejection once swallowed one), then the next
  * call on the object finds its borrow held: the pair of errors T-1174 saw, in that order */

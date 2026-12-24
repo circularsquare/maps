@@ -1,5 +1,6 @@
 // T-1007: forced panics in the clock worker (dev server only), recovery and state: a panicking edit
-// is undone, an idle or read panic keeps the state, the fourth non-preview panic in a minute leaves the model down.
+// is undone, an idle or read panic keeps the state, the fourth non-preview panic in a minute leaves the model down,
+// and so does the first failed allocation.
 //   node trainworld/checks/t1007-panic.mjs [url]   (about 2 minutes)
 import { readFile } from 'node:fs/promises';
 import { GAME_NAVIGATION, launchChrome, importSave, demandFinal } from './lib.mjs';
@@ -102,10 +103,30 @@ try {
   check('B3 feedback and download keep the terminal read panic and repair limit', report.every(s =>
     s?.includes('Rust panic in debugPanic, last edit route') && !s.includes('Rust panic in edit route') && s.includes('repairs attempted: 3') && s.includes('too many panics') &&
     /\n\s+at /.test(s) && !s.includes('recursive use')), JSON.stringify(report));
-  // ---- phase C: the real save, after a reload (own page state)
+  // ---- phase M: the model out of memory stops at once, never rebuilt in the full memory; Reload opens the game
   await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await settle(1500);
+  const m1 = await route(-74.30, 40.65, -74.24, 40.65);
+  check('M1 track placed before the memory runs out', m1.ok, JSON.stringify(m1.issues));
+  const gameNumber = () => page.evaluate(async () => (await import('/src/workers/clockClient.ts')).gameStamp.peek());
+  const numberBefore = await gameNumber(), errorsBefore = consoleErrors.length;
+  await page.evaluate(() => window.tw.client.debugPanic('memory'));
+  await page.locator('.demand-stopped-note').waitFor({ timeout: 30000 });
+  await settle();
+  const told = consoleErrors.slice(errorsBefore);
+  check('M2 one failure, named with its size, no repair tried', told.length === 1 &&
+    /Rust panic in debugPanic.*: out of memory: [1-9]\d* bytes could not be allocated, [1-9]\d* MB held/.test(told[0]) && told[0].includes('repairs attempted: 0'), JSON.stringify(told).slice(0, 600));
+  check('M2 one notice, nothing rebuilt', await page.locator('.demand-stopped-note').count() === 1 && await gameNumber() === numberBefore);
+  const m3 = await route(-74.0, 40.58, -73.95, 40.58);
+  check('M3 edits are refused cleanly', !m3.ok && m3.issues.length === 0, JSON.stringify(m3));
+  await page.evaluate(() => { window.__t1007BeforeReload = true; });
+  await page.locator('.demand-stopped-note button').click();
+  await page.waitForFunction(() => !window.__t1007BeforeReload && window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
+  await settle(1500);
+  const m4 = await route(-74.30, 40.65, -74.24, 40.65);
+  check('M4 Reload opens the game and track can be placed', m4.ok && await page.locator('.demand-stopped-note').count() === 0, JSON.stringify(m4.issues));
+  // ---- phase C: the real save, in the reloaded page
   const bytes = await readFile(playerSave('typical'));
   await importSave(page, bytes);
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 120000 });

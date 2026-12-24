@@ -676,7 +676,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
 
 #### Rust panics
 
-- **A Rust panic in the track model** [T-1007] leaves its wasm-bindgen borrow held, so the clock
+- **A Rust panic in the track model** [T-1007] (a failed allocation is the next rule) leaves its wasm-bindgen borrow held, so the clock
   worker makes a new `TrackApi` and opens the network of the last load or edit in it as a load
   does (an edit's panic always goes back to before the edit; any other uses the live network when it
   can still be read). The network copy it opens (`kept`, clockPanic.ts) is taken at a quiet moment (1.5 s with no
@@ -693,10 +693,15 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   20 s for a mask, or panics (the copy is then opened again alone), is lost with the ones after it: the notice says so and the slot is not written until the next edit. Then the main thread logs the panic and says so in the notice area. Undo
   history and the draft are lost. Four panics in a minute or nine overall stop the model and prompt a reload from autosave.
   A preview panic counts toward neither limit and disables previews until the next edit. On the dev server, `?debug=1` has
-  `tw.client.debugPanic("now" | "read" | "afterEdit" | "preview")`. The first panic's own message comes from
+  `tw.client.debugPanic("now" | "read" | "afterEdit" | "preview" | "memory")`. The first panic's own message comes from
   `last_panic()` (T-2820), since "recursive use of an object" is only the next call on the stopped model. A panic while
   a game opens replaces the model before anything else runs: the player gets `clockWorker.savePanic` with
   that message, and the game they had, or a new one, goes on.
+- **A track model out of memory is never rebuilt** [T-7599]: it stops at once and the player is asked to reload (a game
+  that was opening goes back to the start menu, which reloads the page). The memory stays full, so a rebuild would put
+  a second copy beside the first; only a new page gives it back. A failed allocation leaves no panic message, so the
+  allocator notes its size and both modules give it as a plain number, which a full memory can still answer
+  (`failed_alloc`, sim/src/heap.rs); the app words it ("out of memory: N bytes could not be allocated", `allocFailed`).
 - **A Rust panic in a demand worker** [T-1174] (out of memory aborts the same way) leaves the
   objects it was in borrowed, so the worker posts `dead` with `last_panic()`'s text (the panic
   message, or the allocation that failed) and does nothing more; a pack that fails to open with a

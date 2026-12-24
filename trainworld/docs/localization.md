@@ -144,7 +144,7 @@ model's refusals). A worker that must write text imports `i18n/intl.ts` for form
 language with its job.
 
 The clock worker's notices and save reasons are sent as message keys (`"clockWorker.newer"`, `"issues.internal"`);
-`workers/clockClient.ts` `workerText` turns a key into text on the main thread. Default names written into a save
+`game/loadText.ts` `workerText` turns a key into text on the main thread. Default names written into a save
 ("Saved game", "Bus 3") are the save's data and stay as made; so do diagnostic details in logs.
 
 ## Names kept in lists and constants

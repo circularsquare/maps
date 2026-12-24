@@ -26,10 +26,8 @@ pub fn wasm_heap_peak(reset: bool) -> f64 {
     peak as f64
 }
 
-/// T-1174: an allocation the memory could not grow for aborts the instance as a bare `unreachable`
-/// with no message (the alloc error hook prints nowhere on wasm32), so its size is noted here first.
-struct NotingAlloc;
-static FAILED_ALLOC: AtomicUsize = AtomicUsize::new(0);
+/// The module's heap, counting the bytes in use.
+struct CountingAlloc;
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
 
@@ -41,22 +39,20 @@ fn grew(n: usize) {
 /// T-1594: the memory grows 32 MB at a time (`crate::heap`).
 static HEAP: crate::heap::Heap = crate::heap::Heap::new(32 << 20, 0);
 
-unsafe impl GlobalAlloc for NotingAlloc {
+unsafe impl GlobalAlloc for CountingAlloc {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         let p = HEAP.alloc(l);
-        if p.is_null() { FAILED_ALLOC.store(l.size().max(1), Ordering::Relaxed); } else { grew(l.size()); }
+        if !p.is_null() { grew(l.size()); }
         p
     }
     unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
         let p = HEAP.alloc_zeroed(l);
-        if p.is_null() { FAILED_ALLOC.store(l.size().max(1), Ordering::Relaxed); } else { grew(l.size()); }
+        if !p.is_null() { grew(l.size()); }
         p
     }
     unsafe fn realloc(&self, ptr: *mut u8, l: Layout, new_size: usize) -> *mut u8 {
         let p = HEAP.realloc(ptr, l, new_size);
-        if p.is_null() {
-            FAILED_ALLOC.store(new_size.max(1), Ordering::Relaxed);
-        } else {
+        if !p.is_null() {
             LIVE.fetch_sub(l.size(), Ordering::Relaxed);
             grew(new_size);
         }
@@ -69,7 +65,7 @@ unsafe impl GlobalAlloc for NotingAlloc {
 }
 
 #[global_allocator]
-static ALLOC: NotingAlloc = NotingAlloc;
+static ALLOC: CountingAlloc = CountingAlloc;
 
 thread_local! {
     static LAST_PANIC: RefCell<String> = RefCell::new(String::new());
@@ -94,15 +90,9 @@ impl DemandApi {
     }
 }
 
-/// T-1174: the last panic's message, or the allocation that ran out of memory; empty if neither.
+/// T-1174: the last panic's message, empty if none (a failed allocation leaves none: `heap::failed_alloc`).
 /// Safe to call on an instance a panic has left unusable: it borrows no exported object.
 #[wasm_bindgen]
 pub fn last_panic() -> String {
-    let bytes = FAILED_ALLOC.load(Ordering::Relaxed);
-    let panic = LAST_PANIC.with(|p| p.try_borrow().map(|p| p.clone()).unwrap_or_default());
-    match (bytes, panic.is_empty()) {
-        (0, _) => panic,
-        (b, true) => format!("out of memory: {b} bytes could not be allocated"),
-        (b, false) => format!("out of memory: {b} bytes could not be allocated; last panic: {panic}"),
-    }
+    LAST_PANIC.with(|p| p.try_borrow().map(|p| p.clone()).unwrap_or_default())
 }
