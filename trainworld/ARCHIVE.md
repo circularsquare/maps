@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7587 [P3] {L:timetables} Exact timetables keep placed trains and don't jump (2026-12-24): A day keeps whether it was evenly spaced, so + and - no longer space trains a player placed; the count covers both directions, and the chart keeps its zoom. Full suite 1,400 passed, held saves 0 failures. Raises the save level. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7670 [P2] {L:small-fixes} Stations don't draw on one Android phone (2026-12-24): One line where all shaders are compiled: a phone may otherwise use 16-bit whole numbers in fragment shaders, which breaks station boxes from station 2,520 up. Likely the cause of report 1798120031; not tried on such a phone. Close check (Neon): done.
 - T-7668 [P2] {L:checks} Tree builds count their own save level (2026-12-24): After copying the shared compiled files a tree always compiles its own crate again, so its save level and tests are its own. Release builds already did this. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7658 [P2] {L:passing-tracks} A train turning back at a station isn't passing it (2026-12-24): A line passes nothing at the station where it ends: it ranks after every line that goes on, so it moves no other line's stop and no train waits for it. Full suite and 11 held saves clean. Close check (Neon): done.
