@@ -8,6 +8,8 @@ By reading, 2026-12-24, against tree t7617 as it stands uncommitted (`addtrack.r
 
 A passing track ends joined to the line, or at a bare track end. A count of tracks counts tracks lying side by side, so a crossover, or a branch starting on a rail already there, adds none.
 
+**Added while building (orchestrator, 12-24):** T-7617 made drawn lines end on the rails, so `host_run` no longer saw a drawn single as a crossover. Fixed there, in the one owner (`HostRun::slant`; readers in `capacity.rs` and `wasm/polylines.rs`), so the count needs no rule of its own.
+
 ## One owner?
 
 **None fits today, so one small helper is added and used by all three.** What exists:
