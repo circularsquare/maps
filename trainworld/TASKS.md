@@ -704,7 +704,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All ran on 12-14. T-7526 mends none, and the files' missing save level isn't the cause. After 0.5.1.
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
-- T-7554 [P2] {L:track-rework} {goal:S1} Seven more old lines run after converting
+- T-7554 [P2] {L:track-rework} {goal:S1} Seven more old lines run after converting (taking, 2026-12-24, agent t7554)
   - Context: Three single lines need a small fix each: C06 L415, j8nvmwsa L7, dz7ycnuc L52. Four partly built ones (k9sj7wvk L32 L39, qmdm82q3 L4, S30 L148) wait until the rest is constructed, as a line extended onto unbuilt track does today.
   - Goal: The three single lines run after loading, and the card names every partly built line that ran in 0.4
   - Other: Landing 2 of notes/T-7554-plan.md, after 0.5.1 and T-7508. notes/T-7506.md causes 11, 13, 14, 15
