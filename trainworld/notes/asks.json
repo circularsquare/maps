@@ -16,11 +16,11 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-3",
-    "title": "\"Only you and Anita can see it\" (feedback):",
-    "text": "Ask Anita: \"Only you and Anita can see it\" (feedback): your AI agents read reports too. Change to \"Only you, Anita and the AI tools she uses to fix bugs see it\"? (from r-c12a9986 T-7632, report)",
+    "id": "a-2026-12-24-4",
+    "title": "Privacy page: new text for what it leaves out",
+    "text": "The privacy page leaves out some things the game sends (T-7632). Biggest gaps: failure counts aren't mentioned at all, and it doesn't say that feedback carries the graphics card's name and recent errors. It also says the server keeps four older copies of a game; the code keeps three. Drafts A to M, old and new text, are in C:\\Users\\anita\\projects\\maps\\trainworld\\notes\\T-7632.md: are they OK, or which lines would you change? One sentence is yours to decide: 'Your feedback is private. Only you and Anita can see it.' AI agents read the reports too. Proposed: 'Your feedback is private. Only you, Anita and the AI tools she uses to fix bugs see it.'",
     "since": "2026-12-24",
-    "by": "Check T-7632 privacy page",
+    "by": "orchestrator 23",
     "role": "main"
   }
 ]
