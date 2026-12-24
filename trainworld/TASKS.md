@@ -703,7 +703,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
   - Goal: Several stop clicks in a row on this save each answer in about a second
   - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
-- T-7578 [P2] {L:track-rework} A new line can start with a deleted line's figures
+- T-7578 [P2] {L:track-rework} A new line can start with a deleted line's figures (taking, 2026-12-23, agent t7578b)
   - Context: A deleted line's number goes to the next line drawn, so until trips are calculated the new line can show the old one's width, riders and money, and its 30-day money chart can keep the old days for good.
   - Goal: A new line starts plain, with nothing from a deleted line
   - Other: notes/T-7578-plan.md; the first fix (tree t7578, width only) is dropped
