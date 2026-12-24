@@ -13,7 +13,7 @@ A line's panel shows how long it takes to reach each stop, what sets the speed b
 - **Running**: time moving between stops.
 - **Dwell**: time standing at stops along the way. Rail stops default to {{sim/src/track/params.rs:DEFAULT_DWELL_S|0}} seconds; a bus stands its dwell at train stations and {{sim/src/track/bus.rs:STREET_DWELL_S|0}} seconds at street stops.
 - **Turning at the ends** counts only the ends where trains turn back (default {{sim/src/track/params.rs:DEFAULT_TURNAROUND_S/60|0}} minutes each). If they carry on around a loop, the stop counts toward **Dwell**. If they never turn back at either end, the turning row disappears. **Reversing** counts changes of direction partway along the line, at a stop or a bare track end.
-- **Waiting**: up to three separate rows when present, each naming its three biggest spots: waiting at busy track or busy single track ([[line-capacity]]), time spent behind slower trains, and time waiting at passing tracks for faster trains ([[slower-trains]]).
+- **Waiting**: up to four separate rows when present, each naming its biggest spots, three at most: waiting at busy track or busy single track ([[line-capacity]]), time spent behind slower trains, time waiting at passing tracks for faster trains, and extra time waiting at the ends of the line because of them ([[slower-trains]]).
 
 A loop shows its **Lap** (once around, or the longer direction's lap when run both ways) in place of a round trip.
 

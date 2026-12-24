@@ -6,6 +6,7 @@ import { ascendingBy, checkPatches, freshNow, noteStep, sameBuilt } from "../gam
 import { timed } from "../game/stepTimes";
 import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState } from "./protocol";
+import { ROW_FIGS_STRIDE } from "./infoRows";
 import { backPathOf } from "../map/runRows";
 import { parseHeldRails, parseMovePlan } from "../map/movePlan";
 import type { PlaneRails } from "./railPolylines";
@@ -15,10 +16,10 @@ import { PERIODS } from "../game/periods";
 /** T-3542: a line's figures per row (`ClockLine.rows`) as the panels read them. A line never given trains has no
  * weekends in the sim (`line_row_weekend` empty): they show as its weekdays at 100%. */
 function rowFigsOf(r: ClockLine["rows"]): RowFigs {
-  const n = Math.floor(r.figs.length / 5), f = (k: number) => Array.from({ length: n }, (_, i) => r.figs[i * 5 + k]);
-  const trains = f(1);
+  const n = Math.floor(r.figs.length / ROW_FIGS_STRIDE), f = (k: number) => Array.from({ length: n }, (_, i) => r.figs[i * ROW_FIGS_STRIDE + k]);
+  const trains = f(1), firstStop = f(6);
   const weekend = r.weekend.length ? r.weekend : [100, 0, ...trains, ...trains.map(() => 0)];
-  return { roundTrip: f(0), trains, delay: f(2), tph: f(3), restTph: f(4), auto: r.auto ?? null, weekend };
+  return { roundTrip: f(0), trains, delay: f(2), tph: f(3), restTph: f(4), endWaits: f(5).map((last, i) => [last, firstStop[i]]), auto: r.auto ?? null, weekend };
 }
 
 /** T-4929, T-4984, T-5175: `TrackApi.line_vias`, six numbers a waypoint */

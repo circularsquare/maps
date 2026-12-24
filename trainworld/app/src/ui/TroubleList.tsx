@@ -103,7 +103,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     const ls = r.lines.map((x) => lines.get(x.id)).filter((x): x is LineInput => !!x);
     out.push({ key: "r" + r.station, tier: 1, size: ls.length, lead: <i class="trouble-rev"><Icon.uturn /></i>, label: r.name,
       value: <span class="trouble-chips">{sortLines(ls).slice(0, 3).map((l) => <Chip line={l} size="sm" plain />)}</span>,
-      tip: [...r.lines.map((x) => t("troubleList.reverses", { name: x.name, n: Math.floor(x.tph * 10) / 10, vehicle: x.tram ? "tram" : "train" })), capacityKind(r.station.startsWith("end:") ? 15 : 3, lineVehicle(w, r.lines[0]?.id), hasTerminal(w, r.station)).fix].join("\n"),
+      tip: [...r.lines.map((x) => t("troubleList.reverses", { name: x.name, n: Math.floor(x.tph * 10) / 10, vehicle: x.tram ? "tram" : "train" })), capacityKind(r.station.startsWith("end:") ? 15 : 3, lineVehicle(w, r.lines[0]?.id), hasTerminal(w, r.station)).fix].filter((x) => x !== undefined).join("\n"),
       go: () => { locateStation(r.lng, r.lat); if (r.lines[0]) pick({ kind: "line", line: r.lines[0].id }); } });
   }
   // the orange and red tags only (90% and up) that are over capacity or make trains wait; a kind's tags by one station are one row, the worst
@@ -125,7 +125,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     const tip = [t("troubleList.capacity", { name: k.name, pct: tNumber(Math.round(m.rho * 100)) })];
     if (m.held) tip.push(t("troubleList.held", { vehicle }));
     if (d >= 2) tip.push(t("troubleList.waitsIn", { time: duration(d), period: PERIOD_CODE[level] ?? "other", vehicle }));
-    tip.push(k.fix); // T-2933: the last line of a hover is what to try
+    if (k.fix) tip.push(k.fix); // T-2933: the last line of a hover is what to try
     spots.set(key, { key, tier: over ? 2 : 4, size: d + m.rho, lead: <i class={"trouble-mark " + cls}><Icon.alert /></i>,
       label: place ? t("troubleList.spot", { name: k.name, prep: k.prep, place }) : k.name,
       value: <span class={"trouble-tag " + cls}>{d >= 2 ? `+${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}` : `${Math.round(m.rho * 100)}%`}</span>,

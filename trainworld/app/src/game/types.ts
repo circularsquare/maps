@@ -413,6 +413,8 @@ export interface RowFigs {
   /** trains an hour on weekdays, its shares' with it (as `restTph` on weekends) */
   tph: number[];
   restTph: number[];
+  /** the parts of `roundTrip` trains wait at the line's last stop and at its first for faster trains, s */
+  endWaits: [number, number][];
   /** headway in seconds when the trains follow it, else null (as `autoS`) */
   auto: number[] | null;
   /** weekends as `LineStats.weekend`: percent, 1 set by hand, counts per row, headways per row */

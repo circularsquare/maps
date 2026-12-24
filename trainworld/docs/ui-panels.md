@@ -393,7 +393,7 @@ the button is gone.
   "26/81", same label); a bus line's hovers say buses and a ferry's boats [T-2941]; last, lines with no stations (its chip, an alert mark, the hover "No stations"; a click
   selects the line). Within a kind the bigger figure goes first. A row's hover ends with a line starting
   "Try: " that names what to do about it (a few words per kind of capacity limit, `fix` in
-  `game/capacityKinds.ts`; more trains for crowding; stations for a line with none; rebuilding the track
+  `game/capacityKinds.ts`, none where trains reverse on bare track, T-7725; more trains for crowding; stations for a line with none; rebuilding the track
   for a broken line) [T-2933].
 - **A click** on a broken line with a marked place selects it and restores and frames its mark. The hover
   matches the line alert (T-6515, T-6517), adding the "Try:" line only for a gap or no-route text. Other clicks move the camera as search does:

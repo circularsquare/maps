@@ -4,6 +4,9 @@ use super::*;
 use crate::track::daily::{DailySchedule, Spacing};
 use crate::track::net::Extra;
 
+/// Numbers per row of `line_rows`; mirrored in `app/src/workers/infoRows.ts`.
+pub(super) const ROW_FIGS_STRIDE: usize = 7;
+
 pub(super) fn weekend_share(share: u32) -> Weekend {
     Weekend { share: share.clamp(WEEKEND_SHARE_MIN, WEEKEND_SHARE_MAX) as u16, counts: None, headways: [0; 3] }
 }
@@ -408,11 +411,12 @@ impl TrackApi {
             _ => self.refuse(Issue::LineSchedule { line: id }),
         }
     }
-    /// T-3542: line `id`'s figures per row in the day's order (`line_period_count` rows), 5
+    /// T-3542: line `id`'s figures per row in the day's order (`line_period_count` rows), `ROW_FIGS_STRIDE`
     /// numbers each: round trip s, trains the service runs, capacity delay over the round trip s,
-    /// trains an hour on weekdays, and on weekends. A row over several slots (rush; a row of three
-    /// in a game of five) shows the longest round trip, the most trains and delay, and the fewest
-    /// trains an hour (its longest headway) of them. Empty for no line.
+    /// trains an hour on weekdays, and on weekends, then the parts of that round trip waited at the last stop
+    /// and at the first for faster trains, s (`LineSvc::end_waits`). A row over several slots (rush; a row of three
+    /// in a game of five) shows the longest round trip and that trip's end waits, the most trains and delay, and the
+    /// fewest trains an hour (its longest headway) of them. Empty for no line.
     pub fn line_rows(&self, id: u32) -> Vec<f64> {
         let (net, l) = (&self.w.net, id as usize);
         if !net.line_ok(id) { return vec![] }
@@ -421,8 +425,9 @@ impl TrackApi {
         // T-4227: a slot its hours share between rows shares a weekend rate out by the weekend's
         // trains, as its weekend departures do
         let fleet = net.mix(l).and_then(|_| self.w.svc.fleet_on(net, l, WEEKEND));
-        let mut out = vec![];
-        for (k, slots) in net.row_slots(l) {
+        let rows = net.row_slots(l);
+        let mut out = Vec::with_capacity(rows.len() * ROW_FIGS_STRIDE);
+        for (k, slots) in rows {
             let most = |f: &dyn Fn(usize) -> f64| slots.iter().map(|&s| f(s)).fold(f64::NEG_INFINITY, f64::max).max(0.0);
             let least = |f: &dyn Fn(usize) -> f64| slots.iter().map(|&s| f(s)).fold(f64::INFINITY, f64::min);
             match svc {
@@ -438,6 +443,8 @@ impl TrackApi {
                 fleet.as_ref().map_or(t, |f| net.place_tph_in(l, x, k, t, trip(x), f)) as f64
             });
             out.extend([if tph.is_finite() { tph } else { 0.0 }, if rest.is_finite() { rest } else { 0.0 }]);
+            let longest = slots.iter().copied().max_by(|&a, &b| trip(a).total_cmp(&trip(b)));
+            out.extend(svc.zip(longest).map_or([0.0; 2], |(s, x)| s.end_waits(net, l, x)));
         }
         out
     }

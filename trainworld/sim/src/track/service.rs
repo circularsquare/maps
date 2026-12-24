@@ -554,13 +554,23 @@ impl LineSvc {
         if k == 0 {
             return (trip, 0.0);
         }
-        let gap = if let Some(hw) = net.auto_at(l, lev).filter(|&a| a > 0) {
-            hw as f64
-        } else {
-            let n = net.trains_at(l, lev) as f64;
-            if (k as f64) < n { trip / n } else { 0.0 }
-        };
-        ((trip - k as f64 * gap).max(0.0), k as f64)
+        ((trip - k as f64 * self.end_gap(net, l, lev, k, trip)).max(0.0), k as f64)
+    }
+    /// The gap (s) each of the `k` stored end waits of slot `lev` lasts in round trip `trip` (s): the set headway, or on a
+    /// count slot the trip shared among its trains (0 with no train left to move).
+    fn end_gap(&self, net: &Network, l: usize, lev: usize, k: u32, trip: f64) -> f64 {
+        if let Some(hw) = net.auto_at(l, lev).filter(|&a| a > 0) {
+            return hw as f64;
+        }
+        let n = net.trains_at(l, lev);
+        if k < n { trip / n as f64 } else { 0.0 }
+    }
+    /// The parts of slot `lev`'s round trip (s) trains wait at the end of each run for faster trains (`trip_parts`): at the
+    /// line's last stop, then at its first.
+    pub fn end_waits(&self, net: &Network, l: usize, lev: usize) -> [f64; 2] {
+        let Some([a, b]) = net.end_k_of(l)[lev].filter(|[a, b]| a + b > 0) else { return [0.0; 2] };
+        let gap = self.end_gap(net, l, lev, a + b, self.round_trip[lev]);
+        [a as f64 * gap, b as f64 * gap]
     }
     /// T-7202: trains of line `l` busy in slot `lev` at rate `tph` (trains/h) and round trip `trip`
     /// (s), counting the trains waiting at the ends whole and scaling the rest by `tph / 3600`.

@@ -1398,7 +1398,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   no station has one place. Unused blueprint extensions add no active platform capacity. A station's
   turning is wire kind 3, so the hint is "build a terminal" without one and "turn some trains at another station"
   with one. Where all trains turn beyond the station, on no more platforms than are counted, it is kind 16, with the second hint always, since a terminal
-  gives them nothing; at a track end it is kind 15 and the hint is to change the route (T-7671).
+  gives them nothing; at a track end it is kind 15, worded "Trains reverse here." with no hint (T-7671, T-7725).
   **A reversal partway turns on its arrival platform track** (T-4178, Anita 2026-11-24; T-7005): a line
   holds a place no longer a round trip than one turn, so a reversal, turned by each direction, counts
   half a turn each way (15 an hour at 3 minutes, even at a terminal). No track section joins across the

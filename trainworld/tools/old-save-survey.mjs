@@ -88,13 +88,14 @@ async function extract({ js, wasm }, savePath, layout) {
   const info = Array.from(api.lines_info());
   for (const row of rows(info, now ? layout.LINE_INFO_STRIDE : 22)) {
     const id = row[col.id];
+    const figs = Array.from(api.line_rows(id)); // the two builds may give a different number of figures a period
     const mode = api.is_ferry(id) ? 'ferry' : api.is_bus(id) ? 'bus' : api.line_tram(id) ? 'tram' : 'train';
     const cars = mode === 'bus' ? (now ? [7 / 24, 1 / 2][api.bus_size(id)] : 1 / 3) : mode === 'ferry' ? [1, 2, 8][api.ferry_boat(id)] : row[col.carsFit];
     lines[id] = {
       mode, cars, runs: row[col.running] === 1, length: row[col.length], stops: Array.from(api.line_stops(id)),
       issue: now ? api.line_issue(id) : row[col.broken] ? 'broken' : '',
       set: api.line_auto(id).length ? null : Array.from(api.line_row_trains(id)), // null: the trains follow a headway
-      periods: rows(api.line_rows(id), 5).map(([trip, trains, held, tph, weekendTph]) => ({ trip, trains, held, tph, weekendTph })),
+      periods: rows(figs, figs.length / api.line_period_count(id)).map(([trip, trains, held, tph, weekendTph]) => ({ trip, trains, held, tph, weekendTph })),
     };
   }
   // US$M an hour in a weekday period. 0.4's figure leaves out the trains finishing after service ends, so 'costs more a

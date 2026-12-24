@@ -702,6 +702,56 @@ fn a_run_moved_whole_makes_its_next_departures() {
     assert!(!stands.is_empty() && stands.iter().all(|s| s.1 >= TURN_MIN_S - 1.0 && s.1 <= most), "run {r}'s moved locals (timetable, stand at the end) over {most:.0} s: {stands:.0?}");
 }
 
+/// T-7200: `line_rows` gives the wait at each end as a part of the round trip in the same row: without them it is the
+/// trip of its slot's runs and turnarounds alone. A line that stores no wait gives exactly 0.
+#[test]
+fn t7200_line_rows_carry_each_ends_wait() {
+    use crate::track::wasm::TrackApi;
+    let check = |w: TrackWorld, local: u32, express: u32, headway: Option<f64>| {
+        let a = TrackApi::of_world(w);
+        let (net, li) = (&a.w.net, local as usize);
+        let (ls, slots) = (&a.w.svc.lines[li], net.row_slots(li));
+        let figs = a.line_rows(local);
+        let rows: Vec<&[f64]> = figs.chunks(figs.len() / slots.len()).collect();
+        let [k0, k1] = net.end_k_of(li)[0].unwrap();
+        let gap = headway.unwrap_or(ls.round_trip[0] / net.trains_at(li, 0) as f64);
+        assert!((rows[0][5] - k0 as f64 * gap).abs() < 1e-6 && (rows[0][6] - k1 as f64 * gap).abs() < 1e-6, "{k0} and {k1} gaps of {gap} s: {:?}", rows[0]);
+        for (f, (_, slots)) in rows.iter().zip(&slots).filter(|(f, _)| f[1] > 0.0) {
+            let lev = *slots.iter().find(|&&s| ls.round_trip[s] == f[0]).unwrap();
+            let base = ls.round_trip_of(ls.runs[0].prof[lev].duration, ls.runs[1].prof[lev].duration, ls.close_stands(net, local));
+            assert!((f[0] - f[5] - f[6] - base).abs() < 1e-6, "slot {lev}: {f:?} without its waits is not {base}");
+        }
+        let fast = a.line_rows(express);
+        assert!(fast.chunks(rows[0].len()).all(|f| f[5..] == [0.0, 0.0]), "the express waits at no end: {fast:?}");
+    };
+
+    let (mut w, n, local, express) = shinkansen();
+    for (id, h) in [(local, 600u32), (express, 1800u32)] {
+        let k = w.net.line_trains[id as usize].unwrap_or([6, 6, 0]);
+        w.apply(Op::AutoTrains { id, auto: Some([h, h, 0]), trains: Some(k) }).unwrap();
+    }
+    set_passing(&mut w, &n[1..6], true);
+    assert!(w.net.end_k_of(local as usize)[0].is_some_and(|[a, b]| a + b > 0), "10/30 local needs gaps");
+    check(w, local, express, Some(600.0));
+
+    let (mut w, n, local, express) = shinkansen();
+    for (id, k) in [(local, 11u32), (express, 12)] {
+        w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
+    }
+    set_passing(&mut w, &n[1..6], true);
+    let h = 3600.0 / w.net.line_tph[express as usize][0] as f64;
+    let has_k = |w: &TrackWorld| w.net.end_k_of(local as usize)[0].is_some_and(|[a, b]| a + b > 0);
+    for step in 1..24 {
+        if has_k(&w) {
+            break;
+        }
+        let off = (h * step as f64 / 24.0) as f32;
+        w.apply(Op::Nudge(vec![crate::track::nudge::NudgeSet { line: express, weekend: false, slot: 0, offset: Some(Some(off)), phase: Some(off) }])).unwrap();
+    }
+    assert!(has_k(&w), "11/12 pair should need k > 0 at some phase");
+    check(w, local, express, None);
+}
+
 /// T-7202: headway lines store whole-gap end stands in `Network::line_end_k` (saved in `LEK1`),
 /// rest across retimes and same-ends rebuilds when nothing is owed, reload identically (including
 /// from below `END_GAPS_LEVEL`), undo without searching, count standing trains whole in

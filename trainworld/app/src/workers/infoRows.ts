@@ -73,6 +73,9 @@ export const PICK_COL = {
   face: 7,
 } as const;
 
+/** `TrackApi::line_rows`: 7 numbers per row of a line, read by `rowFigsOf` (`clockSnapshot.ts`). */
+export const ROW_FIGS_STRIDE = 7;
+
 /** `TrackApi::line_held` / `line_row_held` / `line_row_limits_rest`: 13 numbers per row; columns in `HELD_COL`. */
 export const HELD_STRIDE = 13;
 export const HELD_COL = {

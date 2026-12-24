@@ -200,9 +200,9 @@ function LoopDirection({ num, oneWay }: { num: number; oneWay: boolean }) {
   );
 }
 
-/** The round trip at the level in force, split into running, dwell, turnaround and delay (T-031),
- * and where the delay is. */
-export function RoundTrip({ num, st, lev, spots: { spots: busy, behindSpots, behind: behindAll, waits: waitsAll } = NO_SPOTS, waitSpots = [], standing }: { num: number; st: LineStats; lev: number; spots?: Spots; waitSpots?: Spot[]; standing?: number }) {
+/** The round trip at the level in force, split into running, dwell, turnaround, delay (T-031) and the waits at the
+ * ends, and where the delay is. `ends`: the names of the line's last and first stop, as `RowFigs.endWaits`. */
+export function RoundTrip({ num, st, lev, spots: { spots: busy, behindSpots, behind: behindAll, waits: waitsAll } = NO_SPOTS, waitSpots = [], standing, ends = ["", ""] }: { num: number; st: LineStats; lev: number; spots?: Spots; waitSpots?: Spot[]; standing?: number; ends?: [string, string] }) {
   // T-798: a loop shows its lap, one way round (run both ways, the longer way's, half its round
   // trip); a circle stands the dwell at its first stop and turns nowhere, a balloon turns there
   const runs = st.loop ? 1 : 2;
@@ -224,7 +224,9 @@ export function RoundTrip({ num, st, lev, spots: { spots: busy, behindSpots, beh
   // T-2232: and standing at passing tracks for faster ones
   const forFaster = Math.min(delay - behind, waitsAll / halves);
   const waiting = delay - behind - forFaster;
-  const running = Math.max(0, total - dwell - turn - reversing - delay);
+  const endWaits = st.rows.endWaits[lev] ?? [0, 0];
+  const atEnds = endWaits[0] + endWaits[1];
+  const running = Math.max(0, total - dwell - turn - reversing - delay - atEnds);
   // T-2232: each delay row with its own places right under it, the largest three
   const delayRow = (label: string, v: number, places: Spot[]) => v >= 0.5 && (
     <>
@@ -253,6 +255,7 @@ export function RoundTrip({ num, st, lev, spots: { spots: busy, behindSpots, beh
       {delayRow(tr(busy.reduce((n, p) => n + (p.single ? p.s : -p.s), 0) > 0 ? "lineInspector.busySingleTrack" : "lineInspector.busyTrack"), waiting, busy)}
       {delayRow(tr("lineInspector.behindSlower", { vehicle: vehicleOf(st) }), behind, behindSpots)}
       {delayRow(tr("lineInspector.fasterTrains", { vehicle: vehicleOf(st) }), forFaster, waitSpots)}
+      {delayRow(tr("lineInspector.endWaits", { vehicle: vehicleOf(st) }), atEnds, ends.map((name, i) => ({ text: tr("lineInspector.spotAt", { name }), s: endWaits[i] })))}
     </>
   );
 }
@@ -949,7 +952,7 @@ function RailLineInspector({ id }: { id: string }) {
       {st.status === "running" && <div class="line-day"><PastDay l={l} st={st} periods={periods} kind={kind} extra={<PurposeSplit scope={[{ line: l.id }]} unit={tr("lineInspector.ridersUnit")} />} /></div>}
 
       {!editingStops && stopsBlock}
-      {st.status !== "broken" && l.stops.length >= 2 && <RoundTrip num={l.num} st={st} lev={lev} spots={spots} waitSpots={waitSpots} />}
+      {st.status !== "broken" && l.stops.length >= 2 && <RoundTrip num={l.num} st={st} lev={lev} spots={spots} waitSpots={waitSpots} ends={[name.get(l.stops[l.stops.length - 1]) ?? "", name.get(l.stops[0]) ?? ""]} />}
       {st.status !== "broken" && l.stops.length >= 2 && <LineTopSpeed l={l} st={st} />}
       {st.status !== "broken" && l.stops.length >= 2 && <LineProfile l={l} version={w.version} />}
       {st.status !== "broken" && <LineFare l={l} />}

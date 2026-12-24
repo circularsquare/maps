@@ -16,18 +16,19 @@ export interface CapacityKindText {
   readonly ways: "each" | "both" | "";
   /** what limits it, one sentence */
   readonly cause: string;
-  /** what to do about it, one sentence of advice */
-  readonly help: string;
+  /** what to do about it, one sentence of advice; absent for a kind with none */
+  readonly help?: string;
   /** the same advice in a few words, for the Issues list's hover (T-2933) */
-  readonly fix: string;
+  readonly fix?: string;
 }
 
 type KindBase = "track" | "single" | "platform" | "terminus" | "junction" | "flat" | "turnPlatform" | "shared" | "turnAcross" | "reversing" | "sidings" | "merge" | "terminusOne" | "lane" | "trackEnd";
 // the texts read their messages when read, so the list follows the language
 // and say tram for a tram's track (T-3067): every message takes the vehicle
 // and, for turning, the advice for a station that already has a terminal (T-3107: one doubles the
-// turns, so the advice there is to turn some elsewhere); `named`: the kind whose names it goes by
-const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "", named = base) => (vehicle: Vehicle, terminal = false, cross = false): CapacityKindText => ({
+// turns, so the advice there is to turn some elsewhere); `named`: the kind whose names it goes by;
+// `advice`: whether it has any
+const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "", named = base, advice = true) => (vehicle: Vehicle, terminal = false, cross = false): CapacityKindText => ({
   get name() { return t(`capacityKinds.${named}Name` as MessageKey, { vehicle }); }, // i18n-ignore
   get short() { return t(`capacityKinds.${named}Short` as MessageKey, { vehicle }); }, // i18n-ignore
   get title() { return t(`capacityKinds.${named}Title` as MessageKey, { vehicle }); }, // i18n-ignore
@@ -36,8 +37,8 @@ const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "", n
     const s = t(`capacityKinds.${base}Cause` as MessageKey, { vehicle }); // i18n-ignore
     return cross && base === "terminus" ? `${s} ${t("capacityKinds.terminusCross", { vehicle })}` : s;
   },
-  get help() { return t(`capacityKinds.${base}Help${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
-  get fix() { return t(`capacityKinds.${base}Fix${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
+  get help() { return !advice ? undefined : t(`capacityKinds.${base}Help${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
+  get fix() { return !advice ? undefined : t(`capacityKinds.${base}Fix${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
 });
 
 /** Indexed by kind: 0 track, 1 single track, 2 platform, 3 terminus, 4 junction, 5 flat crossing,
@@ -62,7 +63,7 @@ const KINDS = [
 ];
 KINDS[12] = kind("merge", "near", "");
 KINDS[14] = kind("terminusOne", "at", "");
-KINDS[15] = kind("trackEnd", "near", "", "terminus");
+KINDS[15] = kind("trackEnd", "near", "", "terminus", false);
 // a tram's plain advice never names a terminal, and the advice for a station with one is worded for trains only
 KINDS[16] = (vehicle, _terminal, cross) => KINDS[3](vehicle, vehicle !== "tram", cross);
 
@@ -93,7 +94,8 @@ export function fullParts(kind: number, place: string, vehicle: Vehicle = "train
 /** The hover of a full resource: what limits it, how many trains an hour it takes, what helps. */
 export function fullTip(kind: number, most: number, vehicle: Vehicle = "train", terminal = false, cross = false): string {
   const k = capacityKind(kind, vehicle, terminal, cross);
-  return t("capacityKinds.tip", { cause: k.cause, ways: k.ways || "none", most: Math.round(most), help: k.help, vehicle });
+  // `help` is the message's last line in every language: without one, its line break goes too
+  return t("capacityKinds.tip", { cause: k.cause, ways: k.ways || "none", most: Math.round(most), help: k.help ?? "", vehicle }).trimEnd();
 }
 
 /** Whole trains out of service from `TrackApi.line_held`'s share of a fleet: a part train still runs some of the time (T-2935). */

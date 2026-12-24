@@ -249,9 +249,8 @@ fn t6267_row_setters_match_three_level_on_three_rows() {
     same(&mut a, &mut b, ra, rb, "trains on a headway line");
     // `line_rows` reads what `lines_info` does for every row
     let (info, rows) = (a.lines_info(), a.line_rows(id));
-    assert_eq!(rows.len(), 15);
-    for r in 0..3 {
-        let f = &rows[r * 5..r * 5 + 5];
+    assert_eq!(rows.len(), 3 * schedule::ROW_FIGS_STRIDE);
+    for (r, f) in rows.chunks(schedule::ROW_FIGS_STRIDE).enumerate() {
         assert!((f[0] - info[10 + r]).abs() < 1e-6, "row {r} round trip {} vs {}", f[0], info[10 + r]);
         assert_eq!(f[1], info[13 + r], "row {r} trains");
         assert!((f[3] - info[5 + r]).abs() < 1e-4, "row {r} trains an hour {} vs {}", f[3], info[5 + r]);

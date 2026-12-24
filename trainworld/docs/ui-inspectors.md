@@ -622,8 +622,11 @@ The round trip splits into running, dwell, turning and waiting,
   "Behind slower trains", apart from "Waiting at busy track", and its places name the line ahead
   ("Behind J trains") [T-1924]. Time standing at passing tracks for faster trains is
   "Waiting for faster trains", its places "At E, for Express trains" (both directions summed, from
-  `TrackApi.line_waits`) [T-2232]. Each of these three rows has its own places right under it, the
-  largest three; places under 0.5 s are left out. Station upgrades for the whole line (passing
+  `TrackApi.line_waits`) [T-2232]. The whole gaps its trains stand at the ends, on top of turning, so that every train
+  makes its next departure are "Waiting at the ends for faster trains", its places "At Babylon" (the last two of
+  `TrackApi.line_rows`' figures, so they come with the round trip they are part of) [T-7200]. Each of these four rows
+  shows only from 0.5 s and has its own places right under it, the
+  largest three; places under 0.5 s are left out. Running is what the other rows leave of the round trip. Station upgrades for the whole line (passing
   tracks, parking and the rest) are bought in the line's crowding and upgrades panel (its Crowding button); the line view has no
   buttons of its own for them [T-5326]. A **loop** [T-798] has a Direction row first, a segmented
   One way (hover "The way the route was drawn") or Both ways [T-2981], then its lap (one way around, both ways the longer way's)
