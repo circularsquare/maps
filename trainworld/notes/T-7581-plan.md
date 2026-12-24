@@ -146,10 +146,8 @@ ramp floors keep a ramp's speed from falling too far.
 figure. Her first answer had the use parts in fare money ($0.50, $0.10), because $10 a rider looks large beside a
 $2.50 fare to a player who does not know a game day counts 100 days; that worry stands and has no fix here.
 
-**Buses** (hers, 12-24): a bus moves as fast as the car on the same road (`streets.rs` `BUS_SHARE` 0.85 to 1.0). In a
-dense centre nothing changes (25 km/h, its floor); town streets go from 37 to 44 km/h and trunk roads in towns from 52
-to 62. BRT's lanes are priced where a plain bus is under BRT's floor, which the same share decides, so that area
-shrinks. A value change, so under the switch; it moves bus trip figures.
+**Buses**: no change. She asked for a bus to move as fast as the car (`streets.rs` `BUS_SHARE` 0.85 to 1.0) and
+withdrew it the same day, for more thought later. What it would do is in the calls table in notes/T-7581.md.
 
 **Boats** (hers, 12-24: small ferries seem to speed up too slowly). My 0.4 and 0.25 had no source and are
 withdrawn. Measured from public vessel tracking (artifacts/trainworld/scratch/t7581/ferry/ferry-acceleration.md):

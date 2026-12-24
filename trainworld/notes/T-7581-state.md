@@ -68,7 +68,7 @@ The sections below are a log, oldest first; "Next" is current.
    and Track 9 to record.
 2. Answered 12-24: a bus station stays at $2M; the rider and train parts of upkeep follow a country's running-cost
    factor. Nothing waits for her.
-3. This session's context is very long (over 500k tokens on 12-24): a new session picking this up reads this file,
+3. This session's context is very long (over 600k tokens on 12-24): a new session picking this up reads this file,
    the plan and the calls table, not the transcript.
 4. Still guesses she accepted as a set: metro's 100 km/h and 160 (240), intercity's 0.9 and 140 (210), the
    rubber-tyred row, maglev's acceleration, room and prices. Not worked out: upkeep by use for busways; a second pass
