@@ -1,0 +1,118 @@
+# T-7739 plan: trains come back when full track gets room again
+
+From reading master on 12-24; nothing was run. Track rule rows: 0 added, 0 removed. Goals: none further away, no new refusal.
+**Differs from what Anita was told in one case.** She was told "the line that was there first goes first". Lines that are running do always keep
+their trains. But if one edit both makes room and adds or changes a line there, that line gets its room first and the waiting lines get the rest.
+The other order would let a waiting line take a busy line's trains whenever you add a stop to the busy one, since a line whose stops change starts over.
+## Today, and why
+Since T-7517 the boxes in the line panel hold what runs, and that is the only number stored. `snap_once` overwrites it when track is full. A line cut on
+its own route keeps at least one train. A line goes to 0 when it is new, or when the edit changed its route, since it then only gets the room left. That
+fits the player's report, but the save wasn't checked. Undo already puts everything back, except after Construct, which can't be undone.
+
+| Earlier decision | After this |
+|---|---|
+| T-7517's plan: "Lines also don't speed up by themselves when track frees up" (docs; test `t7517_freed_room_goes_to_who_asks_for_it`) | Reversed only for lines the game lowered. That sentence was not in the question she answered (a-2026-12-22-41) |
+| a-2026-12-22-39, "i dont think we should change anything from what we have now... if its first come first serve, use that" | Kept |
+| a-2026-12-22-34, "you shouldn't be able to set a headway lower than what is possible to run. it should just snap" | Kept: a box never shows a number that isn't running |
+| 12-13 (T-6430), "i dont think its good to silently lower other lines' train counts, thats very confusing" | Kept. The mirror image is new: a waiting line's trains rise in someone else's edit |
+| 12-13 (T-6412), "i think the count should change in the edit itself" | Kept, both ways |
+## The model
+**Invariant: the boxes hold what runs. Where the game lowered a row, the line also keeps the number it had, and after an edit it goes back toward that
+number as far as the panel would let the player click.**
+- **Two numbers, the second only on a waiting line** (`set`, none on all others). One number, with what runs worked out from it, was the model before
+  T-7517. Every reader of trains (cars, demand, drawn trains, the panel) wants what runs, so it needs two tables as well, on every line.
+- **What is remembered:** a row that a settle lowers in an edit that didn't set that row. Typing 1 min and getting 4 is a snap: 4 is the number.
+- **What forgets it:** the player sets that row (0 included), switches between trains and headways, changes the periods, or turns on Exact. A row that is back at its number.
+- **Coming back** (`raise_waiting`, new, after the edit's settle): take the waiting lines among those the edit settles. Where a row's limit, the one the
+  panel's minus and plus stop at (`count_caps`, `shown_headway`), is now better than its box, put the line's boxes to `set` and settle once more, with
+  what every line runs now as its place. No line loses trains to it. Several waiting lines share the room by the same percent of what they lost, as they were cut.
+- **Money:** cars stay in the depot when a line is cut, so coming back is usually free. Missing ones are bought after the edit, as when a station is
+  placed (cash may go below zero, notice "More trains bought for $7.5M."). They never raise an edit's price and never get it refused.
+## What the player will see
+| They do | They see |
+|---|---|
+| Turn a terminal back into a plain station; two lines go from every 4 min to 8 | Both boxes say 8 min. The box's hover, and minus's, say what is full and "Goes back to 4 min when there's room" |
+| Build the terminal again, now or a month later, also after saving | Both say 4 min again. Half the room gives both about 6 |
+| Reroute a line onto full track: it says "none" in red. Then make room | Its trains come back by themselves |
+| Construct a new line set to 4 min where there is no room | "none" now, 4 min once there is room |
+| Set a waiting line to 0 or any other number, or type 1 min where 4 is the least | It stays at what the box then shows, for good |
+| Run line A less often while line B waits on the same track | B speeds up and takes that room (question 2) |
+| Raise line C on full track where B waits | The shake and "Turning at West is full", as today. To favor C, set B lower first |
+| Undo; lines on Exact | Undo puts everything back exactly, waiting numbers too. Exact lines are never cut and never raised |
+| Deactivate a city | Its lines keep their numbers. Waiting lines can use its room from the next edit on, and all share again when it is activated |
+| Open a save made in 0.5.1 or later | No change. It holds only the lower number, so lines cut before this must be set once by hand |
+| Open a 0.4 save | Same trains as today after converting. Lines the conversion cut go back up as the player mends the track |
+
+Opening a save never raises a line, so loading twice changes nothing and costs nothing.
+## The smaller choices, and why not
+- **Only when mended in the same session, or by undo:** needs the same memory and saves only the save block. The line comes back today and not tomorrow, and nothing says why.
+- **A button that restores them:** the least surprising, since no line moves by itself and question 2 disappears. But it needs the same memory plus a new
+  control, and the player must find every cut line, which is what the report complained about.
+- **I would build the automatic one**: "I broke my terminal, I fixed it, my trains are back" needs no explaining. If she dislikes question 2's case, the button is
+  the fallback: the same code, with `raise_waiting` called by the button instead of by edits.
+## What changes in the code
+1. `LineAsk` becomes the rows that run plus `set: Option<AskRows>`, stored in `Network::line_set`. Undo, redo, rollback and quick clicks already carry `LineAsk`, so they need no code of their own.
+2. `FirstCome` also holds which rows this edit set (the boxes before the edit against after it, before the settle; on a headway line only headways count, its trains are derived). `snap_once`, the only
+   place boxes are lowered, writes `set` for the other rows it lowers, on a load too.
+3. `services_settle` calls `raise_waiting` after both of its branches (all trains, weekends alone). Not on an undo, redo or load. What it moves joins the lines sent to demand.
+4. `trains_to_buy` and `batch_quote` count lines that came back at the trains they had before; the rest is bought by the code `pay_owed` uses, pulled out as one function.
+5. Save block `LWT1` (free by grep), only for waiting lines, with its level file. A save without it has none waiting.
+6. `line_row_set` sends the waiting rows, weekdays and weekends. The panel adds one line to the limit hover, in `rowLimit`, for all four kinds of box.
+## Readers and owners
+| Thing | Read or written at | Owner after |
+|---|---|---|
+| `LineAsk` | net/service.rs:75,118,128,136; world.rs:143,233,303; world/history.rs:894,1181,1207; world/ops.rs:154-161 | `ask_of` / `put_ask` |
+| `line_set` (new) | line delete and new line (net/edit.rs, net/store.rs), `LineTables` (net/service.rs), save | written by `snap_once`, `raise_waiting`, `put_ask` |
+| `FirstCome` | world/history.rs:895,1707,1780; world/load.rs:322,355; world/settle.rs | `services_settle` |
+| `trains_to_buy`, `cars_needed` | wasm/edits.rs:117-119,218,378,1214; wasm/money.rs:512,533,584; wasm/kept.rs:675,773; wasm/rebuild.rs:1940 | wasm/money.rs. kept.rs and pay_owed keep `cars_needed` |
+
+**Derived state:** none; `set` can't be worked out from anything else. **Edit time:** nothing where no line waits among those settled. Otherwise the limits of the waiting lines only, once an edit (`each_limit_of`; not `weekend_limits`, a pass over every line). Only an edit that
+gives room back settles twice, as if the player had raised the lines. A box rounded up to 5 s doesn't count as room, so no line creeps up or settles again at every edit.
+## Deletes
+No code: this adds to T-7517's sharing and replaces nothing. The docs and wiki lose the rule that a cut line stays cut.
+## Tests (t1071_tests.rs, with `long_line`, `second_line`, `station_midway`; heading "Capacity limits in the clock worker")
+1. A terminal lost and rebuilt under two lines, one by headway and one by count: both back at their numbers. Half the room: the same percent of each. Undo and redo exact at each step, also while still calculating.
+2. A blueprint constructed on full track, and a line rerouted onto it, start once there is room.
+3. A row set by the player, to 0 too, never moves again, and the line's other rows still come back. A typed number that snapped is not remembered.
+4. Weekends: a percent that didn't fit comes back as the percent.
+5. Save and load while waiting, twice: nothing moves. The room then comes, and so do the trains. With no spare cars and no cash, the edit that makes room goes through at its own price, and the cars are bought after.
+
+All `t7517_*` tests must pass unchanged, `t7517_freed_room_goes_to_who_asks_for_it` too, as its second line's number is the player's. If one doesn't, stop and ask.
+Done: `agent_cargo.py test --full`, typecheck, one `edit-work.mjs`, one game run of test 1 with the hover. If the run doesn't show it in 2 tries, stop and report the shape needed.
+## Production files
+- trainworld/sim/src/track/net.rs#Network
+- trainworld/sim/src/track/net/service.rs#LineAsk#AskRows (new)#ask_of#put_ask#line_tables#line_moved
+- trainworld/sim/src/track/net/store.rs#new
+- trainworld/sim/src/track/net/edit.rs#write_line_with_service
+- trainworld/sim/src/track/world.rs#TrackWorld
+- trainworld/sim/src/track/world/settle.rs#FirstCome#snap_once#raise_waiting (new)
+- trainworld/sim/src/track/world/history.rs#services_settle
+- trainworld/sim/src/track/capacity/limits.rs#each_limit_of
+- trainworld/sim/src/track/save.rs#BLOCKS
+- trainworld/sim/src/track/save/blocks/late.rs#write_lwt1 (new)#read_lwt1 (new)
+- trainworld/sim/save-levels/T-7739.level (new)
+- trainworld/sim/src/track/wasm/money.rs#trains_to_buy#batch_quote
+- trainworld/sim/src/track/wasm/edits.rs#settle#pay_owed_step
+- trainworld/sim/src/track/wasm/schedule.rs#line_row_set (new)
+- trainworld/sim/src/track/wasm/touched.rs#line_stamp
+- trainworld/sim/src/track/wasm/t1071_tests.rs
+- trainworld/app/src/workers/protocolState.ts#ClockLine
+- trainworld/app/src/workers/stateRowsParts.ts
+- trainworld/app/src/workers/clockSnapshot.ts#rowFigsOf
+- trainworld/app/src/game/types.ts#RowFigs
+- trainworld/app/src/ui/inspector/schedule.tsx#rowLimit#LevelCells#WeekendCells
+- trainworld/app/src/i18n/messages/en.json
+- trainworld/docs/track-and-service.md
+- trainworld/docs/ui-inspectors.md
+- trainworld/wiki/line-capacity.md
+
+**Order:** after T-7661, which is being built and shares the load, history and save files. Before T-7655, which edits `LineRates`, the save blocks and the same tests, and waits for a yes. Its waits lengthen
+count lines' round trips, so its lines can then wait and come back too. DECISIONS.md has no entry for T-7517; the orchestrator should add one with this.
+**Size:** about 80-90 min, Opus, since a wrong share would pass quietly. If it runs over, land the code first and the hover second.
+## Not asked for (not in the build)
+After an edit that cuts lines, a note naming how many now run less often. It would warn at the moment things get messed up, which the hover doesn't.
+## For Anita
+Ask Anita: new hover text on a line's headway or train count, under the text that says what is full. Old: none. New: "Goes back to 4 min when there's room" (or "Goes back to 12 trains when there's room"). OK?
+Ask Anita: you break a terminal, so lines A and B both drop from every 4 min to every 8. Later you run A less often to make room for a new line C. B takes that room first, because it is still going back to 4 min. To give the room to C, you'd set B to 8 min yourself, and then it stays there. OK, or should lines only go back up when you click a button on them? I'd say OK.
+
+VERDICT: simplest
