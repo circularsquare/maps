@@ -22,6 +22,8 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 | T-7677 | No false "figures stopped" notice | in work |
 | T-6368 | Advanced track settings on an upright phone | in work |
 | T-7681 | A long detour is named, with help | planned, after T-7618 |
+| T-7650 (P1) | Lines vanish from the map while clicking | still happens on 0.5.1.1 (third player); second diagnosis running |
+| T-7716 (P1) | Saving the schematic picture crashes | filed, new on 0.5.1.1 |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs a player's answer, or T-7693's finding |
 | T-7628 | Lost map graphics | count on 12-25 UTC says whether more is needed |
 

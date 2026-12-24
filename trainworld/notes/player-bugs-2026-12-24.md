@@ -125,3 +125,59 @@ Looked at 11:46 on 12-24.
 | screenshots | 1585698984188706978 | 12-24 11:41 |
 | suggestions | 1585628525224787971 | 12-24 07:01 |
 | In the game | 1798128385 | 12-24 11:06 |
+
+## Second look, 15:31 (11:46 to 15:31)
+
+Hotfix 0.5.1.1 (build my1szh8z) went live about 13:15 to 13:20 local (18:15 to 18:20 UTC). No names here; ids only. Discord gives no version.
+8 in-game reports: 3 from 0.5.1.1, 5 from 0.5.1 (two of those written after the hotfix). The same hours on 12-23: none in the game.
+Discord: 56 messages (13 the day before), 1 of them a new bug report.
+
+### In the game, 0.5.1.1
+
+| Id | What | Verdict |
+|---|---|---|
+| 1798140188 | Lines show after loading, then vanish on any click or when building (picture: stops and trains drawn, no lines, Traffic colouring on). Chrome 159, Intel Iris Xe, 8 GB, 4 lines, graphics not lost, no page error | T-7650, **not fixed by 0.5.1.1** (its plainer drawing shipped). Third player. The report has no map line (T-7665 isn't in 0.5.1.1). Cause still unknown |
+| 1798137745 | Saving the line map as a picture: the map's graphics go, then it crashes (16 GB; page open 3 min, still loading) | New. By reading, unsure: `picture()` in `diagram/view.ts` draws up to 120 million pixels (`PICTURE_MAX_AREA`, about 480 MB) |
+| 1798141644 (player of 1797775221) | Turning trains now use one platform, also with "any platform" chosen | Not a bug: 0.5's change (turn over real crossovers, one platform by default, two with the Terminal upgrade) |
+
+### In the game, 0.5.1
+
+| Id | What | Verdict |
+|---|---|---|
+| 1798142854 | Bus routes that differ by direction, with their own stop lists | Design wish |
+| 1798137901 | Very slow response when changing which platform boards or alights, on a big save (563 lines, 17 workers) | Edit speed. T-7639 is the nearest (stops, not platforms) |
+| 1798136285 | Changing a platform by hand: the graphics go and the game crashes (Edge, 8 GB, 13:18) | T-7628, lighter settings in 0.5.1.1 |
+| 1798136152 | Since the update far fewer riders and less income; so much memory it can't be played (iPhone, still loading) | Income: T-7693, no bug. Memory: T-5382 is the long-term one |
+| 1798132095 | "please fix this bug" (picture: Hong Kong, two selected lines drawn thick and straight from stop to stop, dashed links, some names doubled) | Not settled: no detail |
+
+### Discord
+
+| What | Ids | Verdict |
+|---|---|---|
+| The schematic doesn't show some detours that the map does; a missing switch on track from before 0.5 (pictures) | 1585726302558883840 | Near T-7681 and T-7558. Not checked whether the schematic should draw them |
+| Lines that earned now lose, mostly intercity, riders unchanged; a second player's rural Swiss lines lost riders | 1585734047026385008, 1585735366399229994, 1585748167583072298 | Anita answered in the channel: a 15 minute car penalty at zone borders was removed, and she will tune car speed. Not fixed |
+| "why does it look like a spider built a spiderweb on my network there are so many lines?" | 1585708776906952797 | A question, unanswered, no picture: not settled |
+| How to bring a beta save to the normal game | 1585725479522926673, 1585725494693863516 | A question, unanswered |
+| Why metro dwell is 25 s | 1585739292674629645, 1585740075541594253 | A question |
+| The build panel covers the map; let it dock in the side panel or be dragged | 1585744170805362840 | Design wish (suggestions) |
+| Trolleybuses; faster intercity, car capacities, light metro, signalling levels, merging train and intercity | 1585703997182840913, 1585725906020732939 to 1585754757614796813 | Design wishes and discussion |
+
+### The three older ones with no task
+
+| Id | Verdict |
+|---|---|
+| 1798101613 (iPhone, out of memory opening a shared or backup file, 500 stations, 76 lines, Osaka) | Not fixed in 0.5.1.1 or master. It dies 36 s in, in the trips calculation on 1 worker, so fewer workers can't help. The "big for a phone" warning starts at 1,600 stations. `oomRetry` reopens a game in a slot; a file that isn't one may get nothing lighter (by reading, unsure) |
+| 1798127386 (train waits on the main track; 4 tracks, Shizuoka) | No task for sure. The pictures show both lines on the two outer tracks and none on the middle two. T-7193 covers only two lines that both stop. `outer_plat_ops` (`track/passing.rs`) sets this when passing tracks enter service; whether it failed here can't be told without the save |
+| 1798128301 (map lags on pan and zoom with blueprints placed; 116 lines) | Not found. T-6946 is the nearest, but it was traced without blueprints. T-6936 to T-6938 (tool panning) are done |
+
+### Where this look stopped
+
+Looked at 15:31 on 12-24.
+
+| Source | Last id | Time |
+|---|---|---|
+| bug-reports | 1585726302558883840 | 12-24 13:30 |
+| general | 1585754757614796813 | 12-24 15:23 |
+| screenshots | 1585741636313288816 | 12-24 14:31 |
+| suggestions | 1585744170805362840 | 12-24 14:41 |
+| In the game | 1798142854 | 12-24 15:07 |

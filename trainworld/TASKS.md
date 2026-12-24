@@ -257,7 +257,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The game's own check names 15 places on the big player save where a line's drawn pieces end apart, at worst 19 pixels on line 24 (T3B Mashtul El-Suq); lines 42 and 89 too. Nobody has looked at the spots yet.
   - Goal: No visible breaks in lines at those places, or the check corrected if they aren't real
   - Other: notes/T-7670.md
-- T-7673 [P3] {L:small-fixes} Own name for the Terminal upgrade in every translation
+- T-7673 [P3] {L:small-fixes} Own name for the Terminal upgrade in every translation (taking, 2026-12-24, agent t7673)
   - Context: All 15 translations call the Terminal upgrade by their word for a turnback track, so 'Try: build a terminal' reads as 'lay the track you already laid' (Dale X, 12-24). The glossary's meaning is out of date too.
   - Goal: Each language's name says platforms where trains turn, in the glossary and every current string
   - Other: notes/T-7671.md; old changelogs stay
@@ -479,6 +479,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Anita 12-24: 'yes. kinda bad that trains cant use them'. Where a branch leaves the line under about 25 to 39 m from the platform, new passing tracks can't be joined at that end; the button still lays them.
   - Goal: The button says 'Passing tracks can't be laid at this station.' there, and lays nothing
   - Other: notes/T-7631.md. Track goal 4's list gets this case. After T-7618
+- T-7718 [P3] {L:passing-tracks} Slow train waits aside at a 4-track stop
+  - Context: A player's pictures show both lines on the outer tracks at a 4-track stop, so the express waits behind the slow train on the main track. T-7193 covers only two lines that both stop. Needs a repro.
+  - Goal: The slow train waits on the side track and the express passes on the main one
+  - Other: Report 1798127386, notes/player-bugs-2026-12-24.md
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
@@ -530,6 +534,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Two players on 0.5.1; cause not proven. The map now falls back to plainer drawing when the graphics card refuses its buffers. Clicking a line still fades the others, on purpose; a minimum width for faded lines is asked. T-7665 adds what the map was showing to reports.
   - Goal: Players stop reporting lines that vanish, or a report shows why
   - Other: notes/player-bugs-2026-12-24.md
+- T-7719 [P3] {L:map-look} Smooth panning with blueprints on the map
+  - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
+  - Goal: Panning is as smooth with blueprints down as without
+  - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -578,6 +586,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
+- T-7717 [P2] {L:memory} A 76-line save opens on an iPhone
+  - Context: A player's 500-station save runs out of memory while opening on an iPhone. It dies calculating trips on one worker, and is far below the size at which the game warns. Neither 0.5.1.1 nor master fixes it; cause unsure.
+  - Goal: It opens, without trips if they don't fit
+  - Other: Report 1798101613, notes/player-bugs-2026-12-24.md
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -600,6 +612,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
+- T-7716 [P1] {L:schematic-layout} Saving the schematic as a picture doesn't crash the game
+  - Context: A 0.5.1.1 player (16 GB) saved the line map as a picture: the map's graphics went, then the game crashed. Likely, not proven: the picture may reach 120 million pixels, about 480 MB, in one go (picture() in diagram/view.ts).
+  - Goal: The picture downloads and the map stays, on a big network too
+  - Other: Report 1798137745, notes/player-bugs-2026-12-24.md
 - T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
