@@ -551,10 +551,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7584 [P1] {L:releases} The 0.5.1 update reads right in every language
-  - Context: The release copy (tree r051, from the locked c220d8030) has Anita's changelog edits. Texts added or reworded since beta 0.5.0.6 are still English or out of date in the other languages.
-  - Goal: i18n.mjs --stale lists nothing in the release copy
-  - Other: docs/localization.md
 - T-7590 [P1] {L:releases} Speed and figure checks run on players' own saves
   - Context: Anita 12-23: New York's real network is 'a small save and not at all representative of what players build. please get rid of any tests that only look at real network nyc.' Its 4 cities hid a 7 times longer wait in 0.5.1 (T-7589).
   - Goal: No speed, memory, edit or trip figure check uses New York's real network alone; each runs on a typical and a big save by players
@@ -704,7 +700,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that is already broken the hover can't tell a reachable station from an unreachable one, since every click there gives the same answer; platform circles don't say it either. Needs click_path to say whether the station can be reached from any stop of the line and back.
   - Goal: Hovering an unreachable station says so on a broken line and on platform circles too
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7558 [P2] {L:track-rework} {goal:S1} Some old lines take a long detour after converting
+- T-7558 [P2] {L:track-rework} {goal:S1} Some old lines take a long detour after converting (taking, 2026-12-23, agent t7558)
   - Context: 43 of 12,001 lines in 157 0.4 saves (27 saves) run over 5% longer than in 0.4, and the update card misses 21 of them. Worst: ejzetvbe L35 (9.4 times the round trip), C01 L365 (2.3), C19 L19 (1.9). A first rule for the card named 14 wrong lines, so it was dropped.
   - Goal: They run within 5% of their 0.4 distance, or the card names them
   - Other: notes/T-7558.md, notes/T-7558-check.md, notes/T-7526.md, notes/old-saves-0.5.md. Reading: scratch/t7506/longer2.mjs
@@ -720,10 +716,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
   - Goal: Several stop clicks in a row on this save each answer in about a second
   - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
-- T-7578 [P2] {L:track-rework} A new line can start with a deleted line's figures
-  - Context: A deleted line's number goes to the next line drawn, so until trips are calculated the new line can show the old one's width, riders and money, and its 30-day money chart can keep the old days for good.
-  - Goal: A new line starts plain, with nothing from a deleted line
-  - Other: notes/T-7578-plan.md; the first fix (tree t7578, width only) is dropped
 - T-7591 [P3] {L:track-rework} Lines stop when a real network is built again
   - Context: Built again from today's sources, 51 lines on eight premade networks stop: Saint Petersburg 15, Osaka 9, Berlin 7, Toronto 6, Moscow 6, Hong Kong 5, Madrid 2, Fukuoka 1. The files players get run 49 of them. Mostly the builder adds a turnback, then refuses it for a curve too tight.
   - Goal: Every line a premade network runs today also runs when that network is built again, so those cities can be updated
@@ -914,7 +906,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7551 [P2] {L:checks} Core reservations nobody uses are dropped
+- T-7551 [P2] {L:checks} Core reservations nobody uses are dropped (taking, 2026-12-23, agent t7551b)
   - Context: Anita 12-23: 'yes please auto drop'. That day 8 of 16 cores worked while 13 were reserved, and four checks waited; one hand-made claim held 2 cores 50 minutes with nothing running. In cores.py, shared by all projects. After 0.5.1.
   - Goal: A reservation with nothing running on it for about 10 minutes goes to whoever is waiting
   - Other: A claim with no pid can't be measured: require a pid, or keep it short. A job waiting for its own next step, or a timing run that needs quiet, must not lose its cores mid-run
