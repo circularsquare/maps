@@ -221,3 +221,17 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   after 22:00) for the two tables and the counts of countries on the rule and capped, update the player list and
   done-when 3, tell the orchestrator her words.
 - Told the orchestrator 21:20 that 14.4 is not settled; ack 3 was told to her 21:05; ack 2 settles with the factor.
+
+## 12-23 21:30: T-7601 on hold
+
+- Her 21:25: the 1.2 is fixed and comes last; never treat it as a dial; fit to reality, then x 1.2, to avoid
+  undershooting reality. So her "why do we want to lower so badly?" was about undershooting (Beijing-Shanghai 21
+  against 50), and my dial answer missed it.
+- The plan undershoots in named places (T-7600.md "Where the plan undershoots reality"): it follows the lower of a
+  country's total and its counted pairs. Cause: the spread of far trips among a country's pairs, which no level fixes.
+- Asked her (21:30): hold the landing and work on the spread next (my recommendation), or land it as it is.
+- Told the orchestrator to hold T-7601; the factor is settled at 1.2 in her words.
+- If she says hold: next design piece is how a country's far trips are spread among its pairs, so that totals and
+  counted pairs can both sit at real x 1.2; evidence in hand: Japan's 67 pairs, the US's 985, China's one sourced pair
+  and its air counts, Australia's two pairs. Also for the plan: countries with a real figure set to their own
+  real x 1.2, the rule for the rest. PC quiet until 22:00, then one core.
