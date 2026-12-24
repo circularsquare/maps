@@ -669,7 +669,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Two spots are still refused: near the end of a dead end 420 to 600 m past the stop, with one crossover beside the stop (cause not known; notes/T-7447.md, Known edges), and the exact 10 cm where a shunting train reverses, since a waypoint at a cut counts on the part before. Clicks don't snap to that spot.
   - Goal: A waypoint near the end of a dead end 420 to 600 m past the stop is taken, or the message says why not.
   - Other: Plan: notes/T-7447-plan.md
-- T-7460 [P2] {L:track-rework} {goal:S1} Drawn lines can turn at a bare track end (taking, 2026-12-23, agent t7460)
+- T-7460 [P2] {L:track-rework} {goal:S1} Drawn lines can turn at a bare track end
   - Context: Done for loading (T-7503). Left: lines the player draws. Anita 12-23: the normal rule holds here too: lay a crossover if the line can't run without it or it saves much time, else don't. Cases: t7199, t5199 and the S1, N, S2 split in t7496's scene (notes/T-7503.md).
   - Goal: A drawn line whose route turns at a bare track end gets its crossover and runs, and those three cases keep their results
   - Other: notes/T-7455.md, first cause: net/cycle.rs and net/propose.rs
@@ -910,10 +910,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
   - Goal: A timing never shares its cores with a build the core list doesn't show
   - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
-- T-7620 [P2] {L:checks} Old work trees are swept every 12 hours (taking, 2026-12-23, agent t7620)
-  - Context: Anita 12-23: 'do we do a regular sweep of old work trees? we should make that regular if not. maybe every 12 hours'. They were only cleaned up at handovers, which are rare now, and 26 had piled up (about 1.2 GB each). About 20 minutes for one agent.
-  - Goal: When trees nobody works in have sat unchanged for 12 hours, the board watch names them to the orchestrator, at most every 12 hours, and an agent sweeps them
-  - Other: Finder: tools/ops/worktrees.py
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

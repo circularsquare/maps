@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7620 [P2] {L:checks} Old work trees are swept every 12 hours (2026-12-23): Trees nobody works in for 12 hours are named to the orchestrator, at most every 12 hours; trees on the handoff's Keep trees line are left out. Close check (Neon): done.
 - T-7605 [P3] {L:map-look} Satellite map has no blank blocks near Japan and US (2026-12-23): Satellite shows imagery in Korea and in Canada near the US border. Browsers that alter canvas reads show the regional tiles uncleared. Close check (Neon): done.
 - T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits (2026-12-23): Trip figures with a part missing are asked for again once; if that fails too, the last whole figures stay. A first load shows what it has and doesn't cache it. Close check (Neon): done.
 - T-7551 [P2] {L:checks} Core reservations nobody uses are dropped (2026-12-23): A core claim whose processes do nothing for 10 minutes stops counting against the cap, and counts again once they work. serve.py lists only the next update's changelog.
