@@ -1,33 +1,37 @@
-// T-3933, T-4396, T-7121: a load or game in play that ran out of memory opens again once with less. Two ways it ends so
-// (notes/T-3933.md): the tab dies while loading or playing (iOS kills it; Chrome's renderer exits with its out of memory
-// code), and the next page load in the same tab finds the died-load flag (game/loading.ts); or the last solving worker
-// fails a WASM grow during a load, and the page saves and reloads itself into that same state. Either way the next page:
-// when the load ran more than one solving worker, half of them (at least 1) become the tab's pool cap (`rememberPoolCap`,
-// as a worker's own memory failure does); when it already ran one solving worker, the game runs without intercity trips
-// in this tab (`dropMarket`), or if it already did, less detail (`coarseDemand`) is turned on, and a game in a slot opens
-// again from it. Once: a retry that runs out too, or a load with nothing left to drop, gets the out of memory screen.
+// T-3933, T-4396, T-7121, T-7717: a game in a slot that ran out of memory, loading or in play, opens again with less, and
+// the last thing to go is its trips. Two ways it ends so (notes/T-3933.md): the tab dies while loading or playing (iOS
+// kills it; Chrome's renderer exits with its out of memory code), and the next page load in the same tab finds the
+// died-load flag (game/loading.ts); or the last solving worker fails a WASM grow during a load, and the page saves and
+// reloads itself into that same state. Either way the next page lowers the first of these that is left (`retryPlan`):
+// half the solving workers (at least 1), as the tab's pool cap (`rememberPoolCap`, as a worker's own memory failure does);
+// intercity trips, in this tab (`dropMarket`); detail (`coarseDemand`); the trips (`noTrips`). A retry that dies while
+// loading goes straight to no trips, so nobody sits through more than two deaths in a row. Only a game that died without
+// its trips, or one in no slot, gets the out of memory screen.
 import type { GameChoice } from "../workers/clockClient";
 import { poolSize, rememberPoolCap } from "../workers/demandClient";
 import { lodMode } from "../workers/demandLod";
 import { lastSlot, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockSaves";
 import { lostCalculatingTwice } from "../map/graphicsInfo";
-import { diedLoad, gameLoadSeq, handleLoadFail, keepLoadForRetry, loadFailed, loadInHand, reloadForRetry, startRetry } from "./loading";
+import { diedLoad, handleLoadFail, keepLoadForRetry, loadFailed, loadInHand, reloadForRetry, startRetry } from "./loading";
 import { coarseDemand, dropMarket, marketOff, setDisplay, startMarket } from "./ui";
 
 type Load = NonNullable<ReturnType<typeof loadInHand>>;
 type RetryPlan =
   | { kind: "cores"; fewer: number }
   | { kind: "intercity" }
-  | { kind: "detail" };
+  | { kind: "detail" }
+  | { kind: "trips" };
 const no = (why: string) => { console.warn(`a load ran out of memory; not loading it again: ${why}`); return null; }; // i18n-ignore
 
 /** What a retry of `d` will lower (setting the pool cap for `cores`), or null (and why, in the console) when none
  * applies. The most workers the load ran counts, not the count it died with: a fresh page with half holds less than a
- * pool that a worker's failure cut to that size. Unknown (it died before the demand pool reported): this page's pool.
- * `intercity` and `detail` are only applied in `retryDiedLoad` once the slot is known, never before a reload. */
+ * pool that a worker's failure cut to that size. 0: it ran without trips. Unknown (it died before the demand pool
+ * reported): this page's pool. All but `cores` are only applied in `retryDiedLoad` once the slot is known, never before a
+ * reload. */
 function retryPlan(d: Load): RetryPlan | null {
-  if (d.retry) return no("it was already the retry");
   const ran = d.workers ?? poolSize();
+  if (ran === 0) return no("it ran without trips");
+  if (d.retry) return { kind: "trips" };
   if (ran > 1) {
     const fewer = Math.max(1, Math.floor(ran / 2));
     rememberPoolCap(fewer); // a Try again from the out of memory screen also loads with fewer
@@ -37,7 +41,7 @@ function retryPlan(d: Load): RetryPlan | null {
   }
   if (!marketOff()) return { kind: "intercity" };
   if (!coarseDemand() && lodMode(true) === "coarse") return { kind: "detail" };
-  return no("it ran 1 solving worker, with intercity trips off and less detail on");
+  return { kind: "trips" };
 }
 
 /** The game to open again after a died load, or null for the out of memory screen. Call once, at startup, after
@@ -52,6 +56,11 @@ export function retryDiedLoad(): GameChoice | null {
   const plan = retryPlan(d);
   if (!plan) return null;
   if (!d.slot) return no("its game was not in a slot yet");
+  // no `startRetry`: the notice under the top bar says the trips are off (ui/TopBar.tsx)
+  if (plan.kind === "trips") {
+    console.warn("a load ran out of memory with only its trips left to lower, or as the retry; loading it again without trips"); // i18n-ignore
+    return { slot: d.slot, noTrips: true };
+  }
   if (plan.kind === "cores") {
     console.warn(`a load ran out of memory with up to ${d.workers ?? "?"} solving workers; loading it again with ${plan.fewer}`); // i18n-ignore
   } else if (plan.kind === "intercity") {
@@ -73,13 +82,11 @@ export function lightEnough(choice: GameChoice): GameChoice {
   return lostCalculatingTwice(choice.slot || lastSlot()) && poolSize() === 1 ? { ...choice, noTrips: true } : choice;
 }
 
-/** The slot whose load died in this tab, while the page has opened no game (the out of memory screen) */
-export const diedUnopened = () => (gameLoadSeq.peek() ? undefined : diedLoad()?.slot);
 /** T-2867: where "Play without intercity trips" goes, or null when it can't be offered: the game has none already, or the
  * reload would end on the start menu (a new game with nothing in it), where the mark could reach another game. */
 export function withoutIntercityUrl(): string | null {
   if (marketOff()) return null;
-  const slot = diedUnopened(), to = slot ? pageWith({ slot }) : reloadTarget();
+  const to = reloadTarget();
   return to === pageWith({}) ? null : to;
 }
 /** The page back in the same game without intercity trips, saved first when one is running. */

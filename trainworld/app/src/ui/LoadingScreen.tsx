@@ -16,7 +16,7 @@ import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
 import { isMemoryFailure, loadFailText } from "../game/loadText";
 import { leaveToMenu, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockClient";
-import { diedUnopened, playWithoutIntercity, withoutIntercityUrl } from "../game/oomRetry";
+import { playWithoutIntercity, withoutIntercityUrl } from "../game/oomRetry";
 import { FeedbackOpen, feedbackOpen, startFeedbackUi } from "./FeedbackPanel";
 import { blockKeysOutside } from "../game/keys";
 import { LoadBar } from "../map/LoadBar";
@@ -58,11 +58,10 @@ function LoadingScreen() {
         {/* T-3630: where a failed load leaves the player; the report carries the failure's text */}
         <FeedbackOpen class="btn" />
         {named && <button class="btn" onClick={() => leaveToMenu(() => {}, true)}>{t("loadingScreen.backToStart")}</button>}
-        {/* T-2867: out of memory, the way on keeps demand and drops intercity trips, while there are any to drop; T-7630:
-            also where no game started because its last load took the tab down */}
-        {(game ? diedUnopened() : isMemoryFailure(why)) && withoutIntercityUrl()
+        {/* T-2867: out of memory, the way on keeps demand and drops intercity trips, while there are any to drop */}
+        {!game && (isMemoryFailure(why) && withoutIntercityUrl()
           ? <button class="btn" onClick={() => playWithoutIntercity()}>{t("loadingScreen.playWithoutIntercity")}</button>
-          : !game && <button class="btn" onClick={continueWithoutDemand}>{t("loadingScreen.playWithoutDemand")}</button>}
+          : <button class="btn" onClick={continueWithoutDemand}>{t("loadingScreen.playWithoutDemand")}</button>)}
       </div>
     </div>
   </div>;

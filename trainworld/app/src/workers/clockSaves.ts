@@ -58,7 +58,7 @@ export interface GameChoice {
   game?: NewGameSpec;
   /** T-1196: the game is the one the saves panel left in storage before the page reloaded, under this id (T-6180) */
   pending?: string;
-  /** T-3851: the game opens without calculating trips (no demand pool): `?trips=off`, or oomRetry.ts `lightEnough` */
+  /** T-3851: the game opens without calculating trips (no demand pool): `?trips=off`, or oomRetry.ts */
   noTrips?: boolean;
   /** T-6180: the address the choice was read from, before the page stripped its game switches */
   url?: string;

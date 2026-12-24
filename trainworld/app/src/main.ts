@@ -201,9 +201,8 @@ if (!hasWasmSimd()) {
 // T-677: which game opens. A URL switch may say (ui/StartMenu.tsx); otherwise the start menu goes up
 // once the page is set up, and the workers start with the pick (`startWorkers` below), the map
 // already drawn under it.
-// T-2545: the last load in this tab never ended (iOS reloads a page that ran out of memory): say so and
-// start no game, or a game too big for the device would load and die again; T-3933: unless it can open again once
-// with fewer solving workers
+// T-2545: the last game in this tab never ended (iOS reloads a page that ran out of memory): T-3933: it opens again with
+// less, or with nothing left to lower the page says so and starts no game, which would load and die again
 const lastDied = lastLoadDied();
 const asked = lastDied ? retryDiedLoad() : choiceFromUrl();
 const urlChoice = asked && lightEnough(asked);

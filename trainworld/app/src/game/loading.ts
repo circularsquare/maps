@@ -217,12 +217,13 @@ export function loadComplete() {
   if (startup.peek() === "loading") startup.value = "ready";
 }
 
-/** T-3851: the page opened its game without calculating trips (`?trips=off`, a Community view's light load; T-7628:
- * oomRetry.ts `lightEnough`): no demand pool starts, and the load is over once the network is in. Calculating trips
+/** T-3851: the page opened its game without calculating trips (`?trips=off`, a Community view's light load; T-7628,
+ * T-7717: oomRetry.ts): no demand pool starts, and the load is over once the network is in. Calculating trips
  * reloads the page into the game with the pool (workers/clockClient.ts `calculateTrips`). Set once, as the game starts. */
 export const tripsOff = signal(false);
 export function startWithoutTrips() {
   tripsOff.value = true;
+  noteLoadWorkers(0); // T-7717: a death at 0 has nothing left to lower
 }
 /** T-3851: a full state of the game arrived with trips off: the clock runs and the game is ready */
 export function networkInWithoutTrips() {
@@ -409,7 +410,8 @@ export function noteLoad(step: string, known: { zones?: string[]; city?: string;
   m.ms = Date.now() - m.t0;
   writeMark();
 }
-/** T-3933: the pool was cut by plan (by memory estimate, not a failure): from here the load runs `n` solving workers */
+/** T-3933: the pool was cut by plan (by memory estimate, not a failure), or never started (0, no trips): from here the
+ * load runs `n` solving workers */
 export function noteLoadWorkers(n: number) {
   if (!mark || mark.playing || mark.workers === n) return;
   mark.workers = n;
@@ -461,7 +463,7 @@ export function lastLoadDied(): boolean {
         const secs = (n?: number) => Math.round((n ?? 0) / 1000);
         diedLoadReport = [
           String(m.kind ?? "unknown").slice(0, 40),
-          m.playing ? "while playing" : "", // i18n-ignore: diagnostics, not shown to players
+          m.playing ? "load over, died later" : "", // i18n-ignore: diagnostics, not shown to players
           m.zones ? "zones " + String(m.zones).slice(0, 200) : "",
           m.city ? "start city " + String(m.city).slice(0, 40) : "", // i18n-ignore: diagnostics, not shown to players
           m.stations !== undefined ? `${m.stations} stations, ${m.lines ?? "?"} lines` : "counts not known yet", // i18n-ignore: diagnostics, not shown to players
@@ -473,7 +475,7 @@ export function lastLoadDied(): boolean {
           `last step: ${String(m.step ?? "?").slice(0, 80)}, ${secs(m.ms)} s after the pick`, // i18n-ignore: diagnostics, not shown to players
         ].filter(Boolean).join("; ");
         died = {
-          workers: Number.isInteger(m.workers) && m.workers! >= 1 ? m.workers : undefined,
+          workers: Number.isInteger(m.workers) && m.workers! >= 0 ? m.workers : undefined,
           slot,
           retry: Boolean(m.retry),
         };

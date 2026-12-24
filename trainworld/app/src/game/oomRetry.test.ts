@@ -76,7 +76,7 @@ assert(session.getItem("tw-pool-cap") === null, "hidden eviction must not lower 
 session.setItem("tw-load-started", JSON.stringify({ kind: "new game", step: "picked", ms: 0, hidden: true }));
 assert(loading.lastLoadDied() === false, "hidden tab with no slot should not count as died");
 
-// 3. Returning to visible clears hidden; dying while visible retries with fewer cores and reports "while playing".
+// 3. Returning to visible clears hidden; dying while visible retries with fewer cores and reports the load was over.
 loading.startGameWait("slot-b", { slot: "slot-b" });
 loading.noteLoad("demand data", { workers: 2 });
 loading.gameReady.value = true;
@@ -86,7 +86,7 @@ assert(!visibleRec.hidden, `expected hidden cleared on return to visible, got ${
 
 const diedVisible = loading.lastLoadDied();
 assert(diedVisible === true, "visible death should count as died");
-assert(loading.diedLoadReport.includes("while playing"), `expected 'while playing' in report, got: ${loading.diedLoadReport}`);
+assert(loading.diedLoadReport.includes("load over, died later"), `expected 'load over, died later' in report, got: ${loading.diedLoadReport}`);
 assert(loading.diedSlot() === "slot-b", "visible death should record tw-died-slot");
 const visibleChoice = oomRetry.retryDiedLoad();
 assert(visibleChoice?.slot === "slot-b", "visible death should reopen slot-b");
@@ -101,16 +101,22 @@ const retryPlayingRec = JSON.parse(session.getItem("tw-load-started")!);
 assert(retryPlayingRec.playing === true && retryPlayingRec.retry === undefined, `expected retry cleared once playing, got ${JSON.stringify(retryPlayingRec)}`);
 
 // 5. T-7630: out of memory on 1 worker, a slot loads without intercity trips in this tab; the player's setting stays.
-/** the page starts `slot` (main.ts `startWait`) on 1 worker, and plays if `play` */
-function start(slot: string | undefined, play: boolean) {
+/** the page starts `slot` (main.ts `startLoad`) on 1 worker, or without trips, and plays if `play` */
+function start(slot: string | undefined, play: boolean, noTrips = false) {
   ui.startMarket(slot);
   loading.startGameWait(slot ?? "pending", { slot });
-  loading.noteLoad("demand data", { workers: 1 });
+  if (noTrips) loading.startWithoutTrips();
+  else loading.noteLoad("demand data", { workers: 1 });
   loading.gameReady.value = play;
 }
-const dies = () => (loading.lastLoadDied() ? oomRetry.retryDiedLoad()?.slot ?? "screen" : "none");
+/** what the next page opens: the slot, "<slot> without trips", or the out of memory screen */
+function dies(): string {
+  if (!loading.lastLoadDied()) return "none";
+  const c = oomRetry.retryDiedLoad();
+  return c?.slot ? c.slot + (c.noTrips ? " without trips" : "") : "screen";
+}
 /** the tab's next page: nothing is fixed until its game starts */
-const nextPage = () => { ui.marketRun.value = null; loading.loadRetried.value = null; };
+const nextPage = () => { ui.marketRun.value = null; loading.loadRetried.value = null; loading.tripsOff.value = false; };
 start("slot-c", false);
 assert(!ui.marketOff(), "a game loads with intercity trips");
 nextPage();
@@ -118,16 +124,17 @@ assert(dies() === "slot-c" && loading.loadRetried.peek() === "intercity", "a dea
 start("slot-c", true);
 assert(ui.marketOff() && ui.display.peek().intercityTrips, "the slot runs without them, the setting still on");
 
-// 6. It dies in play: less detail next, never the same retry again; then a retry that dies gets the screen.
+// 6. It dies in play: less detail next, never the same retry again; then (T-7717) without trips, whether the retry dies
+// loading or in play.
 nextPage();
 assert(dies() === "slot-c" && loading.loadRetried.peek() === "detail", `expected the detail retry, got ${loading.loadRetried.peek()}`);
 start("slot-c", false);
 assert(ui.marketOff(), "still without intercity trips in less detail");
 nextPage();
-assert(dies() === "screen", "a retry that dies gets the out of memory screen");
+assert(dies() === "slot-c without trips" && loading.loadRetried.peek() === null, "a retry that dies opens without trips, with no note of its own");
 start("slot-c", true);
 nextPage();
-assert(dies() === "screen", "with nothing left to lower, a death in play gets the screen");
+assert(dies() === "slot-c without trips", "with nothing left to lower, a death in play opens without trips");
 
 // 7. A game with no slot yet takes the mark, and names it once in a slot; another slot drops it; so does Save and reload.
 ui.dropMarket(false);
@@ -157,19 +164,15 @@ nextPage();
 start(undefined, false); // a new game from the menu, nothing in it yet
 assert(!ui.marketOff() && oomRetry.withoutIntercityUrl() === null, "an unsaved new game has nowhere to reload into");
 
-// 9. The out of memory screen after a tab death offers it for the slot that died, while that slot would load with trips.
+// 9. A retry that dies while loading goes straight to no trips, whatever is left to lower (here intercity trips).
+nextPage();
 start("slot-f", false);
 loading.noteLoad("demand data", { workers: 2 });
 nextPage();
 assert(dies() === "slot-f" && loading.loadRetried.peek() === "cores", "2 workers: fewer cores first");
 start("slot-f", false);
 nextPage();
-loading.gameLoadSeq.value = 0; // the page has opened no game
-assert(dies() === "screen", "the retry died");
-assert(new URL(oomRetry.withoutIntercityUrl()!).searchParams.get("slot") === "slot-f", "the button goes to the slot that died");
-ui.dropMarket(true, "slot-f");
-ui.startMarket("slot-f");
-assert(oomRetry.withoutIntercityUrl() === null, "not for a game that already runs without them");
+assert(dies() === "slot-f without trips" && !ui.marketOff(), "the retry died");
 
 // 10. T-7628: after graphics lost while calculating, a phone's picked core count is left out, a computer's is not.
 assert(coresPicked(2, true) === null, "a phone goes back to Auto");
@@ -207,4 +210,24 @@ calculateOnceMore("slot-g");
 assert(calc() === 1 && !light({ slot: "slot-g" }), "Calculate trips gets its try");
 assert(!light({ slot: "slot-h" }) && calc() === 0, "another slot forgets them");
 
-console.log("oomRetry.test.ts ok (12 cases)");
+// 13. T-7717: a phone's defaults (1 worker, intercity trips off, less detail on) have nothing left to lower but the trips.
+ui.setDisplay("intercityTrips", false);
+ui.setDisplay("coarseDemand", true);
+nextPage();
+start("slot-p", true);
+nextPage();
+assert(dies() === "slot-p without trips", "a phone's first death in play opens without trips");
+start("slot-p", true, true);
+nextPage();
+assert(dies() === "screen", "a death in play without trips gets the screen");
+start("slot-p", false, true);
+nextPage();
+assert(dies() === "screen", "so does one while loading");
+start("slot-p", true); // Calculate trips
+nextPage();
+assert(dies() === "slot-p without trips", "and with trips again, it opens without them again");
+start(undefined, false);
+nextPage();
+assert(dies() === "screen", "a game in no slot has nothing to open");
+
+console.log("oomRetry.test.ts ok (13 cases)");

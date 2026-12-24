@@ -2027,17 +2027,19 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   tag's "Demand could not load". A page that finds the flag set in sessionStorage at its start
   (set when a game starts loading, kept through play once in a slot, and cleared when the page leaves on purpose) was
   reloaded by the browser after a tab death, as iOS does on running out of memory (desktop Chrome's tab dies so too, and
-  is reloaded by the player): if its game was in a slot and it was not already a retry, the page opens that slot again
-  once with less — half the solving workers (at least 1, the tab's pool cap, as `memoryShort`'s) when it ran more than
-  one, else without intercity trips in this tab (`dropMarket`), or with less detail on (`coarseDemand`) if it already ran
-  without them — and a note at the bottom of the map says so ("This game ran out of memory, so it loaded again with fewer
+  is reloaded by the player): if its game was in a slot, the page opens that slot again with less, lowering the first of
+  these that is left: half the solving workers (at least 1, the tab's pool cap, as `memoryShort`'s) when it ran more than
+  one; no intercity trips in this tab (`dropMarket`); less detail on (`coarseDemand`); no trips at all, as a light view
+  saved to a slot opens ("A light view"), until its Calculate trips. A phone or tablet starts with the first three
+  done, so its first death opens the game without trips; so does a retry that dies while loading, whatever is left
+  [T-7717]. For the first three a note at the bottom of the map says so ("This game ran out of memory, so it loaded again with fewer
   cores." / "... without intercity trips." / "... in less detail.") from the start of that load until 45 s after it, or
-  for intercity trips until the player closes it
+  for intercity trips until the player closes it; without trips the notice under the top bar says it
   [T-3933, T-4396; `game/oomRetry.ts`, notes/T-3933.md, notes/T-4396.md]. A tab that dies while playing opens its game
   again the same way; one closed while hidden in the background reopens its slot normally, with nothing lowered [T-7121]. A load whose last solving worker fails for
-  memory in the page's sight is saved and reloaded into the same retry. Otherwise, or when the retry runs out too, it
-  starts no game and shows the memory sentence with Try again (whose load then has the lower cap) and, for a game in a slot that would load
-  with intercity trips, "Play without intercity trips", which opens it [T-7630]. That button is never offered where the
+  memory in the page's sight is saved and reloaded into the same retry. A game that died without its trips, or in no slot
+  yet, isn't opened: the page shows the memory sentence with Try again. "Play without intercity trips" is offered where demand
+  fails for memory in the page's sight, never where the
   reload would end on the start menu (a new game with nothing in it). A browser with no WebGL2 at all (no `WebGL2RenderingContext`;
   MapLibre cannot start; `webgl2State`, `map/webgl2.ts`, asked at the top of main.ts) gets its own screen
   before anything else starts: one sentence saying to turn on hardware acceleration or update the browser,
