@@ -39,7 +39,7 @@ export const SEL_STRIDE = 3 + Math.ceil(PLATFORM_POINTS / 2);
 const QV = Math.ceil(PLATFORM_POINTS / 2);
 // filled element by element: PowerVR's compiler (Pixel 10) rejects an array constructor in a
 // fragment shader, "no default precision defined for variable 'vec2[13]'" (T-952)
-const qUnpack = (p: string) => `vec2 q[${PLATFORM_POINTS}]; ${Array.from({ length: PLATFORM_POINTS }, (_, j) => `q[${j}] = ${p}${j >> 1}.${j & 1 ? "zw" : "xy"};`).join(" ")}`;
+const qFill = (at: (j: number) => string) => `vec2 q[${PLATFORM_POINTS}]; ${Array.from({ length: PLATFORM_POINTS }, (_, j) => `q[${j}] = ${at(j)};`).join(" ")}`;
 const CENTRE_VARS = (dir: "in" | "out") => `flat ${dir} vec4 v_at;\nflat ${dir} highp int v_inst;`;
 /** Point i of a station's centre line in the frame at its platform's middle, px: the same arithmetic in
  * the station program's two shaders, so they agree (needs u_stline, u_viewport and PROJECT_GLSL). */
@@ -720,7 +720,6 @@ void main() {
 // phone, where mediump is 16-bit (T-953)
 export const STROKE_FS = `#version 300 es
 precision highp float;
-precision highp int;
 in vec3 v_color;
 in vec3 v_color_l;
 flat in int v_stroke_flags;
@@ -1169,11 +1168,7 @@ void main() {
   // along and across the platform's own centre line (T-254), as the vertex shader has it; a dot's own frame
   vec2 f = v_p;
   if (v_dot <= 0.0) {
-    vec2 q[${PLATFORM_POINTS}];
-    for (int i = 0; i < ${PLATFORM_POINTS}; i++) {
-      q[i] = v_inst < 0 ? vec2(-v_size.x + 2.0 * v_size.x * float(i) / ${(PLATFORM_POINTS - 1).toFixed(1)}, 0.0)
-        : centrePoint(v_inst, i, v_at.xy, v_at.zw, v_scr.xz, v_scr.yw);
-    }
+    ${qFill((j) => `v_inst < 0 ? vec2(-v_size.x + 2.0 * v_size.x * ${j}.0 / ${(PLATFORM_POINTS - 1).toFixed(1)}, 0.0) : centrePoint(v_inst, ${j}, v_at.xy, v_at.zw, v_scr.xz, v_scr.yw)`)}
     f = polyFrame(v_p, q);
   }
   float d = v_dot > 0.0 ? length(v_p) - v_dot : boxSdf(f, v_size.xy);
@@ -1456,7 +1451,7 @@ void main() {
     if (length(r) - max(b.z, c2.z) - max(b.w, c2.w + abs(c2.y)) > d) continue;
     // its own centre line (T-254)
     ${Array.from({ length: QV }, (_, i) => `vec4 t${i} = texelFetch(u_shapes, ivec2(k + ${3 + i}, 0), 0);`).join("\n    ")}
-    ${qUnpack("t")}
+    ${qFill((j) => `t${j >> 1}.${j & 1 ? "zw" : "xy"}`)}
     vec2 pf = polyFrame(vec2(dot(r, a.zw), dot(r, b.xy)), q);
     d = min(d, boxSdf(pf, b.zw));
     // T-3332: a one-track station's bulge: its middle across (y), half length (z), half width (w)

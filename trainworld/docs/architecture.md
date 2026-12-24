@@ -118,7 +118,8 @@ Web first, so it can be shared as a link.
   context (phones drop them) is taken on both our canvases; on restore the renderer and the demand
   canvas compile again and upload what they last drew, and the camera layer is added back to
   MapLibre's restored style (T-953). Shaders are written to WebGL2's guaranteed limits and highp
-  floats in every fragment shader that measures px (notes/T-953.md), and each program's varyings to
+  floats in every fragment shader that measures px (notes/T-953.md), highp whole numbers in every
+  fragment shader (`compile` in map/gl.ts adds the line), and each program's varyings to
   8 vectors, what Firefox with fingerprinting resistance allows (`checks/shader-varyings.mjs`). A
   decorative layer's program the browser refuses is logged and the layer left out (`compileOptional`
   in map/gl.ts); a view wider than the context's largest renderbuffer draws its strokes every frame
