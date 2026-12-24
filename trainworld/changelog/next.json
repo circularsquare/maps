@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1085",
+      "text": "when the game runs out of memory it stops once and asks for a reload, where it used to stop again and again",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7599",
+      "by": "t7599",
+      "at": "2026-12-24T14:25:49Z",
+      "rev": 1,
+      "area": "bug",
+      "fix": true
+    },
+    {
       "id": "c1084",
       "text": "added a button in the Cities panel to make cities inactive: their lines stop, their people take no trips and they cost no upkeep, so a big game uses less memory and calculates trips faster. they come back as they were when made active again",
       "edited": null,
