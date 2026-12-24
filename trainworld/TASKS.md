@@ -217,6 +217,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On a big network, hovering a stop for a line whose stops are served one way only takes long: 43 s against 31 s before for one line of the big player save (50:4991), since the route search now runs to an end instead of giving up. Left by T-7618.
   - Goal: The hover answers within a few seconds on the big player save
   - Other: notes/T-7618.md
+- T-7735 [P2] {L:edit-speed} Adding a waypoint on a long line is quick
+  - Context: Pointing at track to add a waypoint takes 15 to 74 s on the longest lines of the big player save: the route search's estimate ignores waypoints, so it tries every hop in full. Landing A of notes/T-7727-plan.md, section 2; T-7727's other landings build on it.
+  - Goal: The search takes far fewer steps for the same routes on the big save
+  - Other: notes/T-7727-plan.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
