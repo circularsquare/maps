@@ -139,3 +139,19 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   kinds. kinds.py compares them for 21 countries (running 20:13; kinds.txt).
 - Asked of her, open: Beijing-Shanghai at about 21 thousand acceptable? I then told her the question was premature
   (20:10) because B would give about 28.
+
+## 12-23 20:45: the near kind is NOT moved inside the country
+
+- Her 20:40 message (calls table): "shorter long trips all spent at home" is not what she meant by "separate", and she
+  finds it ridiculous. Withdrawn: the home-only near sum, the floor, the world near level, row fields, H2, H4.
+  notes/T-7600-plan.md carries a banner; it is a draft, not checked, not to be built from.
+- **Words with her: never "stay home", "spent at home", "at home", "home trips".** Say "inside the country" or
+  "domestic", and "trips abroad". She read "stay home" as "they don't travel".
+- Asked of her 20:45: what "separate" should mean. My recommendation: leave shorter long trips exactly as today, and
+  let this plan only set each country's total of trips over 300 km by the rule. Then the build is one landing by world
+  data, like tonight's dampening: a far level per country computed by the rule (unreadable in Sweden, Norway, Poland,
+  but derived and never hand-kept), rows, corridor file, freeze; no sim code.
+- Standing from tonight: the rule 14.4 x income factor x far share with a soft edge (240-360 km); the far kind takes
+  what the near kind leaves (her "ok." 20:25); no income by region; crowding at the origin stays; no falloff.
+- Told the trips abroad session 20:45 that the near kind change is withdrawn.
+- The code inventory (scratch t7600/build/report.md) and the reviewer's report (check2/report.md) hold for the rewrite.
