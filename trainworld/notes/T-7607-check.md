@@ -1,0 +1,30 @@
+1. Simplest model and player rule:
+
+VERDICT: simplest
+
+   - Evidence: Part 1 replaces the stale `3` and `6` divisors in [demandView.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandView.ts#L57) with `PERIODS.length` and `TIMES_PER_STOP` from [periods.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/periods.ts#L19-L131) and adds `gaps` to the `span` branch (same per-period route-node layout in [demandClusters.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandClusters.ts#L446-L467)). Part 2 extracts `periodSigs` out of `subNetwork` ([demandClusters.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandClusters.ts#L496-L519)) so clusters and views share one exact hash, stores the view in `setOn` ([demandWorkerState.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerState.ts#L316)), and deletes the old signature copy and inline hashing with no fallback model kept. Reusing `cityOn` fails because `disturbed(p)` deletes it in `setUpPops` ([demandWorkerTools.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerTools.ts#L75), [demandWorkerNet.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerNet.ts#L226)); using `sameView` fails because Rust's `same_periods` compares exact bits ([service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/api/service.rs#L509-L532)).
+   - rule: after a timetable edit, only the cities that line serves recalculate, and only for the periods whose inputs changed in each city; exceptions: a line with 3 or fewer stops in a city that continues past it waits for the quiet recalculation about 2 minutes later (keep — without it, a train change on a long intercity line recalculates every city it merely passes through); small changes within `sameView`'s tolerances (e.g. 5% trains/hr, 1% run time) also wait for the quiet recalculation (keep — avoids recalculating far cities on knock-on drift).
+
+2. edit time ok
+   - Part 1 adds no extra work in [demandView.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandView.ts#L57). Part 2 hashes two views only for populations in `setUp` (the touched cities), over arrays `sameView` already walks; no whole-world scan or per-line save loop.
+
+3. derived state: `setOn` (`WeakMap<Population, PopView>` in [demandWorkerState.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerState.ts#L316)), refreshed only in `setUpPops` ([demandWorkerTools.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerTools.ts#L76))
+   - Necessary because Rust `set_network` (`same_periods` in [service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/api/service.rs#L509)) compares against the last `set_network` call, and `keptIn` must predict kept periods before calling `set_network` (for `agreeSplit` and `runEditLocal`). `setUpPops` is the sole `set_network` caller for solving populations.
+
+4. visible: as asked
+   - No new controls, UI, or player-facing text; finished figures after the quiet recalculation are unchanged.
+
+5. limits: ok
+   - No fixed speed/memory numbers in stop rules; no penalty, rule, refusal, or test limit removed or loosened; 0 track rule rows added or edited.
+
+6. gaps: two small fixes to the plan before building:
+   - **`keptOf` callers on the 1-worker non-split path (`!agreed`):** [T-7607-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7607-plan.md#L58) says only [demandWorkerSolve.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerSolve.ts#L488) passes the cities to `keptOf`. However, [demandWorkerPlan.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerPlan.ts#L393) (`freshShare`), [demandWorkerPlan.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerPlan.ts#L594) and [demandWorkerPlan.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerPlan.ts#L604) (`setupWork` progress-bar units), and [demandWorkerPlan.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerPlan.ts#L486) (dev log) also call `keptOf(c)` before `setUpPops` with `fresh`/`e.fresh` in scope. Pass `fresh`/`e.fresh` there too so `freshShare` and planned work units match `localSolve` on the non-split path.
+   - **Avoid re-hashing inside `keptIn`:** In [demandWorkerState.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerState.ts#L321-L329), `keeps(p, q)` runs once per period (up to 5x), and commute + everyday of a city share one `PopView` ([demandWorkerPlan.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandWorkerPlan.ts#L141-L144)). Cache `periodSigs` per `PopView` in a local `Map` inside `keptIn` so each view is hashed once, not up to 10 times.
+   - All other claims verified: `viewDiff`/`sameView`, `setOn`, `keptIn`, and `keptOf` readers match master; no other stale `/ 3` or `/ 6` exists in `demand*.ts`; `edit-work.mjs` counts only the track WASM ([edit-work.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/edit-work.mjs#L17-L18)); `artifacts/trainworld/perfbench/saves/player-typical.save` and [T-7598.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7598.md) exist (master's baseline of 2 periods and ~7.29M rail trips/day is in `T-7598.md`); all four commands in `Checks` are permitted by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L208-L296) and fit the App logic budget row.
+
+## Goals
+
+- T-7607 has no `{G:...}` head tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L209-L212). For Performance goal 2 cited by the plan ([GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L41)): goal P2 still untrue: opening a save and calculating trips within 20% of 0.4.7 on players' big saves is not achieved by this fix alone; held by other edit-speed/perf tasks (e.g. T-7621).
+- goals: none further away
+
+CHECK: PASS WITH FIXES
