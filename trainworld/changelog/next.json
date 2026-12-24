@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1066",
+      "text": "the card for a v0.4 save also lists lines whose way back got over 5% longer, where trains used to run back the way they came",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7558",
+      "by": "t7558",
+      "at": "2026-12-24T07:21:02Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1065",
       "text": "tall cards and panels fit the window at every UI size, buttons included",
       "edited": null,

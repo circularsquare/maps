@@ -592,9 +592,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
-- T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
-  - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' A first version sits uncommitted in tree t6366 since 12-14. T-7558 covers the same lines: when it lands, close this one or say what is left.
-  - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
 - T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
   - Context: Found by T-6518's held-save test: in the Korea day 1737 held save (level 41, before level 73), pieces 1795 and 1821 meet 3.05-3.12 mm apart at four keys on master too, with no station push carried. Joint geometry from the old save, not a push (review/T-6518-diagnosis.md).
   - Goal: Korea day 1737 loads with every joint meeting within 1 mm, and the cause is fixed for other old saves
@@ -705,9 +702,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that is already broken the hover can't tell a reachable station from an unreachable one, since every click there gives the same answer; platform circles don't say it either. Needs click_path to say whether the station can be reached from any stop of the line and back.
   - Goal: Hovering an unreachable station says so on a broken line and on platform circles too
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7558 [P2] {L:track-rework} {goal:S1} Some old lines take a long detour after converting (taking, 2026-12-23, agent t7558)
-  - Context: 43 of 12,001 lines in 157 0.4 saves (27 saves) run over 5% longer than in 0.4, and the update card misses 21 of them. Worst: ejzetvbe L35 (9.4 times the round trip), C01 L365 (2.3), C19 L19 (1.9). A first rule for the card named 14 wrong lines, so it was dropped.
-  - Goal: They run within 5% of their 0.4 distance, or the card names them
+- T-7558 [P2] {L:track-rework} {goal:S1} Thirteen old lines take unnamed long detours
+  - Context: The card names 30 of the 43 lines in 157 v0.4 saves that run over 5% longer than in 0.4. Of the other 13, twelve had a way back of their own in 0.4, and ejzetvbe L35 (9.4 times the round trip) ran against one-way track. A broader rule named 14 wrong lines.
+  - Goal: The 13 lines run within 5% of their 0.4 distance, or the card names them, and no wrong line is named
   - Other: notes/T-7558.md, notes/T-7558-check.md, notes/T-7526.md, notes/old-saves-0.5.md. Reading: scratch/t7506/longer2.mjs
 - T-7570 [P3] {L:track-rework} Stopped lines on Asahikawa that no card names
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.

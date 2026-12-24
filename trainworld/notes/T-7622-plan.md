@@ -1,5 +1,7 @@
 # T-7622: Long ferry routes don't cross thin land
 
+**Call made mid-build, 12-24 shortly before 02:04 (orchestrator, to t7622):** the 76 m still crossed on Marseille to Genoa (6.14636 E 43.02345 N) is accepted. It is an islet zoom 9 nearly lacks (119 m² within 300 m, against 11,869 m² at zoom 12), the exception under "Islets, piers, dams" below. The Genoa check case allows it; no wider trigger. The tile limit means different tiles (13 more on Venice, limit 40). Venice's 10 s longer search is accepted if one try at cutting it fails; it did (it crossed 31 m of land).
+
 Read from the code on master. No route was searched: the figures marked "measured" come from read-only scripts on water tiles already on
 disk. This replaces the first version, which tested every long route on zoom 12 tiles. That caught islets too, but could add up to 20 s
 (estimated) and refused some legs. notes/T-7622-check.md is about that version; its fixes that still apply are in.
