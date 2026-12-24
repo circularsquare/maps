@@ -9,7 +9,7 @@ import { budgetGB, budgetKind, gbText, liveGB } from "../game/memoryEstimate";
 import { CURRENCIES, CURRENCY, isCurrency } from "../game/currency";
 import { exact } from "../game/format";
 import { awayNear, rushRun, whenAway, whenBack, whenOut } from "../game/days";
-import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
+import { ask, display, marketChanged, restoreMarket, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
@@ -507,13 +507,18 @@ export function CoresRow() {
       {est?.loadMs != null && <div class="muted">{t(changed ? "settingsTab.coresLoadWill" : "settingsTab.coresLoad", { time: waitText(est.loadMs) })}</div>}
       {est?.editMs != null && <div class="muted">{t(changed ? "settingsTab.coresEditWill" : "settingsTab.coresEdit", { time: waitText(est.editMs) })}</div>}
       {changed
-        ? <div class="cores-reload">
-            <span class="muted">{t("settingsTab.coresReload")}</span>
-            {canReloadIntoGame() && <button class="btn text mini" onClick={() => reloadIntoGame(forgetPoolCap)}>{t("settingsTab.coresReloadButton")}</button>}
-          </div>
+        ? <ReloadRow before={forgetPoolCap} />
         : capped !== null && <div class="muted">{t("settingsTab.coresRunning", { count: capped })}</div>}
     </div>
   );
+}
+
+/** Under a setting that differs from what the game loaded with; `before` runs once the game is saved, before the reload. */
+function ReloadRow({ before }: { before: () => void }) {
+  return <div class="cores-reload">
+    <span class="muted">{t("settingsTab.coresReload")}</span>
+    {canReloadIntoGame() && <button class="btn text mini" onClick={() => reloadIntoGame(before)}>{t("settingsTab.coresReloadButton")}</button>}
+  </div>;
 }
 
 /** T-4117: every zone coarse, on every device; here and in the start menu's settings. */
@@ -527,9 +532,10 @@ export function CoarseDemandCheck() {
 
 /** T-2838, T-3630: trips between cities, on every device; here and in the start menu's settings. */
 export function IntercityCheck() {
-  return (
+  return <>
     <Check checked={display.value.intercityTrips} onChange={(v) => setDisplay("intercityTrips", v)}>
       <span data-tip={t("settingsTab.mobileIntercityTip")}>{t("settingsTab.mobileIntercity")}</span>
     </Check>
-  );
+    {marketChanged() && <ReloadRow before={restoreMarket} />}
+  </>;
 }

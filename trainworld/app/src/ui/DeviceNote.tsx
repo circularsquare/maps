@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import { gameReady, loadRetried } from "../game/loading";
 import { display } from "../game/ui";
 import { mobileDevice } from "../workers/deviceMemory";
+import { retryNoteShown } from "./RetryNote";
 import { Icon } from "./widgets";
 
 const SHOWN_MS = 45_000;
@@ -44,8 +45,8 @@ effect(() => {
   if (ready === wasReady) return;
   wasReady = ready;
   hide();
-  // (T-3933: not over the note of a load opened again with fewer workers; it waits for a later load)
-  if (ready && !loadRetried.peek() && !seenBefore() && noteParts().length) { markSeen(); shown.value = true; timer = window.setTimeout(hide, SHOWN_MS); }
+  // (T-3933: not over RetryNote, nor in a load it was closed in; it waits for a later load)
+  if (ready && !loadRetried.peek() && !retryNoteShown.peek() &&!seenBefore() && noteParts().length) { markSeen(); shown.value = true; timer = window.setTimeout(hide, SHOWN_MS); }
 });
 
 export function DeviceNote() {

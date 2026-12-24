@@ -162,8 +162,7 @@ export interface DisplaySettings {
   /** T-4712: the dock's tab area and inspector side by side (the phone layout) instead of one over the other; off by default (ui/Dock.tsx) */
   sideBySide: boolean;
   /** T-2838, T-3630: trips between cities are calculated (the market opens); per browser, since it is about the
-   * device: on by default on a computer, off on a phone or tablet. Read at each solve, so it applies from the next
-   * one; the start menu's ticked box is what a game opened there gets. */
+   * device: on by default on a computer, off on a phone or tablet. Read when a game starts loading (`startMarket`). */
   intercityTrips: boolean;
   /** T-4117: every zone held coarse (workers/demandLod.ts), the zone in view too; per browser, on by default on a
    * phone or tablet. A change applies at once: each open zone opens again at its new level. */
@@ -371,11 +370,43 @@ const modeShapes = Object.fromEntries(Object.entries(MODE_SHAPES).map(([m, s]) =
 // T-3329: Map detail is gone, High for everyone; a stored Low is dropped
 delete (migratedDisplay as Record<string, unknown>).lighterMap;
 export const display = signal<DisplaySettings>({ ...DEFAULT_DISPLAY, ...migratedDisplay, modeShapes, trackColour, ...(VIDEO ? VIDEO_DISPLAY : {}) });
-/** T-2867, T-3630: "Play without intercity trips" and "Load without intercity trips" untick the setting, so the
- * start menu shows what the next game gets */
-export const dropMarket = () => setDisplay("intercityTrips", false);
-/** T-2802, T-2838, T-3630: no market (no trips between cities) while the setting is off */
-export const marketOff = () => !display.peek().intercityTrips;
+/** T-7630: `intercityTrips` is only ever changed by the player. A game that has to run without intercity trips is marked in
+ * this tab instead (what memory is free depends on what else is open, so the browser's setting would go stale): the next
+ * game to load here while the mark has no slot, then that slot's. `ranOut`: it ran out of memory. */
+const NO_MARKET = "anitabuilder-no-intercity";
+interface NoMarket { slot?: string; ranOut: boolean }
+function noMarket(): NoMarket | null {
+  try { return JSON.parse(sessionStorage.getItem(NO_MARKET) || "null"); } catch { return null; }
+}
+function setNoMarket(m: NoMarket | null) {
+  try { if (m) sessionStorage.setItem(NO_MARKET, JSON.stringify(m)); else sessionStorage.removeItem(NO_MARKET); } catch { /* storage unavailable */ }
+}
+/** What this page's game runs with, fixed when it starts loading (null before): `off`, no intercity trips; `mark`, because
+ * the tab's mark says so. */
+export const marketRun = signal<{ off: boolean; mark: NoMarket | null } | null>(null);
+/** A game starts loading, from `slot` if it has one yet. The mark becomes this game's; one for another slot is dropped. */
+export function startMarket(slot?: string) {
+  const m = noMarket(), mark = m && (!m.slot || m.slot === slot) ? m : null;
+  marketRun.value = { off: !!mark || !display.peek().intercityTrips, mark };
+  setNoMarket(mark && slot ? { ...mark, slot } : null);
+}
+/** The slot this page's game is in, once the page knows it. */
+export function marketSlot(slot: string) {
+  const mark = marketRun.peek()?.mark;
+  if (mark) setNoMarket({ ...mark, slot });
+}
+/** The game about to load in this tab, in `slot` if it has one, runs without intercity trips. Only for a load that goes
+ * straight into that game: a mark with no slot is taken by whichever loads next. */
+export const dropMarket = (ranOut: boolean, slot?: string) => setNoMarket({ ranOut, slot });
+/** The player's setting counts again from the next load. */
+export function restoreMarket() {
+  if (marketRun.peek()) marketRun.value = { ...marketRun.peek()!, mark: null };
+  setNoMarket(null);
+}
+/** T-2802, T-2838, T-3630: no market (no trips between cities) in this page's game; before one is picked, in the next */
+export const marketOff = () => marketRun.peek()?.off ?? !display.peek().intercityTrips;
+/** The setting differs from what the game runs with, so it waits for a reload. */
+export const marketChanged = () => !!marketRun.value && marketRun.value.off === display.value.intercityTrips;
 /** T-4117: every zone coarse by the player's setting */
 export const coarseDemand = () => display.peek().coarseDemand;
 // bubble colours are module state in palette.ts (the bubble worker has its own); views that colour

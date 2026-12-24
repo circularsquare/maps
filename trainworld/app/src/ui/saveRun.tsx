@@ -62,7 +62,7 @@ export async function runSave(id: string, prepare: () => Promise<Answer>, guard?
     const { warn, write, open } = ready;
     if (warn) {
       const go = (off?: boolean) => void runSave(id, async () => ({
-        write, open: (key) => { if (off) dropMarket(); open(key); },
+        write, open: (key) => { if (off) dropMarket(false); open(key); },
       }));
       saveRun.value = { id, loading: false, text: warn, go };
       return;

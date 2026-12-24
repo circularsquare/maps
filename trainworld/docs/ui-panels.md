@@ -760,10 +760,15 @@ game), else, where Auto's limit or a real out-of-memory holds the pool under wha
 in memory". The pick is read when the demand pool starts: a change mid-game changes nothing until the next load. "Calculate intercity trips" [T-2838,
 T-3630], on every device, remembered in the browser, on by default on a computer and off on a phone or tablet: off,
 no market pack opens, so there are no trips between zones and no demand cache (a solving worker about 174 MB lighter on
-New York's real save). Ticked mid-game it applies from the next solve; unticked mid-game, the market packs already
-open stay and keep their trips until the next load. The start menu's settings show the same box, and a game opened there has
-intercity trips as it says; "Play without intercity trips" (a memory failure) and "Load without intercity trips"
-(the start menu's memory warning) untick it. "Calculate trips in less detail" [T-4117], on every device, remembered in the browser, on by
+New York's real save). Only the player changes it. What a game runs with is fixed when it starts loading (`startMarket`,
+game/ui.ts): while the box differs from that, "Applies after a reload" with Save and reload is under it, as under Cores.
+The start menu's settings show the same box. Running out of memory, "Play without intercity trips" (a memory failure)
+and "Load without intercity trips" (the start menu's memory warning) leave the box alone and mark the game's slot in this
+tab (sessionStorage): that slot loads without intercity trips here until Save and reload under the box or until another
+game loads in the tab; other tabs and games follow the box. **Said on the map** [T-7630]: at the bottom, until the player
+closes it, a game that ran out of memory says it loaded without intercity trips, at each load that does; on a computer, a
+game loaded with the box off says "There are no intercity riders" and how to turn them on, once closed never again in that
+browser (not for a network opened without trips; a phone has its own note; `ui/RetryNote.tsx`). "Calculate trips in less detail" [T-4117], on every device, remembered in the browser, on by
 default on a phone or tablet and off on a computer: every zone held coarse ([demand-runtime.md](demand-runtime.md)
 "Levels of detail"); hover "Trips are calculated faster. Riders on each line can change by a few
 percent, at small stations by more." It applies at once, mid-game too (the figures stay until the new ones land). "Run in background"
@@ -1997,13 +2002,16 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   reloaded by the browser after a tab death, as iOS does on running out of memory (desktop Chrome's tab dies so too, and
   is reloaded by the player): if its game was in a slot and it was not already a retry, the page opens that slot again
   once with less — half the solving workers (at least 1, the tab's pool cap, as `memoryShort`'s) when it ran more than
-  one, else with intercity trips off (`dropMarket`), or with less detail on (`coarseDemand`) if intercity trips were
-  already off — and a note at the bottom of the map says so ("This game ran out of memory, so it loaded again with fewer
-  cores." / "... without intercity trips." / "... in less detail.") from the start of that load until 45 s after it
+  one, else without intercity trips in this tab (`dropMarket`), or with less detail on (`coarseDemand`) if it already ran
+  without them — and a note at the bottom of the map says so ("This game ran out of memory, so it loaded again with fewer
+  cores." / "... without intercity trips." / "... in less detail.") from the start of that load until 45 s after it, or
+  for intercity trips until the player closes it
   [T-3933, T-4396; `game/oomRetry.ts`, notes/T-3933.md, notes/T-4396.md]. A tab that dies while playing opens its game
   again the same way; one closed while hidden in the background reopens its slot normally, with nothing lowered [T-7121]. A load whose last solving worker fails for
   memory in the page's sight is saved and reloaded into the same retry. Otherwise, or when the retry runs out too, it
-  starts no game and shows the memory sentence with Try again (whose load then has the lower cap). A browser with no WebGL2 at all (no `WebGL2RenderingContext`;
+  starts no game and shows the memory sentence with Try again (whose load then has the lower cap) and, for a game in a slot that would load
+  with intercity trips, "Play without intercity trips", which opens it [T-7630]. That button is never offered where the
+  reload would end on the start menu (a new game with nothing in it). A browser with no WebGL2 at all (no `WebGL2RenderingContext`;
   MapLibre cannot start; `webgl2State`, `map/webgl2.ts`, asked at the top of main.ts) gets its own screen
   before anything else starts: one sentence saying to turn on hardware acceleration or update the browser,
   and no button, since a retry or a way on cannot help [T-3307]. A browser that has WebGL2 but refuses the

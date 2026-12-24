@@ -5,13 +5,7 @@
 import { t } from "../i18n";
 import { demandStopped, graphicsLost, loadFailure } from "../game/loading";
 import { reloadIntoGame } from "../workers/clockClient";
-import { dropMarket, marketOff } from "../game/ui";
-
-/** T-2867: intercity trips off for this tab and the page back in the same game (saved first when one is running). */
-export function playWithoutIntercity() {
-  dropMarket();
-  reloadIntoGame();
-}
+import { playWithoutIntercity, withoutIntercityUrl } from "../game/oomRetry";
 
 export function DemandStopped() {
   // (demand that stopped says so over lost graphics: its reload cures both)
@@ -22,7 +16,7 @@ export function DemandStopped() {
     <div class="dsn-row">
       <span>{why === "graphics" ? t("demandStopped.graphics") : why === "updated" ? t("demandStopped.updated") : t("demandStopped.note", { memory: why === "memory" })}</span>
       <button class="btn" onClick={() => reloadIntoGame(undefined, true)}>{t("demandStopped.saveReload")}</button>
-      {why === "memory" && !marketOff() && <button class="btn" onClick={() => playWithoutIntercity()}>{t("loadingScreen.playWithoutIntercity")}</button>}
+      {why === "memory" && withoutIntercityUrl() && <button class="btn" onClick={() => playWithoutIntercity()}>{t("loadingScreen.playWithoutIntercity")}</button>}
     </div>
     {why === "error" && error && <div class="dsn-detail muted" data-tip={error}>{error}</div>}
   </div>;
