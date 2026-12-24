@@ -219,6 +219,8 @@ pub const HANDOVER_MAX_S: f64 = 3600.0;
 /// A train ready this little after a departure still takes it (a whole-line fleet's round trip is
 /// solved to about 0.04 s of its trains times the headway).
 pub(crate) const HANDOVER_TOL_S: f64 = 1.0;
+/// The most a train of an exact daily timetable cuts from its turn to make its next departure (`LineSvc::exact_early_s`).
+pub(super) const EXACT_EARLY_S: f64 = 30.0;
 /// At a change of pattern (a new period, an edit), a departure closer than this share of its
 /// headway after the last one of the old pattern is left out, so trains never leave in pairs.
 pub(super) const MIN_GAP_SHARE: f64 = 0.5;
@@ -553,14 +555,19 @@ impl Service {
         if row == WEEKEND && net.runs_own_weekend(l) { self.rest_fleet(net, l) } else { net.fleet(l) }
     }
 
-    /// T-6278: the trains an exact daily line `l` runs on kind of day `row` (`DailySchedule::fleet_needed`), each
-    /// departure's trip as long as its own slot's unvaried one, so busy hours' longer trips count; 0 for a line
-    /// not ok or not daily.
+    /// Seconds from a departure of run `r` at local second `sec` until its train may leave again, on line `l`'s exact daily
+    /// timetable, or on one it would switch to: its slot's unvaried trip (T-6278, so busy hours' longer trips count) and
+    /// turn, less what the turn may be cut by (`LineSvc::exact_early_s`).
+    pub(crate) fn exact_turn<'a>(&'a self, net: &'a Network, l: usize) -> impl Fn(usize, u32) -> f64 + 'a {
+        let ls = &self.lines[l];
+        let (lead, ps, early) = (ls.exact_lead(), net.period_slot(), ls.exact_early_s(net, l as u32));
+        move |r, sec| ls.trip_len_var(net, l as u32, r, DailySchedule::slot_of(sec, lead, &ps), 0) - early[r]
+    }
+    /// The trains an exact daily line `l` runs on kind of day `row` (`DailySchedule::fleet_needed`); 0 for a line not ok or
+    /// not daily.
     pub fn daily_fleet(&self, net: &Network, l: usize, row: usize) -> u32 {
         let (Some(daily), Some(ls)) = (net.daily_of(l), self.lines.get(l).filter(|ls| ls.ok)) else { return 0 };
-        let (lead, ps) = (ls.lead(net, l), net.period_slot());
-        let len = |r: usize, sec: u32| ls.trip_len_var(net, l as u32, r, DailySchedule::slot_of(sec, lead, &ps), 0);
-        daily.fleet_needed(row, len, ls.one_way, ls.is_loop())
+        daily.fleet_needed(row, self.exact_turn(net, l), ls.one_way, ls.is_loop())
     }
     /// T-6278: `daily_fleet` on whichever kind of day needs more (the trains bought and the timetable's figure).
     pub fn daily_fleet_most(&self, net: &Network, l: usize) -> u32 {

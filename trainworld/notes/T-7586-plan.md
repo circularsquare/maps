@@ -1,5 +1,9 @@
 # T-7586 and T-7587: an Exact line keeps its trains and its placed times
 
+**Added while building landing 1** (reviewed and accepted by the orchestrator, 12-24):
+- `hand_over`: a departure no train waits for takes the first train ready within the 30 s. Queueing every train 30 s early would make one vanish while the train ahead still holds the place. Simple lines never reach it.
+- The switch picks departures on the pattern's own times and applies the player's moves after, so a moved train is never left out.
+
 This is a plan only. I read the code, pictures and scripts and ran nothing. I have no write tool here, so this message is the only copy.
 
 ## 1. Why trains are added

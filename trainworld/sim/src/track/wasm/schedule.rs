@@ -542,7 +542,7 @@ impl TrackApi {
         out
     }
 
-    /// T-5116: switch line `id` into (`on = true`, materializing its current departures) or out of
+    /// T-5116: switch line `id` into (`on = true`, its current departures as its trains can run them: T-7586) or out of
     /// (`on = false`, returning to period mode) Exact daily train count mode. One undoable edit.
     pub fn set_line_daily_mode(&mut self, id: u32, on: bool) -> u32 {
         let net = &self.w.net;
@@ -559,11 +559,14 @@ impl TrackApi {
         if net.daily_of(l).is_some() {
             return 0;
         }
-        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
-        let daily = match self.w.svc.lattice(net, l) {
+        let svc = &self.w.svc;
+        let daily = match svc.lattice(net, l) {
             Some(lat) => {
-                let mv = crate::track::moves::player(&self.w.svc.moves_of(l));
-                crate::track::daily::DailySchedule::from_lattice(&lat, &mv, one_way)
+                let mv = crate::track::moves::player(&svc.moves_of(l));
+                let weekend = self.w.weekend_own().into_iter().find(|x| x.0 == l).map(|x| x.1);
+                let trains = super::money::trains_needed(&self.w, l, weekend);
+                let ls = &svc.lines[l];
+                crate::track::daily::DailySchedule::from_lattice(&lat, &mv, ls.one_way, ls.is_loop(), trains, svc.exact_turn(net, l))
             }
             None => crate::track::daily::DailySchedule::default(),
         };

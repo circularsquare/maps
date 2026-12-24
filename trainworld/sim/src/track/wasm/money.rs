@@ -517,25 +517,27 @@ impl TrackApi {
     }
 }
 
-/// Cars the running lines need, by fleet number (`FLEET_ROWS`): each line's busiest schedule's trains times its cars (T-028).
+/// Trains line `l` needs: its busiest schedule's (T-028), on whichever kind of day needs the most at any level (T-3521).
+/// `weekend`: its trains per place on weekends where it runs others then (`TrackWorld::weekend_own`).
+pub(super) fn trains_needed(w: &TrackWorld, l: usize, weekend: Option<[u32; 5]>) -> u32 {
+    if w.net.daily_of(l).is_some() {
+        return w.svc.daily_fleet_most(&w.net, l);
+    }
+    // (T-3542: at the places its rows use)
+    let rest = weekend.and_then(|c| ROW_PLACES[w.net.rows(l) - ROWS_MIN].iter().map(|&k| c[k]).max());
+    w.svc.lines[l].trains.iter().copied().max().max(rest).unwrap_or(0)
+}
+
+/// Cars the running lines need, by fleet number (`FLEET_ROWS`): each line's trains (`trains_needed`) times its cars.
 pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
     let mut out = [0; FLEETS];
-    // T-3521: a train runs on whichever kind of day needs the most at any level
-    let mut weekend = vec![0u32; w.svc.lines.len()];
+    let mut weekend = vec![None; w.svc.lines.len()];
     for (l, c) in w.weekend_own() {
-        // (T-3542: at the places its rows use)
-        let used = ROW_PLACES[w.net.rows(l) - ROWS_MIN];
-        if let Some(x) = weekend.get_mut(l) { *x = used.iter().map(|&k| c[k]).max().unwrap_or(0); }
+        if let Some(x) = weekend.get_mut(l) { *x = Some(c); }
     }
     for (i, l) in w.svc.lines.iter().enumerate() {
         if l.running {
-            let need_trains = if w.net.daily_of(i).is_some() {
-                w.svc.daily_fleet_most(&w.net, i)
-            } else {
-                let rest = weekend[i];
-                l.trains.iter().copied().max().unwrap_or(0).max(rest)
-            };
-            out[fleet_kind(&w.net, i)] += need_trains * l.cars;
+            out[fleet_kind(&w.net, i)] += trains_needed(w, i, weekend[i]) * l.cars;
         }
     }
     out

@@ -3,11 +3,11 @@
 //! A rail line in exact daily mode stores explicit sorted departure times (seconds from local
 //! midnight, `0..86400`) per direction (`run 0`, `run 1`), optionally with a separate weekend list.
 //! Slot and demand period rates are derived from the departures falling in each period, and the
-//! physical fleet needed is the peak simultaneous active trains across the 24-hour cycle.
+//! physical fleet needed is what running the day over and over takes (`run_day`).
 
-use super::moves::Move;
+use super::moves::{self, Move};
 use super::params::*;
-use super::service::{lattice_deps_local_moved, Cal, Dep, Lattice};
+use super::service::{lattice_deps_local, Cal, Dep, Lattice};
 
 /// Maximum departures per direction per day (one per minute all day).
 pub const MAX_DAILY_DEPS: usize = 1440;
@@ -137,63 +137,14 @@ impl DailySchedule {
         })
     }
 
-    /// Physical trains needed on kind of day `row` over a repeating 24-hour cycle.
-    /// Tracks terminal inventory at both ends so trains must reach a terminal before departing from
-    /// it; on unbalanced two-way schedules, unmatched trips are charged as deadheading back
-    /// immediately after arrival so removing return trips cannot halve the fleet bought.
-    /// `len(run, sec)`: the trip of a departure (or deadhead) of `run` at local second `sec`.
-    pub fn fleet_needed(&self, row: usize, len: impl Fn(usize, u32) -> f64, one_way: bool, is_loop: bool) -> u32 {
+    /// Physical trains needed on kind of day `row` over a repeating 24-hour cycle (`run_day`).
+    /// `turn(run, sec)`: seconds from a departure (or empty trip) of `run` at local second `sec` until its train may
+    /// leave again (`Service::exact_turn`).
+    pub fn fleet_needed(&self, row: usize, turn: impl Fn(usize, u32) -> f64, one_way: bool, is_loop: bool) -> u32 {
         let lists = self.deps_on(row);
-        let len = |r: usize, t: f64| len(r, t as u32).max(60.0);
-        if one_way || is_loop {
-            let n0 = lists[0].len();
-            let n1 = if one_way { 0 } else { lists[1].len() };
-            if n0 + n1 == 0 {
-                return 0;
-            }
-            let mut in_transit = 0i32;
-            let mut ev: Vec<(f64, i32)> = Vec::with_capacity((n0 + n1) * 2);
-            for r in 0..if one_way { 1 } else { 2 } {
-                for &sec in &lists[r] {
-                    let t0 = sec as f64;
-                    let end = t0 + len(r, t0);
-                    in_transit += (end / DAY_F).floor() as i32;
-                    ev.push((t0, -1));
-                    ev.push((end.rem_euclid(DAY_F), 1));
-                }
-            }
-            return (in_transit + min_terminal_stock(&mut ev)).max(1) as u32;
-        }
-        let n0 = lists[0].len();
-        let n1 = lists[1].len();
-        if n0 + n1 == 0 {
-            return 0;
-        }
-        let mut deps0: Vec<f64> = lists[0].iter().map(|&s| s as f64).collect();
-        let mut deps1: Vec<f64> = lists[1].iter().map(|&s| s as f64).collect();
-        if n0 > n1 {
-            let arr_b: Vec<f64> = deps0.iter().map(|&t| (t + len(0, t)).rem_euclid(DAY_F)).collect();
-            deps1.extend(unmatched_arrivals(&arr_b, &deps1));
-        } else if n1 > n0 {
-            let arr_a: Vec<f64> = deps1.iter().map(|&t| (t + len(1, t)).rem_euclid(DAY_F)).collect();
-            deps0.extend(unmatched_arrivals(&arr_a, &deps0));
-        }
-        let mut in_transit = 0i32;
-        let mut ev_a: Vec<(f64, i32)> = Vec::with_capacity(deps0.len() + deps1.len());
-        let mut ev_b: Vec<(f64, i32)> = Vec::with_capacity(deps0.len() + deps1.len());
-        for &t0 in &deps0 {
-            let end = t0 + len(0, t0);
-            in_transit += (end / DAY_F).floor() as i32;
-            ev_a.push((t0, -1));
-            ev_b.push((end.rem_euclid(DAY_F), 1));
-        }
-        for &t0 in &deps1 {
-            let end = t0 + len(1, t0);
-            in_transit += (end / DAY_F).floor() as i32;
-            ev_b.push((t0, -1));
-            ev_a.push((end.rem_euclid(DAY_F), 1));
-        }
-        (in_transit + min_terminal_stock(&mut ev_a) + min_terminal_stock(&mut ev_b)).max(1) as u32
+        let mut deps: Vec<(u32, usize)> = (0..if one_way { 1 } else { 2 }).flat_map(|r| lists[r].iter().map(move |&s| (s, r))).collect();
+        deps.sort_unstable();
+        run_day(&deps, turn, one_way || is_loop, u32::MAX).0
     }
 
     /// Evenly spaced daily trains (`count` departures per direction, or run 0 alone if `one_way`).
@@ -241,28 +192,36 @@ impl DailySchedule {
         out
     }
 
-    /// Materialize a line's current timetable (`lat`, with player moves `mv`) into exact daily
-    /// departure lists (snapped to 15 s).
-    pub fn from_lattice(lat: &Lattice, mv: &[Move], one_way: bool) -> DailySchedule {
+    /// A line's current timetable (`lat`) as exact daily departure lists in whole seconds, without the departures its
+    /// `trains` can't make (`run_day`, `turn` as in `fleet_needed`): the pattern has some that no train runs, at a change of period.
+    /// Which ones stay is decided on the pattern's own times, and the player's moves `mv` made after, so a moved train is never left out.
+    pub fn from_lattice(lat: &Lattice, mv: &[Move], one_way: bool, is_loop: bool, trains: u32, turn: impl Fn(usize, u32) -> f64) -> DailySchedule {
         let sample = |row: usize| -> [Vec<u32>; 2] {
             let day = super::timing::DAY_REF;
             let l = Lattice { cal: Cal::all(day, row), ..lat.clone() };
             let a = day as f64 * DAY_F;
-            let b = a + DAY_F;
-            let mut out = [vec![], vec![]];
+            let sec = |d: f64| (d - a).rem_euclid(DAY_F).round() as u32 % DAY_U;
             let mut buf: Vec<Dep> = vec![];
+            // (second by the pattern, run), second as moved
+            let mut deps: Vec<((u32, usize), u32)> = vec![];
             for r in 0..if one_way { 1 } else { 2 } {
                 buf.clear();
-                lattice_deps_local_moved(&l, mv, r, a, b, &mut buf);
-                out[r] = buf
-                    .iter()
-                    .map(|&(d, ..)| {
-                        let s = (d - a).rem_euclid(DAY_F);
-                        (((s / 15.0).round() as u32) * 15) % DAY_U
-                    })
-                    .collect();
+                lattice_deps_local(&l, r, a, a + DAY_F, &mut buf);
+                deps.extend(buf.iter().map(|&(d, _, hw, _)| {
+                    let g = d - l.shift;
+                    ((sec(d), r), sec(d + moves::secs(mv, r, g, hw, l.shift + l.lead, l.row_at(g))))
+                }));
             }
-            out
+            deps.sort_unstable();
+            loop {
+                let own: Vec<(u32, usize)> = deps.iter().map(|d| d.0).collect();
+                let missed = run_day(&own, &turn, one_way || is_loop, trains).1;
+                if !missed.contains(&true) {
+                    break;
+                }
+                deps = deps.into_iter().zip(missed).filter(|x| !x.1).map(|x| x.0).collect();
+            }
+            [0, 1].map(|r| deps.iter().filter(|d| d.0 .1 == r).map(|d| d.1).collect())
         };
         let deps = sample(WEEKDAYS);
         let weekend = if lat.rest_on {
@@ -301,38 +260,44 @@ fn snap60(s: usize) -> u32 {
     (((s + 30) / 60) * 60) as u32 % DAY_U
 }
 
-/// Minimum trains parked at a terminal at midnight so inventory never goes negative over `[0, 86400)`.
-/// Arrivals (`+1`) sort before departures (`-1`) at the same timestamp so a train finishing at `t`
-/// can immediately take a departure at `t`.
-fn min_terminal_stock(ev: &mut [(f64, i32)]) -> i32 {
-    ev.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
-    let (mut cur, mut min) = (0i32, 0i32);
-    for &(_, d) in ev.iter() {
-        cur += d;
-        if cur < min {
-            min = cur;
+/// Runs one day's departures (`(second, run)`, in order), day after day until a day brings in no train and misses no
+/// departure: the trains that takes, at most `most`, and which departures were missed. A departure takes the train that
+/// last became ready at its end, else one with time to run over empty from the other end, else a train more.
+/// `one_pool`: a loop, whose trains all leave from one place.
+fn run_day(deps: &[(u32, usize)], turn: impl Fn(usize, u32) -> f64, one_pool: bool, most: u32) -> (u32, Vec<bool>) {
+    let turn = |r: usize, t: f64| turn(r, (t % DAY_F) as u32).max(60.0);
+    // when each train standing at an end is ready
+    let mut ready: [Vec<f64>; 2] = [vec![], vec![]];
+    let mut trains = 0;
+    let mut missed = vec![false; deps.len()];
+    let take = |at: &mut Vec<f64>, makes: &dyn Fn(f64) -> bool| {
+        let last = (0..at.len()).filter(|&i| makes(at[i])).max_by(|&i, &j| at[i].total_cmp(&at[j]));
+        last.map(|i| at.swap_remove(i)).is_some()
+    };
+    let mut start = 0.0;
+    loop {
+        let mut settled = true;
+        for (i, &(sec, r)) in deps.iter().enumerate() {
+            if missed[i] {
+                continue;
+            }
+            let d = start + sec as f64;
+            let (here, far) = if one_pool { (0, 0) } else { (r, 1 - r) };
+            if !take(&mut ready[here], &|t| t <= d) && (one_pool || !take(&mut ready[far], &|t| t + turn(far, t) <= d)) {
+                settled = false;
+                if trains == most {
+                    missed[i] = true;
+                    continue;
+                }
+                trains += 1;
+            }
+            ready[far].push(d + turn(r, d));
         }
-    }
-    -min
-}
-
-/// Given `arrivals` at a terminal (`arrivals.len() > departures.len()`), greedily match each
-/// departure to the latest unmatched arrival at or before it (wrapping modulo 24 h), and return
-/// the unmatched arrival times that must deadhead back.
-fn unmatched_arrivals(arrivals: &[f64], departures: &[f64]) -> Vec<f64> {
-    let mut avail: Vec<f64> = arrivals.to_vec();
-    avail.sort_by(|a, b| a.total_cmp(b));
-    let mut deps: Vec<f64> = departures.to_vec();
-    deps.sort_by(|a, b| a.total_cmp(b));
-    let mut used = vec![false; avail.len()];
-    for d in deps {
-        let pos = avail.partition_point(|&a| a <= d);
-        let pick = (0..pos).rev().find(|&i| !used[i]).or_else(|| (pos..avail.len()).rev().find(|&i| !used[i]));
-        if let Some(i) = pick {
-            used[i] = true;
+        if settled {
+            return (trains, missed);
         }
+        start += DAY_F;
     }
-    avail.into_iter().enumerate().filter_map(|(i, a)| (!used[i]).then_some(a)).collect()
 }
 
 fn norm_vec(v: &mut Vec<u32>) {
@@ -366,6 +331,40 @@ mod tests {
         assert_eq!(api.set_line_with_trains(l, &[a, b], 2, 1, 0, 30.0, 180.0, 0, 0, "L".into()), 0);
         assert_eq!(api.construct_all(), 0);
         (api, l)
+    }
+
+    /// T-7586: a line of `rows` periods as `set` leaves it, switched to Exact, keeps its trains and costs nothing.
+    fn keeps_its_trains(rows: u32, set: impl Fn(&mut TrackApi, u32)) {
+        let (mut api, l) = test_api();
+        crate::track::tests::terminals_at_dead_ends(&mut api.w);
+        assert_eq!(api.set_line_periods(l, rows), 0, "{}", api.issue_text());
+        set(&mut api, l);
+        let (trains, cash) = (api.w.svc.lines[l as usize].trains.into_iter().max().unwrap(), api.cash());
+        assert!(trains > 0);
+        assert_eq!(api.set_line_daily_mode(l, true), 0, "{}", api.issue_text());
+        let deps = api.line_daily_deps(l, false);
+        assert!(deps[3] > 0.0);
+        assert_eq!((deps[2] as u32, api.cash()), (trains, cash), "trains, cash");
+    }
+
+    #[test]
+    fn t7586_exact_keeps_one_train() {
+        keeps_its_trains(3, |api, l| assert_eq!(api.set_line_row_trains(l, vec![1, 1, 1]), 0));
+    }
+
+    #[test]
+    fn t7586_exact_keeps_the_count_of_three_rows() {
+        keeps_its_trains(3, |api, l| assert_eq!(api.set_line_row_trains(l, vec![4, 3, 2]), 0));
+    }
+
+    #[test]
+    fn t7586_exact_keeps_the_count_of_two_peaks() {
+        keeps_its_trains(5, |api, l| assert_eq!(api.set_line_row_trains(l, vec![4, 2, 4, 2, 1]), 0));
+    }
+
+    #[test]
+    fn t7586_exact_keeps_the_count_of_a_headway_line() {
+        keeps_its_trains(3, |api, l| assert_eq!(api.set_line_row_headways(l, vec![300, 600, 900]), 0));
     }
 
     #[test]

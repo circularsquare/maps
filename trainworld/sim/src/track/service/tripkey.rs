@@ -102,6 +102,9 @@ impl Service {
         }
         let ep = ls.end_places(net, l);
         k.u(ls.ok as u64 | (ls.is_loop() as u64) << 1 | (ep[0] as u64) << 2 | (ep[1] as u64) << 10);
+        for e in ls.early_s(net, l as u32) {
+            k.f(e);
+        }
         k.f(ls.shift);
         let Some(cur) = self.lattice(net, l) else { return k.0 ^ 1 };
         k.lattice(&cur);

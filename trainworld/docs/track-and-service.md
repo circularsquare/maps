@@ -2332,8 +2332,9 @@ Greedy on
 - **Exact daily trains** (T-5116, pairing with T-3346 Exact mode; `track/daily.rs`, `Network::line_daily`, `Op::DailySchedule`):
   a rail line may switch from Simple (period-based) mode to Exact mode in the schedule panel, storing explicit sorted local-day
   departure times (`0..86400` s, up to 1440 per direction per day) for each direction (`run 0`, `run 1`; run 0 alone on a one-way
-  loop) and optionally a separate custom weekend list. Switching to Exact materializes the line's current departures (snapped to
-  15 s); leaving Exact asks before dropping them and restoring period mode. Until then no edit to the line itself changes the
+  loop) and optionally a separate custom weekend list. Switching to Exact keeps the line's trains (T-7586): it takes the current
+  departures in whole seconds, without those its trains can't make (at a change of period the pattern has some that no train
+  runs). A train moved by more than about 30 s can still cost one more. Leaving Exact asks before dropping them and restoring period mode. Until then no edit to the line itself changes the
   Simple schedule it goes back to (`Traits.simple`), a change of train kind included; settings for every line (periods, hours,
   the weekend percent) still do. Setting an exact daily count (`set_line_daily_count`)
   spaces that many departures evenly across the day (1 at 08:00; 2 at 08:00 and 17:00; 3-16 across 06:00-22:00; 17-36 across
@@ -2341,9 +2342,11 @@ Greedy on
   (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap), or
   nudged freely anywhere in the 24-hour day (`move_train`, 1 min / 15 s Shift / 10 min Ctrl). Each departure takes the profile of
   the slot in force at the line's middle (`sec + lead`); slot and demand period rates (`Service::demand_tph`) are exact counts per
-  period hour, and the physical fleet needed (`Service::daily_fleet`, `DailySchedule::fleet_needed`) is the peak simultaneous active
-  trains across the repeating 24-hour cycle, each departure's trip (and each deadhead's) as long as its own slot's, so the busy
-  hours' longer trips count (T-6278); the more of the two kinds of day is bought (buying cars when the peak grows). Saved in a trailing `LEX1` block (after `LBO2`),
+  period hour, and the physical fleet needed (`Service::daily_fleet`, `DailySchedule::fleet_needed`) is counted by running
+  the day over and over until it takes no more trains (`daily::run_day`): a departure takes the train that last became ready at
+  its end, else one with time to run over empty from the other end, else a train more. Each trip (and each empty one) is as long as its own slot's, so the busy
+  hours' longer trips count (T-6278). A train may leave up to 30 s before its turn is over, at most a quarter of the turn
+  (`LineSvc::exact_early_s`, which `hand_over` pairs the drawn trains by too); the more of the two kinds of day is bought (buying cars when the peak grows). Saved in a trailing `LEX1` block (after `LBO2`),
   omitted when no line uses Exact mode.
 - **The 90 s gap** (T-4552, T-4553, T-6454, T-6569; `track/gap_pass.rs`, `MIN_GAP_S`): at every stop where trains of two or more rail or tram
   lines leave one platform for the same next one (`span::gaps::shared_hops`), departures of different lines are at least 90 s
