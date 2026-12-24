@@ -3,7 +3,8 @@
 **Third draft, 12-24, after two plan checks** (reports: artifacts/trainworld/scratch/t7581/check/plan-check.md
 and plan-check-2.md). The second reads "VERDICT: simplest" and "CHECK: FAIL (only for the unanswered Track 4
 ask)"; she answered that ask the same day and the orchestrator has it to record; its text fixes B1 to B7 are folded
-in below. Not read a third time. Nothing built.
+in below. A third, short read (plan-check-3.md) reads "CHECK: PASS WITH FIXES"; its fixes C1 to C6 are under
+"From the third check" below. Nothing built.
 
 Written by the planning session from her calls (the table at the top of notes/T-7581.md, in her
 words), the code survey (artifacts/trainworld/scratch/t7581/survey/findings.md, 12-23) and the check's reading of the
@@ -159,7 +160,7 @@ Owners: 1 to 4, 7, 8, 14 a sim builder (Opus or Astra); 5, 9, 15 an app builder 
 | 2 | **One room number for a tram section** in the trip model, boarding and the app (T-7595). | 1 | 30 | tram figures |
 | 3 | **The acceleration number** passed beside braking through the run code and into route search (`CycleInput`), every type at 1.0; the tram's braking stays 0.9. | 1 | 45 | no |
 | 4 | **The type on a line**: save block and level; `set_line_type`; dwell and turning from one function (the type's, the bus constant, the boat's by size) and no longer stored; running cost by type on the one pool; `line_fast`, `LHS1` writing and the app's `.fast` go. A type switch or a load keeps the line's route; only a new search uses the new numbers. | 1, 3 | three runs of 40 | no |
-| 5 | **The line panel's picker** (A1): four icon buttons on regular and high-speed track, the type's figures in hovers and load bars, the first-load offer to turn close-stop lines into Metro (hers, optional), strings. | 4 | 45, then a text pass | no |
+| 5 | **The line panel's picker** (A1): four icon buttons on lines at train stations, the type's figures in hovers and load bars, the first-load offer to turn close-stop lines into Metro (hers, optional), strings. | 4 | 45, then a text pass | no |
 | 6 | **The measurement** (A6): the two player saves with the new rows in a tree: total rides and profit before and after, the lines that move most, the cars each save falls short by and their price, and any high-speed trains cut at stations (a 60 s dwell holds a platform longer). Also the same saves with running costs raised (her 12-24: "we could probably raise running costs a bit", to be judged on these figures; today's are a quarter to a half of real ones). A benchmark worker's job; figures to her. | 4 | 40 | - |
 | 7 | **The new numbers**: Train 140 and 150 / 225, High speed 60 s, 0.8, 140 / 210, tram stop $4M; the load rule for missing cars (the orchestrator's, see "Old games"). Alone, because old games change. | 6, her yes on its figures | 40 | yes |
 | 8 | **A level at 6 m**: the number exported once from the sim (the app has about nine hand-written 8s), the default ramp pinned at 200 m, the ramp floors and the tram curve above. | - | 60 | depths and grades shown |
@@ -211,13 +212,32 @@ fare income is. Track by trains is worked out per line when asked, as running co
 is, never added to the kept per-stretch upkeep (`wasm/kept.rs`), so a train-count edit marks no track as changed.
 Station upkeep by riders is a separate sum, so riders settling mark no station as changed.
 
+## From the third check (12-24; for landing 14's plan unless named)
+
+- The country factor needs one copy of its rule: `upkeepScale(country)` = the country's running-cost factor over
+  France's, in `game/income.ts`, applied in the clock worker where the flat total is already split by region
+  (`game/regionRules.ts` `upkeepSharesFor`); the train part by a line's run shares, the rider part by each stop's
+  country. It does not go into the sim, which has no countries.
+- Upkeep shown must match upkeep charged: the day's total, each line's figure, the track and station panels, bus
+  routes in the blueprint, upgrade upkeep, and a "0.53x here" line in the rate hovers, as running costs have. A line
+  across a border shows a slightly approximate figure; what is charged is right.
+- Where there is no country the factor is 1, not 1 over France's.
+- At a load the split by region is empty until trip figures arrive, so a network in a poorer country would pay
+  several times too much until then: fill it at load for every game, and correct earlier charges by the ledger, as
+  running costs are.
+- With $20k off at every level, high-speed track's upkeep is no longer 1.5 times regular track's (2.2x at ground),
+  so the hovers that say 1.5x change.
+- Maglev's world-price running cost is a column of the type row read by one function (a line's cost factor is
+  worked out in three places today); maglev's upkeep does follow the country.
+- Landing 6 also estimates landing 14 on the same saves, since both release together and 14 about halves upkeep in
+  China; the raised running costs it reports are 1.5x and 2x.
+
 ## Looked up before building
 
 Done by the check, 12-24: how heights are saved (fifths of a level); what a load does with too few cars; that run
 times are not kept by speed limit alone; that running cost has one reader in the sim (`wasm/money.rs`
 `line_run_rates`), so the survey's point about the kept line key is wrong.
-Still to do, each in its landing's plan: the look for a new kind on the map (10); whether riders per station a day
-are at hand where money is worked out (14); whether OSM marks rubber-tyred lines (16); the full list of 320 km/h
+Still to do, each in its landing's plan: the look for a new kind on the map (10); whether OSM marks rubber-tyred lines (16); the full list of 320 km/h
 limits (12: `V_HSR`, `DESIGN_SPEEDS`, `DESIGN_MAX`, `SPEED_STOPS`, `LineTopSpeed.tsx`).
 
 ## Follow-ups found on the way (the orchestrator's to file; not this plan's)
@@ -228,6 +248,6 @@ limits (12: `V_HSR`, `DESIGN_SPEEDS`, `DESIGN_MAX`, `SPEED_STOPS`, `LineTopSpeed
 ## Done when
 
 The design: she agreed A1 to A8 and the guessed rows on 12-24; nothing waits for her;
-this file passes docs/orchestrator/plan-check.md (second read: simplest; failing only on the goals ask she has
-since answered). Each landing sets its own exit before its first
+this file passes docs/orchestrator/plan-check.md (third read, 12-24: simplest, PASS WITH FIXES, the fixes listed
+above). Each landing sets its own exit before its first
 run; 7's is set from 6's figures.

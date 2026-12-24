@@ -2,7 +2,7 @@
 
 For whoever picks this up. Her calls are the table at the top of notes/T-7581.md, with her words. The plan is
 notes/T-7581-plan.md (third draft, 12-24): she agreed the design, and two read-only checks are in
-artifacts/trainworld/scratch/t7581/check/ (the second: simplest, failing only on a goals ask she has since answered).
+artifacts/trainworld/scratch/t7581/check/ (the third, 12-24: simplest, PASS WITH FIXES, its fixes in the plan).
 This file is only the state.
 The sections below are a log, oldest first; "Next" is current.
 
