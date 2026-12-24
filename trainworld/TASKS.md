@@ -853,9 +853,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7696 [P2] {L:code-health} The reference docs say what the code does (taking, 2026-12-24, agent t7696)
-  - Context: Anita 12-24: 'lets also go through reference docs with some opuses and scanf for stuff that should be improved'. Seven reviewers found about 110 statements outside the world data docs that are wrong now: functions and buttons that are gone, old numbers, contradictions.
-  - Goal: Every wrong statement the reviews found is corrected or deleted
+- T-7696 [P2] {L:code-health} Correct the last four reviewed docs
+  - Context: Round one landed 12-24: SPEC.md and 22 docs (notes/T-7696.md). Left are the 'wrong now' and 'contradicts' finds for track-and-service, track-rules, ui-building and code-map in notes/docs-review. A track rule's wording changes only on Anita's OK. After T-7661 and T-7727, which edit the same docs.
+  - Goal: No statement the reviews marked wrong is left in those four
   - Other: notes/docs-review/*.md
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
