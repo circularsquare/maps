@@ -3,7 +3,7 @@
 import type { PlatformLine } from "../map/stationGeometry";
 import type { TrackApi } from "../wasm/track/sim";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
-import type { OuterGroup } from "../game/types";
+import type { DailyTrains, OuterGroup } from "../game/types";
 import { hexOf } from "../game/palette";
 import { nameSource } from "../game/complexLead";
 import { runRowsOf, type RunRows } from "../map/runRows";
@@ -230,7 +230,7 @@ export interface LineRead {
   periodsOwn: number;
   hours: number[];
   hoursOwn: boolean;
-  daily?: [number, number];
+  daily?: ClockLine["daily"];
   rows: ClockLine["rows"];
 }
 
@@ -239,7 +239,8 @@ export function periodsOf(a: TrackApi, id: number, rowWeekend: ArrayLike<number>
   const periods = a.line_period_count(id), periodsOwn = a.line_periods_own(id), tphP = Array.from(a.line_tph_by_period(id));
   const hours = Array.from(a.line_hours(id)), hoursOwn = a.line_hours_own(id).length > 0;
   const auto = a.line_row_headways(id);
-  const daily: [number, number] | undefined = a.line_daily_mode(id) ? [a.line_daily_deps(id, false)[3], a.line_daily_deps(id, true)[3]] : undefined;
+  const byRun = (weekend: boolean): DailyTrains => { const d = a.line_daily_deps(id, weekend); return [d[3], d[4 + d[3]]]; };
+  const daily: ClockLine["daily"] = a.line_daily_mode(id) ? [byRun(false), byRun(true)] : undefined;
   return { tphP, periods, periodsOwn, hours, hoursOwn, daily, rows: { figs: Array.from(a.line_rows(id)), ...(auto.length ? { auto: Array.from(auto) } : {}), weekend: Array.from(rowWeekend) } };
 }
 

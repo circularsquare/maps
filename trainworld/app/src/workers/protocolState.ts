@@ -1,6 +1,6 @@
 // Messages from the clock worker to the main thread: state rows, money, patches, and replies (T-025).
 
-import type { BuildingInput, KeepInput, OuterGroup } from "../game/types";
+import type { BuildingInput, DailyTrains, KeepInput, OuterGroup } from "../game/types";
 import type { ProfileMeta } from "../map/profiles";
 import type { LineShape } from "../game/lineShape";
 import type { Loan } from "../game/loan";
@@ -421,8 +421,8 @@ export interface ClockLine {
    * (`line_hours_own`) */
   hours: number[];
   hoursOwn: boolean;
-  /** on an Exact timetable: its trains each way a day, weekdays then weekends (`TrackApi::line_daily_deps`); absent on Simple */
-  daily?: [number, number];
+  /** on an Exact timetable: its trains a day by run, weekdays then weekends (`TrackApi::line_daily_deps`); absent on Simple */
+  daily?: [DailyTrains, DailyTrains];
   /** T-3542: per row in the day's order (3, 4 or 5 rows) its figures (`line_rows`, five each), its headways
    * (`line_row_headways`, absent on counts) and its weekends (`line_row_weekend`, empty for a line never given trains) */
   rows: { figs: number[]; auto?: number[]; weekend: number[] };

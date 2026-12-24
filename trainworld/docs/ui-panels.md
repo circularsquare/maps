@@ -1592,7 +1592,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   close button, Esc or a click outside it. Heading: the
   line's bullet and name, "schedule" in grey, then on a rail or tram line the Simple / Exact choice. On an Exact line
   the line panel has no steppers and no Trains / Headway switch: under its Schedule heading and buttons is "Daily trains",
-  the window's count for today's kind of day.
+  the window's count for today's kind of day: one number, or both ways' where they differ, the way out first ("11 and 10",
+  `dailyCount`; a one-way loop's is its one way's). The window's count has - and + and can be typed (track-and-service.md
+  "Exact daily trains"); where the ways differ its box opens empty.
 - **Left**: the line panel's schedule table, its steppers, dots and hovers, under a "Set by" Trains / Headway
   switch; an edit here is the line panel's edit. **Periods** (T-3542; a bus or ferry line's window too, T-3767): under Set by,
   "Periods" 3 / 4 / 5 sets every line's rows for the whole game (lines with their own setting aside); "Set for this
@@ -1659,8 +1661,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - **Zoom** (T-3817): the wheel over the table or chart zooms both about the pointer (1.25 times a notch, coalesced to
   one step a frame), from the whole day across to a quarter hour; over the station names it scrolls the rows. A
   sideways wheel or Shift-wheel, a drag (mouse) or a swipe (touch) moves the view. It opens at the coarsest zoom
-  level that draws at least 95% of the day's columns (no closer than an hour across) and keeps the
-  player's zoom while the panel shows the same line. **Columns that fit**: only the columns that fit side by side
+  level that draws at least 95% of the day's columns (no closer than an hour across); from then on only the player changes
+  the zoom while the panel shows the same line, whatever is edited or shown (T-7587). **Columns that fit**: only the columns that fit side by side
   at the zoom are drawn; the rest are left out. The choice is made over the whole day in zoom levels (columns at
   least 10 s x 1.41^n apart, n the finest level whose gap is a column's width): each level keeps the coarser one's
   columns and adds, left to right, each that clears them, so scrolling never changes the set and zooming in only

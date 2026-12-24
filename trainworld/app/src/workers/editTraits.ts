@@ -157,6 +157,7 @@ export const TRAITS: Record<OpName, Traits> = {
   autoSpace: { ...SERVICE, simple: true },
   setDailyMode: { ...SERVICE, ...TRAINS },
   setDailyCount: { ...SERVICE, ...TRAINS },
+  stepDailyCount: { ...SERVICE, ...TRAINS },
   addDailyTrain: { ...SERVICE, ...TRAINS },
   removeDailyTrain: { ...SERVICE, ...TRAINS },
   moveDailyTrain: { ...SERVICE, ...TRAINS },

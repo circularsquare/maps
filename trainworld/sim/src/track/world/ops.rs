@@ -807,10 +807,7 @@ impl TrackWorld {
                 let swapped_daily = if reversed {
                     was_daily.as_ref().filter(|_| !data.as_ref().is_some_and(crate::track::net::line_runs_once)).map(|d| {
                         let mut next = (**d).clone();
-                        next.deps.swap(0, 1);
-                        if let Some(w) = &mut next.weekend {
-                            w.swap(0, 1);
-                        }
+                        next.swap_ways();
                         std::rc::Rc::new(next)
                     })
                 } else {

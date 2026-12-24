@@ -1,0 +1,1 @@
+LEX1's flags keep whether an exact line's weekdays (bit 2) and weekends (bit 4) are spaced by their count (no new block).

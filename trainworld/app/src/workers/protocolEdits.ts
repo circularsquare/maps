@@ -295,8 +295,10 @@ export type EditOp =
   | { op: "autoSpace"; line: number; on: boolean }
   /** T-5116: switch line `line` into or out of Exact daily train count mode (`TrackApi.set_line_daily_mode`). Undoable */
   | { op: "setDailyMode"; line: number; on: boolean }
-  /** T-5116: set line `line` to `count` evenly spaced daily trains each way (`TrackApi.set_line_daily_count`). Undoable */
+  /** T-5116: set line `line` to `count` daily trains each way (`TrackApi.set_line_daily_count`). Undoable */
   | { op: "setDailyCount"; line: number; count: number; weekend?: boolean }
+  /** T-7587: `by` more daily trains each way on line `line`, fewer when negative (`TrackApi.step_line_daily_count`). Undoable */
+  | { op: "stepDailyCount"; line: number; by: number; weekend?: boolean }
   /** T-5116: add one daily departure on `run` at local second `sec` (`TrackApi.add_daily_train`). Undoable */
   | { op: "addDailyTrain"; line: number; run: number; sec: number; weekend?: boolean }
   /** T-5116: remove one daily departure on `run` near local second `sec` (`TrackApi.remove_daily_train`). Undoable */

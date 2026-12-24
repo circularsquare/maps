@@ -509,17 +509,18 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const cols = both?.[dir] ?? [];
   const times = useMemo(() => Float64Array.from(cols, (c) => c.t), [cols]);
   const levels = useMemo(() => pickLanes(cols), [cols]);
-  const opening = useMemo(() => openingScale(levels, cols), [levels]);
 
   const scroller = useRef<HTMLDivElement>(null);
   const vw = useClientWidth(scroller);
   const plotW = Math.max(0, vw - GUTTER);
-  // the zoom the player chose, kept while the line is the same; the opening zoom until then
+  // the zoom, kept while the line is the same: the opening zoom of the first trains read, then the player's
   const [chosen, setChosen] = useState<{ for: string; scale: number } | null>(null);
   const lineKey = `${axis.num}:${otherKey}`;
   const lo = plotW > 0 ? plotW / SPAN_MAX : 0, hi = plotW > 0 ? plotW / SPAN_MIN : Infinity;
   // opening no closer than an hour across: trains leaving seconds apart (a quad twin's) never all fit
-  const scale = Math.min(hi, Math.max(lo, chosen?.for === lineKey ? chosen.scale : (plotW > 0 ? Math.min(opening, plotW / HOUR) : opening)));
+  const scale = Math.min(hi, Math.max(lo, chosen?.for === lineKey ? chosen.scale : Math.min(openingScale(levels, cols), plotW > 0 ? plotW / HOUR : Infinity)));
+  const opens = chosen?.for !== lineKey && plotW > 0 && cols.some((c) => c.rank === 0);
+  useLayoutEffect(() => { if (opens) setChosen({ for: lineKey, scale }); }, [opens, lineKey]);
   const level = levelOf(scale);
   const drawn = levels[level] ?? new Uint8Array(0);
   // the train under the pointer, here or on the chart: read only by the parts that draw it, so a

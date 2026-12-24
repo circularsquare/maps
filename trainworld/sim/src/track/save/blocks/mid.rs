@@ -1296,7 +1296,7 @@ pub(crate) fn write_lex1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     w.u(daily.len() as u64);
     for (i, d) in daily {
         w.u(i as u64);
-        w.u(d.has_weekend() as u64);
+        w.u(d.has_weekend() as u64 | (d.marks[WEEKDAYS].even as u64) << 1 | (d.marks[WEEKEND].even as u64) << 2);
         for run in 0..2 {
             w.u(d.deps[run].len() as u64);
             for &s in &d.deps[run] {
@@ -1321,7 +1321,7 @@ pub(crate) fn read_lex1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     for _ in 0..r.u()? {
         let i = r.ux()?;
         let flags = r.u()?;
-        if flags & !1 != 0 {
+        if flags & !7 != 0 {
             c.unknown += 1;
         }
         let mut deps = [vec![], vec![]];
@@ -1346,7 +1346,9 @@ pub(crate) fn read_lex1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
             None
         };
         if i < c.n_lines && daily_saveable(c.net, i as u32) {
-            let mut d = crate::track::daily::DailySchedule { deps, weekend };
+            let mut d = crate::track::daily::DailySchedule { deps, weekend, ..Default::default() };
+            d.marks[WEEKDAYS].even = flags & 2 != 0;
+            d.marks[WEEKEND].even = flags & 4 != 0;
             d.normalize(false);
             c.net.set_daily(i, Some(std::rc::Rc::new(d)));
         }

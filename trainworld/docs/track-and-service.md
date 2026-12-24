@@ -2335,9 +2335,16 @@ Greedy on
   departures in whole seconds, without those its trains can't make (at a change of period the pattern has some that no train
   runs). A train moved by more than about 30 s can still cost one more. Leaving Exact asks before dropping them and restoring period mode. Until then no edit to the line itself changes the
   Simple schedule it goes back to (`Traits.simple`), a change of train kind included; settings for every line (periods, hours,
-  the weekend percent) still do. Setting an exact daily count (`set_line_daily_count`)
-  spaces that many departures evenly across the day (1 at 08:00; 2 at 08:00 and 17:00; 3-16 across 06:00-22:00; 17-36 across
-  05:00-23:00; >36 across 24 h), with run 1 offset by run 0's trip and turnaround. Individual trains may be added on the chart
+  the weekend percent) still do. **Changing the count** (T-7587; `set_line_daily_count`, `step_line_daily_count`) never moves a train
+  the player placed. A kind of day that is empty, or whose trains were spaced by their count with none moved, added or removed
+  since (`Mark::even`, kept and saved, never worked out from the times), is spaced evenly at the new count (1 at 08:00; 2 at 08:00
+  and 17:00; 3-16 across 06:00-22:00; 17-36 across 05:00-23:00; >36 across 24 h), with run 1 offset by run 0's trip and turnaround.
+  On any other day, one switched from Simple included, + adds one train each way: in the middle of the widest gap between that
+  way's first and last trains (the earliest of equals), or of the night where no such gap has 30 s, an empty way's at 08:00. - takes
+  back what + added, press by press (`Mark::steps`; any other change to that day, or a reload, forgets them), then takes out one
+  train each way, the one whose neighbours are closest together, never the first or last (of two trains, the later). A typed
+  number adds or takes out until each way has that many; 0, then a number, spaces a changed day evenly. An exact line in an older
+  save counts as changed. Individual trains may be added on the chart
   (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap), or
   nudged freely anywhere in the 24-hour day (`move_train`, 1 min / 15 s Shift / 10 min Ctrl). Each departure takes the profile of
   the slot in force at the line's middle (`sec + lead`); slot and demand period rates (`Service::demand_tph`) are exact counts per
@@ -2345,8 +2352,8 @@ Greedy on
   the day over and over until it takes no more trains (`daily::run_day`): a departure takes the train that last became ready at
   its end, else one with time to run over empty from the other end, else a train more. Each trip (and each empty one) is as long as its own slot's, so the busy
   hours' longer trips count (T-6278). A train may leave up to 30 s before its turn is over, at most a quarter of the turn
-  (`LineSvc::exact_early_s`, which `hand_over` pairs the drawn trains by too); the more of the two kinds of day is bought (buying cars when the peak grows). Saved in a trailing `LEX1` block (after `LBO2`),
-  omitted when no line uses Exact mode.
+  (`LineSvc::exact_early_s`, which `hand_over` pairs the drawn trains by too); the more of the two kinds of day is bought (buying cars when the peak grows). Saved in a trailing `LEX1` block (after `LBO2`;
+  flags 2 and 4, weekdays and weekends `even`: save-levels/T-7587.level), omitted when no line uses Exact mode.
 - **The 90 s gap** (T-4552, T-4553, T-6454, T-6569; `track/gap_pass.rs`, `MIN_GAP_S`): at every stop where trains of two or more rail or tram
   lines leave one platform for the same next one (`span::gaps::shared_hops`), departures of different lines are at least 90 s
   apart on both kinds of day, wherever a train can move that far; one 90 s for trains and trams. It runs once per

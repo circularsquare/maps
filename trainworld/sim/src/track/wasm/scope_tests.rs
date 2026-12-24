@@ -531,7 +531,7 @@ fn t7462_weekend_pacing_holds_after_a_load() {
 
     let (mut w, ls, other) = merge_and_apart(6600.0, 4400.0);
     let every = |s: usize| [(); 2].map(|_| (0..86400).step_by(s).collect::<Vec<u32>>());
-    let daily = crate::track::daily::DailySchedule { deps: every(1200), weekend: Some(every(1800)) };
+    let daily = crate::track::daily::DailySchedule { deps: every(1200), weekend: Some(every(1800)), ..Default::default() };
     w.apply(Op::DailySchedule { id: other, daily: Some(std::rc::Rc::new(daily)) }).unwrap();
     let timetabled = |w: &TrackWorld| w.net.line_tph_rest[other as usize];
     let gap = |w: &TrackWorld| {
