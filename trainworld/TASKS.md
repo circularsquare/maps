@@ -253,10 +253,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The game's own check names 15 places on the big player save where a line's drawn pieces end apart, at worst 19 pixels on line 24 (T3B Mashtul El-Suq); lines 42 and 89 too. Nobody has looked at the spots yet.
   - Goal: No visible breaks in lines at those places, or the check corrected if they aren't real
   - Other: notes/T-7670.md
-- T-7673 [P3] {L:small-fixes} Own name for the Terminal upgrade in every translation (taking, 2026-12-24, agent t7673)
-  - Context: All 15 translations call the Terminal upgrade by their word for a turnback track, so 'Try: build a terminal' reads as 'lay the track you already laid' (Dale X, 12-24). The glossary's meaning is out of date too.
-  - Goal: Each language's name says platforms where trains turn, in the glossary and every current string
-  - Other: notes/T-7671.md; old changelogs stay
 - T-7674 [P3] {L:small-fixes} A new kind of vehicle lists every text it needs
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
@@ -773,6 +769,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24 on judging detours by the result: 'ok i think that detour idea makes sense'. 26 of 10,326 lines in old saves and real networks have trains going over 1.5 times and 2 km farther between two stops than the built track allows, most over 3 times. Only the update card says so, once.
   - Goal: A player sees which two stops trains take a very long way between, and the way they take
   - Other: notes/T-7558-trace.md section 7
+- T-7726 [P1] {L:track-rework} A stop click is never refused for having no route
+  - Context: T-7618 made a stop click on a running line a refusal where no place can be built. That goes against what Anita OK'd on 12-20 (T-7198, T-7162): the stop is added and the line shows as broken until the player fixes it. Her objection: 12-24. The two track rule rows it added without her OK also come out.
+  - Goal: The stop is added and the line is marked not running, as before T-7618; track-rules.md has no row she hasn't agreed to
+  - Other: notes/T-7618.md 'Connor's five clicks'
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -840,7 +840,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7696 [P2] {L:code-health} The reference docs say what the code does
+- T-7696 [P2] {L:code-health} The reference docs say what the code does (taking, 2026-12-24, agent t7696)
   - Context: Anita 12-24: 'lets also go through reference docs with some opuses and scanf for stuff that should be improved'. Seven reviewers found about 110 statements outside the world data docs that are wrong now: functions and buttons that are gone, old numbers, contradictions.
   - Goal: Every wrong statement the reviews found is corrected or deleted
   - Other: notes/docs-review/*.md
