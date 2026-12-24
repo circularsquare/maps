@@ -627,7 +627,10 @@ export function LinesTab() {
       if (r.it.g) return within(r.it.g) || r.it.g === from ? null : { join: r.it.g };
       const c = r.home;
       if (within(c)) return null;
-      return c && c !== from ? { join: c } : { join: "new", with: r.line!.id, parent: c };
+      if (c && c !== from) return { join: c };
+      // two rows that are all their group holds are already the group they would make
+      const g = tree.get(c);
+      return g && g.lines.length + g.groups.length === 2 ? null : { join: "new", with: r.line!.id, parent: c };
     }
     const gap = gapOf(to.at, from);
     if (within(gap.g)) return null;
