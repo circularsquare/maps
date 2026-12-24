@@ -27,6 +27,7 @@ import { busRoadFilter, fastRoadExpr, railRoadFilter } from "./busRoads";
 import { townGeometry } from "./townArea";
 import { demBytes, flattenDem, onRedraw } from "./demFlat";
 import { canvasReadsTrue } from "./canvasRead";
+import { regionalPicture, type Rgb } from "./satTiles";
 import { TILEJSON_PROTOCOL, openMapTiles, routedTileJson } from "./openMapTiles";
 
 /** Our own files, absolute from the page's URL so they work under /trainworld/ and on any host. */
@@ -85,40 +86,45 @@ const BLANK_STYLE = (): maplibregl.StyleSpecification => ({ version: 8, sources:
 const DEM_POLL_MS = 500;
 const TERRAIN_CREDIT = '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Terrain Tiles</a>';
 
-/** USGS answers 200 with a small blank tile for ground it has no imagery of (Canada and Mexico inside the box below);
- * this protocol turns those into a 404, so the Sentinel-2 layer under shows there. */
-const USGS_PROTOCOL = "twusgs";
-const USGS_TILES = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile";
-const USGS_BLANK_BYTES = 3000;
 let tileJsonProtocolAdded = false;
 function addTileJsonProtocol() {
   if (tileJsonProtocolAdded) return;
   tileJsonProtocolAdded = true;
   maplibregl.addProtocol(TILEJSON_PROTOCOL, async (params) => ({ data: await openMapTiles(params.url) }));
 }
-let usgsProtocolAdded = false;
-function addUsgsProtocol() {
-  if (usgsProtocolAdded) return;
-  usgsProtocolAdded = true;
-  maplibregl.addProtocol(USGS_PROTOCOL, async (params, abort) => {
-    const url = `${USGS_TILES}/${params.url.slice(USGS_PROTOCOL.length + 3)}`;
+/** T-7605: the regional imagery's tiles come through this protocol (`twsat://<source id>/z/x/y`), clear where the server
+ * has no picture (satTiles.ts), so the world imagery under it shows. */
+const SAT_PROTOCOL = "twsat";
+let satProtocolAdded = false;
+function addSatProtocol() {
+  if (satProtocolAdded) return;
+  satProtocolAdded = true;
+  maplibregl.addProtocol(SAT_PROTOCOL, async (params, abort) => {
+    const [id, z, x, y] = params.url.slice(SAT_PROTOCOL.length + 3).split("/");
+    const source = SAT_SOURCES.find((s) => s.id === id)!;
+    const url = tileUrl(source.tiles, z, x, y);
     const res = await fetch(url, { signal: abort.signal });
     if (!res.ok) throw new maplibregl.AJAXError(res.status, res.statusText, url, new Blob());
-    const data = await res.arrayBuffer();
-    if (data.byteLength < USGS_BLANK_BYTES) throw new maplibregl.AJAXError(404, "no imagery", url, new Blob()); // i18n-ignore: diagnostics, not shown to players
-    return { data };
+    const bytes = await res.arrayBuffer();
+    // where canvas reads are made up the painted areas can't be told from the picture: the tile as it came
+    if (!canvasReadsTrue()) return { data: bytes };
+    return { data: (await regionalPicture(bytes, source.painted!, abort.signal)) ?? new ArrayBuffer(0) };
   });
 }
 /** T-3249: the free satellite imagery, three raster sources stacked just above the background, each fetching only
  * inside its box: Sentinel-2 cloudless everywhere (10 m, soft past zoom 14), GSI's photos over Japan and USGS's NAIP
- * over the contiguous US on top of it. Each licence's credit is the source's attribution. The imagery's opacity is the
- * Base map slider, over the drawn map at its 0% look (T-3278). */
-const SAT_SOURCES: { id: string; tiles: string; maxzoom: number; bounds?: [number, number, number, number]; attribution: string }[] = [
+ * over the contiguous US on top of it. `painted` marks a regional source: the flat colors its server paints where it has
+ * no picture. Each licence's credit is the source's attribution. The imagery's opacity is the Base map slider, over the
+ * drawn map at its 0% look (T-3278). */
+const SAT_SOURCES: { id: string; tiles: string; maxzoom: number; bounds?: [number, number, number, number]; painted?: Rgb[]; attribution: string }[] = [
   { id: "sat-eox", tiles: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg", maxzoom: 14,
     attribution: 'Sentinel-2 cloudless by <a href="https://s2maps.eu" target="_blank">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024)' },
   { id: "sat-gsi", tiles: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", maxzoom: 18, bounds: [122.5, 20.3, 154.5, 46.3],
+    // land, the sea from shallow to deep, and black where there is no photo
+    painted: [[254, 252, 255], [0, 37, 115], [7, 36, 104], [12, 32, 91], [14, 30, 82], [16, 29, 74], [16, 25, 64], [15, 24, 55], [16, 20, 47], [15, 17, 38], [15, 17, 32], [15, 15, 27], [8, 8, 10], [0, 0, 0]],
     attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">GSI Japan (地理院タイル)</a>' },
-  { id: "sat-usgs", tiles: `${USGS_PROTOCOL}://{z}/{y}/{x}`, maxzoom: 16, bounds: [-125, 24.3, -66.9, 49.5],
+  { id: "sat-usgs", tiles: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", maxzoom: 16, bounds: [-125, 24.3, -66.9, 49.5],
+    painted: [[255, 255, 255]],
     attribution: '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank">USGS National Map</a>' },
 ]; // i18n-ignore: attributions, as the data owners word them
 const SAT_RASTER = SAT_SOURCES.map((s) => s.id);
@@ -296,7 +302,8 @@ function checkBasemapWait(map: maplibregl.Map, polled = false) {
 }
 
 let demProtocolAdded = false;
-export const terrainUrl = (z: number, x: number, y: number) => TERRAIN_TILES.replace("{z}", `${z}`).replace("{x}", `${x}`).replace("{y}", `${y}`);
+const tileUrl = (tiles: string, z: number | string, x: number | string, y: number | string) => tiles.replace("{z}", `${z}`).replace("{x}", `${x}`).replace("{y}", `${y}`);
+export const terrainUrl = (z: number, x: number, y: number) => tileUrl(TERRAIN_TILES, z, x, y);
 /** the clock worker loads the terrain blocks in view below this width (clock.worker.ts VIEW_SPAN_M) */
 const GRID_VIEW_M = 400_000;
 let demMap: maplibregl.Map | null = null;
@@ -323,7 +330,7 @@ function addDemProtocol() {
 export function loadBasemap(map: maplibregl.Map) {
   demMap = map;
   addDemProtocol();
-  addUsgsProtocol();
+  addSatProtocol();
   addTileJsonProtocol();
   onRedraw((tiles) => { if (styleUp(map) && map.getSource(DEM)) map.refreshTiles(DEM, tiles); });
   const key = (c: { z: number; x: number; y: number }) => `${c.z}/${c.x}/${c.y}`;
@@ -484,7 +491,7 @@ function addSatellite(style: maplibregl.StyleSpecification) {
   const at = style.layers.findIndex((l) => l.type === "background") + 1;
   const rasters: maplibregl.LayerSpecification[] = [];
   for (const s of SAT_SOURCES) {
-    style.sources[s.id] = { type: "raster", tiles: [s.tiles], tileSize: 256, maxzoom: s.maxzoom, attribution: s.attribution, ...(s.bounds ? { bounds: s.bounds } : {}) };
+    style.sources[s.id] = { type: "raster", tiles: [s.painted ? `${SAT_PROTOCOL}://${s.id}/{z}/{x}/{y}` : s.tiles], tileSize: 256, maxzoom: s.maxzoom, attribution: s.attribution, ...(s.bounds ? { bounds: s.bounds } : {}) };
     rasters.push({ id: s.id, type: "raster", source: s.id, layout: { visibility: "none" }, paint: {} });
   }
   style.layers.splice(at, 0, ...rasters);
