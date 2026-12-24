@@ -210,6 +210,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landed: the first far edit after opening Arab Homeland re-times 3 of 336 lines, none end to end (102 before). Not measured yet: how long trips take in the game after that edit, r4 against 0.5.0.6 (the release timing does it). Adding a stop on the busiest line right after it takes 47% more work than before (edit-work).
   - Goal: On r4, trips after the first far edit on Arab Homeland are final about as fast as in 0.5.0.6 (140 s).
   - Other: notes/T-7589.md
+- T-7607 [P3] {L:edit-speed} Edits recalculate the right cities for lines with few stops
+  - Context: demandView.ts 57 skips a line with few stops in a city's area, but divides by the old 3 and 6 numbers a line while there are now 5 and 10, so it can look at the wrong line. Found with T-7598.
+  - Goal: An edit recalculates the cities it touches, and no others
+  - Other: Check what it does to edit waits; notes/T-7606-plan.md, last part
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
