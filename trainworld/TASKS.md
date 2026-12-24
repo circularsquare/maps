@@ -807,7 +807,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits
+- T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits (taking, 2026-12-23, agent t7606)
   - Context: Her 12-23: "i feel like we've run into a lot of these 'profit going to 0' bugs. is our code in this area messy / tangled? does it need to be reorganized?" The plan says no: one false note and no final check, one landing.
   - Goal: One place decides what is kept, and figures with a hole in them never reach the page or the money
   - Other: notes/T-7606-plan.md with the check's two fixes; after T-7598, for the update after 0.5.1
@@ -917,6 +917,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
   - Goal: A timing never shares its cores with a build the core list doesn't show
   - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
+- T-7608 [P2] {L:checks} The smoke check runs a release build by its folder (taking, 2026-12-23, agent t7608)
+  - Context: Each release someone writes a small server for the smoke check. On 0.5.1 it lacked noritetsu's files, so 2 of 32 checks failed and the whole run was repeated. Anita 12-23: 'this check stuff is fixed going forward?'
+  - Goal: smoke.mjs takes a build's folder, serves it with every file the game asks the website for, and says before it starts if one is missing
+  - Other: scratch/orchestrator/smoke-dist.mjs; tools/bench_gate.mjs serveBenchDist
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1031,9 +1035,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7217 [P3] {L:world-rebuild} No country far outside every other on a demand factor
   - Context: Her 12-19: everyday outings held to 0.4-1.2 a resident a weekday (landed cab458301). Brazil's 178 rows (rebuilt 12-20) and Korea's 24 packs (patched 12-20, freeze 20261220-192931; trips 1.86 to 1.98) now carry it; all BR, KR and ID rows checked. Left: a check listing any other country factor far outside the rest.
   - Goal: Each country's demand factors stay inside a band of the others', and a check lists any that fall outside.
-- T-7577 [P2] {L:world-rebuild} {after:v0.5.1} {goal:D6} Trips abroad A1, border fit counts the game's trips (taking, 2026-12-23, agent t7577)
-  - Context: First landing in notes/T-6730-plan.md, in the pipeline, about 70 min, Opus. Then A2 (new targets, preview), C (numbers into the data, 2.5-3 h run), F (the switch), G. Trips change only at F. Check passed 12-23.
-  - Other: Plan: notes/T-7577-plan.md, from notes/T-6730-plan.md
 - T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
   - Context: Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
