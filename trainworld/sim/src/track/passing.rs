@@ -54,7 +54,7 @@ fn passing_allowed(net: &Network, n: u32) -> Result<(), Issue> {
 fn legacy_windows(net: &Network, n: u32) -> Result<Windows, Issue> {
     let wins = if net.anchor_of(n).is_some() {
         best_windows(n, net.station_reach(n, passing_sides)?, |r, clear| {
-            let wins: Windows = net.anchor_stretch(n, net.platform_reach(n) + r, &|j| station_joint(passing_sides, net, j))
+            let wins: Windows = net.anchor_stretch(n, net.platform_reach(n) + r, &|j| station_joint(passing_sides, net, j, &net.ports_at(j)))
                 .into_iter().map(|(e, w)| (e, vec![snap_window(net.edge_len[e as usize], w)])).collect();
             let blocked = wins.iter().any(|&(e, ref spans)| spans.iter().any(|&(a, b)| net.crowded(n, e, a, b, clear, 0.0)));
             (!blocked).then_some(wins)

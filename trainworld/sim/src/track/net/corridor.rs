@@ -153,6 +153,26 @@ impl Network {
         (!loose(e, end, slot) && !loose(o, which, s)).then_some((o, which, s))
     }
 
+    /// `ports_at(n)` without its crossovers: the pieces the line itself runs on along. A tail merge is a real joint and
+    /// stays, as does a crossover that is the only way on.
+    pub(crate) fn line_ports(&self, n: u32) -> std::borrow::Cow<'_, Ports> {
+        let all = self.ports_at(n);
+        if all.n <= 2 {
+            return all;
+        }
+        let line = |c: u32| !self.laid_crossover(c >> 1) || self.merges_tail(c >> 1) == Some(true);
+        let keep: Vec<usize> = (0..all.n as usize).filter(|&j| line(all.end[j])).collect();
+        if keep.len() == all.n as usize {
+            return all;
+        }
+        std::borrow::Cow::Owned(Ports {
+            n: keep.len() as u16,
+            end: keep.iter().map(|&j| all.end[j]).collect(),
+            side: keep.iter().map(|&j| all.side[j]).collect(),
+            rank: keep.iter().map(|&j| all.rank[j]).collect(),
+        })
+    }
+
     /// T-5121 Stage 3 / T-5260: step a full `n`-track bundle (`n >= 2`; single track goes by `track_step`) from `(e, w)`
     /// across its endpoint node onto the unique continuing `n`-track piece of the same family (through plain joints,
     /// existing crossover nodes, and branch nodes where a single-track siding splits off, stopping at stations or

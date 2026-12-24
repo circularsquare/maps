@@ -298,6 +298,19 @@ impl Network {
         geom::project(self.edge_pieces(e), x, y)
     }
 
+    /// How far left of piece `e`'s line at its chainage `s` the point (x, y) lies, ground m looking a to b.
+    pub(crate) fn left_at(&self, e: u32, s: f64, x: f64, y: f64) -> f64 {
+        let (px, py, th) = geom::pos_at(self.edge_pieces(e), s);
+        (frame::wrap_dx(x - px) * -th.sin() + (y - py) * th.cos()) / self.k_at(py)
+    }
+
+    /// `left_at` where `s` is only near the chainage beside (x, y): one step along the line finds it, with no search.
+    pub(crate) fn left_near(&self, e: u32, s: f64, x: f64, y: f64) -> f64 {
+        let (px, py, th) = geom::pos_at(self.edge_pieces(e), s);
+        let along = (frame::wrap_dx(x - px) * th.cos() + (y - py) * th.sin()) / self.k_at(py);
+        self.left_at(e, s + along, x, y)
+    }
+
     // ---------------------------------------------------------------- routing
 
     /// Whether a path entry (edge, direction) may run: a track of the piece runs its way (not

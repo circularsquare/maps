@@ -1059,13 +1059,14 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     a passing loop, a port, a bus station, a busway, street tram or a station joined across pieces), Add a track cuts the
     track past each platform end by the longest of the turnback distance (`loops::run_out`), the stored curve's reach
     plus `SPREAD_CLEAR_M` + 1 m and the distance needed to part by one track pitch (80 m for 4 m spacing)
-    or around an outward-facing platform. Passing tracks cross plain joints and seek that full distance beyond
-    the last joint. At a loose end they run to the end without needing room to merge. Within the platform's
+    or around an outward-facing platform. Passing tracks cross plain joints and crossovers and seek that full distance
+    beyond the last of them. At a loose end they run to the end without needing room to merge. Within the platform's
     clearance (`platform_clear`) they follow it across every joint, each beside the same track and running
     the same way throughout. The edit is refused where a track starts or ends beside the platform on a side
-    getting a new track or the new tracks would meet head-on. Past that clearance, a branch, crossover or change in
+    getting a new track or the new tracks would meet head-on. Past that clearance, a branch or change in
     track count, kind or compatible sides within reach ends the passing tracks on
-    that side alone, even below the turnback distance. When a platform, slope at the cut or short last piece
+    that side alone, joined to the line, even below the turnback distance. Where nothing past a crossover fits, they
+    end at the crossover. When a platform, slope at the cut or short last piece
     blocks the extension, that side tries the longer of the turnback and curve requirements. Around outward-facing
     platforms the search keeps the longest cut that fits in whole meters down to that minimum. Cuts keep 1 m
     clear of other platforms except at the minimum, where only overlap matters. If the minimum fails, the
@@ -1210,8 +1211,8 @@ when matching leftover ends whose rails do not meet. Deleting or adding a track 
 and never shifts or merges placed tracks. A new track laid
 beside placed tracks first joins a new track of the same edit following the same paired neighbour across the
 joint. Only after these pairs are made across the whole node can remaining tracks join a free rail across
-within `LEAD_M` or a lone non-branch single. Passing tracks inherit joins
-only where one piece lies across. Before a fan they merge on the approach where there is room to cut, so the fork
+within `LEAD_M` or a lone non-branch single. Passing tracks take the joins of the track
+beside them, crossovers aside; with more than one piece across, only where they have room to bend onto it. Before a fan they merge on the approach where there is room to cut, so the fork
 keeps its width. Legacy passing stations use Auto until the batch is complete. Load keeps one-to-one hand links,
 crossover hosts included. A save below `MEETING_JOINS_LEVEL` then has each join between two pieces of 2+ tracks
 whose rails end over `LEAD_M` apart eased once onto the rail it joins, the end with more room moving

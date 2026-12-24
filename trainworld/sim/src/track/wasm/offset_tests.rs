@@ -1087,26 +1087,152 @@ fn check_passing_obstacle(dist: f64, crossover: bool) {
     lay_passing(&mut a, st);
     assert_passing_spacing(&a, 200, super::stations::TEMPLATE_SIDE);
     let net = &a.w.net;
-    let (pe, mid) = net.anchor_of(st).unwrap();
-    let left = mid - 100.0;
-    let right = net.edge_len[pe as usize] - mid - 100.0;
+    let wide: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 4).collect();
+    let at = |c: u32| net.node_x[net.end_node(c >> 1, c & 1) as usize];
+    let wide_ends: Vec<u32> = wide.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect();
+    let left = 1400.0 - wide_ends.iter().map(|&c| at(c)).fold(f64::INFINITY, f64::min);
+    let right = wide_ends.iter().map(|&c| at(c)).fold(0.0, f64::max) - 1600.0;
     assert!(left > 50.0, "opposite side shortened to {left}");
-    assert!((right - dist.min(left)).abs() < 0.001, "distance {dist}, left {left}, right {right}");
+    let want = if crossover && dist < left { dist + 100.0 + left } else { dist.min(left) };
+    assert!((right - want).abs() < 0.001, "distance {dist}, left {left}, right {right}");
+    // Side platforms leave the new tracks 10 m out, which takes 39 m to bend in.
+    let room = crossover || dist > 39.0;
+    for &c in &wide_ends {
+        for slot in [0, 3] {
+            let joined = !net.linked_ends(c, slot).is_empty();
+            assert_eq!(joined, room || at(c) < x - 1.0, "distance {dist}, crossover {crossover}: track {slot} at {}", at(c));
+        }
+    }
+    assert_eq!(net.station_passing_state(st), 1);
+    if !room {
+        for (slot, y) in [(0, 2.0), (3, -2.0)] {
+            let net = &a.w.net;
+            let c = wide_ends.iter().copied().find(|&c| (at_x(&a, c) - x).abs() < 1.0).unwrap();
+            let line = crate::track::wasm::test_util::edge_at(&a, x + 100.0);
+            let from = [(c >> 1) as f64, slot as f64, net.port_s(net.end_node(c >> 1, c & 1), c)];
+            let onto = [line as f64, if y > 0.0 { 0.0 } else { 1.0 }, net.project(line, x + 100.0, 0.0).0];
+            let (loose, on_line) = (at_node(&a, net.end_node(c >> 1, c & 1)), [2.0, line as f64, x + 100.0, y, 0.0]);
+            // one drawn away from the station, one towards it
+            let (pick, route) = if y > 0.0 { ([from, onto], ends(loose, on_line)) } else { ([onto, from], ends(on_line, loose)) };
+            a.set_route_pick(&pick.concat());
+            assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
+            assert!(!a.w.net.linked_ends(c, slot).is_empty(), "the single joins loose track {slot}");
+            assert_rail_to_rail_crossover(&a, a.route_pieces[0]);
+        }
+        assert_eq!(a.w.net.station_passing_state(st), 1, "singles joining the loose ends are no more tracks");
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_passing_state(st), 2);
+}
+
+/// Single `xo`, drawn from one of its host's rails to another, is a crossover whose ends lie on them.
+fn assert_rail_to_rail_crossover(a: &TrackApi, xo: u32) {
+    let net = &a.w.net;
+    let run = net.crossover(xo).expect("a single drawn between two tracks of a line is a crossover");
+    let spans = run.spans(net).0;
+    for (w, h) in [(0, &spans[0]), (1, spans.last().unwrap())] {
+        let (x, y) = net.line_end(xo, w);
+        let (off, gap) = (h.off_in_host(run.offs[w]).own_line_m(), net.project(h.piece, x, y).1);
+        assert!((off.abs() - gap).abs() < 0.05, "end {w}: {off} from its host's line, drawn {gap} away");
+    }
+}
+
+fn at_x(a: &TrackApi, c: u32) -> f64 {
+    a.w.net.node_x[a.w.net.end_node(c >> 1, c & 1) as usize]
 }
 
 #[test]
 fn t6571_passing_tracks_with_branch_keep_spacing_along_platform() {
-    for dist in [30.0, 50.0] {
-        check_passing_obstacle(dist, false);
+    check_passing_obstacle(30.0, false);
+}
+
+#[test]
+fn t7631_passing_tracks_join_before_a_branch_with_room() {
+    check_passing_obstacle(50.0, false);
+}
+
+#[test]
+fn t7631_a_single_between_two_lines_is_no_crossover() {
+    // Onto a double alongside, and onto one that leaves the line past it, where the line runs on into both its ends.
+    for joined in [false, true] {
+        let mut a = passing_line(false, &[1600.0]);
+        let from = if joined { at_node(&a, node_near(&a, 1600.0, 0.0)) } else { free(1600.0, 300.0) };
+        assert_eq!(a.add_route(&ends(from, free(2400.0, 300.0)), &[], 2, false), 0, "{}", a.issues());
+        let other = a.route_pieces[0];
+        let line = crate::track::wasm::test_util::edge_at(&a, 1200.0);
+        let net = &a.w.net;
+        let (x, y, _) = crate::track::geom::pos_at(net.edge_pieces(other), 0.8 * net.edge_len[other as usize]);
+        let pick = [line as f64, 0.0, net.project(line, 1200.0, 0.0).0, other as f64, 1.0, net.project(other, x, y).0];
+        a.set_route_pick(&pick);
+        assert_eq!(a.add_route(&ends([2.0, line as f64, 1200.0, 2.0, 0.0], [2.0, other as f64, x, y, 0.0]), &[], 1, false), 0, "{}", a.issues());
+        let single = a.route_pieces[0];
+        let net = &a.w.net;
+        assert_eq!(net.merges_tail(single), Some(false), "joined to a double at each end");
+        assert!(net.host_run(single).is_none() && net.orphan_host(single).is_none(), "joined {joined}");
+    }
+    // Between two tracks of one line, 800 m apart, bent after it is drawn: drawing one with two corners cuts it between them.
+    let cases = [
+        ("across", 0, 3, vec![[1400.0, 1.0]], true),
+        ("an S swinging out both ways", 0, 3, vec![[1240.0, 28.0], [1560.0, -28.0]], false),
+        ("a loop on the wrong side", 0, 1, vec![[1400.0, -4.0]], false),
+    ];
+    for (shape, from, to, corners, crossover) in cases {
+        for back in [false, true] {
+            let mut a = api_rich();
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+            let line = a.route_pieces[0];
+            let net = &a.w.net;
+            let mut at = [(1000.0, from), (1800.0, to)].map(|(x, slot)| {
+                let y = net.edge_recs[line as usize].slot_off_m(slot).own_line_m();
+                ([2.0, line as f64, x, y, 0.0], [line as f64, slot as f64, x])
+            });
+            let mut corners = corners.clone();
+            if back {
+                at.reverse();
+                corners.reverse();
+            }
+            a.set_route_pick(&[at[0].1, at[1].1].concat());
+            assert_eq!(a.add_route(&ends(at[0].0, at[1].0), &[1400.0, 0.0, 0.0, 0.0], 1, false), 0, "{shape}: {}", a.issues());
+            let single = a.route_pieces[0];
+            let mut data = a.w.net.edge_data(single).unwrap();
+            let clicked = data.pis.iter().position(|p| (p.x - 1400.0).abs() < 1.0).unwrap();
+            data.pis.splice(clicked..=clicked, corners.iter().map(|c| Pi::new(c[0], c[1], 0.0, Lv::GROUND)));
+            a.w.apply(crate::track::wasm::test_util::lay_piece(&a.w.net, single, data)).unwrap();
+            assert_eq!(a.w.net.merges_tail(single), Some(false), "{shape}: joined to the line at each end");
+            assert_eq!(a.w.net.host_run(single).is_some(), crossover, "{shape}, back {back}");
+        }
     }
 }
 
 #[test]
-fn t6579_passing_tracks_stop_at_a_branch_or_crossover() {
+fn t6579_passing_tracks_end_joined_past_crossovers() {
     check_passing_obstacle(30.0, true);
     for crossover in [false, true] {
         check_passing_obstacle(250.0, crossover);
     }
+}
+
+#[test]
+fn t7631_a_tail_merge_counts_as_a_track() {
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1700.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let wide = a.route_pieces[0];
+    let j = node_near(&a, 1700.0, 0.0);
+    a.set_route_join(&[1700.0, 2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 2.0)), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    let tail = a.route_pieces[0];
+    let st = passing_station(&mut a, 200, super::stations::TEMPLATE_SIDE);
+    assert_eq!(a.w.net.station_passing_state(st), 1, "a double fed by a single");
+    let net = &a.w.net;
+    let slot = 1 - net.linked_slot(tail << 1, 0, wide << 1 | 1).expect("the tail carries on one track");
+    let onto = [2.0, tail as f64, 1850.0, 2.0, 0.0];
+    let pick = [wide as f64, slot as f64, net.port_s(j, wide << 1 | 1), onto[1], 0.0, net.project(tail, 1850.0, 2.0).0];
+    a.set_route_pick(&pick);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), onto), &[], 1, false), 0, "{}", a.issues());
+    let merge = a.route_pieces[0];
+    assert_eq!(a.w.net.merges_tail(merge), Some(true), "laid as a merge");
+    assert_eq!(a.w.net.station_passing_state(st), 0);
 }
 
 #[test]

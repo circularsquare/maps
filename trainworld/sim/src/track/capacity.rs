@@ -696,7 +696,7 @@ fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<Crosso
                 }
                 let s1 = u * c.e_len;
                 let s2 = h.to_host(s1, c.e_len, c.chain_len);
-                let (x, y, level) = point_at(c.e, s1, off_t);
+                let (x, y, level) = point_at(h.piece, s2, net.track_off_at(h.piece, net.track(t).key, s2).own_line_m());
                 out.push(CrossoverDiamond { e1: c.e, s1, track1: c.track, e2: h.piece, s2, track2: t, x, y, level });
             }
         }
@@ -740,7 +740,7 @@ fn crossover_diamonds_on(net: &Network, hot: &dyn Fn(u32) -> bool) -> Vec<Crosso
             }
             let sc = 0.5 * (lo + hi);
             let (s1, s2) = ((sc / c1.chain_len).clamp(0.0, 1.0) * c1.e_len, (s2_of(sc) / c2.chain_len).clamp(0.0, 1.0) * c2.e_len);
-            let (x, y, level) = point_at(c1.e, s1, off1(sc));
+            let (x, y, level) = point_at(c1.e, s1, net.track_off_at(c1.e, net.track(c1.track).key, s1).own_line_m());
             out.push(CrossoverDiamond { e1: c1.e, s1, track1: c1.track, e2: c2.e, s2, track2: c2.track, x, y, level });
         }
     }

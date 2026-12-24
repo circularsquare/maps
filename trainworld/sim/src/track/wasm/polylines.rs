@@ -428,8 +428,15 @@ impl RowFrame {
 
     /// Lateral offset (ground m) of crossover track `(e, key)` in host coordinates at host chainage `s_m`.
     pub(super) fn off_in_host(self, net: &Network, e: u32, key: u8, s_m: f64) -> f64 {
-        self.span.off_in_host(net.track_off_at(e, key, self.to_single(s_m))).own_line_m()
+        rail_beside(net, (e, key, self.to_single(s_m)), self.span.piece, s_m)
     }
+}
+
+/// Lateral offset (ground m) of the rail of track `key` of piece `e` at its chainage `s_e`, from host piece `m`'s line at `s_m`.
+fn rail_beside(net: &Network, (e, key, s_e): (u32, u8, f64), m: u32, s_m: f64) -> f64 {
+    let (x, y, th) = geom::pos_at(net.edge_pieces(e), s_e);
+    let off = net.track_off_at(e, key, s_e).own_line_m() * net.k_at(y);
+    net.left_at(m, s_m, x - th.sin() * off, y + th.cos() * off)
 }
 
 /// Ground distance in metres between two plane points, using their midpoint Mercator scale.
@@ -448,12 +455,14 @@ pub(super) fn crossover_spans(net: &Network, e: u32) -> Option<(Vec<HostSpan>, f
     if e_len <= 0.0 {
         return None;
     }
-    let (spans, chain_len) = net.crossover(e)?.spans(net);
+    let run = net.crossover(e)?;
+    let (spans, chain_len) = run.spans(net);
     if chain_len <= 0.0 || spans.is_empty() {
         return None;
     }
     let key = net.edge_recs[e as usize].recs().first()?.key;
-    let end_fits = |span: HostSpan, s_xo: f64, s_other: f64| -> bool {
+    let end_fits = |span: HostSpan, w: usize| -> bool {
+        let s_xo = [0.0, e_len][w];
         let hs = span.to_host(s_xo, e_len, chain_len);
         let recs = net.edge_recs[span.piece as usize].recs();
         if recs.len() < 2 {
@@ -464,11 +473,12 @@ pub(super) fn crossover_spans(net: &Network, e: u32) -> Option<(Vec<HostSpan>, f
             let pb = net.rail(span.piece, recs[1].key).point(hs);
             return point_gap_m(net, pa, pb) <= PAIR_COVER_M;
         }
-        let [xo_here, xo_other] = [s_xo, s_other].map(|s| span.off_in_host(net.track_off_at(e, key, s)).own_line_m());
+        let xo_here = rail_beside(net, (e, key, s_xo), span.piece, hs);
+        let across = span.off_in_host(run.offs[1 - w]).gap(span.off_in_host(run.offs[w]));
         let mut offs: Vec<(f64, u8)> = recs.iter().map(|r| (net.track_off_at(span.piece, r.key, hs).own_line_m(), r.key)).collect();
         offs.sort_by(|a, b| a.0.total_cmp(&b.0));
         let idx = (0..offs.len()).min_by(|&i, &j| (offs[i].0 - xo_here).abs().total_cmp(&(offs[j].0 - xo_here).abs())).unwrap();
-        let nb = if xo_other > xo_here { idx.saturating_add(1).min(offs.len() - 1) } else { idx.saturating_sub(1) };
+        let nb = if across > 0.0 { idx.saturating_add(1).min(offs.len() - 1) } else { idx.saturating_sub(1) };
         if nb == idx {
             return true;
         }
@@ -476,7 +486,7 @@ pub(super) fn crossover_spans(net: &Network, e: u32) -> Option<(Vec<HostSpan>, f
         let pb = net.rail(span.piece, offs[nb].1).point(hs);
         point_gap_m(net, pa, pb) <= PAIR_COVER_M
     };
-    if !end_fits(spans[0], 0.0, e_len) || !end_fits(*spans.last().unwrap(), e_len, 0.0) {
+    if !end_fits(spans[0], 0) || !end_fits(*spans.last().unwrap(), 1) {
         return None;
     }
     Some((spans, e_len, chain_len))
