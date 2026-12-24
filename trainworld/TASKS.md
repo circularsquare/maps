@@ -260,6 +260,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7725 [P2] {L:small-fixes} Shorter hover where trains reverse on bare track
   - Context: Anita, 12-24, on T-7671's words: the hover just says 'Trains reverse here', 'the rest seems obvious'; no advice line and no short hint ('not helpful').
   - Goal: Only that sentence shows, with no 'Try:' anywhere for this alert
+- T-7729 [P1] {L:small-fixes} "Money stands still." is out of the no-trips notice again
+  - Context: Anita dropped the sentence on 12-24 and the live 0.5.1.1 has it out, but master's text still has it (topBar.noTrips): merging the hotfix back kept master's version. Before the next release.
+  - Goal: The notice says only: Trips aren't calculated for this game.
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -525,7 +528,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The fixes are in and wait for a release. Left: count the losses again after it, per version, with scratch/orchestrator/crash7628/rate.py on the server's crashes.json (0.5.1 had 8.4 per 1,000 plays on computers, 0.5.0.6 3.0). A 4-line game that lost its graphics stays unexplained.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
-- T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around
+- T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around (taking, 2026-12-24, agent t7650)
   - Context: Two players on 0.5.1; cause not proven. The map now falls back to plainer drawing when the graphics card refuses its buffers. Clicking a line still fades the others, on purpose; a minimum width for faded lines is asked. T-7665 adds what the map was showing to reports.
   - Goal: Players stop reporting lines that vanish, or a report shows why
   - Other: notes/player-bugs-2026-12-24.md
@@ -607,10 +610,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7716 [P1] {L:schematic-layout} Saving the schematic as a picture doesn't crash the game (taking, 2026-12-24, agent t7716)
-  - Context: A 0.5.1.1 player (16 GB) saved the line map as a picture: the map's graphics went, then the game crashed. Likely, not proven: the picture may reach 120 million pixels, about 480 MB, in one go (picture() in diagram/view.ts).
-  - Goal: The picture downloads and the map stays, on a big network too
-  - Other: Report 1798137745, notes/player-bugs-2026-12-24.md
 - T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
@@ -777,6 +776,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too, the hover shows what the click builds, and rule row R111 is gone
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
+- T-7730 [P3] {L:track-rework} Construct doesn't charge for a crossover that stops the line
+  - Context: Rare, by reading (T-7487): four tracks, automatic crossovers off, a hand-drawn crossover between two tracks going the same way. Constructing the station builds and charges for the crossover, and then the line can't run. An older form is live.
+  - Goal: Constructing a station never stops a line that was running
+  - Other: notes/T-7487.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -947,7 +950,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: checks/overlap.mjs, the hotspots rule
 - T-7728 [P2] {L:checks} New track rules can't land without Anita's OK
   - Context: T-7618 added two rows to docs/track-rules.md that she hadn't seen; the landing tool only said 'tell Anita' afterwards. The tool already finds rows a landing adds or rewords. She asked on 12-24 whether she should have been consulted.
-  - Goal: A landing that adds or rewords a row stops until it is given her words of OK
+  - Goal: A landing that adds, rewords or drops a row stops until it is given her words of OK
   - Other: agent-tree.mjs finish; after T-7324 (same file)
 
 ## Waits on a rebuild
