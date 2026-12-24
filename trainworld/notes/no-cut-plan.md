@@ -199,6 +199,8 @@ Queued behind those, 12-22 (30 countries, jobs-1222b.json; predictions of betwee
 - 10 km: Serbia, Bosnia, Albania, North Macedonia and Kosovo like the rest of the Balkans; the UAE, Israel, Kuwait, Oman and Qatar like Saudi Arabia.
 Not queued: Puerto Rico (the US's 25 km would send about 7 per 100 to other zones; its reach should come from the US census's county flows, which cover it);
 Trinidad and Tobago (two islands, about 0.2 between at any reach); Guyana, the Bahamas and the US Virgin Islands (each zone alone), with the one-zone countries.
+Hers, 12-24: "lets do hong kong and singapore and then consider "rebuild with no cut" completely done". So the other 27 one-zone countries,
+Puerto Rico, Trinidad and Tobago, Guyana, the Bahamas, the US Virgin Islands and the lone zones keep the old curve until a rebuild for another reason.
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 

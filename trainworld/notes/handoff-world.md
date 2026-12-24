@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-24 09:54
+Updated: 2026-12-24 13:00
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator since 12-23 23:00:
 trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (it sends a line when r051 is merged back; T-5548's solves then go first, and T-7505's memory run after them: tell it when they finish or stop).
@@ -20,8 +20,9 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Each end: scratch/t5548-next/show_fit.py <CC>, moves.py, accept under the rule in docs/orchestrator-world.md "Before a region's run"
    (`fit_board.py yes <CC>`, one country a call), note.py, commit. Reaches: no-cut-plan.md; the longer ones in scratch/t5548-next/reach6.json.
    Requeue a stopped job only after `rebuildq.py pause`. `world_run.py solve ... --dry` takes over 5 min a country: units2.py shows the groups in seconds.
-   Then, not queued: Puerto Rico (reach from the census), Trinidad and Tobago, Guyana, Bahamas, US Virgin Islands, 29 one-zone countries, 25 lone zones
-   (these need the zone built again). Nigeria isn't a priority (hers, 12-22).
+   **Last two: Hong Kong (hon) and Singapore (sin)**, her 12-24: "lets do hong kong and singapore and then consider 'rebuild with no cut' completely done".
+   Each is a solve unit of its own (hon-hk, sin-sg), so a plain `solve T-5548 HK,SG` does it, no zone build. Helper hksg-commute is finding the reach
+   from real commutes (scratch/hksg-commute/findings.md); then set borders.json, queue, accept, and close T-5548. The rest keep the old curve (no-cut-plan.md).
 2. **Argentina at 8 km (was 5), Ecuador at 5 (was 7), Iraq and Afghanistan at 7 (were 5): solved and accepted 12-24 08:20** (figures in no-cut-plan.md). Data jobs may start again (main orchestrator, 08:35). Later reach changes: set borders.json
    first, with no queue job running. Argentina and Ecuador are her 12-23 calls (she said 9, to match a mean of 9.4 km; 8 is the reach that gives it, told to her). Still to question: the half share for farm and family workers. Docs of all this: T-7178.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
