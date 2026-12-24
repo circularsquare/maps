@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7589 [P1] {L:edit-speed} Measure the first edit on Arab Homeland in the game (2026-12-23): In the game on Arab Homeland, the first edit after opening re-times 0 lines and starts no trip calculation (was 102 lines and 989 s; 0.5.0.6 140 s), also after save and reopen.
 - T-7569 [P2] {L:track-rework} The real networks' repairs survive a rebuild (2026-12-23): realnet.py net applies the nine rows of realnet_ends.json, and ship refuses a save built with other rows. Each row gets one more line running; premade networks players have don't change. Lines that still stop: T-7591. Close check (Neon): done.
 - T-7487 [P2] {L:track-rework} Construct brings a drawn crossover past a track joint (2026-12-23): A station built where a running line turns back brings its blueprint crossovers with it, so the line keeps running. Four platforms or more side by side can still be left without; not filed. Close check (Neon): done.
 - T-7567 [P2] {L:releases} A publish stops when its uploaded data fails the check (2026-12-23): deploy.py checks the data right before the website steps, also with --skip-data; a second failure lists the files and exits 1. Data from before packed .bin files is refused. Close check (Neon): done. (on the worker's report; tree unchanged).
