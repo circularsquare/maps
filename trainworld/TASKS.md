@@ -433,10 +433,6 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-7631 [P2] {L:passing-tracks} A new passing track joins at both ends (taking, 2026-12-24, agent t7631)
-  - Context: In-game report 1798091740, 0.5.1 on an iPad: a passing track is joined at one end only, and joining the other makes the station count as four tracks. T-7434 and T-6195 are near it. Cause unknown.
-  - Goal: A passing track built at a station is joined at both ends and counts as a passing track
-  - Other: notes/player-bugs-2026-12-24.md
 - T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful
   - Context: Found planning T-7200: in one New York save the A stands 60 minutes at Marble Hill in the rush, and an LIRR line 40, so faster trains can pass on the way. Maybe right, maybe far too long; it takes extra trains. No line set by train count gets such a wait. Being looked at.
   - Goal: No line stands longer at its end than the time it saves is worth
@@ -740,7 +736,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7618 [P2] {L:track-rework} Adding a station doesn't stop a running line
+- T-7618 [P2] {L:track-rework} Adding a station doesn't stop a running line (taking, 2026-12-24, agent t7618)
   - Context: Connor on Discord, 12-23, Boston save day 1287: the Vermonter breaks when Montreal is added without Saint-Lambert, or when Windsor VT is added, though the track is the same. New York to Quebec City via New Haven is refused too.
   - Goal: A stop added on track the line already uses never stops the line, or the refusal names the place that blocks it
   - Other: Save: artifacts/trainworld/feedback/discord/bug-reports/1585459668912832625-1-trainsworld-boston-day-1287.save

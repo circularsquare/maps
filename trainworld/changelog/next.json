@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1082",
+      "text": "fixed passing tracks left unjoined next to a crossover or branch",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7631",
+      "by": "t7631",
+      "at": "2026-12-24T13:50:50Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1081",
       "text": "fixed small patches of the map outside the city in view that were shaded twice",
       "edited": null,

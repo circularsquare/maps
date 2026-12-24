@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7631 [P2] {L:passing-tracks} A new passing track joins at both ends (2026-12-24): The Passing tracks button joins new tracks at both ends past a crossover, and at a branch with room. Crossovers no longer count as tracks. Singles drawn by hand between two tracks of a line, with a loose end or corners, are crossovers again (a fault from T-7617, never published). Close check (Neon): done.
+- T-7660 [P3] {L:world-tooling} World run says when outlines or place names fail (2026-12-24): A failed step after the join ends the run not done, naming the step and how to run it again. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7657 [P1] {L:map-look} Run the zone outlines script and freeze the data (2026-12-24): closed without code: done. zone_outlines.py ran on the real data (4925 zones, 2243 clear shapes); freeze 20261224-083458..
 - T-5907 [P3] {L:map-look} The map's shade has no dark bands (2026-12-24): The map outside the city in view has one even shade: the dark bands are gone and the code that cut them out is deleted. Needs a run of pipeline/zone_outlines.py and a new freeze. Close check (Neon): done.
 - T-7621 [P3] {L:loading} An untouched game doesn't show calculating trips (2026-12-24): A city left alone goes to low detail with the next quiet recalculation, or at once over the memory budget, never by itself. A 2 minute quiet refresh now counts from the end of a calculation. Close check (Neon): done.
