@@ -33,6 +33,7 @@ import { setBetaChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
+import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
 import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
 import { apply, copyLineShape, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
@@ -944,12 +945,11 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     saves.dirty = true;
   },
   demandFine: (msg) => {
-    cs.demandFine = [...msg.zones];
-    cs.demandBuilt = msg.built.map((b) => [...b]);
+    Object.assign(cs, keepDemandFine(cs, msg.zones, msg.built));
     saves.dirty = true;
   },
   demandCosts: (msg) => {
-    cs.demandCosts = Object.fromEntries(Object.entries(msg.costs).map(([k, v]) => [k, [...v]]));
+    cs.demandCosts = keepDemandCosts(cs.demandCosts, msg.costs);
     saves.dirty = true;
   },
   lineShape: (msg) => {

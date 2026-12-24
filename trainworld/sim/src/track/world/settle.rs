@@ -619,7 +619,8 @@ impl TrackWorld {
     /// T-625: each headway line's counts, the fewest trains that keep its headway over the round
     /// trip as it stands, with no track-limit clamp. `last`: no further rounds follow, so only counts
     /// that come down are taken (a count that keeps rising round after round is on shared track that
-    /// fills up).
+    /// fills up). An inactive line's never come down (`LineSvc::inactive`): off the track it waits for nobody, so it would
+    /// seem to need fewer than once it runs again.
     fn auto_counts(&mut self, last: bool) -> bool {
         let lines: Vec<u32> = self.scope().lines.iter().copied().filter(|&l| self.net.auto_of(l as usize).is_some() && self.settled_line(l as usize)).collect();
         let mut moved = false;
@@ -633,6 +634,7 @@ impl TrackWorld {
             let trip = self.drawn_trip(l);
             // a loop's two directions each keep the headway with half its trains (T-798)
             let each = if self.svc.lines[l].paired() { 2 } else { 1 };
+            let reserved = self.svc.lines[l].inactive();
             let mut counts = old;
             for (k, slots) in self.net.row_slots(l).into_iter().filter(|(k, _)| !keep[*k]) {
                 // T-3542: a row over several slots takes the most any of them needs
@@ -640,7 +642,8 @@ impl TrackWorld {
                     let slack = if timed[l][lev] { 1.0 } else { AUTO_SLACK };
                     fleet_for(trip[lev], each, auto[k], slack)
                 }).max().unwrap_or(0);
-                if want < old[k] || !last { counts[k] = want; }
+                let takes = if want < old[k] { !reserved } else { !last };
+                if takes { counts[k] = want; }
             }
             if counts != old {
                 self.net.set_trains_of(l, Some(counts));
@@ -666,8 +669,9 @@ impl TrackWorld {
     /// it uses can't give it: its headway becomes the one it runs, rounded up as the panel rounds, and its trains the
     /// whole trains that takes. Every line in scope outside an edit. A row over several slots takes the fullest, so its
     /// headway is kept all through it. Track exact daily trains alone fill keeps what ran, held out of service (T-752).
+    /// An inactive line runs nothing and keeps what it is set to.
     fn snap_once(&mut self) -> Vec<u32> {
-        let lines: Vec<u32> = self.scope().lines.iter().copied().filter(|&l| self.settled_line(l as usize)).collect();
+        let lines: Vec<u32> = self.scope().lines.iter().copied().filter(|&l| self.settled_line(l as usize) && !self.svc.lines[l as usize].inactive()).collect();
         let worst = self.svc.cap.bottlenecks_of(self.net.line_count(), &lines);
         let mut changed = vec![];
         for &id in &lines {

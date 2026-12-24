@@ -1210,7 +1210,7 @@ those who got on, less the load carried on.
   heading it [T-2007, T-2387]) (the markup and CSS of
   the `Chip` in `ui/widgets.tsx`, built as plain DOM by `lineBullets`; no row when none runs
   there) [T-532, T-559]. A planned line adds
-  "Not running yet", a broken one "Not running"; before the first solve the traffic view says
+  "Not running yet", an inactive one "Inactive because it stops in {city}" (T-7505), a broken one "Not running"; before the first solve the traffic view says
   "Calculating demand". The tag follows the pointer along the track; leaving, pressing, dragging or
   zooming hides it. It follows the pick order: with the select tool, bubbles, capacity tags and
   handles above the network keep it hidden, except on a line, station or train, which come before

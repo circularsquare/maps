@@ -537,7 +537,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     const lapKm = l.lapM / 1000;
     const whole = l.loopKind ? l.oneWay : l.turnEnds === 0;
     return {
-      status: l.running ? "running" : l.ok || (!l.broken && l.stops.length < 2) ? "planned" : "broken",
+      status: l.running ? "running" : l.inactive ? "inactive" : l.ok || (!l.broken && l.stops.length < 2) ? "planned" : "broken",
       issue: l.issue,
       km: whole ? lapKm : lapKm / 2,
       lapKm,

@@ -23,7 +23,7 @@ import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/render
 import { carsCost, liveMoney, moneyState } from "../../game/money";
 import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
-import { idleWhy } from "../../game/lineRunning";
+import { idleWhy, inactiveText } from "../../game/lineRunning";
 import { repeatedEdge } from "../../game/repeatTrack";
 import { brokenIssueText, faultText, routeFaults, showFault } from "../../game/routeFaults";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
@@ -43,7 +43,7 @@ import { BusInspector } from "./BusInspector";
 import { locateStation } from "../locate";
 import { demandView } from "../../game/demand";
 import { useClockQuery } from "../useClockQuery";
-import type { Vehicle } from "../../game/vehicle";
+import { ownsVehicles, type Vehicle } from "../../game/vehicle";
 import { drawnReversed } from "../../game/northUp";
 import { partwayReversals, turnedLine, type TurnRow } from "../../game/turnedLine";
 import { ScheduleButton } from "./SchedulePanel";
@@ -488,7 +488,7 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
     const k = m && trainKind(m, fast);
     let t = tr(fast ? "lineInspector.fastTip" : "lineInspector.normalTip");
     const need = fleetOf(st) * st.cars;
-    if (k && fast !== st.fast && st.status === "running" && need > 0) t += "\n" + carsBought(k, need);
+    if (k && fast !== st.fast && ownsVehicles(st) && need > 0) t += "\n" + carsBought(k, need);
     return t;
   };
   return (
@@ -874,6 +874,7 @@ function RailLineInspector({ id }: { id: string }) {
       <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
         <span class="line-summary">{tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
+      {why?.kind === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}
       {broken && (
         <>
           <ul class="alerts"><Alert>{fault ? <>

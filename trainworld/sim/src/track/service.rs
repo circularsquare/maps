@@ -25,6 +25,8 @@ mod edge_use_tests;
 mod eras;
 #[cfg(test)]
 mod handover_tests;
+#[cfg(test)]
+mod inactive_tests;
 mod lattice;
 
 pub use eras::{Before, Era, InFlight};
@@ -202,7 +204,9 @@ impl Run {
 pub struct LineSvc {
     /// Alive, not broken, profiles built.
     pub ok: bool,
-    /// `ok` and the whole plan constructed (track, stations, platforms): the line carries trains,
+    /// `ok` and the whole plan constructed (track, stations, platforms): the player owns its trains.
+    pub built: bool,
+    /// `built` and no stop in an inactive city (`inactive::stops_inactive`): the line carries trains,
     /// loads capacity and has trips (SPEC 6.4). A line that is `ok` but not running shows its
     /// times as a preview.
     pub running: bool,
@@ -667,6 +671,10 @@ impl LineSvc {
     /// A loop run both ways: its trains are half each way, so its count is even (T-798).
     pub fn paired(&self) -> bool {
         self.is_loop() && !self.one_way
+    }
+    /// T-7505: stopped only because it stops in an inactive city. Its trains stay reserved until that city is active again.
+    pub fn inactive(&self) -> bool {
+        self.built && !self.running
     }
     /// The runs that carry trains, from run 0: both, or run 0 alone on a one-way loop (T-2981).
     pub fn live_runs(&self) -> usize {

@@ -24,6 +24,7 @@ const { demandByDay, setDemandQueries } = await import("./demand");
 const { startup, takeGameLoadHold } = await import("./loading");
 const { nearbyZones, zonesLoadForView } = await import("./zones");
 const { shownDay } = await import("./ui");
+const { setInactive } = await import("./inactiveCities");
 const { CityBubbles } = await import("./cityBubbles");
 const { DemandClientPacks } = await import("../workers/demandClientPacks");
 const { DemandQueries } = await import("../workers/demandQueries");
@@ -227,6 +228,27 @@ for (const inLine of [false, true]) {
   if (opens !== (inLine ? 1 : 0)) throw new Error(`A copy nobody wants any more was sent to the helper ${opens} times`);
   if (packs.bareOpen.has(VIEW) || packs.fetchingBare.has(VIEW)) throw new Error(`A copy nobody wants any more stays ${inLine ? "open in the helper" : "marked as coming"}`);
   if ((await within(got, 500)) === null) throw new Error("The wait for a copy let go never ended");
+}
+
+// T-7505: an inactive city's copy never comes, so no wait for one stays open: asked for before the list arrives or after
+for (const city of [VIEW, BESIDE]) {
+  const { packs, asked, end } = copies();
+  const before = packs.bubbleCopy(city);
+  setInactive([city]);
+  await end(city, false);
+  const after = packs.bubbleCopy(city);
+  if ((await within(Promise.all([before, after]), 500))?.join() !== "false,false") throw new Error(`An inactive city's copy must be answered false, ${city === VIEW ? "in view" : "beside the view"}`);
+  if (asked.length > 1) throw new Error("An inactive city's copy was asked for again");
+  setInactive([]);
+}
+{
+  const { packs, asked, end } = copies();
+  const held = [packs.bubbleCopy(VIEW), packs.bubbleCopy(BESIDE)]; // (BESIDE waits its turn)
+  setInactive([BESIDE]);
+  await end(VIEW);
+  if ((await within(Promise.all(held), 500))?.join() !== "true,false") throw new Error("A city made inactive while its copy waits its turn must be answered false");
+  if (asked.includes(BESIDE)) throw new Error("An inactive city's copy was asked for");
+  setInactive([]);
 }
 globalThis.setTimeout = realTimeout;
 console.log("ok: first drawings never wait for a solving worker");

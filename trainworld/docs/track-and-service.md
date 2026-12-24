@@ -2725,7 +2725,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   station, or a stop on single track without a passing loop (`Network::one_platform`; the app reads the set
   from `one_platform_stations`); what is bought on a station 0.2% of its price ("Station upgrades", T-3922; the
   app reads each station's from `station_upgrade_upkeep`); junctions and flyovers
-  nothing on top; blueprint nothing (`UPKEEP_GROUND_KM`, `UPKEEP_VIADUCT_KM`, `UPKEEP_CUT_KM`,
+  nothing on top; blueprint nothing, and nothing in an inactive city (6.5, T-7505) (`UPKEEP_GROUND_KM`, `UPKEEP_VIADUCT_KM`, `UPKEEP_CUT_KM`,
   `UPKEEP_BORED_KM`, `UPKEEP_STATION`, `UPKEEP_STATION_UNDER`, real US$350, 500, 1,000, 1,300, 500 and
   2,000 times `ECONOMY`; `cost::track_upkeep_km`, `cost::station_upkeep`, `TrackApi::upkeep`; the app
   reads the two levels from `edges_info` and a station's from its own level). A line's share (`TrackApi::line_upkeep`): each edge's
@@ -3047,6 +3047,20 @@ edits nearby. Every edit returns its inverse, which is undo (for blueprint edits
 track wakes neither profiles nor demand until it is constructed, except a line planned over it,
 which may show a preview. Edit timings: notes/T-050.md. A save holds PIs, nodes, stations and
 lines; its format is in [architecture.md](architecture.md) 11.
+
+**Inactive cities** (T-7505). A line runs only if it is built and none of its stops is in an inactive city, on either
+way. An inactive city's people and stations take no part in trips, and what is built there costs nothing to keep. The
+player's list is stored once, in the save (`SaveHeader.inactive`, left out when empty), and changes only at a reload:
+`leave` with `inactive` writes the save with the new list, and the game opens with it (`game/inactiveCities.ts`,
+`workers/clockInactive.ts`). The track model asks the app about each stop as it builds a line (`track/inactive.rs`), so
+an edit that gives a line a stop there stops it, and undo runs it again. `LineSvc::built` is the line's plan all
+constructed; `running` is `built` and no stop in an inactive city. A line that is built but not running keeps its route,
+timetable and trains (cars needed count every built line), takes no room on shared track, and its status is
+"inactive". Its trains stay reserved until its city is active again: a line on headways is counted again on every load,
+but an inactive one never for fewer (`LineSvc::inactive`). Building there costs the normal price, a loan goes on, and earned achievements stay. A place's city is the
+one zone boundaries give it (`placeAt`), a piece of track's the one its middle is in. An inactive city with nothing
+left in it leaves the list at the next load. The save keeps what it remembers of an inactive city's detail and trip-worker
+costs (`demandFine`, `demandBuilt`, `demandCosts`), so the city loads as before once active again.
 
 ### 6.6 Boarding: each train's load, each platform's crowd
 

@@ -61,14 +61,13 @@ struct Served<'a> {
     fwd_stops: &'a [u32],
     rows: [&'a [Range<usize>]; 2],
     path: &'a [PathEntry],
-    running: bool,
+    built: bool,
     kind: LoopKind,
     detail: RailDetail,
 }
 
 fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<PathEntry>)>, rev: bool, lent: &mut [bool; 2], train_len: f64, dwell: f64) -> Option<(Run, bool)> {
     let path = on.path;
-    let running = on.running;
     let mut run = Run { tram: net.line_tram(l), ..Default::default() };
     // T-3348: each run's own stop nodes, run 1's in its order
     let psegs: Vec<PathEntry>;
@@ -124,7 +123,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     run.stop_idx = stop_at.into_iter().map(|k| k as u32).collect();
     run.away = stopped.iter().enumerate().filter(|x| !*x.1).map(|(j, _)| (j as u32, stops[j])).collect();
     if stops.iter().any(|&s| net.one_side(s).is_some() || net.by_track(s)) || !run.away.is_empty() {
-        run.pass = net.run_passes_as(&psegs, &run.stop_idx, on.kind == LoopKind::Circle, on.running);
+        run.pass = net.run_passes_as(&psegs, &run.stop_idx, on.kind == LoopKind::Circle, on.built);
         for &(j, _) in &run.away {
             run.pass[j as usize] = true;
         }
@@ -132,7 +131,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
             run.pass.clear();
         }
     }
-    run.end_back = net.own_platform_again(&psegs, &visits, net.line_exact[l as usize], on.kind, on.running).map(|k| (k as u32, 0.0));
+    run.end_back = net.own_platform_again(&psegs, &visits, net.line_exact[l as usize], on.kind, on.built).map(|k| (k as u32, 0.0));
     run.turn = stopped.iter().zip(&run.stop_idx).map(|(&stop, &i)| stop && reversals.contains(&(i as usize))).collect();
     if on.detail == RailDetail::Stops {
         if !row_of.is_empty() {
@@ -222,7 +221,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         LoopKind::Balloon => psegs.first().copied(),
         LoopKind::None => [path, back_path][1 - r].first().copied(),
     };
-    let end_short = if !running || on.kind == LoopKind::Circle {
+    let end_short = if !on.built || on.kind == LoopKind::Circle {
         [0.0, 0.0]
     } else {
         [
@@ -236,7 +235,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         // At a dead end the platform lies along the track: stop at its middle.
         // Unused blueprints do not move the stops of a constructed service. Planned
         // services still preview the complete planned station geometry.
-        let ports = if running { net.built_ports(st) } else { net.port_count(st) as usize };
+        let ports = if on.built { net.built_ports(st) } else { net.port_count(st) as usize };
         let turn = run.turn[j];
         run.jump.push(0.0);
         if turn {
@@ -450,6 +449,7 @@ pub(crate) fn build_line(net: &Network, l: u32) -> LineSvc {
             + usize::from(ls.carries_on[r]);
     }
     ls.loop_meet = loop_meet(&ls);
+    ls.running = ls.built && !crate::track::inactive::stops_inactive(net, &ls);
     ls
 }
 
@@ -478,14 +478,14 @@ impl LineSvc {
 }
 
 fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
-    let running = net.line_constructed(l);
+    let built = net.line_constructed(l);
     let d = net.line_data(l).unwrap();
     let path = net.line_path(l);
     let mut ls = LineSvc::default();
     ls.stops = net.line_stops(l).to_vec();
     if ls.stops.len() < 2 { return ls; }
     let stops = ls.stops.as_slice();
-    let Some(input) = CycleInput::of(net, l, &d, crate::track::net::View::of_built(running)) else { return ls };
+    let Some(input) = CycleInput::of(net, l, &d, crate::track::net::View::of_built(built)) else { return ls };
     let cycle = input.runs();
     let back_rows = d.back.as_ref().map(|_| d.return_rows(net).1).unwrap_or_default();
     let back = d.back.filter(|_| !cycle.one_way).map(|b| (b.stops, b.path));
@@ -503,7 +503,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
         ls.train_len = ls.cars as f64 * CAR_LEN;
     }
     let dwell = net.line_dwell[l as usize] as f64;
-    let on = Served { detail, cycle, fwd_stops: &fwd_stops, rows: [&fwd_rows, &back_rows], path, running, kind: ls.kind };
+    let on = Served { detail, cycle, fwd_stops: &fwd_stops, rows: [&fwd_rows, &back_rows], path, built, kind: ls.kind };
     let mut lent = [false, false];
     let first = build_run(net, l, &on, back.as_ref(), false, &mut lent, ls.train_len, dwell);
     // a loop that runs one way has no return run to build, whatever one-way track it goes round (T-3094);
@@ -532,7 +532,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                     };
                     if !ls.runs[r].passes(k) && !ls.runs[r].away.iter().any(|x| x.0 as usize == k) {
                         if let Some(&node_i) = ls.runs[r].stop_idx.get(k) {
-                            if let Some(pid) = ls.runs[r].stop_platform(net, node_i as usize, running) {
+                            if let Some(pid) = ls.runs[r].stop_platform(net, node_i as usize, built) {
                                 if let Some(crate::track::net::PlatformAt::On { face, .. }) = net.platform(pid).and_then(|p| p.at()) {
                                     u |= crate::track::net::face_only(face);
                                 }
@@ -569,11 +569,11 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                         return crate::track::net::EndTurn::default();
                     };
                     let set = crate::track::runs::end_platform_set(line_runs, r, station);
-                    net.end_turn(station, a, d, set, running, [arr.as_slice(), dep.as_slice()])
+                    net.end_turn(station, a, d, set, built, [arr.as_slice(), dep.as_slice()])
                 });
             }
             ls.ok = detail == RailDetail::Timed;
-            ls.running = running;
+            ls.built = built;
             ls.shift = net.line_shift(l);
         }
         _ => {}
@@ -674,7 +674,7 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     ls.bus_size = r.size;
     ls.brt = r.brt;
     ls.ok = true;
-    ls.running = net.line_constructed_with(l, || ways);
+    ls.built = net.line_constructed_with(l, || ways);
     ls.shift = net.line_shift(l);
     ls.bus = Some(plan);
     ls
@@ -723,7 +723,7 @@ fn build_ferry(net: &Network, l: u32, r: &crate::track::ferry::FerryRoute) -> Li
     ls.cars = 1;
     ls.train_len = r.boat.len_m();
     ls.ok = true;
-    ls.running = net.line_constructed(l);
+    ls.built = net.line_constructed(l);
     ls.shift = net.line_shift(l);
     ls.bus = Some(plan);
     ls.ferry = true;
@@ -741,7 +741,7 @@ thread_local! {
 #[cfg(test)]
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
-        ok: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
+        ok: _, built: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
         cars: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
         boat: _, bus_size: _, brt: _, timed: _, only: _,
     } = a;
@@ -754,7 +754,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
         x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
-    a.ok == b.ok && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way
+    a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way
         && a.cars == b.cars && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 

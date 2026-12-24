@@ -3,7 +3,7 @@ import { PLACE_GLSL } from "./linePlace";
 // outline, trains and the position probe, with the constants they and the renderer share.
 
 import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
-import { LANE_ONE, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
+import { FADED_ALPHA, LANE_ONE, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M, TRACK_TANGENT_GLSL } from "./bandConstants";
@@ -582,7 +582,7 @@ void main() {
   // segments overlap at every joint and see-through blueprint would show a bead there. Lines
   // that do not run (faded) stay see-through.
   bool bp = blueprint && !placement;
-  v_alpha = (!placement && !bp && (flags & 2) != 0 ? 0.55 : 1.0) * (u_kind == 1 && !sel ? u_dim : 1.0) * clamp(mix(e0.faint * shown0, e1.faint * shown1, u), 0.0, 1.0);
+  v_alpha = (!placement && !bp && (flags & 2) != 0 ? ${FADED_ALPHA} : 1.0) * (u_kind == 1 && !sel ? u_dim : 1.0) * clamp(mix(e0.faint * shown0, e1.faint * shown1, u), 0.0, 1.0);
   if (pairXo && lm < 2) {
     // Open only past the pair's white casing (~0.14 * u_width.x per side) and fade over ~0.3 * u_width.x so colour appears with master's grey crossover in both views.
     float casHalf = casing ? 0.0 : 0.14 * u_width.x;

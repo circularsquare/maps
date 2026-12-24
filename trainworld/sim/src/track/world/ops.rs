@@ -802,11 +802,11 @@ impl TrackWorld {
                 } else {
                     None
                 };
-                let running = self.svc.lines.get(id as usize).is_some_and(|s| s.running);
+                let built = self.svc.lines.get(id as usize).is_some_and(|s| s.built);
                 let old = if restore {
-                    self.net.put_line_with_service(id, data, running)?
+                    self.net.put_line_with_service(id, data, built)?
                 } else {
-                    self.net.set_line_with_service(id, data, running)?
+                    self.net.set_line_with_service(id, data, built)?
                 };
                 if let Some(n) = rerouted { self.net.touch.route_lines.truncate(n); }
                 let inv = Op::RestoreLine { id, data: old };

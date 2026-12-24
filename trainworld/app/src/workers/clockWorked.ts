@@ -8,10 +8,12 @@
 import { DAY_KINDS, PLAIN_KIND } from "../game/days";
 import { PERIODS } from "../game/periods";
 import { forgetIncomeLines, incomeFor, keptEqual, termsOf, type Income, type LineMoney, type MoneyTerms } from "../game/moneyRules";
-import { forgetShareLines, lineSharesFor, upkeepSharesFor, type LineShares } from "../game/regionRules";
+import { forgetShareLines, lineSharesFor, placesUsed, upkeepSharesFor, type LineShares } from "../game/regionRules";
 import { assemble, coverFor, covered, dayPoints, forgetPointLines, type CoverLine, type LinePoints } from "../game/pointsRules";
 import { goalsDue } from "../game/goalRules";
+import { inactiveCities } from "../game/inactiveCities";
 import { onZonesIn, zonesIn } from "../game/zonePlace";
+import { dropEmpty } from "./clockInactive";
 import { sameBuilt } from "../game/worldDiff";
 import type { DemandView } from "../game/demand";
 import type { WorldView } from "../game/types";
@@ -68,7 +70,7 @@ export function forgetWorked() {
   cs.lineIncome = new Map(); // T-715: which regions' fares were paid from
   cs.lineRides = new Map();
   cs.lineShares = new Map();
-  cs.upkeepRegions = [];
+  cs.upkeep = { active: 1, shares: [] };
   cs.linePoints = new Map();
   forgetIncomeLines();
   forgetShareLines();
@@ -150,7 +152,8 @@ function work(fed: boolean) {
   st.coverLast = cov.next;
   const pts = pay(inc, covered(full, cov.cover), w.version, fed);
   cs.lineShares = sh;
-  cs.upkeepRegions = upkeepSharesFor(w, t);
+  const was = cs.upkeep.active;
+  cs.upkeep = upkeepSharesFor(w, t);
   cs.linePoints = new Map(pts.map((x) => [x.line, x.regions]));
   const reached = giveGoals();
   const msg: WorkedFigures = {
@@ -159,7 +162,18 @@ function work(fed: boolean) {
     beforeCover: full.some(({ regions }) => regions.some(([z, per]) => !!z && per[0].some((v) => v > 0))),
   };
   send(msg);
-  if (reached) sendMoney(); // the money state carries the stars and goals
+  if (reached || cs.upkeep.active !== was) sendMoney(); // the money state carries the stars and goals, and the upkeep charged
+}
+
+/** T-7505: at a load, before the first feed brings the sums above: what is built in the inactive cities is free from the
+ * start, and one with nothing left in it leaves the list. */
+export function inactiveAtLoad() {
+  const ids = inactiveCities();
+  if (!ids.length || !st.state) return;
+  const w = nextWorld(null, st.state, null);
+  dropEmpty(ids, placesUsed(w));
+  cs.upkeep = upkeepSharesFor(w, termsNow());
+  sendMoney();
 }
 
 /** the lines of `now` whose entries differ from those last sent, `sent` moved to `now` */

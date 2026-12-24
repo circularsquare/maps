@@ -194,6 +194,9 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   /** T-4617: a sandbox's border multipliers the player set, by country pair ("DE|FR", alphabetical ISO 3166 codes), each
    * the long-trip factor chosen, 0 to 1 (`savedBorders`); absent for none, and never read outside a sandbox */
   borders?: Record<string, number>;
+  /** T-7505: the zones the player made inactive (game/inactiveCities.ts); absent for none, so a build that would run them
+   * refuses only a save that has some */
+  inactive?: string[];
   /** T-5258: whether the legacy station redraw modal has already been offered for this save */
   legacyAsked?: true;
 }
@@ -365,7 +368,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
-  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, legacyAsked: true,
+  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
 export const SAVE_HEADER_FIELDS: ReadonlySet<string> = new Set(Object.keys(HEADER_FIELDS));
@@ -410,7 +413,7 @@ export function zoneNow(id: string, have: (id: string) => boolean = (z) => REGIS
   return id;
 }
 
-/** Zone ids in cities, start, home, opened zones, demand, the schematic, city fares, region ledgers,
+/** Zone ids in cities, start, home, opened and inactive zones, demand, the schematic, city fares, region ledgers,
  * stars, goals and line notes must match the registry before load-time validation drops old ids.
  * Track, stations and lines are positions and need nothing. */
 export function currentZones(h: SaveHeader, now: (id: string) => string | null = (z) => zoneNow(z)): SaveHeader {
@@ -418,6 +421,7 @@ export function currentZones(h: SaveHeader, now: (id: string) => string | null =
   const out: SaveHeader = { ...h };
   if (h.cities) out.cities = list(h.cities);
   if (h.opened) out.opened = list(h.opened);
+  if (Array.isArray(h.inactive)) out.inactive = list(h.inactive);
   if (h.demandFine) out.demandFine = list(h.demandFine);
   if (h.demandBuilt) out.demandBuilt = h.demandBuilt.map((ids) => list(ids)).filter((b) => b.length);
   if (Array.isArray(h.schematic)) out.schematic = list(h.schematic, (id) => id === NO_CITIES ? id : now(id));
@@ -685,6 +689,8 @@ export interface SlotSummary {
   shade?: "light" | "dark";
   /** the cities the stations are in, most stations first (registry ids) */
   cities: string[];
+  /** T-7505: `SaveHeader.inactive`, for the memory check, which reads no save to list it */
+  inactive?: string[];
   lines: number;
   stations: number;
   /** US$M */

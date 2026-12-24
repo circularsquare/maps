@@ -12,7 +12,7 @@ function check(what: string, lines: Line[], days: Record<number, Days>, want: nu
   lines.forEach((l, id) => {
     const at = id * LINE_INFO_STRIDE;
     info[at + LINE_COL.id] = id;
-    info[at + LINE_COL.running] = l === "running" ? 1 : 0;
+    info[at + LINE_COL.built] = l === "running" ? 1 : 0;
     info[at + LINE_COL.broken] = l === "broken" ? 1 : 0;
   });
   // `load_changes` lists as stopped the lines that ran and don't run now

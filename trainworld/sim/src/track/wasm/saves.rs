@@ -445,7 +445,7 @@ impl TrackApi {
         let (mut stopped, mut fewer, mut longer) = (vec![], vec![], vec![]);
         for &l in ran {
             let (true, Some(was)) = (self.w.net.line_ok(l), m.was.get(l as usize)) else { continue };
-            if !self.w.svc_any(l).is_some_and(|s| s.running) {
+            if !self.w.svc_any(l).is_some_and(|s| s.built) {
                 stopped.extend([0, l, 0]);
                 continue;
             }

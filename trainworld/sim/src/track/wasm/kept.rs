@@ -295,7 +295,8 @@ fn line_money(w: &TrackWorld, slot_hours: &[f64; SLOTS], l: usize) -> LineMoney 
             | (s.bus.is_some() as u64) << 2
             | (s.ferry as u64) << 3
             | (s.live_runs() as u64) << 4
-            | (broken as u64) << 8,
+            | (broken as u64) << 8
+            | (s.built as u64) << 9,
         cars: s.cars,
         trains: s.trains,
         round_trip: s.round_trip.map(f64::to_bits),

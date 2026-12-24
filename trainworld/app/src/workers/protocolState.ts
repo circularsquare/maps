@@ -68,7 +68,8 @@ export interface MoneyState {
   upkeepSingle: number;
   upkeepHsr: number;
   /** T-867: the network's upkeep a game day, US$M (track and stations), the route-km and stations
-   * behind it; T-1464: bus routes' upkeep, US$M, and their road-km; `total` is all of it, what the clock charges */
+   * behind it; T-1464: bus routes' upkeep, US$M, and their road-km; `total` is what the clock charges, all of
+   * it but the inactive cities' (T-7505) */
   upkeep: { total: number; track: number; stations: number; km: number; count: number; buses: number; busKm: number; ports: number; portCount: number; upgrades: number };
   /** T-3922: upkeep a game day of what is bought on a station (upgrades, passages, buildings) over its price (0.002);
    * in the stations' and ports' figures above, and `upgrades` alone */
@@ -319,6 +320,8 @@ export interface ClockLine {
   colour: string;
   ok: boolean;
   running: boolean;
+  /** T-7505: built, and not running because it stops in an inactive city */
+  inactive?: true;
   broken: boolean;
   /** T-5414: sim `check_line` failure variant name (e.g. `"NoWayBack"`) when broken, absent otherwise */
   issue?: string;
@@ -961,6 +964,8 @@ export type FromClock =
   | { kind: "hiddenLines"; lines: string[] }
   /** T-3409: the game's schematic cities, on a load */
   | { kind: "diagramCities"; cities: string[] }
+  /** T-7505: the inactive cities of the game being opened, before anything of its network */
+  | { kind: "inactiveCities"; ids: string[] }
   /** T-2395: the home of the game in hand (`SaveHeader.home`), sent with "opened" */
   | { kind: "home"; home: string | null }
   /** the save file, for the player to keep: `bytes` for a share, else in `parts` (T-3869: never one buffer); `error`

@@ -16,7 +16,7 @@ import { CUTS_DEFAULT, hourSpan, levelHours, PERIODS, rowAt, rowHourSpans, rowHo
 import { lineReversed } from "../../game/northUp";
 import { rowDot, dayNote, endNames, hasTrains, PERIOD_STRIDE, pendingOf, pendingRiders, profitKnown, runningToday, today, upkeepToday } from "../../game/today";
 import { accountVersion, capacity } from "../../game/boarding";
-import { onRails, vehicleCars, vehicleOf, type Vehicle } from "../../game/vehicle";
+import { onRails, ownsVehicles, vehicleCars, vehicleOf, type Vehicle } from "../../game/vehicle";
 import { lineSeconds } from "../../game/clock";
 import { DAY_KIND_NAME } from "../../game/days";
 import { kindIn, lineCountry, rowIn } from "../../game/holidays";
@@ -78,7 +78,7 @@ function stockOf(m: MoneyState, st: LineStats, v: Vehicle): { unit: (n: number) 
   return { unit: (n) => vehiclesText(v, n), per: 1, price, spare: Math.max(0, owned - needed) };
 }
 
-/** What a stepper's button leads to: the vehicle count, and for a running line what it needs beyond
+/** What a stepper's button leads to: the vehicle count, and for a built line what it needs beyond
  * its busiest level, bought unless the depot has spare ones, or what it frees, which stays owned for
  * any line to use. `others`: the other kind of day's counts (T-3521), as the fleet is the most of
  * either. */
@@ -86,7 +86,7 @@ function changeTip(counts: readonly number[], lev: number, to: number, st: LineS
   const v = vehicleOf(st);
   const head = vehiclesText(v, to);
   const m = moneyState.value;
-  const k = m && st.status === "running" ? stockOf(m, st, v) : null;
+  const k = m && ownsVehicles(st) ? stockOf(m, st, v) : null;
   if (!k) return head;
   const next = [...counts];
   next[lev] = to;

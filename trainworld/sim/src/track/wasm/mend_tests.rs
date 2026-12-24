@@ -1815,7 +1815,7 @@ fn t7350b_singapore_split_lines_run() {
         assert!(!a.line_broken(l), "L{l} must run (issue={})", a.line_issue(l));
         assert!(a.w.net.check_line(l).is_ok(), "L{l} check_line failed: {}", a.line_issue(l));
         assert_eq!(a.line_stops(l).len(), stops, "L{l} stop count");
-        let len = info.chunks_exact(25).find(|r| r[0] as u32 == l).map_or(0.0, |r| r[9]);
+        let len = info.chunks_exact(LINE_INFO_STRIDE).find(|r| r[0] as u32 == l).map_or(0.0, |r| r[9]);
         assert!((len - want_len).abs() <= 50.0, "L{l} route length {len:.0} m vs pre-T-7286 {want_len:.0} m");
     }
 
@@ -1886,7 +1886,7 @@ fn t7350b_singapore_split_lines_run() {
     let b_info = b.lines_info();
     for &(l, stops, want_len) in expected {
         assert_eq!(b.line_stops(l).len(), stops, "beta L{l} stop count");
-        let len = b_info.chunks_exact(25).find(|r| r[0] as u32 == l).map_or(0.0, |r| r[9]);
+        let len = b_info.chunks_exact(LINE_INFO_STRIDE).find(|r| r[0] as u32 == l).map_or(0.0, |r| r[9]);
         assert!((len - want_len).abs() <= 50.0, "beta L{l} route length {len:.0} m vs 0.4 {want_len:.0} m");
     }
     let after_singles: usize = (0..b.w.net.edge_count() as u32)

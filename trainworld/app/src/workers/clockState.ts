@@ -328,7 +328,8 @@ export const cs = {
   holidaysSent: "",
   rowsSent: "",
   lineShares: new Map<number, { fare: [string, number][]; ride: [string, number][]; run: [string, number][] }>(),
-  upkeepRegions: [] as [string, number][],
+  /** `upkeepSharesFor` */
+  upkeep: { active: 1, shares: [] as [string, number][] },
   linePoints: new Map<number, [string, number[][]][]>(),
   stars: new Map<string, number>(),
   goals: new Map<string, Record<string, number>>(),

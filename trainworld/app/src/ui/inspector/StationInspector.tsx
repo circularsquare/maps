@@ -35,7 +35,7 @@ import { lineBoardingsAt, today, useToday, type LineToday } from "../../game/tod
 import { stationLineOrder } from "../stationLines";
 import { sortByLine, sortLines } from "../../game/placeLineOrder";
 import { moneyState } from "../../game/money";
-import { nodeUpkeepOf } from "../../game/regionMoney";
+import { nodeUpkeepHere } from "../../game/regionMoney";
 import { Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
 import { nextSuggestion } from "../../map/stationNames";
 import { NameEdit } from "./NameEdit";
@@ -521,7 +521,7 @@ function StationDetails({ s, lines, props, pic }: {
               ? tr("stationInspector.portUpkeep", { price: money(m.upkeepPort * m.economy) })
               : tr("stationInspector.stationUpkeep", { under: money(m.upkeepStationUnder * m.economy), other: money(m.upkeepStation * m.economy) }),
               ...(s.upgradeUpkeep ? [tr("stationInspector.upgradesUpkeep", { amount: money(s.upgradeUpkeep) })] : [])].join("\n")}>
-              {tr("inspector.perDay", { value: money(nodeUpkeepOf(m, s)) })}
+              {tr("inspector.perDay", { value: money(nodeUpkeepHere(m, s)) })}
             </span>
           </Row>
         )}

@@ -11,6 +11,7 @@ import { noteStaleBuild } from "../game/staleBuild";
 // the complex in the middle, between map and diagram; a build key goes back to the map.
 
 import { effect, signal } from "@preact/signals";
+import { inactiveText } from "../game/lineRunning";
 import type { ClockClient } from "../workers/clockClient";
 import { saveSlotsState } from "../workers/clockClient";
 import type { DiagramGraph } from "./graph";
@@ -598,6 +599,7 @@ function lineTag(l: LineInput, s: Shown, drawn: number, at: number): TipLine[] {
   const name = lineNameRow(l);
   const status = world.peek()?.lineStats[l.id]?.status;
   if (status === "planned") return [name, t("trackHover.notRunningYet")];
+  if (status === "inactive") return [name, inactiveText(world.peek()!, l)];
   if (status === "broken") return [name, t("trackHover.notRunning")];
   const dv = demandView.peek();
   if (!dv) return [name];

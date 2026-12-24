@@ -18,6 +18,7 @@ import { purposeName, type PurposeFilter } from "../game/purposes";
 import type { LineInput, WorldView } from "../game/types";
 import { ask, display, isBuildTool, purposeFilter, selection, shownDay, shownDayPhrase, tool } from "../game/ui";
 import { world } from "../game/world";
+import { inactiveText } from "../game/lineRunning";
 import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { hoverAt } from "./demandHover";
@@ -93,6 +94,7 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
   const name = l ? named(l) : t("trackHover.line", { num });
   const status = l ? w?.lineStats[l.id]?.status : undefined;
   if (status === "planned") return [name, t("trackHover.notRunningYet")];
+  if (status === "inactive") return [name, inactiveText(w!, l!)];
   if (status === "broken") return [name, t("trackHover.notRunning")];
   if (!l) return [name];
   // T-1907: the riders in every track view; outside Traffic a tag without them says nothing of demand

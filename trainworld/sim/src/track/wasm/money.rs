@@ -528,7 +528,7 @@ pub(super) fn trains_needed(w: &TrackWorld, l: usize, weekend: Option<[u32; 5]>)
     w.svc.lines[l].trains.iter().copied().max().max(rest).unwrap_or(0)
 }
 
-/// Cars the running lines need, by fleet number (`FLEET_ROWS`): each line's trains (`trains_needed`) times its cars.
+/// Cars the built lines need, an inactive city's too, by fleet number (`FLEET_ROWS`): each line's trains (`trains_needed`) times its cars.
 pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
     let mut out = [0; FLEETS];
     let mut weekend = vec![None; w.svc.lines.len()];
@@ -536,7 +536,7 @@ pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
         if let Some(x) = weekend.get_mut(l) { *x = Some(c); }
     }
     for (i, l) in w.svc.lines.iter().enumerate() {
-        if l.running {
+        if l.built {
             out[fleet_kind(&w.net, i)] += trains_needed(w, i, weekend[i]) * l.cars;
         }
     }

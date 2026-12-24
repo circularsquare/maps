@@ -4,6 +4,7 @@ import { TrackApi } from "../wasm/track/sim";
 import { anchor, anchorGrid, makeAnchor, setAnchor, toLocal } from "../map/geo";
 import { CITIES, cityWithin, isCity, WORLD_ID } from "../game/cities";
 import { MERC_FRAME_KIND } from "../game/frame";
+import { activeBuilds, inactiveAt, inactiveCities, isActive } from "../game/inactiveCities";
 import { hexOf } from "../game/palette";
 import { loanFromSave, loanToSave } from "../game/loan";
 import { shapesFrom } from "../game/lineShape";
@@ -19,6 +20,7 @@ import { countedSymbols, savedLineRecords } from "./clockEdits";
 import { goneLineFares, loadFares, startFares, tidyStationFares } from "./clockFares";
 import { settleOwedNow } from "./clockFollowUp";
 import { openNetwork } from "./clockGround";
+import { openInactive, putInactive } from "./clockInactive";
 import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
 import { clearLedgers, ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
@@ -32,10 +34,12 @@ import { LEGACY_04_LEVEL } from "./cloud";
 function header(m: typeof kept = null): SaveHeader {
   const a = cs.api!;
   const counts = m?.fleets ?? a.fleets();
-  const fleets: Partial<SaveHeader> = {};
+  const fleets: Partial<SaveHeader> = {}, inactive = savedInactive();
   FLEET_FIELDS.forEach((key, i) => { if (counts[i]) fleets[key] = counts[i]; });
-  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(a), cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}) };
+  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(a), cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(inactive.length ? { inactive } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}) };
 }
+/** The inactive cities a save made now opens with. */
+const savedInactive = () => saves.nextInactive?.ids ?? inactiveCities();
 
 /** The game as file bytes. The network and header are taken at once, before anything awaits. */
 export async function saveBytes(): Promise<Uint8Array> {
@@ -43,7 +47,8 @@ export async function saveBytes(): Promise<Uint8Array> {
   settle();
   settleOwedNow();
   const h = header(), track = cs.api!.save();
-  void sendNetKey(track, h, true);
+  // (with other inactive cities picked, the trips on screen aren't those of the network this save opens with)
+  if (!saves.nextInactive) void sendNetKey(track, h, true);
   return encodeSave(h, track);
 }
 
@@ -151,15 +156,14 @@ let lastSummary: { game: number; summary: SlotSummary } | null = null;
  * awaits (call it straight after saveBytes); a failure leaves the picture out, never the save. T-3869: a card that
  * finds no memory is the game's last one. */
 export async function slotSummary(): Promise<SlotSummary> {
-  const g = game;
+  const g = game, inactive = savedInactive();
   try {
-    const summary = await drawSummary();
-    lastSummary = { game: g, summary };
-    return summary;
+    lastSummary = { game: g, summary: await drawSummary() };
   } catch (err) {
     if (!outOfRoom(err) || lastSummary?.game !== g) throw err;
-    return lastSummary.summary;
   }
+  // (never part of the card kept: it is this save's list, which the next may not have)
+  return { ...lastSummary.summary, ...(inactive.length ? { inactive } : {}) };
 }
 async function drawSummary(): Promise<SlotSummary> {
   // a save never waits long on them: without them a station takes the nearest centre's name
@@ -298,11 +302,22 @@ export async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "n
   panicState.lastEdit = "";
   newClipBox(); // T-1447: pastes into the game before, never saved, stay waiting for it
   cs.midLoad = true;
+  const inactive = inactiveCities();
   try {
     return await openSave(bytes, from, fresh);
+  } catch (err) {
+    putInactive(inactive);
+    throw err;
   } finally {
     cs.midLoad = false;
   }
+}
+/** `xy` (x, y pairs, world metres) without the stations in inactive cities, whose riders are no one's to load */
+function activeStations(xy: Float64Array): Float64Array {
+  if (!inactiveCities().length) return xy;
+  const out: number[] = [];
+  for (let k = 0; k + 1 < xy.length; k += 2) if (!inactiveAt(...packLngLat(xy[k], xy[k + 1]))) out.push(xy[k], xy[k + 1]);
+  return Float64Array.from(out);
 }
 function busiestAnchorCell(st: Float64Array): [number, number] | null {
   const f = cs.frame;
@@ -328,7 +343,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   const decoded = await decodeSave(bytes);
   const { track } = decoded;
   const h: SaveHeader = currentZones(fresh
-    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newHeadway: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, home: undefined, copy: undefined, lineage: undefined, borders: undefined, legacyAsked: undefined, ...newGameHeader(fresh) }
+    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newHeadway: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, home: undefined, copy: undefined, lineage: undefined, borders: undefined, inactive: undefined, legacyAsked: undefined, ...newGameHeader(fresh) }
     : decoded.header);
   if (!isThisWorld(h)) throw new Error("This save is for another world.");
   if (isRetiredTrackFormat(track)) throw new Error("This save is from an older version of the game and no longer opens.");
@@ -342,6 +357,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     // an unreadable network converts to nothing: let the load below say so
     if (c.length) { net = c; converted = true; }
   }
+  await openInactive(h.inactive); // before the page or the network's lines read a station
   // T-889: the demand pool opens the zones the built stations reach while the network is worked out
   const st = TrackApi.save_stations(net);
   cs.demandFine = h.demandFine;
@@ -352,7 +368,8 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     const at = busiestAnchorCell(st);
     const cur = anchor();
     if (at && (at[0] !== cur.lng || at[1] !== cur.lat)) setAnchor(makeAnchor(at[0], at[1], cur.version + 1));
-    send({ kind: "stationsAhead", xy: st.slice(3), fine: cs.demandFine ?? null, built: cs.demandBuilt ?? null, home: h.home, costs: cs.demandCosts ?? null });
+    const ahead = activeStations(st.slice(3));
+    send({ kind: "stationsAhead", xy: ahead, fine: cs.demandFine?.filter(isActive) ?? null, built: cs.demandBuilt ? activeBuilds(cs.demandBuilt) : null, home: h.home, costs: cs.demandCosts ?? null });
   }
   // T-1539: the demand result kept for this save's network can show while the network is worked out
   // (China's 17-42 s); awaited here, since the load below holds the worker
@@ -440,6 +457,7 @@ export async function newGame(spec?: NewGameSpec) {
     return;
   }
   panicState.lastEdit = "";
+  putInactive([]);
   setNewGame(spec);
   cs.loan = null;
   const a = cs.api!;

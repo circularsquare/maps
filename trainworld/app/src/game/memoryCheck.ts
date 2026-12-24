@@ -88,19 +88,18 @@ export function memoryRefusal(zones: readonly string[], soft = false): Refusal |
 }
 
 /** The zones a saved game's demand will hold at least: those its slot's stations are in; a file, which has no
- * slot, by the zones its save lists as opened. */
-export function zonesOf(header: SaveHeader | null, cities?: string[]): string[] {
-  return cities?.length ? cities : header?.opened ?? [];
+ * slot, by the zones its save lists as opened. None that are inactive (T-7505). */
+export function zonesOf(header: SaveHeader | null, slot?: { cities?: string[]; inactive?: string[] }): string[] {
+  const own = !!slot?.cities?.length, off = new Set((own ? slot : header)?.inactive);
+  return (own ? slot!.cities! : header?.opened ?? []).filter((id) => !off.has(id));
 }
 
 /** T-1197: why the save in `bytes` (a file) or slot `key` will not fit here; null if it will or cannot be read. */
-export async function saveRefusal(src: { bytes: Uint8Array; cities?: string[] } | { key: string }, soft = false): Promise<Refusal | null> {
+export async function saveRefusal(src: { bytes: Uint8Array; cities?: string[]; inactive?: string[] } | { key: string }, soft = false): Promise<Refusal | null> {
   try {
-    const stored = "key" in src ? await readStored(src.key) : null;
-    const bytes = "bytes" in src ? src.bytes : stored?.bytes;
-    if (!bytes) return null;
-    const cities = "bytes" in src ? src.cities : stored?.cities;
-    const header = cities?.length ? null : (await decodeSave(bytes)).header;
-    return memoryRefusal(zonesOf(header, cities), soft);
+    const slot = "bytes" in src ? src : await readStored(src.key);
+    if (!slot?.bytes) return null;
+    const header = slot.cities?.length ? null : (await decodeSave(slot.bytes)).header;
+    return memoryRefusal(zonesOf(header, slot), soft);
   } catch { return null; }
 }

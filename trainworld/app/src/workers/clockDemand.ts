@@ -24,6 +24,7 @@ import { gameNow, moneyNow, shapeHour, todayState } from "./clockMoney";
 import { dayEntry, hourEntry, regionEntries } from "./ledgerStore";
 import { quiet } from "./clockPanic";
 import { postCfg } from "./clockPost";
+import { inactiveAt, inactiveCities } from "../game/inactiveCities";
 import { city, cs, heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
 import { LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
@@ -432,8 +433,10 @@ export function buildSnapshot(): NetworkSnapshot {
   for (let k = 0; k + 1 < zl.length; k += 2) fz.set(zl[k], zl[k + 1]);
   // T-3962: the rows are the stop nodes of the constructed stations, each with its complex among them (T-161: a
   // blueprint platform carries nobody, so it joins nothing), from the track model's one rule
-  const rows = a.demand_stations();
+  const rows = a.demand_stations(), paused = inactiveCities().length > 0;
   for (let i = 0; i < rows.length; i += DEMAND_ROW) {
+    // T-7505: a station in an inactive city takes no trips, and the passages and complexes below leave it out with it
+    if (paused && inactiveAt(...packLngLat(rows[i + 1], rows[i + 2]))) continue;
     const id = rows[i], u = ups.get(id), z = fz.get(id);
     // T-4041: a tram stop on street track (`TrackKind::StreetTram`) at ground
     const street = rows[i + 3] === 0 && a.node_kind(id) === 2;

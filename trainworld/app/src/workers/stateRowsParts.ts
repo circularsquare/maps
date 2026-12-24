@@ -295,7 +295,7 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
   const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
   return {
     upkeep,
-    id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hexOf(li[i + LINE_COL.colour]), ok, running, broken, issue, tph: t3(LINE_COL.tph), cars: li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars], carsSet: li[i + LINE_COL.cars],
+    id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hexOf(li[i + LINE_COL.colour]), ok, running, ...(!running && li[i + LINE_COL.built] === 1 ? { inactive: true as const } : {}), broken, issue, tph: t3(LINE_COL.tph), cars: li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars], carsSet: li[i + LINE_COL.cars],
     lengthM: li[i + LINE_COL.length], lapM: li[i + LINE_COL.lapM], turnEnds: li[i + LINE_COL.turnEnds],
     stopDwellS: li[i + LINE_COL.stopDwellS],
     roundTrip: t3(LINE_COL.roundTrip), trains: t3(LINE_COL.trains), auto: autoOf(auto), delay: t3(LINE_COL.delay), dwell: li[i + LINE_COL.dwell], turnaround: li[i + LINE_COL.turn],

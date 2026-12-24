@@ -16,7 +16,8 @@ activity end walks, so a station only a ride from the pack carries none of its r
 regional market carries riders between zones). Any
 other city has no subzone with a station, so all its trips walk or drive and it adds nothing to
 any line's load, fare or crowding: leaving it unloaded changes no number elsewhere (checked
-bit-identical, notes/T-149.md). Packs arrive in `open` messages after the
+bit-identical, notes/T-149.md). An inactive city (T-7505, track-and-service.md 6.5) opens no pack at all, full, bare or
+market, even in view or with an active city's station in reach, and its stations are left out of the network demand gets. Packs arrive in `open` messages after the
 WASM starts, the viewed city's first; a solve covers the cities open when it starts, and the
 client sends one only when every city its network needs is open in its solving holders (the dedicated aux worker
 holds only zones on or near screen, plus zones open bare, and under `?split=0` every solving worker holds every zone). A city that

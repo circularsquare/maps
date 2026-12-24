@@ -440,8 +440,9 @@ export type ToClock =
    * and bus and ferry stops in them; `whole` on "diagram": while cities are chosen, the whole network's graphs too (a share) */
   | { kind: "diagramCut"; cities: string[]; stations: number[]; stops: number[] }
   /** T-1196: the page reloads into another game: save the one in hand, keep `pending` (the game the
-   * reloaded page opens, when not a slot) and let go of the slot; answered with "left" */
-  | { kind: "leave"; pending?: Pending; finalizeLine?: number }
+   * reloaded page opens, when not a slot) and let go of the slot; answered with "left". T-7505: `inactive`: the save
+   * written has these inactive cities; if it can't be written the game goes on with the ones it has */
+  | { kind: "leave"; pending?: Pending; finalizeLine?: number; inactive?: string[] }
   /** T-4408: the page stopped waiting for a leave and plays on: the slot is held again */
   | { kind: "stay" }
   /** T-3479: fetch the terrain and water that failed again now (the status tag clicked) */

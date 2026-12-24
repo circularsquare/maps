@@ -14,6 +14,7 @@ import { nearbyZones, zoneAt, zonesLoadForView } from "../game/zones";
 import { packToLngLat } from "../game/coords";
 import { addOpened } from "../game/openedZones";
 import { memoryNeed, memoryRefusal } from "../game/memoryCheck";
+import { inactiveCities, isActive, isInactive } from "../game/inactiveCities";
 import { trackZones } from "../game/trackZones";
 import { viewCentre } from "../game/listScope";
 import type { BareFigures, OpenRejected, ToDemand } from "./demandProtocol";
@@ -412,7 +413,7 @@ export class DemandClientPacks {
     let o = this.nearZones.get(svc);
     if (!o) {
       const at = [...svc.stations.map((s): [number, number] => [s.x, s.y]), ...(svc.alone ?? [])];
-      const key = at.join(";");
+      const key = [...at, inactiveCities()].join(";");
       if (this.nearLast?.key === key) o = this.nearLast;
       else {
         const f = getWorldFrame(), ll = new Float64Array(2 * at.length);
@@ -422,7 +423,7 @@ export class DemandClientPacks {
           ll[2 * k] = lon; ll[2 * k + 1] = lat;
           for (const id of marketZonesNear(lon, lat)) markets.add(id);
         });
-        o = this.nearLast = { key, ll, near: zonesNearStations(ll, REACH_M), markets: [...markets] };
+        o = this.nearLast = { key, ll, near: zonesNearStations(ll, REACH_M).filter(isActive), markets: [...markets].filter(isActive) };
       }
       this.nearZones.set(svc, o);
     }
@@ -469,7 +470,7 @@ export class DemandClientPacks {
     if (marketOff()) return new Set();
     // T-979: a trip with an end in another zone is read from the market too
     const picked = this.pickedZone();
-    return new Set<CityId>([...(this.knownReach() ?? []), ...(svc ? this.nearOf(svc).markets : []), ...(picked ? [picked] : [])]);
+    return new Set<CityId>([...(this.knownReach() ?? []), ...(svc ? this.nearOf(svc).markets : []), ...(picked && isActive(picked) ? [picked] : [])]);
   }
   wantsMarket(svc: Service | null): CityId[] {
     const out = this.marketZones(svc);
@@ -709,7 +710,7 @@ export class DemandClientPacks {
     const c = viewCentre.peek() ?? [0, 0], k = Math.cos((c[1] * Math.PI) / 180);
     let best: CityId | null = null, bd = Infinity;
     for (const id of trackZones.peek().built) {
-      if (reached.has(id) || this.broken.has(id) || this.isOpen(id) || this.bareKept.has(id) || this.fetching.has(id)) continue;
+      if (reached.has(id) || isInactive(id) || this.broken.has(id) || this.isOpen(id) || this.bareKept.has(id) || this.fetching.has(id)) continue;
       const z = cityById(id);
       const d = z ? ((z.center[0] - c[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity;
       if (best === null || d < bd) { best = id; bd = d; }
@@ -891,6 +892,7 @@ export class DemandClientPacks {
    * by the reach known once it has downloaded. A bare pack reached later needs another download
    * unless the page still holds it for the load's first re-deal decision. */
   fetchCity(id: CityId, mode: "full" | "bare" | "undecided") {
+    if (isInactive(id)) return; // T-7505: its people aren't loaded, whatever is looked at
     if (mode === "full") { this.fetching.add(id); this.h.solvingHolders(id); } // (T-3373 B: placed in the order asked)
     else if (mode === "bare") this.fetchingBare.add(id);
     else this.fetchingUndecided.add(id);
@@ -960,7 +962,7 @@ export class DemandClientPacks {
 
   /** The zones whose bubbles are drawn: the zone in view and those beside it. */
   private drawnZones(): CityId[] {
-    return [...this.viewedSet(), ...(this.nearbyOpen() ? nearbyZones.peek() : [])];
+    return [...this.viewedSet(), ...(this.nearbyOpen() ? nearbyZones.peek().filter(isActive) : [])];
   }
 
   /** T-5382 Stage 1: zones the dedicated aux worker should open (on or near screen, or selected). */
@@ -1224,8 +1226,9 @@ export class DemandClientPacks {
     if (any) this.ensure();
   }
 
+  /** `ids` without the zones that can't be had, or are inactive (T-7505) */
   withoutBroken(ids: Set<CityId>): Set<CityId> {
-    for (const id of ids) if (this.broken.has(id)) ids.delete(id);
+    for (const id of ids) if (this.broken.has(id) || isInactive(id)) ids.delete(id);
     return ids;
   }
 
@@ -1304,8 +1307,8 @@ export class DemandClientPacks {
   whenOpen(item: string): Promise<boolean> {
     if (this.h.failed) return Promise.resolve(false);
     if ((this.opened.has(item) && this.h.memCtrl.allReady()) || this.bareOpen.has(item as CityId)) return Promise.resolve(true);
-    // (a pack that would not open twice is not tried again; its bare copy, open before, still answers)
-    if (this.broken.get(item)?.timer === 0) return Promise.resolve(false);
+    // (a pack that would not open twice is not tried again, nor an inactive city's; its bare copy, open before, still answers)
+    if (this.broken.get(item)?.timer === 0 || isInactive(item as CityId)) return Promise.resolve(false);
     return new Promise((f) => this.onOpen.push({ item, f }));
   }
 

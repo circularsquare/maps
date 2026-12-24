@@ -15,6 +15,7 @@ import { awayNear, DAY_KINDS, kindMade, PLAIN_KIND, rushRun } from "./days";
 import { mainDemandByDay, type DemandView } from "./demand";
 import { boatFleet } from "./boats";
 import { busFleet } from "./buses";
+import { ownsVehicles } from "./vehicle";
 import { fleetOf, setCarBuyCheck, setTrainBuyCheck, world } from "./world";
 import { zonesLoaded } from "./zones";
 import type { LineId, LineStats, WorldView } from "./types";
@@ -38,7 +39,7 @@ export function setMoneyState(m: MoneyState) {
   moneyState.value = m;
   liveMoney.value = { cash: m.cash, today: m.ledger[m.ledger.length - 1] ?? null, hour: m.hours[m.hours.length - 1] ?? null };
 }
-/** T-1797: the rule the worker applies to a train count edit (`apply_paid`): a running line pays for
+/** T-1797: the rule the worker applies to a train count edit (`apply_paid`): a built line pays for
  * the cars its busiest level needs beyond the cars the network owns, and the edit is refused when
  * that comes to more than the cash. A sandbox is never refused. */
 export function trainShortfall(id: LineId, trains: readonly number[]): { need: number; have: number } | null {
@@ -48,10 +49,10 @@ export function trainShortfall(id: LineId, trains: readonly number[]): { need: n
   const more = Math.max(...trains) - fleetOf(st);
   return more > 0 ? carShortfall(id, more * (st.bus ? 1 : st.cars)) : null;
 }
-/** Extra vehicles cost US$M only once the running lines need more than the network owns. */
+/** Extra vehicles cost US$M only once the built lines need more than the network owns. */
 export function carsCost(id: LineId, more: number): number {
   const m = moneyState.peek(), st = world.peek()?.lineStats[id];
-  if (!m || !st || st.status !== "running" || !(more > 0)) return 0;
+  if (!m || !st || !ownsVehicles(st) || !(more > 0)) return 0;
   const [owned, needed, price] = st.bus?.ferry ? boatFleet(m, st) : st.bus ? busFleet(m, st)
     : st.tram ? [m.fleetTram, m.tramsNeeded, m.tramPrice] : st.fast ? [m.fleetFast, m.carsNeededFast, m.hsCarPrice] : [m.fleet, m.carsNeeded, m.carPrice];
   return Math.max(0, needed + more - owned) * price;

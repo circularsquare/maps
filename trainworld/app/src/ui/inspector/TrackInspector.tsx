@@ -11,7 +11,7 @@ import { sortLines } from "../../game/placeLineOrder";
 import { BUS_KEY } from "../toolKeys";
 import { newLineOn } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
-import { edgeUpkeep } from "../../game/regionMoney";
+import { edgeUpkeepHere } from "../../game/regionMoney";
 import { trackBuilt } from "../../game/remove";
 import { PieceLimit } from "./PieceLimit";
 import { bpPicked, pickedTracks, pickPlace } from "../../game/blueprintPick";
@@ -65,7 +65,7 @@ export function TrackInspector({ edge }: { edge: number }) {
         {m && (
           <Row label={t("trackInspector.upkeep")}>
             <span class="money-neg" data-tip={t(e.kind === 4 ? "trackInspector.buswayUpkeepTip" : "trackInspector.upkeepTip", { text: upkeepTip })}>
-              {t("inspector.perDay", { value: money(whole.reduce((s, x) => s + edgeUpkeep({ ...x, built: true }, m), 0)) })}
+              {t("inspector.perDay", { value: money(whole.reduce((s, x) => s + edgeUpkeepHere(w, { ...x, built: true }, m), 0)) })}
             </span>
           </Row>
         )}

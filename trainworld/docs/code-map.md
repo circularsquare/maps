@@ -465,6 +465,7 @@ Network diagram (docs/ui-diagram.md).
 - `clockPatch.ts`, `clockRunEnds.ts`: touched-record patches and chained run ends
 - `clockDemand.ts`, `clockBays.ts`, `clockFares.ts`, `clockMoney.ts`, `clockNames.ts`, `clockQueries.ts`: boarding, bays, fares, money, names, queries
 - `clockGround.ts`, `roadFeed.ts`: on-demand water, terrain, streets, zoom-14 roads
+- `clockInactive.ts`: the inactive cities a game opens with (`game/inactiveCities.ts` holds the list, `sim/src/track/inactive.rs` asks it)
 - `clockSaves.ts`, `clockSaveOpen.ts`, `slots.ts`, `saveFile.ts`, `cloud.ts`, `versions.ts`: save format, IndexedDB slots, leases, cloud sync, versions
 - `stateRows.ts`, `stateRowsParts.ts`, `stateRowsPhases.ts`, `rowLog.ts`, `infoRows.ts`, `valuePatch.ts`: incremental row caching and patches
 - `linePlaces.ts`, `linePlaces.worker.ts`: with `placesOn`, the whole network's line layout in a worker of its own, and which result may show

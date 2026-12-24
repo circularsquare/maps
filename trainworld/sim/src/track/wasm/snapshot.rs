@@ -7,7 +7,7 @@ use super::touched::Ahead;
 /// Packed row strides for `edges_info`, `nodes_info`, and `lines_info` (`app/src/workers/infoRows.ts`).
 pub(super) const EDGE_INFO_STRIDE: usize = 10;
 pub(super) const NODE_INFO_STRIDE: usize = 10;
-pub const LINE_INFO_STRIDE: usize = 25;
+pub const LINE_INFO_STRIDE: usize = 26;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -285,7 +285,7 @@ impl TrackApi {
     }
     /// Per live line, `LINE_INFO_STRIDE` numbers: id, colour (0xRRGGBB), ok, running, broken, tph high, medium,
     /// low, cars, path length m, round trip s x3, trains needed x3, delay s x3, dwell s,
-    /// turnaround s, cars that fit, lap m, turning ends, total stop dwell s.
+    /// turnaround s, cars that fit, lap m, turning ends, total stop dwell s, built.
     pub fn lines_info(&self) -> Vec<f64> {
         self.line_rows_for(0..self.w.net.line_count() as u32)
     }
@@ -328,6 +328,7 @@ impl TrackApi {
                     out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, 0.0, 0.0, 0.0, 0.0]);
                 }
             }
+            out.push(svc.is_some_and(|s| s.built) as u8 as f64);
             debug_assert_eq!(out.len() - start, LINE_INFO_STRIDE);
         }
         out

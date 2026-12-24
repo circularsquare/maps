@@ -1020,7 +1020,7 @@ impl TrackWorld {
         let changed = o.snap.changed_lines(self);
         let rises: Vec<(u32, u32, u32)> = changed.iter().filter_map(|&l| {
             let cars = |ls: Option<&LineSvc>, ok: bool| -> u32 {
-                ls.filter(|s| s.running && ok).map_or(0, |s| s.trains.iter().copied().max().unwrap_or(0) * s.cars)
+                ls.filter(|s| s.built && ok).map_or(0, |s| s.trains.iter().copied().max().unwrap_or(0) * s.cars)
             };
             let old = cars(o.snap.lines.get(l), l < o.snap.line_ok.len());
             let new = cars(self.svc.lines.get(l), l < self.net.line_count());
@@ -1128,12 +1128,12 @@ impl TrackWorld {
     }
 
     pub(in crate::track) fn trains_read(&self, t: &super::net::Touch, der: &super::net::Derived) -> bool {
-        let running = |&l: &u32| self.svc.lines.get(l as usize).is_some_and(|s| s.running);
+        let built = |&l: &u32| self.svc.lines.get(l as usize).is_some_and(|s| s.built);
         !t.built_edges.is_empty() || !t.built_nodes.is_empty() || !t.built_lines.is_empty()
             || !der.built_moved.is_empty() || der.built_crossings
             || !t.keeps.is_empty() || !t.bus_routes.is_empty() || t.station_places.iter().any(|p| p.1)
             // Built changes on the anchor piece already count above. Blueprint hops can still shorten the stand.
-            || self.lines_ending_over(self.net.anchors_covering_with(&der.moved, Some(&t.nodes))).iter().any(running)
+            || self.lines_ending_over(self.net.anchors_covering_with(&der.moved, Some(&t.nodes))).iter().any(built)
     }
 
     /// T-3646: what `back` puts back, if the lines it names are as it expects (`get`, `len`);

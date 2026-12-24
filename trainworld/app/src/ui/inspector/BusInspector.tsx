@@ -22,7 +22,8 @@ import { t } from "../../i18n";
 import { tipKeys } from "../tip";
 import { useToday } from "../../game/today";
 import { DEMAND_INDEX, type LineInput, type LineStats } from "../../game/types";
-import { vehicleOf } from "../../game/vehicle";
+import { inactiveText } from "../../game/lineRunning";
+import { ownsVehicles, vehicleOf } from "../../game/vehicle";
 import { ask, display, lineDraft, selection, stopRowAdd, tool } from "../../game/ui";
 import { live } from "../../map/live";
 import { editBusRoute, editFerryRoute, toggleEditStops } from "../../game/lineActions";
@@ -353,7 +354,7 @@ function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }
   const tip = (b: Boat) => {
     let s = t("busInspector.boatTip", { riders: exact(Math.round(capacity(BOATS[b].cars).crush)), speed: speed(BOATS[b].kmh) });
     const need = fleetOf(st);
-    if (m && b !== now && st.status === "running" && need > 0) {
+    if (m && b !== now && ownsVehicles(st) && need > 0) {
       const k = boatStock(m, b);
       s += "\n" + sizeBought("boat", { price: k.price, spare: Math.max(0, k.owned - k.needed) }, need);
     }
@@ -379,7 +380,7 @@ function BusSizeRow({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus
   const tip = (b: BusSize) => {
     let s = t("busInspector.busSizeTip", { riders: exact(Math.round(capacity(BUSES[b].cars).crush)) });
     const need = fleetOf(st);
-    if (m && b !== now && st.status === "running" && need > 0) {
+    if (m && b !== now && ownsVehicles(st) && need > 0) {
       const k = busStock(m, b);
       s += "\n" + sizeBought("bus", { price: k.price, spare: Math.max(0, k.owned - k.needed) }, need);
     }
@@ -543,6 +544,7 @@ export function BusInspector({ id }: { id: string }) {
       <LineSub construct={st.status === "planned" ? { num: l.num, build, kind: ferry ? "boat" : "bus" } : null}>
         {t("busInspector.sub", { count: stopCount(bus, !!st.loop), ferry, distance: distance(bus.roadM) })}
       </LineSub>
+      {st.status === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}
 
       <div class="line-stop-actions">
         <button class={"btn text" + (drawing ? " on" : "")} data-tip={drawing ? tipKeys(t("busInspector.saveTip")) : bus.built && !ferry ? t("busInspector.changeTipBuilt") : t("busInspector.changeTip")} onClick={() => (ferry ? editFerryRoute(l) : editBusRoute(l))}><Icon.pencil />{drawing ? t("busInspector.save") : t("busInspector.edit")}</button>

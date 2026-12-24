@@ -217,13 +217,16 @@ export function unsettleAfter(clockT: number): number {
   return back + upBack - net.fares;
 }
 
-/** T-867: the network's upkeep, US$M a game hour: it drains evenly through the day, trains or none. */
+/** T-867: the upkeep charged, US$M a game day: all that is built outside the inactive cities (`total`, the track model's
+ * whole). */
+const charged = (total: number) => total * cs.upkeep.active;
+/** the same a game hour: it drains evenly through the day, trains or none. */
 function upkeepPerHour(): number {
-  return (cs.api?.upkeep()[0] ?? 0) / 24;
+  return charged(cs.api?.upkeep()[0] ?? 0) / 24;
 }
 function upkeepNow(): MoneyState["upkeep"] {
   const u = cs.api!.upkeep();
-  return { total: u[0], track: u[1], stations: u[2], km: u[3], count: u[4], buses: u[5] ?? 0, busKm: u[6] ?? 0, ports: u[7] ?? 0, portCount: u[8] ?? 0, upgrades: u[9] ?? 0 };
+  return { total: charged(u[0]), track: u[1], stations: u[2], km: u[3], count: u[4], buses: u[5] ?? 0, busKm: u[6] ?? 0, ports: u[7] ?? 0, portCount: u[8] ?? 0, upgrades: u[9] ?? 0 };
 }
 
 export function moneyState(): MoneyBody {
@@ -307,7 +310,7 @@ export function settle(): boolean {
     return ended;
   }
   const rl = regionLines(), up = upkeepPerHour(), sum = (v: number[]) => v.reduce((s, x) => s + x, 0);
-  const upShares: [string, number][] = cs.upkeepRegions.length ? cs.upkeepRegions : [["", 1]];
+  const upShares: [string, number][] = cs.upkeep.shares.length ? cs.upkeep.shares : [["", 1]];
   const pl = [...cs.linePoints].map(([id, regs]) => ({ shift: a.line_shift(id), kindOf: kindOfLine(id), regs }));
   let cash = a.cash(), ended = false;
   while (cs.settledT < now) {

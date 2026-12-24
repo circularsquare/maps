@@ -15,6 +15,7 @@ import { OVERVIEW_ZOOM } from "./intercityView";
 import { shiftAt, viewShift } from "../game/localTime";
 import { WORLD_ZOOM, worldView } from "../game/worldTotals";
 import { shownRealms, zoneShown } from "../game/realms";
+import { inactiveCities, isActive } from "../game/inactiveCities";
 
 /** A jump to a zone's registry centre (`jumpToZone`): the focus stays with that zone while the view is still at the spot,
  * since a centre just past its own outline is held by the neighbour's, or by none (T-4684). */
@@ -49,7 +50,7 @@ export function startZoneFocus(map: MlMap) {
     let next: string[] = [];
     if (display.peek().commuters && map.getZoom() > OVERVIEW_ZOOM) {
       const c = map.getCenter(), b = map.getBounds();
-      next = zonesInBox(focus, c.lng, c.lat, b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), zoneShown);
+      next = zonesInBox(focus, c.lng, c.lat, b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), (id) => zoneShown(id) && isActive(id));
     }
     const prev = nearbyZones.peek();
     if (next.length !== prev.length || next.some((id, i) => id !== prev[i])) nearbyZones.value = next;
@@ -78,6 +79,7 @@ export function startZoneFocus(map: MlMap) {
   effect(() => {
     display.value.commuters;
     activeCity.value;
+    inactiveCities(); // (a game's list arrives after the map's first look)
     nearby();
   });
   place(false); // fetches the boundaries near the view (T-404)

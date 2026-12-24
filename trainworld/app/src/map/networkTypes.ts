@@ -25,6 +25,8 @@ export const TRACK = 0xffffff;
 /** Segment flags. */
 export const F_BLUEPRINT = 1;
 export const F_FADED = 2;
+/** how opaque a line that doesn't run is drawn (a blueprint is solid) */
+export const FADED_ALPHA = 0.55;
 /** a blueprint switched off (T-333): Construct skips it, drawn grey */
 export const F_OFF = 64;
 export const F_BAD = 16;

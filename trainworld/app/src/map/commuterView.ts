@@ -17,6 +17,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, getWorldFrame, viewedZone, type CityId } from "../game/cities";
 import { lngLatToPack } from "../game/coords";
 import { nearbyZones, zonesLoadForView } from "../game/zones";
+import { isActive, isInactive } from "../game/inactiveCities";
 import { CityBubbles, cityBubbles, type BubbleAsk } from "../game/cityBubbles";
 import { cellModes, cityCells, demandAskTurn, demandUpdating, demandView, flows, legsKey, retryStale, type CellModes, type CityCells, type DemandView, type FarEnd, type Flows, type PurposeTrips } from "../game/demand";
 import { count, wholeDistance } from "../game/format";
@@ -60,7 +61,7 @@ const focusShown = signal(false);
 /** T-1493: Homes or Destinations is on over a zone with figures whose bubbles are not drawn yet
  * (being asked for or built): the status tag says it is loading, as it does for the figures. */
 export const bubblesWaiting = computed(() => display.value.commuters && !cityOverview.value && selection.value?.kind !== "commuters"
-  && zonesLoadForView.value && viewedZone.value !== null && viewedZone.value === activeCity.value && !focusShown.value && !!demandView.value
+  && zonesLoadForView.value && viewedZone.value !== null && viewedZone.value === activeCity.value && isActive(activeCity.value) && !focusShown.value && !!demandView.value
   && !loadFailure.value && !zoneFailures.value.has(activeCity.value));
 /** T-1216, T-2523: a bubble selection whose far end is still to come; never where demand or the zone failed to
  * load, which leaves the answer never coming */
@@ -473,15 +474,15 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     view.setBubblesVisible(d.commuters && sel?.kind !== "commuters" && !overview);
     // one purpose's legs only under the map's purpose filter (T-158)
     const purpose = purposeFilter.value;
-    if (shown && shown.purpose !== purpose) {
-      // another purpose's bubbles would mislead while this one's are asked for: none meanwhile
+    if (shown && (shown.purpose !== purpose || isInactive(focus))) {
+      // another purpose's bubbles would mislead while this one's are asked for: none meanwhile (none at all in an inactive city)
       shown = null;
       focusShown.value = false;
       view.setBubbles([]);
       drawPick();
     }
     // T-879: do not spawn bubble workers or recolour hidden local bubbles while the city overview is on show
-    if (!d.commuters || !dv || overview) return unwant(focus);
+    if (!d.commuters || !dv || overview || isInactive(focus)) return unwant(focus);
     const end = d.commuterEnd;
     // a solve's first estimate, and its refined result once the crowding rounds are done
     const settled = !!dv?.final;

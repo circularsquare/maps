@@ -3,7 +3,8 @@ import { lowerWord, t, tNumber, tSeries, type MessageKey } from "../i18n";
 import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
-import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
+import { edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMoney";
+import { busUpkeepShare } from "../game/regionRules";
 import { bpPicked, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, removePicked, switchPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, tramOffered } from "../game/rebuild";
@@ -158,14 +159,14 @@ export function BlueprintControls() {
   // T-867: what the blueprint will cost a day once constructed, the pieces switched off left out
   let upkeep = 0;
   if (w && m && total > 0) {
-    for (const e of w.edges) if (!e.built && !e.off) upkeep += edgeUpkeep({ ...e, built: true }, m);
+    for (const e of w.edges) if (!e.built && !e.off) upkeep += edgeUpkeepHere(w, { ...e, built: true }, m);
     // T-4085: and the tracks still in the blueprint on constructed track
-    else if (e.plannedSlots) upkeep += edgeUpkeep({ ...e, plannedSlots: undefined }, m) - edgeUpkeep(e, m);
+    else if (e.plannedSlots) upkeep += edgeUpkeepHere(w, { ...e, plannedSlots: undefined }, m) - edgeUpkeepHere(w, e, m);
     // T-2194: a port's upkeep is its own, a fifth of a station's
-    for (const s of w.save.stations) if (!s.built && !s.off) upkeep += nodeUpkeepOf(m, s);
-    for (const { bus } of Object.values(w.lineStats)) {
+    for (const s of w.save.stations) if (!s.built && !s.off) upkeep += nodeUpkeepHere(m, s);
+    for (const [id, { bus }] of Object.entries(w.lineStats)) {
       if (!bus || bus.ferry || (bus.built && !bus.plannedBuswayM)) continue;
-      upkeep += (busUpkeepDay(m, bus, true) - (bus.built ? busUpkeepDay(m, bus) : 0)) * m.economy;
+      upkeep += (busUpkeepDay(m, bus, true) - (bus.built ? busUpkeepDay(m, bus) : 0)) * m.economy * busUpkeepShare(w, id);
     }
   }
   return (
@@ -282,7 +283,7 @@ export function BlueprintBar() {
   let upkeep = 0;
   if (m && w && s.edges > 0) {
     const picked = new Set(bpPicked.value.edges);
-    for (const e of w.edges) if (picked.has(e.id)) upkeep += edgeUpkeep({ ...e, built: true, plannedSlots: undefined }, m);
+    for (const e of w.edges) if (picked.has(e.id)) upkeep += edgeUpkeepHere(w, { ...e, built: true, plannedSlots: undefined }, m);
   }
   const lengthTip = m ? `${t("blueprint.lengthTip")}\n${tipGrid([[t("trackInspector.upkeep"), t("inspector.perDay", { value: money(upkeep) })]])}` : t("blueprint.lengthTip");
   return (

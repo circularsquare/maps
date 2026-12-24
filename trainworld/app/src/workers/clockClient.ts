@@ -19,6 +19,7 @@ import { setNewHeadwaySink, takeNewHeadway } from "../game/newHeadway";
 import { bindNewStations } from "../game/stationBinding";
 import { setHiddenLinesSink, takeHiddenLines } from "../game/lineVisibility";
 import { takeDiagramCities } from "../game/diagramCities";
+import { setInactive } from "../game/inactiveCities";
 import { hiddenZones, setGameStart } from "../game/realms";
 import { home } from "../game/home";
 import { clockStepNow, fitView, holdForGameLoad, loadCannotFinish, markAlive, networkInWithoutTrips, noteClockStep, noteConverting, noteLoad, noteLoadSlot } from "../game/loading";
@@ -671,9 +672,10 @@ export class ClockClient {
     request.go();
   }
   async leave(request: LeaveRequest) {
-    // A replacement shares the worker action already sent unless it asks for a different one (e.g. deleting the active slot).
+    // A replacement shares the worker action already sent unless it asks for a different one (e.g. deleting the active slot,
+    // or a save with other inactive cities).
     const prev = this.leaving;
-    const reuse = prev && (!request.instead || !!prev.instead) ? prev : null;
+    const reuse = prev && ((!request.instead && !request.inactive) || !!prev.instead) ? prev : null;
     if (prev && !reuse) {
       const posted = prev.save !== "preparing";
       this.abandonLeave();
@@ -705,7 +707,7 @@ export class ClockClient {
     if (this.leaving !== next) return;
     next.save = "posted";
     const line = tool.peek() === "line" ? lineDraft.peek().line : null;
-    this.post(next.instead ?? { kind: "leave", ...(line !== null ? { finalizeLine: line } : {}) });
+    this.post(next.instead ?? { kind: "leave", ...(line !== null ? { finalizeLine: line } : {}), ...(next.inactive ? { inactive: next.inactive } : {}) });
   }
 
   get running() { return this.startState === "started"; }
@@ -1158,6 +1160,9 @@ export class ClockClient {
         break;
       case "diagramCities":
         takeDiagramCities(msg.cities);
+        break;
+      case "inactiveCities":
+        setInactive(msg.ids);
         break;
       case "redraw":
         this.takeState(msg);
