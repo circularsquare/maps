@@ -6,18 +6,29 @@
 its reading). Every figure is in artifacts/trainworld/scratch/t7581/modes-sheet.txt, made by `modes_sheet.py` beside
 it; the picture of it is `modes-sheet.png`. Nothing here was run in the game. New modes come after 0.5.1.
 
-## Assumed until she says (my picks, each marked where it is used)
+## Decided 12-24 (her answers to my eight picks; her words are in notes/T-7581.md)
 
 A1. Metro, train and intercity are picked on the line, as icon buttons in the line panel; the track bar holds track
-    kinds only.
-A2. Metro and intercity count as trains in statistics and in showing and hiding modes.
+    kinds only. "yeah"
+A2. Metro and intercity count as trains in statistics and in showing and hiding modes. "yeah, though might want to
+    change this in the future": so the type stays a field of its own, never folded into "train" in the data.
 A3. One pool of 20 m cars at $2.5M for metro, train and intercity; switching a line's type is free and at once.
-A4. The rows that are still guesses hold: metro 100 km/h, 1.3, 160 (240); intercity 0.9, 140 (210); monorail 130
-    (195); rubber-tyred metro 80 km/h, 1.4, 25 s, 160 (240), 10 cars; maglev's prices, room and acceleration.
-A5. Station upkeep by riders is in ($10k + $10 a rider boarding or disembarking, changes counted).
-A6. The new train and high-speed numbers are measured on the two player saves before they are settled.
-A7. The weaker train and high speed release together with the first new modes.
-A8. Buses keep their rule (the street's speed and a fixed time a stop); 1.2 is only what the sheet shows.
+    "yeah". With it she asked for the Money tab's fleet list redone (landing 17).
+A4. The guessed rows hold ("seems fine to me"), with metro's acceleration at 1.2 for room to raise it later, and
+    monorail's 130 (195) kept above the tram's.
+A5. Station upkeep by riders is in ("ok sure"). The other kinds' figures are my proposal and wait for her (below).
+A6. The new train and high-speed numbers are measured on the two player saves first ("yes"), and the new modes are
+    measured later for whether they are ever competitive in practice (landing 18).
+A7. The weaker train and high speed release together with the first new modes. "yes definitely"
+A8. Buses keep their rule (the street's speed and a fixed time a stop); 1.2 is only what the sheet shows. "yes sure"
+
+Also hers, 12-24: a tram stop costs twice today's ($4M at ground; "a bit too cheap"); a cable car station $10M, not
+$8M ("its a new mode so we wanna err on the bad side").
+
+**Waiting for her**: upkeep by riders at the other kinds (proposed: $10 a rider wherever there is a building, $2 at
+a platform with a shelter; the flat part a fifth of today's: underground station $40k + $10, port and cable car
+station $2k + $10, tram stop and bus station $1k + $2, street bus stops free as now); whether a bus station follows
+the tram stop to $4M (her 11-21 call priced it as a tram stop); the Vehicles sketch.
 
 ## Simplest model and the invariant
 
@@ -35,11 +46,11 @@ Dropped as worse: a fleet per type (a conversion on every switch and on every ol
 line (every switch, `fit_kind` and the retype copy must then set it, and old high-speed lines need a load step); a
 new track kind for metro (her 12-23: they share track and switch easily).
 
-## The numbers (hers unless marked guess; A4)
+## The numbers (hers, or my guesses she accepted 12-24: A4)
 
 | Type or kind | Runs on | Top km/h | Accel. | Dwell | Riders a car | Longest | Notes |
 |---|---|---|---|---|---|---|---|
-| Metro | regular track | 100 (guess) | 1.3 (guess) | 25 s | 160 / 240 (guess) | 12 cars | |
+| Metro | regular track | 100 (guess) | 1.2 | 25 s | 160 / 240 (guess) | 12 cars | a stop adds 51 s; ahead of the train with stops under 2.55 km apart |
 | Train | regular track | 140 | 1.0 | 30 s | 150 / 225 | 20 | today 160 km/h, 160 / 240 |
 | Intercity | regular track | 160 | 0.9 (guess) | 60 s | 140 / 210 (guess) | 20 | |
 | High speed | high-speed track; regular at 160 | 320 | 0.8 | 60 s (a leaning) | 140 / 210 | 20 | today 1.0, 30 s, 160 / 240; turning stays 3 min |
@@ -77,8 +88,10 @@ or money goes to Opus or Astra; app lists and text to Sonnet. Each landing is it
 | 14 | **Upkeep by use**: stations by riders as a sum beside upkeep (A5), then track by trains, shown as upkeep (hers). | - | two of 45 | yes |
 | 15 | **The Modes sheet**: the table in the game, from the two tables, opened from the track bar; the wiki's mode pages from the same. | 9 | 45, then a text pass | no |
 | 16 | **Real starts rebuilt once**: subway and light rail lines as Metro, the rest Train; monorails on monorail track. | 4, 10 | 60 and the rebuild's machine time | starts only |
+| 17 | **The Money tab's "Trains" becomes "Vehicles"** (hers, 12-24): one row a kind, a bar split into in use (the mode's colour), not in use (faded) and spare (tan), the counts in the hover. First a read of whether the game knows how many cars run at the demand level in force. Sketch: `vehicles-sketch.png` in the scratch folder. | 4 for the shared row | read 15, build 30, a text pass | no |
+| 18 | **Are the new modes ever worth building** (hers, 12-24): after 10 to 13, one test network a kind beside the mode it competes with (monorail and rubber-tyred metro against metro on a city line, maglev beside high speed on a 1,000 to 1,500 km corridor, as the world data session suggested), reading rides and profit. A benchmark worker's job; its figures come back to her. | 10 to 13 | 60 | - |
 
-About 15 hours of builder time in about 30 runs, before plan checks, reviews and translations (16 languages, through
+About 17 hours of builder time in about 33 runs, before plan checks, reviews and translations (16 languages, through
 `checks/l10n.mjs`). 7 and 14 release together with 5 and at least one new kind (A7).
 
 ## Old games
@@ -94,7 +107,8 @@ About 15 hours of builder time in about 30 runs, before plan checks, reviews and
 
 A type row in the line panel (5). New numbers on trains and high speed (7). Depths and grades at 6 m a level (8). One
 icon per enabled track kind in the track bar, the modes gear back, three new track kinds over time (9 to 12). A Cable
-car button beside Bus and Ferry (13). Upkeep that follows trains and riders (14). A Modes sheet (15). All of it is a
+car button beside Bus and Ferry (13). Upkeep that follows trains and riders (14). A Modes sheet (15). Tram stops at
+twice the price. A "Vehicles" list with bars in the Money tab (17). All of it is a
 big design: one ack for the picker and sheet, one for the numbers and upkeep.
 
 ## Not asked for
@@ -124,5 +138,6 @@ languages, the game has 16; high-speed track's 1.5x upkeep has no real basis (re
 
 ## Done when
 
-The design: she has agreed A1 to A8 and the guessed rows, and this file has passed docs/orchestrator/plan-check.md.
+The design: she agreed A1 to A8 and the guessed rows on 12-24; this file has passed docs/orchestrator/plan-check.md
+(not yet); the three things under "Waiting for her" are answered.
 Each landing sets its own exit before its first run; 7's is set from 6's figures.
