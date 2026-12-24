@@ -106,7 +106,8 @@ Nothing: no system is replaced. The old reading rule in notes/T-7665.md goes.
 - `trainworld/app/src/map/strokeCache.ts#StrokeCache#report`
 - `trainworld/app/src/map/overlay.ts#Overlay#report`
 
-No open tree changes these files.
+
+## Alone to players
 
 **Alone to players, on top of 0.5.1.1 (96d89145c):** yes. The same files; five of the six existing ones differ on master, only by T-7665's report code (6ade4dc7b), and `rendererParts.ts` doesn't. Leave out `Overlay.report` and `StrokeCache.report`, which 0.5.1.1 doesn't have, unless T-7665 and its privacy wording go too.
 
