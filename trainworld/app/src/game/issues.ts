@@ -43,7 +43,6 @@ const TEXT: Record<string, () => string> = {
   PlatformCrossing: () => t("issues.platformCrossing", { tram: onTram() }),
   TrackPlatformBlock: () => t("issues.trackPlatformBlock"),
   StationGroundOverWater: () => t("issues.stationInWater"),
-  StationInUse: () => t("issues.stationInUse"),
   LineStops: () => t("issues.lineStops"),
   // T-4374: what LineStops once said for every problem with a line's stops
   StopTwice: () => t("issues.stopTwice"),

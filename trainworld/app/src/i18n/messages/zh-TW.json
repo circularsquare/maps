@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "這裡的軌道彎得太急，蓋不了車站。",
   "issues.stationFamily": "路面電車軌道和鐵路軌道相接的地方不能設車站。",
   "issues.stationHere": "這裡已經有車站了。",
-  "issues.stationInUse": "有路線停靠這裡。請先把車站從那條路線移除。",
   "issues.stationInWater": "地面車站不能設在水裡。",
   "issues.stationOnJunction": "車站不能設在分岔上。",
   "issues.stationTrack": "這裡只剩下月台旁的軌道。請先移除車站。",

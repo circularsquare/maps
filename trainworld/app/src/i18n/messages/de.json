@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "Das Gleis ist hier zu eng gebogen für eine Station.",
   "issues.stationFamily": "Wo Straßenbahngleis und Eisenbahngleis zusammentreffen, kann keine Station stehen.",
   "issues.stationHere": "Hier ist schon eine Station.",
-  "issues.stationInUse": "Eine Linie hält hier. Nimm die Station erst aus dieser Linie.",
   "issues.stationInWater": "Eine ebenerdige Station kann nicht im Wasser stehen.",
   "issues.stationOnJunction": "Eine Station kann nicht auf einem Abzweig liegen.",
   "issues.stationTrack": "Hier ist nur noch das Gleis am Bahnsteig übrig. Entferne zuerst die Station.",

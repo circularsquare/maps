@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "A via faz uma curva fechada demais aqui para uma estação.",
   "issues.stationFamily": "Não pode haver uma estação onde a via de bonde encontra a via de trem.",
   "issues.stationHere": "Já existe uma estação aqui.",
-  "issues.stationInUse": "Uma linha tem parada aqui. Tire a estação dessa linha primeiro.",
   "issues.stationInWater": "Uma estação no nível do solo não pode ficar na água.",
   "issues.stationOnJunction": "Uma estação não pode ficar numa bifurcação.",
   "issues.stationTrack": "Só resta a via junto à plataforma aqui. Remova a estação primeiro.",

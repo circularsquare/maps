@@ -1380,7 +1380,6 @@
   "issues.stationCurveTight": "The track curves too tightly here for a station.",
   "issues.stationFamily": "A station can't be where tram track and train track meet.",
   "issues.stationHere": "There is already a station here.",
-  "issues.stationInUse": "A line stops here. Take the station out of that line first.",
   "issues.stationInWater": "A station at ground level cannot stand in water.",
   "issues.stationOnJunction": "A station cannot be on a junction.",
   "issues.stationTrack": "Only the track at the platform is left here. Remove the station first.",

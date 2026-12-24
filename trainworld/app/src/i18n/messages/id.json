@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "Rel di sini menikung terlalu tajam untuk stasiun.",
   "issues.stationFamily": "Stasiun tidak bisa berada di titik pertemuan rel trem dan rel kereta.",
   "issues.stationHere": "Sudah ada stasiun di sini.",
-  "issues.stationInUse": "Ada lini yang berhenti di sini. Keluarkan stasiun dari lini itu dulu.",
   "issues.stationInWater": "Stasiun di permukaan tanah tidak bisa berdiri di air.",
   "issues.stationOnJunction": "Stasiun tidak bisa berada di persimpangan.",
   "issues.stationTrack": "Hanya rel di peron yang tersisa di sini. Hapus stasiunnya dulu.",

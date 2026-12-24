@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "La voie est trop courbée ici pour une station.",
   "issues.stationFamily": "Une station ne peut pas se trouver là où la voie de tramway rejoint la voie de train.",
   "issues.stationHere": "Il y a déjà une station ici.",
-  "issues.stationInUse": "Une ligne s’arrête ici. Retirez d’abord la station de cette ligne.",
   "issues.stationInWater": "Une station au niveau du sol ne peut pas être dans l’eau.",
   "issues.stationOnJunction": "Une station ne peut pas être sur une bifurcation.",
   "issues.stationTrack": "Il ne reste ici que la voie à quai. Supprimez d’abord la station.",

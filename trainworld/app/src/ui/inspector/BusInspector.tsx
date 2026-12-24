@@ -22,7 +22,7 @@ import { t } from "../../i18n";
 import { tipKeys } from "../tip";
 import { useToday } from "../../game/today";
 import { DEMAND_INDEX, type LineInput, type LineStats } from "../../game/types";
-import { inactiveText } from "../../game/lineRunning";
+import { idleWhy, inactiveText } from "../../game/lineRunning";
 import { ownsVehicles, vehicleOf } from "../../game/vehicle";
 import { ask, display, lineDraft, selection, stopRowAdd, tool } from "../../game/ui";
 import { live } from "../../map/live";
@@ -104,8 +104,9 @@ function stopRows(bus: ClockBus, named: ReadonlyMap<string, string>): StopRow[] 
   return rows;
 }
 
-/** Every stop of a route, the street stops included; a loop's first stop once. */
-const stopCount = (bus: ClockBus, loop: boolean) => bus.stops.length + (bus.street.length >> 1) - (loop ? 1 : 0);
+/** Every stop of a route, the street stops included, or a ferry's ports (`bus.stops` has none under two); a loop's first
+ * stop once. */
+const stopCount = (bus: ClockBus, loop: boolean) => (bus.ferry?.ports ?? bus.stops).length + (bus.street.length >> 1) - (loop ? 1 : 0);
 
 const endNames = new Map<string, string>();
 const endKey = (lng: number, lat: number) => `${lng.toFixed(4)},${lat.toFixed(4)}`;
@@ -541,7 +542,7 @@ export function BusInspector({ id }: { id: string }) {
   return (
     <>
       <LineTitle l={l} t={title} />
-      <LineSub construct={st.status === "planned" ? { num: l.num, build, kind: ferry ? "boat" : "bus" } : null}>
+      <LineSub construct={idleWhy(l.id)?.kind === "notBuilt" ? { num: l.num, build, kind: ferry ? "boat" : "bus" } : null}>
         {t("busInspector.sub", { count: stopCount(bus, !!st.loop), ferry, distance: distance(bus.roadM) })}
       </LineSub>
       {st.status === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}

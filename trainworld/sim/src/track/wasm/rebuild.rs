@@ -941,7 +941,6 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::PlatformCrossing { node }
             | Issue::TrackPlatformBlock { node }
             | Issue::StationGroundOverWater { node }
-            | Issue::StationInUse { node, .. }
             | Issue::NotAtPort { node }
             | Issue::NotAtBrtStation { node }
             | Issue::PortBerth { node }

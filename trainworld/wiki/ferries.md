@@ -1,6 +1,6 @@
 # Ferries
 
-A ferry line runs boats on water between ports. The route across the water is free. A port costs US${{sim/src/track/params.rs:PORT_COST|0}}M to construct.
+A ferry line runs boats on water between ports. The route across the water is free. A port costs US${{sim/src/track/params.rs:PORT_COST|0}}M to construct. If you remove a port, its lines lose that stop and keep sailing the same way between their other ports.
 
 **Three sizes of boat.** You pick one on the line's panel, where a train line picks its train type. Switching buys the boats the line needs beyond the spare ones of that size, and the old boats wait in the depot for another line.
 

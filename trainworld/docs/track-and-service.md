@@ -1720,8 +1720,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   or the line would not run on it (`check_line`'s rules, a way back over one-way track included, T-4000), or marks the line broken. Removing a station a line stops at takes it out of the line's stops
   as a stop edit does (`edited_stops`: a loop that loses its first stop closes again on its new first stop,
   T-3050) and routes the line through the rest the same way; failing that the line keeps its path where that
-  still runs the rest, or where the removal takes its track too (left broken, T-859, and stores no path until it routes again); else the removal is
-  refused as the station in use (T-4374). One undo restores both. The two pieces left either side of a removed station become one where they
+  still runs the rest, or is left broken (T-859) and stores no path until it routes again. The removal itself is never
+  refused for a line (R35). One undo restores both. The two pieces left either side of a removed station become one where they
   would join under a platform (on one straight, alike in track count, type and built state;
   `unjoin_near`), in the same edit (T-1299). A line may pass a station without stopping, and may stop at a station
   twice, even twice in a row on different platforms with Exact stops. In the station list, consecutive
@@ -3552,12 +3552,16 @@ ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs
   stops like any station (a bus route within 200 m stops there). Two points: the **landing** on the
   shore (the node, where riders walk to) and the **berth** in the water (`StationData::berth`, within
   320 m of it), where routes start, stop and end. No platform, track or upgrades (refused as
-  `NotAtPort`; a berth out of reach as `PortBerth`). Any number of ferry lines share a port; a port a
-  line stops at cannot be removed.
+  `NotAtPort`; a berth out of reach as `PortBerth`). Any number of ferry lines share a port. Removing
+  one takes it out of its lines (`ferry::without_ports`, R35), which keep their route: its point becomes plain
+  route, passed without stopping, and what is left past the first or last stop goes. A port left twice in a row
+  is one stop, without the trip between; a loop starts at its first port left, and a loop of three becomes a line
+  of two on its shorter side. A line left with one port or none stays, inactive.
 - **The route** is points in the network frame, each with a kind (0 route, 1 a port's berth, 2 a
   waypoint passed without stopping) and the most the boat may do there, m/s (kept on a mm/s grid,
   0.25 to 12.5). Its stops are the line's ports, in order, one per kind 1 point, each within 50 m of
-  that port's berth; the first and last points are ports. At most 8,000 points, at least 100 m.
+  that port's berth; the first and last points are ports. At most 8,000 points; a route the player draws
+  has two ports or more and is at least 100 m (`ferry::check_drawn`).
 - **Run**: between two points the boat runs at most the lower of their two speeds; it accelerates and
   brakes at 0.15 m/s² (`ferry::BOAT_A`, 83 s and 521 m to reach 45 km/h), stops at every port, stands
   the line's dwell at the ports between its ends and the turnaround at the ends. Out and back like a

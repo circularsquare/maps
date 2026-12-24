@@ -995,7 +995,6 @@ pub enum Issue {
     /// T-4037: a station's platform is not on a track of its piece (the piece or the track is gone).
     PlatformOffTrack { node: u32 },
     StationGroundOverWater { node: u32 },
-    StationInUse { node: u32, line: u32 },
     /// A line with fewer than two stops that has a path to run.
     LineStops { line: u32 },
     /// T-4374: a line stopping at one station twice in a row.

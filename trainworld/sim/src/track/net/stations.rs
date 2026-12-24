@@ -909,14 +909,8 @@ impl Network {
         let before: Vec<Option<(bool, Option<f64>)>> = seen_at.iter().map(|&n| seen(self, n)).collect();
         // T-4043: no platform is no station: the node leaves its record, so no record is left on a node that is no
         // station (a node freed and used again would join it)
-        let removal = data.is_none();
         match data.filter(|d| d.platform > 0) {
             None => {
-                for l in (0..self.line_count() as u32).filter(|_| removal) {
-                    if self.line_ok(l) && (self.line_stops(l).contains(&node) || (self.exact_asymmetric(l) && self.line_runs[l as usize][1].iter().any(|s| s.node == node))) {
-                        return Err(Issue::StationInUse { node, line: l });
-                    }
-                }
                 // (a station a run stops at in place of a stop of its line, its pick, is picked again in the
                 // same edit: `TrackWorld::pick_ops`, T-3960)
                 nodes.extend(self.leave_station(node));

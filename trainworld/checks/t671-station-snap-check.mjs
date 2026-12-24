@@ -62,7 +62,7 @@ assert.equal(fractionAlong(pts, 100, 150), 1, 'past the end is the end');
 assert.equal(fractionAlong([0, 0, 0, 100, 0, 0, 100, 10, 0, 5, 10, 0], 60, 0) < 0.5, true, 'along the track, not as the crow flies');
 // the first spot the track model accepts wins, whatever ranks first (T-671, Anita: never suggest a
 // station where one already stands while another spot under the pointer works)
-const refuses = { node7: ['StationPorts'], edge1: ['PlatformRoom:End:1', 'GroundOverWater'], edge2: ['StationInUse'], edge3: ['PlatformRoom:End:1'] };
+const refuses = { node7: ['StationPorts'], edge1: ['PlatformRoom:End:1', 'GroundOverWater'], edge2: ['StationJunction'], edge3: ['PlatformRoom:End:1'] };
 const ask = async (s) => refuses[s] === undefined ? null : refuses[s];
 const never = () => false;
 let r = await firstAccepted(['node7', 'edge1', 'edge4'], ask, never);

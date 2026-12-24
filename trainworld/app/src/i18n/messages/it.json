@@ -1378,7 +1378,6 @@
   "issues.stationCurveTight": "Qui il binario curva troppo strettamente per una stazione.",
   "issues.stationFamily": "Una stazione non può trovarsi dove si incontrano binari tram e binari ferroviari.",
   "issues.stationHere": "C'è già una stazione qui.",
-  "issues.stationInUse": "Una linea ferma qui. Rimuovi prima la stazione da quella linea.",
   "issues.stationInWater": "Una stazione a livello terra non può stare in acqua.",
   "issues.stationOnJunction": "Una stazione non può trovarsi su un bivio.",
   "issues.stationTrack": "Qui resta solo il binario alla banchina. Rimuovi prima la stazione.",

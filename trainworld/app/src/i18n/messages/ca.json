@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "La via fa aquí una corba massa tancada per a una estació.",
   "issues.stationFamily": "No hi pot haver una estació on es troben la via de tramvia i la via de tren.",
   "issues.stationHere": "Aquí ja hi ha una estació.",
-  "issues.stationInUse": "Aquí hi para una línia. Primer treu l’estació d’aquesta línia.",
   "issues.stationInWater": "Una estació en superfície no pot estar dins l’aigua.",
   "issues.stationOnJunction": "Una estació no pot estar en una bifurcació.",
   "issues.stationTrack": "Aquí només queda la via de l’andana. Primer elimina l’estació.",

@@ -1380,7 +1380,6 @@
   "issues.stationCurveTight": "Łuk toru jest tu zbyt ciasny na stację.",
   "issues.stationFamily": "Stacja nie może stać w miejscu styku toru tramwajowego i kolejowego.",
   "issues.stationHere": "Tu jest już stacja.",
-  "issues.stationInUse": "Zatrzymuje się tu linia. Najpierw usuń tę stację z linii.",
   "issues.stationInWater": "Stacja na poziomie gruntu nie może stać w wodzie.",
   "issues.stationOnJunction": "Stacja nie może stać na rozjeździe.",
   "issues.stationTrack": "Został tu tylko tor przy peronie. Najpierw usuń stację.",

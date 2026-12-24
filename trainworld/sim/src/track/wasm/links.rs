@@ -514,7 +514,8 @@ impl TrackApi {
                     r.built = true;
                     (r.brt, r.brt_bp) = (r.brt_any(), false);
                     ops.push(Op::Line { id: l, data: Some(d) });
-                } else if let Some(r) = d.ferry.as_mut() {
+                } else if let Some(r) = d.ferry.as_mut().filter(|_| d.stops.len() >= 2) {
+                    // (under two ports there is no route to construct yet)
                     r.built = true;
                     ops.push(Op::Line { id: l, data: Some(d) });
                 }
@@ -785,7 +786,7 @@ impl TrackApi {
         let mut st = stations.to_vec();
         st.sort_unstable();
         st.dedup();
-        // (the pass is rail's: a bus or ferry line stopping at a removed station loses the stop, broken or not, as before)
+        // (`Impact` rows are rail lines' alone)
         let net = &self.w.net;
         let others: Vec<(u32, Vec<u32>)> = (0..net.line_count() as u32)
             .filter(|&l| net.line_ok(l) && (net.is_bus(l) || net.is_ferry(l)))
@@ -1432,8 +1433,9 @@ impl TrackApi {
             }
         }
 
-        // Lines stopping at (or picking / returning through) a removed station: reroute on the remaining track
-        // (never adding reversals, T-797), dropping removed picks/return stops cleanly (T-5249).
+        // Lines stopping at (or picking / returning through) a removed station: a ferry line keeps its route; a rail
+        // line reroutes on the remaining track (never adding reversals, T-797), dropping removed picks/return stops
+        // cleanly (T-5249).
         let users: Vec<_> = (0..net.line_count() as u32)
             .filter(|&l| {
                 net.line_ok(l)
@@ -1443,13 +1445,20 @@ impl TrackApi {
             })
             .filter_map(|l| {
                 net.line_data(l)
-                    .filter(|d| d.ferry.is_none() && d.bus.is_none())
+                    .filter(|d| d.bus.is_none())
                     .map(|d| (l, d, net.line_constructed(l)))
             })
             .collect();
-        if !users.is_empty() {
+        let (ferries, rail): (Vec<_>, Vec<_>) = users.into_iter().partition(|u| u.1.ferry.is_some());
+        for (l, mut d, _) in ferries {
+            let Some(r) = d.ferry.take() else { continue };
+            let (stops, r) = crate::track::ferry::without_ports(net, &d.stops, &r, st);
+            (d.stops, d.ferry) = (stops, Some(r));
+            ops.push(Op::Line { id: l, data: Some(d) });
+        }
+        if !rail.is_empty() {
             let inv = self.w.sketch(Op::Batch(ops.clone()), false).ok();
-            for (l, mut d, running) in users {
+            for (l, mut d, running) in rail {
                 d.runs = super::lines::removal_runs(&self.w.net, l, &d, |rs| {
                     st.binary_search(&rs.node).is_err() && st.binary_search(&rs.serves).is_err()
                 });

@@ -709,15 +709,14 @@ function ferryRow(a: TrackApi, id: number): ClockBus {
     for (let k = 0; k + 1 < route.length; k += 2) routeLL.push(...packLngLat(route[k], route[k + 1]));
     busRouteLL.set(id, { route, ll: routeLL });
   }
-  // each port's landing is its stop (`ferry::plan`, in route order); its berth the kind 1 point
+  // each port's landing is its node (`stops` has none under two ports); its berth the kind 1 point
   const ports: FerryRow["ports"] = [];
-  const nodes = a.line_stops(id);
-  let p = 0;
+  const nodes = a.line_stops(id), ni = a.nodes_info_of(nodes);
   kinds.forEach((kd, i) => {
+    const p = ports.length;
     if (kd !== 1 || p >= nodes.length) return;
-    const node = nodes[p], s = stops[p++];
-    const berth: [number, number] = [routeLL[2 * i], routeLL[2 * i + 1]];
-    ports.push({ node, landing: s && s.id === node ? [s.lng, s.lat] : berth, berth });
+    const row = p * NODE_INFO_STRIDE;
+    ports.push({ node: nodes[p], landing: packLngLat(ni[row + NODE_COL.x], ni[row + NODE_COL.y]), berth: [routeLL[2 * i], routeLL[2 * i + 1]] });
   });
   return { built: r[0] === 1, route, kinds, roadM: a.ferry_m(id), stops, street: [], spacing: 0, hand: false, firstOff: false, brt: false, brtBp: false, lanes: [], townM: 0, newM: 0, laneM: 0, reach: [], routeLL, streetLL: [], ferry: { speeds, ports, boat: a.ferry_boat(id) as Boat } };
 }

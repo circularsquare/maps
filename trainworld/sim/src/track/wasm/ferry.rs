@@ -55,7 +55,7 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub fn set_ferry_line(&mut self, id: u32, ports: &[u32], points: &[f64], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, colour: u32, name: String) -> u32 {
         let r = route_from(points);
-        if let Err(i) = ferry::check(&self.w.net, id, ports, &r) {
+        if let Err(i) = ferry::check_drawn(&self.w.net, id, ports, &r) {
             return self.refuse(i);
         }
         let mut data = LineData {
@@ -74,7 +74,7 @@ impl TrackApi {
         let mut r = route_from(points);
         r.built = built;
         r.boat = boat;
-        if let Err(i) = ferry::check(&self.w.net, id, ports, &r) {
+        if let Err(i) = ferry::check_drawn(&self.w.net, id, ports, &r) {
             return self.refuse(i);
         }
         d.stops = ports.to_vec();
@@ -130,7 +130,7 @@ impl TrackApi {
         let mut r = route_from(points);
         // T-3892: the line's own boat, else a new line's
         r.boat = ferry::Boat::from_code(self.ferry_boat(line) as u64).unwrap_or_default();
-        let ok = ferry::check(net, line, ports, &r).is_ok();
+        let ok = ferry::check_drawn(net, line, ports, &r).is_ok();
         let cum = ferry::ground_cum(net, &r.points);
         let len = cum.last().copied().unwrap_or(0.0);
         let run = if ok {

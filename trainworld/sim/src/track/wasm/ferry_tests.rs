@@ -157,11 +157,7 @@ fn a_port_is_a_station_off_the_track() {
     // a passage to a station near it
     let q = port(&mut a, 250.0, "Pier 2");
     assert_eq!(a.link_stations(p, q), 0, "{}", a.issues());
-    // a ferry line holds its ports: neither goes while it stops there (taking it out of the line
-    // leaves a line its route no longer fits)
     let l = ferry_line(&mut a, &[p, q], &straight(&[0.0, 250.0], &[0, 1], 10.0));
-    assert_ne!(a.remove_station(p), 0);
-    assert!(a.issue_kinds().contains("StationInUse") && a.is_port(p) && a.line_stops(l) == vec![p, q], "{}", a.issue_kinds());
     // its route must start, stop and end at its ports' berths
     let refused = |a: &mut TrackApi, ports: &[u32], route: &[f64]| a.set_ferry_route(l, ports, route) != 0;
     assert!(refused(&mut a, &[p, q], &[0.0, 0.0, K_PORT as f64, 2.0, 250.0, 80.0, K_PORT as f64, 2.0]), "80 m off the berth");
@@ -172,6 +168,136 @@ fn a_port_is_a_station_off_the_track() {
     assert_eq!(a.set_ferry_route(l, &[p, q], &[0.0, 0.0, K_PORT as f64, 2.0, 125.0, 40.0, K_WAYPOINT as f64, 2.0, 250.0, 0.0, K_PORT as f64, 2.0]), 0, "{}", a.issues());
     assert_eq!(a.stop_times(l, 0, 0).len(), 2);
     assert!(a.ferry_m(l) > 250.0);
+    assert_eq!(a.remove_station(p), 0, "{}", a.issues());
+    assert!(!a.is_port(p) && a.station_links().is_empty() && a.line_stops(l) == vec![q]);
+}
+
+/// docs/track-and-service.md "6.9 Ferry lines": removing a port takes it out of its lines, which keep their route
+/// between the ports left.
+#[test]
+fn t7699_removing_a_port_takes_it_off_its_lines() {
+    use crate::track::ferry::Boat;
+    let at = |a: &mut TrackApi, x: f64, y: f64| {
+        assert_eq!(a.add_port(x, y - 100.0, x, y, format!("{x} {y}")), 0, "{}", a.issues());
+        a.last_port()
+    };
+    // a route at 25 km/h through (x, y, kind)
+    let route = |pts: &[(f64, f64, u8)]| pts.iter().flat_map(|p| [p.0, p.1, p.2 as f64, 25.0 / 3.6]).collect::<Vec<f64>>();
+    let built = |a: &mut TrackApi, ports: &[u32], r: &[f64]| {
+        let l = ferry_line(a, ports, r);
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        l
+    };
+    let remove = |a: &mut TrackApi, ports: &[u32]| {
+        let cash = a.cash();
+        assert_eq!(a.delete_pieces(&[], ports), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(ports.iter().all(|&p| !a.is_port(p)) && a.cash() == cash);
+    };
+    let runs = |a: &TrackApi, l: u32| a.w.svc.lines[l as usize].running && !a.line_broken(l);
+    // x, y, kind of each route point
+    let way = |a: &TrackApi, l: u32| a.ferry_route(l)[1..].chunks_exact(4).map(|c| (c[0], c[1], c[2] as u8)).collect::<Vec<_>>();
+    let (w, r) = (K_WAYPOINT, K_ROUTE);
+
+    // a middle port, then an end one
+    let mut a = api();
+    let p: Vec<u32> = [0.0, 4000.0, 8000.0, 12000.0].iter().map(|&x| at(&mut a, x, 0.0)).collect();
+    let l = built(&mut a, &p, &route(&[(0.0, 0.0, K_PORT), (4000.0, 0.0, K_PORT), (6000.0, 50.0, w), (8000.0, 0.0, K_PORT), (9000.0, 0.0, r), (12000.0, 0.0, K_PORT)]));
+    let (m, t) = (a.ferry_m(l), a.stop_times(l, 0, 0)[3]);
+    remove(&mut a, &[p[1]]);
+    assert!(runs(&a, l) && a.line_stops(l) == vec![p[0], p[2], p[3]] && a.ferry_m(l) == m);
+    assert_eq!(way(&a, l), vec![(0.0, 0.0, K_PORT), (4000.0, 0.0, r), (6000.0, 50.0, w), (8000.0, 0.0, K_PORT), (9000.0, 0.0, r), (12000.0, 0.0, K_PORT)]);
+    // the stand, and one braking and one acceleration
+    let stop = 60.0 + crate::track::ferry::quant_v(25.0 / 3.6) as f64 / BOAT_A;
+    assert!((t - a.stop_times(l, 0, 0)[2] - stop).abs() < 1e-6, "{t} {stop}");
+    let (was, cash) = (a.ferry_route(l), a.cash());
+    remove(&mut a, &[p[3]]);
+    assert!(runs(&a, l) && a.line_stops(l) == vec![p[0], p[2]]);
+    assert_eq!(way(&a, l), vec![(0.0, 0.0, K_PORT), (4000.0, 0.0, r), (6000.0, 50.0, w), (8000.0, 0.0, K_PORT)]);
+    // one undo puts back the constructed port, the stops and the route, free as a station's
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(a.w.net.station_built(p[3]) && runs(&a, l) && a.line_stops(l) == vec![p[0], p[2], p[3]]);
+    assert!(a.ferry_route(l) == was && a.cash() == cash);
+
+    // two lines, two ports in one edit, named by the question before it
+    let mut a = api();
+    let p: Vec<u32> = [0.0, 4000.0, 8000.0, 12000.0].iter().map(|&x| at(&mut a, x, 0.0)).collect();
+    let l = built(&mut a, &p, &straight(&[0.0, 4000.0, 8000.0, 12000.0], &[0, 1, 2, 3], 25.0));
+    let k = built(&mut a, &[p[1], p[2], p[3]], &straight(&[4000.0, 8000.0, 12000.0], &[0, 1, 2], 25.0));
+    let gone = [p[1], p[2]];
+    let row = |l: u32| [l as f64, 1.0, 0.0, 0.0, 2.0, p[1] as f64, p[2] as f64];
+    assert_eq!(a.removal_report(&[], &[], &[], &gone, u32::MAX), [&[0.0][..], &row(l), &row(k)].concat());
+    remove(&mut a, &gone);
+    assert!(runs(&a, l) && a.line_stops(l) == vec![p[0], p[3]] && a.ferry_m(l) == 12000.0);
+    assert!(!runs(&a, k) && !a.line_broken(k) && a.line_stops(k) == vec![p[3]]);
+
+    // no trip out to a port that is gone and back
+    let mut a = api();
+    let (p, q, s) = (at(&mut a, 0.0, 0.0), at(&mut a, 3000.0, 0.0), at(&mut a, -5000.0, 0.0));
+    let l = built(&mut a, &[p, q, p, s], &straight(&[0.0, 3000.0, 0.0, -5000.0], &[0, 1, 2, 3], 25.0));
+    remove(&mut a, &[q]);
+    assert!(runs(&a, l) && a.line_stops(l) == vec![p, s] && a.ferry_m(l) == 5000.0);
+
+    // a loop that loses its first port is as long, from its next one; of three, it is a line on the shorter side
+    let mut a = api();
+    let c: Vec<u32> = [(0.0, 0.0), (4000.0, 0.0), (4000.0, 3000.0), (0.0, 3000.0)].iter().map(|&(x, y)| at(&mut a, x, y)).collect();
+    let l = built(&mut a, &[c[0], c[1], c[2], c[3], c[0]], &route(&[(0.0, 0.0, K_PORT), (4000.0, 0.0, K_PORT), (4000.0, 3000.0, K_PORT), (0.0, 3000.0, K_PORT), (0.0, 0.0, K_PORT)]));
+    assert_eq!(a.set_ferry_boat(l, Boat::Large.code()), 0, "{}", a.issues());
+    let m = a.ferry_m(l);
+    remove(&mut a, &[c[0]]);
+    assert!(runs(&a, l) && a.line_stops(l) == vec![c[1], c[2], c[3], c[1]] && (a.ferry_m(l) - m).abs() < 1e-6);
+    assert_eq!(way(&a, l), vec![(4000.0, 0.0, K_PORT), (4000.0, 3000.0, K_PORT), (0.0, 3000.0, K_PORT), (0.0, 0.0, r), (4000.0, 0.0, K_PORT)]);
+    remove(&mut a, &[c[3]]);
+    assert!(runs(&a, l) && a.line_stops(l) == vec![c[1], c[2]]);
+    assert_eq!(way(&a, l), vec![(4000.0, 0.0, K_PORT), (4000.0, 3000.0, K_PORT)]);
+
+    // one port left, then none: the line stays, with its boat, and runs again once it has two
+    for (gone, stops) in [(c[2], vec![c[1]]), (c[1], vec![])] {
+        remove(&mut a, &[gone]);
+        assert!(a.is_ferry(l) && !runs(&a, l) && !a.line_broken(l) && a.line_stops(l) == stops);
+        assert!(way(&a, l).len() == stops.len() && a.ferry_boat(l) == Boat::Large.code());
+        let saved = a.save();
+        let mut b = api();
+        // (a save numbers its nodes afresh, so ports are told by their berths)
+        let berths = |a: &TrackApi| a.line_stops(l).iter().map(|&p| a.port_berth(p)).collect::<Vec<_>>();
+        assert!(b.load(&saved) && berths(&b) == berths(&a) && !b.line_broken(l) && b.ferry_route(l) == a.ferry_route(l));
+        assert_eq!(b.save(), saved);
+    }
+    let (p, q) = (at(&mut a, 0.0, 0.0), at(&mut a, 5000.0, 0.0));
+    assert_eq!(a.set_ferry_route(l, &[p, q], &straight(&[0.0, 5000.0], &[0, 1], 25.0)), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(runs(&a, l) && a.ferry_boat(l) == Boat::Large.code());
+
+    // blueprint: one undo puts back the port, the stops and the route; what is left may be shorter than a drawn route
+    let mut a = api();
+    let (p, q, s) = (at(&mut a, 0.0, 0.0), at(&mut a, 60.0, 0.0), at(&mut a, 4000.0, 0.0));
+    let l = ferry_line(&mut a, &[p, q, s], &straight(&[0.0, 60.0, 4000.0], &[0, 1, 2], 25.0));
+    let was = a.ferry_route(l);
+    remove(&mut a, &[s]);
+    assert!(a.line_stops(l) == vec![p, q] && a.ferry_m(l) == 60.0 && !a.line_broken(l));
+    assert_eq!(a.ferry_quote(l, &[p, q], &straight(&[0.0, 60.0], &[0, 1], 25.0), 60.0)[3], 0.0);
+    assert_eq!(a.ferry_quote(l, &[p], &straight(&[0.0], &[0], 25.0), 60.0)[3], 0.0);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.is_port(s) && a.line_stops(l) == vec![p, q, s] && a.ferry_route(l) == was);
+}
+
+#[test]
+fn t7699_a_planned_line_with_one_port_is_not_constructed() {
+    let mut a = api();
+    let (p, q) = (port(&mut a, 0.0, "P"), port(&mut a, 4000.0, "Q"));
+    let l = ferry_line(&mut a, &[p, q], &straight(&[0.0, 4000.0], &[0, 1], 25.0));
+    assert_eq!(a.remove_station(q), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(p) && !a.w.net.route_built(l));
+    assert!(a.construct_line(l) != 0 && a.issue_kinds() == "NothingToConstruct" && !a.w.net.route_built(l));
+    // with a second port it is still planned, and constructs
+    let s = port(&mut a, 5000.0, "S");
+    assert_eq!(a.set_ferry_route(l, &[p, s], &straight(&[0.0, 5000.0], &[0, 1], 25.0)), 0, "{}", a.issues());
+    assert!(!a.w.net.route_built(l) && !a.w.net.station_built(s));
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!(a.w.net.route_built(l) && a.w.net.station_built(s));
 }
 
 #[test]

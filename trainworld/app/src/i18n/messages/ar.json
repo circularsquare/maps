@@ -1445,7 +1445,6 @@
   "issues.stationCurveTight": "تنحني السكة بشدة هنا لا تسمح بوضع محطة.",
   "issues.stationFamily": "لا يمكن وضع محطة حيث تلتقي سكة الترام وسكة القطار.",
   "issues.stationHere": "توجد محطة هنا بالفعل.",
-  "issues.stationInUse": "يتوقف خط هنا. أزِل المحطة من ذلك الخط أولاً.",
   "issues.stationInWater": "لا يمكن لمحطة على مستوى الأرض أن تقف في الماء.",
   "issues.stationOnJunction": "لا يمكن وضع محطة على تقاطع.",
   "issues.stationTrack": "لم يبقَ هنا سوى السكة عند الرصيف. أزِل المحطة أولاً.",

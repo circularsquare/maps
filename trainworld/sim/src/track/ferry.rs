@@ -113,7 +113,7 @@ pub const PORT_PLATFORM: u16 = 1;
 pub const BERTH_MAX_M: f64 = 320.0;
 /// The farthest a route's `K_PORT` point may be from its port's berth, ground m.
 pub const BERTH_TOL_M: f64 = 50.0;
-/// The shortest route, ground m.
+/// The shortest route a player may draw, ground m.
 pub const MIN_ROUTE_M: f64 = 100.0;
 /// The most points a route may have.
 pub const MAX_ROUTE_POINTS: usize = 8000;
@@ -185,17 +185,26 @@ pub fn is_closed(ports: &[u32]) -> bool {
     ports.len() >= 4 && ports.first() == ports.last()
 }
 
-/// Whether a ferry line's stops (`ports`) and route make a line: two ports or more, no port twice in a
-/// row, a route of 2 to `MAX_ROUTE_POINTS` points inside the world and `MIN_ROUTE_M` long, starting and
-/// ending at a port, with one `K_PORT` point per stop within `BERTH_TOL_M` of that port's berth.
+/// Whether a route the player draws makes a line: `check`, and two ports or more with `MIN_ROUTE_M` between
+/// its ends. Removing ports may leave a line less than that, which keeps it but doesn't run it.
+pub fn check_drawn(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Result<(), Issue> {
+    check(net, l, ports, r)?;
+    if ports.len() < 2 {
+        return Err(Issue::LineStops { line: l });
+    }
+    if ground_cum(net, &r.points).last().copied().unwrap_or(0.0) < MIN_ROUTE_M {
+        return Err(Issue::LinePath { line: l });
+    }
+    Ok(())
+}
+
+/// Whether a ferry line's stops (`ports`) and route fit each other: no port twice in a row, at most
+/// `MAX_ROUTE_POINTS` points inside the world, one `K_PORT` point per stop within `BERTH_TOL_M` of that
+/// port's berth, and the route starting and ending at one (no stops: no points).
 pub fn check(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Result<(), Issue> {
     let pts = &r.points;
-    let path = Issue::LinePath { line: l };
-    if pts.len() < 2 || pts.len() > MAX_ROUTE_POINTS || !pts.iter().all(|p| p[0].is_finite() && p[1].is_finite() && net.inside_world(p[0], p[1])) {
-        return Err(path);
-    }
-    if ground_cum(net, pts).last().copied().unwrap_or(0.0) < MIN_ROUTE_M {
-        return Err(path);
+    if pts.len() > MAX_ROUTE_POINTS || !pts.iter().all(|p| p[0].is_finite() && p[1].is_finite() && net.inside_world(p[0], p[1])) {
+        return Err(Issue::LinePath { line: l });
     }
     // T-4374: each problem with the ports is its own issue, as a rail line's (`Network::check_route_with`)
     if let Some(&p) = ports.iter().find(|&&p| !net.is_port(p) || net.station_berth(p).is_none()) {
@@ -204,12 +213,10 @@ pub fn check(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Result<(),
     if let Some(w) = ports.windows(2).find(|w| w[0] == w[1]) {
         return Err(Issue::StopTwice { line: l, node: w[0] });
     }
-    if ports.len() < 2 {
-        return Err(Issue::LineStops { line: l });
-    }
     let off = Issue::StopsOffPath { line: l };
     let at = r.port_points();
-    if at.len() != ports.len() || at.first() != Some(&0) || at.last() != Some(&(pts.len() - 1)) {
+    let ends = |k: Option<&u8>| k.map_or(true, |&k| k == K_PORT);
+    if at.len() != ports.len() || !ends(r.kinds.first()) || !ends(r.kinds.last()) {
         return Err(off);
     }
     for (&i, &p) in at.iter().zip(ports) {
@@ -219,6 +226,60 @@ pub fn check(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Result<(),
         }
     }
     Ok(())
+}
+
+/// A ferry line's `stops` and route once the ports in `gone` (sorted) are removed: their points become
+/// plain route, so the boat keeps the way it sails, and what is left past the first or last stop goes. A
+/// port left twice in a row is one stop, without the trip out and back between; a loop starts at its first
+/// port left, and one of three ports is a line of two on its shorter side.
+pub fn without_ports(net: &Network, stops: &[u32], r: &FerryRoute, gone: &[u32]) -> (Vec<u32>, FerryRoute) {
+    let lost = |p: u32| gone.binary_search(&p).is_ok();
+    let mut kinds = r.kinds.clone();
+    // (index into `way`, port)
+    let mut at: Vec<(usize, u32)> = vec![];
+    for (i, &p) in r.port_points().into_iter().zip(stops) {
+        if lost(p) { kinds[i] = K_ROUTE } else { at.push((i, p)) }
+    }
+    let n = r.points.len();
+    let mut way: Vec<usize> = (0..n).collect();
+    if let Some(&(f, first)) = at.first().filter(|_| is_closed(stops) && lost(stops[0])) {
+        // the route's first point is its last again, so one of them goes
+        way = (f..n).chain(1..=f).collect();
+        for a in &mut at {
+            a.0 -= f;
+        }
+        at.push((n - 1, first));
+    }
+    let mut keep: Vec<usize> = vec![];
+    let mut left: Vec<(usize, u32)> = vec![];
+    let mut from = at.first().map_or(0, |a| a.0);
+    for (i, p) in at {
+        if left.last().map_or(true, |l| l.1 != p) {
+            keep.extend(&way[if left.is_empty() { i } else { from + 1 }..=i]);
+            left.push((keep.len() - 1, p));
+        }
+        from = i;
+    }
+    if let [a, b, c] = left[..] {
+        if a.1 == c.1 {
+            let cum = ground_cum(net, &keep.iter().map(|&i| r.points[i]).collect::<Vec<_>>());
+            if cum[b.0] <= cum[c.0] - cum[b.0] {
+                keep.truncate(b.0 + 1);
+                left.pop();
+            } else {
+                keep.drain(..b.0);
+                left.remove(0);
+            }
+        }
+    }
+    let route = FerryRoute {
+        points: keep.iter().map(|&i| r.points[i]).collect(),
+        kinds: keep.iter().map(|&i| kinds[i]).collect(),
+        v: keep.iter().map(|&i| r.v[i]).collect(),
+        built: r.built,
+        boat: r.boat,
+    };
+    (left.into_iter().map(|a| a.1).collect(), route)
 }
 
 /// The boat's speed limits along a route, run 0's way: `(from, to, m/s)` ground metres from the start,

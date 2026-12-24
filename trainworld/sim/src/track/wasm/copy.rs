@@ -95,8 +95,7 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
         PassageTooLong { a, b } => (vec![], vec![a, b], vec![]),
         NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
         | TramTrack { line } | NoTrackStop { line, .. } | NoWayBack { line } | NoLapBack { line } | OneWayReach { line } | PlatformTwice { line } | OneTrackStop { line, .. } | TurnsBackHere { line } | LineSchedule { line }
-        | NeedCrossovers { line } | NoRoomForCrossovers { line, .. }
-        | StationInUse { line, .. } => (vec![], vec![], vec![line]),
+        | NeedCrossovers { line } | NoRoomForCrossovers { line, .. } => (vec![], vec![], vec![line]),
         _ => (vec![], vec![], vec![]),
     }
 }

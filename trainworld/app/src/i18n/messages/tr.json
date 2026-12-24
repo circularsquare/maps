@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "Ray burada bir istasyon için fazla keskin kıvrılıyor.",
   "issues.stationFamily": "Tramvay rayıyla tren rayının birleştiği yerde istasyon olamaz.",
   "issues.stationHere": "Burada zaten bir istasyon var.",
-  "issues.stationInUse": "Bir hat burada duruyor. Önce istasyonu o hattan çıkar.",
   "issues.stationInWater": "Zemin seviyesindeki istasyon suda duramaz.",
   "issues.stationOnJunction": "İstasyon kavşağın üstüne kurulamaz.",
   "issues.stationTrack": "Burada yalnızca perondaki ray kaldı. Önce istasyonu kaldır.",

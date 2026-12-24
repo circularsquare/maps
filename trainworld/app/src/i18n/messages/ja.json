@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "ここは線路のカーブがきつすぎて、駅を置けません。",
   "issues.stationFamily": "トラムの線路と鉄道の線路がつながる場所には、駅を置けません。",
   "issues.stationHere": "ここにはすでに駅があります。",
-  "issues.stationInUse": "この駅に停車する路線があります。先にその路線からこの駅を外してください。",
   "issues.stationInWater": "地上の駅は水の中には置けません。",
   "issues.stationOnJunction": "分岐の上には駅を置けません。",
   "issues.stationTrack": "ここにはホーム沿いの線路だけが残っています。先に駅を撤去してください。",

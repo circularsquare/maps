@@ -1293,7 +1293,6 @@
   "issues.stationCurveTight": "이곳은 선로가 너무 급하게 휘어서 역을 놓을 수 없어요.",
   "issues.stationFamily": "트램 선로와 열차 선로가 만나는 곳에는 역을 놓을 수 없어요.",
   "issues.stationHere": "여기에는 이미 역이 있어요.",
-  "issues.stationInUse": "이곳에 정차하는 노선이 있어요. 먼저 그 노선에서 이 역을 빼세요.",
   "issues.stationInWater": "지상 역은 물 위에 세울 수 없어요.",
   "issues.stationOnJunction": "역은 분기 위에 놓을 수 없어요.",
   "issues.stationTrack": "여기는 승강장 옆 선로만 남았어요. 먼저 역을 철거하세요.",
