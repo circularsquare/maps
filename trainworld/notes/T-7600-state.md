@@ -289,3 +289,20 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   500k of context.
 - With her: never mention her end factor; show plain fits; no shorthand column names (say what the game shows).
 - Still queued: fit.py at about 22:00 (its output is now of little use; read only the total-only column).
+
+## 12-23 21:45: the rule is the core (her words); what it does not cover
+
+Told her, in this order:
+1. Shorter long trips (25-300 km) are untouched: still shared with places abroad, still on four hand-fitted numbers
+   (US, Japan, Europe, the average), still wrong for small countries the way she described.
+2. Countries where "far" is only just past 300 km (Taiwan, Czechia, Austria, Korea): trips of 300-400 km are mostly
+   the shorter kind, so the far knob cannot deliver the rule's total; left as today.
+3. Countries where the shorter kind alone is already over the rule (Greece 5.3 against 2.7; Paraguay, Honduras): the
+   knob stops at zero, they stay over.
+4. Big rises on thin evidence: with pairs no longer a test the cap at 2 has lost its reason, and the rule would raise
+   Canada (3.9 to 7.9, real 5.0, weak), Sweden, Norway, Kazakhstan, Malaysia 2-3 times with no real figure, and
+   Australia (3.6 to 7.9, real 8.2, fair).
+5. Where trips go inside a country (not a target, by her call): China's are spread evenly, Australia's sit on few
+   pairs; holiday places are a later piece.
+6. The twelve totals the rule rests on, half of them rough: the research pass.
+Suggested order to her: research pass, then build the rule with a guard for (2), then shorter trips as their own piece.
