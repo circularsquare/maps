@@ -15,7 +15,9 @@ programs closed without her word.
   minutes or less: `--trivial "<why>"`). Planners get `artifacts/trainworld/scratch/orchestrator/planner-brief.md`.
 - **Goals are checked at planning**: `tasks.md` "Goals".
 - **Track rules are approved at planning**: a plan lists every track rule it adds, changes or removes, with the row's new wording, and goes to
-  Anita before the task starts, which waits for her approval. A rule row the plan did not list goes to her after the landing.
+  Anita before the task starts, which waits for her approval. A rule row the plan did not list goes to her before the landing.
+  The message itself quotes each row's full current text next to the new one, and the full text of every row being dropped or folded
+  into another (Anita 12-24: "you really should be giving me the text before. especially for the rules we're dropping").
 - A plan has a plain paragraph "What the player will see". It names what each intermediate landing still leaves guessed or
   patched, and goes straight to the end state when that isn't much bigger. One whose test reproduces a bug starts with a run of
   about 10 minutes that only shows the test fails on master; the rest is built after.
