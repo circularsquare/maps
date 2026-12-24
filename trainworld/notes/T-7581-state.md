@@ -65,8 +65,10 @@ The sections below are a log, oldest first; "Next" is current.
 1. Handed to "trainworld orchestrator 23" on 12-24: the final report, the Money tab's Vehicles list (hers: out of this
    session's scope), the rule for old games short of cars (hers: the orchestrator's), her answer for GOALS.md Track 4
    and Track 9 to record.
-2. One question still with her: whether a bus station follows the tram stop to $4M (the plan keeps $2M).
-3. Not put to her: the rider and train parts of upkeep following a country's running-cost factor (my pick, in the plan).
+2. Answered 12-24: a bus station stays at $2M; the rider and train parts of upkeep follow a country's running-cost
+   factor. Nothing waits for her.
+3. This session's context is very long (over 500k tokens on 12-24): a new session picking this up reads this file,
+   the plan and the calls table, not the transcript.
 4. Still guesses she accepted as a set: metro's 100 km/h and 160 (240), intercity's 0.9 and 140 (210), the
    rubber-tyred row, maglev's acceleration, room and prices. Not worked out: upkeep by use for busways; a second pass
    on the icons (all new ones are placeholders).

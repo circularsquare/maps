@@ -32,8 +32,7 @@ A8. Buses keep their rule; 1.2 is only what the sheet shows. "yes sure"
 
 Also hers, 12-24: a tram stop costs twice today's ($4M at ground); a cable car station $10M, not $8M.
 
-**Waiting for her**: whether a bus station follows the tram stop to $4M (her 11-21 call priced it as a tram stop;
-asked 12-24, not answered). Nothing else.
+**Waiting for her**: nothing.
 
 **Hers, later on 12-24**
 - An old game short of cars after landing 7 is out of this plan's scope ("thats otuof scope just let main orch
@@ -42,6 +41,9 @@ asked 12-24, not answered). Nothing else.
 - Monorail below ground is a refusal, and each new kind's stations go on its own track ("monorail below ground is a
   refusal yeah. and each new kinds go on its own track i guess."): the two lines for GOALS.md Track 4 and Track 9. Her
   answer is given; recording it against the goals is the orchestrator's (`asks.py`), told 12-24.
+- A bus station stays at $2M ("i think we can leave bus station low").
+- The rider and train parts of upkeep follow a country's prices, as running costs do ("yes upkeep per rider and per
+  train should fllow country prices").
 - The rider and train parts of upkeep are shown in fare money, with a slash before the icon: "$10k + $0.10 /" and a
   person, "$15k + $0.50 /" and a train.
 
@@ -127,10 +129,10 @@ ramp floors keep a ramp's speed from falling too far.
   (boardings and disembarkings by stop already arrive there), added to the flat figure the sim gives and drained
   evenly through the day; the day's profit, its by-region twin and each line's upkeep figure read the same function
   (`workers/clockMoney.ts` `settle`, `unsettleAfter`; `game/profitEstimate.ts`).
-- Country prices: running costs are scaled by country and upkeep is not, on purpose. The check would keep the use
-  parts at world prices. My pick is the other way: the rider and train parts follow the country's running-cost
-  factor, because fares follow income (a base fare of about $0.80 where income is a tenth of the US's, against which
-  $0.20 a ride would be a quarter); the flat part stays at world prices. Not put to her; one line in the ack.
+- Country prices (hers, 12-24): the rider and train parts are multiplied by the country's running-cost factor, its
+  income per head over the US's to the power 0.5 (`game/income.ts` `runScale`; India about 0.17), as running costs
+  are. The flat part stays at world prices, as upkeep, construction and vehicles do today. Fares follow the same
+  power by default and the player can change them.
 
 **How it is shown** (her 12-24: "$10 per rider" confuses, since players do not know a game day counts 100 days). The
 game already shows prices per ride and per km in one money (a $2.50 fare, running a train $4 a km plus $2 a car) and
@@ -221,7 +223,7 @@ limits (12: `V_HSR`, `DESIGN_SPEEDS`, `DESIGN_MAX`, `SPEED_STOPS`, `LineTopSpeed
 
 ## Done when
 
-The design: she agreed A1 to A8 and the guessed rows on 12-24; the one thing under "Waiting for her" is answered;
+The design: she agreed A1 to A8 and the guessed rows on 12-24; nothing waits for her;
 this file passes docs/orchestrator/plan-check.md (second read: simplest; failing only on the goals ask she has
 since answered). Each landing sets its own exit before its first
 run; 7's is set from 6's figures.
