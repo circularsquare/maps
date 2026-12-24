@@ -316,8 +316,8 @@ invariant (1) does not hold within 1% on the rows in 2 runs, stop and report the
 
 ## Acks due to her
 
-1. The cap: no country rises; Australia and Canada stay where they are, below their real figures (asked 21:05).
-2. Published with the trips abroad switch, or earlier on its own (asked 21:05).
+1. The cap: no country rises; Australia and Canada stay where they are, below their real figures. Her "okay yeah." 21:05.
+2. Publish order against the trips abroad switch: not this plan's question (her 21:05); the orchestrators' and hers.
 3. Beijing-Shanghai at about 21 thousand a day (asked 20:07; open).
 4. France -15% and Italy -16%: Europe's fitted 3.899 goes and the cap is 2.
 5. DECISIONS.md: the rule sets a country's domestic total over 300 km, replacing 12-09's "floors, never ceilings" for
