@@ -230,10 +230,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: In-game report 1798071765, 0.4.7.4, about 7,000 stations: the track model crashes when stops are set, and the change is lost. Cause unknown: find it from the code and our own biggest saves.
   - Goal: Stop edits on that save apply
   - Other: orch15/reports/findings.md 1.2
-- T-7622 [P3] {L:small-fixes} Long ferry routes don't cross thin land (taking, 2026-12-24, agent t7622)
-  - Context: On routes of a few hundred km the search misses land a few hundred meters wide. Marseille to Genoa crosses 710 m of land, Marseille to Venice 1.2 km. Found building T-7603.
-  - Goal: Both routes cross no land
-  - Other: Untested idea: check the found route against the detailed tiles, and search finely again only where it touches land. The Italy case is left out of T-7603's standing check
 - T-7632 [P2] {L:small-fixes} The privacy page names everything the game sends
   - Context: Found while reading for T-7628: privacy.html doesn't seem to mention that failures are counted by version and device kind, or that feedback sends the graphics card's name. Check it against everything the page sends.
   - Goal: Each thing the game sends to our server is named on the privacy page, in Anita's wording
@@ -474,9 +470,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
-- T-7628 [P1] {L:map-look} The map's graphics don't die in 0.5.1 (taking, 2026-12-24, agent t7628)
-  - Context: Three in-game reports in the first two hours of 0.5.1, and probably one on Discord: the map goes white or the game won't start, because the browser took its graphics away. Before 0.5.1 it was 1 report in 67. Cause unknown.
-  - Goal: The game keeps its graphics on these players' devices, or gets them back by itself
+- T-7628 [P1] {L:map-look} Read whether fewer players lose the map's graphics
+  - Context: A browser that refused the map's graphics now gets a lighter page until the next version, and the counts say where it happened and whether it had before. The cause is still unknown. Before this, 0.5.1 had 16 losses in 1,907 plays.
+  - Goal: Players keep the map's graphics: 12 or fewer losses in the first 3,000 plays of the version that has this, over two whole days
   - Other: notes/player-bugs-2026-12-24.md
 
 ## Track and trains
