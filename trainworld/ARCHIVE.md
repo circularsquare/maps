@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7677 [P3] {L:small-fixes} No false notice that figures stopped while clicking (2026-12-24): The notice counts the time since the clock worker's last step, as the demand side already did, and a long edit says it is still working once a second. In a run of quick clicks with a 10 second limit it stayed away, and it showed when the worker was cut off. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-6459 [P3] {L:checks} Weekly rule-file prune (2026-12-24): closed without code: The weekly prune is replaced by the size limits in tasks.py check (T-7698).
 - T-7698 [P2] {L:cleanup} The agents' rules files are cut by a quarter (2026-12-24): The file every agent reads is 13,900 characters (was 27,200), the orchestrator's 21,700 (28,600), its ten smaller ones 66,600 (79,200). A second model found no lost rule. tasks.py check refuses growth past a limit.
 - T-7714 [P1] {L:small-fixes} The update card says why an old network earns less (2026-12-24): closed without code: Anita 12-24: no card for a demand change; this one goes nowhere, not in the changelog either. The rule stands in docs/changelog-style.md.
