@@ -54,7 +54,7 @@ condition for all edits alike: whether the line's stops are being edited.
      this is what helps them. It changes the order of work, never the winner.
    - With Auto-build off, a stop's place that needs a crossover can win over one on existing track, and then the game asks. A waypoint today asks
      only where no hop works on existing track. It keeps that, through one field of `Slots` that only waypoints set: without it, a click that
-     goes in today would become a question. The field goes if she says yes to the question already on her list ("Not asked for").
+     goes in today would become a question. **Settled 12-24, her yes ("yeah of course"): stops do the same as waypoints, so the field goes and the rule is one for both.**
 2. **`stop_places.rs`**: `add_stop_with`'s "try the next place when the best can't be built" becomes one function that takes the
    candidates and the commit. Stops and waypoints both call it. Without it a hop priced with a crossover that doesn't fit would refuse a
    click that goes in today. With no way at all both end in `finish_line_edit`, which saves the line unrouted (T-7726).

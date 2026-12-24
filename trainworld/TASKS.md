@@ -282,6 +282,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
+- T-7740 [P2] {L:small-fixes} Deactivating cities saves the network first
+  - Context: In a network that isn't one of the player's saves yet, the button is off with 'Save this network before deactivating cities.' Anita 12-24: 'i think we should just auto save for them instead'. Comes before the next update; the text goes.
+  - Goal: The button works there: the network is saved as the player's own, then the cities are picked
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -622,7 +625,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7731 [P3] {L:schematic-layout} Remove the schematic's unused layout stages
+- T-7731 [P3] {L:schematic-layout} Remove the schematic's unused layout stages (taking, 2026-12-24, agent t7731)
   - Context: layout.ts and blocks.ts still hold stage A, placeBlocks, DISTORT, LAYOUT and LAYOUT_R2, which nothing calls (a docs review and T-7696's reading). Players see nothing; it saves reading.
   - Goal: They are gone and the schematic draws the same
 - T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
@@ -728,7 +731,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P3] {L:track-rework} Waypoints near the end of a short dead end
+- T-7447 [P3] {L:track-rework} Waypoints near the end of a short dead end (taking, 2026-12-24, agent t7447)
   - Context: Two spots are still refused: near the end of a dead end 420 to 600 m past the stop, with one crossover beside the stop (cause not known; notes/T-7447.md, Known edges), and the exact 10 cm where a shunting train reverses, since a waypoint at a cut counts on the part before. Clicks don't snap to that spot.
   - Goal: A waypoint near the end of a dead end 420 to 600 m past the stop is taken, or the message says why not.
   - Other: Plan: notes/T-7447-plan-2.md
@@ -795,6 +798,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Two live 0.5.1.1 reports on 12-24. Tracks are joined by position, never by direction, so an up track can meet a down track and no train passes; the game says "No route near X" about a stop and never names the joint. 11 shapes, on master too (notes/T-7736.md).
   - Goal: Such a line runs, or the game says which joint is missing
   - Other: notes/player-bugs-2026-12-24.md, Third look
+- T-7739 [P2] {L:track-rework} Trains come back when full track gets room again
+  - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
+  - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -930,10 +936,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
   - Goal: The step is kept or deleted on its numbers after 20 plans
-- T-7324 [P2] {L:checks} Delete the landing trial's two scratch scripts
-  - Context: The three-day trial passed (0.595 full Rust runs per landed simulation change, under 0.6) and the unused locking code is deleted. Left: two scratch scripts, count.py and edit_tests.py in artifacts/trainworld/scratch/t7324, which the worker was refused to delete. Anita's word is needed to delete them.
-  - Goal: Both scripts are gone
-  - Other: Plan: notes/T-7324-plan.md
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: t2232 is repaired but not proven: run it once with the plain demand wait and read its delay rows (notes/T-7346.md)
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again

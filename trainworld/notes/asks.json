@@ -1,48 +1,8 @@
 [
   {
-    "id": "a-2026-12-24-47",
-    "title": "should the grey row also have a \"Find",
-    "text": "Ask Anita: should the grey row also have a \"Find a shorter way\" button that sets the line's stops again? It would have fixed 6 of the 26. I'd leave it out. (from r-d2f3a209 T-7681, report)",
-    "since": "2026-12-24",
-    "by": "Plan T-7681: detour notes and help",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-58",
-    "title": "with Auto-build crossovers off, adding a stop can",
-    "text": "Ask Anita: with Auto-build crossovers off, adding a stop can ask for a crossover even when another place on the line works without one; a waypoint takes the place that works. Should stops do the same? (from r-cda01a92 T-7727, report)",
-    "since": "2026-12-24",
-    "by": "Plan T-7727: waypoints act like stops",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-69",
-    "title": "when a phone runs out of memory in",
-    "text": "Ask Anita: when a phone runs out of memory in a game, may the game open again by itself without trips? The player could look around and build, money stands still, and the Calculate trips button opens it with trips again. Today they get \"Ran out of memory\", and opening the save again loads it exactly as before. You said yes to this for lost map graphics on 12-24, and no for running out of memory on 11-23. I'd say yes. (from r-87540c6c T-7717, report)",
-    "since": "2026-12-24",
-    "by": "Diagnose T-7717: save won't open on iPho",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-24-70",
     "title": "Lines set by train count wait minutes at their ends",
     "text": "On lines set by number of trains, may trains wait a few extra minutes at the ends to let faster trains by, as many as the latest one needs? You agreed on 12-20 to waits as long as a whole gap between trains. These lines have only 2 to 11 trains, so whole gaps would make most of them run about half as often; minutes cost about 4%, at worst 24%. Not urgent. I'd do minutes.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-71",
-    "title": "Privacy page: the last things reports send",
-    "text": "The privacy page leaves out a few things feedback reports send. OK to change 'If a game crashed while loading, it also says which cities it had and how many stations and lines.' to 'If a game crashed, it also says which cities it had and how many stations and lines.', and to add to the list: 'the size of the map on your screen, how many lines your game has, which areas were downloading or failed to load, and whether your browser agreed to keep the game's data'? Not live yet; needed before the next update.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-72",
-    "title": "Lines go back up when full track gets room again",
-    "text": "A player's lines dropped to 0 trains because the track was full, and stayed at 0 after they made room. They had to set every line again by hand. Should a line remember what you set, and go back up by itself when there's room? Today the game keeps the lower number for good. I'd say yes, as far as the room allows, the line that was there first going first. It needs a design round before building.",
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"

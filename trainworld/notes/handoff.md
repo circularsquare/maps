@@ -29,7 +29,7 @@ Keep trees: t5900 (only 0.4.7.4 build with matching data), round-bench, t6846, t
 **Unchecked:** "I5 parted rails, 4 places, Line 1a" on caracas-day-45; Vicar Lane grey wedge z16.4 Leeds. **Paused:** T-6838, T-6275.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Disk:** 51 GB free at 01:10 (15.7 GB cleared, notes/T-4088.md); world data told, its next solves can start. On her yes to a-2026-12-24-2: eight old release builds, about 57 GB; delete nothing there before it.
-**Task ids:** next free T-7739 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md and her-words-orch23-2026-12-23.md (asleep since 23:33).
+**Task ids:** next free T-7741 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md and her-words-orch23-2026-12-23.md (asleep since 23:33).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

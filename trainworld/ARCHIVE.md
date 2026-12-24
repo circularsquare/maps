@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7324 [P2] {L:checks} Delete the landing trial's two scratch scripts (2026-12-24): Both scratch scripts deleted on Anita's yes (12-24).
 - T-7672 [P3] {L:small-fixes} Gaps between drawn track pieces on a big network (2026-12-24): Where a run goes from one drawn piece to the next, both ends share one place at any angle. The drawn gap check finds 0 on the big player save, 23 before. At two spots the line now visibly crosses its neighbours, which Anita saw in pictures and called fine. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around (2026-12-24): A redraw asks the graphics card if the track and the lines painted anything; a set that came out empty is redrawn from its own buffers, and after two such views the page keeps to them. Not proven on an affected computer: the next release's reports say if it happened. A map that keeps moving, as when following a train, is repaired when it stops. Close check (Neon): done.
 - T-7726 [P1] {L:track-rework} A stop click is never refused for having no route (2026-12-24): The stop refusal T-7618 added is taken out: the stop goes in at its first place and the line shows as broken when no place can be built. The hover shows the same. Rule row R112 is dropped. Close check (Neon): done. (on the worker's report; tree unchanged).
