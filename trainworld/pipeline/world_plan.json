@@ -21739,7 +21739,7 @@
    "order": 224,
    "id": "kah",
    "name": "Kathmandu",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "NPL"
@@ -21819,10 +21819,40 @@
       "92635248B47671132402121",
       "92635248B32414534381278"
      ]
-    }
+    },
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 77.7,
+     "stations": 5.1,
+     "places": 4.9,
+     "routes": 27.2,
+     "merge": 1.5,
+     "everyday": 1.2
+    },
+    "built": "2026-12-24T16:40:26",
+    "built_sha": {
+     "json_sha256": "a74f1fe553d2d16ebdfed4628fe1b44e7545146ad649a8f6e6271ca6a50f61dc",
+     "bin_sha256": "d1a543ca4a76209883b36c4a11fec00110bd28ca104a46048ecf4ea6b90af6ba"
+    },
+    "built_on": "84eeac0a78f87129",
+    "reason": "gate: drive_factor_median 2.2535347872132085",
+    "gate": {
+     "fail": [
+      "drive_factor_median 2.2535347872132085"
+     ],
+     "warn": [
+      "fleet_range 2"
+     ]
+    },
+    "parked": "2026-12-24T16:57:52",
+    "ran_on": "bf753e2a10a7a511"
    }
   },
   {
@@ -458379,7 +458409,7 @@
    "id": "bfb",
    "name": "Butwal",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -458494,10 +458524,39 @@
      "Tinau",
      "Ribdikot",
      "Purbakhola"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 64.8,
+     "stations": 5.3,
+     "places": 3.0,
+     "routes": 31.8,
+     "merge": 1.8,
+     "everyday": 1.1
+    },
+    "built": "2026-12-24T16:40:14",
+    "built_sha": {
+     "json_sha256": "fe67fa57b6d85d36bd7b852b59f8bdeb083b3deb53ec40ba83507753230f3f71",
+     "bin_sha256": "643d7cafa79c6add05a3bb267addad9bc11e6446e8dabe3f91f857ee0f1a6bbb"
+    },
+    "built_on": "ac2d9305d71d6655",
+    "gated": "2026-12-24T16:56:58",
+    "gate": {
+     "warn": [
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "fe67fa57b6d85d36bd7b852b59f8bdeb083b3deb53ec40ba83507753230f3f71",
+     "bin_sha256": "643d7cafa79c6add05a3bb267addad9bc11e6446e8dabe3f91f857ee0f1a6bbb"
+    }
    }
   },
   {
@@ -458505,7 +458564,7 @@
    "id": "pka",
    "name": "Pokhara Lekhnath",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -458688,10 +458747,40 @@
      "Lomanthang",
      "Chame",
      "Narphu"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 73.2,
+     "stations": 10.8,
+     "places": 4.5,
+     "routes": 44.6,
+     "merge": 2.0,
+     "everyday": 1.3
+    },
+    "built": "2026-12-24T16:40:44",
+    "built_sha": {
+     "json_sha256": "d2ad398feb8d762535dbc67b76e6e86e83aa8114555358ec297b4625f8f0cf03",
+     "bin_sha256": "b205333bb1102d6972462c6d32c30c3201114f66a19c5224a11312e8dfe2b133"
+    },
+    "built_on": "93e1c0a4137c52c5",
+    "gated": "2026-12-24T16:56:58",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.718281828459045",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "d2ad398feb8d762535dbc67b76e6e86e83aa8114555358ec297b4625f8f0cf03",
+     "bin_sha256": "b205333bb1102d6972462c6d32c30c3201114f66a19c5224a11312e8dfe2b133"
+    }
    }
   },
   {
@@ -458699,7 +458788,7 @@
    "id": "kcg",
    "name": "Kalaiya",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -458820,10 +458909,40 @@
      "Durga Bhagwati",
      "Bishnu"
     ],
-    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)"
+    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)",
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 59.7,
+     "stations": 4.0,
+     "places": 3.2,
+     "routes": 32.1,
+     "merge": 2.1,
+     "everyday": 1.5
+    },
+    "built": "2026-12-24T16:40:12",
+    "built_sha": {
+     "json_sha256": "1ba1f8ee49be76e1c091a7141eb2469502dc7d15146e144da416611b6302d1b0",
+     "bin_sha256": "889d095598eeb77b3a6c5ab1f5c060bd2479a15ca7cbcc5c73acdd8be2e3beeb"
+    },
+    "built_on": "6e259f190c040b97",
+    "gated": "2026-12-24T16:56:58",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "1ba1f8ee49be76e1c091a7141eb2469502dc7d15146e144da416611b6302d1b0",
+     "bin_sha256": "889d095598eeb77b3a6c5ab1f5c060bd2479a15ca7cbcc5c73acdd8be2e3beeb"
+    }
    }
   },
   {
@@ -458831,7 +458950,7 @@
    "id": "jnk",
    "name": "Janakpur",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -458942,10 +459061,37 @@
      "Golanjor",
      "Phikkal"
     ],
-    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)"
+    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)",
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 41.5,
+     "stations": 4.5,
+     "places": 2.4,
+     "routes": 21.4,
+     "merge": 2.8,
+     "everyday": 2.0
+    },
+    "built": "2026-12-24T16:41:29",
+    "built_sha": {
+     "json_sha256": "de16d6338868259a48e774b8fc01938a250b03324b1b5fd061e2deb1c25bd036",
+     "bin_sha256": "9bfdad8b069f478c6b7d60f1b27584fc5a74cb84c012a5309741f5cf48205a4c"
+    },
+    "built_on": "d10e7795daf143c7",
+    "gated": "2026-12-24T16:56:58",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "de16d6338868259a48e774b8fc01938a250b03324b1b5fd061e2deb1c25bd036",
+     "bin_sha256": "9bfdad8b069f478c6b7d60f1b27584fc5a74cb84c012a5309741f5cf48205a4c"
+    }
    }
   },
   {
@@ -458953,7 +459099,7 @@
    "id": "bfc",
    "name": "Birendranagar",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "NPL"
@@ -459142,10 +459288,42 @@
      "Jagadulla",
      "Dolpo Buddha",
      "Chharka Tangsong"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 79.2,
+     "stations": 13.8,
+     "places": 5.1,
+     "routes": 48.7,
+     "merge": 2.5,
+     "everyday": 1.4
+    },
+    "built": "2026-12-24T16:42:47",
+    "built_sha": {
+     "json_sha256": "063198bdcb6659e3a3572157d504c1168f116a6479709e2e2d228190afdbb077",
+     "bin_sha256": "9c0a6dbec85c5328a41b86c3877e3e29e0d414463713f158c1d13e55e8739f8c"
+    },
+    "built_on": "a08f932e3c8d60d4",
+    "reason": "gate: drive_factor_median 3.080216848918031",
+    "gate": {
+     "fail": [
+      "drive_factor_median 3.080216848918031"
+     ],
+     "warn": [
+      "pop_vs_ghsl_other 1.416140715246873",
+      "road_snap_median_m 667.2",
+      "fleet_range 5"
+     ]
+    },
+    "parked": "2026-12-24T16:57:57",
+    "ran_on": "05c135e840da83f5"
    }
   },
   {
@@ -459153,7 +459331,7 @@
    "id": "btp",
    "name": "Bharatpur",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -459274,10 +459452,40 @@
      "Chitawan National Park",
      "Chitawan National Park",
      "Langtang National Park"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 89.5,
+     "stations": 11.2,
+     "places": 7.5,
+     "routes": 45.0,
+     "merge": 2.1,
+     "everyday": 1.5
+    },
+    "built": "2026-12-24T16:43:05",
+    "built_sha": {
+     "json_sha256": "f6e1c44264a93d252bba44519ddc80e01c51e29e737dbd3e030c1dba327493da",
+     "bin_sha256": "85deeba6cf7e119c2cd8151638d46b74a175eaedc03db845492db58dbae63dd6"
+    },
+    "built_on": "997b4e8b98dceeaa",
+    "gated": "2026-12-24T16:56:58",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.718281828459045",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "f6e1c44264a93d252bba44519ddc80e01c51e29e737dbd3e030c1dba327493da",
+     "bin_sha256": "85deeba6cf7e119c2cd8151638d46b74a175eaedc03db845492db58dbae63dd6"
+    }
    }
   },
   {
@@ -459285,7 +459493,7 @@
    "id": "ghh",
    "name": "Ghorahi",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -459416,10 +459624,40 @@
      "Ruru",
      "Mandavi",
      "Thawang"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 61.1,
+     "stations": 11.4,
+     "places": 4.4,
+     "routes": 36.2,
+     "merge": 2.3,
+     "everyday": 1.6
+    },
+    "built": "2026-12-24T16:42:43",
+    "built_sha": {
+     "json_sha256": "2bbd9e772fa1523a111bdcf18fd847c004cbe6cdc2e9f4ace56ce0363cb1c609",
+     "bin_sha256": "d3616476ea5ac94fd91b0e30b3a94d58706271cd18590db0552bff632d147489"
+    },
+    "built_on": "ce30e78835e94a35",
+    "gated": "2026-12-24T16:56:58",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.8045693562372267",
+      "fleet_range 3"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "2bbd9e772fa1523a111bdcf18fd847c004cbe6cdc2e9f4ace56ce0363cb1c609",
+     "bin_sha256": "d3616476ea5ac94fd91b0e30b3a94d58706271cd18590db0552bff632d147489"
+    }
    }
   },
   {
@@ -459427,7 +459665,7 @@
    "id": "ith",
    "name": "Itahari",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "NPL"
@@ -459558,10 +459796,40 @@
      "Menchayam",
      "Koshi Tappu Wildlife Reserve"
     ],
-    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)"
+    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)",
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 64.8,
+     "stations": 7.8,
+     "places": 4.1,
+     "routes": 35.6,
+     "merge": 2.0,
+     "everyday": 1.4
+    },
+    "built": "2026-12-24T16:43:28",
+    "built_sha": {
+     "json_sha256": "51e7e8f3493784b5194a3f6ac1b90c129babd05e7fea3a5e4edb4c0d04c4349b",
+     "bin_sha256": "40bbd3a1562dd28a59320002e44176722701861c576527a32c6a2a9286c486d3"
+    },
+    "built_on": "4356f57c0e37cf7c",
+    "reason": "gate: drive_factor_median 3.1779934275388384",
+    "gate": {
+     "fail": [
+      "drive_factor_median 3.1779934275388384"
+     ],
+     "warn": [
+      "fleet_range 2"
+     ]
+    },
+    "parked": "2026-12-24T16:58:02",
+    "ran_on": "7805bc0ca789f1ea"
    }
   },
   {
@@ -459569,7 +459837,7 @@
    "id": "dhg",
    "name": "Dhangadhi",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -459648,10 +459916,40 @@
      "Chure",
      "Beldandi",
      "Shuklaphanta National Park"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 51.4,
+     "stations": 5.0,
+     "places": 2.7,
+     "routes": 23.0,
+     "merge": 1.7,
+     "everyday": 1.3
+    },
+    "built": "2026-12-24T16:44:10",
+    "built_sha": {
+     "json_sha256": "18ab713fc7a5d727738dce032d28151b1f0f729ed0c849e0dc01f5dfdd4eb407",
+     "bin_sha256": "f97c9aef8fb5b8570ffc94f32d7097195e5be5d4e59e6d15f7c12362e03ffd3f"
+    },
+    "built_on": "3b8d6aec51a5969a",
+    "gated": "2026-12-24T17:05:38",
+    "gate": {
+     "warn": [
+      "pop_vs_ghsl_other 0.6344860172381709",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "18ab713fc7a5d727738dce032d28151b1f0f729ed0c849e0dc01f5dfdd4eb407",
+     "bin_sha256": "f97c9aef8fb5b8570ffc94f32d7097195e5be5d4e59e6d15f7c12362e03ffd3f"
+    }
    }
   },
   {
@@ -459659,7 +459957,7 @@
    "id": "lbm",
    "name": "Lahan",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -459762,10 +460060,39 @@
      "Sakhuwanankarkatti",
      "Nawarajpur"
     ],
-    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)"
+    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)",
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 45.6,
+     "stations": 5.9,
+     "places": 2.4,
+     "routes": 18.4,
+     "merge": 1.6,
+     "everyday": 1.4
+    },
+    "built": "2026-12-24T16:44:05",
+    "built_sha": {
+     "json_sha256": "26eb345965d10769352cd461fa52ac4037127bd3e05fd21122a86e80f8935c00",
+     "bin_sha256": "1da5a63a3389b8fa07d873edeae78b9ecd778765201485011b3f244de787a70b"
+    },
+    "built_on": "b367f85e68a4dd66",
+    "gated": "2026-12-24T16:56:58",
+    "gate": {
+     "warn": [
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "26eb345965d10769352cd461fa52ac4037127bd3e05fd21122a86e80f8935c00",
+     "bin_sha256": "1da5a63a3389b8fa07d873edeae78b9ecd778765201485011b3f244de787a70b"
+    }
    }
   },
   {
@@ -459773,7 +460100,7 @@
    "id": "pkr",
    "name": "Pokhariya",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -459878,10 +460205,40 @@
      "Parsa Wildlife Reserve",
      "Parsa Wildlife Reserve"
     ],
-    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)"
+    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)",
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 72.1,
+     "stations": 5.9,
+     "places": 4.1,
+     "routes": 32.8,
+     "merge": 1.7,
+     "everyday": 1.4
+    },
+    "built": "2026-12-24T16:45:05",
+    "built_sha": {
+     "json_sha256": "125a7cc57062a7130df9e4f1669b725597bd2e500ca2c68fb06f9463b0d52858",
+     "bin_sha256": "ccf50600725588891219bce72e56fdcb9f7971acf6c3216df04e843077e2299e"
+    },
+    "built_on": "3649e366be39b951",
+    "gated": "2026-12-24T17:05:38",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.6346490888156313",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "125a7cc57062a7130df9e4f1669b725597bd2e500ca2c68fb06f9463b0d52858",
+     "bin_sha256": "ccf50600725588891219bce72e56fdcb9f7971acf6c3216df04e843077e2299e"
+    }
    }
   },
   {
@@ -459889,7 +460246,7 @@
    "id": "bmd",
    "name": "Birtamod",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -459978,10 +460335,40 @@
      "Rong",
      "Kummayak",
      "Tumbewa"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 46.9,
+     "stations": 5.2,
+     "places": 2.3,
+     "routes": 24.5,
+     "merge": 1.9,
+     "everyday": 1.4
+    },
+    "built": "2026-12-24T16:44:54",
+    "built_sha": {
+     "json_sha256": "6775887ba56c52120970e0b949e04b37d74073d4c601ebf4e901427696d41ae3",
+     "bin_sha256": "544461affd1625ac4f27e5315b0fe8e3de9f9020d071c64e036e4140f5c5ce6c"
+    },
+    "built_on": "8c32d09c2ff625db",
+    "gated": "2026-12-24T17:05:38",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.289022796332201",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "6775887ba56c52120970e0b949e04b37d74073d4c601ebf4e901427696d41ae3",
+     "bin_sha256": "544461affd1625ac4f27e5315b0fe8e3de9f9020d071c64e036e4140f5c5ce6c"
+    }
    }
   },
   {
@@ -459989,7 +460376,7 @@
    "id": "pcu",
    "name": "Purchaudi",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "NPL"
@@ -460156,10 +460543,42 @@
      "Khaptad National Park",
      "Khaptad National Park"
     ],
-    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)"
+    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)",
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 55.4,
+     "stations": 9.3,
+     "places": 4.0,
+     "routes": 26.9,
+     "merge": 2.1,
+     "everyday": 1.3
+    },
+    "built": "2026-12-24T16:45:46",
+    "built_sha": {
+     "json_sha256": "a5dc1efa9308d3f3c3c27fc2e85cde126bf787107f409e0d74a5c2d796506fd1",
+     "bin_sha256": "3a694745fa01a630da3ad56494734ec9c75d0e0f92a1b7afd1469416ed843bf6"
+    },
+    "built_on": "99a6188e38a2b4ba",
+    "reason": "gate: drive_factor_median 3.4362302055481027",
+    "gate": {
+     "fail": [
+      "drive_factor_median 3.4362302055481027"
+     ],
+     "warn": [
+      "pop_vs_ghsl_other 0.680372404334262",
+      "road_snap_median_m 828.0",
+      "fleet_range 4"
+     ]
+    },
+    "parked": "2026-12-24T17:05:53",
+    "ran_on": "6588047840556f11"
    }
   },
   {
@@ -460167,7 +460586,7 @@
    "id": "bfd",
    "name": "Biratnagar",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -460234,10 +460653,40 @@
      "Gramthan",
      "Gauriganj",
      "Budhiganga"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 46.6,
+     "stations": 4.5,
+     "places": 3.2,
+     "routes": 16.5,
+     "merge": 1.4,
+     "everyday": 1.2
+    },
+    "built": "2026-12-24T16:48:14",
+    "built_sha": {
+     "json_sha256": "58276d70618d2257310c306553dbf04ca15e4e5b6b44fcb70fdde18cffcd52f5",
+     "bin_sha256": "8d3dcff6d577e98a20f7e4e91101a237005c4f456287237e25ce93a09990fba3"
+    },
+    "built_on": "8b7172c9963af8d4",
+    "gated": "2026-12-24T17:05:38",
+    "gate": {
+     "warn": [
+      "pop_vs_ghsl_other 0.6761228734410647",
+      "top_school_cell_pupils 6000.0"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "58276d70618d2257310c306553dbf04ca15e4e5b6b44fcb70fdde18cffcd52f5",
+     "bin_sha256": "8d3dcff6d577e98a20f7e4e91101a237005c4f456287237e25ce93a09990fba3"
+    }
    }
   },
   {
@@ -460245,7 +460694,7 @@
    "id": "neg",
    "name": "Nepalgunj",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "NPL"
@@ -460310,10 +460759,39 @@
      "Duduwa",
      "Geruwa",
      "Bardiya National Park"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 44.3,
+     "stations": 9.2,
+     "places": 2.4,
+     "routes": 17.7,
+     "merge": 1.4,
+     "everyday": 1.2
+    },
+    "built": "2026-12-24T16:48:48",
+    "built_sha": {
+     "json_sha256": "9df113d99d02443979d9e6eea70fa21269efdbae021b29db2e51fdc0bdec9b04",
+     "bin_sha256": "4625104f0cd3a8c135b3a0c1b64f14fb835715381b5f02d88f5db5a66d7281e1"
+    },
+    "built_on": "437543de20a6a49b",
+    "gated": "2026-12-24T17:05:38",
+    "gate": {
+     "warn": [
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "9df113d99d02443979d9e6eea70fa21269efdbae021b29db2e51fdc0bdec9b04",
+     "bin_sha256": "4625104f0cd3a8c135b3a0c1b64f14fb835715381b5f02d88f5db5a66d7281e1"
+    }
    }
   },
   {
@@ -460435,10 +460913,24 @@
      "Khumbupasanglahmu",
      "Likhupike"
     ],
-    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)"
+    "hand_edit": "T-7721: units the planner drops because its outlines reach over the Indian border; origin at the town (notes/T-3764-himalaya.md)",
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 48.9
+    },
+    "failed": {
+     "stage": "build:build",
+     "reason": "build failed: File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\enrich_airports.py\", line 551, in airports_in\n    zones = neighbour_zones(city, lon, lat) | {city: (country, boundary)}\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\enrich_airports.py\", line 532, in neighbour_zones\n    out[c[\"id\"]] = (c[\"country\"], shapely.geometry.shape(json.load(f)[\"features\"][0][\"geometry\"]))\nKeyError: 'country'",
+     "at": "2026-12-24T16:46:57",
+     "ran_on": "0f8a65e52b936bf6"
+    }
    }
   },
   {
@@ -460446,7 +460938,7 @@
    "id": "csa",
    "name": "Chautara SangachokGadhi",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "NPL"
@@ -460553,10 +461045,40 @@
      "Ghanglekh",
      "Tripurasundari",
      "Lisangkhu Pakhar"
-    ]
+    ],
+    "rebuilt_for": "T-7721"
    },
    "gate_relax": {
     "jobs_per_resident": "T-7721: the World Bank's employment figure gives Nepal 0.253 workers a resident, a hair over the bar"
+   },
+   "run": {
+    "claim": "20261224-162524",
+    "run_batch": "20261224-162524",
+    "steps": {
+     "build": 60.8,
+     "stations": 5.8,
+     "places": 3.4,
+     "routes": 29.1,
+     "merge": 1.6,
+     "everyday": 1.1
+    },
+    "built": "2026-12-24T16:47:30",
+    "built_sha": {
+     "json_sha256": "7450ce6a1fc991402e952fdbbcbd33a0ffd0a6a78eced996dd09526037dcdbcb",
+     "bin_sha256": "32cc4935bf281626c85d985de53d1bd48bc75b2e17b5b169ac849b2cfc4e4b5a"
+    },
+    "built_on": "62fd2b307e2eea5d",
+    "reason": "gate: drive_factor_median 3.128723206238592",
+    "gate": {
+     "fail": [
+      "drive_factor_median 3.128723206238592"
+     ],
+     "warn": [
+      "fleet_range 4"
+     ]
+    },
+    "parked": "2026-12-24T17:05:56",
+    "ran_on": "fc73d7b8c57931ed"
    }
   },
   {
@@ -460564,7 +461086,7 @@
    "id": "thp",
    "name": "Thimpu",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BTN"
@@ -460638,7 +461160,6 @@
     "rebuilt_for": "T-7721"
    },
    "run": {
-    "claim": "20261224-154839",
     "run_batch": "20261224-154839",
     "steps": {
      "build": 124.6,
@@ -460654,18 +461175,19 @@
      "bin_sha256": "9d20fe01e1d19d66268939ba2986003e7e7db45595b34152ce4558a986442e92"
     },
     "built_on": "e81e02968634bd25",
-    "reason": "gate: drive_factor_median 3.4362302055481027",
     "gate": {
-     "fail": [
-      "drive_factor_median 3.4362302055481027"
-     ],
      "warn": [
       "top_school_cell_pupils 6000.0",
+      "drive_factor_median 3.4362302055481027",
       "fleet_range 3"
      ]
     },
-    "parked": "2026-12-24T16:21:02",
-    "ran_on": "4a5d58bbb4c391f6"
+    "claim": "20261224-162524",
+    "gated": "2026-12-24T17:02:41",
+    "gate_sha": {
+     "json_sha256": "010b5e3ea49c02facc6354fed11e235410d78f7026e2ff981327de8a2d131071",
+     "bin_sha256": "9d20fe01e1d19d66268939ba2986003e7e7db45595b34152ce4558a986442e92"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "T-7721: Himalayan valleys, roads wind round ridges and climb in switchbacks (gate picture, 3.44)"
