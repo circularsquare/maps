@@ -452,7 +452,7 @@ Network diagram (docs/ui-diagram.md).
 - `CityInspector.tsx`, `CityDetails.tsx`, `AllCitiesView.tsx`, `CountryView.tsx`, `HomeButton.tsx`, `TripGraph.tsx`: city, world, country views, trip-length chart
 - `CommutersInspector.tsx`, `ClosestStations.tsx`, `PurposeBreakdown.tsx`, `PurposeSplit.tsx`: commuter selection, nearest stations, purpose charts
 - `TripInspector.tsx`, `MarketTrip.tsx`, `RouteParts.tsx`, `tripText.ts`: local/regional trip explorer
-- `AchievementsView.tsx`, `NameEdit.tsx`: full achievements view and inline rename
+- `AchievementsView.tsx`, `NameEdit.tsx`, `titleEditor.ts`: full achievements view, inline rename, and when a line's or group's title editor closes
 
 ### src/workers/
 

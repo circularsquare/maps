@@ -34,6 +34,7 @@ import { RENAME_KEY } from "../toolKeys";
 import { tipBullet } from "../tip";
 import { Chip, Icon } from "../widgets";
 import { NameEdit } from "./NameEdit";
+import { useTitleEditor } from "./titleEditor";
 import { TwoRows } from "./LineInspector";
 import { GroupChartButton } from "./SchedulePanel";
 import { t, tSeries } from "../../i18n";
@@ -82,24 +83,8 @@ export function GroupInspector({ group }: { group: number }) {
   const [editing, setEditing] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [symbol, setSymbol] = useState<string | null>(null);
-  // a click away, or Esc outside the name box (it handles its own), closes the editor
-  useEffect(() => {
-    if (!editing) return;
-    const away = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.("[data-group-edit]")) setEditing(false); };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || (e.target as Element | null)?.closest?.(".name-edit")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      setEditing(false);
-    };
-    window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", esc, true);
-    return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", esc, true); };
-  }, [editing]);
+  const titleEl = useTitleEditor(editing, () => setEditing(false));
   useEffect(() => { setEditing(false); setSymbol(null); setPreview(null); }, [group]);
-  // T-1894: the editor sits under the pinned title, so opening it scrolls the panel to its top
-  const titleEl = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (editing) scrollerOf(titleEl.current)?.scrollTo({ top: 0 }); }, [editing]);
   // how far the panel is scrolled past the diagram's top, px (0 while its top shows)
   const [past, setPast] = useState(0);
   const body = useRef<HTMLDivElement>(null);
@@ -204,7 +189,7 @@ export function GroupInspector({ group }: { group: number }) {
   const shown = lay.rows.map((row, r) => ({ row, r }));
   return (
     <>
-      <div class="title" data-group-edit ref={titleEl}>
+      <div class="title" data-title-edit ref={titleEl}>
         <button class={"badge-edit" + (editing ? " on" : "")} data-tip={t("lineTitle.edit")} aria-label={t("lineTitle.edit")}
           onClick={() => setEditing(true)} onDblClick={() => setEditing(true)}><GroupPill ls={byNum} g={group} size="lg" look={preview ? { colour: preview } : undefined} /></button>
         <NameEdit key={group} name={name} onRename={rename} control={{ open: editing, set: setEditing }} hotkey={RENAME_KEY}>
@@ -214,7 +199,7 @@ export function GroupInspector({ group }: { group: number }) {
         </NameEdit>
       </div>
       {editing && (
-        <div class="line-identity" data-group-edit>
+        <div class="line-identity" data-title-edit>
           <label>{t("groupInspector.bullet")} <input aria-label={t("groupInspector.bulletLabel")} value={symbol ?? look.symbol} placeholder={groupLabel(name)}
             onInput={(e) => setSymbol(e.currentTarget.value)} onBlur={commitSymbol} onKeyDown={(e) => { if (!composing(e) && e.key === "Enter") commitSymbol(); }} />
             {look.colour && <button class="btn icon mini" data-tip={t("groupInspector.backToColour")} aria-label={t("groupInspector.backToColour")} onClick={(e) => { e.preventDefault(); setLook({ colour: null }); }}><Icon.cycle /></button>}

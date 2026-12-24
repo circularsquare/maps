@@ -21,9 +21,8 @@ function ConstructButton({ num, build, kind }: { num: number; build: () => void;
     : t("constructButton.tipBuild", { kind, build: money(q.build) });
   const tip = action + "\n" + detail + (q?.estimate ? "\n" + t("quote.estimateTip") : "");
   return (
-    // data-line-edit: a press here is not "a click away" from the title editor, which would close it, shift the
-    // panel and eat the click; the press keeps focus in the name box (T-3891)
-    <button class="btn text line-construct" data-line-edit data-tip={tip} aria-label={action} onMouseDown={(e) => e.preventDefault()} onClick={build}>
+    // part of the title editor: building a new line leaves its naming open, the focus in the name box (T-3891)
+    <button class="btn text line-construct" data-title-edit data-tip={tip} aria-label={action} onMouseDown={(e) => e.preventDefault()} onClick={build}>
       <Icon.wrench />{price}
     </button>
   );

@@ -9,11 +9,11 @@ import { edit, renameLine } from "../../game/world";
 import { t as tr } from "../../i18n";
 import { ColourPicker } from "../ColourPicker";
 import { locateLine } from "../locate";
-import { scrollerOf } from "../scroller";
 import { Chip, Icon, ShapePicker } from "../widgets";
 import { lineMode, modeShape, setLineShape, shapeOf } from "../../game/lineShapeState";
 import { LineGroup } from "./LineGroup";
 import { NameEdit } from "./NameEdit";
+import { useTitleEditor } from "./titleEditor";
 import { composing } from "../../game/keys";
 import { RENAME_KEY } from "../toolKeys";
 
@@ -86,26 +86,7 @@ export function useLineTitle(id: string, l: LineInput | undefined) {
   const { dragColour, commitColour } = useLiveColour(l, setPreview);
   const symbolBox = useSymbolBox(l);
   useEffect(() => { if (preview !== null && l && l.colour.toLowerCase() === preview.toLowerCase()) setPreview(null); }, [l?.colour, preview]);
-  // a click away, or Esc outside the name box (it handles its own), closes the editor
-  useEffect(() => {
-    if (!editing) return;
-    const away = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.("[data-line-edit]")) setEditing(false); };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || (e.target as Element | null)?.closest?.(".name-edit")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      setEditing(false);
-    };
-    window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", esc, true);
-    return () => {
-      window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("keydown", esc, true);
-    };
-  }, [editing]);
-  // T-1894: the editor sits under the pinned title, so opening it scrolls the panel to its top
-  const titleEl = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (editing) scrollerOf(titleEl.current)?.scrollTo({ top: 0 }); }, [editing]);
+  const titleEl = useTitleEditor(editing, () => setEditing(false));
   return { id, editing, setEditing, shown: preview ?? l?.colour ?? "", dragColour, commitColour, symbolBox, titleEl };
 }
 
@@ -114,7 +95,7 @@ export type LineTitleState = ReturnType<typeof useLineTitle>;
 export function LineTitle({ l, t }: { l: LineInput; t: LineTitleState }) {
   return (
     <>
-      <div class="title" data-line-edit ref={t.titleEl}>
+      <div class="title" data-title-edit ref={t.titleEl}>
         <button class={"badge-edit" + (t.editing ? " on" : "")} data-tip={tr("lineTitle.edit")} aria-label={tr("lineTitle.edit")}
           onClick={() => t.setEditing(true)} onDblClick={() => t.setEditing(true)}><Chip line={{ ...l, colour: t.shown }} size="lg" plain /></button>
         <NameEdit key={l.id} name={l.name} onRename={(n) => renameLine(l.id, n)} prompt={renameLinePrompt.value === t.id} onPrompted={() => { renameLinePrompt.value = null; }}
@@ -125,7 +106,7 @@ export function LineTitle({ l, t }: { l: LineInput; t: LineTitleState }) {
         </NameEdit>
       </div>
       {t.editing && (
-        <div class="line-identity" data-line-edit>
+        <div class="line-identity" data-title-edit>
           <label>{tr("lineTitle.symbol")} <input aria-label={tr("lineTitle.symbolLabel")} {...t.symbolBox} /></label>
           <div class="line-shape">
             <span>{tr("lineTitle.shape")}</span>
