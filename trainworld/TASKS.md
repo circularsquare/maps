@@ -526,9 +526,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
-- T-7617 [P1] {L:track-drawing} Track drawn from a spread station bends oddly (taking, 2026-12-24, agent t7617)
-  - Context: Anita 12-23: 'can we drop the correction and do this the right way?' A new stroke is still fitted from the middle of the bundle and then slid sideways, so it dips, shows wrong speeds and can be refused as too tight. Step 1 has landed (sideways distances are their own type). The rest is under Left in the notes.
-  - Goal: New track runs from the clicked track to its target in one smooth curve, with true speed labels, and is refused only when the best curve is too tight.
+- T-7617 [P1] {L:track-drawing} Count the station edits T-7619 would refuse
+  - Context: The curve fix is in. Left is one count, not made for lack of time: how many stations in her held saves the refusal planned in T-7619 would refuse (scratch/t7617/t7617_count_tmp.rs), so she can answer it.
+  - Goal: Anita can answer T-7619's question with a real count
   - Other: Her save, diagnostics and picture: scratch/orchestrator/orch15/curve7617; Tokyo sharp corner: feedback/1798028691-c788e485-1.jpg
 - T-7619 [P2] {L:track-drawing} {waits:Anita} {after:T-7617} Changing a station re-lays its joining track smoothly
   - Need from Anita: Anita: may a station edit be refused when the joining track has no room for its curve? Asked once T-7617 has counted how often
