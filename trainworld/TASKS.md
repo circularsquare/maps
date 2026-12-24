@@ -275,6 +275,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-7575, by reading: three minutes of unbroken quick clicks keep the first click's questions unanswered, so the notice that figures stopped shows although every click is answered. No player report. Counting from the worker's last answer of any kind fixes it in a few lines.
   - Goal: The notice shows only when the game's worker really stopped answering
   - Other: clockClient.ts unansweredSince, figuresStopped.ts; notes/T-7575.md
+- T-7679 [P2] {L:small-fixes} Vehicles list with bars in the Money tab
+  - Context: Anita 12-24: 'right now we have just like 3 rows of text per type of vehicle which is hard to parse'. One row a kind with a bar: in use in the mode's color, not in use faded, spare tan, the bar longer for more vehicles. Trains becomes Vehicles.
+  - Goal: One glance shows how many vehicles of each kind run, wait and are spare
+  - Other: notes/T-7679.md; app/src/ui/MoneyTab.tsx
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
