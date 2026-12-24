@@ -306,3 +306,12 @@ Told her, in this order:
    pairs; holiday places are a later piece.
 6. The twelve totals the rule rests on, half of them rough: the research pass.
 Suggested order to her: research pass, then build the rule with a guard for (2), then shorter trips as their own piece.
+
+## 12-23 21:50
+
+- Her call: cap the far level at about 3 (2 was too aggressive); it should probably not go to 0. Proposed floor 0.5.
+  Figures: scratch t7600/cap3.py (prints which countries sit at the cap, on the rule, at the floor).
+- The draft plan file still says cap 2 and is still marked NOT AGREED; rewrite it only when she says the design is
+  settled, with: the rule as the core (her words), fitted to country totals only, cap 3, floor 0.5 if she confirms,
+  countries barely past 300 km left as today by the cap, shorter long trips a separate piece, a research pass on the
+  weak totals first.
