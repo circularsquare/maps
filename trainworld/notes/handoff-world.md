@@ -13,7 +13,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 
 0. **0.5.1 is live since 12-23 22:50** on freeze 20261223-183010 (kept). Tomorrow is mostly her bug reports and likely a hotfix from that
    freeze, so keep it. 142834 (kept) can lose its mark once the hotfix is out.
-1. **T-5548, no commuter cut: the 14 countries of 12-23 are solved and accepted, 12-24 04:50** (figures in no-cut-plan.md); the few places left are listed below. The queue is empty and its runner has ended; start it again only once the main orchestrator says T-5907 and T-7505's memory run are done.
+1. **T-5548, no commuter cut: the 14 countries of 12-23 are solved and accepted, 12-24 04:50** (figures in no-cut-plan.md); the few places left are listed below. The queue is empty and its runner has ended; start it again once the main orchestrator says these are done: zone_outlines.py run (T-5907), its new snapshot and 8800 build, T-6814's rest (T-7505's memory run is off). If T-6814 slips past 07:00 on 12-24, start without it and have it held until the solve ends.
    2-3 h in all, **running since 12-23 23:10** one after the other (merge 64fb6095b is in; runner on through start_hidden.ps1). Each run ends in a freeze and a sync of registry.json and
    market-rows.json to master, so tell the main orchestrator when they end or stop (T-7505's
    memory run waits for that). A stopped runner starts again through start_hidden.ps1 (scratch/orchestrator/rebuildq-run.cmd).
