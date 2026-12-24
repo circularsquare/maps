@@ -462,7 +462,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
-- T-7605 [P3] {L:map-look} Satellite map has no blank blocks near Japan and US (taking, 2026-12-23, agent t7605)
+- T-7605 [P3] {L:map-look} Satellite map has no blank blocks near Japan and US
   - Context: Two Discord reports: white and navy blocks over Korea and southern Quebec. Japan's and the US's own imagery is asked for there too; that its blank tiles cover the world imagery is a guess.
   - Goal: Both places show imagery
   - Other: orch15/reports/findings.md 1.3; map/basemap.ts 116-123
@@ -511,6 +511,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-23, a Discord report: 'track can still sometimes be weirdly curved !! in cases where we're drawing from a bundle where a station spreads out track. this is cleraly not the most direct / smoothest route between these two endpoints'. She wants a general fix, and why earlier ones weren't.
   - Goal: Drawn track between two ends never bends more than it must, wherever it starts, by one rule
   - Other: Her save, diagnostics and picture: scratch/orchestrator/orch15/curve7617; Tokyo sharp corner: feedback/1798028691-c788e485-1.jpg
+- T-7619 [P2] {L:track-drawing} {waits:Anita} {after:T-7617} Changing a station re-lays its joining track smoothly
+  - Need from Anita: Anita: may a station edit be refused when the joining track has no room for its curve? Asked once T-7617 has counted how often
+  - Context: T-7617 draws new track as one curve. Widening a station still slides the track that joins it sideways, which can bend it. This lays that track again as one curve. About 90 minutes for one agent (a guess).
+  - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
+  - Other: notes/T-7619-plan.md
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.

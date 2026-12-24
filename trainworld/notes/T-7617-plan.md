@@ -4,6 +4,8 @@ Planned by reading and by the calculations in `notes/T-7617.md`. Nothing was bui
 
 Anita, 12-23: "can we drop the correction and do this the right way? and make certain we dont just patch more corrections? of course dont want to hold 0.5".
 
+**Split 12-23 (orchestrator 23):** T-7617 is landing 1 only. Landing 2 (station edits re-lay the joining track) is T-7619: it adds a refusal goal T9 doesn't list, so it starts only on Anita's answer, asked with the count from landing 1's last step. Text about landing 2 below is there for context.
+
 ## 1. What the player sees
 
 - Draw track from a station that spreads its tracks, or from any side of a wide bundle: it goes straight from the track you clicked to where you point, in one smooth curve. No dip or wobble.
@@ -186,6 +188,7 @@ Do the same for points. `pis` in `EdgeData` can be read only through `line_point
 - `wasm/edits.rs` `edge_pis`: after `vertices_of` it writes the planned nodes' bare positions over the first and last points, which would drop the shift. `line_points` takes the planned nodes instead, and all of `edge_pis`'s overwriting goes.
 - `wasm/draw.rs` `resolve`: where a stroke starts partway along a piece with no corners, it takes the track's direction from the new cut to the far *node*. With a shift that direction is wrong, so the stroke would leave at an angle.
 - `world/join.rs` `vertices_of`; `net/move_plan.rs` `move_plan_ops`; `wasm/edits.rs` `free_joint`, `moved_by_inner`; `wasm/gap.rs` `build_side_pieces`.
+- `wasm/bridges.rs` line 77 builds a piece's points from its two nodes and `pis` by hand; it calls `line_points` (Neon's second check, `notes/T-7617-check2.md`).
 - `wasm/draw.rs` `split_room`, `back_on_piece`, `branch_end`, `end_station_shift`; `wasm/beside.rs` `beside_ends`, `start_side_on`.
 - `invariants.rs` `piece_shape`, `rails_kept`: a changed shift counts as a reshape.
 
@@ -307,6 +310,9 @@ The builder lists any others with old and new values. A change of rail position 
 - trainworld/sim/src/track/wasm/rebuild.rs
 - trainworld/sim/src/track/wasm/stations.rs
 - trainworld/sim/src/track/wasm/snapshot.rs#preview_start_rows
+- trainworld/sim/src/track/wasm/bridges.rs
+- trainworld/sim/src/track/wasm/across.rs#own_lanes#lane_window
+- trainworld/sim/src/track/net/stations.rs#crossover_touches_keys
 - trainworld/sim/src/bin/edit_fuzz.rs
 - trainworld/sim/src/bin/realsave.rs
 - trainworld/app/src/map/ghostLocal.ts
@@ -316,21 +322,7 @@ The builder lists any others with old and new values. A change of rail position 
 - trainworld/docs/track-and-service.md
 - trainworld/DECISIONS.md
 
-**Landing 2**
-- trainworld/sim/src/track/net/relay.rs (new)
-- trainworld/sim/src/track/ends.rs#end_eases
-- trainworld/sim/src/track/lateral.rs#ramp_lens
-- trainworld/sim/src/track/net/spread/way.rs#covered_shift_ends
-- trainworld/sim/src/track/world/ops.rs
-- trainworld/sim/src/track/world/reroute.rs
-- trainworld/sim/src/track/wasm/edits.rs#moved_by_inner
-- trainworld/sim/src/track/wasm/stations.rs
-- trainworld/sim/src/track/wasm/links.rs
-- trainworld/sim/src/track/wasm/mend.rs
-- trainworld/sim/src/track/wasm/rebuild.rs
-- trainworld/sim/src/bin/edit_fuzz.rs
-- trainworld/docs/track-rules.md
-- trainworld/docs/track-and-service.md
+Landing 2's files are in notes/T-7619-plan.md.
 
 ## Neon's check (`notes/T-7617-check.md`): which gaps were real
 
