@@ -20,9 +20,13 @@ simplified once, in one direction, with its ends kept, so neighbours still share
 points. T-1145: a coastal zone's outline then takes the sea off its coast (zone_water.py) and the
 shared runs are simplified again over the new rings; `--no-water` leaves the sea out, `--box` is a
 trial over the zones whose boxes meet it. Format: {"tol": metres, "q": grid units per degree, "zones":
-{id: [ring, ...]}, "water": {id: [ring, ...]}} (`water`: a coastal zone's sea alone, a little into its
-land, for the shade outside the focused zone); a ring is [x0, y0, dx1, dy1, ...] in grid units,
-closed (the first point is not repeated at the end).
+{id: [ring, ...]}, "water": {id: [ring, ...]}, "shapes": {realms: [ring, ...]}}; a ring is
+[x0, y0, dx1, dy1, ...] in grid units, closed (the first point is not repeated at the end).
+
+`water` and `shapes` are what the map's shade leaves clear (T-5907), stored so that the game never works
+out "the world minus the zones". `water`: a coastal zone's sea alone, a little into its land, and the
+small gaps between the two. `shapes`: a realm's area without holes, or the dead space several realms
+enclose, keyed by the realms that must all be shown for it to be clear ("laos+thailand+vietnam").
 """
 import json
 import math
@@ -33,8 +37,11 @@ from pathlib import Path
 # a script run as `python -I` has no script folder on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import geom
 import numpy as np
+import shapely
 import shared_lock  # noqa: E402
+from shapely.geometry import Polygon
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = ROOT / "data/packs"
@@ -48,6 +55,7 @@ Q = 10000  # the file's grid, 1/Q degree (about 11 m)
 G = 100000  # the app's identity grid for a shared vertex (cityBoundaries' OutlineEdges)
 M_LAT = 110574.0
 M_LON = 111320.0
+GROW = 0.0005  # degrees, about 50 m: a clear shape reaches this far over its edge, so neighbours overlap
 
 
 def pt(p):
@@ -252,6 +260,57 @@ def encode(ring):
     return flat
 
 
+def area(ring):
+    """A ring's inside, from open identity-grid vertices."""
+    return geom.polygonal(Polygon(np.asarray(ring, dtype=float) / G - [180, 90]))
+
+
+def holes(g):
+    return [Polygon(r) for p in geom.poly_parts(g) for r in p.interiors]
+
+
+def solid(polys):
+    """The union of polys grown by GROW, its holes filled, on the file's grid: [polygon without holes]."""
+    g = geom.unite(polys).buffer(GROW, join_style="mitre", mitre_limit=2)
+    # on the grid before the holes go: rounding afterwards can make a ring cross itself
+    return [Polygon(p.exterior) for p in geom.poly_parts(shapely.set_precision(g, 1 / Q))]
+
+
+def encode_solid(polys):
+    out = []
+    for p in polys:
+        e = encode([pt(c) for c in p.exterior.coords[:-1]])
+        if e is None or not Polygon(np.cumsum(np.reshape(e, (-1, 2)), axis=0)).is_valid:
+            raise SystemExit(f"a clear shape is not a valid ring near {p.exterior.coords[0]}; nothing written")
+        out.append(e)
+    return out
+
+
+def coast_gaps(land, sea):
+    """What a zone's own boundary and its sea enclose without holding it."""
+    return solid(holes(geom.unite([area(r) for r in [*land, *sea]])))
+
+
+def realm_shapes(rings, realm):
+    """{realms joined by "+": [polygon without holes]}: each realm's area, and the dead space realms enclose."""
+    zones = {}
+    for cid, rs in rings.items():
+        zones.setdefault(realm[cid], {})[cid] = [area(r) for r in rs]
+    shapes = {rid: solid([p for ps in zs.values() for p in ps]) for rid, zs in zones.items()}
+    for rid, zs in zones.items():
+        tree = shapely.STRtree(shapes[rid])
+        for cid, ps in zs.items():
+            if ps and not len(tree.query(max(ps, key=lambda p: p.area).representative_point(), predicate="within")):
+                raise SystemExit(f"{cid} is outside the clear shape of its realm {rid}; nothing written")
+    parts = [(p, rid) for rid, ps in shapes.items() for p in ps]
+    tree = shapely.STRtree([p for p, _ in parts])
+    # one at a time: two gaps a few metres apart can lie between different realms
+    for gap in [q for h in holes(geom.unite([p for p, _ in parts])) for q in solid([h])]:
+        around = sorted({parts[i][1] for i in tree.query(gap, predicate="intersects")})
+        shapes.setdefault("+".join(around), []).append(gap)
+    return shapes
+
+
 def build(tol=TOL_M, out=OUT, root=None, water=True, within=None, jobs=1, cache=CACHE):
     reg = json.loads(REG.read_text(encoding="utf-8"))
     cities = reg["cities"]
@@ -270,7 +329,7 @@ def build(tol=TOL_M, out=OUT, root=None, water=True, within=None, jobs=1, cache=
                                           prune=within is None)
         if grown:
             rings = outline_rings({cid: grown.get(cid, rs) for cid, rs in rings.items()}, tol, jobs)
-    doc = {"tol": tol, "q": Q, "zones": {}, "water": {}}
+    doc = {"tol": tol, "q": Q, "zones": {}, "water": {}, "shapes": {}}
     for cid, rs in rings.items():
         enc = [e for e in map(encode, rs) if e]
         if enc:
@@ -278,37 +337,46 @@ def build(tol=TOL_M, out=OUT, root=None, water=True, within=None, jobs=1, cache=
     for cid, rs in sea.items():
         enc = [e for e in map(encode, rs) if e]
         if enc:
-            doc["water"][cid] = enc
+            doc["water"][cid] = enc + encode_solid(coast_gaps(zones[cid], rs))
+    for key, polys in realm_shapes(rings, realm_of(cities)).items():
+        doc["shapes"][key] = encode_solid(polys)
     text = json.dumps(doc, separators=(",", ":"))
     tmp = Path(str(out) + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     shared_lock.replace_atomic(tmp, out)
     pts = sum(len(e) // 2 for z in doc["zones"].values() for e in z)
     wpts = sum(len(e) // 2 for z in doc["water"].values() for e in z)
+    spts = sum(len(e) // 2 for z in doc["shapes"].values() for e in z)
     print(f"{out.name}: {len(doc['zones'])} of {len(ids)} zones, {pts:,} points, {len(doc['water'])} with sea "
-          f"({wpts:,} points), {len(text) / 1e6:.2f} MB, {time.time() - t0:.0f} s", flush=True)
+          f"({wpts:,} points), {sum(map(len, doc['shapes'].values()))} clear shapes ({spts:,} points), {len(text) / 1e6:.2f} MB, {time.time() - t0:.0f} s", flush=True)
     if within is None and Path(out).resolve() == OUT.resolve():
         write_realms(doc, cities)
     return doc
 
 
-def write_realms(doc, cities, out_dir=OUT_DIR):
-    """T-984: split `outlines.json` into one file per realm under `data/packs/outlines/<realm>.json`."""
+def realm_of(cities):
+    """{zone id: its realm}"""
     realms = json.loads(REALMS.read_text(encoding="utf-8"))["realms"]
-    realm_ids = {r["id"] for r in realms}
+    ids = {r["id"] for r in realms}
     by_country = {cc: r["id"] for r in realms for cc in r.get("countries", ())}
+    return {c["id"]: c["realm"] if c.get("realm") in ids else by_country.get(c.get("country") or "", "_other") for c in cities}
+
+
+def write_realms(doc, cities, out_dir=OUT_DIR):
+    """T-984: split `outlines.json` into one file per realm under `data/packs/outlines/<realm>.json`. A clear shape
+    goes with the first realm of its key: it counts only once they are all shown, so that file is loaded."""
     grouped = {}
+
+    def bucket(rid):
+        return grouped.setdefault(rid, {"tol": doc["tol"], "q": doc["q"], "zones": {}, "water": {}, "shapes": {}})
+    realm = realm_of(cities)
     for c in cities:
         cid = c["id"]
-        if cid not in doc["zones"] and cid not in doc.get("water", {}):
-            continue
-        r = c.get("realm")
-        rid = r if r in realm_ids else by_country.get(c.get("country") or "", "_other")
-        bucket = grouped.setdefault(rid, {"tol": doc["tol"], "q": doc["q"], "zones": {}, "water": {}})
-        if cid in doc["zones"]:
-            bucket["zones"][cid] = doc["zones"][cid]
-        if cid in doc.get("water", {}):
-            bucket["water"][cid] = doc["water"][cid]
+        for part in ("zones", "water"):
+            if cid in doc[part]:
+                bucket(realm[cid])[part][cid] = doc[part][cid]
+    for key, rings in doc["shapes"].items():
+        bucket(key.split("+")[0])["shapes"][key] = rings
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     total = 0
@@ -330,12 +398,8 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
     out = Path(a[a.index("--out") + 1]) if "--out" in a else OUT
-    if "--split" in a:
-        reg = json.loads(REG.read_text(encoding="utf-8"))
-        write_realms(json.loads(out.read_text(encoding="utf-8")), reg["cities"])
-    else:
-        tol = float(a[a.index("--tol") + 1]) if "--tol" in a else TOL_M
-        within = [float(v) for v in a[a.index("--box") + 1].split(",")] if "--box" in a else None
-        jobs = int(a[a.index("--jobs") + 1]) if "--jobs" in a else 1
-        cache = None if "--no-cache" in a else Path(a[a.index("--cache") + 1]) if "--cache" in a else CACHE
-        build(tol, out, water="--no-water" not in a, within=within, jobs=jobs, cache=cache)
+    tol = float(a[a.index("--tol") + 1]) if "--tol" in a else TOL_M
+    within = [float(v) for v in a[a.index("--box") + 1].split(",")] if "--box" in a else None
+    jobs = int(a[a.index("--jobs") + 1]) if "--jobs" in a else 1
+    cache = None if "--no-cache" in a else Path(a[a.index("--cache") + 1]) if "--cache" in a else CACHE
+    build(tol, out, water="--no-water" not in a, within=within, jobs=jobs, cache=cache)
