@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::capacity::{crossover_diamonds, update_is_whole, ResKind};
-use crate::track::wasm::test_util::{ends, free, tool_station};
+use crate::track::wasm::test_util::{ends, free, lay_piece, tool_station};
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -241,4 +241,28 @@ fn t5121_s4_scissors_crossover_diamond_and_parallel_non_crossing() {
     assert!(crossover_diamonds(&b.w.net).is_empty(), "parallel 0->1 and 2->3 crossovers do not cross");
     assert!(b.crossings_info().is_empty());
     kept_ok(&mut b);
+
+    // T-7641: a crossover on real-network track is separated from other real-network track, as its host is.
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let mark = |c: &mut TrackApi, e: u32, sep: bool| {
+        let data = c.w.net.edge_data(e).unwrap();
+        let op = lay_piece(&c.w.net, e, EdgeData { sep, ..data });
+        assert_eq!(c.run(op), 0, "{}", c.issues());
+    };
+    let whole = edge_over(&c, 500.0);
+    mark(&mut c, whole, true);
+    let xo = add_crossover(&mut c, on_edge(whole, 400.0, 0.0), (400.0, 2.0), on_edge(whole, 600.0, 0.0), (600.0, -2.0));
+    // Laying the crossover cuts its host, and each part keeps the mark.
+    let host = edge_over(&c, 500.0);
+    let before = c.w.net.edge_count() as u32;
+    assert_eq!(c.add_route(&ends(free(500.0, -300.0), free(500.0, 300.0)), &[], 2, false), 0, "{}", c.issues());
+    let across = (before..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    mark(&mut c, across, true);
+    assert!(c.w.net.crossings.is_empty(), "both real-network: {:?}", c.w.net.crossings);
+    mark(&mut c, across, false);
+    let mut crossed: Vec<(u32, u32)> = c.w.net.crossings.iter().map(|x| (x.e1, x.e2)).collect();
+    crossed.sort_unstable();
+    crossed.dedup();
+    assert_eq!(crossed, [(host, across), (xo, across)], "drawn track crosses the host and its crossover");
 }

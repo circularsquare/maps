@@ -1,4 +1,5 @@
 # T-7641 plan: a crossover on imported track crosses only what its track crosses
+**Corrected "before" (12-24, orchestrator; replaces proof 2's 157 and 1,838)**: 286 crossings, 1,832 of 1,838 lines running (the six stopped are T-7549's), and the 41 hashes in T-7641.md. After: 0 crossings, the same 1,832 running, the same 41 hashes.
 **Rule**: track laid between the tracks of a separated piece is separated too. The mark (`EdgeData.sep`) keeps one owner, the host piece.
 A crossover's is read from its host each time crossings are worked out, never stored.
 - Why read: storing it needs a write wherever a crossover is laid and a new save step for games already converted. Crossings aren't
