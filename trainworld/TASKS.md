@@ -275,7 +275,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7740 [P2] {L:small-fixes} Deactivating cities saves the network first
+- T-7740 [P2] {L:small-fixes} Deactivating cities saves the network first (taking, 2026-12-24, agent t7740)
   - Context: In a network that isn't one of the player's saves yet, the button is off with 'Save this network before deactivating cities.' Anita 12-24: 'i think we should just auto save for them instead'. Comes before the next update; the text goes.
   - Goal: The button works there: the network is saved as the player's own, then the cities are picked
 - T-7743 [P2] {L:small-fixes} Time played without trips is saved
@@ -627,6 +627,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
+- T-7745 [P2] {L:track-simplify} Read the track code once for what to merge
+  - Context: Track code went from 82,000 to 124,000 lines since the start of December, and reorganizing it added lines on balance. Anita's yes 12-24: two or three agents read it once, after T-7661, T-7447, T-7735, T-7691 and T-7667 have landed.
+  - Goal: A short list of the biggest merges and deletions, with lines saved and what each risks, shown to Anita in plain words
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
