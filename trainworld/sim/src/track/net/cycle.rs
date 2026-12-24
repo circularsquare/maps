@@ -1255,13 +1255,12 @@ impl<'a> Pass<'a> {
             };
             let turn_s = turn_at.map(|t| self.c.turn_s.of(t));
             let free = turn_at.is_some_and(Turn::covered);
-            let with_turn = with.filter(|o| at_stop || free || matches!(o.mid, MidPieces::AndBareEnds));
             let shunt = (!at_stop && allowed(shunt_turn))
                 .then_some((run, self.c.turn_s.of(shunt_turn)));
             let mut successors = self.successors.borrow_mut();
             let parts = successors.entry(st.p).or_default();
             let mut steps: Vec<(usize, Onward)> = self
-                .next(parts, st.p, turn_s, with_turn.map(|o| (free, o)), shunt, from_shunt)
+                .next(parts, st.p, turn_s, with.filter(|o| at_stop || free || !o.not_partway).map(|o| (free, o)), shunt, from_shunt)
                 .into_iter()
                 .map(|x| (ku + usize::from(at_stop), Onward { extra_s: stand + x.extra_s, ..x }))
                 .collect();
@@ -1272,7 +1271,7 @@ impl<'a> Pass<'a> {
                 if off.mid.allows(path_edge(st.p)) && net.track_of(st.p).is_some() {
                     steps.extend(self.cands(parts, st.p, false, off).map(|x| (ku, over(x.q, Leaves::Short, x.s, 0.0, x.cand))));
                     // (one ending at the node ahead leads on through it; never a stop's node, `join_room`)
-                    if matches!(off.mid, MidPieces::Anywhere | MidPieces::AndBareEnds) {
+                    if matches!(off.mid, MidPieces::Anywhere) {
                         steps.extend(self.join_cands(parts, st.p, off).map(|(q, s, c)| (ku, over(q, Leaves::Through, s, 0.0, c))));
                     }
                 }

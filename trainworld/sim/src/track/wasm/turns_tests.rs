@@ -451,9 +451,9 @@ fn junction_turn_scene(branch_tracks: u8) -> (TrackApi, u32, u32, u32) {
     (a, start, b, fork)
 }
 
-/// T-7460 (R27, D1): two double arms meet a double stub, so a train between them reverses at the stub's bare end. A line
-/// with no other way through gets the crossover it needs there when an old save loads, and one that has it gets nothing.
-/// A drawn line stays stopped (T-7460 is open for those).
+/// T-7460 (R27, D1, R63): two double arms meet a double stub, so a train between them reverses at the stub's bare end. A
+/// line with no other way through gets the crossover it needs there, drawn or loaded from an old save, and one that has it
+/// gets nothing.
 #[test]
 fn t7460_a_bare_track_end_partway_gets_its_crossover() {
     use crate::track::wasm::test_util::{at_node, ends};
@@ -495,7 +495,19 @@ fn t7460_a_bare_track_end_partway_gets_its_crossover() {
     let (mut a, l, stops) = scene();
     assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
     let drawn = (a.line_broken(l), stub(&a));
-    assert_eq!((drawn, loaded), ((true, 0), (false, 1, vec![4, broken, 0])), "drawn: {}; loaded: {}", a.issues(), old.issues());
+    assert_eq!((drawn, loaded), ((false, 1), (false, 1, vec![4, broken, 0])), "drawn: {}; loaded: {}", a.issues(), old.issues());
+
+    let spot = a.drop_spot(singles_in(&a, 0.0, 600.0)[0]);
+    let laid = |a: &TrackApi| singles(a).iter().any(|&s| a.passes_through(s, spot));
+    assert_eq!(a.drop_auto_crossover(l, spot[0], spot[1]), 0, "{}", a.issues());
+    assert!(!laid(&a), "removed");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(laid(&a) && !a.line_broken(l), "undo restores it");
+    assert_eq!(a.drop_auto_crossover(l, spot[0], spot[1]), 0, "{}", a.issues());
+    for picked in [&stops[..2], &stops[..]] {
+        assert_eq!(a.set_stops(l, picked), 0, "{}", a.issues());
+        assert!(!laid(&a), "never laid there again");
+    }
 
     let second = old.new_line_id();
     add_line(&mut old, second, stops[1], stops[2]);

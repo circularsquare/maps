@@ -455,8 +455,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station's name in every building, so they load with none (T-3750).
 - **Old saves and turnbacks**. The game tries to repair every 0.4 rail line that fails today's checks.
   It first tries real crossovers for free. Where a train reversed partway onto the other track, the game
-  looks for a crossover on track the line already runs over. A line that finds none is tried once more after the
-  save's track joins are converted, and may then get a crossover anywhere an edit would lay one, or at a bare track end where it reverses partway.
+  looks for a crossover on track the line already runs over. None is laid at a track end partway yet, since it would
+  move the lines repaired after it (T-7460). A line that finds none is tried once more after the
+  save's track joins are converted, and may then get a crossover anywhere an edit would lay one.
   A working real turn stays even if it runs slowly. A line still without a cycle loads broken, as it would in a new game,
   except a loop set both ways whose track goes around only one way, which is set One way (E26).
   0.4 served a middle stop on one-way track once a round trip and stored no mark, so it loads as a one-way stop on the
@@ -1794,7 +1795,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   the station first (`one_way_slot`: neither run reverses there or goes over it twice), keeping the other stops' order, and only with
   none of those the rest and the ends together. A middle stop in both runs always takes the click, a half dot too. **A shift-click on an end** (T-7496, `one_way_end`) serves
   it one way if trains can run straight through it, put in the same way, and the stop next to it becomes the end: one
-  direction down each of two branches that rejoin. If they turn back there, nothing changes and the click says so
+  direction down each of two branches that rejoin. Its route is picked with no new crossover at a track end partway
+  (`Candidates::not_partway`, T-7460), since a detour over those runs through any stop; the edit may still lay one there
+  where it saves more than 20 s (D1), as after any edit. If they turn back there, nothing changes and the click says so
   (`TurnsBackHere`). An end they already run straight through (a half dot) is one way already. Plain clicks never split a line that can run without it. So a stop on each leg of a split single goes in side by
   side, one run serving each, not at the line's start with the line running out and back over the same track. A stop of a loop is served as any stop; a one-way stop that becomes an end loses the setting. Shift-clicked
   again, it is served both ways. Taken out, it loses the setting. Saved in the runs (`LRS1`, flag 16; older saves take it from their pins); `LOS1` is read from pre-`LRS1` saves. The case: legs that split and

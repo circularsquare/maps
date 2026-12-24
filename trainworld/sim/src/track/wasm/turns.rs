@@ -109,8 +109,7 @@ pub(in crate::track::wasm) enum MidRun {
     Lay,
     /// Only until a cycle closes without them (the rest are a detour offer's).
     UntilClosed,
-    /// A load's last try at a line: as `UntilClosed`, at bare track ends too (T-7460; not for drawn lines yet), and past
-    /// a closed cycle where they save `LAST_TRY_SAVES`.
+    /// A load's last try at a line: as `UntilClosed`, and past a closed cycle where they save `LAST_TRY_SAVES`.
     LastTry,
     /// A load's first repair of a line may change lanes only on the saved route, until a cycle closes.
     OwnTrack,
@@ -123,7 +122,6 @@ pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) 
     match mid {
         MidRun::Never => Candidates::turnbacks(),
         MidRun::UntilClosed | MidRun::LastTry | MidRun::OwnTrack if closed_on_track => Candidates::turnbacks(),
-        MidRun::LastTry => Candidates::and_bare_ends(),
         MidRun::OwnTrack => Candidates::own_track(),
         _ => Candidates::default(),
     }
@@ -675,7 +673,10 @@ impl TrackApi {
     /// earlier splits; on a refusal disable that candidate and search again. Mid-run lane-change candidates as `mid`
     /// allows. Err with the stops either side of a candidate no room was found for when no cycle closes without it.
     pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, refuse: bool, out: &mut Laid, known: &mut Known) -> Result<(), LayErr> {
-        let mut cands = propose_cands(mid, false);
+        // A crossover laid at a track end for one line of an old save moves the lines mended after it, so a load lays one
+        // there only for a line nothing else could mend.
+        let not_partway = out.load_repair && mid != MidRun::LastTry;
+        let mut cands = Candidates { not_partway, ..propose_cands(mid, false) };
         let mut refused = None;
         let mut best_closed: Option<RouteCost> = None;
         let mut mark_closed = out.mark();
