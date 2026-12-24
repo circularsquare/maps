@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1069",
+      "text": "Backups are listed under the version they belong to, and deleting says how many backups go with it.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7596",
+      "by": "t7596",
+      "at": "2026-12-24T08:18:51Z",
+      "rev": 1,
+      "area": "community",
+      "fix": false
+    },
+    {
+      "id": "c1068",
+      "text": "Automatic backups older than 30 days are deleted.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7596",
+      "by": "t7596",
+      "at": "2026-12-24T08:18:51Z",
+      "rev": 1,
+      "area": "community",
+      "fix": false
+    },
+    {
       "id": "c1067",
       "text": "Long ferry routes no longer cut across thin strips of land.",
       "edited": null,
