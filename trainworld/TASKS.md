@@ -490,8 +490,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
 - T-7650 [P1] {L:map-look} Lines vanish from the map while clicking around
-  - Context: New in 0.5.1, one player so far (in-game report 1798108502, Japanese): their lines soon stop showing on the map after just clicking around. Edge, Intel UHD graphics, 79 lines, open 4 minutes; the graphics were not lost, so it isn't T-7628. Suspected: the new line drawing (T-7362). Cause unknown.
-  - Goal: Lines stay on the map while a player clicks around
+  - Context: One player on 0.5.1. Not proven: most likely they clicked a line, which makes all others thin and half faded, on purpose; zoomed out they nearly disappear. An Intel driver fault isn't ruled out. Asked Anita: a minimum width for faded lines. Also left: a map line in the feedback report, after T-7632.
+  - Goal: Lines stay visible while a player clicks around, and a report says what the map was showing
   - Other: notes/player-bugs-2026-12-24.md
 
 ## Track and trains
