@@ -1537,7 +1537,9 @@ impl Network {
                 runs, vias: [&v0, &v1], one_way, tram, line, turn_s,
                 exact: [&[], &[]], lap, no_partway: false, is_exact: line.is_some_and(|l| self.line_exact[l as usize]), view, own,
             };
-            self.route_cycle(&cr).or_else(|| self.propose_cycle(&cr, &mut Candidates::default()).map(|p| p.cycle)).filter(|cy| !cy.runs[0].is_empty())
+            // An old save's repairs lay nothing at a track end partway while its joins are converted (`lay_input`).
+            let mut cands = Candidates { not_partway: self.conns_old, ..Candidates::default() };
+            self.route_cycle(&cr).or_else(|| self.propose_cycle(&cr, &mut cands).map(|p| p.cycle)).filter(|cy| !cy.runs[0].is_empty())
         };
         if prefer_circle { try_lap(LapMode::Circle).or_else(|| try_lap(LapMode::Either)) } else { try_lap(LapMode::Either) }
     }

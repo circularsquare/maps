@@ -491,6 +491,13 @@ fn t7460_a_bare_track_end_partway_gets_its_crossover() {
     old.set_load_level(crate::track::save::OLD_CYCLES);
     assert!(old.load(&a.save()));
     let loaded = (old.line_broken(broken), stub(&old), old.load_changes(&[]));
+    // T-7645: stops are priced over that crossover only where it may be laid, so not while an old save converts.
+    let back: Vec<u32> = stops.iter().rev().copied().collect();
+    let priced = [false, true].map(|converting| {
+        a.w.net.conns_old = converting;
+        a.w.net.plain_cycle([&stops, &back], None, &[], View::Planned).is_some()
+    });
+    assert_eq!(priced, [true, false]);
 
     let (mut a, l, stops) = scene();
     assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());

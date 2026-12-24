@@ -453,7 +453,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **Old saves and turnbacks**. The game tries to repair every 0.4 rail line that fails today's checks.
   It first tries real crossovers for free. Where a train reversed partway onto the other track, the game
   looks for a crossover on track the line already runs over. None is laid at a track end partway yet, since it would
-  move the lines repaired after it (T-7460). A line that finds none is tried once more after the
+  move the lines repaired after it (T-7460), and a line's stops are not picked for one either (T-7645). A line that finds none is tried once more after the
   save's track joins are converted, and may then get a crossover anywhere an edit would lay one.
   A working real turn stays even if it runs slowly. A line still without a cycle loads broken, as it would in a new game,
   except a loop set both ways whose track goes around only one way, which is set One way (E26).
