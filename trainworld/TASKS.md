@@ -202,13 +202,17 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Adding or hovering a stop at a line's end takes no longer than today, with T-7618 in
   - Other: notes/T-7639-plan.md. Built with T-7618 in one tree
 - T-7652 [P2] {L:edit-speed} Opening a save drops train spacing lines no longer need
-  - Context: Found with T-7651: a save keeps two lines spaced alike at a merge long after their trains stopped matching (Arab Homeland: line 87 runs 0.8 trains an hour, its trains could run 1.5). The first real edit then moves another line by 20 minutes and calculates everything.
+  - Context: Held for T-7654, which may make it unnecessary: once lines are kept in step by headways without waits, opening a save can work the spacing out afresh. As planned now it would also drop spacing the game has just set. Arab Homeland: a stale spacing makes the first real edit move another line by 20 minutes.
   - Goal: An edit moves only lines it concerns, also in an old save
   - Other: notes/T-7651.md. Changes T-3233: a load keeps saved spacing
-- T-7654 [P2] {L:edit-speed} Adding one train rarely moves an unrelated line
-  - Context: Found counting for T-7652: on the typical player save, 7 of 50 edits that add or take one train move line 27 by 3.4 minutes, though it isn't the line edited. Over 3 minutes means everything is calculated again. With fresh spacing it is still 6 of 50, so old saves aren't the cause.
-  - Goal: Changing one line's trains calculates everything only when it should
+- T-7654 [P2] {L:edit-speed} Adding one train can slow an unrelated line by minutes
+  - Context: Counted (notes/T-7654.md): 7 of 50 one-train edits on the typical save flip whether line 27 runs in step with the rapid that passes it, 3.4 minutes a trip, and set off a whole calculation. The 3% test for running in step reads headways that include the waits it changes itself. Plan being written.
+  - Goal: Taking a train out again puts every line back, and unrelated lines stay put
   - Other: notes/T-7652-plan.md
+- T-7656 [P3] {L:edit-speed} Calculating cities ahead on spare cores never runs
+  - Context: Found reading the code for T-7651: T-4220 built a pool that calculates some cities ahead on spare cores, but for ordinary players the later splitting of periods between cores switches it off, so the code is there and does nothing. Either it is deleted or it gets a case where it helps.
+  - Goal: No calculating code that never runs for a player
+  - Other: notes/T-7651-plan.md. After T-7651
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings

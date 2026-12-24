@@ -52,17 +52,33 @@ Paces the other way round (the line is too slow to run them: 12 on Arab Homeland
 
 **The stale night rate goes too**: every period is checked. Line 87's night goes from 0.27 to 0.46 trains an hour.
 
+**Found after the check (T-7654's count, 2026-12-24): some paces outside the limit are ones the game has just set.** Being in step shortens a line's round trip, so its own headway drops away from the pace. On the typical save, one more train on line 15 puts line 27 in step with line 34 at 957 s; its own headway is then 892 s, so the pace is 7.3% over it, past the 4.2% limit. A save made then would open with line 27 2.9 min slower, and the next edit nearby could put it back. Such saves were not in the count above. T-7654's rule (compare headways without waits) would take away the need for this plan, so **hold this plan until T-7654 is decided**.
+
 ## Simplest model
 
 Check the rule at the one place that takes saved paces, `pace_merges(true)`. Weekdays and weekends both go through it. No new state, no second pacing step, no save change.
 
 ## Changes
 
-1. `pace_merges`, `adopt` branch: a count line keeps its pace only if its own headway is within the limit. Otherwise its pace is 0 and it is in a set of its own. The limit is one expression over `PACE_SHARE`, `PACE_SLACK` and `PACE_HOLD`. It returns whether any was let go (today it always returns false).
-2. `rebuild_service`: when weekday paces were let go, `settle_unpaced(false)` runs once more and the lines it moves get their departures placed again. Otherwise nothing extra runs.
-3. `note_weekend_pace`: writes the checked paces back to `line_pace_rest`, and the lines let go join `stale_weekend_lines`' list, which already settles and places them.
-4. One pass is enough: on Arab Homeland, no pace was outside the limit after the first.
+1. `pace_merges`, `adopt` branch: a count line keeps its pace only if its own headway is within the limit. Otherwise its pace is 0 and it is in a set of its own (the sets are read after the letting go, so no set is named after a line that left it). The limit is one expression over `PACE_SHARE`, `PACE_SLACK` and `PACE_HOLD`. It returns whether any was let go (today it always returns false).
+2. `rebuild_service`, weekdays: `pace_merges(true)` and `settle_unpaced(false)` repeat until a pass lets nothing go. Every pass that repeats has let a pace go and none is ever added, so it ends by itself and needs no limit on rounds. The last pass notes the headways as they now are (`pace_in`), so opening the save again starts from the same place. With nothing to let go it is one pass, as today.
+3. Then the departures: `place_departures` for the weekday lines that moved. `place_weekend` runs when weekday **or** weekend lines moved, with the weekend lines as its list. A line that runs its weekday departures on weekends gets the new ones from `place_weekend`'s own copying step (`share`); without that call its weekend departures would stay the old ones.
+4. `note_weekend_pace`:
+   - It swaps `settle_kept` with `settle_kept_rest` along with the other weekend state, as `settle_weekend_with` already does. So a weekend pace let go drops what weekends were kept by, and the weekdays' list isn't touched.
+   - It writes the paces back to `line_pace_rest` only when one was let go. An empty `line_pace_rest` means "as on weekdays" and stays empty otherwise.
+   - The lines let go join `stale_weekend_lines`' list, which already settles and places them. That settle alternates pacing and settling as an edit does, so weekends need no loop of their own.
 5. docs/track-and-service.md "In step at a merge": "A load takes the saved pacing and its sets as they are" gets the limit. The comments that say a load keeps the pacing as it is (`Network::pace_from_save`, `LPC1` in save.rs, `TrackWorld::pace_in`) say the same.
+
+### The check's four fixes, against the code
+
+Read on master, 2026-12-24. All four are right; two are written a little differently from the check.
+
+| fix | in the code | here |
+|---|---|---|
+| Repeat until nothing is let go | Right. `pace_merges(true)` notes each headway before the settle that moves it, so the first opening would keep older notes than the second. | Change 2. The check stops after `PACE_ROUNDS` (3); that could stop with old notes, and isn't needed since it ends by itself. |
+| Weekend departures in step | Right. `rebuild_service` calls `place_weekend` only when a weekend line moved (load.rs 354-359). | Change 3. The check passes the weekday lines; that would also place anew the lines with weekends of their own, whose weekends didn't move. |
+| Weekday `settle_kept`, empty `line_pace_rest` | Right, both. `pace_merges` ends with `settle_kept.retain` (settle.rs 520), and `note_weekend_pace` (851-863) swaps rates, paces and notes but not that list. An empty list reads as the weekdays' (net/service.rs 805). | Change 4. |
+| Scripts in the worker's own folder, reading the save after loading | Right. The allowlist runs node only on scripts in `artifacts/trainworld/scratch/<tree>/`, and `paces4.mjs` reads the paces out of the file it was given. | Proof 4 and 5. |
 
 `reslot` (changing the game's hours) goes through the same load path, so it gets the check too. Paces inside the rule are untouched there.
 
@@ -73,7 +89,7 @@ Opening most saves: nothing. In a save with such a line:
 - **What gets worse:** lines that share its track can get slower. Line 89 takes 20.8 min longer in the evening. The first edit there does the same today.
 - The figures kept from last time don't match the new timetable, so that first opening starts without them and trips are calculated. It happens once per affected save. An update that changes the trip code calculates them again anyway.
 
-After that, the first edit on Arab Homeland is a small one: 2.6 min at most, so no whole calculation and no long-trip window.
+After that, the first edit on Arab Homeland is a small one: 2.6 min at most, so only the cities it touches are calculated.
 
 No new text. Changelog: one item (fix, scheduling).
 
@@ -83,7 +99,7 @@ On the typical save, 7 of 50 one-train edits move line 27 by 3.4 min and set off
 
 ## Edit time
 
-None added. At load, one comparison per paced line in a loop that already runs. One more settle only when something is let go.
+None added. At load, one comparison per paced line in a loop that already runs. More settling only when something is let go: one more round on each of the saves counted, plus the pass that finds nothing left.
 
 ## Derived state
 
@@ -111,10 +127,10 @@ Row: **Trip figures, sim**: `agent_cargo.py test --full`, and `held-saves.mjs` b
 
 It is done when:
 1. A new test in scope_tests.rs, on `merge_and_apart` (two count lines in step, weekends of their own): save it with one line's pace raised by half, weekdays and weekends, and load. That line runs its own headway on both days and the other keeps its pace. It fails on master.
-2. The tests that hold T-3233 and T-7462 pass unchanged: a save in step loads and writes back the same bytes (spacing.rs), and two lines stay in step when an edit after a load takes one just past 3% (`t7462_weekend_pacing_holds_after_a_load`).
+2. The same test saves the loaded world, loads that, and saves again: the two saves are the same to the byte, and each line that shares its weekday departures on weekends has the same ones on both days. No entry of the weekday `settle_kept` goes when only a weekend pace is let go, and a save with an empty `line_pace_rest` and nothing to let go still has it empty. The tests that hold T-3233 and T-7462 pass unchanged: a save in step loads and writes back the same bytes (spacing.rs), and two lines stay in step when an edit after a load takes one just past 3% (`t7462_weekend_pacing_holds_after_a_load`).
 3. `held-saves.mjs` passes as on master: routes don't change.
-4. `paces4.mjs` on the tree's build (`V.m` in count.mjs pointed at the tree, the script's limit set to this plan's): 0 paces outside the limit on Arab Homeland; on typical, Amsterdam and North America no line differs from master.
-5. On Arab Homeland, the benchmark's station removal right after opening moves no line by 3 min or more (counted before: 2.60).
+4. Build the tree's WASM (`agent_cargo.py wasm`). Copy `count.mjs` and `paces4.mjs` from `artifacts/trainworld/scratch/t7651/` into the worker's own scratch folder (`artifacts/trainworld/scratch/<tree>/`) and change the copies: this plan's limit, one build key for the tree and one for master, and the paces read from `a.save()` after loading, never from the file. Then: 0 paces outside the limit on Arab Homeland; on typical, Amsterdam and North America no line differs between tree and master; and on Arab Homeland, loading what `a.save()` gave moves no line.
+5. On Arab Homeland, with the same copied scripts, the benchmark's station removal right after opening moves no line by 3 min or more (counted before: 2.60).
 
 At landing, the orchestrator's figure diff on the real New York save should be 0: it keeps no pacing.
 
@@ -122,4 +138,4 @@ If the test doesn't reproduce on `merge_and_apart` in 2 runs, stop and report th
 
 ## Size
 
-One landing, small. It can go before or after T-7651. If only one can be in the next release, T-7651 helps every edit with a large window; this one helps the first edits on the saves above.
+One landing, small. It can go before or after T-7651: they share no file. This one is the smaller, and it alone makes the benchmarked edit on Arab Homeland a small one: only the cities it touches are calculated, with nothing after them.
