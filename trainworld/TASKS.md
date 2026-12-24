@@ -479,7 +479,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
-- T-7628 [P1] {L:map-look} A phone that loses the map's graphics can play on
+- T-7628 [P1] {L:map-look} A phone that loses the map's graphics can play on (taking, 2026-12-24, agent t7628)
   - Context: 7 of 13 in-game reports on 0.5.1's first night. One Android phone can't start its game: each open begins the same heavy calculation. Cause of the first loss unknown. Next: one core after a loss, then no trips after a second one. Then count again: 0.5.1 had 16 losses in 1,907 plays.
   - Goal: Players keep the map's graphics: 12 or fewer losses in the first 3,000 plays of the version that has this, over two whole days
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
