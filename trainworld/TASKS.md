@@ -116,7 +116,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: With 2 workers, a city edit on New York gives one worker 57 s and the other 27. The split is balanced for a whole calculation, and an edit skips the part that evened it out. By reading, still so on master. An even split saves about a fifth of that wait.
   - Goal: Trips after a city edit with 2 workers are split within 10% of each other
   - Other: notes/T-7561-plan.md (checked; about 80 lines). Build it only if tonight's comparison still shows the gap: `cpu.editThreads` in its JSON; if even, close
-- T-7593 [P2] {L:loading} A game's versions list shows its 0.4 original
+- T-7593 [P2] {L:loading} A game's versions list shows its 0.4 original (taking, 2026-12-23, agent t7593)
   - Context: Opening a 0.4 save converts it and keeps the original in the browser, stored apart from the game's other versions, so nothing lists it. Anita 12-23: 'why isn't it just visible as one of the versions of the save in the normal list?'
   - Goal: The original is a row under 'other versions' with its day and version; Open converts it again as a new version, and nothing built since is lost
   - Other: docs/architecture.md 'The old track model' (old-model-<slot>), 'Versions of one game'; workers/versions.ts, SavesPanel.tsx. After 0.5.1
