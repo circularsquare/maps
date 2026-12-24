@@ -14,22 +14,29 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 
 ## Still wanted in it
 
-| Task | For players | State 12-24 14:50 |
+| Task | For players | State 12-24 17:00 |
 |---|---|---|
 | T-7618, T-7639 | Editing stops doesn't stop a line | landed 12-24; one line of the big save hovers slower (T-7724) |
 | T-7654 | Lines at a junction keep their own headway | landed 12-24 |
 | T-7671 | A clearer alert where a line ends on bare track | landed 12-24 |
 | T-7677 | No false "figures stopped" notice | landed 12-24 |
 | T-6368 | Advanced track settings on an upright phone | landed 12-24 |
-| T-7681 | A long detour is named, with help | planned, after T-7618 |
-| T-7650 (P1) | Lines vanish from the map while clicking | likely cause found (the second set of stroke buffers comes out empty on some Intel graphics); new plan being written; could go out alone as a hotfix |
-| T-7716 (P1) | Saving the schematic picture crashes | filed, new on 0.5.1.1 |
+| T-7681 | A long detour is named, with help | planned and checked |
+| T-7650 (P1) | Lines vanish from the map while clicking | landed 12-24; not proven on an affected computer, the reports of this release say if it happened |
+| T-7716 (P1) | Saving the schematic picture crashes | landed 12-24 (picture made in strips); the crash itself was never reproduced |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs a player's answer, or T-7693's finding |
+| T-7200, T-7725 | How long trains wait at the ends; shorter hover for reversing trains | landed 12-24 |
+| T-7726 | A stop you add always goes in | landed 12-24 |
+| T-7727 | Waypoints act like stops; crossover price shown in Edit stops | three landings planned; A next, B after T-7447's leftover |
+| T-7661 | A line made into a loop keeps its stops | review fixes, then the full suite |
+| T-7699 | Removing a port takes that stop off its lines | in work |
+| T-7672 | Gaps in drawn lines at sharp corners | in work; Anita judges the pictures |
+| T-7729, T-7733 | "Money stands still." out again; lasting intercity note on phones | not started; both before this release |
 | T-7628 | Lost map graphics | count on 12-25 UTC says whether more is needed |
 
 ## Before publishing
 
-- The privacy page: the wording for reports (T-7649, a-2026-12-24-45) and the two checks in release-findings.md.
+- The privacy page: the wording for reports (T-7649, Anita's OK of 12-24) and the two checks in release-findings.md.
 - New translations for every string since 0.5.1.1; Anita's OK on new player text.
 - World data since the live freeze: newest 20261224-142150. 126 zones moved more than 20% (moved.md in the freeze folder); Afghanistan's trips to
   other zones are up 20-30%. Say so in the notes to players if the final freeze still shows it.
