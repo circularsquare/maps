@@ -707,6 +707,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Built again from today's sources, 51 lines on eight premade networks stop: Saint Petersburg 15, Osaka 9, Berlin 7, Toronto 6, Moscow 6, Hong Kong 5, Madrid 2, Fukuoka 1. The files players get run 49 of them. Mostly the builder adds a turnback, then refuses it for a curve too tight.
   - Goal: Every line a premade network runs today also runs when that network is built again, so those cities can be updated
   - Other: notes/T-7569.md
+- T-7594 [P3] {L:track-rework} Deleting a line beside passing tracks settles the others immediately
+  - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
+  - Goal: After such an edit the lines have the same times as when the save is reopened
+  - Other: notes/T-7589.md; build_sections in capacity/sections.rs
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
