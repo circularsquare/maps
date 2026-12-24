@@ -255,6 +255,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Two players on 0.5.1 saw track and lines vanish with the graphics still working, and their reports can't say why. The report gets the view, selection, what is hidden, how much was drawn and graphics errors; T-7649's line gets the time since the last network change. Two small fixes for a map that comes back after a loss.
   - Goal: The next report of vanished lines shows whether they were faded, hidden, never drawn or lost by the graphics card
   - Other: {after:T-7632} notes/T-7650-plan.md, Landing 2. Together with T-7649
+- T-7669 [P3] {L:small-fixes} {after:T-7661} Loop stop edits respect one-sided platforms
+  - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
+  - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
+  - Other: notes/T-7661-check.md, parts b and d
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -577,7 +581,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left by T-7590: checks/edit-size.mjs, the AWS timing runs, and four checks (t1174, t2935, t3395, t988) still open New York's real network. So do the Rust tests that only run on request: delete those nobody needs. Anita 12-23: get rid of any tests that only look at it.
   - Goal: Nothing judges the game on New York's real network alone, so slowdowns on big saves are seen
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
-- T-7666 [P1] {L:releases} Hotfix 0.5.1.1
+- T-7666 [P1] {L:releases} Hotfix 0.5.1.1 (taking, 2026-12-24, agent r0511-translate)
   - Context: Anita agreed to the cut on 12-24. Twelve small fixes from master go onto 0.5.1's own code, mainly for lost map graphics and for intercity trips that switch off by themselves. Publishing waits for her yes.
   - Goal: 0.5.1.1 is built and tested, ready for her yes
   - Other: notes/plan-0.5.1.1.md

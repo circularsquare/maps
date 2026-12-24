@@ -1,0 +1,11 @@
+# T-7661: what is settled for its second design (orchestrator 23, 12-24)
+
+The design is "Design 2" in tree t7661's notes/T-7661.md; the check is notes/T-7661-check.md (passed with fixes).
+
+- **Split.** T-7661 lands parts a, c, e and f: turning into a loop, the other lap, One way off, and nothing changed on load. Parts b and d (stop edits and
+  automatic stops, `edited_stops_in` and `autofill_in`, and deleting `every_pass`) become T-7669, with the check's three open points designed first.
+- `lap_stops` only for a closed loop with a path; open exact lines and lines without a path keep `return_stops`. An empty path is guarded.
+- Lap 1 keeps the old way back's platform picks. One way off reads the line's stops as well as lap 0, so a station only lap 1 serves stays.
+- Test `t7429_load_clears_the_return_of_an_end_loop` expects 4 instead of 5: a saved stop list doesn't change on load.
+- New tests go to rows with room (R24, D3, R62); R48 is full.
+- Built after T-7554 and T-7618 have landed. Builder: agent aa7623d032ea58eeb, tree t7661.
