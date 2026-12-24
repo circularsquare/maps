@@ -377,3 +377,21 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   total (it must have her small-country property) against all the real figures, and show her the two-knob fit with
   the cap looked at in each country's own units. Ask her for a floor only if one is still needed.
 - Asked of her: nothing.
+
+## 12-24 14:55
+
+- The three research helpers are back (T-7600.md "The research pass"): real figures for both bands in 19 countries,
+  100-300 km in 25. Web searches used: 130 of 200 (all by helpers).
+- Fits (s2/fit1.py, fit2.py, outputs .txt, T-7600.md "Her rule on the wider set"): her rule holds at world number
+  12.6; a reach rule for 100-300 km (world number 27, K 0.81M) has her property and misses by about the same factor
+  as her rule; both knobs solved together bring the shorter knob to about two thirds in most countries.
+- Two things the design has to answer, put to her 14:55: (1) the cap of about 3 on the far knob, in today's units,
+  holds Sweden, Norway, Finland below today and Australia and Canada far under real; my recommendation is to drop it,
+  since the rule already bounds each country's total; (2) the shorter knob also moves trips of 25-100 km, unchecked.
+- Running: a read-only helper on what makes trips of 25-100 km in the game and how they sit against real
+  (s2/short/report.md). When back: decide whether the shorter knob should move at all below 100 km, or whether the
+  shorter kind's fall with distance is what is off; then tell her.
+- A floor on the far knob is needed in only 4 of 66 countries (Korea, Saudi Arabia, Chile, Kyrgyzstan); not asked.
+- Not yet done: asking the trips abroad session (local_b36dd195-1aad-4e10-be88-3d83bdd9cd66) what a per-country
+  shorter knob does to its fit; only once she leans to this shape.
+- Asked of her: drop the cap on the far knob? OK to download two small tables (Finland 2016 long trips, Poland 2024)?
