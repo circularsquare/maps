@@ -265,3 +265,11 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   (T-7600.md "If being over reality is not a fault"): then nothing is lowered; the job is raising what is under
   reality. Asked: for China, which wins, the total near real or Beijing-Shanghai not under real. My pick: don't
   undershoot the pair; leave totals over; treat "China near 5" as needing the spread fix.
+
+## 12-23 21:20 (second entry)
+
+- Her correction: not "over is fine"; a good fit, over and under weighed alike, neither absolute; then x 1.2.
+- By hand (T-7600.md "A balanced fit, first by hand"): China and Japan land about at tonight's levels; Australia and
+  Canada rise; Spain, Britain, Turkey, Russia fall.
+- Running: fit.py, started with a sleep so it begins just after 22:00 (the orchestrator's timing run ends then); it
+  writes scratch t7600/fit.txt and fit.json. When it is back: show her the table; no hand-over.
