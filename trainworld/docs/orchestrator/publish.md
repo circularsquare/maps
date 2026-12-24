@@ -103,7 +103,8 @@ deploys i think, or after changing something that we think probably would affect
    `trainworld/notes/release-findings.md` ("Release prep" above); one fix round; clear
    the list after the publish.
 
-1. **Changelog review (3-pass Neon + blind railfan audit, `docs/changelog-style.md`).**
+1. **Changelog review (3-pass Neon + blind railfan audit, `docs/changelog-style.md`).** Before she is told the list is on the board, a hotfix's short one too, and again after items are added
+   (her 12-24: "please sort / do normal pass over changelog before bringing it to me").
    - Pass 1 (Neon via `gemini_audit.py`): dump `next.json` + commit log since last tag; hide reverted/hidden work, unreleased WIP regressions, and internal noise; fold iterative churn into single items or expanded feature groups; collapse Tier-2 minor fixes into `<area> bug fixes` (`collapsed: true`, dynamic `(N)` count); reword in plain lowercase prose (no LLMisms, respecting `edited != null`); sort by area and player impact; mark 1–8 `highlights`; apply on master via `changelog.py batch`.
    - Pass 2 (blind train-enthusiast via `gemini_audit.py --no-tools`): feed *only* `changelog.py preview --md` so a fresh reader with zero codebase access flags jargon, opaque mechanics, and bloat.
    - Pass 3 (Neon rewrite): apply targeted fixes via `changelog.py batch` preserving `CLAUDE.md` vocabulary (`trips`, `calculating trips`), log summary to `notes/changelog-review.md`, and tell her what changed. Run on demand and before release.
