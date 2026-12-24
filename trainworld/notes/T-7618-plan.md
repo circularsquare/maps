@@ -1,8 +1,11 @@
 # T-7618 plan: adding a station doesn't stop a running line
 
-Revised 12-24, twice: the second time after notes/T-7618-check2.md. The cause was proved on 12-23 on Connor's own save. The fix below was tried in a
-scratch copy of the crate (first on d739066e3, then on a61369336, which has T-7460) and measured natively on a busy machine: step counts are exact, seconds are rough. Nothing in the shared trees was changed.
-The trial is `artifacts/trainworld/scratch/orchestrator/orch15/connor7618/trial.patch`. It has switches and printouts in it, so read it, don't apply it.
+Revised 12-24, three times: the second after notes/T-7618-check2.md, the third to end two trips that got longer (step 6). The cause was proved on 12-23 on Connor's own save. The fix below was tried in a
+scratch copy of the crate and measured natively on a busy machine: step counts are exact, seconds are rough. The 80 clicks and master beside them were measured on 80fbad913
+(T-7617 in). Nothing in the shared trees was changed. The trial is `artifacts/trainworld/scratch/orchestrator/orch15/connor7618/trial.patch`. It has switches and printouts in it, so read it, don't apply it.
+Its switch value for this plan with T-7639 is 6961 (0 is master).
+
+**Goal (orchestrator, 12-24):** no trip longer than master's, no hover over 10 s, no click more than about twice master's. Exceptions are named under "What is left".
 
 ## In plain words
 
@@ -12,6 +15,9 @@ gave up is passed over too, so the stop lands in an odd place.
 
 **The choice: two answers, no third one.** The search gets a better estimate of the time left, so it needs far fewer steps. It gets a quick test
 that proves "no way", and then it runs until it has an answer. No new sentence, no new rule row, no caller has to handle "gave up".
+
+**And one price for every place in the stop order:** its quickest round trip, with a new crossover wherever it saves more than 20 s. That is what rule D1 says. Today only a new end of the line is priced
+so. This deletes the exception E34.
 
 ## What it does
 
@@ -24,33 +30,33 @@ that proves "no way", and then it runs until it has an answer. No new sentence, 
 | Korean save (level 41), load with its repair | 64.9M steps, 242 searches cut off, 420 s | 31.7M, none, 441 s |
 | The same save's 159 lines after the load | all run | all run, every trip time the same |
 
-40 random stop clicks per save, the same list for both, with T-7639 in (it lands with or before this one). Seconds summed, on a61369336:
+40 random stop clicks per save, the same list for both, with T-7639 in (they land together). Seconds summed:
 
-| Save | Hovers, today | New | Clicks after them, today | New | Hover searches cut off | Clicks that stop a running line |
-|---|---|---|---|---|---|---|
-| Connor | 317 | 162 | 67 | 78 | 245 -> 0 | 10 -> 4 |
-| Seoul (level 94) | 130 | 122 | 52 | 53 | 29 -> 0 | 3 -> 1 |
-| player-big | 4.7 | 5.3 | 2.1 | 2.1 | 0 | 24 -> 24 |
+| Save | Hovers, today | New | Clicks after them, today | New | Clicks that stop a running line | All trips that run in both, today | New |
+|---|---|---|---|---|---|---|---|
+| Connor | 320 | 187 | 70 | 72 | 10 -> 4 | 276,223 s | 264,593 |
+| Seoul (level 94) | 153 | 160 | 52 | 59 | 3 -> 1 | 299,433 s | 287,632 |
 
-Without T-7639 one Connor click (line 245 to station 4961) takes 284 s instead of 13. The four Seoul clicks of T-7103, hover: line 14 Yongsan 3 to 4 s
-today, 7 new; 14 Geumjeong 2.0 -> 2.5; 15 Yongsan 6.5 -> 9.8 (today that click stops the line, now it runs); 14 Daebang 2.7 -> 0.6, but see "What is left".
+No search is cut off (today 208 and 34). The four Seoul clicks of T-7103, hover then click: 14 Yongsan 3.6 + 0.6 today, 7.8 + 1.5 new; 14 Geumjeong 2.4 + 0.6, 2.2 + 1.4; 15 Yongsan 7.6 + 0.7 (it stops the
+line today), 7.1 + 1.3; 14 Daebang 3.4 + 0.8, 1.4 + 1.8. Without step 6, Daebang's click took 21 s: the stop went to a worse place, and a better order then needed five new crossovers.
 
 - **Same answers.** All lines on six saves cost the same under the old and new estimate.
-- **Changed clicks.** On Seoul each changed trip is quicker than today's, or runs where today's stopped, except line 14 to stop 134: 8,380 -> 8,616 s. Two of today's
-  searches there were cut off. I think the game then laid crossovers it had no reason to lay (D1); I didn't trace it.
-- **One changed click on Connor's save is longer**, which my first version missed: line 95 to stop 7542, a trip of 4,084 s today and 5,328 s new. Today four of
-  its hover's searches are cut off, and it picks another place in the order. The new pick prices at 7,797 s, the best of the places tried. After a real click `order_table.rs` then looks for a quicker stop order from
-  the picked place, so I think the new start leads it to a worse end. That is from the prices, not traced. That step only looks near where it starts, on master too, and this plan doesn't change it.
+- **No trip is longer than today's on the 80 clicks.** 20 are shorter, 8 lines run that today's click stops, the rest are equal.
+- **Two were longer without step 6, both for one reason:** Connor's line 95 to stop 7542 (4,084 s today, 5,328 without step 6, 3,850 with it) and Seoul's 14 to 134 (8,380, 8,616, 8,380). The estimate and the search
+  are right, and the later stop-order step has no part in it (I had guessed that; tracing shows it changes nothing there). The good place lies in the middle of the line and needs a new crossover. Today a middle place gets one only if
+  no trip exists without one. Its search on existing track gave up at the limit, the game took that for "no trip", and so priced crossovers: 4,149 s, right by luck. A search that finishes finds a slow trip on existing track
+  (8,230 s), so the crossover is never looked at, and the stop goes to the end of the line. The player got no crossover offer either.
 - **A real "no way".** 3,000 random lines on five saves (2,998 usable), with and without new crossovers: 2,100 have no way. Stations no track joins cost 0 steps; on Connor's save, with the test on, no other took over 20,000. Without
   the test the worst took 5.9M steps and 17 s, and the Vermonter with one stop made impossible took over 10M and 75 s; with it 0.4 to 0.5 s.
 - **The test never said "no way" wrongly:** those same 2,998 lines, tested from the first step, against searches that ran without it.
 - **Largest searches that do find a way:** 0.87M steps in the Korean repair, 0.6M in a click. Made-up lines with new crossovers: 14 of 300 on
   Connor's save are over 1M, the worst 15.2M and 66 s.
-- **The crate's `track::` tests:** 1,351 pass, 1 fails (`t6342_bounded_pick_matches`; step 5 says why).
+- **The crate's `track::` tests** with all six steps: the only failures are the five tests listed under "How to prove it". The checks on the estimate, the "no way" test and the floors stay silent.
+- **Old saves load as before step 6:** seven saves loaded with the old-save repair, 1,187 lines, every trip time the same with and without it.
 
 ## The fix, in this order
 
-Steps 1 and 2 change no answer and can land first. Steps 3 to 5 land together: without step 4, taking the limit away makes the 14 Yongsan click stop a running line.
+Steps 1 and 2 change no answer and can land first. Steps 3 to 6 land together: without step 4, taking the limit away makes the 14 Yongsan click stop a running line.
 
 1. **A better estimate** (`net/cycle.rs`). One table per hop, searched backward from the next stop over the track taken both ways, filled only as far as it is asked. A
    node's state is the side it is arrived at by. Turning costs the bare-end turnaround, except 0 on stretches where a run begins or a stop lends its turnaround
@@ -78,12 +84,16 @@ Steps 1 and 2 change no answer and can land first. Steps 3 to 5 land together: w
    whose floor is over the best so far, and search each only up to that best. Do this before
    `slot_cands` fills in a place's stops: that makes searches of its own, 97 of the 100 s on one click. The floor there may count an inner stop only if both runs make it at its own station:
    leave it out if `way_limited`, or if it is on the line and either run lacks it or stands in for it (`node != serves`). Ends always count: `autofill_in` always puts an end at its own station.
-   Leaving out every stop in a multi-station complex isn't needed, and it took one click from 3 to 30 s. If no track joins the clicked stop to the line (`joined`), skip the floors: hover and click of one such stop go from 1.8 to 0.5 s, as today. For a place that moves the line's end: if its search is cut by that bound, ask for a trip with new crossovers (the
-   full filter) under the same bound. None: skip it. One: do today's full work for it. Without this step Connor's worst clicks take 62 to 105 s. `t6342` counts cuts inside `price_slots`; they now happen one level
-   up, so move its counters, and don't cut under `Bound::Off`. The tables are shared between places already (one `HopBounds::scoped` around the loop): on player-big 23,283 lookups found
+   Leaving out every stop in a multi-station complex isn't needed, and it took one click from 3 to 30 s. If no track joins the clicked stop to the line (`joined`), skip the floors: hover and click of one such stop go from 1.8 to 0.5 s, as today. If a place's search is cut by that bound, ask for a trip with new crossovers under the same bound. None: skip it. One: do today's full work for it. Without this step Connor's worst clicks take 62 to 105 s. Don't cut under `Bound::Off`. The tables are shared between places already (one `HopBounds::scoped` around the loop): on player-big 23,283 lookups found
    one and 9,556 made one. What is left there is 0.6 s over 40 hovers, about 15 ms each.
+6. **One price for every place** (`price_slots`; `lay_edit` in `turns.rs`). Price each place with every kind of new crossover, at 20 s each as now, whether or not it moves the line's end and whether or not a trip on existing track exists.
+   Let the commit lay the same ones: `lay_edit` passes `MidRun::Lay` (it exists) instead of `UntilClosed`. The two must change together, or the pick is built differently from its price. This deletes the `end_move` branches,
+   `propose_cands`'s use in pricing, the skip counters, and row E34. Repairs on load and after track edits keep `UntilClosed`, so old saves convert as before.
+   **What the player sees:** where a line would take a long way around, the game now lays the crossover with the stop click, as it does for turnbacks. Until now it asked ("A crossover would save Line 1 2 min here"). With Auto-build
+   crossovers off it still asks. The text stays the same. No new string. Building it costs money when the player leaves Edit stops, as for a turnback, and a crossover the player deletes isn't laid again (R63).
+   This changes a rule players reason about, so it needs an ack from Anita. If she says no, steps 1 to 5 stand, and those two trips are longer.
 
-**Tried and dropped.** Skipping "routes but not allowed" places in the first pick too: quicker, but line 15 to stop 197 gets 18 minutes longer. Laying the priced crossovers in the commit: the same line gets 15 minutes
+**Tried and dropped.** Asking for a trip with new crossovers first, before the search on existing track: no quicker. Skipping "routes but not allowed" places in the first pick too: quicker, but line 15 to stop 197 gets 18 minutes longer. Laying the priced crossovers in the commit: the same line gets 15 minutes
 longer, and laying after the planner doesn't help Yongsan. Pricing a cut place with crossovers without redoing it: trips on two lines get longer.
 
 ## The findings
@@ -92,7 +102,7 @@ First check (notes/T-7618-check.md): the third answer's findings are gone with i
 
 Second check. I put each claim to the code, then ran the whole `track::` suite with three checks on: the estimate against every step of every search, the "no way" test after every found
 trip, and the floor against every place's real price. No check failed, over 21 million steps. With a fault planted in
-each on purpose, all three did fail, so they can. Only `t6342` fails, on the count already approved.
+each on purpose, all three did fail, so they can.
 
 - **1, the estimate too high at a stop: doesn't hold, dropped.** A train that shunts past a stop stays in the same hop, so it hasn't stopped there. The table already lets a train turn at that node for `turn`,
   which is 0 in the case Neon gives, so the trip is priced in full.
@@ -110,12 +120,17 @@ each on purpose, all three did fail, so they can. Only `t6342` fails, on the cou
 - trainworld/sim/src/track/wasm/lines.rs
 - trainworld/sim/src/track/wasm/platforms.rs
 - trainworld/sim/src/track/wasm/vias.rs
+- trainworld/sim/src/track/wasm/turns.rs#lay_edit
 - trainworld/sim/src/track/net/cycle_tests.rs
 - trainworld/sim/src/track/wasm/stop_edit_tests.rs
+- trainworld/sim/src/track/wasm/detour_tests.rs
+- trainworld/sim/src/track/wasm/crossover_tests.rs
+- trainworld/sim/src/track/wasm/tests/route_tests.rs
 - trainworld/docs/track-rules.md
+- trainworld/docs/track-and-service.md
 
-**Open trees.** t5900 also changes lines.rs. No other open tree touches these files (12-24). Keep T-7460's `not_partway` and `cands_for`: the
-trial has them now (its test in `broken_hop` is `!o.not_partway`). t7617 touches none of these files but track-rules.md, on another row.
+**Open trees (12-24).** t5900 also changes lines.rs. t7631 changes track-rules.md, and five trees track-and-service.md; here it is one sentence of "Crossover offers". The build rebases onto T-7645 (d5a32f27e, one line in
+`plain_cycle`, cycle.rs): it only acts while a 0.4 save converts. Keep it and T-7460's `not_partway` and `cands_for`.
 
 **Builder:** Claude Opus. A wrong estimate or test loses a route without any sign.
 
@@ -130,7 +145,15 @@ trial has them now (its test in `broken_hop` is `!o.not_partway`). t7617 touches
 - **Scene test, step 4** (`stop_edit_tests.rs`, from the scene library): a running line, and a clicked stop whose quickest place routes but can't be built. The line
   still runs, and the hover's path is the click's. If it doesn't reproduce in 2 tries, stop and report the shape you need.
 - **Unit test, step 2** (`cycle_tests.rs`): two stations joined by track with no legal turn for the trip. "No way", in fewer states than the search without the test. Assert states, never seconds. Take `assert!(!p.capped)` out of `cycle_tests.rs`.
-- **Rules:** no new row. D4 has 2 tests of 5: add the step 2 and step 4 tests and one for the floor. Keep `t6342` on E34; its changed count is approved. R21 is full (5 of 5).
+- **Expected results that change with step 6 (whole `track::` suite run):**
+  - `t5055_detour_1_5x_length_offer_accept_and_decline`: the long way and an offer -> the crossover is laid and the trip is 4,416 m. Run its offer part with Auto-build crossovers off, and add this result for on.
+  - `t7401_join_crossover_is_offered_and_only_where_needed`: its two-stop line "runs as before" with no crossover -> it gets one, as it saves over 20 s. The other parts of the test should stand once the scene is set up without it.
+  - `t7352_no_offer_for_a_crossover_onto_blueprint_track` (in `t7352_stop_edits_keep_a_running_line_on_built_track`): offered once the leg is built -> laid.
+  - `t6283_hover_leaves_out_the_reorder`: compares piece ids of the hover and the click, and the click now splits pieces. Compare the routes; the rule stays.
+  - `t6342_bounded_pick_matches` tests E34. With the row gone, keep only its part that the cut and uncut picks are the same, and put that on D4.
+- **Test for step 6** (`stop_edit_tests.rs`, on D1 or D4): a line whose best place for a new stop is in the middle and needs a crossover, and that also has a slow trip on existing track. The stop goes in the middle, the crossover is laid, and
+  the trip is no longer than for any other place.
+- **Rules:** no new row, and E34 goes. D4 has 2 tests of 5: add the step 2 and step 4 tests and one for the floor. D1 is full (5 of 5). R21 is full (5 of 5).
 - **Edit work:** `node trainworld/checks/edit-work.mjs <tree>` once (New York, against master), after building the tree's WASM. The verdict goes in the report.
 - **On the saves (orchestrator, at landing):** Connor's Vermonter clicks put Montreal first and leave the line running; the four Seoul clicks. My scripts are in the scratch folder above; a worker
   can't reach it, so copy what it needs into its own.
@@ -138,7 +161,9 @@ trial has them now (its test in `broken_hop` is `!o.not_partway`). t7617 touches
 ## What is left after this
 
 - `lay_far_end` is T-7639 (notes/T-7639-plan.md). It lands with or before this. The next best place of step 4 isn't in its loop, so it stays here.
-- **14 Yongsan's hover stays about 3 s slower** than today: 2.4 s to find that the first place can't be built, 1.9 s to pick and build the second.
-- **One Seoul click can take 21 s after a 0.6 s hover:** 14 Daebang, right after the other three. The game tries a better stop order (`order_table.rs`), which needs five new crossovers, and `lay_input` lays one at a time
-  with up to three whole searches after each. Today those searches are cut off. Notes and a trial that halves it are in T-7639's plan.
+- **14 Yongsan's hover:** 3.6 s today, about 8 new (accepted). Its first place can't be built, so a second pick is needed.
+- **Seven hovers stay over 10 s** (ten today). Seconds, today -> new. Connor: 50 to 4991 36 -> 36, 83 to 14857 26 -> 21, 52 to 12481 42 -> 17, 57 to 3625 9 -> 13 (its trip falls from 10,719 to 4,420 s), 245 to 4961 26 -> 12, 184 to 4901 17 -> 11.
+  Seoul: 7 to 981 9.6 -> 10.6. I found nothing cheap. For 50 to 4991, 26 of 40 s goes to working out, for each of 45 places, which way the line stops at stations on one-way track (`autofill_in`); that is a task
+  of its own. In the others it is the searches themselves, then laying the crossovers.
+- **Clicks over twice today's:** 224 to 20713 0.3 -> 2.3 s, 83 to 14857 0.2 -> 6.5, 245 to 4961 0.5 -> 5.2, 106 to 4887 0.9 -> 2.2 (all four stop the line today, now it runs), Seoul's 15 to 56 1.2 -> 4.1 (shorter trip), and a few of 2 s or less.
 - T-7103 can close when this lands: a "no way" is then proved without a limit. That also answers its open question to Anita about a lower limit (ask a-2026-12-19-55).

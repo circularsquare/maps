@@ -1,7 +1,9 @@
 # T-7639 plan: the far-end crossover is tried at the nearest spot, then stops
 
-Written 12-24. Read and tried in a scratch copy of the crate (master at a61369336, with T-7618's trial patch on it), measured natively on a busy
-machine: counts are exact, seconds are rough. Nothing in the shared trees was changed. Lands before or with T-7618.
+Written 12-24, revised the same day. Read and tried in a scratch copy of the crate with T-7618's trial patch on it, measured natively on a busy machine: counts are exact, seconds are rough.
+Master and the trial were both measured on 80fbad913 (T-7617 in). Nothing in the shared trees was changed. Lands with T-7618.
+
+**Goal (orchestrator, 12-24):** no trip longer than master's, no hover over 10 s, no click more than about twice master's. Exceptions are named under "What is left".
 
 ## In plain words
 
@@ -38,39 +40,38 @@ In `lay_far_end`, keep the list and its order. Remember for each side (past the 
 - A place the player removed a crossover from (`on_dropped`) doesn't count either: go on to the next.
 - `lay_input` still calls it again after a success, so the other end, or the other side, gets its turn. That is at most two crossovers laid for nothing per end and round.
 
+**Tried and dropped: laying all of a trip's crossovers in one round** (`lay_input`; today it lays one, searches the whole line again, then lays the next). The search after each one is needed: the first crossover can make the others pointless.
+
+- It breaks two tests that pass without it: `t7112_her_day56_gets_an_auto_crossover` (two crossovers where one is enough) and `t7329_reload_two_way_and_twice_and_between_ends` (a crossover left in the way of a platform).
+- Without T-7618's step 6 it also makes a trip longer: Connor's 52 to 12481, 15,149 -> 15,800 s. With step 6 the trips on the 80 clicks are equal.
+- It is hardly needed any more. It was meant for 14 Daebang's 21 s click, and T-7618's step 6 alone brings that to 1.8 s. What it still saves is 7% of the search steps.
+
 ## Seconds before and after
 
-One Connor click, line 245 to station 4961, in seconds:
+Connor's line 245 to station 4961, in seconds:
 
 | | Hover | Click after it | |
 |---|---|---|---|
-| Master | 31 to 33 | 0.3 | then the line is stopped |
-| T-7618 alone | 284 | not measured | the line runs |
-| Both | 12 to 15 | 5.5 to 6.1 | the line runs, same route as with T-7618 alone |
+| Master | 26 to 33 | 0.3 to 0.5 | then the line is stopped |
+| T-7618 without this | 284 | not measured | the line runs |
+| Both | 12 | 5 | the line runs, same route |
 
-40 random stop clicks per save, both plans against master, hover and click together:
+40 random stop clicks per save, both plans against master:
 
-| | Total, master | Both | Clicks 0.3 s or more faster | Slower |
-|---|---|---|---|---|
-| Connor | 384 | 239 | 24 | 6 |
-| Seoul (level 94) | 182 | 175 | 10 | 18 |
+| | Hovers, master | Both | Clicks after them, master | Both | Trips longer | Shorter | Run now, stopped by master's click |
+|---|---|---|---|---|---|---|---|
+| Connor | 320 | 187 | 70 | 72 | 0 | 7 | 6 |
+| Seoul (level 94) | 153 | 160 | 52 | 59 | 0 | 13 | 2 |
 
-On all 80 clicks the routes are the same as when every place is tried.
+The nearest-spot rule changes no route on any of the 80 clicks.
 
 **How far this is proved.** The argument is under question 2. In the runs, line 245 is the only far end where a crossover was laid and kept: its first try won, and none of the 149 later ones I traced saved anything.
-In the `track::` suite the code tries 214 ends and keeps none. Loading eight saves with the old-save repair on never tried one, so the saves can't confirm it further.
+In the `track::` suite the code tries 214 ends and keeps none. Loading eight saves never tried one, so the saves can't confirm it further.
 
 ## What is left
 
-**"No click slower than on master" isn't fully met.** This plan ends the one click that got far slower. What stays comes from T-7618, where searches now finish instead of being cut off:
-
-- **14 Yongsan's hover: 7 s, 3 to 4 on master.** It never comes to `lay_far_end`. First pick 2.4 s, finding that its place can't be built 2.4, second pick 1.1, building it 0.7. To get lower, the first failed try has to go.
-- **14 Daebang: the hover goes from 2.7 to 0.6 s, but the click after it from 0.6 to 21 s**, when it comes after the other three Seoul clicks. A better stop order needs five new crossovers, and `lay_input` lays one,
-  searches the whole line again up to three times, then lays the next. I tried laying all of a proposal's crossovers that sit on different pieces in one round: 21 -> 12 s, 15 Yongsan 9.7 -> 7.4,
-  all trip times the same, a few routes differ by 2 to 4 pieces. It is a change of its own with its own risk, so I would file it as a follow-up.
-- **Connor, slower:** 106 to 4887 3.1 -> 6.5 (master stops the line, now it runs), 57 to 3625 8.7 -> 11.8 (its trip is now 14 minutes quicker), 249 to 2213 7.8 -> 8.7, 95 to 7542 8.8 -> 9.7, 111 to 21067 2.8 -> 3.3.
-  241 to 931 was 0.6 -> 1.8 and is back to 0.5 with T-7618's `joined` check.
-- **Seoul, slower:** 2 to 134 1.5 -> 4.3 and 2 to 471 1.2 -> 2.9 (master stops both, now they run), 2 to 799 1.1 -> 2.2, and 15 more by 0.3 to 0.8 s.
+- **Line 245 to 4961: hover 12 s, click 5 s.** Named exception: master takes 26 s and then stops the line.
+- The other hovers over 10 s and clicks over twice master's don't come through this code. They are listed in T-7618's plan.
 
 ## Production files
 
@@ -78,15 +79,14 @@ In the `track::` suite the code tries 214 ends and keeps none. Loading eight sav
 - trainworld/sim/src/track/wasm/turns_tests.rs
 - trainworld/docs/track-rules.md
 
-**Open trees (12-24).** t7617 changes neither file's part: in track-rules.md it rewrites row R6 only. It does change what a planned crossover looks like (`crossovers.rs`,
-`manual_crossover.rs`, sideways shift at the ends), which `lay_on_part` uses, so run the tests again on whichever lands second. No other open tree touches `turns.rs`. T-7618 doesn't either.
-t6366 changes `mend.rs`, which only asks `far_end_turns` which lines to look at.
+**Open trees (12-24).** T-7618 changes `lay_edit` in the same file, so one builder should do both in one tree. No other open tree touches `turns.rs`. t7631 changes track-rules.md. T-7617 is in the base. The build rebases onto
+T-7645 (d5a32f27e, cycle.rs), which only acts while a 0.4 save converts and shares nothing here.
 
-**Builder:** Claude Sonnet. One function, one test, and the answer is settled here.
+**Builder:** T-7618's (Claude Opus), in the same tree.
 
 ## Tests
 
-- **Expected results that change: none.** The whole `track::` suite passes with the change, except `t6342`, which is T-7618's.
+- **Expected results that change: none.** The whole `track::` suite passes with this change. The five tests that change with T-7618 are listed there.
 - **T-6705's own tests are gone** (cut in T-6794), so nothing in the suite keeps a far-end crossover any more. Bring one scene back from 023e16043 as `t7639_the_nearest_spot_on_each_side_decides` in `turns_tests.rs`:
   `split_beyond_end(false, true)`, with the room past the stop. It still works: the game lays one at x 3854 and the trip falls by 145 s, the same under both rules. Then count the crossovers tried at an end where none
   saves enough: at most one a side. T-6705's scene with the room before the stop no longer comes here, since the ordinary search now lays that crossover; don't bring it back.
@@ -96,5 +96,5 @@ t6366 changes `mend.rs`, which only asks `far_end_turns` which lines to look at.
 ## The check that shows the goal is met
 
 - In the tree: the new test's count (at most one crossover tried a side), and `node trainworld/checks/edit-work.mjs <tree>` once, New York against master.
-- At landing, by the orchestrator, with T-7618: the hover and click of line 245 to station 4961 on Connor's save, and of 14 to 91 on the Seoul save, against master, in one run on the same machine.
-  The goal is met for line 245 when hover and click together take less than master's 31 s. For 14 Yongsan it isn't fully met, see "What is left".
+- At landing, by the orchestrator, with T-7618: the clicks of the tables in both plans, on Connor's and the Seoul save, against master, in one run on the same machine.
+  The goal is met when no trip is longer than master's and only the exceptions named in the two plans are over the time limits.
