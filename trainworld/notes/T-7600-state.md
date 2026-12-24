@@ -421,3 +421,16 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   shorter knob" and "steepen the shorter kind's fall with distance" (the 2.37, a world number that already exists),
   test the second on the countries with real figures in both bands, then tell her.
 - Still to do: refit fit1/fit2 with Finland 7.1; ask the trips abroad session once the shape is clearer.
+
+## 12-24 15:45
+
+- Her words: no normalised values, they confuse; and why a guard on the far knob if the shorter kind is tuned too.
+- Answered: the two problems are different. The shorter kind's fit stops the far knob going to 0; the huge far knobs
+  come from the far kind's sharing sending small and thin countries' far trips abroad, and lowering the shorter kind
+  makes them larger, not smaller (Sweden: far kind needed 2.5 before, 3.5 after). Raising the shorter kind to cover
+  it would put Sweden's 100-300 km trips at about 60 against a real 26.
+- Put to her: stop speaking of a far knob. Each country's far kind gets a total (the rule's total minus the shorter
+  kind's part over 300 km) spread over its own pairs in today's proportions; that is what the knob does, and it
+  removes the dependence on trips abroad she ruled out 12-23 20:55. Then no cap exists to set. The only leftover is
+  countries whose far pairs are one or two small ones (Taiwan, Austria, Bulgaria, Panama).
+- With her: plain trips per 1,000 a day and trips between two places a day only.
