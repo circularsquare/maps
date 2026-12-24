@@ -1567,6 +1567,42 @@ fn bus_stop_only_per_direction_remaps_and_round_trips() {
     assert_eq!(only_of(&a, c, mid_station), k1);
 }
 
+/// The game reads the upkeep and costs between an answered edit and its owed services: a bus line copied
+/// or deleted is in them already.
+#[test]
+fn t7623_a_copied_bus_line_is_in_the_money_before_its_owed_work() {
+    let mut a = api();
+    let b = a.new_line_id();
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 2400.0, 0.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_line(b), 0, "{}", a.issues());
+    a.set_answer_first(true);
+    let hours = [4.0, 6.0, 4.0, 6.0, 4.0];
+    let one = (a.upkeep(), a.costs());
+    // the figures while the edit's services are owed, and once they are worked out
+    let read = |a: &mut TrackApi, what: &str| {
+        assert!(a.owes(), "{what} is answered first");
+        let early = (a.upkeep(), a.costs());
+        let diff = a.kept_check(&hours);
+        assert!(diff.is_empty(), "{what}: {diff}");
+        a.settle_owed();
+        assert_eq!(early, (a.upkeep(), a.costs()), "{what}");
+        let diff = a.kept_check(&hours);
+        assert!(diff.is_empty(), "{what}, settled: {diff}");
+        early
+    };
+    let c = a.new_line_id();
+    assert_eq!(a.copy_line(b, c, "Copy".into(), None, None, None), 0, "{}", a.issues());
+    let two = read(&mut a, "copy");
+    assert_eq!(two.0, one.0, "a planned route has no upkeep");
+    assert!(two.1[0] > one.1[0] && two.1[1] == one.1[1], "{:?} -> {:?}", one.1, two.1);
+    assert_eq!(a.remove_line(c), 0, "{}", a.issues());
+    assert_eq!(read(&mut a, "delete"), one);
+    assert_eq!(a.undo(), 0);
+    assert_eq!((a.upkeep(), a.costs()), two);
+    assert_eq!(a.construct_line(c), 0, "{}", a.issues());
+    assert_eq!(a.upkeep()[5], 2.0 * one.0[5]);
+}
+
 /// T-4333: street-stop boarding/disembarking restrictions are keyed by route position, so they stay on the
 /// right stop (never jumping to a neighbour) across station builds/removals, BRT toggles, route redraws,
 /// and `copy_line` when a planned station enters the copy's plan.
