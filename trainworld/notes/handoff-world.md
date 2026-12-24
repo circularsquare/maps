@@ -23,7 +23,9 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Guinea-Bissau, Mauritania, Mali and Guinea (mine); plan in notes/T-3764-sahel.md. **Blocked: GHSL tile server down until 4 Jan 2027**, six tiles missing (listed in the plan); build all in one go after it.
    Realms (what players see as regions), drawn by her 12-24 ("for regions maybe we coudl do this?"), as I read it: Mauritania; Senegal, Gambia and Cape Verde;
    Guinea-Bissau, Guinea, Sierra Leone and Liberia; Ivory Coast; Mali and Burkina Faso; Ghana, Togo and Benin; Niger; Nigeria as it is. Libya alone (mine).
-   Nepal and Bhutan have every tile, so they go first: helper himalaya-plan, notes/T-3764-himalaya.md. Sri Lanka lacks tiles too, waits.
+   **Nepal and Bhutan, T-7721, go first** (every tile is on disk): plan and decisions in notes/T-3764-himalaya.md. Borders, farm share and realm are set in the main
+   checkout. Builder t7721 does country_rules.py and himalaya_units.py. Then: land, live zones step, the plan's hand edits and names, preflight, a one-row job (`thp`), the
+   build, the solve. Tell the main orchestrator before each job. Sri Lanka joins with Africa. T-7722: Indian zones give the land back. T-7723: hill driving.
 2. **Swiss check for T-7693, done**: both rules stay. Cross-line outings by rail 9% (0.4: 20%) against about 8% real (est., 5-12%); reach 10 fits (9-14).
    notes/T-7693-swiss-check.md. Nothing to change unless she wants cars dearer anyway.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
