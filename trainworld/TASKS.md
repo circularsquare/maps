@@ -811,7 +811,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits (taking, 2026-12-23, agent t7606)
+- T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits
   - Context: Her 12-23: "i feel like we've run into a lot of these 'profit going to 0' bugs. is our code in this area messy / tangled? does it need to be reorganized?" The plan says no: one false note and no final check, one landing.
   - Goal: One place decides what is kept, and figures with a hole in them never reach the page or the money
   - Other: notes/T-7606-plan.md with the check's two fixes; after T-7598, for the update after 0.5.1
@@ -921,10 +921,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
   - Goal: A timing never shares its cores with a build the core list doesn't show
   - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
-- T-7608 [P2] {L:checks} The smoke check runs a release build by its folder
-  - Context: Each release someone writes a small server for the smoke check. On 0.5.1 it lacked noritetsu's files, so 2 of 32 checks failed and the whole run was repeated. Anita 12-23: 'this check stuff is fixed going forward?'
-  - Goal: smoke.mjs takes a build's folder, serves it with every file the game asks the website for, and says before it starts if one is missing
-  - Other: scratch/orchestrator/smoke-dist.mjs; tools/bench_gate.mjs serveBenchDist
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
