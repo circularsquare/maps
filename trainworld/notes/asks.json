@@ -109,5 +109,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-21",
+    "title": "Refuse a station change when its track has no room to curve?",
+    "text": "When you change a built station (widen it, narrow it, add or delete a platform), may the game refuse if the track joining it has no room for a smooth curve to its new place?\nNow: the joining track is slid sideways, which can leave a bend. With the plan (T-7619): that track is laid again as one smooth curve, the way new track is drawn since last night (T-7617).\nHow often: of 4,284 stations in 11 saves, 1 has no room as its track lies now (Suur-Ameerika in your Helsinki day 99 save). Changes that move the track further weren't tried, so it can be a bit more.\nIt touches two of your goals. Track 9 lists the only reasons a station is refused; this would add \"the track joining it has no room for its curve\". Track 1 says a placed track stays where it is unless you edit it or its own station: this is its own station, but the whole first curve moves, not only its end.\nI'd say yes: refusing with a reason is clearer than a bent track, and it is rare. If no, that one edit keeps today's sideways slide, and the old code for it stays.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
