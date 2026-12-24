@@ -22,5 +22,13 @@
     "since": "2026-12-24",
     "by": "Diagnose T-7717: save won't open on iPho",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-70",
+    "title": "Lines set by train count wait minutes at their ends",
+    "text": "On lines set by number of trains, may trains wait a few extra minutes at the ends to let faster trains by, as many as the latest one needs? You agreed on 12-20 to waits as long as a whole gap between trains. These lines have only 2 to 11 trains, so whole gaps would make most of them run about half as often; minutes cost about 4%, at worst 24%. Not urgent. I'd do minutes.",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
   }
 ]

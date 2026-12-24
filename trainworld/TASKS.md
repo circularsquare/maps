@@ -241,7 +241,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
-- T-7649 [P2] {L:small-fixes} The privacy page names what reports carry about the map
+- T-7649 [P2] {L:small-fixes} The privacy page names what reports carry about the map (taking, 2026-12-24, agent t7649)
   - Context: Reports now say what the map was showing and whether its graphics were lost. The privacy page doesn't name that yet: the two phrases have Anita's OK of 12-24 (answered ask a-2026-12-24-45 has them word for word). They go in before the release that carries the new reports.
   - Goal: The privacy page says everything a feedback report sends
   - Other: notes/T-7628.md
