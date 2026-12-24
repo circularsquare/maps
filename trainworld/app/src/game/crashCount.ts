@@ -8,7 +8,8 @@
 import { effect, signal } from "@preact/signals";
 import { quiet } from "./playtime";
 import { BUILD } from "./buildInfo";
-import { graphicsGone, graphicsLost, loadFailureReport } from "./loading";
+import { graphicsGone, graphicsLossPlace, graphicsLost, loadFailureReport, type GraphicsPlace } from "./loading";
+import { graphicsRefusedBefore } from "../map/graphicsInfo";
 import { figuresWhy } from "./figuresStopped";
 import { modelStopped } from "./modelStopped";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -36,6 +37,11 @@ export function failureLine(raw: string): string {
     .slice(0, MAX_LINE);
 }
 
+/** T-7628: where the graphics went, and whether an earlier page of this build was refused them in this browser: many
+ * "again" lines are a few devices losing them over and over. */
+export const graphicsLine = (what: "lost" | "refused", place: GraphicsPlace, before: boolean) =>
+  `graphics context ${what} (${place}, ${before ? "again" : "first"})`;
+
 let started = false;
 /** Begin counting through `send`. Idempotent; does nothing on a page that sends nothing. A failure that already
  * happened is sent at once, since each effect runs on its current value. */
@@ -49,8 +55,10 @@ export function startCrashCount(send: (r: CrashReport) => Promise<unknown>) {
     void send({ v: BUILD, line, device: mobileDevice() ? "phone" : "computer" }).catch(() => {});
   };
   effect(() => { const why = loadFailureReport.value; if (why) report("load", failureLine(why)); });
-  effect(() => { if (graphicsLost.value) report("graphics", "graphics context lost"); });
-  effect(() => { if (graphicsGone.value) report("graphicsGone", "graphics context refused"); });
+  effect(() => {
+    const what = graphicsGone.value ? "refused" : graphicsLost.value ? "lost" : null;
+    if (what) report("graphics", graphicsLine(what, graphicsLossPlace(), graphicsRefusedBefore));
+  });
   effect(() => { if (modelStopped.value) report("model", "track model stopped"); });
   effect(() => { const why = figuresWhy.value; if (why) report("figures", why); });
   effect(() => { const line = demandRecovered.value; if (line) report("recovered", failureLine(line)); });

@@ -17,6 +17,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { clock } from "../game/clock";
 import { tracePhase } from "../game/freezeTrace";
 import { watchGraphics } from "../game/loading";
+import { graphicsRefusedBefore } from "./graphicsInfo";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { anchor, EARTH_C, toLocal } from "./geo";
 import { cameraFrom, clipToCss, mercToCss, sizeCanvasLike, type Camera } from "./gl";
@@ -25,8 +26,9 @@ import { cameraMoving } from "../game/ui";
 /** Frame interval while the window is visible but does not have focus. */
 const UNFOCUSED_MS = 100;
 /** Whether the network's canvas is multisampled: only below pixel ratio 3, the screen's own as well as the one drawn
- * at (T-955; T-3497: a 3x phone drawn at a capped 2 had it back) */
-export const msaaHere = (drawn: number) => drawn < 3 && (devicePixelRatio || 1) < 3;
+ * at (T-955; T-3497: a 3x phone drawn at a capped 2 had it back), and not in a browser that refused the graphics
+ * before (T-7628) */
+export const msaaHere = (drawn: number) => drawn < 3 && (devicePixelRatio || 1) < 3 && !graphicsRefusedBefore;
 /** A redraw due sooner than this is a frame, not a timer. */
 const FULL_RATE_MS = 17;
 /** A view of the network drawn into another canvas (T-1289, ui/inspector/ComplexMap.tsx). */

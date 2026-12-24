@@ -190,8 +190,8 @@ body:has(.guide.open) .install-banner { display: none; }
 .purpose-filter select { height: 100%; padding: 0 4px 0 0; border: 0; background: transparent; cursor: pointer; outline: none; }
 /* T-169: the browser's keyboard ring, round the whole control (swatch included); none after a click */
 .purpose-filter:not(.mouse):has(select:focus-visible) { outline: auto 1px; outline: -webkit-focus-ring-color auto 1px; }
-/* T-149, T-172: shown only when demand could not load; it covers everything until a choice. */
-.loading-screen { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;
+/* T-149, T-172: shown only when the game cannot go on; it covers everything, the start menu too (T-7628), until a choice. */
+.loading-screen { position: fixed; inset: 0; z-index: 101; display: grid; place-items: center; padding: 16px;
   background: color-mix(in srgb, var(--bg) 72%, transparent); }
 .loading-box { background: var(--bg); border: 1px solid var(--rule); padding: 14px 18px; max-width: 420px; cursor: default; }
 .loading-box p + p { margin-top: 2px; }

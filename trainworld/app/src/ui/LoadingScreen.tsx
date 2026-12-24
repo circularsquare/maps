@@ -7,10 +7,10 @@
 // T-950: so does a load that can never finish (the game itself not starting, or nothing moving).
 
 import { h, render } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
 import { world } from "../game/world";
-import { cardDismissed, cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, quietLoad, startup, unitQuietMs } from "../game/loading";
+import { cardDismissed, cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, quietLoad, unitQuietMs } from "../game/loading";
 import { contextsLost, freshContextWorks } from "../map/graphicsInfo";
 import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
@@ -26,13 +26,17 @@ import { Icon } from "./widgets";
 import { t } from "../i18n";
 
 function LoadingScreen() {
+  const screen = useRef<HTMLDivElement>(null);
+  const up = failureScreenUp.value, noWayOn = graphicsGone.value || noWebgl2.value || noSimd.value;
+  // Tab only works from inside the screen (`blockKeysOutside` below)
+  useLayoutEffect(() => { if (up) screen.current?.querySelector("button")?.focus(); }, [up, noWayOn]);
   // T-3582: the browser refuses the page graphics, at startup or mid-game: the same screen, a restart sentence
-  if (startup.value !== "failed" && !graphicsGone.value) return null;
+  if (!up) return null;
   // T-3307: no WebGL2: what to do about it, and no retry or way on (neither can help); T-3675: only a way to report it
   // T-3315: no WASM SIMD (Safari before 16.4): the same, with its own sentence
-  if (graphicsGone.value || noWebgl2.value || noSimd.value) {
+  if (noWayOn) {
     const text = t(graphicsGone.value ? "loadText.graphicsGone" : noWebgl2.value ? "loadText.noWebgl2" : "loadText.noSimd");
-    return <div class="loading-screen" role="alertdialog" aria-label={text}>
+    return <div class="loading-screen" role="alertdialog" aria-label={text} ref={screen}>
       <div class="loading-box failed">
         <p class="big">{text}</p>
         <div class="loading-actions"><FeedbackOpen class="btn" /></div>
@@ -45,7 +49,7 @@ function LoadingScreen() {
   // Back to start, unless Try again already opens the start menu (T-6180: a game picked on the menu, or one whose
   // address was cleared as it opened, has no game in its address and is still the game Try again opens)
   const named = reloadTarget() !== pageWith({});
-  return <div class="loading-screen" role="alertdialog" aria-label={text}>
+  return <div class="loading-screen" role="alertdialog" aria-label={text} ref={screen}>
     <div class="loading-box failed">
       <p class="big">{text}</p>
       {/* the reason as the failure gave it (also in the console), so a rare one can be told apart */}
@@ -243,6 +247,6 @@ export function startLoadingGate() {
   // While the failure screen is up, keys go nowhere but its buttons (the map's, the tools', space
   // for the clock)
   // (T-3630: but the feedback form, a dialog of its own, takes its typing)
-  blockKeysOutside(root, () => (startup.peek() === "failed" || graphicsGone.peek()) && !feedbackOpen.peek());
+  blockKeysOutside(root, () => failureScreenUp.peek() && !feedbackOpen.peek());
   startFeedbackUi();
 }

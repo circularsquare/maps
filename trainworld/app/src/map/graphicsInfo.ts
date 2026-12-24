@@ -2,9 +2,12 @@
 // be placed. Lost and restored contexts are counted for every canvas through one capture listener on the document
 // (these events do not bubble, but capture sees every attached canvas: MapLibre's, the overlays', the schematic's).
 
+import { BUILD } from "../game/buildInfo";
+
 let lost = 0;
 let restored = 0;
 let creationError = "";
+let knownRenderer = "";
 
 if (typeof document !== "undefined") {
   document.addEventListener("webglcontextlost", () => { lost++; }, true);
@@ -34,16 +37,36 @@ export function noteCreationError(message: string | undefined) {
   if (message) creationError = message;
 }
 
-/** The unmasked renderer and vendor where the browser gives them, else the plain RENDERER. Asked of a short-lived
- * context of its own, so it works when the page's canvases are lost. */
+const REFUSED_KEY = "tw-graphics-refused";
+/** T-7628: this browser refused an earlier page of this build its graphics, so this page asks for less (no logo, no
+ * antialiasing). Read once: the page's own refusal does not change it, and a new build starts clean. */
+export const graphicsRefusedBefore = (() => {
+  try { return localStorage.getItem(REFUSED_KEY) === BUILD; } catch { return false; }
+})();
+export function noteGraphicsRefused() {
+  try { localStorage.setItem(REFUSED_KEY, BUILD); } catch { /* storage unavailable */ }
+}
+
+/** The unmasked renderer and vendor where the browser gives them, else the plain RENDERER. */
+function rendererOf(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return info
+    ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) + " / " + gl.getParameter(info.UNMASKED_VENDOR_WEBGL)
+    : String(gl.getParameter(gl.RENDERER));
+}
+
+/** T-7628: keep the card's name from a working context, for a report sent once the browser refuses new ones. Never
+ * throws: it runs at every start. */
+export function noteRenderer(gl: WebGL2RenderingContext) {
+  try { if (!gl.isContextLost()) knownRenderer = rendererOf(gl); } catch { /* the report goes without the name */ }
+}
+
+/** Asked of a short-lived context of its own, so it works when the page's canvases are lost. */
 function rendererText(): string {
   try {
     const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
-    if (!gl) return "no context"; // i18n-ignore: diagnostics, not shown to players
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    const text = info
-      ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) + " / " + gl.getParameter(info.UNMASKED_VENDOR_WEBGL)
-      : String(gl.getParameter(gl.RENDERER));
+    if (!gl) return "no context" + (knownRenderer && `, before: ${knownRenderer}`); // i18n-ignore: diagnostics, not shown to players
+    const text = rendererOf(gl);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return text;
   } catch (e) {
