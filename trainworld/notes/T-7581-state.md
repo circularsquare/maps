@@ -79,6 +79,12 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   drawing, pickers, translations): artifacts/trainworld/scratch/t7581/survey/findings.md. Six claims checked; summary,
   faults found and a suggested order of landings are in T-7581.md "What the new modes touch in the code". Seven
   questions are with her; everything left waits on them.
+- 12-24: she is sick and has little attention to spare: keep messages short. She asked for one player-facing table of
+  every value in the game's look, coloured by how good each value is: artifacts/trainworld/scratch/t7581/modes_sheet.py
+  builds modes-sheet.html, .txt and the screenshots (T-7581.md "The modes sheet sketch"). On the three picker sketches
+  she said: an icon button per enabled mode as today, never only the picked one, and she is hesitant to move the
+  picker from the bar over the map into the side panel. So sketch B is out; the redrawn picker is under the sheet.
+  New questions with her: where metro, train and intercity are picked; whether the sheet is what she wanted.
 
 ## When a turn ends (her 12-23)
 Never end on "next from me is X": do X. After answering her, go on in the same turn to the first item under "Open, in
