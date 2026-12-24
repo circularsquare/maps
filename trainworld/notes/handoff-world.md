@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-24 04:42
+Updated: 2026-12-24 06:16
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator since 12-23 23:00:
 trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (it sends a line when r051 is merged back; T-5548's solves then go first, and T-7505's memory run after them: tell it when they finish or stop).
@@ -13,7 +13,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 
 0. **0.5.1 is live since 12-23 22:50** on freeze 20261223-183010 (kept). Tomorrow is mostly her bug reports and likely a hotfix from that
    freeze, so keep it. 142834 (kept) can lose its mark once the hotfix is out.
-1. **T-5548, no commuter cut: the 14 countries of 12-23 are solved and accepted, 12-24 04:50** (figures in no-cut-plan.md); the few places left are listed below. The queue is empty and its runner has ended; start it again once the main orchestrator says these are done: T-6814's rest (the outlines run, snapshot 20261224-045940 and 8800 are done) (T-7505's memory run is off). If T-6814 slips past 07:00 on 12-24, start without it and have it held until the solve ends.
+1. **T-5548, no commuter cut: the 14 countries of 12-23 are solved and accepted, 12-24 04:50** (figures in no-cut-plan.md); the few places left are listed below. The queue runs t5548-survey (item 2) since 06:16.
    2-3 h in all, **running since 12-23 23:10** one after the other (merge 64fb6095b is in; runner on through start_hidden.ps1). Each run ends in a freeze and a sync of registry.json and
    market-rows.json to master, so tell the main orchestrator when they end or stop (T-7505's
    memory run waits for that). A stopped runner starts again through start_hidden.ps1 (scratch/orchestrator/rebuildq-run.cmd).
@@ -22,7 +22,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Requeue a stopped job only after `rebuildq.py pause`. `world_run.py solve ... --dry` takes over 5 min a country: units2.py shows the groups in seconds.
    Then, not queued: Puerto Rico (reach from the census), Trinidad and Tobago, Guyana, Bahamas, US Virgin Islands, 29 one-zone countries, 25 lone zones
    (these need the zone built again). Nigeria isn't a priority (hers, 12-22).
-2. **Re-solve Argentina at 8 km (now 5), Ecuador at 5 (now 7), Iraq and Afghanistan at 7 (now 5)**, after t5548-rest and T-7505's memory run: real data found 12-23, no-cut-plan.md "Real commuting data". Set borders.json
+2. **Argentina at 8 km (was 5), Ecuador at 5 (was 7), Iraq and Afghanistan at 7 (were 5): solving since 12-24 06:16, job t5548-survey.** T-5907's second half may want one zone_outlines.py run after it: real data found 12-23, no-cut-plan.md "Real commuting data". Set borders.json
    first, with no queue job running. Argentina and Ecuador are her 12-23 calls (she said 9, to match a mean of 9.4 km; 8 is the reach that gives it, told to her). Still to question: the half share for farm and family workers. Docs of all this: T-7178.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
@@ -50,8 +50,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 - T-3838 is closed (seen on 8800 12-24). pre-T6995/pre (1 GB) may go; keep its retired/ (in no freeze).
 - When t5548-rest ends, message the main orchestrator (local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7) and start no job until it answers: T-6637 (pipeline/freeze.py), T-7552, T-7561 and T-7505's memory run wait for it.
 - T-5907 (main orchestrator lands it and runs zone_outlines.py after t5548-rest; start no data job before it says so): outlines.json gains `shapes`, and a production build stops without it. Snapshots and undo copies from before, 0.5.1's 20261223-183010 too, lack it. `--split` goes; T-6502-plan.md line 160 needs a full run.
-- T-7634: Finland 10 -> 18, Russia 8 -> 10, asked of her 12-24 03:25; if yes, same solve as AR/EC/IQ/AF.
-- T-7627: 1,342 zones' direct flights name redrawn places. Add the `--air` job beside the AR/EC/IQ/AF solve.
+- T-7634: Finland 10 -> 18, Russia 8 -> 10, asked of her 12-24 03:25; not in t5548-survey, she hadn't answered: if yes, a job of their own, then T-7627's.
+- T-7627: 1,342 zones' direct flights name redrawn places. The `--air` job touches nearly every country and the queue then measures each on the fit board (US 17 min, Brazil 13): a night of its own, with more cores.
 - registry.json's `legacyFrame` has no reader left (T-7289): drop it with the next registry change. indonesia.ps1 and brazil.ps1 end a failed build with exit 4, which the queue reads as "stopped"; backup.py leaves out .places.json. A job resumed after a sim landing gets its solve stage dropped first.
 
 ## From trainworld
