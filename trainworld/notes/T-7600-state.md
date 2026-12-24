@@ -496,5 +496,8 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   proportion to income (power 1.0 in place of 0.7) for both kinds? Next: the exact square-to-square run of both pots
   and the abroad pot with the trips abroad session.
 - 12-24, evening: income stays dampened at 0.7 (her call). Show her trips per person per year from here on.
+- 12-24, evening: **she chose the model** ("so we go with this model"). Running: the exact square-to-square run of the
+  whole model by the helper (s2/short/model.json, model.txt); asked the trips abroad session how its pot is sized.
+  Then: the plan, the plan check, her go. No orchestrator told yet. Pictures now per person per year (x 0.365).
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
