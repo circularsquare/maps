@@ -292,7 +292,7 @@ function versionFacts(v: Version): { day?: number; stations?: number; release?: 
   switch (v.kind) {
     case "slot": return { day: v.slot.day, stations: v.slot.stations, release: v.slot.release };
     case "account": return { day: v.game.facts?.day, stations: v.game.facts?.stations, release: v.game.facts?.release, cloud: t("savesPanel.accountCopy") };
-    case "backup": return { day: v.backup.day, stations: v.backup.stations, release: v.backup.release, tip: v.backup.pull ? t("savesPanel.backupPulled") : t("savesPanel.backupHere") };
+    case "backup": return { day: v.backup.day, stations: v.backup.stations, release: v.backup.original ? releaseOf(v.backup.release, v.at) ?? "v0.4" : v.backup.release, tip: v.backup.pull ? t("savesPanel.backupPulled") : t("savesPanel.backupHere") };
     case "accountBackup": return { tip: t("savesPanel.backupAccount"), cloud: t("savesPanel.backupAccount") };
     case "pinned": return { cloud: t("savesPanel.backupAccount") };
   }

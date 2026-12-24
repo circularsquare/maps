@@ -911,7 +911,7 @@ const stringKeys = async (s: IDBObjectStore) => (await req(s.getAllKeys())).filt
 const isSlotKey = (k: string) => k === ORIGINAL_SLOT || k.startsWith("slot-");
 const isTripResult = (k: string) => k.startsWith(DEMAND_PREFIX) || k.startsWith(AHEAD_PREFIX);
 /** The records among `keys` kept beside slot `slot`: they come and go with it. */
-const besideSlot = (slot: string, keys: string[]) => keys.filter((k) => [SYNC_PREFIX, AHEAD_PREFIX, OLD_FRAME_PREFIX, OLD_MODEL_PREFIX].some((p) => k === p + slot)
+const besideSlot = (slot: string, keys: string[]) => keys.filter((k) => [SYNC_PREFIX, AHEAD_PREFIX, OLD_FRAME_PREFIX].some((p) => k === p + slot)
   || k.startsWith(`${DEMAND_PREFIX}${slot}:`) || isBackupOf(k, slot) || (k.startsWith(UNREADABLE_PREFIX) && k.endsWith(":" + slot)));
 async function dropSlot(s: IDBObjectStore, slot: string) {
   for (const k of [slot, ...besideSlot(slot, await stringKeys(s))]) s.delete(k);
@@ -1484,7 +1484,7 @@ export const BACKUP_STEPS = [10 * 60_000, 3600_000, 86400_000, 7 * 86400_000];
 /** T-1826: the most a slot's tier backups hold, bytes; past it the oldest tiers are dropped (tier 0
  * is always kept). About 100 KB a save is usual. */
 export const BACKUP_CAP = 8 << 20;
-export interface SlotBackup { key: string; at: number; day: number; /** the slot before the account's copy replaced it */ pull?: boolean; /** T-3395: the newest copy that passed the check */ good?: boolean; /** T-2037 */ stations?: number; edit?: number; /** T-5799 */ release?: string }
+export interface SlotBackup { key: string; at: number; day: number; /** the slot before the account's copy replaced it */ pull?: boolean; /** T-3395: the newest copy that passed the check */ good?: boolean; /** T-7593: the 0.4 save the slot was converted from */ original?: true; /** T-2037 */ stations?: number; edit?: number; /** T-5799 */ release?: string }
 const backupKey = (slot: string, tier: string) => `${BACKUP_PREFIX}${slot}:${tier}`;
 
 export async function listBackups(slot: string): Promise<SlotBackup[]> {
@@ -1492,7 +1492,7 @@ export async function listBackups(slot: string): Promise<SlotBackup[]> {
   const out: SlotBackup[] = [];
   for (const key of keys) {
     const b = await readApart<StoredSave>(key); // one unreadable backup is left out (T-3610)
-    if (b && b !== UNREADABLE) out.push({ key, at: b.at, day: b.day, stations: b.stations, edit: b.edit, release: b.release, ...(key.endsWith(":pull") ? { pull: true } : {}), ...(key.endsWith(":" + GOOD) ? { good: true } : {}) });
+    if (b && b !== UNREADABLE) out.push({ key, at: b.at, day: b.day, stations: b.stations, edit: b.edit, release: b.release, ...(key.endsWith(":pull") ? { pull: true } : {}), ...(key.endsWith(":" + GOOD) ? { good: true } : {}), ...(key.startsWith(OLD_MODEL_PREFIX) ? { original: true } : {}) });
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -1613,10 +1613,11 @@ export async function checkSlot(key: string): Promise<SaveCheck | null> {
 }
 
 export function isBackupOf(key: string, slot: string): boolean {
-  return key.startsWith(`${BACKUP_PREFIX}${slot}:`);
+  return slot !== "" && backupSlot(key) === slot;
 }
-/** T-2037: the slot a backup key belongs to ("" for none). */
+/** T-2037: the slot a backup key belongs to ("" for none). A converted slot's 0.4 original is one of its backups (T-7593). */
 export function backupSlot(key: string): string {
+  if (key.startsWith(OLD_MODEL_PREFIX)) return key.slice(OLD_MODEL_PREFIX.length);
   return key.startsWith(BACKUP_PREFIX) ? key.slice(BACKUP_PREFIX.length, key.lastIndexOf(":")) : "";
 }
 

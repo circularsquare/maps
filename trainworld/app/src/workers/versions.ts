@@ -102,8 +102,11 @@ export function groupVersions(slots: SaveSlot[], account: AccountGame[], backups
     const o = origins.get(s.cloud?.id || s.key)!;
     add(o, { kind: "slot", slot: s, at: s.at, edit: editOf(s) });
     // a backup of the slot's own save, or with no player change between it and the slot (the clock
-    // alone moved on), is the same version
-    for (const b of (backups[s.key] ?? []).filter((b) => b.good ? s.damaged && b.at !== s.at : b.at !== s.at && editOf(b) !== editOf(s))) add(o, { kind: "backup", backup: b, slot: s, at: b.at, edit: editOf(b) });
+    // alone moved on), is the same version. T-7593: not so the 0.4 original, which a later build may convert
+    // better; another backup of that same save is not listed beside it
+    const kept = backups[s.key] ?? [], original = kept.find((b) => b.original);
+    const apart = (b: SlotBackup) => b.original || (b.good ? s.damaged : editOf(b) !== editOf(s) && b.at !== original?.at);
+    for (const b of kept.filter((b) => b.at !== s.at && apart(b))) add(o, { kind: "backup", backup: b, slot: s, at: b.at, edit: editOf(b) });
     const g = s.cloud?.id ? accountAll.find((x) => x.id === s.cloud!.id) : undefined;
     for (const b of g?.backups ?? []) add(o, { kind: "accountBackup", backup: b, game: g!, slot: s, at: b.savedAt * 1000, edit: b.savedAt * 1000 });
     if (s.damaged && g?.pinned) add(o, { kind: "pinned", game: g, slot: s, at: g.pinned.savedAt * 1000, edit: g.pinned.savedAt * 1000 });

@@ -1295,6 +1295,8 @@ This is separate from the refusal [T-1197], which judges a save by its zones and
   "A backup in this browser", and the one from before the account's copy last replaced the slot,
   hover "This browser's copy before your account's replaced it") and, signed in, the account's
   backups of each of its account games (time only; a cloud, hover "A backup on your account").
+  A game converted from 0.4 lists its original among its backups even with nothing built since, once, always with a
+  version ("v0.4" when the exact one isn't known) [T-7593].
   Opening a backup makes a new slot under the game's name, another version of it. Nothing opened
   writes over another version. A failed download says "This game could not be downloaded." or
   "This backup could not be downloaded.", and one whose copy is damaged "This save is damaged.".

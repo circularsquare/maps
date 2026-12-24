@@ -923,7 +923,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   `read_old_body`, into today's records). Opening a writable TWT4–TWT6 slot triggers an immediate TWT7 autosave.
   When a save with a release replaces a TWT4–TWT6 save without a release or damage flag, `writeSlot` keeps the
   outgoing record under `old-model-<slot>` in the same transaction. If both do not fit, the slot stays as it was.
-  A later 0.4 original replaces the kept copy unless marked damaged. Deleting the slot removes the copy. A file
+  A later 0.4 original replaces the kept copy unless marked damaged. The kept copy is one of the slot's backups
+  ("Backups" below) [T-7593]: opening it converts it again, with the running build, into a new version. A file
   converts as it loads and keeps nothing, and so does a real network's start still in an older format. A release
   has none: `freeze.py build` puts the starts in the build already converted to its format (`realnet.py resave`, T-6338).
   `data/packs/real/`, the freezes and 8800 hold them as they were shipped there, so a new game on 8800 can still convert one.
@@ -1002,6 +1003,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   `backup:<slot>:good` is the newest copy known to pass the check, outside the tiers and the 8 MB
   trim: each tier 0 write (or any backup write while it is missing) puts the autosave there too, and a
   pull that passes and is newer replaces it. It is listed only for a damaged slot.
+  `old-model-<slot>`, the 0.4 save a slot was converted from, is a backup too, also outside the tiers and the trim,
+  and only in the browser that converted it (`backupSlot`) [T-7593].
   Backups from before T-1826 (`:0`, `:1`) seed the tiers at the next backup write. Each slot's
   backups, and the account's of each of its game's account games, are listed among the card's other
   versions (T-2037; ui-panels.md "Saved games"); opening one makes a new slot, a version of the same
