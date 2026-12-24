@@ -38,5 +38,13 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-72",
+    "title": "Lines go back up when full track gets room again",
+    "text": "A player's lines dropped to 0 trains because the track was full, and stayed at 0 after they made room. They had to set every line again by hand. Should a line remember what you set, and go back up by itself when there's room? Today the game keeps the lower number for good. I'd say yes, as far as the room allows, the line that was there first going first. It needs a design round before building.",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
   }
 ]
