@@ -209,6 +209,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reading the code for T-7651: T-4220 built a pool that calculates some cities ahead on spare cores, but for ordinary players the later splitting of periods between cores switches it off, so the code is there and does nothing. Either it is deleted or it gets a case where it helps.
   - Goal: No calculating code that never runs for a player
   - Other: notes/T-7651-plan.md. After T-7651
+- T-7695 [P3] {L:edit-speed} Quick numbers for an edit made during a long recalculation
+  - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
+  - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
+  - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
