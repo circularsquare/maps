@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7693 [P1] {L:fares} Why some 0.4 networks earn far less in 0.5.1 (2026-12-24): closed without code: Diagnosed 12-24, no bug: 0.4 networks carry 5 to 18% fewer riders at the same fares and costs, so profit falls about a third. Causes and the player text: notes/T-7693.md, T-7714.
+- T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied (2026-12-24): One gear in the track bar opens the four advanced settings on desktop and phone; the phone's speed button only sets the speed; the bar fits a 320 px screen. Spare vehicles are drawn greyer, as Anita asked. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-5548 [P1] {L:borders} The rest of the world switched to no cut (2026-12-24): Every country with more than a few zones is solved with no commuter cut, Hong Kong and Singapore last (freeze 20261224-142150) Rest: T-5549.
 - T-7665 [P2] {L:small-fixes} Reports say what the map was showing (2026-12-24): Reports carry a map line (view, zoom, hidden and faded lines, strokes drawn) and the last graphics loss, to find why lines vanish for some players (T-7650). Close check (Neon): done.
 - T-7679 [P2] {L:small-fixes} Vehicles list with bars in the Money tab (2026-12-24): One row per kind owned with a bar (length by the logarithm of the count, parts at true shares) and a hover; which pool a line draws on is said once, in fleets.ts. Close check (Neon): done. (on the worker's report; tree unchanged).

@@ -71,7 +71,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7711 [P3] {L:world-tooling} A broken population tile is never saved (taking, 2026-12-24, agent t7711)
   - Context: The European server for population tiles is down until January 4 and sends an outage page. tier0 would save that page as a tile and every later build there would use it. Found 12-24 planning the Africa batch.
   - Goal: A download that isn't a real zip stops the build with a clear message and leaves nothing behind
-- T-7712 [P3] {L:world-tooling} New-country check flags missing settings
+- T-7712 [P3] {L:world-tooling} New-country check flags missing settings (taking, 2026-12-24, agent t7712)
   - Context: A new country with no commute distance in borders.json silently gets 10 km, and none of the next six had one. The farm share, the realm and the student figure are missed the same way. country_preflight.py runs before every country anyway. Found in the 12-24 docs review.
   - Goal: The check names every missing setting before a country is built
   - Other: notes/docs-review/world.md
@@ -284,6 +284,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On a phone, notes shown at the start (saving basemap pictures, a slow device, retry, install) sit over the bottom tool bar and hide part of it until they are closed. Seen 12-24 while testing the track bar.
   - Goal: Every tool can be tapped while a startup note is open
   - Other: The no-market-note style; found by T-6368
+- T-7714 [P1] {L:small-fixes} The update card says why an old network earns less
+  - Context: 0.4 networks carry 5 to 18% fewer riders in 0.5.1 at the same costs, so profit falls about a third, and players report it as a bug. The card for a 0.4 save names lines and track, never riders; the update notes miss working from home and fewer attraction trips.
+  - Goal: A player opening a 0.4 game reads why it earns less
+  - Other: Draft in notes/T-7693.md; wording needs Anita's OK
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -569,10 +573,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 12-24: "we should probably floor income (used in all purposes) to liek 0.02". Nine countries in the game are under it at market rates, Nigeria, Pakistan and Afghanistan among them. It raises their default fares; no trip counts change.
   - Goal: Every use of national income has the same floor, and the nine countries' fares, costs and rail share look sensible
   - Other: notes/T-7690.md
-- T-7693 [P1] {L:fares} Why some 0.4 networks earn far less in 0.5.1
-  - Context: Four players say income fell after updating (Baltin: Swiss and French cities, profit down to a third; Demi, Amberley, weik!). Fixed or filed parts: lost long trips (T-7630), Finland and Russia (T-7634), buses (T-7640). Nobody has compared the same save in 0.4.7.4 and 0.5.1.1, split by cause.
-  - Goal: The causes and their shares are known on several 0.4 saves, and any that is a bug has a fix
-  - Other: notes/player-bugs-2026-12-24.md, notes/T-7630.md
 - T-4248 [P4] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -584,9 +584,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
-- T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied (taking, 2026-12-24, agent t6368)
-  - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
-  - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count

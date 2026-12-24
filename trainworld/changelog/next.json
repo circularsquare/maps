@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1098",
+      "text": "the track tool on phones has an Advanced button (a gear) for flyover speed, track count, directions and spacing, and the speed button only sets the speed",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6368",
+      "by": "t6368",
+      "at": "2026-12-24T19:38:57Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1097",
       "text": "the money tab lists vehicles with one row and one bar per kind, showing how many are in use, not in use and spare",
       "edited": null,

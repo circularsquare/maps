@@ -14,5 +14,21 @@
     "since": "2026-12-24",
     "by": "Plan T-7681: detour notes and help",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-53",
+    "title": "could Baltin send the save, and say whether",
+    "text": "Ask Anita: could Baltin send the save, and say whether \"Calculate intercity trips\" is ticked? (from r-da4c68f9 T-7693, report)",
+    "since": "2026-12-24",
+    "by": "Why old networks earn less in 0.5.1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-54",
+    "title": "add a line about riders to the update",
+    "text": "Ask Anita: add a line about riders to the update card for 0.4 saves, and the two missing lines to the notes? I'd do both. (from r-da4c68f9 T-7693, report)",
+    "since": "2026-12-24",
+    "by": "Why old networks earn less in 0.5.1",
+    "role": "main"
   }
 ]

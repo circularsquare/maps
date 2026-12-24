@@ -22,7 +22,7 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 | T-7677 | No false "figures stopped" notice | in work |
 | T-6368 | Advanced track settings on an upright phone | in work |
 | T-7681 | A long detour is named, with help | planned, after T-7618 |
-| T-7693 (P1) | Why some 0.4 networks earn far less | being diagnosed; a bug found here goes in |
+| T-7714 (P1) | The update card says why an old network earns less | T-7693 found no bug: fewer riders, same costs; wording waits for her OK |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs a player's answer, or T-7693's finding |
 | T-7628 | Lost map graphics | count on 12-25 UTC says whether more is needed |
 
