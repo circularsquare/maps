@@ -114,7 +114,7 @@ export const MODE_COLOURS = {
 const SHARE_MODE_COLOURS = { train: "#4d4dff", walk: MODE_COLOURS.walk, drive: "#ff4d4d", other: "#f07a14", none: "var(--none-grey)" } as const;
 const MIX_MODE_COLOURS = { ...MODE_COLOURS, other: "var(--muted)", none: "var(--none-grey)" } as const;
 /** Vehicles owned that no line needs (the Money tab's bars), beside the kinds' own colours (`TRANSIT_COLOURS`). */
-export const SPARE_TAN = "#c9ae83";
+export const SPARE_TAN = "#bdae9b";
 /** The scheme in force; a signal, so panels that read `modeColours()` follow a change. */
 export const modeScheme = signal<BubbleScheme>("mode");
 /** The mode colours for bars, swatches and hover tags under the bubble scheme in force; `none` is

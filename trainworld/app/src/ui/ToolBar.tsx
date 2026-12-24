@@ -28,6 +28,7 @@ import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
 import { mobileDevice } from "../workers/deviceMemory";
 import { toggleKeepPlacing } from "../game/keys";
+import { watchSelectionHeight } from "./Blueprint";
 import { FareBar } from "./FareZoneParts";
 import { CitiesBar } from "./CitiesBar";
 
@@ -47,8 +48,6 @@ export function clickColour(mode: ClickMode): string {
   }
   return CLICK_MODE_COLOURS[mode];
 }
-
-const speedTip = () => t("toolBar.speedTip");
 
 /** T-3121: the next step up or down from the speed set, which may be a typed one between steps. */
 function stepSpeed(sig: Signal<number>, s: number) {
@@ -143,20 +142,26 @@ function WayPicker() {
   );
 }
 
+function TargetSpeed() {
+  return (
+    <span class="tb-speed">
+      <span data-tip={t("toolBar.speedTip")}>{t("toolBar.targetSpeed")}</span>
+      <SpeedStepper />
+    </span>
+  );
+}
+
 function AdvancedSettings() {
   return (
-    <>
-      <div class="tb-row tb-wide tb-adv-row">
-        <span class="tb-speed">
-          <span data-tip={speedTip()}>{t("toolBar.targetSpeed")}</span>
-          <SpeedStepper />
-        </span>
+    <div class="tb-adv">
+      <div class="tb-row">
+        <TargetSpeed />
         <span class="tb-speed">
           <span data-tip={t("toolBar.flyoverSpeedTip")}>{t("toolBar.flyoverSpeed")}</span>
           <SpeedStepper sig={flyoverSpeed} label={t("toolBar.flyoverSpeedLabel")} />
         </span>
       </div>
-      <div class="tb-row tb-wide tb-adv-row">
+      <div class="tb-row">
         <span class="tb-speed">
           <span>{t("toolBar.trackCount")}</span>
           <TrackCountStepper />
@@ -167,7 +172,7 @@ function AdvancedSettings() {
           <SpacingStepper />
         </span>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -187,7 +192,7 @@ function TrackBar() {
   const pickedType = typeOptions.find((o) => o.value === tt) ?? typeOptions[0];
   return (
     <>
-      <div class="tool-bar track-bar" role="group" aria-label={t("toolBar.track")} style={{ "--mode": clickColour("track") }}>
+      <div ref={watchSelectionHeight} class="tool-bar track-bar" role="group" aria-label={t("toolBar.track")} style={{ "--mode": clickColour("track") }}>
         <div class="tb-row">
           <span class="muted tb-wide">{t("toolBar.level")}</span>
           <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} /></div>
@@ -236,9 +241,9 @@ function TrackBar() {
               data-tip={t("toolBar.snapBesideTip")}
               onClick={() => { const on = !besideOn.peek(); batch(() => { snapBeside.value = on; if (on) snapReal.value = snapRoads.value = snapRealTram.value = false; }); }}><Icon.snapBeside /></button>}
           </span>
-          {!plain && <button class={"btn text tb-wide tb-advanced" + (adv ? " open" : "")} aria-expanded={adv}
-            onClick={() => (buildAdvanced.value = !buildAdvanced.peek())}><Icon.chevron />{t("toolBar.advanced")}</button>}
-          {!plain && <button class="btn tb-narrow tb-speed-btn" data-tip={`${t("toolBar.targetSpeed")}\n${speedTip()}`} aria-label={t("toolBar.targetSpeed")} aria-expanded={open === "speed"}
+          {!plain && <button class={"btn icon tb-advanced" + (adv ? " on" : "")} aria-label={t("toolBar.advanced")} data-tip={t("toolBar.advanced")} aria-expanded={adv}
+            onClick={() => (buildAdvanced.value = !buildAdvanced.peek())}><Icon.gear /></button>}
+          {!plain && <button class="btn tb-narrow tb-speed-btn" aria-label={t("toolBar.targetSpeed")} aria-expanded={open === "speed"}
             onClick={() => toggle("speed")}>{speedShown(designSpeed.value).split(" ")[0]}</button>}
         </div>
         {!plain && adv && <AdvancedSettings />}
@@ -255,8 +260,8 @@ function TrackBar() {
         </div>
       )}
       {!plain && open === "speed" && (
-        <div class="tool-bar-pop tb-pop-speeds">
-          <AdvancedSettings />
+        <div class="tool-bar-pop tb-pop-speed">
+          <TargetSpeed />
         </div>
       )}
     </>

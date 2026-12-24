@@ -339,7 +339,7 @@
   /* T-2284: 10 px in from the map's edges, clear of the mode aura */
   .blueprint-bar, .tool-bar { position: absolute; top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; z-index: 7; width: auto; max-width: none;
     flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px 6px; }
-  /* T-2282: the track bar in one row; the level, track type and target speed one button each, opening their choices above it */
+  /* T-2282: the level, track type and target speed one button each, opening their choices above the bar */
   .tool-bar .tb-row, .tool-bar-pop .tb-row, .blueprint-bar .bp-row { display: contents; }
   .tool-bar .tb-row > *, .tool-bar .build-toggles { flex: none; }
   .tool-bar .tb-wide { display: none; }
@@ -347,18 +347,22 @@
   .tool-bar .btn, .tool-bar .btn.icon { height: calc(36px / var(--ui, 1)); min-width: calc(36px / var(--ui, 1)); }
   .tool-bar .btn.tb-type, .tool-bar .btn.tb-speed-btn { padding: 0 8px; }
   .tool-bar .build-toggles { gap: 4px; }
+  /* T-3516: the track bar is two rows, what to lay beside Advanced and then the switches, each fitting a 320 px screen; Advanced's settings under them */
+  .track-bar { flex-wrap: wrap; overflow-x: hidden; }
+  .track-bar::after { content: ""; order: 2; flex: 0 0 100%; margin-top: -4px; }
   .tool-bar .tb-level { order: 0; }
-  .tool-bar .tb-type, .tool-bar .tb-count { order: 1; }
-  .tool-bar .tb-ramp, .tool-bar .tb-keep, .tool-bar .tb-reach { order: 2; }
-  .tool-bar .build-toggles { order: 3; }
-  .tool-bar .tb-speed-btn { order: 4; }
+  .tool-bar .tb-type, .tool-bar .tb-count, .tool-bar .tb-speed-btn { order: 1; }
+  .tool-bar .tb-ramp, .tool-bar .tb-keep, .tool-bar .tb-reach, .tool-bar .build-toggles { order: 3; }
+  .tool-bar .btn.tb-advanced { top: 4px; inset-inline-end: 6px; }
+  .tb-adv { --adv-line: calc(25px / var(--ui, 1)); order: 4; flex: 0 0 100%; align-items: flex-end; }
+  .tb-adv .tb-speed { align-items: flex-end; }
+  .tb-adv .stepper :is(.btn, .v) { height: var(--adv-line); min-height: 0; min-width: 24px; }
   .station-bar { gap: 8px; padding-left: 10px; }
   .tool-bar-pop { --button-height: calc(36px / var(--ui, 1)); display: block; position: absolute; left: 50%;
     bottom: calc(var(--button-height) + 26px); transform: translateX(-50%); z-index: 8; white-space: nowrap; }
   .tool-chip { position: absolute; left: 50%; top: calc(10px * var(--ui, 1)); transform: translateX(-50%); }
   .tool-bar-pop .btn { height: var(--button-height); }
-  .tb-pop-speeds .stepper :is(.btn, .v) { height: calc(.7 * var(--button-height)); min-height: 0; }
-  .tool-bar-pop.tb-pop-speeds { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--rule); }
+  .tb-pop-speed { padding: 6px 8px; background: var(--bg); border: 1px solid var(--rule); }
   .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
   /* the tool notes (the mode's descriptor first) right above a bar */
   #main:has(.tool-bar) #tools { bottom: calc(36px / var(--ui, 1) + 26px); }
@@ -368,13 +372,7 @@
   /* T-4330: the selection bar over the Select tool's bar, the tool notes and the level choices over both */
   #main:has(.blueprint-bar.under-bar) { --select-offset: calc(36px / var(--ui, 1) + 17px); }
   .blueprint-bar { margin-bottom: var(--select-offset, 0px); }
-  #main:has(.blueprint-bar, .cities-bar) #tools, .blueprint-levels { bottom: calc(var(--select-offset, 0px) + var(--selection-height) + 16px); }
-  /* T-3516: the track bar's one row is about 500 px of buttons, so on a phone the snap buttons take a row of their own under the rest */
-  @media (max-width: 540px) {
-    .track-bar { flex-wrap: wrap; overflow-x: hidden; }
-    .track-bar .build-toggles { order: 5; flex-basis: 100%; }
-    #main:has(.track-bar) #tools, #main:has(.track-bar) .tool-bar-pop { bottom: calc(76px / var(--ui, 1) + 30px); }
-  }
+  #main:has(.blueprint-bar, .cities-bar, .track-bar) #tools, .blueprint-levels, .track-bar ~ .tool-bar-pop { bottom: calc(var(--select-offset, 0px) + var(--selection-height) + 16px); }
   #main:has(.tool-bar-pop, .blueprint-levels, .directions-toggle[aria-expanded="true"]) #tools { visibility: hidden; }
   .blueprint-bar .bp-row > * { flex: none; }
   .blueprint-bar .bp-label, .blueprint-bar .bp-levels { display: none; }
@@ -518,7 +516,6 @@ svg { direction: ltr; }
 :root[dir="rtl"] .cp-meta,
 :root[dir="rtl"] .sp-left .h.set-by .related-toggle,
 :root[dir="rtl"] .rows > li.offer .btn,
-:root[dir="rtl"] .tool-bar .btn.tb-advanced,
 :root[dir="rtl"] .cm-bar .cm-search,
 :root[dir="rtl"] .cm-ask-browse { margin-left: 0; margin-right: auto; }
 :root[dir="rtl"] .sp-title .cp-switch + .sp-close { margin-left: 0; margin-right: 8px; }

@@ -493,10 +493,18 @@ button.save-add:hover { color: var(--text); }
 .cities-bar .cb-actions .btn:first-child { margin-right: auto; }
 .tool-bar .tb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .tool-bar .tb-speed, .tool-bar-pop .tb-speed { display: inline-flex; align-items: center; gap: 4px; }
-.tool-bar .btn.tb-advanced { margin-left: auto; gap: 4px; padding: 0 6px 0 4px; }
-.tool-bar .btn.tb-advanced svg { width: 12px; height: 12px; }
-.tool-bar .btn.tb-advanced.open svg { transform: rotate(90deg); }
-.tool-bar .tb-adv-row { justify-content: flex-end; column-gap: 10px; }
+/* Advanced keeps the bar's top corner however the rows wrap */
+.tool-bar .btn.tb-advanced { position: absolute; top: 6px; inset-inline-end: 10px; }
+.track-bar > .tb-row:first-child { padding-inline-end: 36px; }
+/* the arrows grow past the Tracks stepper's line from its edge, so the stepper stays under the pointer as the count changes */
+.tb-adv { --adv-line: 24px; display: flex; flex-direction: column; gap: 6px; }
+.tb-adv .tb-row { justify-content: flex-end; align-items: flex-start; column-gap: 10px; }
+.tb-adv .tb-speed { align-items: flex-start; }
+.tb-adv .tb-speed > span:first-child { line-height: var(--adv-line); }
+.tb-adv .way-picker { min-height: var(--adv-line); }
+/* the finger's button reaches into the gaps around the row, not into its height */
+.tb-adv .directions-toggle { position: relative; align-self: stretch; min-height: 0; }
+.tb-adv .directions-toggle::before { content: ""; position: absolute; inset: -5px 0; }
 .tool-bar .price { margin: 0; }
 /* T-2664: text buttons in a group sat about 1 px high (descenders count in the centring); level digits and icons are centred */
 .tool-bar .group .btn:not(.lv):not(.icon) { padding-top: 2px; }

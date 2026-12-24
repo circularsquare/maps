@@ -156,9 +156,9 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   region to draw track parallel to another track" [T-1811]), off by default [T-1685, T-1756]: what it
   does is under [Drawing track](#drawing-track). The snap switches' icons are one family [T-3069]: the same
   magnet at the top left over what each snaps to, a line for the real network, a road for roads, a street
-  turning a corner for streets, two tracks for beside. Last, at the row's right end (not with Tram), the
-  **Advanced** expander (a chevron that turns down when open) [T-3169]: it adds a third row, right
-  aligned under it, of the two target speeds, the track count and the track spacing; whether it is open is remembered per browser
+  turning a corner for streets, two tracks for beside. In the bar's top right corner, on a phone too (not with Busway), a
+  gear, **Advanced** [T-3169, T-6368]: it opens the two target speeds, the track count and the track spacing under
+  the bar's rows; whether it is open is remembered per browser
   (`build.advanced`), closed at first. **Target max speed** (hover "Attempt to draw
   track straight enough to reach this speed."), a stepper through 20, 40, 60, 80, 100, 120, 140, 160,
   200, 250 and 320 km/h whose value can be clicked and typed in the shown unit, any speed from 20 to
@@ -181,8 +181,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   More (named with the count last picked, **6 tracks** say), each setting its count from any other; More lights for 3 to 16
   and shows the count, which the stepper sets [T-5033, T-5047]. Then **Track spacing** (hover "Space between parallel tracks."),
   a stepper through 4, 5, 6, 8, 10, 12, 16 and 20 m (any value from 4 to 20 m typed in the shown unit),
-  4 m by default (`build.spacing`, `TrackApi::set_track_spacing`, stored per track in `TrackRec::off`) [T-4865]. On a phone the speed
-  button (showing the target max speed) opens all four, one labelled stepper each.
+  4 m by default (`build.spacing`, `TrackApi::set_track_spacing`, stored per track in `TrackRec::off`) [T-4865]. The Tracks
+  row is as tall as its arrows need and its stepper stays put as the count changes.
   There is no crossover tool, and the game adds none: the player draws crossing track [T-733, T-1688,
   [track-and-service.md](track-and-service.md) 6.1]. Everything the player reads says level for the
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
@@ -207,12 +207,12 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   not in the save) [T-468]; keep placing is on by default [T-942]. A browser with nothing remembered
   starts at +1, the first visit's level (ground track bridges water and ramps over other track, which
   brings refusals a new player has no reason to expect) [T-1822].
-- **On a phone** (at most 600 px wide and at least 560 px tall) the bar is one row of 36 px buttons on
-  the map's bottom edge, 10 px in, that fits 390 px (scrolling sideways when narrower): the chosen
-  level as one button in its colour, the track type as a button showing "Regular" or "High speed",
-  the ramp and keep placing switches, the snaps, and the target speed as a button showing "160"; a tap on the
-  level, type or speed button opens its choices above the bar (the selection bar's pattern, T-1263),
-  and a pick closes them. The price is not shown there. The tool notes sit right above the bar and
+- **On a phone** (at most 600 px wide and at least 560 px tall) the bar is two rows of 36 px buttons on
+  the map's bottom edge, 10 px in, that fit 320 px: the chosen
+  level as one button in its colour, the track type as its icon, the track counts, the target max speed as a button
+  showing "160" and Advanced's gear at the right end; then the ramp, keep placing and track reach switches and the snaps.
+  A tap on the level, type or speed button opens its choices above the bar (the selection bar's pattern, T-1263),
+  and a pick of a level or type closes them. Advanced opens inside the bar, one setting a line [T-6368]. The price is not shown there. The tool notes sit right above the bar and
   give way while a choice is open.
 
 ## Click modes: the aura and the descriptor
@@ -261,7 +261,7 @@ the map: the handle calls `suppressTap` and the map's click asks `consumeHandled
   end or the handle, or confirm, places the segment, and with keep placing the next starts at its
   end. A tap on the start with no end waiting ends the run, as a click on it does.
 - **Track directions**: tap a track in the station panel's platform picture, the track picture in the selection
-  bar or the arrows in the track tool's speed pop-up or Advanced settings. Each track has its own row.
+  bar or the arrows in the track tool's Advanced settings. Each track has its own row.
   Tap to flip a one-way track, change
   between one-way and two-way, or restore automatic direction where available. In the selection bar,
   tap a row's arrow to pick that track alone or tap the picked track's arrow to pick the whole place.

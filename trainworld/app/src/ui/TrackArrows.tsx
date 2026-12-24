@@ -131,7 +131,7 @@ function DirectionsPop({ anchor, rows, close }: Rows & { anchor: HTMLElement; cl
       document.removeEventListener("pointerdown", away, true);
     };
   }, [anchor]);
-  // The selection bar scrolls and the speed pop-up's transform would trap fixed descendants.
+  // The selection bar and the phone's track bar clip what hangs out of them.
   return createPortal(<div class="directions-pop" ref={box}>
     {rows.map((r) => (
       <div key={r.key} role="group" aria-label={r.label}>
