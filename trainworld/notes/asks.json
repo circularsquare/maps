@@ -46,5 +46,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-36",
+    "title": "OK to drop your 11-10 rule that two",
+    "text": "Ask Anita: OK to drop your 11-10 rule that two lines set by number of trains hold one headway at a junction when they are within 3%? It works for about 1 pair in 80, and on big networks adding one train can move other lines by minutes. Without it, branches like Line 1 and Line 1b on a player's North America save (9.1 and 9.0 min) drift out of even turns unless the player gives both the same headway. I'd drop it. (from r-82be9c56 T-7651, report)",
+    "since": "2026-12-24",
+    "by": "Explain T-7651, slow edit on a big save",
+    "role": "main"
   }
 ]
