@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6535 [P2] {L:accounts-server} A stop click right before a reload is always saved (2026-12-24): closed without code: Done by later work: every reload goes through leave(), which waits for the save; the 1.5 s limit is left only on the save made when the graphics are lost.
+- T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first (2026-12-24): closed without code: Its goal is met: tests are keyed to rules, with the gate and the clearest cuts in. The further cuts would remove about 140 of 1,443 tests, not worth a task.
+- T-7325 [P2] {L:checks} The smoke check passes on master (2026-12-24): closed without code: T-7382 and T-7383 are archived, and the smoke passed all 32 checks on 0.5.1 and 0.5.1.1.
+- T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings (2026-12-24): closed without code: Doubles T-5512 (archived 12-06, 3622775f9), whose brief cites the same report.
 - T-7680 [P2] {L:small-fixes} The first click after Make line works (2026-12-24): The name editor closed at the press and moved the buttons away before the release; it now closes once the click is made, in one hook for the line and group panels. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7666 [P1] {L:releases} Hotfix 0.5.1.1 (2026-12-24): closed without code: Done: 0.5.1.1 was published 12-24 on Anita's yes with twelve fixes, its changelog and 15 translations, and is merged back to master (b5b0f769f). The last report on file is older than the final build.
 - T-7675 [P1] {L:small-fixes} Expand all names the stations without room (2026-12-24): One trial per station gives its price and whether it fits; Anita OK'd the wording 12-24. Asking 166 stations at once takes 9 to 11 s instead of 101, 9 stations under 1 s. Two stations that fit alone but not together: the first is still bought and the second named. Close check (Neon): done. (on the worker's report; tree unchanged).

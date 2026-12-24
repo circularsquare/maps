@@ -211,8 +211,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-7651-plan.md. After T-7651
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
-- T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
-  - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
 - T-6613 [P3] {L:small-fixes} Moved trains reset and hold limits on the right day
@@ -552,6 +550,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 12-24: "we should probably floor income (used in all purposes) to liek 0.02". Nine countries in the game are under it at market rates, Nigeria, Pakistan and Afghanistan among them. It raises their default fares; no trip counts change.
   - Goal: Every use of national income has the same floor, and the nine countries' fares, costs and rail share look sensible
   - Other: notes/T-7690.md
+- T-7693 [P1] {L:fares} Why some 0.4 networks earn far less in 0.5.1
+  - Context: Four players say income fell after updating (Baltin: Swiss and French cities, profit down to a third; Demi, Amberley, weik!). Fixed or filed parts: lost long trips (T-7630), Finland and Russia (T-7634), buses (T-7640). Nobody has compared the same save in 0.4.7.4 and 0.5.1.1, split by cause.
+  - Goal: The causes and their shares are known on several 0.4 saves, and any that is a bug has a fix
+  - Other: notes/player-bugs-2026-12-24.md, notes/T-7630.md
 - T-4248 [P4] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -809,10 +811,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'someone has an unrealistic score on profit leaderboard. maybe worth looking into and patching as an exploit of some sort', not high priority. Tokyo board: $1.19T a weekday, second place $5.83B. The page sends its own profit figure (T-3879).
   - Goal: The cause is known, and a score like it can't be posted again
   - Other: artifacts/trainworld/review/profit-leaderboard-tokyo-2026-12-14.png
-- T-6535 [P2] {L:accounts-server} A stop click right before a reload is always saved
-  - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
-  - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
-  - Other: artifacts/trainworld/gemini/b0502-saves-review.md
 - T-7596 [P2] {L:accounts-server} The account's old backups are deleted on the server
   - Context: In the browser, backups sit under their version and automatic ones over 30 days old are deleted. The copies kept in a player's account are not cleaned yet; that is a server deploy of its own.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
@@ -888,9 +886,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6749 [P3] {L:checks} Landing two tasks checks each task's own report
   - Context: finish's not-done guard reads one report per task, so a tree landing two tasks has its last report covering only one (T-6603 with T-6722, 12-16). Tooling.
   - Goal: Landing a two-task tree checks each task's own latest report.
-- T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
-  - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
-  - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
 - T-7092 [P3] {L:checks} Load gap check's retry part passes on slow machines
   - Context: Part 3 (retry, file) of checks/t3734-load-gap.mjs failed once on 3 cores (T-6193's run, 12-19): the failure screen came at 36 s, so patientFetch's 45 s timeout ran out and the worker gave up on world.water before Try again finished. A check timing fault, not a game bug. About 20 min.
   - Goal: Part 3 of the load gap check passes on 3 cores as on a free machine, without loosening what it checks.
@@ -908,9 +903,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tool is in: simulation trees named in one finish call are stacked, tested once and landed in one step, and a failing tree is set aside by name. Left is the trial, 12-21 to 12-24: count full Rust runs per landed simulation change with artifacts/trainworld/scratch/t7324/count.py, then keep it or take it out.
   - Goal: Under 0.6 full Rust runs per landed simulation change over three days, or the group code is taken out
   - Other: Plan: notes/T-7324-plan.md
-- T-7325 [P2] {L:checks} The smoke check passes on master
-  - Context: The empty land point moved and the smoke passes all 14 checks on 8800 (12-21). Left: a run without a url on master, once T-7382 and T-7383 are in.
-  - Goal: smoke.mjs passes on master with and without a url
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: t2232 is repaired but not proven: run it once with the plain demand wait and read its delay rows (notes/T-7346.md)
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
