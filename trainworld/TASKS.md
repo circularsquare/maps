@@ -719,18 +719,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All ran on 12-14. T-7526 mends none, and the files' missing save level isn't the cause. After 0.5.1.
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
-- T-7554 [P2] {L:track-rework} {goal:S1} Seven more old lines run after converting (taking, 2026-12-24, agent t7554)
-  - Context: Three single lines need a small fix each: C06 L415, j8nvmwsa L7, dz7ycnuc L52. Four partly built ones (k9sj7wvk L32 L39, qmdm82q3 L4, S30 L148) wait until the rest is constructed, as a line extended onto unbuilt track does today.
-  - Goal: The three single lines run after loading, and the card names every partly built line that ran in 0.4
+- T-7554 [P2] {L:track-rework} {goal:S1} Two old lines still stop after converting
+  - Context: Two of the three single lines run now. C06 L415 needs a search four to eight times longer, about ten lines of code and a slower load; its way back would be twice as long. The update card names it. The card does not name qmdm82q3 L4, partly built: that save has no record of which lines ran in 0.4.
+  - Goal: C06 L415 runs after loading if that costs other saves nothing, and the card names qmdm82q3 L4
   - Other: Landing 2 of notes/T-7554-plan.md, after 0.5.1 and T-7508. notes/T-7506.md causes 11, 13, 14, 15
 - T-7556 [P3] {L:track-rework} Unreachable stop shows on already broken lines too
   - Context: On a line that is already broken the hover can't tell a reachable station from an unreachable one, since every click there gives the same answer; platform circles don't say it either. Needs click_path to say whether the station can be reached from any stop of the line and back.
   - Goal: Hovering an unreachable station says so on a broken line and on platform circles too
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7558 [P2] {L:track-rework} {goal:S1} Thirteen old lines take unnamed long detours
+- T-7558 [P1] {L:track-rework} {goal:S1} Thirteen old lines take unnamed long detours
   - Context: The card names 30 of the 43 lines in 157 v0.4 saves that run over 5% longer than in 0.4. Of the other 13, twelve had a way back of their own in 0.4, and ejzetvbe L35 (9.4 times the round trip) ran against one-way track. A broader rule named 14 wrong lines.
   - Goal: The 13 lines run within 5% of their 0.4 distance, or the card names them, and no wrong line is named
-  - Other: notes/T-7558.md, notes/T-7558-check.md, notes/T-7526.md, notes/old-saves-0.5.md. Reading: scratch/t7506/longer2.mjs
+  - Other: Plan: notes/T-7558-plan.md; seen by a player in 0.5.1 (HWTra, notes/player-bugs-2026-12-24.md); notes/T-7558.md, notes/T-7558-check.md, notes/T-7526.md, notes/old-saves-0.5.md. Reading: scratch/t7506/longer2.mjs
 - T-7570 [P3] {L:track-rework} Stopped lines on Asahikawa that no card names
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
