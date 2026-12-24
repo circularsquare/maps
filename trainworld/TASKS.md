@@ -1050,6 +1050,10 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
   - Context: Few OSM campuses carry a Wikidata id (4 of 63 in Toronto's tier 0 test), so most are sized by area: 20% too many students there, 10.7% on the wrong campus. The 228 US rows could take IPEDS enrolments as the built US packs do (T-1019).
   - Goal: Students on the right campuses: OSM campuses matched to Wikidata universities by name, IPEDS in US rows.
   - Other: notes/T-315.md
+- T-7689 [P3] {L:jobs-places} Hong Kong and Singapore jobs in the right districts
+  - Context: The New Territories hold 52% of Hong Kong's jobs in the game, 35% in the census; Singapore's Downtown Core 5% against 15%. So about 20% of commuters head to the wrong area. Both censuses publish jobs by district. Found 12-24 fitting their commutes.
+  - Goal: Jobs by district match both censuses, and the centers draw the commuters they should
+  - Other: notes/T-7689.md
 
 ## Someday
 Short fields; the full context is in each task's notes file.
