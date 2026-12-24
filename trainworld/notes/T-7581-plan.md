@@ -32,7 +32,7 @@ A8. Buses keep their rule; 1.2 is only what the sheet shows. "yes sure"
 
 Also hers, 12-24: a tram stop costs twice today's ($4M at ground); a cable car station $10M, not $8M.
 
-**Waiting for her**: whether upkeep's country factor is anchored where its figures come from ("Upkeep by use").
+**Waiting for her**: nothing.
 
 **Hers, later on 12-24**
 - An old game short of cars after landing 7 is out of this plan's scope ("thats otuof scope just let main orch
@@ -133,9 +133,10 @@ ramp floors keep a ramp's speed from falling too far.
   country's running-cost factor, its income per head over the US's to the power 0.5 (`game/income.ts` `runScale`:
   France 0.74, China 0.39, India 0.17), as running costs are. So what is paid every day follows the country, and what
   is bought once (track, stations, vehicles) stays at world prices. One exception, hers: maglev's running cost stays
-  at world prices everywhere (its cost is mostly energy and parts). Open with her: the factor makes upkeep cheaper
-  than today almost everywhere, on figures that were already a quarter to a half of France's; proposed, dividing
-  upkeep's factor by France's so it is unchanged there.
+  at world prices everywhere (its cost is mostly energy and parts). Upkeep's factor is pinned to France, where its
+  figures come from (hers, 12-24): the country's factor over France's 0.74, so France pays today's upkeep, the US
+  about a third more, China about half. Her income floor of 0.02 of the US's (a factor of 0.14 at the least) applies
+  here as everywhere; it reaches into demand, so the world data session and the orchestrator have it.
 
 **How it is shown** (her 12-24: "$10 per rider" confuses, since players do not know a game day counts 100 days). The
 game already shows prices per ride and per km in one money (a $2.50 fare, running a train $4 a km plus $2 a car) and
@@ -159,7 +160,7 @@ Owners: 1 to 4, 7, 8, 14 a sim builder (Opus or Astra); 5, 9, 15 an app builder 
 | 3 | **The acceleration number** passed beside braking through the run code and into route search (`CycleInput`), every type at 1.0; the tram's braking stays 0.9. | 1 | 45 | no |
 | 4 | **The type on a line**: save block and level; `set_line_type`; dwell and turning from one function (the type's, the bus constant, the boat's by size) and no longer stored; running cost by type on the one pool; `line_fast`, `LHS1` writing and the app's `.fast` go. A type switch or a load keeps the line's route; only a new search uses the new numbers. | 1, 3 | three runs of 40 | no |
 | 5 | **The line panel's picker** (A1): four icon buttons on regular and high-speed track, the type's figures in hovers and load bars, the first-load offer to turn close-stop lines into Metro (hers, optional), strings. | 4 | 45, then a text pass | no |
-| 6 | **The measurement** (A6): the two player saves with the new rows in a tree: total rides and profit before and after, the lines that move most, the cars each save falls short by and their price, and any high-speed trains cut at stations (a 60 s dwell holds a platform longer). A benchmark worker's job; figures to her. | 4 | 40 | - |
+| 6 | **The measurement** (A6): the two player saves with the new rows in a tree: total rides and profit before and after, the lines that move most, the cars each save falls short by and their price, and any high-speed trains cut at stations (a 60 s dwell holds a platform longer). Also the same saves with running costs raised (her 12-24: "we could probably raise running costs a bit", to be judged on these figures; today's are a quarter to a half of real ones). A benchmark worker's job; figures to her. | 4 | 40 | - |
 | 7 | **The new numbers**: Train 140 and 150 / 225, High speed 60 s, 0.8, 140 / 210, tram stop $4M; the load rule for missing cars (the orchestrator's, see "Old games"). Alone, because old games change. | 6, her yes on its figures | 40 | yes |
 | 8 | **A level at 6 m**: the number exported once from the sim (the app has about nine hand-written 8s), the default ramp pinned at 200 m, the ramp floors and the tram curve above. | - | 60 | depths and grades shown |
 | 9 | **App lists from the tables**: the track bar draws one icon per enabled kind, the Build tab's buttons show their mode's icon, buses and boats get an icon a size, the clock's fleet list, mode order; the Choose modes gear comes back (T-6597), since "enabled" is what the bar shows. Monorail joins the bar in 10. | 1 | two runs of 40 | no |
