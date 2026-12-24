@@ -200,3 +200,113 @@ CHECK: FAIL
 The idea stands. It fails because, as written, the level is undefined or in the thousands in about 20 countries, done-when
 1 and 2 cannot pass, and the levels are worked out in a place where they go stale. Fixes 1 and 2 need a short second look;
 the rest are edits.
+
+## Second check, 12-23 21:10, on the third writing (commit 50ab0e382): CHECK: PASS WITH FIXES
+
+The same reviewer. Its nine fixes are applied in the plan (planfix.py in the scratch folder): the lower countries missing from the player list; the note for her that capped countries still depend on trips abroad; the wiki and changelog drafts without "one rule everywhere"; the trace's real size and the change in it; the Australian pairs at 0.6-0.7 of real; the border fit's tables compared with T-7577 in both runs; T-7577 pinning self.kT at border_fit.py:226; docs/world-run.md and attractions.json; the longtrip_fit leftovers and Liechtenstein. Its report, unchanged, follows.
+
+# Plan check 2: T-7600 (notes/T-7600-plan.md, third writing, commit 50ab0e382)
+
+Read-only, 12-23. Paths are relative to trainworld/. My runs: cap_all.py (output cap_all.txt, levels.json) and leak2.py (output
+leak2.json), one core. leak2.py took three runs of 51-71 s, a little over the 60 s asked. Countries over 3M use
+farlevel.json (tilt in); smaller ones were worked out here without the tilt.
+
+## 1. Simplest
+
+VERDICT: simplest
+
+rule: a country's long trips over 300 km are set by its income and by how much of it lies far from its people, up to a cap;
+exceptions: (a) the cap, keep; (b) near kind already over the rule, keep; (c) the old hand-set levels, drop.
+
+- The cap is the right tool. One number removes the division by zero, the thousands and the trunk-pair rises. My 0.2 threshold
+  left Austria, Sweden and Canada, as the plan says.
+- Nothing silly is left at level 2. Every level now lies in 0-2; today's go up to 3.899. From 1.917 no far trip can rise by
+  more than 4.3%.
+- The stored file: `domestic_rule` has two callers (`market_zones.py:804`, `longtrip_fit.py:574`) and both work with a json read.
+  No import of far_rule or longtrip_fit is needed. A partial rows build keeps working: `plan_rows` hashes the registry's rule
+  (712) and redoes everything only when it differs (726), and the rule then changes only with the file. The first rows build
+  after each rewrite is a full one (7-8 min).
+
+The claims, on my numbers:
+
+| Claim | Result |
+|---|---|
+| 24 on the rule, 75 capped, over 3M people | True: 5.31 and 1.27 billion people |
+| No country rises over 4% | Holds to rounding: Oman 4.3% (of 0.01 trips per 1,000), Nigeria 3.8%, Australia 2.8%, South Africa 2.2%. The same against tonight's levels |
+| Capped countries within 4% but France, Italy | Holds to rounding: Austria -4.2%. The Netherlands halves, from about 0 |
+| Countries under 3M | Only Guyana has trips over 300 km (0.61 before and after) |
+| Taipei-Kinmen | 689 now, 689 after (tilt in) |
+| Sydney-Brisbane, Melbourne-Brisbane, Melbourne-Sydney, Toronto-Montreal | 7,126 > 7,434; 3,910 > 4,079; 20,683 > 21,579; 18,988 > 19,680 |
+| Vienna-Innsbruck, Stockholm-Skane, Lisbon-Madeira | 1,985 > 1,790; 2,383 > 2,114; 178 > 92 |
+| "Elsewhere" | No phantom: `dep` scales by the same level (`build.rs:269`), so its far part rises at most 4.3% |
+
+**Trace of far kind in near pairs**, 137 of 143 countries (not run: China, India, the US, Indonesia, Pakistan, Russia; all but
+Russia get lower levels). At level 2, before the 0.01-trip cutoff: Uruguay 0.015, Saudi Arabia 0.008, Argentina 0.003,
+Paraguay and Peru 0.002, the rest 0.001 or less. So "0.0000-0.0003 at levels up to 2" (line 80) and "under 0.001" (line 283)
+are wrong as sizes. The **change** against tonight is what done-when 2 tests, and that is at most 0.0006 (Uruguay), so
+done-when 2 should pass.
+
+## 2. Edit time
+
+edit time ok.
+
+## 3. Derived state
+
+derived state: `pipeline/far_levels.json`, one writer; refresh when a country's zones, a border weight or attractions.json change.
+Stored for good reason, with a drift check. Two holes: `made_from` hashes the rows and near levels but not attractions.json,
+which line 259 names as an input; and the step (far_rule.py, then rows, after a run that rebuilds zones) is in no doc the
+plan lists. It belongs in docs/world-run.md, where the data runs' rules are.
+
+## 4. What the player sees
+
+visible: as asked, once she has answered on the cap. The plan lists it as open. Two things to put right first:
+
+- Line 245, "Every other country within 4% of where it is", is false by the plan's own line 131: Bangladesh -31%, Afghanistan
+  -22%, Peru -14%, Iran -12%.
+- **The cap leaves her decided property untrue in 75 of 99 countries (1.27 billion people).** "a coutnrys domestic total doesn't
+  depend on trips abroad" holds only where the level is solved. In a capped country both kinds are still shared over the whole
+  world (`market_zones.py:319-342`) with a fixed level, so its total still moves with what lies abroad and with crowding.
+  Invariant 1 says this by omission; ack 1 only says "no country rises". She should be told.
+- For the same reason the wiki draft ("follow one rule everywhere") and the changelog draft ("follow one rule") are not true.
+
+## 5. Limits
+
+limits: ok.
+
+## 6. Gaps
+
+gaps: small.
+
+- Line 156: the Australian counted pairs are at 0.71 (Sydney-Brisbane) and 0.60 (Melbourne-Brisbane) of real, not 0.55-0.65.
+- Done-when 6: `border_fit.py` prints elapsed seconds (242, 260), so two runs never match as text. Compare the tables only.
+  "Before" must be taken with T-7577 in.
+- T-7577's pin: setting `self.kT` (226) from the fit's own numbers covers all its uses: 239, 379 and the report line 494.
+  T-6730-plan.md:103-107 says "never read from longhaul.json", but the fit reads the registry (223-226). That line and
+  T-7577's brief need to say so, or L1 stops on arrival.
+- Deletes: `group_of`, `members`, TRUST, SIDES, MIN_DAY, MIN_VOTES and VOTE_KM are also left over in longtrip_fit.py. The
+  builder's grep would find them; the list should name them.
+- Liechtenstein is the one open-area country with no rows, so `[0.856, 2]` would replace its near 1.149. No trips today; write
+  the near level for every open-area country and it cannot matter.
+- Commands: the unittest line with test_survey_targets and t1148 are allowed for a worker.
+
+Fixes 1-12 of the first check: 1 answered by the cap, 2 done, 3 done but for the figure above, 4-7 done, 8 needs the timing
+note, 9 done, 10 done but for line 245, 11 asked of her, 12 done.
+
+## Goals
+
+goal D6 still untrue: border trips against real counts; held by T-7577 and T-6730.
+goals: none further away.
+
+## Fixes needed (all edits)
+
+1. Line 245: add Bangladesh, Afghanistan, Peru, Iran.
+2. Ack 1 and the question to her: 75 countries stay off the rule, and their totals still depend on trips abroad.
+3. Wiki and changelog drafts: drop "one rule everywhere", or say most smaller countries barely change.
+4. Invariant 3 and done-when 2: state the change (at most 0.0006 per 1,000), not the size.
+5. Line 156: 0.6-0.7.
+6. Done-when 6: compare tables, not timings, both runs with T-7577 in.
+7. T-7577's brief and T-6730-plan.md:103: pin `self.kT`, which is read from the registry.
+8. Add docs/world-run.md to the docs, attractions.json to `made_from`.
+9. Name the extra leftovers in longtrip_fit.py; near level for Liechtenstein.
+
+CHECK: PASS WITH FIXES
