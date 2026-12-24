@@ -1419,6 +1419,10 @@ fn t7334_built_route_first_through_construct_and_delete() {
     t7339_ground_lists_the_waiting_crossover();
     t7339_ground_lists_a_crossover_for_a_line_in_the_same_act();
     t7339_ground_lists_a_crossover_past_another_blueprint_station();
+    t7487_crossover_past_a_joint_is_brought();
+    t7487_the_other_ends_crossover_stays_blueprint();
+    t7487_a_turn_at_a_track_end_is_noticed_past_a_joint();
+    t7487_a_terminal_turned_past_gets_both_legs();
     t7339_single_track_bypass_is_no_crossover();
     t7422_load_repair_keeps_running_line_on_built_route();
     t7429_load_without_a_stored_return();
@@ -1996,12 +2000,19 @@ fn t7380_side_switch_waits_where_only_blueprint_is_left() {
     assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "constructing the line starts it");
 }
 
-/// A way to turn back beyond First: double track on west from x = 0, with a crossover. All its pieces.
-fn t7339_turn_beyond_first(a: &mut TrackApi, xo: [f64; 2]) -> Vec<u32> {
-    use crate::track::wasm::test_util::{at_node, draw_xo, ends, node_near};
-    let before = live(a);
+/// Double track on west from the track end at x = 0 to -700, with a joint left at 0.
+fn t7339_track_west(a: &mut TrackApi) {
+    use crate::track::wasm::test_util::{at_node, ends, node_near};
     let west = node_near(a, 0.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(a, west), free(-700.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_ne!(edge_at(a, -100.0, 0.0), edge_at(a, 100.0, 0.0), "a joint at 0");
+}
+
+/// A way to turn back beyond First: double track on west from x = 0, with a crossover. All its pieces.
+fn t7339_turn_beyond_first(a: &mut TrackApi, xo: [f64; 2]) -> Vec<u32> {
+    use crate::track::wasm::test_util::draw_xo;
+    let before = live(a);
+    t7339_track_west(a);
     draw_xo(a, xo[0], 2.0, xo[1], -2.0);
     live(a).into_iter().filter(|e| !before.contains(e)).collect()
 }
@@ -2009,11 +2020,11 @@ fn t7339_turn_beyond_first(a: &mut TrackApi, xo: [f64; 2]) -> Vec<u32> {
 /// A running line First (x = 200) to Second (x = 1600) that turns at First on a crossover past x = 460, where Mid goes.
 /// With `built_turn`, there is a slower built way to turn beyond First too.
 fn t7339_scene(built_turn: bool) -> (TrackApi, u32) {
-    t7339_scene_at([640.0, 720.0], built_turn)
+    t7339_scene_at([640.0, 720.0], [1420.0, 1500.0], built_turn, true)
 }
 
-/// `t7339_scene` with the crossover the line turns on at `near`.
-fn t7339_scene_at(near: [f64; 2], built_turn: bool) -> (TrackApi, u32) {
+/// `t7339_scene` with the crossovers the line turns on at `near` and, for Second, `far`, and automatic crossovers on or off (`auto`).
+fn t7339_scene_at(near: [f64; 2], far: [f64; 2], built_turn: bool, auto: bool) -> (TrackApi, u32) {
     use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
     let mut a = api_rich();
     assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
@@ -2022,11 +2033,14 @@ fn t7339_scene_at(near: [f64; 2], built_turn: bool) -> (TrackApi, u32) {
         assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
     }
     let near = draw_xo(&mut a, near[0], -2.0, near[1], 2.0);
-    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    draw_xo(&mut a, far[0], 2.0, far[1], -2.0);
     if built_turn {
         t7339_turn_beyond_first(&mut a, [-520.0, -600.0]);
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    if !auto {
+        crate::track::wasm::test_util::auto_off(&mut a);
+    }
     let stops = [station_at(&a, 200.0, 0.0), station_at(&a, 1600.0, 0.0)];
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
@@ -2291,7 +2305,8 @@ fn t7339_ground_lists_the_waiting_crossover() {
 fn t7339_ground_lists_a_crossover_for_a_line_in_the_same_act() {
     use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo};
     let mut a = api_rich();
-    assert_eq!(route(&mut a, (-700.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    t7339_track_west(&mut a);
     let first = t7339_place(&mut a, 200.0, "First");
     let near = draw_xo(&mut a, 640.0, -2.0, 720.0, 2.0);
     draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
@@ -2313,7 +2328,7 @@ fn t7339_ground_lists_a_crossover_for_a_line_in_the_same_act() {
 /// And where another blueprint station stands between the turn and the crossover.
 fn t7339_ground_lists_a_crossover_past_another_blueprint_station() {
     use crate::track::wasm::test_util::{auto_off, draw_xo};
-    let (mut a, l) = t7339_scene_at([900.0, 980.0], false);
+    let (mut a, l) = t7339_scene_at([900.0, 980.0], [1420.0, 1500.0], false, true);
     auto_off(&mut a);
     let mid = t7339_place(&mut a, 760.0, "Mid");
     let drawn = draw_xo(&mut a, 580.0, -2.0, 660.0, 2.0);
@@ -2322,6 +2337,97 @@ fn t7339_ground_lists_a_crossover_past_another_blueprint_station() {
     assert!(t7339_ground_lists(&a, &ground, drawn), "listed");
     t7339_construct_as_quoted(&mut a, &[], &[mid]);
     assert!(t7339_is_built(&a, drawn) && !a.w.net.station_built(between), "and built");
+    t7337_assert_runs_on_built_track(&mut a, l);
+}
+
+/// Built track on west of `t7339_scene`'s First with a crossover drawn on it, past the joint at x = 0, and Mid in blueprint:
+/// the crossover and Mid.
+fn t7487_turn_past_the_joint(a: &mut TrackApi) -> (u32, u32) {
+    use crate::track::wasm::test_util::{auto_off, draw_xo};
+    t7339_track_west(a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    auto_off(a);
+    let drawn = draw_xo(a, -520.0, 2.0, -600.0, -2.0);
+    (drawn, t7339_place(a, 460.0, "Mid"))
+}
+
+fn t7487_crossover_past_a_joint_is_brought() {
+    let (mut a, l) = t7339_scene(false);
+    let (drawn, mid) = t7487_turn_past_the_joint(&mut a);
+    let ground = a.selection_ground(&[], &[mid]);
+    assert!(t7339_ground_lists(&a, &ground, drawn), "listed");
+    t7339_construct_as_quoted(&mut a, &[], &[mid]);
+    assert!(t7339_is_built(&a, drawn), "and built");
+    t7337_assert_runs_on_built_track(&mut a, l);
+}
+
+/// A quicker crossover drawn before Second, where the line can turn on a built one beyond it, isn't built or charged with First's.
+fn t7487_the_other_ends_crossover_stays_blueprint() {
+    use crate::track::net::{CycleInput, View};
+    use crate::track::wasm::test_util::draw_xo;
+    let scene = || t7339_scene_at([640.0, 720.0], [1920.0, 1840.0], false, false);
+    let (mut plain, _) = scene();
+    let (_, mid) = t7487_turn_past_the_joint(&mut plain);
+    let without = t7339_construct_as_quoted(&mut plain, &[], &[mid]);
+
+    let (mut a, l) = scene();
+    let (drawn, mid) = t7487_turn_past_the_joint(&mut a);
+    let other = draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    let quickest = CycleInput::line(&a.w.net, l, View::Quickest).and_then(|i| a.w.net.route_cycle(&i.runs())).expect("quickest");
+    assert!(quickest.runs.iter().flatten().any(|&p| path_edge(p) == other), "Second's drawn crossover is quicker");
+    let spent = t7339_construct_as_quoted(&mut a, &[], &[mid]);
+    assert!(t7339_is_built(&a, drawn), "First's is built");
+    assert!(a.w.net.edge_ok(other) && !a.w.net.edge_built[other as usize], "Second's stays blueprint");
+    assert!((spent - without).abs() < 1e-4, "charged {spent}, and {without} with no crossover drawn at Second");
+    t7337_assert_runs_on_built_track(&mut a, l);
+}
+
+/// A running line First to Second that turns at a track end beyond First, and End in blueprint before that track end:
+/// the line and End. With `terminal`, First is a Terminal.
+fn t7487_track_end_scene(terminal: bool) -> (TrackApi, u32, u32) {
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    t7339_track_west(&mut a);
+    let first = t7339_place(&mut a, 200.0, "First");
+    let second = t7339_place(&mut a, 1600.0, "Second");
+    // (between First and the crossover at Second, which would turn the line at both ends)
+    t7339_place(&mut a, 460.0, "Mid");
+    draw_xo(&mut a, -520.0, 2.0, -600.0, -2.0);
+    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    auto_off(&mut a);
+    if terminal {
+        let mut d = a.w.net.station_data(first).unwrap();
+        d.upgrades |= crate::track::upgrades::TERMINAL;
+        assert_eq!(a.commit(Op::Station { node: first, data: Some(d) }, EditMode::free(false)), 0, "{}", a.issues());
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    t7337_assert_runs_on_built_track(&mut a, l);
+    let net = &a.w.net;
+    assert!(a.stored_paths(l).into_iter().flatten().any(|&p| net.node_x[net.path_nodes(p).1 as usize] < -690.0), "turns at the track end");
+    let end = t7339_place(&mut a, -655.0, "End");
+    (a, l, end)
+}
+
+fn t7487_a_turn_at_a_track_end_is_noticed_past_a_joint() {
+    let (mut a, l, end) = t7487_track_end_scene(false);
+    let drawn = crate::track::wasm::test_util::draw_xo(&mut a, 280.0, -2.0, 360.0, 2.0);
+    let ops = a.construct_ops(&[], &[end], &[]);
+    assert!(a.turned_past(&ops).iter().any(|t| t.0 == l), "the line turns past it");
+    t7339_construct_as_quoted(&mut a, &[], &[end]);
+    assert!(t7339_is_built(&a, drawn), "the crossover it turns on instead is built");
+    t7337_assert_runs_on_built_track(&mut a, l);
+}
+
+/// The same with First a Terminal: both legs drawn at it are built, though the line could turn on one.
+fn t7487_a_terminal_turned_past_gets_both_legs() {
+    use crate::track::wasm::test_util::draw_xo;
+    let (mut a, l, end) = t7487_track_end_scene(true);
+    let legs = [draw_xo(&mut a, 270.0, -2.0, 330.0, 2.0), draw_xo(&mut a, 340.0, 2.0, 400.0, -2.0)];
+    t7339_construct_as_quoted(&mut a, &[], &[end]);
+    assert_eq!(legs.map(|x| t7339_is_built(&a, x)), [true, true], "both legs are built");
     t7337_assert_runs_on_built_track(&mut a, l);
 }
 

@@ -1096,7 +1096,7 @@ impl<'a> Pass<'a> {
                 StepKind::Turn | StepKind::Stub { rev: true, .. } => out.push(on(Leaves::Back, s.time_s, turn_s.unwrap())),
                 StepKind::ShuntOut => out.push(on(Leaves::Through, s.time_s, 0.0)),
                 StepKind::Stub { slow_s, .. } => {
-                    if !(at_own_stop && self.net.stub_move_past(st, s.q)) {
+                    if !(at_own_stop && self.net.stub_past(st, s.q).counts(self.c.view)) {
                         out.push(on(Leaves::Through, s.time_s + slow_s, 0.0));
                     }
                 }
@@ -1797,11 +1797,15 @@ impl Network {
         }
     }
 
-    /// Whether the round trip `paths` takes any `past` step (`for_each_past_step`); with `stations_only`, one past a station.
-    pub fn paths_past(&self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], stations_only: bool) -> bool {
+    /// Whether the round trip `paths` takes any step (`for_each_past_step`) past something in its way in `view`, where
+    /// unbuilt stations count as there.
+    pub fn paths_past(&self, run_stops: [&[u32]; 2], paths: [&[PathEntry]; 2], view: View) -> bool {
         let mut past = false;
-        self.for_each_past_step(run_stops, paths, |station, _| {
-            past = station.is_some() || !stations_only;
+        self.for_each_past_step(run_stops, paths, |_, step| {
+            past = match step {
+                PastStep::Stub { from: (r, i), to: (s, j) } => self.stub_past(paths[r][i], paths[s][j]).in_way(view),
+                PastStep::Shunt { .. } => true,
+            };
             past
         });
         past
@@ -1834,7 +1838,7 @@ impl Network {
 
     /// Whether stored cycle `runs` takes any `past` step in `c.view`.
     pub fn cycle_past(&self, c: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> bool {
-        if c.view.planned_stations && self.paths_past(c.runs, [&runs[0], &runs[1]], false) {
+        if c.view.planned_stations && self.paths_past(c.runs, [&runs[0], &runs[1]], c.view) {
             return true;
         }
         if !c.view.built_only {

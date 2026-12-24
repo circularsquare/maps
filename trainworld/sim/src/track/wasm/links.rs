@@ -238,7 +238,7 @@ impl TrackApi {
         let mut lines = net.lines_over(&touched);
         lines.sort_unstable();
         lines.dedup();
-        lines.into_iter().map(|l| (l, self.waited_ends(l, Some(&built)))).filter(|(_, ends)| !ends.is_empty()).collect()
+        lines.into_iter().filter_map(|l| Some((l, self.waited_ends(l, Some(&built))?))).collect()
     }
 
     /// Sketch the act `ops` onto `laid`, and with it the blueprint crossovers it brings, added to `ops`: those that the

@@ -28,29 +28,31 @@ pub const SPLIT_ROOM: f64 = 5.0;
 pub(crate) const CUT_ROOM: f64 = SPLIT_ROOM + 0.1;
 
 /// Which track state a route search or throat walk sees: whether unbuilt track and blueprint platforms
-/// are last choice (`built_only`), whether unbuilt stations count as there (`planned_stations`), and whether an unbuilt
-/// crossover is no last choice either (`planned_crossovers`: the one unbuilt track a running line may count on).
+/// are last choice (`built_only`), whether unbuilt stations count as there (`planned_stations`), whether an unbuilt
+/// crossover is no last choice either (`planned_crossovers`: the one unbuilt track a running line may count on), and,
+/// where unbuilt stations count as there, whether one stands in the way of a turn past it too (`crossovers_in_way`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct View {
     pub built_only: bool,
     pub planned_stations: bool,
     pub planned_crossovers: bool,
+    pub crossovers_in_way: bool,
 }
 
 impl View {
     /// A line being made or edited: any track is free, unbuilt stations count.
     #[allow(non_upper_case_globals)]
-    pub const Planned: Self = Self { built_only: false, planned_stations: true, planned_crossovers: true };
+    pub const Planned: Self = Self { built_only: false, planned_stations: true, planned_crossovers: true, crossovers_in_way: true };
     /// A running line routed again: built track and platforms first, unbuilt stations ignored.
     #[allow(non_upper_case_globals)]
-    pub const AsBuilt: Self = Self { built_only: true, planned_stations: false, planned_crossovers: false };
+    pub const AsBuilt: Self = Self { built_only: true, planned_stations: false, planned_crossovers: false, crossovers_in_way: true };
     /// A running line once the stations and crossovers drawn near it are built: other track, built track first.
     #[allow(non_upper_case_globals)]
-    pub const Waiting: Self = Self { built_only: true, planned_stations: true, planned_crossovers: true };
+    pub const Waiting: Self = Self { built_only: true, planned_stations: true, planned_crossovers: true, crossovers_in_way: true };
     /// Any track is free, unbuilt stations ignored: the way tests show a running line keeps off.
     #[cfg(test)]
     #[allow(non_upper_case_globals)]
-    pub const Quickest: Self = Self { built_only: false, planned_stations: false, planned_crossovers: true };
+    pub const Quickest: Self = Self { built_only: false, planned_stations: false, planned_crossovers: true, crossovers_in_way: true };
 
     pub fn of_built(built: bool) -> Self {
         if built { Self::AsBuilt } else { Self::Planned }
