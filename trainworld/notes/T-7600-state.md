@@ -350,3 +350,11 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   (check2/, plancheck/, build/).
 - The queued fit.py was stopped before it ran (it fitted pairs, which she ruled out); nothing is running.
 - The world data orchestrator holds T-7601 as not to be built; T-7577 (the trips abroad fix) is its own thing.
+
+## 12-24 14:30: handed off
+
+- Her words: "hi. hand off i guess?"
+- notes/T-7600-handover.md is the brief for the second planning session: what she decided, what was withdrawn, what
+  is open in order, the first table to show her, how to talk with her, the figures, the limits.
+- This first session (local_778f28aa-bde0-44cb-a3df-61a877d41f79) does no more work on T-7600; the second session owns
+  notes/T-7600*.md from here and writes its state below this line.
