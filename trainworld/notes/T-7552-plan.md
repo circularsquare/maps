@@ -214,7 +214,7 @@ Landing 2.
 - `trainworld/app/src/workers/demandClientSolve.ts`
 - `trainworld/app/src/workers/demandClient.ts`
 
-No new question for Anita: the yes/no this depends on is already filed. The one new string is in section 4.
+No new question for Anita: she said yes to both landings on 12-23. The one new string is in section 4.
 
 VERDICT: PASS - two landings: one owner whose first drawing can only ask the helper worker, then the train share from the kept last final. The diagnosis's three-landing order is not needed.
 
