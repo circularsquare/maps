@@ -209,6 +209,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Arab Homeland, 336 lines, 2 workers on a full machine, master before T-7561: removing the middle stop of the line with the most stops took 703 s per worker for the edit's own part, where the game expected 44 and 121 s, then a whole calculation began. Being diagnosed.
   - Goal: Known why, compared with 0.5.1, and fixed if the game does needless work
   - Other: artifacts/trainworld/scratch/t7561/big-edit-0600/, notes/T-7589.md
+- T-7639 [P1] {L:edit-speed} A stop on a huge network is placed within seconds
+  - Context: On Connor's line 245 one click tries about 290 crossover places, laying and routing each: 33 s today, 284 once T-7618 lets the search finish. The plan stops at the first place that fits on each side: 12 s.
+  - Goal: Adding or hovering a stop at a line's end takes no longer than today, with T-7618 in
+  - Other: notes/T-7639-plan.md. Built with T-7618 in one tree
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
