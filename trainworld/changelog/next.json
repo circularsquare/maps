@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1056",
+      "text": "games converted from v0.4 list the original under other versions. open it to convert it again as a new version",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7593",
+      "by": "t7593",
+      "at": "2026-12-24T02:40:50Z",
+      "rev": 1,
+      "area": "community",
+      "fix": false
+    },
+    {
       "id": "c1055",
       "text": "constructing a station also constructs the blueprint crossovers a running line needs to turn back",
       "edited": null,
