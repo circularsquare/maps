@@ -28,6 +28,8 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    the tree's WASM bindings (only needed when running the game or typechecking
                                                    app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
                                                    stamps app/src/wasm/.sim-tree so agent-tree.mjs knows when they are stale
+    python trainworld/tools/agent_cargo.py landing-wasm <module> ...
+                                                   build only the modules the landing couldn't reuse; agent-tree owns the stamp
     python trainworld/tools/agent_cargo.py [--tree <name>] check
                                                    cargo check of everything the two suites and the two WASM modules compile (T-4996):
                                                    no code generation (lib tests after an edit: 17 s, where the test build takes
@@ -51,7 +53,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    only, on the worker's own target folder and the agent profile (worker_refusal)
 
 Run from anywhere; it works on the tree this file is in (or `.tw-trees/<name>` when `--tree <name>` is passed).
-Never ships: landing, 8800 and deploy use release/wasm.
+Never ships: 8800 and deploy use release/wasm.
 
 A tree made by agent-tree.mjs has no Rust build folder yet (T-4672): the first run here copies the warm one kept from an earlier
 tree (.tw-trees/_seed/target) into the tree's trainworld/sim/target, so the first build recompiles only the sim crate. Each tree
@@ -490,6 +492,8 @@ def worker_main_refusal(cmd, rest, tree=None):
         return "a worker builds only its own tree (no --tree <other>)"
     if cmd == "warm-seed":
         return "warm-seed refreshes the seed every tree shares; the orchestrator runs it"
+    if cmd == "landing-wasm":
+        return "only the landing builds the main tree's WASM"
     if cmd in ("wasm", "figures", "save-size") and twpaths.worker_diagnosis():
         return f"a diagnosis cannot run {cmd} with temporary changes in the builder's tree"
     if cmd == "check":
@@ -628,10 +632,14 @@ def figure_args(argv):
     return out
 
 
-def claim(name):
+def claim(name, *, landing=False):
+    limits = ["--min", "1", "--timeout", "10"] if landing else ["--min", "2"]
     r = subprocess.run([sys.executable, MAPS_CORES, "claim", str(WANT), name, "--pid", str(os.getpid()),
-                        "--min", "2", "Rust build"], stdout=subprocess.PIPE, text=True)   # stderr: the waiting line
+                        *limits, "Rust build"], stdout=subprocess.PIPE, text=True, creationflags=CREATE_NO_WINDOW)
     if r.returncode:
+        if landing:
+            print("no core grant for the landing; rebuilding on one pinned core", file=sys.stderr)
+            return 0
         sys.exit("no cores from the ledger (see above); not building")
     last = (r.stdout.strip().splitlines() or ["1"])[-1]
     try:
@@ -1638,7 +1646,7 @@ def main(argv=None):
     except ValueError as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
-    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "checked", "warm-seed", "save-size", "sim-tree"):
+    if not args or args[0] not in ("test", "check", "wasm", "landing-wasm", "cargo", "figures", "checked", "warm-seed", "save-size", "sim-tree"):
         sys.exit(__doc__)
     if tree_name is not None:
         try:
@@ -1682,6 +1690,7 @@ def main(argv=None):
 
 
 def _run(cmd, rest, diagnosis=False):
+    landing = cmd == "landing-wasm"
     force_demand = False
     verbose = False
     cargo_args, harness = [], []
@@ -1732,14 +1741,19 @@ def _run(cmd, rest, diagnosis=False):
                                        "run": os.environ.get("TW_WORKER_RUN", "")})
                 print(refusal, file=sys.stderr)
                 sys.exit(3)
+    elif landing:
+        modules = set(rest)
+        if not modules or not modules <= {"track", "demand"}:
+            sys.exit("landing-wasm needs track, demand or both")
     elif cmd == "wasm":
         try:
             force_demand = parse_wasm_args(rest)
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
-    with progress.Progress("preparing build folder"):
-        seed_target(wasm=cmd == "wasm")
+    if not landing:
+        with progress.Progress("preparing build folder"):
+            seed_target(wasm=cmd == "wasm")
     if cmd in ("check", "test"):
         if cmd == "test":
             suites, skip_note = test_suites(force_demand, changed)
@@ -1754,14 +1768,15 @@ def _run(cmd, rest, diagnosis=False):
         if harness is None:
             print("no sim/src module changed against master: no test to run (--full runs them all)")
             sys.exit(0)
-    name = "rust-" + os.path.basename(TREE)
+    name = f"landing-wasm-{os.getpid()}" if landing else "rust-" + os.path.basename(TREE)
     with progress.Progress("waiting for cores"):
-        jobs = claim(name)
-    win_pin.pin_claimed(jobs)
-    env = _cargo_env(jobs)
-    sh = os.name == "nt"
-    rc = 0
+        granted = claim(name, landing=landing)
+    jobs = granted or 1
     try:
+        win_pin.pin_claimed(jobs)
+        env = _cargo_env(jobs)
+        sh = os.name == "nt"
+        rc = 0
         if cmd == "test":
             env.update(test_env)
             if skip_note:
@@ -1805,11 +1820,15 @@ def _run(cmd, rest, diagnosis=False):
                     write_stamp(TESTED, tested_on)
                 else:
                     print("warning: tests passed, but could not hash trainworld/sim/ to write tw-sim-tested", file=sys.stderr)
-        elif cmd == "wasm":
-            built_from = sim_tree()   # before the build: sim/ edited while it runs leaves a stamp that no longer matches
-            script, skip_note = wasm_script(force_demand, sim_changed_files(), demand_wasm_fresh())
-            if skip_note:
-                print(skip_note)
+        elif cmd == "wasm" or landing:
+            if landing:
+                built_from = None
+                script = "wasm:agent" if len(modules) == 2 else "wasm:agent:" + rest[0]
+            else:
+                built_from = sim_tree()   # before the build: sim/ edited while it runs leaves a stamp that no longer matches
+                script, skip_note = wasm_script(force_demand, sim_changed_files(), demand_wasm_fresh())
+                if skip_note:
+                    print(skip_note)
             proc = run_cargo_captured(
                 ["npm", "run", script, "--prefix", APP], env, sh,
                 cwd=TREE, target="wasm32-unknown-unknown",
@@ -1836,7 +1855,8 @@ def _run(cmd, rest, diagnosis=False):
             rc = subprocess.call([cargo_exe(env)] + cargo_passthrough_args(rest), cwd=SIM, env=env)
     finally:
         win_pin.release_claimed()
-        subprocess.run([sys.executable, MAPS_CORES, "release", name], capture_output=True)
+        if granted:
+            subprocess.run([sys.executable, MAPS_CORES, "release", name], capture_output=True, creationflags=CREATE_NO_WINDOW)
     sys.exit(rc)
 
 

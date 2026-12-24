@@ -1252,15 +1252,9 @@ function rebuildWasm() {
   // the corridor file is keyed by the main tree's market rows, so it is made here, as wasm:agent:demand does after its build
   if (take.includes('demand')) run(process.execPath, [path.join(maps, 'trainworld', 'tools', 'corridor_file.mjs')], { cwd: maps, windowsHide: true });
   if (build.length) {
-    const script = build.length === WASM_MODULES.length ? 'wasm:agent' : `wasm:agent:${build[0]}`;
-    say(`Rust changed: rebuilding the WASM in the main tree, light (npm run ${script})`);
-    const cargoBin = path.join(process.env.USERPROFILE ?? '', '.cargo', 'bin');
-    run('npm', ['run', script, '--prefix', path.join(maps, 'trainworld', 'app')], {
-      live: true,
-      shell: true,
-      windowsHide: true,
-      env: { ...process.env, CARGO_BUILD_JOBS: '3', BINARYEN_CORES: '3', RAYON_NUM_THREADS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },
-    });
+    say(`Rust changed: rebuilding the WASM in the main tree, light (${build.join(' and ')})`);
+    const args = ['trainworld/tools/agent_cargo.py', 'landing-wasm', ...build];
+    run(pythonExe(), args, { cwd: maps, live: true, windowsHide: true });
   }
   return take.length ? `took ${take.join(' and ')} from ${path.basename(src)}'s landing build of this sim/${build.length ? `, rebuilt ${build.join(' and ')}` : ''}` : 'rebuilt';
 }

@@ -404,6 +404,38 @@ class TestPlanTests(unittest.TestCase):
 
 
 class WasmPlanTests(unittest.TestCase):
+    def test_landing_pins_through_compile_even_without_a_grant(self):
+        testroot.make(self)
+        for modules, script, grant, rc in [
+            (["track", "demand"], "wasm:agent", 2, 1),
+            (["demand"], "wasm:agent:demand", 0, 0),
+            (["track"], "wasm:agent:track", 1, 0),
+        ]:
+            events = []
+
+            def ledger(cmd, **kwargs):
+                events.append(cmd[2])
+                if cmd[2] == "claim":
+                    self.assertEqual(cmd[cmd.index("--min") + 1], "1")
+                    self.assertLessEqual(int(cmd[cmd.index("--timeout") + 1]), 10)
+                    return subprocess.CompletedProcess(cmd, 0 if grant else 2, stdout=str(grant))
+
+            def compile_wasm(cmd, env, *args, **kwargs):
+                events.append(cmd[2])
+                for key in ("CARGO_BUILD_JOBS", "BINARYEN_CORES", "RAYON_NUM_THREADS"):
+                    self.assertEqual(env[key], str(grant or 1))
+                return subprocess.CompletedProcess(cmd, rc, stdout="")
+
+            with self.subTest(modules=modules), mock.patch.object(agent_cargo.subprocess, "run", ledger), \
+                    mock.patch.object(agent_cargo, "_find_lld_link", return_value=None), \
+                    mock.patch.object(agent_cargo, "run_cargo_captured", compile_wasm), \
+                    mock.patch.object(agent_cargo.win_pin, "pin_claimed", events.append), \
+                    mock.patch.object(agent_cargo.win_pin, "release_claimed", lambda: events.append("unpin")), \
+                    self.assertRaises(SystemExit) as ex:
+                agent_cargo._run("landing-wasm", modules)
+            self.assertEqual(ex.exception.code, rc)
+            self.assertEqual(events, ["claim", grant or 1, script, "unpin"] + (["release"] if grant else []))
+
     def test_parse_wasm_args(self):
         self.assertFalse(agent_cargo.parse_wasm_args([]))
         self.assertTrue(agent_cargo.parse_wasm_args(["--demand"]))
