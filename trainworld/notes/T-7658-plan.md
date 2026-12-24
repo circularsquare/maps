@@ -11,7 +11,8 @@ fourth train. The choice (`outer_plat_ops`) is in 0.5.1 too; T-7631 only brought
 
 ## Rule
 
-A line never passes the station where it ends, wherever its trams or trains turn back. No exceptions.
+A line never passes the station where it ends, wherever its trams or trains turn back. One exception: the router's own
+lean in `plat_uses` (step 4), which stays as it is.
 
 "The train goes on in the same direction" doesn't work as the test: T1C stops at Banha, turns beyond it, then runs back through the
 way HSR5 runs. The stored fact both sides can use is the first and last stop in `line_runs`: one new function
@@ -22,9 +23,11 @@ way HSR5 runs. The stored fact both sides can use is the first and last stop in 
 1. `ends_at` in platgoal.rs, beside what reads `line_runs` there.
 2. `outer_plat_ops` (passing.rs) ranks a line that ends at the station as one that stops there. Dropping it from the list instead could
    move HSR5 as "the only line there".
-3. `plan` (overtake.rs): no passing point at a station where the faster line ends.
+3. `plan` (overtake.rs): no passing point at a station where the faster line ends. Three places there set `passing`; the test goes
+   on all three, by the stop's node, also where the two are separate pieces of one complex.
 4. `plat_uses` stays as it is: a lean of at most 1.5 s, and changing it moves routes.
-5. One sentence in docs/track-and-service.md, in the place that says when a train waits for a faster one.
+5. One sentence in docs/track-and-service.md, in "Waiting for faster trains", and the sentence there that states
+   which line `outer_plat_ops` counts as passing.
 
 ## Production files
 
@@ -43,18 +46,21 @@ Trains stop waiting for a train that only turns back there, so some round trips 
 ## Saves whose stop already moved
 
 The wait goes in all of them, since waits are worked out on opening. The stop stays on the outer track (about 65 s a round trip on HSR5,
-a guess) until the player picks the other platform; editing the line should also move it back. No repair step on opening. The builder
-counts the stops affected on the held saves.
+a guess) until the player picks the other platform; editing the line moves it
+back only where the inner track saves more than the tie the router allows. No repair step on opening. No count of
+the stops affected in the tree.
 
 ## Proof, and when it is done
 
-At peak on player-big, in the build with T-7631:
+The player-big figures are a helper's, right after the landing (artifacts/trainworld/scratch/t7631/open_save.mjs and cmp_open.py); the
+builder does the last two points. At peak on player-big, against the build with T-7631:
 
 - HSR5 on track 2 at Banha and 1 at Shibin El-Kawm, HSR2 on track 2 at Asyut, when the choice is made afresh; no wait at any.
 - HSR5 within 1% of 4,952 s with 3 trains; HSR2 within 1% of 25,562 s with 17.
 - T1A's waits of 52 s and 42 s gone. T1C, T2G and Desert Rail within 1% of 4,884, 5,344 and 37,721 s, no extra train.
 - West Bank at Asyut and Line 10 at Medina still move: there a train really passes.
-- One test in overtake/tests.rs, with a line that really runs through as the control.
+- One test in overtake/tests.rs, with a line that really runs through as the control; start from `shinkansen()`
+  there. If the fault doesn't show in two runs, stop and report the shape needed.
 - held-saves --landing with 0 failures (T-7631: 11 saves, 407 lines).
 
 ## Simpler models looked at
