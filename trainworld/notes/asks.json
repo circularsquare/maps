@@ -85,5 +85,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-16",
+    "title": "Track rule R10: no level crossings inside a real network",
+    "text": "OK to add an exception to track rule R10, for games that start from a real network? Real networks are imported without knowing which tracks run above or below each other, so the game never makes level crossings between their own tracks. The rule never said so, and the crossovers on those tracks were forgotten: 157 false level crossings in 22 of the 41 real networks, such as metro line 11 waiting 5 minutes for the RER A at Chatelet (T-7641).\nOld: \"Two tracks whose drawn rails cross on one level where their pieces cross without a branch make a flat crossing that trains run straight over.\"\nNew: \"Two tracks whose drawn rails cross on one level where their pieces cross without a branch make a flat crossing, except where both are real-network track or its crossovers.\"\nTrack that players draw still makes level crossings, over real-network track too. Trains on those networks wait less, and a few full lines may run more trains.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
