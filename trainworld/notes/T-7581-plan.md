@@ -146,8 +146,12 @@ ramp floors keep a ramp's speed from falling too far.
 figure. Her first answer had the use parts in fare money ($0.50, $0.10), because $10 a rider looks large beside a
 $2.50 fare to a player who does not know a game day counts 100 days; that worry stands and has no fix here.
 
-**Boats** (hers, 12-24: small ferries speed up too slowly): acceleration by size, small 0.4, medium 0.25, large 0.15
-as today (my figures). A value change, so under the switch.
+**Boats** (hers, 12-24: small ferries seem to speed up too slowly). My 0.4 and 0.25 had no source and are
+withdrawn. Measured from public vessel tracking (artifacts/trainworld/scratch/t7581/ferry/ferry-acceleration.md):
+real ferries average 0.08-0.15 m/s² from a stop when small, 0.07-0.11 when medium and 0.035-0.055 when large, so
+today's 0.15 is at the top of real for small and medium and about three times real for large. Unchanged at 0.15 for
+all three until she says; the most the report would defend is 0.2 small, 0.15 medium, 0.05 large, since the game
+charges time at the berth apart.
 
 ## Landings, in order
 
