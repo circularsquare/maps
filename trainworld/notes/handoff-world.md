@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-24 08:52
+Updated: 2026-12-24 09:54
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator since 12-23 23:00:
 trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (it sends a line when r051 is merged back; T-5548's solves then go first, and T-7505's memory run after them: tell it when they finish or stop).
@@ -50,7 +50,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 - T-3838 is closed (seen on 8800 12-24). pre-T6995/pre (1 GB) may go; keep its retired/ (in no freeze).
 - T-7660 is landed (c716f976b): a failed outlines, realms, aliases or place index step ends the run not done; rerun it, then freeze again.
 - T-7627's --air job goes on a night of its own, and its heal_market part lands after that job (before it, the next solve would heal 1,342 zones).
-- Helper rider-drop since 12-24 08:50 (asked by the main orchestrator): does 0.5.1's demand explain a player's 25% fewer riders and profit down to a third (Baltin, notes/player-bugs-2026-12-24.md)? Findings: artifacts/trainworld/scratch/rider-drop/findings.md; the answer goes to it, never to the player.
+- Falling income after 0.5.1 (Baltin: Lausanne, Geneva, nearby France; another player in Spain): measured, notes/T-7634.md. The data explains about a tenth fewer riders, not 25%; intercity trips being off would fit. Sent to the main orchestrator; Anita has the two questions for Baltin. No reply to players from us.
 - T-5907 and T-7657 are landed and zone_outlines.py ran clean, 12-24 08:35: newest freeze 20261224-083458, publishable. A production build needs `shapes` in outlines.json; 0.5.1's freeze 20261223-183010 and older undo copies lack it. `--split` is gone; T-6502-plan.md line 160 needs a full run.
 - T-7634: Finland 10 -> 18, Russia 8 -> 10, asked of her 12-24 03:25; not in t5548-survey, she hadn't answered: if yes, a job of their own, then T-7627's.
 - T-7627: 1,342 zones' direct flights name redrawn places. The `--air` job touches nearly every country and the queue then measures each on the fit board (US 17 min, Brazil 13): a night of its own, with more cores.
