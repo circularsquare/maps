@@ -514,5 +514,13 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
 - 12-24, night, later: not one pot after all: separate pots, the nearby domestic one scaled by way 2 with frozen
   border weights (calls table). The helper's run of P is still the right figures. It fits the trips abroad plan: at its
   switch abroad gets its own sum, and domestic keeps today's stored sums.
+- 12-24, night: the build inventory is in (s2/inventory/report.md): no zone file rebuild; keep the [kR, kT] slot (one world
+  number, one worked-out number per country); three landings, about 20 + 60 + 100 builder minutes. For the plan: country
+  sums from the world field, not the packs; the two world numbers refitted on the stored sums; the frozen border weights
+  separate only when T-6730 gives trips abroad their own sums; K looks unneeded (1.501 against 1.505).
+- Her question on holiday places (what to rerun after): boosts move trips and add none, so no retune of the world
+  numbers, one check. Machine time: faraway only about 1 h (rows 8 min, corridor file, checks; the exact count 45 min
+  beside it); with nearby too, the zone files as well (5,912 s on 4 jobs), about 3 h. Trips abroad must be refitted
+  after it, so I suggested the order: this model, holiday places, then trips abroad.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
