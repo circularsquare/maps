@@ -24,14 +24,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-59",
-    "title": "Any line edit may add a time-saving crossover",
-    "text": "In the next update removing a stop, ending a line earlier or making a loop can also add a crossover that saves over 20 seconds, as adding a stop does. OK as long as the cost shows first? I'd say yes.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-24-60",
     "title": "Loading keeps its 5% crossover limit",
     "text": "When a stopped line in an old save loads, a time-saving crossover is added only if the trip gets 5% shorter; edits use 20 seconds. Live. Keep it? I'd say yes: without it loading added crossovers that saved almost nothing.",
