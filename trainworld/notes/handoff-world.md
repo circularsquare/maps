@@ -1,10 +1,10 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-23 23:02
+Updated: 2026-12-23 23:07
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator since 12-23 23:00:
-trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (asked 23:01 for its "merged and memory run done" line).
+trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (it sends a line when r051 is merged and T-7505's memory run, planned for after Anita is in bed, is done or dropped).
 Its landings come first: it writes "pause for T-x", then "landed". World data takes 4 cores while Anita is up, 6 when she's in bed or
 5+ stay free; tonight ask it before going over 4. Successor: run `reports.py register <your session id>` at takeover, else builders'
 reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
@@ -24,9 +24,9 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    (these need the zone built again). Nigeria isn't a priority (hers, 12-22).
 2. **Real commuting data** (helper `reach-data` running since 12-23 23:01, result in scratch/reach-data/findings.md): Bangladesh, then Argentina (she expects it higher), Iraq, Afghanistan, Ecuador,
    Azerbaijan. No data: 7 km (her call). Also question the half share for farm and family workers. Docs of all this: T-7178.
-3. **T-6730, trips abroad (high priority, her 12-23)**: design settled, plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
+3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
-   places' trips from afar). Her look: the "Before and after" tab, http://localhost:8800/twtrips/ (asked 12-23). India to China and Bangladesh come out at 10 x real,
+   places' trips from afar). The "Before and after" tab: http://localhost:8800/twtrips/. India to China and Bangladesh come out at 10 x real,
    the settled lift. **C (mine, 95 min + a 2.5-3 h data run) and F, the switch, wait for T-7600**: her 12-23 18:12, domestic fit first, then the
    abroad fit on it, one update. B, D, E, F are the main orchestrator's; G is mine. For C: count trips place to place from the rows (it fixes
    Macau, 463k people in the field against 671k), and `normalisers` reads shared coarse cells whole while `trip_terms` splits them.
