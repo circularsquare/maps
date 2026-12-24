@@ -2027,6 +2027,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   visit. `open_loop` takes a loop back to the stops up to where
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
   stored (`runs::opened`, T-6030). On a loop set both ways, run 0 goes around one way and run 1 the other.
+  As on an open line, a stop only one lap makes has an empty row in the other's list (`return_rows`), and laps that make
+  their stops in different orders each have their own list and count as two one-way lines (`simple_asymmetric`).
   Each lap has its own trains and starts and ends at A. A circle stands the dwell there and a balloon
   stands the turnaround. Where both laps share track in the same direction (an end loop's stem or a
   barbell's middle, `LineSvc::loop_meet`), lap 1 is offset so it passes the exit of their first shared

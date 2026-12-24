@@ -36,9 +36,9 @@ lose over half their trains, on the card. Survey: artifacts/trainworld/scratch/t
 | 10. Repaired onto platforms or track not built | 4 | C14 L95; 4eg8fxpm L3 L17; iz9i9rnp L51 | T-7526 (C14 L95); T-7508 (the other three) | all four run (C14 L95 since 0.5.1; the others with T-7508, for the update after) |
 | 11. 0.4 ran the built part of a line that was partly planned | 4 | S30 L148; k9sj7wvk L32 L39; qmdm82q3 L4 | none | open, Anita's call: trim to the built part, or leave planned and say what to construct. L39 had no trains in 0.4 |
 | 12. A loop whose track goes around only one way, set Both ways | 7 | C15 L23 L24; S31 L125 L151 L152; C01 L658 L659 | T-7553 | all 7 run: loading sets them One way and the card says so |
-| 13. The route search gives up too early | 1 | C06 L415 | none | open. Runs with a higher step limit |
-| 14. Repair taken back because a neighbour then breaks | 1 | j8nvmwsa L7 (the neighbour is L3) | none | open |
-| 15. Route is fine, timetable refuses it over one stop | 1 | dz7ycnuc L52 | none | open |
+| 13. The route search gives up too early | 1 | C06 L415 | T-7554 | left: a higher step limit makes every search's code carry a load setting and the load slower, for one line whose way back would be about twice its way out. The card names it |
+| 14. Repair taken back because a neighbour then breaks | 1 | j8nvmwsa L7 (the neighbour is L3) | T-7554 | both run, already so in the 12-23 survey; checked again 12-24 |
+| 15. Route is fine, timetable refuses it over one stop | 1 | dz7ycnuc L52 | T-7554 | runs and earns once T-7554 lands (notes/T-7554.md) |
 
 ### Listed as not traced, and running on 20c6c495c180 (48 lines)
 

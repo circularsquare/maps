@@ -1061,10 +1061,8 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
         return None;
     }
     // Skip genuinely asymmetric simple lines (shared stops in another order, or run-1-only stations not merged into `stops`).
-    if !runs[1].is_empty() && !exact_closed(&runs[0]) {
-        if shared_order_differs(runs) || runs[1].iter().any(|s| !stops.contains(&s.serves)) {
-            return None;
-        }
+    if !runs[1].is_empty() && (shared_order_differs(runs) || runs[1].iter().any(|s| !stops.contains(&s.serves))) {
+        return None;
     }
     let same_serves = !runs[1].is_empty()
         && runs[0].len() == stops.len()
@@ -1140,7 +1138,7 @@ pub fn asymmetric(net: &Network, runs: &Runs, exact: bool, stops: &[u32], path: 
 /// asymmetric runs): the stations both runs stop at come in another order, or run 1 stops at a station run 0 neither
 /// lists nor passes on `path` that neither its track nor the player makes one-way.
 pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry]) -> bool {
-    if runs[1].is_empty() || exact_closed(&runs[0]) {
+    if runs[1].is_empty() {
         return false;
     }
     if shared_order_differs(runs) {
@@ -1350,8 +1348,7 @@ impl LineData {
             let [_, nodes] = crate::track::net::run_stop_nodes(self);
             return own_rows(&nodes, |&n| n, |&n| n);
         }
-        let own_lap = exact_closed(&self.runs[0]) && back.len() < self.stops.len();
-        if self.exact || self.path.is_empty() || self.stops.is_empty() || self.asymmetric(net) || own_lap {
+        if self.exact || self.path.is_empty() || self.stops.is_empty() || self.asymmetric(net) {
             own_rows(back, |s| s.serves, |s| s.node)
         } else {
             let (mut nodes, mut rows) = service_rows(back, &self.stops, true);
