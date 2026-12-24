@@ -1756,8 +1756,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   the t's bar are bare lines, no stations or train) [T-1593], the boxes 1 px smaller on every side
   than the platform so a parked train covers them, and 1 px shorter again at each end [T-1700, T-1711], the dots drawn as round circles at their placed centres, drawn by the game's own
   network renderer at zoom 15 in a canvas of its own straight over the map, scaled to the screen; the
-  menu's dialog is named "trainsworld". The trains are the only motion. `?logo=0` leaves the logo out: the card is then headed "Welcome to trainsworld!"
-  and only city, town and village names are hidden.
+  menu's dialog is named "trainsworld". The trains are the only motion. `?logo=0` leaves the logo out, as does a browser that refused the graphics before ("Loading"): the card is
+  then headed "Welcome to trainsworld!" and only city, town and village names are hidden.
 - **Foot** [T-3630, after Anita's pick of the footer line, 2026-11-18]: one line at the bottom left, on the menu and
   the new game sheet alike, 12 px muted: "build 786", About this game, Submit feedback (opens the feedback form, as
   in Settings), the language picker (the Settings row's globe and select; here only, so a new player who lands on
@@ -2013,7 +2013,11 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   creation-error message goes to the console and the failure's reason. The same screen covers a game mid-play
   when a lost context has not come back after the graphics notice's 6 s and a fresh probe context is refused
   too; the game is paused and its autosave asked for, and the screen goes if the context comes back after
-  all. A probe that works keeps the graphics notice, whose Reload will then work [T-3582]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
+  all. A probe that works keeps the graphics notice, whose Reload will then work [T-3582]. The screen covers the start menu
+  too. A browser that refused the graphics gets a lighter page until the next version: no logo on the start menu, and
+  the network drawn without antialiasing (`graphicsRefusedBefore`, `map/graphicsInfo.ts`, the build kept in
+  localStorage). The failure counts say where the graphics went (start, menu or game) and whether this browser had
+  refused them before on this version (first or again), one line a page [T-7628]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
   `map/wasmSimd.ts`, asked right after WebGL2) gets the same screen with its own sentence: no WebAssembly
   SIMD, worded "missing a feature the game needs", update the browser (Safari 16.4 or later), Edge, Chrome or
   Firefox may work better [T-3315].

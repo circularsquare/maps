@@ -1016,8 +1016,7 @@ onStationsAhead((xy, fine, built, home, costs) => {
 onNetAhead(netAhead);
 
 // ---- T-677: the start menu; the pick starts demand, then the clock worker, in startup's order ----
-// T-3643: after a died load the failure screen is the page; the menu would draw over it (same layer), and
-// Try again reloads to the menu
+// T-3643: after a died load the failure screen is the page, and Try again reloads to the menu
 if (!urlChoice && !lastDied) {
   warmWorkerFiles(); // T-4725: the worker files download while the menu is up
   showStartMenu((choice) => {

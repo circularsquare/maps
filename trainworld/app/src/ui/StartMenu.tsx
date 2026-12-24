@@ -7,7 +7,8 @@
 import { h, render, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { HOME_CITY, isCity } from "../game/cities";
-import { choosing, diedSlot } from "../game/loading";
+import { choosing, diedSlot, failureScreenUp } from "../game/loading";
+import { graphicsRefusedBefore } from "../map/graphicsInfo";
 import { display } from "../game/ui";
 import { FeedbackOpen } from "./FeedbackPanel";
 import { CoarseDemandCheck, CoresRow, IntercityCheck, UiScaleStepper } from "./SettingsTab";
@@ -88,8 +89,8 @@ export function worldCover(el: HTMLElement): { center: [number, number]; zoom: n
 }
 
 /** T-1567: the logo over the menu, in place of the welcome heading; `?logo=0` leaves it out (the
- * menu as before, heading and all). */
-const LOGO = new URLSearchParams(location.search).get("logo") !== "0";
+ * menu as before, heading and all), and so does a browser that refused the graphics before (T-7628). */
+const LOGO = new URLSearchParams(location.search).get("logo") !== "0" && !graphicsRefusedBefore;
 /** the logo is shown: main.ts hides the basemap's names behind it */
 export const START_LOGO = LOGO;
 
@@ -186,7 +187,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   // T-1441: a first visit, with no saved game to pick, opens on the new game sheet
   const [sheet, setSheet] = useState(!hadAny);
   const manualSheet = useRef(false);
-  useEffect(() => { if (!sheet) first.current?.focus(); }, [sheet]);
+  useEffect(() => { if (!sheet && !failureScreenUp.peek()) first.current?.focus(); }, [sheet]);
   // T-988: the slots again once the account has settled them (downloads, deletions, forks)
   const [listed, setListed] = useState(initial);
   const { slots, unread } = listed ?? { slots: [], unread: false };
@@ -331,7 +332,7 @@ export function showStartMenu(onPick: (c: GameChoice) => void) {
   const root = document.createElement("div");
   document.body.appendChild(root);
   // the account panel (T-972) and Community (a share link, T-3115) open over the menu and take the keys while open
-  const unblock = blockKeysOutside(root, () => !document.querySelector("dialog.acct-panel[open], dialog.community-panel[open]"));
+  const unblock = blockKeysOutside(root, () => !failureScreenUp.peek() && !document.querySelector("dialog.acct-panel[open], dialog.community-panel[open]"));
   let done = false;
   const pick = (c: GameChoice) => {
     if (done) return;

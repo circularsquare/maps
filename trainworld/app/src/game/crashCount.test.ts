@@ -124,6 +124,26 @@ eq(loading.loadFailureReport.value, "page died last time, out of memory", "loadF
 eq(sent.length, 2, "load report sent");
 eq(sent[1].line, "page died last time, out of memory", "crashCount sends English report");
 
+// 3. T-7628: the graphics line says where and whether it happened before; a page lost and then refused sends one line.
+eq(crash.graphicsLine("refused", "menu", false), "graphics context refused (menu, first)", "refused, first");
+eq(crash.graphicsLine("refused", "game", true), "graphics context refused (game, again)", "refused, again");
+eq(crash.graphicsLine("lost", "menu", true), "graphics context lost (menu, again)", "lost, again");
+eq(crash.graphicsLine("lost", "game", false), "graphics context lost (game, first)", "lost, first");
+const listeners: Record<string, () => void> = {};
+loading.watchGraphics({ addEventListener: (k: string, f: () => void) => { listeners[k] = f; } } as unknown as HTMLCanvasElement);
+Object.assign(globalThis, { window: { setTimeout: () => 1 } });
+loading.choosing.value = true;
+listeners.webglcontextlost();
+loading.choosing.value = false;
+loading.graphicsLost.value = true;
+eq(sent.length, 3, "graphics report sent");
+eq(sent[2].line, "graphics context lost (menu, first)", "the place is the loss's, not the later pick's");
+eq(localStorage.getItem("tw-graphics-refused"), null, "a loss alone is not remembered");
+loading.graphicsLost.value = false;
+loading.graphicsGone.value = true;
+eq(sent.length, 3, "lost and then refused is one line");
+eq(localStorage.getItem("tw-graphics-refused"), sent[2].v, "a refusal is remembered under this build");
+
 globalThis.setInterval = origSetInterval;
 globalThis.performance = origPerf;
 console.log("crashCount.test.ts: ok");

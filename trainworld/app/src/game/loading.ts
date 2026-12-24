@@ -17,6 +17,7 @@ import { leftText, type BarPlace } from "./loadBar";
 import { clock } from "./clock";
 import { cityById, type CityId } from "./cities";
 import { webgl2State } from "../map/webgl2";
+import { noteGraphicsRefused } from "../map/graphicsInfo";
 
 export interface LoadProgress {
   /** the cities being loaded, the viewed one first */
@@ -242,9 +243,15 @@ export const graphicsLost = signal(false);
 const GRAPHICS_BACK_MS = 6000;
 const lostCanvases = new Set<HTMLCanvasElement>();
 let graphicsTimer = 0;
+/** T-7628: where the player was when the graphics went, for the failure counts: a pick made while the page waits for them
+ * to come back does not move it */
+export type GraphicsPlace = "start" | "menu" | "game";
+let lossPlace: GraphicsPlace = "start";
+export const graphicsLossPlace = () => lossPlace;
 /** T-2794: tell the player, and pause, when `canvas`'s context is lost and does not come back. */
 export function watchGraphics(canvas: HTMLCanvasElement) {
   canvas.addEventListener("webglcontextlost", () => {
+    if (!lostCanvases.size) lossPlace = choosing.peek() ? "menu" : gameLoadSeq.peek() ? "game" : "start";
     lostCanvases.add(canvas);
     armGraphicsTimer();
   });
@@ -265,9 +272,13 @@ export function watchGraphics(canvas: HTMLCanvasElement) {
  * restart the browser. At startup nothing else starts; mid-game it covers
  * the game, which is paused and saved (`onGraphicsGone`). */
 export const graphicsGone = signal(false);
+effect(() => { if (graphicsGone.value) noteGraphicsRefused(); });
+/** T-7628: the failure screen is up, over everything, so it alone holds the keyboard: the start menu under it gives way */
+export const failureScreenUp = computed(() => startup.value === "failed" || graphicsGone.value);
 let graphicsGoneSave: () => void = () => {};
 export function onGraphicsGone(save: () => void) { graphicsGoneSave = save; }
 export function loadGraphicsGone(reason: string) {
+  if (!graphicsGone.peek()) lossPlace = "start";
   graphicsGone.value = true;
   gameFailed.value = true;
   loadFailed(`WebGL2 context refused${reason ? ` (${reason})` : ""}`); // i18n-ignore: console and the failure's reason only
