@@ -234,6 +234,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On routes of a few hundred km the search misses land a few hundred meters wide. Marseille to Genoa crosses 710 m of land, Marseille to Venice 1.2 km. Found building T-7603.
   - Goal: Both routes cross no land
   - Other: Untested idea: check the found route against the detailed tiles, and search finely again only where it touches land. The Italy case is left out of T-7603's standing check
+- T-7629 [P1] {L:small-fixes} Tall cards fit the window at any UI size
+  - Context: tengen on Discord, 12-24: at 120% UI size the save update card runs off the screen, with its buttons. Escape doesn't close that card, so the game can't be reached. The card is limited to the window's height and then scaled up.
+  - Goal: Every card's buttons can be reached at every UI size
+  - Other: notes/player-bugs-2026-12-24.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -466,6 +470,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
+- T-7628 [P1] {L:map-look} The map's graphics don't die in 0.5.1
+  - Context: Three in-game reports in the first two hours of 0.5.1, and probably one on Discord: the map goes white or the game won't start, because the browser took its graphics away. Before 0.5.1 it was 1 report in 67. Cause unknown.
+  - Goal: The game keeps its graphics on these players' devices, or gets them back by itself
+  - Other: notes/player-bugs-2026-12-24.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -482,6 +490,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
+- T-7630 [P1] {L:fares} Lines from 0.4 saves keep earning in 0.5
+  - Context: Two players on Discord, 12-24, after moving a 0.4 save to 0.5: J's intercity income falls to about a tenth on one day with the same riders, and all ten of Demi's commuter lines now lose money. Cause unknown.
+  - Goal: A 0.4 save's lines earn about what they did, or the update card says why not
+  - Other: notes/player-bugs-2026-12-24.md
 - T-4248 [P4] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
