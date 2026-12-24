@@ -243,9 +243,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Narrowing or deleting only a middle piece under a crossover over three or more pieces leaves its level crossings as they were until something nearby is edited or the save is reloaded. Found by reading, not seen in a game.
   - Goal: The live game and a reloaded one have the same level crossings after such an edit
   - Other: notes/T-7641.md
-- T-7646 [P3] {L:small-fixes} The trip explorer's distance line hides under its heading (taking, 2026-12-24, agent t7646)
-  - Context: With the panel at its usual height in a 1500 x 1000 window, 'km apart' is half covered by the heading Trip, though everything would fit. Screenshot: artifacts/trainworld/review/t3838_cos_rgg.png.
-  - Goal: The whole distance line shows as soon as a trip is explored
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for

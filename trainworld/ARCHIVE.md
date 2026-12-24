@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7646 [P3] {L:small-fixes} The trip explorer's distance line hides under its heading (2026-12-24): The panel title had 6 px of background hanging below it and painted over the line after it. It covers nothing below itself now, and the line panel's special case is gone. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7607 [P3] {L:edit-speed} Edits recalculate the right cities for lines with few stops (2026-12-24): After a train change a city is calculated again only for the periods that changed as that city sees them; lines that only pass through no longer count. A player's save: 1 city and 1 period for each of three edits. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7645 [P1] {L:small-fixes} Two held lines take longer routes again (2026-12-24): T-7460 (unreleased) priced stops with crossovers a 0.4 save's conversion doesn't lay: two lines took longer routes. Fixed; the save that showed it is in the landing's held saves. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-6814 [P2] {L:borders} Close the US no-cut solve's task (2026-12-24): closed without code: The US is solved with no cut at 25 km (12-19, trips flat) and the last code for its old commute curve is deleted (073349517); no figure moves. notes/T-6814.md.
