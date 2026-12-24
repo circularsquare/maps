@@ -36,8 +36,8 @@ Code paths are under `sim/src/track/` unless they start with `app/`.
    and count on the fallback. Fix: delete it and point to R9.
 3. **Where a track is drawn.** L309-321 places each end "from the compile's moves and the end's join", with cases for no
    join and old automatic merges. `drawn.rs` now adds the track's own offset, its stored profile and the station push,
-   nothing else (R4, R5, R110). An agent would fix a drawing fault with another case at drawing time.
-   Fix: replace by a pointer to R4, R5 and R110; keep `track_rows`, the leads sentence and L321-324.
+   nothing else (R4, R5). An agent would fix a drawing fault with another case at drawing time.
+   Fix: replace by a pointer to R4 and R5; keep `track_rows`, the leads sentence and L321-324.
 4. **A station said to split its track.** L159: "click on track (it is split there)". Stations are anchors that leave the
    track whole (`wasm/stations.rs` `add_station` comment); the text at L1277-1285 is about exactly that. An agent would look for
    a node or two pieces at every station. Fix: "click on track, which stays one piece".
@@ -108,7 +108,7 @@ No OK needed (not rule wording):
 | L601-611 | R16 |
 | L708-727 branches | R59, R66 |
 | L946-969 Platforms take room | R3, R8, R59, R85, R87, R104 |
-| L1058-1073 passing tracks | R97, R98, R101 |
+| L1058-1073 passing tracks | R97, R101 |
 | L1177-1195 | R66, R105 |
 | L1210-1215 | R13, R90 |
 | L1371-1398 turnbacks | E7, E30 |

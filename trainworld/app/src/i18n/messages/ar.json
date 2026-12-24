@@ -957,7 +957,6 @@
   "dock.stations": "المحطات",
   "dock.tabTip": "{name} ({key})",
   "edgeEdit.cannotMove": "لا يمكن النقل إلى هناك.",
-  "edgeEdit.dragCorner": "اسحب لتحريك الزاوية {num}",
   "editNote.faresTip": "الأجور نحو {change} {day}",
   "editNote.lineChipTip": "من {from} إلى {to} راكب {day}",
   "editNote.lineProfitTip": "{line}: من {from} إلى {to}",

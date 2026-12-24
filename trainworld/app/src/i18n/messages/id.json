@@ -847,7 +847,6 @@
   "dock.stations": "Stasiun",
   "dock.tabTip": "{name} ({key})",
   "edgeEdit.cannotMove": "Tidak bisa dipindah ke sana.",
-  "edgeEdit.dragCorner": "Seret untuk memindah sudut {num}",
   "editNote.faresTip": "Tarif sekitar {change} {day}",
   "editNote.lineChipTip": "{from} jadi {to} penumpang {day}",
   "editNote.lineProfitTip": "{line}: {from} jadi {to}",

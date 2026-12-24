@@ -847,7 +847,6 @@
   "dock.stations": "车站",
   "dock.tabTip": "{name}（{key}）",
   "edgeEdit.cannotMove": "不能移到那里。",
-  "edgeEdit.dragCorner": "拖动来移动第{num}个角",
   "editNote.faresTip": "票款收入：{day}约{change}",
   "editNote.lineChipTip": "乘客：{day}{from}→{to}人次",
   "editNote.lineProfitTip": "{line}：{from}→{to}",

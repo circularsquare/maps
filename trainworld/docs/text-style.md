@@ -60,6 +60,7 @@ use/avoid pairs.
 | disembark, disembarking | get off, getting off, alight | her 11-24; "alight" is code only |
 | manually | by hand | published old changelog lines keep "by hand" |
 | segment | run | a stretch of track |
+| point | corner | a point the player clicked, on track or a building outline (12-24) |
 | reverse | | a train or tram changing direction partway along its line (her 11-24: normal train terminology) |
 | turn around | turn round; "round" for "around" | American spelling |
 | turn back | | a train or tram changing direction at the end of its line |

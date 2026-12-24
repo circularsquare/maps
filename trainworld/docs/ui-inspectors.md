@@ -1163,8 +1163,8 @@ stations are constructed.
   Drag a corner to move it; right click a corner to delete it (3 at least); drag an edge's middle to
   make a new corner there. A finger does the same: drags a handle (18 px reach for a corner, 14 for a
   middle), holds a corner half a second to delete it, and at 3 corners the hold says "A station building
-  has 3 to 24 corners." as a notice; the touch bar sits above the outline, clear of its handles
-  (T-4341). The bar at the map's bottom left says "New station building: 4 corners"
+  has 3 to 24 points." as a notice; the touch bar sits above the outline, clear of its handles
+  (T-4341). The bar at the map's bottom left says "New station building: 4 points"
   (or "Station building outline") with Cancel (Esc) and Construct, or Save outline, (Enter).
 - **Drawing by hand**: Esc drops a new outline (a second Esc leaves the tool). Each click places a
   corner, a ghost edge follows the pointer, the outline so far is shaded closed through it; a click on
@@ -1178,8 +1178,8 @@ stations are constructed.
   nearer its line, so a rectangle's corner can be dragged out of square.
 - **The tag** by the pointer, from the track model's quote of the outline (closed, or through the
   pointer while drawing): its floor ("102,000 m²"), its price ("$204M"; editing, "$32.2M for the added
-  floor") and "13 stations inside"; or the refusal, red: "A station building has 3 to 24 corners",
-  "The outline cannot cross itself", "Keep the corners within 1 km of each other", "A station building
+  floor") and "13 stations inside"; or the refusal, red: "A station building has 3 to 24 points",
+  "The outline cannot cross itself", "Keep the points within 1 km of each other", "A station building
   needs at least 1,000 m²", "Station buildings cannot overlap", "Draw the building round a built
   station". Over a handle it says what dragging does. Construct or Save outline refused for any of
   these (or money) keeps the tool on with the reason as a notice.

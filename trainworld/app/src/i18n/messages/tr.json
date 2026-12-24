@@ -847,7 +847,6 @@
   "dock.stations": "İstasyonlar",
   "dock.tabTip": "{name} ({key})",
   "edgeEdit.cannotMove": "Oraya taşınamaz.",
-  "edgeEdit.dragCorner": "{num}. köşeyi taşımak için sürükle",
   "editNote.faresTip": "Bilet geliri yaklaşık {change} {day}",
   "editNote.lineChipTip": "Yolcu {day}: önce {from}, sonra {to}",
   "editNote.lineProfitTip": "{line}: önce {from}, sonra {to}",

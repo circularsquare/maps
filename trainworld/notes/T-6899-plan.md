@@ -26,7 +26,7 @@ Builder: Astra (sim and app). One landing, about 45 min.
   reads it), it is on a passing loop (`loops::on_loop`, the loop `lay_old_loops` just laid stands in), or it already has
   passing tracks (`station_passing_state > 0`). This is the reading of the doc comment on `lay_old_passing` ("single
   track, where the bit did nothing"), decided once at the top of `lay_old_passing` before the bits go.
-- **Track rules:** none added or removed. R98 already says old cuts are kept; this only reports what R98 refuses.
+- **Track rules:** none added or removed. `docs/track-and-service.md` "Passing tracks" holds how they shorten; this only reports the stations where none fit.
 
 ## Changes
 - **sim/src/track/passing.rs `lay_old_passing`:** returns `Vec<u32>`, the stations that had the bit (minus the "not

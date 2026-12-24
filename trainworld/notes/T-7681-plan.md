@@ -16,8 +16,8 @@ the shortest way over track the line may use, one-way track kept. One function a
 - Nothing is stored. Storing it would need repair after every track edit, for one line somebody has open.
 - Nothing simpler works. The offer's test today compares whole round trips and sees only what a crossover would fix, so it is silent on 13 of the 26.
   The router's own cost can't say it: the long way is its cheapest legal way.
-- Track rule rows: **none added, changed or removed.** Read and kept: D1, R63, R80, and T-7618's R111 and R112. R112 names
-  `t7352_no_offer_for_a_crossover_onto_blueprint_track`, which must keep its name and result.
+- Track rule rows: **none added, changed or removed.** Read and kept: D1, R63 and R80.
+  `t7352_no_offer_for_a_crossover_onto_blueprint_track` is in no row and must keep its name and result.
 - "Track the line may use" is built track for a running line, the same view its routing gets (`edit_from(..).see`).
 - Rail can't be shorter than the straight line, so a hop within 1.5 times or 2 km of the straight line between its ends needs no search.
 
@@ -99,7 +99,7 @@ Reused word for word: "Undo", "Keep this way", "Show on the map", "Build crossov
 Changelog (schematic): "A line's view says where its trains take a long detour, and adding a stop that causes one offers a crossover or an undo".
 
 ## Not taken from the check
-- Its fix for the offer tests was to name them under R111 or R112. They don't prove those rules (when a new crossover is laid, and whether over unbuilt track), so all new tests go in `wasm/gap_tests.rs`.
+- Its fix for the offer tests was to name them under R111 or R112, both dropped since. They don't prove those rules (when a new crossover is laid, and whether over unbuilt track), so all new tests go in `wasm/gap_tests.rs`.
 - Its brackets, "(shortest way is ...)": the orchestrator's two sentences are used.
 
 ## Not asked for (not in the build unless Anita asks)

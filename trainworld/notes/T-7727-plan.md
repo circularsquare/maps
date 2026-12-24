@@ -7,7 +7,7 @@
   without T-7447 a good click there would stop a running line (section 3a).
 - Anita's answers of 12-24 used here: a waypoint out of reach goes in and the line shows as broken, as for a stop. Any edit made in Edit stops may
   build a time-saving crossover, with its price shown once planned. An edit from a panel builds only needed ones.
-- Rule rows: 0 added, 0 reworded, R111 removed. D1 says "only where", so panels building fewer doesn't break it. The panel limit is written in
+- Rule rows: 0 added, 0 reworded, 0 removed (T-7742 already dropped R111). D1 says "only where", so panels building fewer doesn't break it. The panel limit is written in
   `docs/track-and-service.md`, "Crossover offers".
 - Goals: one refusal goes, none is added. No goal gets further away.
 - A waypoint drag asks the simulation nothing until release (`pressMove`). Only Shift held over track asks, one question at a time.
@@ -180,7 +180,7 @@ Lines are master's on 12-24; grep again after the rebase. `MidRun::UntilClosed` 
 ## Deletes
 
 `ViaSlot`, both passes in `via_slot`, `route_via_cand`, `CycleInput::without_plats`, `PendingLineEdit::Via`, `plan_crossovers_for_edit` (its callers use
-`plan_crossovers_for_edit_inner`, which takes the name), `mid` on the edit path, rule row R111, the string `issues.viaRoute` with `ViaRoute` and `viaWhy`. No old path is kept beside the new one.
+`plan_crossovers_for_edit_inner`, which takes the name), `mid` on the edit path, the string `issues.viaRoute` with `ViaRoute` and `viaWhy`. No old path is kept beside the new one.
 
 ## Not asked for (out of the build until she says yes)
 
@@ -225,7 +225,7 @@ Landing B:
 - `trainworld/sim/src/track/wasm/order_table.rs#quickest_runs`
 - `trainworld/sim/src/track/net/cycle.rs#without_plats`
 - `trainworld/app/src/workers/editTraits.ts#TRAITS`
-- `trainworld/docs/track-rules.md` (R111 out; code and check cells of R53)
+- `trainworld/docs/track-rules.md` (code and check cells of R53)
 - `trainworld/docs/track-and-service.md` ("Crossover offers" and "Waypoints")
 - `trainworld/docs/ui-building.md` ("Waypoints")
 - `trainworld/app/src/game/issues.ts`
@@ -262,7 +262,7 @@ B, expected results that change (this plan and her yes approve them, no others):
 
 | Test | Old | New |
 |---|---|---|
-| `t7618_a_waypoint_click_builds_what_its_hover_showed` (moves from R111 to **R53**) | the long way around, no new crossover | the crossover is laid, and the hover's rows are the click's |
+| `t7618_a_waypoint_click_builds_what_its_hover_showed` (in no row since T-7742; named in **R53**) | the long way around, no new crossover | the crossover is laid, and the hover's rows are the click's |
 | `t6910_via_path_is_the_click`, waypoint on track joined to nothing | refused | 0, in `line_vias`, line broken; undo runs it again |
 | `t6022_unreachable_waypoint_breaks_line`, another waypoint on a bypass out of reach | refused, waypoints and stops unchanged | 0, one more waypoint, line still broken |
 | `one_way_bypass_routes_matching_direction_only_and_never_loops`, pinned the wrong way | refused (`LinePath`) | refused (`OneWayReach`) |

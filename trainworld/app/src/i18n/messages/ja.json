@@ -847,7 +847,6 @@
   "dock.stations": "駅",
   "dock.tabTip": "{name}（{key}）",
   "edgeEdit.cannotMove": "そこへは移動できません。",
-  "edgeEdit.dragCorner": "ドラッグで頂点{num}を移動",
   "editNote.faresTip": "運賃収入：{day}約{change}",
   "editNote.lineChipTip": "乗客：{day}{from}→{to}人",
   "editNote.lineProfitTip": "{line}：{from}→{to}",

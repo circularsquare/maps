@@ -847,7 +847,6 @@
   "dock.stations": "Estações",
   "dock.tabTip": "{name} ({key})",
   "edgeEdit.cannotMove": "Não é possível mover para lá.",
-  "edgeEdit.dragCorner": "Arraste para mover o canto {num}",
   "editNote.faresTip": "Tarifas: cerca de {change} {day}",
   "editNote.lineChipTip": "Passageiros {day}: de {from} para {to}",
   "editNote.lineProfitTip": "{line}: de {from} para {to}",

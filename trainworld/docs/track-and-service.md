@@ -456,6 +456,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   looks for a crossover on track the line already runs over. None is laid at a track end partway yet, since it would
   move the lines repaired after it (T-7460), and a line's stops are not picked for one either (T-7645). A line that finds none is tried once more after the
   save's track joins are converted, and may then get a crossover anywhere an edit would lay one.
+  Once the line has a round trip, that last try keeps another crossover only if it also makes the trip at least 5% shorter.
   A working real turn stays even if it runs slowly. A line still without a cycle loads broken, as it would in a new game,
   except a loop set both ways whose track goes around only one way, which is set One way (E26).
   0.4 served a middle stop on one-way track once a round trip and stored no mark, so it loads as a one-way stop on the

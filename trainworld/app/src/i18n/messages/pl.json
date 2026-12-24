@@ -912,7 +912,6 @@
   "dock.stations": "Stacje",
   "dock.tabTip": "{name} ({key})",
   "edgeEdit.cannotMove": "Nie można tu przenieść.",
-  "edgeEdit.dragCorner": "Przeciągnij, aby przesunąć narożnik {num}",
   "editNote.faresTip": "Bilety ok. {change} {day}",
   "editNote.lineChipTip": "od {from} do {to} pasażerów {day}",
   "editNote.lineProfitTip": "{line}: od {from} do {to}",

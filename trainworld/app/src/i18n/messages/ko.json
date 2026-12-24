@@ -847,7 +847,6 @@
   "dock.stations": "역",
   "dock.tabTip": "{name} ({key})",
   "edgeEdit.cannotMove": "그곳으로는 옮길 수 없어요.",
-  "edgeEdit.dragCorner": "드래그해서 꼭짓점 {num} 옮기기",
   "editNote.faresTip": "{day} 요금 수입 약 {change}",
   "editNote.lineChipTip": "{day} 승객 {from} → {to}명",
   "editNote.lineProfitTip": "{line}: {from} → {to}",

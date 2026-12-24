@@ -211,7 +211,7 @@ export class EdgeEditor {
       const [x, y] = this.overlay.toScreen(...this.squareLocal(pis, i));
       const m = this.mark(i);
       // the game's own tag (ui/tip.ts, T-210), set only when it changes as this runs every frame
-      const tip = t("edgeEdit.dragCorner", { num: i + 1 });
+      const tip = t("buildingDraw.drag");
       if (m.dataset.tip !== tip) m.dataset.tip = tip;
       placeAt(m, x, y);
     }

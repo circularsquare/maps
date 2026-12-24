@@ -847,7 +847,6 @@
   "dock.stations": "Estacions",
   "dock.tabTip": "{name} ({key})",
   "edgeEdit.cannotMove": "No es pot moure aquí.",
-  "edgeEdit.dragCorner": "Arrossega per moure el vèrtex {num}",
   "editNote.faresTip": "Tarifes: aprox. {change} {day}",
   "editNote.lineChipTip": "Passatgers {day}: {from} abans, {to} després",
   "editNote.lineProfitTip": "{line}: {from} abans, {to} després",

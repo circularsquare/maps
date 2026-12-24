@@ -847,7 +847,6 @@
   "dock.stations": "Станции",
   "dock.tabTip": "{name} ({key})",
   "edgeEdit.cannotMove": "Сюда нельзя переместить.",
-  "edgeEdit.dragCorner": "Потяните, чтобы переместить угол {num}",
   "editNote.faresTip": "Тарифы: около {change} {day}",
   "editNote.lineChipTip": "Пассажиров {day}: {from} → {to}",
   "editNote.lineProfitTip": "{line}: {from} → {to}",
