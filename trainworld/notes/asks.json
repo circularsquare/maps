@@ -70,5 +70,13 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-65",
+    "title": "the game will name a planned crossover's price",
+    "text": "Ask Anita: the game will name a planned crossover's price right after the click, before it is paid. Should the hover before the click name it too? (from r-d26441bd T-7727, report)",
+    "since": "2026-12-24",
+    "by": "Plan T-7727: waypoints act like stops",
+    "role": "main"
   }
 ]
