@@ -253,7 +253,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
-- T-7649 [P2] {L:small-fixes} The privacy page names the last things reports send
+- T-7649 [P2] {L:small-fixes} The privacy page names the last things reports send (taking, 2026-12-24, agent t7649)
   - Context: Anita's two phrases are on the page. Reports also send things it doesn't name: cities and counts after a crash while playing (the page says while loading), zones downloading or failed, the number of lines, the map's size, and whether the browser keeps the storage. The wording waits for her.
   - Goal: Every fact in a report is named on the page, or no longer sent
   - Other: notes/T-7628.md
@@ -484,10 +484,6 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: The table now holds each line's own timetables (landing 1). Left: a line may have more than 16 timetables a period, and the pass that weighs waits ignores the stored one. In one New York save the A stands 60 minutes at Marble Hill in the rush because of the limit.
   - Goal: No line stands longer at its end than the time it saves is worth
   - Other: notes/T-7653.md, notes/T-7200-plan.md
-- T-7655 [P3] {L:passing-tracks} Lines set by train count also wait at their ends
-  - Context: 49 of 90 lines set by number of trains need a wait at their ends to let faster trains by, and get none. Whole gaps, which Anita agreed to on 12-20, would halve most of these short lines; whole minutes cost about 4%. Planned (notes/T-7655-plan.md), waits for her yes to minutes; after the second landing of T-7653.
-  - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
-  - Other: notes/T-7653.md. After T-7653
 - T-7659 [P3] {L:passing-tracks} Passing tracks button also joins loose outer tracks
   - Context: At 7 stations on one big save the outer tracks stop loose at an end. By rule R82 the station already has passing tracks, so the button refuses, though no train can pass there. The rule's wording would change, so it needs Anita's OK first.
   - Goal: The button makes a station with loose outer tracks usable for passing
@@ -599,7 +595,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7717 [P2] {L:memory} A phone game out of memory opens without trips
+- T-7717 [P2] {L:memory} A phone game out of memory opens without trips (taking, 2026-12-24, agent t7717)
   - Context: A 76-line, 500-station save runs out of memory while playing on an iPhone (the save did open). A phone has nothing left to lower, so its first death always ends on "Ran out of memory", live and on master. Planned: reopen by itself without trips. Reverses her 11-23 answer (T-4089), so it waits for her yes.
   - Goal: The game opens again without trips, and Calculate trips brings them back
   - Other: Report 1798101613, notes/player-bugs-2026-12-24.md
