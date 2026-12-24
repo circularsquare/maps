@@ -433,6 +433,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: In-game report 1798091740, 0.5.1 on an iPad: a passing track is joined at one end only, and joining the other makes the station count as four tracks. T-7434 and T-6195 are near it. Cause unknown.
   - Goal: A passing track built at a station is joined at both ends and counts as a passing track
   - Other: notes/player-bugs-2026-12-24.md
+- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful
+  - Context: Found planning T-7200: in one New York save the A stands 60 minutes at Marble Hill in the rush, and an LIRR line 40, so faster trains can pass on the way. Maybe right, maybe far too long; it takes extra trains. No line set by train count gets such a wait. Being looked at.
+  - Goal: No line stands longer at its end than the time it saves is worth
+  - Other: notes/T-7653.md, notes/T-7200-plan.md
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
