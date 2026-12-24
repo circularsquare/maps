@@ -76,6 +76,6 @@ svg.ach-ring { width: 54px; height: 54px; display: block; stroke-width: 6; }
 /* a phone held upright: one toast, its second line cut to one */
 @media (max-width: 600px) and (min-height: 560px) {
   .ach-toasts { margin-right: 10px; }
-  .ach-toast { max-width: calc(100vw - 20px); }
+  .ach-toast { max-width: calc(var(--win-w) - 20px); }
   .ach-words .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

@@ -1,6 +1,6 @@
 /* T-2887: Community's modal and the Share dialog; the modal itself is the saves panel's (.saves-panel). */
 
-.community-panel { width: min(1100px, calc(100vw - 32px)); }
+.community-panel { width: min(1100px, calc(var(--win-w) - 32px)); }
 .cm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .cm-views { display: flex; gap: 6px; }
 .cm-where { display: flex; align-items: center; gap: 8px; }
@@ -45,7 +45,7 @@
 .cm-reasons { display: grid; gap: 8px; margin: 0 0 18px; }
 .cm-reasons .check input, .cm-reasons .check input::after { border-radius: 50%; }
 .cm-canvas-box { position: relative; border: 1px solid var(--rule); }
-.cm-canvas { display: block; width: 100%; height: min(70vh, 720px); cursor: grab; }
+.cm-canvas { display: block; width: 100%; height: min(.7 * var(--win-h), 720px); cursor: grab; }
 .cm-canvas:active { cursor: grabbing; }
 
 .cm-detail-acts { flex-wrap: wrap; justify-content: flex-end; }
@@ -66,6 +66,6 @@
   .cm-bar .cm-search { order: 4; flex: 1 1 100px; width: auto; margin-left: 0; }
   .cm-detail-head { flex-wrap: wrap; }
   .cm-detail-acts { width: 100%; justify-content: flex-end; }
-  .cm-canvas { height: 58vh; }
+  .cm-canvas { height: calc(.58 * var(--win-h)); }
 }
 .btn.cm-share.save-head-mark.on { color: var(--accent); }

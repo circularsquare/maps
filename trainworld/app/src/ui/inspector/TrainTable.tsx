@@ -823,7 +823,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         {tools}
       </div>
       {alert && <ul class="alerts" role="status"><Alert>{alert}</Alert></ul>}
-      <div class="tt-scroll" ref={scroller} onScroll={onScroll} {...grab} style={{ marginRight: PAD_R + "px", maxHeight: `min(${rowsH + HEAD + 14}px, 44vh)` }}>
+      <div class="tt-scroll" ref={scroller} onScroll={onScroll} {...grab} style={{ marginRight: PAD_R + "px", maxHeight: `min(${rowsH + HEAD + 14}px, .44 * var(--win-h))` }}>
         <div class="tt-inner" style={{ width: GUTTER + width + "px", height: HEAD + rowsH + "px" }} onPointerOver={onOver} onPointerLeave={onOut}>
           <div class="tt-head" style={{ height: HEAD + "px" }} data-tip="" onPointerMove={lanes ? undefined : onHeadMove}>
             <div class="tt-corner" style={{ width: GUTTER + "px" }} />

@@ -55,7 +55,7 @@
 .slider.diagram-width { margin: 0; width: 84px; }
 /* T-3409: the diagram's cities, a list under their button */
 .diagram-cities { position: relative; display: flex; }
-.diagram-cities-list { position: absolute; left: 0; top: 100%; z-index: 5; min-width: 180px; max-height: 60vh; overflow-y: auto; list-style: none; margin: 4px 0 0; padding: 4px 0; border: 1px solid var(--rule); background: var(--bg); font-size: 12px; }
+.diagram-cities-list { position: absolute; left: 0; top: 100%; z-index: 5; min-width: 180px; max-height: calc(.6 * var(--win-h)); overflow-y: auto; list-style: none; margin: 4px 0 0; padding: 4px 0; border: 1px solid var(--rule); background: var(--bg); font-size: 12px; }
 .diagram-cities-list li { display: flex; align-items: center; min-height: 24px; padding: 0 8px; white-space: nowrap; }
 /* T-3826: a region's row (chevron, box, name) and its cities indented under its box */
 .diagram-cities-list li.realm { gap: 2px; padding-left: 2px; }
@@ -224,7 +224,7 @@ body:has(.guide.open) .install-banner { display: none; }
   padding-bottom: calc(16px + var(--foot-h, 0px)); box-sizing: border-box;
   background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .start-box { background: var(--bg); border: 1px solid var(--rule); padding: 18px 20px 20px; min-width: min(240px, 100%);
-  max-height: calc(100vh - 32px - var(--foot-h, 0px)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; zoom: var(--ui, 1); }
+  max-height: calc(var(--win-h) - (32px + var(--foot-h, 0px)) / var(--ui, 1)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; zoom: var(--ui, 1); }
 /* T-1567: the logo over the box, sized by StartLogo.tsx (`?logo=0`: none) */
 .start-menu.with-logo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; }
 .with-logo .start-box { min-height: 0; flex: 0 1 auto; box-sizing: border-box; max-width: 100%; }
@@ -246,7 +246,7 @@ body:has(.guide.open) .install-banner { display: none; }
 .start-foot .start-gear { margin-left: -10px; justify-content: center; }
 .start-gear.on { border-color: var(--accent); color: var(--accent); }
 /* the gear's settings, a small panel over the line */
-.start-settings { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box;
+.start-settings { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; width: max-content; max-width: calc(var(--win-w) - 24px); box-sizing: border-box;
   padding: 10px 12px; background: var(--bg); border: 1px solid var(--rule); }
 .start-scale { gap: 10px; }
 /* T-3630: the feedback's "sent" at the top centre while the start menu or the failure screen covers the map */

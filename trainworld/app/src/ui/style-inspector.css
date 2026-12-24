@@ -193,7 +193,7 @@ svg.trip-graph { display: block; width: 100%; height: auto; margin: 2px 0 4px; u
 /* T-3739: the Advanced fares panel */
 /* its top stays put as rows come and go under the graph (the estimate, a point added), so the graph never
    moves under the pointer */
-.saves-panel.fares-panel { width: min(600px, calc(100vw - 40px)); margin-top: max(20px, 6vh); margin-bottom: auto; }
+.saves-panel.fares-panel { width: min(600px, calc(var(--win-w) - 40px)); margin-top: max(20px, .06 * var(--win-h)); margin-bottom: auto; max-height: calc(.94 * var(--win-h) - 20px); }
 .fares-panel .af-tools { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
 .fares-panel .af-tools .right { margin-left: auto; }
 .fares-panel .af-country { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
