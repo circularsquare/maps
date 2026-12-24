@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1076",
+      "text": "after a train change, trips are calculated faster: cities the line only passes through are left out, and a change in one city no longer makes the next change in a nearby city calculate more",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7607",
+      "by": "t7607",
+      "at": "2026-12-24T11:50:21Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
       "id": "c1075",
       "text": "a phone whose map graphics stop while calculating trips uses fewer cores next time. if they stop twice, the game opens without calculating trips",
       "edited": null,
