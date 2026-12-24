@@ -492,5 +492,8 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   country. Not "settled". Both pots tested together (T-7600.md "Both pots together"). Asked her: big-city pull at half.
   Then: ask the trips abroad session how the abroad pot is sized; one square-to-square run of the whole model; her
   settled; plan, plan check, landings. Best done by a fresh session (this one is far past 500k): offered to her.
+- 12-24, evening: half pull decided; this session carries on (never offer a fresh one). why.py run; asked her: trips in
+  proportion to income (power 1.0 in place of 0.7) for both kinds? Next: the exact square-to-square run of both pots
+  and the abroad pot with the trips abroad session.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
