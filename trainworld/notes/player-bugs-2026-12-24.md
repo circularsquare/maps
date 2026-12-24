@@ -23,6 +23,10 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | Rai, Dale X | One line using two platforms at a station: expected in this update, not found | 1585585479615783064, 1585587572443451560 | A question. With 1798104458, two players want to pick several platforms |
 | Baltin | After the update profit fell to a third and riders by 25%, in a world of 200+ hours | 1585645323576016957, 1585645417360527371, 1585645474465980467, 1585646223279525924 | Not settled. No task fits for sure; T-7630 only if their inter-city trips got turned off. Fourth player whose income fell, with J, Demi and thejmfc |
 | NewModelArmy | "Another broken region border", in Turkmenistan: part of the north is drawn light with ragged straight edges (picture). A wide gray diagonal band crosses the same picture | 1585644921417629808 | No task fits the border; T-5059 collects border fixes. The band looks like T-5907 |
+| Dale X | Built a turnback track past the terminal, and the alert still says to build one (picture: line 1 turns past Xinzhuang, at most 15 trains an hour; two tail tracks, the line drawn on one). Since then "everyone on the train won't get off after arriving" | 1585666673426571407, 1585674679715102764 | New, no task fits. Not checked in the code or on a save; version not said |
+| Amberley | After converting the save, city metro lines earn less and the Singapore to Batam lines "are now all gone" as earners | 1585676377837797457, 1585677329412268187, 1585677547839033536, 1585678106314809345 | Anita has answered in the channel: city commutes got shorter, trips abroad are to be retuned. T-7630 not ruled out |
+| Baltin | Where the income fell: mainly Lausanne and nearby Swiss and French cities | 1585664946971345049 | Adds to the row above. T-7634 is about Finland and Russia only |
+| Amberley | What do more platforms do in this update? | 1585677785140170774 | A question, as Rai's and Dale X's |
 
 ## In the game
 
@@ -58,6 +62,10 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | 1798116488 | Sell trains no longer used | Design wish |
 | 1798115800 (bzhc) | Groups of lines, shown separately on the map and schematic | Design wish. Line groups exist; showing one group alone may be the new part |
 | 1798115594 | Stops and departure times set for each train (beta 0.5.0.6) | Design wish |
+| 1798122381 | Out of memory on opening the save; "crashes right away very often since the update" (0.5.1, Safari 27.2, Tokyo, 4,868 stations, 294 lines) | Same save size as 1798098835, so probably the same player; that one is now shown as out of memory too. T-7630 offers to open without intercity trips; T-7599 (master) only makes the failure cleaner. T-5382 is the long-term one |
+| 1798120031 (naonao) | A placed station's box doesn't draw; selecting the station fills it black, with a torn white triangle (2 pictures, 0.5.1, Android, Chrome 159, PowerVR D-Series graphics) | New, no task fits. Looks like the station drawing failing on this graphics chip. T-952 (10-22) was an earlier PowerVR fault. T-7650's fallback is for lines and track |
+| 1798121235 | Built track's top speed changes: laid at 120 km/h, it becomes 119 | Probably T-7617. Same graphics card as 1798118861, may be the same player |
+| 1798120143 | Wants the old stations as a choice: "it got complicated and boring" | Design wish, a complaint about 0.5 |
 
 ## The graphics loss
 
@@ -92,18 +100,20 @@ Two more by 08:46, both 0.5.1. In all, 10 of the 26 in-game reports from 0.5.1, 
 - Setting stops or platforms comes up three times: 1798117644 says so, 1798090655 changed a station's track direction, and BlackSyX's
   white map shows Pick platforms on. T-7599 (huge saves crash when stops are set) may be the same moment.
 
+None new by 10:34: still 10, now of 30 in-game reports from 0.5.1.
+
 ## Wishes
 
 Dale X: crossover past the terminal, and a named depot between or after stations (1585527249875112029). riley: merge two saves (1585512912213254237). Rai: another way to set which platform is which at big stations (1585575505938227362, picture of Manggarai).
 
 ## Where the last look stopped
 
-Looked at 08:46 on 12-24.
+Looked at 10:34 on 12-24.
 
 | Source | Last id | Time |
 |---|---|---|
 | bug-reports | 1585644921417629808 | 12-24 08:06 |
-| general | 1585646223279525924 | 12-24 08:11 |
-| screenshots | 1585652847058616523 | 12-24 08:38 |
+| general | 1585680401194688656 | 12-24 10:27 |
+| screenshots | 1585670664214417442 | 12-24 09:49 |
 | suggestions | 1585628525224787971 | 12-24 07:01 |
-| In the game | 1798119781 | 12-24 08:43 |
+| In the game | 1798122381 | 12-24 09:26 |

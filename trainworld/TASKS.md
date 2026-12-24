@@ -259,6 +259,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
+- T-7670 [P2] {L:small-fixes} Stations don't draw on one Android phone
+  - Context: Report 1798120031, 0.5.1, Chrome 159 on Android with PowerVR D-Series graphics: a placed station's box is missing, and turns black with a torn white triangle when selected. Everyone on that graphics chip may see it. Its cause is not known.
+  - Goal: Stations draw on phones with that graphics chip
+  - Other: notes/player-bugs-2026-12-24.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
