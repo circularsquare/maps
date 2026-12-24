@@ -255,6 +255,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found from one player's racket-shaped tram (in-game report 1798113797). Right-clicking a stop to make a line with exact stops turn into a loop drops every stop made only on the way back, with no message: 7 of 16 in the scene. In 0.5.1 and on master.
   - Goal: A line turned into a loop keeps every stop it made in either direction
   - Other: notes/player-bugs-2026-12-24.md
+- T-7665 [P2] {L:small-fixes} Reports say what the map was showing
+  - Context: Two players on 0.5.1 saw track and lines vanish with the graphics still working, and their reports can't say why. The report gets the view, selection, what is hidden, how much was drawn and graphics errors; T-7649's line gets the time since the last network change. Two small fixes for a map that comes back after a loss.
+  - Goal: The next report of vanished lines shows whether they were faded, hidden, never drawn or lost by the graphics card
+  - Other: {after:T-7632} notes/T-7650-plan.md, Landing 2. Together with T-7649
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -441,7 +445,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Found with T-7653: a line set by number of trains gets no wait at its end if any junction on it is shared with another line. That rules out all 150 such lines in the kept saves that wait for faster trains, so what T-7192 built reaches none of them. The reason for the exclusion seems gone.
   - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
   - Other: notes/T-7653.md. After T-7653
-- T-7658 [P2] {L:passing-tracks} A train turning back at a station isn't passing it
+- T-7658 [P2] {L:passing-tracks} A train turning back at a station isn't passing it (taking, 2026-12-24, agent t7658)
   - Context: Found counting T-7631 on the biggest player save: an express moves its stop to an outer track and waits for a local that only turned back there and runs out again. Two lines moved for no gain, one needing a fourth train. The choice (outer_plat_ops) is in the live game too.
   - Goal: An express waits at a station only for a train that really passes it
   - Other: notes/T-7631.md, artifacts/trainworld/scratch/t7631/

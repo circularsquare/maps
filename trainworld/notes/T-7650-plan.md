@@ -1,9 +1,9 @@
-# T-7650 plan: the kept picture of track and lines is checked when it is made, and a report says what the map drew
+# T-7650 plan: the kept picture of track and lines is checked when it is made
 
-By reading, 2026-12-24. Nothing was run. Code read in r051 (f6be01da7, live). `strokeCache.ts`, `rendererDraw.ts`, `renderer.ts`, `gl.ts`,
+By reading, 2026-12-24, with the check's fixes (T-7650-check.md) and the orchestrator's decisions in. Nothing was run. Code read in r051 (f6be01da7, live). `strokeCache.ts`, `rendererDraw.ts`, `renderer.ts`, `gl.ts`,
 `rendererStrokes.ts`, `strokePost.ts` and `linePlaces.ts` are the same on master, so line numbers hold for both.
 
-**The cause of neither report is proven.** This closes one hole that fits what the players saw, and makes the next report settle it.
+**The cause of neither report is proven.** Landing 1 closes one hole that fits what the players saw. Landing 2 makes the next report settle it.
 The hole fits both players badly on memory: both have 16 GB; one has a 69 MB picture, the other 4 lines.
 
 ## Rule
@@ -45,41 +45,95 @@ trains move, which is what T-1638 removed.
 
 ## Is the kept picture worth its memory?
 
-Yes. No cap by size: it would change the look on large sharp screens, and no reported canvas is large. One saving costs nothing: the second
-layer (track through station boxes) is used only from zoom 14, but both are made at once. Made when first needed, the picture takes 36
-bytes a pixel until then, not 56: 83 MB becomes 53 at 1603x926.
+Yes. No cap by size: it would change the look on large sharp screens, and no reported canvas is large.
+Left out: making the second layer (track through station boxes) only from zoom 14. It saves about a third of the memory below that zoom, but
+can stall the first frame that crosses 14, and nothing says memory hit these players.
 
-## Two tasks
+## Landing 1: the guard
 
-**T-7650 (this plan):** steps 1 to 4. **T-7649 (exists, waits for T-7632):** step 5, two facts more on its line about a loss. No code for
-claim 2 until such a line points at it: putting the layout off while trips calculate would show lines out of their bundles.
+### 1. The picture's owner checks it when made
+`strokeCache.ts`, `gl.ts`, `rendererDraw.ts`
+- New `fits(w, h): boolean`, whether there is a picture to use at this size:
+  - an empty size (`w <= 0` or `h <= 0`) answers false at once and records nothing;
+  - the same size as last asked: the last answer, a failure included, so a size that failed isn't tried every frame;
+  - else `allocate` with the canvas's samples, then once more with 0. No second try where the canvas has no antialiasing (samples 0 or 1);
+  - both failed: the buffers are freed and the answer is false until the size changes or the context is new.
+- **The size asked for and its answer are kept apart from the size made** (`w`, `h`, which freeing sets to 0). A failed try frees the buffers but keeps
+  what was asked. The public `free()` also forgets what was asked and the key, so the next `fits` makes them again.
+- A try has worked when every framebuffer is complete and WebGL has no new error. Errors are drained before and after by one helper in `gl.ts`: `getError` gives
+  one at a time, so it loops until there is none or the context is lost, 8 times at most.
+- `begin`, `end` and `rb` go by the samples the buffers were made with, not the canvas's: without antialiasing `end` must not copy a buffer onto itself.
+- `allocate` empties the key, so the picture is drawn again. `stale` no longer allocates.
+- `rendererDraw.ts` 97 and 104: `cache` is the kept one only where `fits(vp[0], vp[1])`, asked before the key is put together. The rest handles `cache` being null
+  already (111, 121, 451, 991).
 
-### Step 1. The picture is checked (hotfix)
-`strokeCache.ts`, `rendererDraw.ts`
-- New `fits(w, h, layers): boolean`: same size and no more layers than made: the last answer, a failure included, so a size that failed isn't
-  tried again each frame. Else `allocate(w, h, layers, samples)` with the canvas's samples, then with 0. After each: every framebuffer
-  complete and no new WebGL error. Both fail: free everything, answer false. A new size or a new context tries again.
-- `allocate` empties the key, so the picture is drawn again. `stale` no longer allocates. The constructor's `layers` goes.
-- `begin` and `end` use the samples the buffers were made with, not the canvas's.
-- `rendererDraw.ts` 97 and 104: `cache` is the kept one only where `fits(vp[0], vp[1], through ? 2 : 1)`. Everything after reads `cache` being null already
-  (111, 121, 451, 991).
-- Errors are read through one helper in `gl.ts` that remembers every code seen, since reading an error clears it (step 4 prints them).
-  Before making buffers it is called once, so an older error isn't taken for theirs.
+### 2. A half-drawn picture isn't kept
+`rendererDraw.ts` `drawFrame`, `overlay.ts` `drawSnapshot`. Today the key is stored before the drawing, so an error leaves an empty picture until the camera moves.
+- The passes after `frameSetup` go in a `try`. On an error: `cache.clear()` (exists, unused) and the canvas's framebuffer bound again, or the next frame
+  would clear the picture's buffer, not the canvas. Then the error goes on as today.
+- In every case (`finally`): `rnd.quiet = false` and `rnd.timer.end()`, which move there from the function's end.
+- `drawSnapshot` turns the scissor off in a `finally` too, or an error there leaves the whole map clipped to the small picture's corner.
+- Neither player's report has a page error, so this is not their cause.
 
-### Step 2. A half-drawn picture isn't kept
-`rendererDraw.ts` `drawFrame`: if a pass throws, `cache.clear()` (exists, unused), then throw on. Today the key is stored before
-the drawing, so an error leaves an empty picture until the camera moves. Neither player's report has a page error, so this is not their cause.
+### 3. The complex map's picture is freed when it closes
+`overlay.ts` `setSnapshot(null)` calls `snapCache?.free()`: 4 to 16 MB. Opening it again makes the buffers again; the shader stays.
 
-### Step 3. Coming back after a loss
-- `gl.ts` `compile`: a failure with an empty log counts as a lost context (`GL_LOST`), for shader and link. A real compile error has a log.
-- `renderer.ts` `restore`: `gathers` cleared, `aheadRes` emptied, and `buildAhead()` after the network is set.
-- `overlay.ts` `setSnapshot(null)` frees the complex map's picture (`StrokeCache.free` becomes public).
+### What a player sees
 
-### Step 4. What the map drew, in the feedback report
-A new `map` entry beside `graphics`, made only when a report is sent (`Overlay.report()`, read by `FeedbackPanel.tsx` `reportContext`).
-Not in `stateReport`, which the freeze trace also calls. The server takes any key.
+Nothing when nothing fails, in look or speed: the same buffers and draws, with one check each time the window's size changes or the complex map opens.
+Where the card can't make the picture, track and lines stay, with rougher edges; on the last step down the map may be slower with a big network.
+No new text, no changelog item (no player's bug is shown to be fixed).
 
-`view line, zoom 12.4, one line selected, faded; hidden: 0 lines, 0 levels, 0 kinds; ahead hides 0; strokes 5210; picture 4x 2 layers, coloured pixels 93049; WebGL errors none`
+Rule in a sentence: "Track and lines are always drawn, plainer if your graphics card is short of memory." Exceptions: none.
+
+### Edit time, derived state, goals
+
+- Edit time: untouched. No scan, nothing per edit.
+- Derived state: none that follows edits. `StrokeCache` remembers its own last asked size and answer.
+- Goals: none served, none further away.
+
+### Proof and budget
+
+Budget row: App logic: `npm run check --prefix trainworld/app` and **one game run in all**, on the tree's own build, no benchmarks and no unit test. No before
+picture from r051, unless it comes free. `node trainworld/checks/play.mjs start new-york --port <yours> --size 1400x900`, two lines laid, a complex station built, then
+one script with `do --file`, kept in the builder's own `artifacts/trainworld/scratch/<tree>/`. `window.tw.overlay.gl` is the context and
+`window.tw.renderer.mainCache` the picture. A changed window size makes the buffers again. In this order, in the same game:
+
+| Step | How | Expected |
+|---|---|---|
+| Nothing forced | read the picture; trains moving, camera still for 60 frames | the canvas's samples; `redraws` doesn't rise |
+| Antialiased buffers not made | `gl.renderbufferStorageMultisample` does nothing, resize. The framebuffer is really incomplete, no answer is faked | track and lines there, samples 0. The one screenshot |
+| No buffers at all | `gl.renderbufferStorage` does nothing too, resize | track and lines there, no picture; at zoom 15 track shows through the boxes; over 60 frames no buffer is made again |
+| It can be made again | functions back, resize | the canvas's samples again |
+| Memory error with complete buffers | `gl.getError` answers 1285 once, after the first try | samples 0 |
+| Error while drawing | `gl.blitFramebuffer` throws once | the next frame shows track and lines, the camera still |
+| Complex map closed and opened | open the station's panel, close it, open it | its picture has no buffers while closed; it is drawn again |
+
+T-3430's fault (the driver says all is well and the picture is empty) isn't caught by this; landing 2's report entry would show it.
+
+### Hotfix from tw/r051
+
+Landing 1 as a whole, about 60 lines in four files, if a hotfix goes out anyway. It is a guard, not a proven fix, so no reason for one. The first three files are
+the same on r051 and master; `overlay.ts` differs by 6 lines elsewhere. `linePlace.ts`'s one-word undo of the new line drawing (T-7362.md) stays the
+fallback if reports point there. Nothing does now.
+
+## Production files
+trainworld/app/src/map/strokeCache.ts
+trainworld/app/src/map/gl.ts
+trainworld/app/src/map/rendererDraw.ts
+trainworld/app/src/map/overlay.ts
+trainworld/docs/architecture.md
+
+`architecture.md`: "The stroke cache" gets the rule.
+
+## Landing 2: what a report says about the map (after T-7632, together with T-7649)
+
+Not part of landing 1. It ships only once T-7632's privacy text is live.
+
+**A `map` entry beside `graphics`,** made only when a report is sent: `Overlay.report()`, reached through `live.overlay?.report()`, left out where
+there is no map (the start menu, the failure screen). Not in `stateReport`, which the freeze trace also calls. The server takes any key.
+
+`view line, zoom 12.4, one line selected, faded; hidden: 0 lines, 0 levels, 0 kinds; ahead hides 0; strokes 5210; picture 4x, coloured pixels 93049; WebGL errors none`
 
 | The report says | Then it is |
 |---|---|
@@ -87,81 +141,21 @@ Not in `stateReport`, which the freeze trace also calls. The server takes any ke
 | hidden or "ahead hides" above 0 | hidden by a setting, or by an edit that never let go |
 | strokes 0 with lines in view | our culling: nothing was asked to be drawn |
 | strokes above 0, coloured pixels 0 | the card lost it: a driver fault like T-3430, or memory if 1285 is among the errors |
-| "picture 0x" or "no picture" | step 1's failure really happens to players |
+| "picture 0x" or "no picture" | landing 1's failure really happens to players |
 | coloured pixels above 0, the player sees none | copying the picture onto the map, or the browser |
 
-Coloured pixels are read back from the picture in strips, once. They are only reported, never used to decide: some privacy browsers alter or
-refuse such reads. The lines must still be gone when the player sends.
+- Coloured pixels are read back from the picture in strips, once. They are only reported, never used to decide: some privacy browsers alter or
+  refuse such reads. The lines must still be gone when the player sends.
+- The error helper of landing 1 starts to remember every code it drained, since reading an error clears it.
+- **Privacy:** no place, name or id; zoom is a number without a position. Draft F's "what the game was doing" covers it; "what the map was showing" would be plainer.
 
-**Privacy:** no place, name or id; zoom is a number without a position. Like T-7649's line it ships only once T-7632's text is live. Draft F's "what
-the game was doing" covers it; add "what the map was showing" to be plain.
+**Two facts on T-7649's line about a loss:** `network changed 2 s before, lines laid out whole 40 s before`, from times kept in `setNetwork`
+and `slotted`. Many losses within seconds of a change point at claim 2; none within a minute of one speaks against it. No code for claim 2 until
+then: putting the layout off while trips calculate would show lines out of their bundles.
 
-### Step 5. In T-7649, on its line about a loss
-Add `network changed 2 s before, lines laid out whole 40 s before; picture 4x 83 MB`. From two times kept in `setNetwork` and `slotted`.
-Many losses within seconds of a change point at claim 2; none within a minute of one speaks against it.
-
-## Hotfix from tw/r051
-
-| Part | Lines changed | Safe because |
-|---|---|---|
-| Step 1 | `strokeCache.ts` 24-58, 65-105, 107, 120-140 (about 35); `rendererDraw.ts` 97, 104; `gl.ts` one helper (about 8) | Where nothing fails: the same buffers, the same draws, one check per change of window size and one when station boxes first show |
-
-- It is a guard, not a proven fix: worth taking if a hotfix goes out anyway, no reason for one.
-- Step 4 would tell us more than step 1. It joins the hotfix if T-7632's text is live by then.
-- Steps 2, 3 and 5 wait for the next update.
-- `T-7362`'s undo (`linePlace.ts`, one word) stays the fallback if reports point at the new line drawing. Nothing points at it now.
-
-## What a player sees
-
-Nothing when nothing fails, in look or speed. Where the card can't make the picture: track and lines stay, with rougher edges; on the last step
-down the map may be slower with a big network. No new text, no changelog item (no player's bug is shown to be fixed).
-
-Rule in a sentence: "Track and lines are always drawn, plainer if your graphics card is short of memory." Exceptions: none.
-
-## Edit time, derived state, goals
-
-- Edit time: untouched. No scan, nothing per edit.
-- Derived state: none new. `fits` remembers the size it was asked for, as `stale` does now.
-- Goals: none served, none further away.
-
-## Forcing each failure (no weak card needed)
-
-All in one game: `node trainworld/checks/play.mjs start new-york --port <yours> --size 1400x900`, then `do --file`, scripts in
-`artifacts/trainworld/scratch/t7650plan/`. `window.tw.overlay.gl` is the context, `window.tw.renderer.mainCache` the picture. A changed window
-size makes the buffers again. Lay two lines first.
-
-| Failure | How | Expected |
-|---|---|---|
-| Antialiased buffers not made | replace `gl.renderbufferStorageMultisample` with a function that does nothing, resize. The framebuffer is then really incomplete, no answer is faked | r051: stations stay, track and lines gone (the before picture). After: lines there, picture 0x |
-| No buffers at all | the same for `renderbufferStorage` too | lines there, no picture; zoom 15: track shows through the boxes |
-| Memory error with "complete" buffers | `gl.getError` returns 1285 once after the first allocation | picture 0x |
-| A picture that fails, then can be made | put the functions back, resize | picture 4x again |
-| Error while drawing | make `gl.blitFramebuffer` throw once | r051: lines gone until the camera moves. After: back on the next frame |
-| Loss and return | `WEBGL_lose_context` `loseContext()`, then `restoreContext()` | track, lines and an edit's preview are back |
-| Loss in the middle of coming back | during the restore, one `getShaderParameter` answers false and `getShaderInfoLog` answers "", then lose the context for real and restore | the page error says the context was lost, never an empty "shader: "; the map is back after the second restore |
-
-T-3430's fault (the driver says all is well and the picture is empty) can't be forced this way; `--use-angle=swiftshader` showed it once. Step 4 is
-what would show it.
-
-## Proof and budget
-
-Budget row: App logic: typecheck and one game run, no benchmarks. `npm run check --prefix trainworld/app`, then the table above in one game with
-two pictures (antialiased buffers refused, before and after). With nothing forced: `mainCache.redraws` over the same 20 camera moves equals
-master's, and the picture at zoom 12 and 15 is the same pixel for pixel. No unit test: the browser's own refusal is what is being tested.
-Live: the share of reports with "picture 0x" or "no picture".
-
-## Production files
-trainworld/app/src/map/strokeCache.ts
-trainworld/app/src/map/rendererDraw.ts
-trainworld/app/src/map/gl.ts
-trainworld/app/src/map/renderer.ts
-trainworld/app/src/map/overlay.ts
-trainworld/app/src/ui/FeedbackPanel.tsx
-trainworld/docs/architecture.md
-trainworld/docs/ui-panels.md
-
-Hotfix: the first three only. Docs: `architecture.md` "The stroke cache" gets the rule and when the second layer is made; `ui-panels.md` 699 gets the
-`map` entry. T-7649's own files are in its patch, plus `renderer.ts` and `rendererStrokes.ts` for the two times.
+**After a loss** (claim 3; it fits here because it makes the report's error honest):
+- `gl.ts` `compile`: a failure with an empty log counts as a lost context (`GL_LOST`), for shader and link. A real compile error has a log.
+- `renderer.ts` `restore`: `gathers` cleared, `aheadRes` emptied, and `buildAhead()` after the network is set.
 
 ## What stays a guess
 
