@@ -88,9 +88,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
 - T-7511 [P3] {L:loading} Big old saves convert faster
-  - Context: Part A landed: C13 converts in 59% less time, S33 and C08 in about 24% less, C06 7%, with the same result.
+  - Context: Part A is in 0.5.1. A third to a half of our held 0.4 saves still take over 10 s once, the biggest about 12 minutes. Next idea (12-24): a trial crossover doesn't check the lines, a line is checked once its mend is kept; at most a third off, untested. After T-7617 and T-7618, same files.
   - Goal: C08 converts in under 5 minutes
-  - Other: notes/T-7504.md
+  - Other: notes/T-7504.md, notes/T-7643.md
 - T-7512 [P3] {L:loading} The slowest 0.4 saves convert in under two minutes
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
   - Goal: Every surveyed save converts in under two minutes
@@ -247,10 +247,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Four players on the first night of 0.5.1 didn't know what 'platforms do not take up space' means or whether to pick 'Redraw all'. New wording is drafted and checked against the code.
   - Goal: A player can choose without asking on Discord
   - Other: ask a-2026-12-24-10
-- T-7643 [P1] {L:small-fixes} Big 0.4 games open as fast as they did
-  - Context: Seen in node while measuring T-7599: two old saves took 133 s and over 4 minutes to load on master, 1.3 and 4.6 s on 0.4.7.4. Being checked: it may be the one-time conversion, or the test setup.
-  - Goal: A big 0.4 game opens in 0.5 without a wait of minutes
-  - Other: notes/T-7643.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
