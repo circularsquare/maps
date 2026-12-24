@@ -9665,7 +9665,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.488570383648457,
+          "model": 2.2777431020447123,
           "kind": null,
           "cities": [],
           "source": null,
@@ -9673,22 +9673,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.15642250940857425,
+          "model": 0.12354710322144617,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 2.336910642836389,
+          "model": 1.5097336337132268,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -9706,7 +9706,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-24T09:48:10.113440+00:00",
+        "models": {
+          "trips": 2.2777431020447123,
+          "far": 0.12354710322144617,
+          "between": 1.5097336337132268
+        }
+      }
     },
     {
       "country": "ZA",
@@ -33044,7 +33052,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.4586836484548966,
+          "model": 2.311734083549358,
           "kind": null,
           "cities": [],
           "source": null,
@@ -33052,22 +33060,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.16955476825202503,
+          "model": 0.125987341400433,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 3.3982077722893314,
+          "model": 1.9359203953106,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -33085,7 +33093,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-24T09:40:46.657577+00:00",
+        "models": {
+          "trips": 2.311734083549358,
+          "far": 0.125987341400433,
+          "between": 1.9359203953106
+        }
+      }
     },
     {
       "country": "SV",
@@ -33320,7 +33336,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5813178078610863,
+          "model": 2.4922228851062957,
           "kind": null,
           "cities": [],
           "source": null,
@@ -33328,22 +33344,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.16336858670397503,
+          "model": 0.12397082897011773,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 2.795574712048359,
+          "model": 1.331003928216768,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -33361,7 +33377,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-24T09:42:04.042623+00:00",
+        "models": {
+          "trips": 2.4922228851062957,
+          "far": 0.12397082897011773,
+          "between": 1.331003928216768
+        }
+      }
     },
     {
       "country": "PA",
@@ -33592,7 +33616,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.782608168557491,
+          "model": 2.635949334790294,
           "kind": null,
           "cities": [],
           "source": null,
@@ -33600,22 +33624,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.1543305338264288,
+          "model": 0.1231680924731949,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 2.6282784421256173,
+          "model": 2.1201179234764065,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -33633,7 +33657,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-24T09:43:13.781744+00:00",
+        "models": {
+          "trips": 2.635949334790294,
+          "far": 0.1231680924731949,
+          "between": 2.1201179234764065
+        }
+      }
     },
     {
       "country": "PY",
@@ -33876,7 +33908,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.6588335721660648,
+          "model": 2.5580592600485326,
           "kind": null,
           "cities": [],
           "source": null,
@@ -33884,22 +33916,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.12568211903005058,
+          "model": 0.09961903044653865,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 1.9048354724847834,
+          "model": 1.127309285582556,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -33917,7 +33949,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-24T09:44:24.182981+00:00",
+        "models": {
+          "trips": 2.5580592600485326,
+          "far": 0.09961903044653865,
+          "between": 1.127309285582556
+        }
+      }
     },
     {
       "country": "GE",
@@ -34015,7 +34055,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.609684479736592,
+          "model": 2.4487242471825206,
           "kind": null,
           "cities": [],
           "source": null,
@@ -34023,22 +34063,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.1553560933541659,
+          "model": 0.11874701515925311,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 2.083116025200976,
+          "model": 1.272747354383611,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -34056,7 +34096,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-24T09:45:32.069194+00:00",
+        "models": {
+          "trips": 2.4487242471825206,
+          "far": 0.11874701515925311,
+          "between": 1.272747354383611
+        }
+      }
     },
     {
       "country": "AM",
@@ -34150,7 +34198,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.472522486937469,
+          "model": 2.3567528278076395,
           "kind": null,
           "cities": [],
           "source": null,
@@ -34158,22 +34206,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.1466740273167187,
+          "model": 0.11434304447255442,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 3.9244369675689996,
+          "model": 2.3894288196970104,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -34191,7 +34239,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-24T09:46:52.484641+00:00",
+        "models": {
+          "trips": 2.3567528278076395,
+          "far": 0.11434304447255442,
+          "between": 2.3894288196970104
+        }
+      }
     },
     {
       "country": "LS",
