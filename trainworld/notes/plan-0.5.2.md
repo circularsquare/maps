@@ -30,7 +30,7 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 | T-7727 | Waypoints act like stops; crossover price shown in Edit stops | three landings planned; A next, B after T-7447's leftover |
 | T-7661 | A line made into a loop keeps its stops | review fixes, then the full suite |
 | T-7699 | Removing a port takes that stop off its lines | in work |
-| T-7672 | Gaps in drawn lines at sharp corners | in work; Anita judges the pictures |
+| T-7672 | Gaps in drawn lines at sharp corners | landed 12-24, she saw the pictures |
 | T-7729, T-7733 | "Money stands still." out again; lasting intercity note on phones | not started; both before this release |
 | T-7628 | Lost map graphics | count on 12-25 UTC says whether more is needed |
 
