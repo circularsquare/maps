@@ -434,3 +434,18 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   removes the dependence on trips abroad she ruled out 12-23 20:55. Then no cap exists to set. The only leftover is
   countries whose far pairs are one or two small ones (Taiwan, Austria, Bulgaria, Panama).
 - With her: plain trips per 1,000 a day and trips between two places a day only.
+
+## 12-24 16:00: a measuring error in today's game-side figures under 250 km
+
+- The helper on 25-100 km found it (s2/short/report.md; checked against docs/regional.md:108): my bands2/bands3 and
+  the fit's own `legs` sort by centre distance, the game pairs 6 km squares under 250 km. Corrected figures and the
+  list of what is withdrawn: the banner at the top of T-7600.md "Second planning session". Told her 16:00.
+- Running: the same helper redoes the band table square to square for about 30 countries
+  (s2/short/squarebands.json and .txt; up to 40 minutes). **Use only that for anything under 300 km from here on.**
+- Then: redo table1 and the two-kind solve on it (fit3.py, with Finland 7.1), and show her the corrected table.
+  Expect: shorter kind about right in the US, Japan, France; a little high in Germany, Britain; low in the
+  Netherlands. So the two-kind fit moves the shorter kind far less than I told her.
+- Her open questions from 15:45 stand (they rest on trips over 300 km): far-kind total instead of a knob and cap;
+  what to do with countries whose far pairs are one or two small ones.
+- For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
+  under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
