@@ -571,21 +571,10 @@ impl Network {
         self.station_upgrades_price(n as u32, ups, self.water_mask.is_water(self.node_x[n], self.node_y[n]))
     }
 
-    /// T-3922: what is bought on stations and pays upkeep, US$M: `[the constructed stations' own upgrades, the
-    /// constructed ports', the constructed passages, the buildings]` (`upgrades::UPKEEP_SHARE`).
-    pub fn upkept_upgrades_value(&self) -> [f64; 4] {
-        let (mut st, mut ports) = (0.0, 0.0);
-        for n in 0..self.node_count() {
-            if self.node_alive[n] && self.platform_len(n as u32) > 0 && self.station_built(n as u32) && self.station_upgrades(n as u32) != 0 {
-                if self.station_berth(n as u32).is_some() { ports += self.upgrades_cost(n) } else { st += self.upgrades_cost(n) }
-            }
-        }
-        [st, ports, self.passages_cost(true), super::building::value(self)]
-    }
-
     /// T-3922: each node's upgrade upkeep a game day, US$M: its own upgrades (a blueprint station's too, for the
     /// Build tab's figure), half of each constructed passage at it and an even share of each building over its
-    /// constructed members; then what falls to no constructed station (a building left empty).
+    /// constructed members; then what falls to no constructed station (a building left empty, outside the inactive
+    /// cities).
     pub fn upgrade_upkeep_by_node(&self) -> (Vec<f64>, f64) {
         let mut v = vec![0.0; self.node_count()];
         for (n, x) in v.iter_mut().enumerate() {
@@ -603,7 +592,7 @@ impl Network {
         for b in self.buildings.iter().flatten() {
             let price = super::upgrades::building_price(super::building::area_m2(self, &b.corners));
             let on: Vec<u32> = super::building::members(self, &b.corners).into_iter().filter(|&m| self.station_built(m)).collect();
-            if on.is_empty() {
+            if on.is_empty() && !b.corners.first().is_some_and(|c| crate::track::inactive::inactive_at(c[0], c[1])) {
                 rest += price;
             }
             for &m in &on {

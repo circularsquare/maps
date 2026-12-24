@@ -72,9 +72,6 @@ struct NodeK {
     kind: u8,
     /// a station's upkeep (`station_upkeep`) where an upkept station
     station: Fx,
-    /// the price of the upgrades of a constructed station with some (`upkept_upgrades_value`), and whether at a port
-    ups: Fx,
-    port: bool,
     /// its upgrades' price where it is a station (`upgrade_upkeep_by_node`'s own part, a blueprint station's too)
     own: f64,
     /// its station, upgrades and junction to the total and the built cost (`Network::node_cost_parts`)
@@ -113,6 +110,8 @@ struct LineK {
     /// a bus line's road metres (`Network::bus_road_m`), NaN for any other line
     road: f64,
     busway_m: f64,
+    /// the share of a bus line's road outside the inactive cities (`inactive::bus_paid`), 1 for any other line
+    paid: f64,
     /// the edges its trains run (`capacity::edges_in_use`: an active rail line's (`line_active_rail`) live runs), ascending
     used: Vec<u32>,
     /// its moves through nodes (`capacity::move_conflicts`: node, arriving entry, leaving entry, each naming its part),
@@ -146,8 +145,6 @@ pub(super) struct Kept {
     stations: Fx,
     count: i64,
     port_count: i64,
-    own: Fx,
-    at_ports: Fx,
     cost: [Fx; 2],
     /// moves on whenever a refresh found anything named: the lines' money is of one model state
     pub(super) gen: u64,
@@ -214,7 +211,7 @@ pub(super) struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { edges: vec![], nodes: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), bus_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], near: vec![], links: vec![], apart: vec![], groups: BTreeMap::new(), complex_epoch: 0, empty: Fx::default() }
+        Kept { edges: vec![], nodes: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), bus_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], near: vec![], links: vec![], apart: vec![], groups: BTreeMap::new(), complex_epoch: 0, empty: Fx::default() }
     }
 }
 
@@ -265,8 +262,6 @@ fn node_now(n: &Network, i: usize, held: &mut BTreeSet<u32>) -> NodeK {
     let upkeep = if kind == 1 { Fx::of(station_upkeep(n, i)) } else { Fx::default() };
     let v = i as u32;
     let station = n.platform_len(v) > 0;
-    let with_ups = station && n.station_built(v) && n.station_upgrades(v) != 0;
-    let ups = if with_ups { Fx::of(n.upgrades_cost(i)) } else { Fx::default() };
     let own = if station { n.upgrades_cost(i) } else { 0.0 };
     let (t, b) = n.node_cost_parts(i);
     let sum = |v: [f64; 3]| {
@@ -280,7 +275,7 @@ fn node_now(n: &Network, i: usize, held: &mut BTreeSet<u32>) -> NodeK {
     if owner.is_some() && n.spread_node(v) == v && n.station_built(v) && n.station_planned(v) {
         held.insert(v);
     }
-    NodeK { kind, station: upkeep, ups, port: n.station_berth(v).is_some(), own, cost: [sum(t), sum(b)], owner, piece: n.anchor_of(v).map(|a| a.0) }
+    NodeK { kind, station: upkeep, own, cost: [sum(t), sum(b)], owner, piece: n.anchor_of(v).map(|a| a.0) }
 }
 
 /// what a line's money reads of it, and its weight for the shares at `slot_hours`
@@ -359,7 +354,7 @@ fn line_units(n: &Network, s: &LineSvc, l: usize, weight: f64, key: u64, ways: &
     }
     moves.sort_unstable();
     moves.dedup();
-    LineK { ok, bus, edges, stops, road, busway_m, used, moves, key }
+    LineK { ok, bus, edges, stops, road, busway_m, paid: crate::track::inactive::bus_paid(n, l as u32), used, moves, key }
 }
 
 /// T-5801: a line's platform spans per run (`[run 0, run 1]`), empty when not an active running rail line.
@@ -1021,7 +1016,6 @@ impl Kept {
     fn add_node(&mut self, k: &NodeK, sign: i64) {
         let add = |t: &mut Fx, v: Fx| if sign > 0 { *t += v } else { *t -= v };
         add(&mut self.stations, k.station);
-        if k.port { add(&mut self.at_ports, k.ups) } else { add(&mut self.own, k.ups) }
         add(&mut self.cost[0], k.cost[0]);
         add(&mut self.cost[1], k.cost[1]);
         self.count += sign * (k.kind == 1) as i64;
@@ -1238,7 +1232,7 @@ impl Kept {
             let Some(b) = b else { continue };
             let price = crate::track::upgrades::building_price(crate::track::building::area_m2(n, &b.corners));
             let on: Vec<u32> = self.members[k].iter().copied().filter(|&m| n.station_built(m)).collect();
-            if on.is_empty() {
+            if on.is_empty() && !b.corners.first().is_some_and(|c| crate::track::inactive::inactive_at(c[0], c[1])) {
                 empty += price;
             }
             for &m in &on {
@@ -1309,7 +1303,7 @@ impl Kept {
 
     fn bus_unit(&self, w: &TrackWorld, l: usize) -> Vec<(u32, Fx)> {
         let Some(k) = self.l.get(l) else { return vec![] };
-        let Some(u) = bus_upkeep_with(&w.net, l as u32, k.road, k.busway_m, &self.lanes) else { return vec![] };
+        let Some(u) = bus_upkeep_with(&w.net, l as u32, k.road, k.busway_m, k.paid, &self.lanes) else { return vec![] };
         if self.weight(l as u32) > 0.0 { vec![(l as u32, Fx::of(u))] } else { vec![(REST, Fx::of(u))] }
     }
 
@@ -1438,18 +1432,23 @@ impl Kept {
 
     fn upkeep_now(&self, w: &TrackWorld) -> Vec<f64> {
         let n = &w.net;
-        let own = crate::track::upgrades::upkeep(self.own.get());
-        let at_ports = crate::track::upgrades::upkeep(self.at_ports.get());
-        let passages = crate::track::upgrades::upkeep(n.passages_cost(true));
-        let buildings = crate::track::upgrades::upkeep(crate::track::building::value(n));
-        let ups = own + at_ports + passages + buildings;
-        let stations = self.stations.get() + own + passages + buildings;
+        // (`up` has a blueprint station's upgrades too)
+        let (mut at_stations, mut at_ports) = (self.empty.get(), 0.0);
+        for (&v, &u) in &self.up {
+            match self.n[v as usize].kind {
+                1 => at_stations += u,
+                2 => at_ports += u,
+                _ => {}
+            }
+        }
+        let ups = at_stations + at_ports;
+        let stations = self.stations.get() + at_stations;
         let lanes = n.brt_upkeep_m();
         let (mut bus_km, mut buses) = (0.0, 0.0);
         for l in n.bus_lines() {
             let k = &self.l[l as usize];
-            if let Some(u) = bus_upkeep_with(n, l, k.road, k.busway_m, &lanes) {
-                bus_km += k.road / 1000.0;
+            if let Some(u) = bus_upkeep_with(n, l, k.road, k.busway_m, k.paid, &lanes) {
+                bus_km += k.road / 1000.0 * k.paid;
                 buses += u;
             }
         }
@@ -1457,6 +1456,10 @@ impl Kept {
         let port_count = self.port_count as f64;
         let ports = port_count * port_upkeep() + at_ports;
         vec![track + stations + buses + ports, track, stations, self.km.get(), self.count as f64, buses, bus_km, ports, port_count, ups]
+    }
+
+    pub(super) fn bus_paid(&self, l: u32) -> f64 {
+        self.l.get(l as usize).map_or(1.0, |k| k.paid)
     }
 
     pub(super) fn costs(&mut self, w: &TrackWorld) -> [f64; 2] {

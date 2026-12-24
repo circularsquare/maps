@@ -10,7 +10,7 @@ import { runFactorOf } from "../game/income";
 import { zoneCountry } from "../game/cities";
 import type { Vehicle } from "../game/vehicle";
 import { newDay, newHour, addEntry, type DayLedger, type HourLedger, type SaveHeader } from "./saveFile";
-import type { MoneyBody, MoneyState, RegionNow } from "./protocol";
+import type { MoneyBody, RegionNow } from "./protocol";
 import { dayEntry, entryIn, hourEntry, ledgerDays, ledgerHours, ledgerRegions, LEDGER_HOURS, regionEntries, replaceLedgers } from "./ledgerStore";
 import { saves } from "./slots";
 import { followUpState } from "./clockFollowUp";
@@ -217,16 +217,9 @@ export function unsettleAfter(clockT: number): number {
   return back + upBack - net.fares;
 }
 
-/** T-867: the upkeep charged, US$M a game day: all that is built outside the inactive cities (`total`, the track model's
- * whole). */
-const charged = (total: number) => total * cs.upkeep.active;
-/** the same a game hour: it drains evenly through the day, trains or none. */
+/** T-867: the upkeep charged, US$M a game hour: it drains evenly through the day, trains or none. */
 function upkeepPerHour(): number {
-  return charged(cs.api?.upkeep()[0] ?? 0) / 24;
-}
-function upkeepNow(): MoneyState["upkeep"] {
-  const u = cs.api!.upkeep();
-  return { total: charged(u[0]), track: u[1], stations: u[2], km: u[3], count: u[4], buses: u[5] ?? 0, busKm: u[6] ?? 0, ports: u[7] ?? 0, portCount: u[8] ?? 0, upgrades: u[9] ?? 0 };
+  return (cs.api?.upkeep()[0] ?? 0) / 24;
 }
 
 export function moneyState(): MoneyBody {
@@ -255,7 +248,7 @@ export function moneyState(): MoneyBody {
     fleetTram, tramsNeeded,
     tramPrice: TrackApi.kind_defaults(3)[4],
     ...cs.prices,
-    upkeep: upkeepNow(),
+    upkeep: { total: a.upkeep()[0] },
     loan: cs.loan && { ...cs.loan },
     fares: { ...cs.fares },
     lineDays: savedLineDays(),
@@ -310,7 +303,7 @@ export function settle(): boolean {
     return ended;
   }
   const rl = regionLines(), up = upkeepPerHour(), sum = (v: number[]) => v.reduce((s, x) => s + x, 0);
-  const upShares: [string, number][] = cs.upkeep.shares.length ? cs.upkeep.shares : [["", 1]];
+  const upShares: [string, number][] = cs.upkeep.length ? cs.upkeep : [["", 1]];
   const pl = [...cs.linePoints].map(([id, regs]) => ({ shift: a.line_shift(id), kindOf: kindOfLine(id), regs }));
   let cash = a.cash(), ended = false;
   while (cs.settledT < now) {

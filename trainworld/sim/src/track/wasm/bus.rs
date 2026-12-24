@@ -285,6 +285,11 @@ impl TrackApi {
     pub fn bus_road_m(&self, line: u32) -> f64 {
         self.w.net.bus_road_m(line)
     }
+    /// T-7662: the share of a bus line's road outside the inactive cities, built or planned; 1 for any other line.
+    pub fn bus_paid_share(&mut self, line: u32) -> f64 {
+        self.kept_now();
+        self.kept.bus_paid(line)
+    }
     /// Whether a line is a bus line.
     pub fn is_bus(&self, line: u32) -> bool {
         self.w.net.is_bus(line)

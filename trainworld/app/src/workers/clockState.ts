@@ -331,7 +331,7 @@ export const cs = {
   rowsSent: "",
   lineShares: new Map<number, { fare: [string, number][]; ride: [string, number][]; run: [string, number][] }>(),
   /** `upkeepSharesFor` */
-  upkeep: { active: 1, shares: [] as [string, number][] },
+  upkeep: [] as [string, number][],
   linePoints: new Map<number, [string, number[][]][]>(),
   stars: new Map<string, number>(),
   goals: new Map<string, Record<string, number>>(),

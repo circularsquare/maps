@@ -53,7 +53,7 @@ export const upkeepShares = computed<Shares>(() => {
   const w = world.value, m = moneyTerms.value;
   if (!w || !m || m.upkeepTrackKm === undefined) return (lastUpkeep = []);
   zonesLoaded.value; // boundaries arriving re-place the edges and stations
-  const next = upkeepSharesFor(w, m).shares;
+  const next = upkeepSharesFor(w, m);
   if (!sameShares(next, lastUpkeep)) lastUpkeep = next;
   return lastUpkeep;
 });

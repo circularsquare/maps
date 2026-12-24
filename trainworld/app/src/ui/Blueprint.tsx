@@ -4,7 +4,6 @@ import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMoney";
-import { busUpkeepShare } from "../game/regionRules";
 import { bpPicked, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, removePicked, switchPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, tramOffered } from "../game/rebuild";
@@ -164,9 +163,9 @@ export function BlueprintControls() {
     else if (e.plannedSlots) upkeep += edgeUpkeepHere(w, { ...e, plannedSlots: undefined }, m) - edgeUpkeepHere(w, e, m);
     // T-2194: a port's upkeep is its own, a fifth of a station's
     for (const s of w.save.stations) if (!s.built && !s.off) upkeep += nodeUpkeepHere(m, s);
-    for (const [id, { bus }] of Object.entries(w.lineStats)) {
+    for (const { bus } of Object.values(w.lineStats)) {
       if (!bus || bus.ferry || (bus.built && !bus.plannedBuswayM)) continue;
-      upkeep += (busUpkeepDay(m, bus, true) - (bus.built ? busUpkeepDay(m, bus) : 0)) * m.economy * busUpkeepShare(w, id);
+      upkeep += (busUpkeepDay(m, bus, true) - (bus.built ? busUpkeepDay(m, bus) : 0)) * m.economy * (bus.paidShare ?? 1);
     }
   }
   return (

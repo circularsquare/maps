@@ -18,7 +18,7 @@ import { sameBuilt } from "../game/worldDiff";
 import type { DemandView } from "../game/demand";
 import type { WorldView } from "../game/types";
 import { nextWorld } from "./clockSnapshot";
-import { cs, gameNow, send } from "./clockState";
+import { cs, gameNow, packLngLat, send } from "./clockState";
 import { game } from "./clockMain";
 import { sendMoney } from "./clockMoney";
 import { saves } from "./slots";
@@ -70,7 +70,7 @@ export function forgetWorked() {
   cs.lineIncome = new Map(); // T-715: which regions' fares were paid from
   cs.lineRides = new Map();
   cs.lineShares = new Map();
-  cs.upkeep = { active: 1, shares: [] };
+  cs.upkeep = [];
   cs.linePoints = new Map();
   forgetIncomeLines();
   forgetShareLines();
@@ -152,7 +152,6 @@ function work(fed: boolean) {
   st.coverLast = cov.next;
   const pts = pay(inc, covered(full, cov.cover), w.version, fed);
   cs.lineShares = sh;
-  const was = cs.upkeep.active;
   cs.upkeep = upkeepSharesFor(w, t);
   cs.linePoints = new Map(pts.map((x) => [x.line, x.regions]));
   const reached = giveGoals();
@@ -162,18 +161,17 @@ function work(fed: boolean) {
     beforeCover: full.some(({ regions }) => regions.some(([z, per]) => !!z && per[0].some((v) => v > 0))),
   };
   send(msg);
-  if (reached || cs.upkeep.active !== was) sendMoney(); // the money state carries the stars and goals, and the upkeep charged
+  if (reached) sendMoney(); // the money state carries the stars and goals
 }
 
-/** T-7505: at a load, before the first feed brings the sums above: what is built in the inactive cities is free from the
- * start, and one with nothing left in it leaves the list. */
+/** T-7505: at a load, before the first feed brings the sums above: the upkeep goes to the active cities from the start, and
+ * an inactive city with nothing left in it leaves the list. */
 export function inactiveAtLoad() {
   const ids = inactiveCities();
   if (!ids.length || !st.state) return;
   const w = nextWorld(null, st.state, null);
-  dropEmpty(ids, placesUsed(w));
+  dropEmpty(ids, placesUsed(w, (st.state.buildings ?? []).map((b) => packLngLat(b.corners[0], b.corners[1]))));
   cs.upkeep = upkeepSharesFor(w, termsNow());
-  sendMoney();
 }
 
 /** the lines of `now` whose entries differ from those last sent, `sent` moved to `now` */

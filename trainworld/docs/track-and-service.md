@@ -3060,7 +3060,9 @@ which may show a preview. Edit timings: notes/T-050.md. A save holds PIs, nodes,
 lines; its format is in [architecture.md](architecture.md) 11.
 
 **Inactive cities** (T-7505). A line runs only if it is built and none of its stops is in an inactive city, on either
-way. An inactive city's people and stations take no part in trips, and what is built there costs nothing to keep. The
+way. An inactive city's people and stations take no part in trips, and what is built there costs nothing to keep, in the
+network's upkeep and in the share of a line that runs through alike: the track model leaves it out of both
+(`edge_upkeep`, `upkept_station`, `inactive::bus_paid`: a bus route by the middle of each 200 m or so of its road). The
 player picks them from the Cities tab ([ui-panels.md](ui-panels.md#cities-tab)). The list is stored once, in the save
 (`SaveHeader.inactive`, left out when empty), and changes only at a reload:
 `leave` with `inactive` writes the save with the new list, and the game opens with it (`game/inactiveCities.ts`,

@@ -1,6 +1,7 @@
 //! Cash, the fleet, running costs, upkeep and the quotes for what an edit costs.
 
 use super::*;
+use crate::track::inactive::{bus_paid, inactive_at};
 use crate::track::net::ConstructionBill;
 
 /// Pieces shorter than this (m) set no stretch's limit when longer ones are on it (`line_stretch_speeds`).
@@ -110,8 +111,8 @@ impl TrackApi {
     /// Upkeep a game day (T-867): [total US$M, track US$M, stations US$M, route-km of constructed
     /// track, constructed stations, bus routes US$M, road-km of constructed bus route (T-1464), ports
     /// US$M, constructed ports (T-2193), upgrades US$M (T-3922)]. Ports are not among the stations. The
-    /// upgrades are in the stations' and ports' figures too: a port's own in the ports', the rest (passages and
-    /// buildings too) in the stations'.
+    /// upgrades are in the stations' and ports' figures too: a port's (its part of passages and buildings too) in the
+    /// ports', the rest in the stations'. What is in an inactive city is in none of them (T-7662).
     pub fn upkeep(&mut self) -> Vec<f64> {
         self.kept_now();
         self.kept.upkeep(&self.w)
@@ -245,7 +246,7 @@ fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
         let grid = std::cell::OnceCell::new();
         for l in n.bus_lines() {
             let usage = n.bus_busways(l, || grid.get_or_init(|| n.busways()).clone());
-            if let Some(u) = bus_upkeep_with(n, l, n.bus_road_m(l), usage.built_m, &lanes) {
+            if let Some(u) = bus_upkeep_with(n, l, n.bus_road_m(l), usage.built_m, bus_paid(n, l), &lanes) {
                 if weight(l) > 0.0 { share[l as usize] += u } else { rest += u }
             }
             for e in usage.edges {
@@ -593,9 +594,15 @@ fn fleet_price(buy: [u32; FLEETS]) -> f64 {
     (0..FLEETS).map(|k| buy[k] as f64 * FLEET_ROWS[k].price).sum()
 }
 
-/// A constructed edge's upkeep a game day, US$M; None for blueprint.
+/// Whether an edge's middle, halfway between its two nodes, is in an inactive city (the app's `edgeZone`).
+fn edge_inactive(n: &Network, e: usize) -> bool {
+    use crate::track::frame::{canon_x, wrap_dx};
+    let (a, b) = (n.edge_a[e] as usize, n.edge_b[e] as usize);
+    inactive_at(canon_x(n.node_x[a] + 0.5 * wrap_dx(n.node_x[b] - n.node_x[a])), 0.5 * (n.node_y[a] + n.node_y[b]))
+}
+/// A constructed edge's upkeep a game day, US$M; None for blueprint and in an inactive city.
 pub(super) fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
-    (n.edge_alive[e] && n.edge_built[e])
+    (n.edge_alive[e] && n.edge_built[e] && !edge_inactive(n, e))
         .then(|| n.edge_len[e] / 1000.0 * edge_upkeep_km(n, e) * crate::track::cost::share_factor(n.built_share(e as u32), n.edge_kind[e]) * ECONOMY / 1e6)
 }
 /// An edge's upkeep rate a route-km, real US$ (T-1931): the dearest structure between its lowest and
@@ -604,24 +611,29 @@ pub(super) fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
 pub(super) fn edge_upkeep_km(n: &Network, e: usize) -> f64 {
     crate::track::cost::upkeep_km_along(n.edge_vert(e as u32))
 }
+/// A constructed station, no port, outside the inactive cities.
 pub(super) fn upkept_station(n: &Network, i: usize) -> bool {
-    n.node_alive[i] && n.platform_len(i as u32) > 0 && n.station_built(i as u32) && n.station_berth(i as u32).is_none()
+    n.station_berth(i as u32).is_none() && upkept_node(n, i)
 }
-/// A constructed port (T-2193), upkept at `UPKEEP_PORT`.
+/// A constructed port (T-2193) outside the inactive cities, upkept at `UPKEEP_PORT`.
 pub(super) fn upkept_port(n: &Network, i: usize) -> bool {
-    n.node_alive[i] && n.platform_len(i as u32) > 0 && n.station_built(i as u32) && n.station_berth(i as u32).is_some()
+    n.station_berth(i as u32).is_some() && upkept_node(n, i)
+}
+fn upkept_node(n: &Network, i: usize) -> bool {
+    n.node_alive[i] && n.platform_len(i as u32) > 0 && n.station_built(i as u32) && !inactive_at(n.node_x[i], n.node_y[i])
 }
 pub(super) fn port_upkeep() -> f64 {
     UPKEEP_PORT * ECONOMY / 1e6
 }
 /// A constructed bus route's upkeep a game day, US$M, a BRT one's lanes included (T-3907); None for a
-/// planned one (T-1464). `lanes`: each line's part of the lanes' upkeep, road metres (`Network::brt_upkeep_m`).
-pub(super) fn bus_upkeep_with(n: &Network, l: u32, road: f64, busway_m: f64, lanes: &[f64]) -> Option<f64> {
+/// planned one (T-1464). `lanes`: each line's part of the lanes' upkeep, road metres (`Network::brt_upkeep_m`); `paid`:
+/// the share of its road outside the inactive cities (`bus_paid`), which its upkeep is spread evenly over.
+pub(super) fn bus_upkeep_with(n: &Network, l: u32, road: f64, busway_m: f64, paid: f64, lanes: &[f64]) -> Option<f64> {
     n.line_bus.get(l as usize)?.as_ref().filter(|r| r.built && n.line_ok(l)).map(|_| {
         // T-3907: a BRT route's road in town at street tram track's rate; T-3378: a lane two lines share, half each
         let road = (road - busway_m).max(0.0);
         let town = lanes.get(l as usize).copied().unwrap_or(0.0).min(road);
-        ((road - town) * UPKEEP_BUS_KM + town * UPKEEP_BRT_KM) / 1000.0 * ECONOMY / 1e6
+        ((road - town) * UPKEEP_BUS_KM + town * UPKEEP_BRT_KM) / 1000.0 * ECONOMY / 1e6 * paid
     })
 }
 pub(super) fn station_upkeep(n: &Network, i: usize) -> f64 {

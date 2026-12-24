@@ -30,7 +30,6 @@ import { lineRunningADay } from "./profitEstimate";
 import { baseTrips, busUpkeepDay, lineGeo, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
 import { trainsADay } from "./periods";
 import { edgeUpkeepHere, lineRunFactor, nodeUpkeepHere } from "./regionMoney";
-import { busUpkeepShare } from "./regionRules";
 import { inactiveCities } from "./inactiveCities";
 import { zonesLoaded } from "./zones";
 import { stopsById, world } from "./world";
@@ -136,7 +135,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (s0?.length !== n) continue;
       const wt = weight.get(l.id) ?? 0;
       figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
-      const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E * busUpkeepShare(w, l.id) : 0;
+      const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E * (st.bus.paidShare ?? 1) : 0;
       busFigs.set(l.id, { figs, running: lineRunningADay(l), upkeep });
     } else {
       const rr = st.runRows;

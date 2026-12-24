@@ -68,12 +68,9 @@ export interface MoneyState {
   upkeepOnePlatform: number;
   upkeepSingle: number;
   upkeepHsr: number;
-  /** T-867: the network's upkeep a game day, US$M (track and stations), the route-km and stations
-   * behind it; T-1464: bus routes' upkeep, US$M, and their road-km; `total` is what the clock charges, all of
-   * it but the inactive cities' (T-7505) */
-  upkeep: { total: number; track: number; stations: number; km: number; count: number; buses: number; busKm: number; ports: number; portCount: number; upgrades: number };
-  /** T-3922: upkeep a game day of what is bought on a station (upgrades, passages, buildings) over its price (0.002);
-   * in the stations' and ports' figures above, and `upgrades` alone */
+  /** T-867: the network's upkeep a game day, US$M, as the clock charges it (`TrackApi.upkeep`) */
+  upkeep: { total: number };
+  /** T-3922: upkeep a game day of what is bought on a station (upgrades, passages, buildings) over its price (0.002) */
   upkeepUpgradeShare: number;
   /** T-1464: buses owned and needed; a bus's price US$M, its running cost a bus-km and a route's
    * upkeep a road-km a day (real US$), a route's price a road-km US$M */
@@ -442,6 +439,9 @@ export interface ClockBus {
   kinds: number[];
   /** road length, m: the drawn length, times 1.2 on the straight stretches */
   roadM: number;
+  /** T-7662: the share of the road outside the inactive cities, which alone is paid upkeep (`TrackApi.bus_paid_share`);
+   * absent for 1 */
+  paidShare?: number;
   /** the stops demand sees, in run 0's order: kind 0 an end, 1 a train station (`station` its
    * node), 2 a stop between, 3 where it crosses another bus route; `station` -1 for no station. Every
    * stop is on the route (T-2982); at a station `at` is the station's own longitude and latitude */
