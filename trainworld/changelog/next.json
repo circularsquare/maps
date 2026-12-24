@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1086",
+      "text": "fixed trains waiting at passing tracks for a train that only turns back at that station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7658",
+      "by": "t7658",
+      "at": "2026-12-24T14:59:27Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c1085",
       "text": "when the game runs out of memory it stops once and asks for a reload, where it used to stop again and again",
       "edited": null,
