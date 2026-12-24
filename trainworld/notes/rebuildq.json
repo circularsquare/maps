@@ -1,34 +1,4 @@
 {
   "world_cores": 4,
-  "jobs": [
-    {
-      "id": "t5548-hksg",
-      "task": "T-5548",
-      "what": "Hong Kong and Singapore at 20 km, from census homes and workplaces: solved with no cut on the zones as they are, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "HK,SG",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 30,
-      "asked": {
-        "on": "2026-12-24",
-        "words": "lets do hong kong and singapore and then consider \"rebuild with no cut\" completely done"
-      }
-    }
-  ]
+  "jobs": []
 }

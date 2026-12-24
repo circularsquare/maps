@@ -1249,3 +1249,10 @@
 {"t":"2026-12-24T11:23Z","n":257,"area":{"ops":55,"demand":45,"performance":37,"interface":23,"schedule":20,"community":13,"track":61,"schematic":3},"pri":{"P2":82,"P3":169,"P1":6},"opened":1,"closed":3}
 {"t":"2026-12-24T12:13Z","n":258,"area":{"ops":55,"demand":45,"performance":38,"interface":23,"schedule":20,"community":13,"track":61,"schematic":3},"pri":{"P2":83,"P3":167,"P1":8},"opened":3,"closed":2}
 {"t":"2026-12-24T13:03Z","n":258,"area":{"ops":55,"demand":45,"performance":38,"interface":22,"schedule":22,"community":13,"track":60,"schematic":3},"pri":{"P2":83,"P3":168,"P1":7},"opened":4,"closed":4}
+{"t":"2026-12-24T13:53Z","n":261,"area":{"ops":55,"demand":45,"performance":39,"interface":22,"schedule":24,"community":13,"track":60,"schematic":3},"pri":{"P2":85,"P3":169,"P1":7},"opened":5,"closed":2}
+{"t":"2026-12-24T14:44Z","n":262,"area":{"ops":56,"demand":45,"performance":38,"interface":22,"schedule":25,"community":13,"track":60,"schematic":3},"pri":{"P2":84,"P3":170,"P1":8},"opened":4,"closed":3}
+{"t":"2026-12-24T15:35Z","n":261,"area":{"ops":56,"demand":45,"performance":38,"interface":23,"schedule":24,"community":13,"track":59,"schematic":3},"pri":{"P2":82,"P3":171,"P1":8},"opened":1,"closed":1}
+{"t":"2026-12-24T16:25Z","n":262,"area":{"ops":56,"demand":45,"performance":38,"interface":26,"schedule":22,"community":13,"track":59,"schematic":3},"pri":{"P2":83,"P3":171,"P1":8},"opened":3,"closed":2}
+{"t":"2026-12-24T17:20Z","n":261,"area":{"ops":56,"demand":45,"performance":36,"interface":27,"schedule":22,"community":13,"track":59,"schematic":3},"pri":{"P2":80,"P3":171,"P1":10},"opened":2,"closed":3}
+{"t":"2026-12-24T18:10Z","n":264,"area":{"ops":56,"demand":45,"performance":36,"interface":29,"schedule":22,"community":13,"track":60,"schematic":3},"pri":{"P2":81,"P3":175,"P1":8},"opened":4,"closed":1}
+{"t":"2026-12-24T19:00Z","n":265,"area":{"ops":53,"demand":46,"performance":36,"interface":27,"schedule":24,"community":12,"track":64,"schematic":3},"pri":{"P2":83,"P3":175,"P1":7},"opened":8,"closed":7}

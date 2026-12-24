@@ -64,6 +64,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7636 [P3] {L:world-tooling} City check tests an old commute length after country solves
   - Context: gravity.mean_trip_km in a pack's header is written when the city is built and copied on by a country solve, so checks/pack_gate.py tests the old number against 2-25 km (St Petersburg says 7.84, today 6.58). Either the solve writes the new one or the gate works it out. Written in sim/src/demand/pack.rs; nothing in the game uses it.
   - Goal: After a country solve, pack_gate checks the commute the city has now
+- T-7709 [P3] {L:world-tooling} Delete the old commute curve code
+  - Context: Every country now commutes by one distance setting, so the fitted and borrowed curves, the continuous-city list and the near-line fade do nothing in a build, but docs and agents keep describing them. The 34 small places left on the old curve read it from their own files. Split from T-5548.
+  - Goal: One commute rule in the pipeline, with the unused curve settings, code and files gone
+  - Other: notes/docs-review/world.md
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
@@ -974,10 +978,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
-- T-5548 [P1] {L:borders} The rest of the world switched to no cut
-  - Context: 49 countries have no cut. Read from the packs 12-21, 94 still have it: 1,480 zones, about 1.5 billion people, the biggest Bangladesh, Russia, Egypt, Vietnam and Iran. Each needs a solve on today's zones, no redraw. Venezuela early: players say trips to Caracas are low. Then the continuous-city list and near-line fade are deleted. List: notes/no-cut-plan.md
-  - Goal: No commuter cut between any country's own zones, each country's no-cut figures looked at on the fit board before it ships
-  - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
 - T-5549 [P2] {L:borders} {goal:D6} Cross-border commuters checked against published counts
   - Context: Split from T-4053 (her 12-06). Japan was re-solved 12-10. Europe's check runs after Europe's no-cut re-solve (T-6263): Luxembourg and the Swiss cantons from net_commuting.json, and the open-border pairs T-6174 fitted. China's Hong Kong and Macau rows after China's re-solve. Method: notes/T-5548-europe-plan.md section 4.
   - Goal: Those crossings within 25% of published counts.
@@ -1064,7 +1064,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
   - Context: Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
-- T-7627 [P3] {L:world-rebuild} {after:T-5548} 1,342 zones list direct flights to places since redrawn
+- T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
 Also T-1114's pipeline G (the nocar layer), in Code health.
