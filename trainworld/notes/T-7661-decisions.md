@@ -9,3 +9,8 @@ The design is "Design 2" in tree t7661's notes/T-7661.md; the check is notes/T-7
 - Test `t7429_load_clears_the_return_of_an_end_loop` expects 4 instead of 5: a saved stop list doesn't change on load.
 - New tests go to rows with room (R24, D3, R62); R48 is full.
 - Built after T-7554 and T-7618 have landed. Builder: agent aa7623d032ea58eeb, tree t7661.
+
+## Also for T-7669 (from T-7554's review, 12-24)
+
+- A station that only the second lap or the way back serves, twice, gets one row (`sync_stops` in runs.rs): the train runs straight through on the earlier visit. Open lines too.
+- A loop drawn against a platform that only serves the other way comes out four laps long: `edited_stops_in` (wasm/lines.rs) routes the list as one lap. On master before T-7554 too.
