@@ -132,6 +132,13 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               "ARM": {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": "T-3764"},
               "AZE": {"min_density": 0.0, "contiguous": True, "plan_units": True, "module": "admin_totals",
                       "task": "T-3764"},
+              # Nepal's palikas, Bhutan's dzongkhags and Sri Lanka's DS divisions with no density floor: at the default 20
+              # a km2, 11 of Bhutan's 20 dzongkhags were dead space (Punakha, Bumthang, Trashigang) and the rest four zones,
+              # three of them under 70,000 people. Bhutan has no metro row, so no `plan_units` (as Oman). People scaled to
+              # each country's census (notes/T-3764-himalaya.md)
+              "NPL": {"min_density": 0.0, "contiguous": True, "plan_units": True, "module": "admin_totals", "task": "T-7721"},
+              "BTN": {"min_density": 0.0, "contiguous": True, "module": "admin_totals", "task": "T-7721"},
+              "LKA": {"min_density": 0.0, "contiguous": True, "plan_units": True, "module": "admin_totals", "task": "T-3764"},
               # Turkey's ilce with a density floor of 10 a km2: at the default 20, 232 of 973 were dead space and the
               # interior's provincial towns (Erzincan, Cankiri, Kirsehir, Sivas) were zones of 0.1-0.5M in a hole (T-2294);
               # people scaled to the 2022 register by ilce with the Syrians under temporary protection (T-2079);
@@ -437,7 +444,8 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "MAR": ("C", "admin_totals"), "THA": ("C", "admin_totals"), "VNM": ("C", "admin_totals"),
              "KGZ": ("C", "admin_totals"), "CHL": ("C", "admin_totals"), "PER": ("C", "admin_totals"),
              "SAU": ("C", "admin_totals"), "OMN": ("C", "admin_totals"),
-             "RUS": ("C", "admin_totals"), "LBN": ("C", "admin_totals")}
+             "RUS": ("C", "admin_totals"), "LBN": ("C", "admin_totals"), "NPL": ("C", "admin_totals"),
+             "BTN": ("C", "admin_totals"), "LKA": ("C", "admin_totals")}
 
 # ---------------------------------------------------------------- Natural Earth, geoBoundaries, NUTS overrides
 
@@ -540,6 +548,11 @@ NATIONAL_TERTIARY = {
            "2023/24, the federal ministry's (the Kurdistan Region's universities are not in the table), over the 2024 "
            "census outside Erbil, Sulaymaniyah and Duhok, 39,599,664; the Kurdistan Region taken at the same rate (T-3763)",
            "https://cosit.gov.iq/documents/AAS2024/09.pdf"),
+    # UNESCO's newer counts, about 40% above the World Bank's last shares (Nepal 0.0154, Sri Lanka 0.0149, both 2019)
+    "NP": (633_053 / 29_651_054, 2024, "UNESCO UIS, indicator 25053, students in tertiary education 2024, 633,053, over the "
+           "World Bank's 2024 population, 29,651,054 (T-7721)", "https://databrowser.uis.unesco.org/"),
+    "LK": (456_156 / 22_037_000, 2023, "UNESCO UIS, indicator 25053, students in tertiary education 2023, 456,156, over the "
+           "World Bank's 2023 population, 22,037,000 (T-3764)", "https://databrowser.uis.unesco.org/"),
 }
 
 # ---------------------------------------------------------------- admin_totals: census totals by admin unit
@@ -973,6 +986,46 @@ ADMIN_TOTALS_CONFIGS = {
                    "layer": "units", "code": "code", "pop": "pop"},
         "parent": None,
         "national_total": (51_817_499, 0.0001),  # the page's provinces
+        "mode": "factor",
+    },
+    # T-7721: GHS-POP puts 9.1 times the census in Kalikamai and 5.0 in Duhabi, villages by the Indian border, and holds
+    # Siddharthanagar, Butwal, Janakpur and Dharan at 0.20-0.32 of it, Kathmandu at 1.62. The parks are units of 0 people
+    "NP": {
+        "source": "National Statistics Office of Nepal, 2021 census (NPHC) household population by local level, on COD-AB NPL "
+                  "(HDX, CC BY-IGO)",
+        "polygons": {"file": "NP/np_units.gpkg", "made_by": "tools/country/himalaya_units.py NP",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "NP/np_units.gpkg", "made_by": "tools/country/himalaya_units.py NP",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (28_925_480, 0.0001),  # households; 239,098 people in institutions are published by district only
+        "mode": "factor",
+    },
+    # T-7721: GHS-POP against the 2017 census: Thimphu 0.68, Chhukha 1.93 (it holds people of Jaigaon, over the border)
+    "BT": {
+        "source": "National Statistics Bureau of Bhutan, 2024 projections by dzongkhag (2017 census base), COD-PS BTN on HDX, "
+                  "on COD-AB BTN (HDX, CC BY-IGO)",
+        "polygons": {"file": "BT/bt_dzongkhags.gpkg", "mirror": "religiondots/data/geo/bt/bt_dzongkhags.gpkg",
+                     "layer": "dzongkhags", "code": "unit", "name": "name"},
+        "totals": {"file": "BT/btn_admpop_adm1_2024.csv",
+                   "url": "https://data.humdata.org/dataset/8ad894a9-631e-4247-918f-63b9dbc25002/resource/"
+                          "bb4f0db2-bfe9-4814-8a4e-fedddac1561c/download/btn_admpop_adm1_2024.csv",
+                   "code": "ADM1_PCODE", "pop": "T_TL"},
+        "parent": None,
+        "national_total": (777_224, 0.0001),
+        "mode": "factor",
+    },
+    # T-3764: GHS-POP holds the former war zone and dense small towns far under the 2024 census: Mullaitivu 0.29,
+    # Kilinochchi 0.45, Eravur Town 0.13
+    "LK": {
+        "source": "Department of Census and Statistics of Sri Lanka, 2024 census (CPH) by DS division, on COD-AB LKA (HDX, "
+                  "CC BY-IGO)",
+        "polygons": {"file": "LK/lk_units.gpkg", "made_by": "tools/country/himalaya_units.py LK",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "LK/lk_units.gpkg", "made_by": "tools/country/himalaya_units.py LK",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (21_781_800, 0.0001),
         "mode": "factor",
     },
 }
