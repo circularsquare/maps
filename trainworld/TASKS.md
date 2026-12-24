@@ -223,7 +223,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-7632 [P2] {L:small-fixes} The privacy page names everything the game sends
+- T-7632 [P2] {L:small-fixes} The privacy page names everything the game sends (taking, 2026-12-24, agent t7632)
   - Context: Found while reading for T-7628: privacy.html doesn't seem to mention that failures are counted by version and device kind, or that feedback sends the graphics card's name. Check it against everything the page sends.
   - Goal: Each thing the game sends to our server is named on the privacy page, in Anita's wording
   - Other: notes/T-7628.md; the text goes to Anita before it ships
