@@ -37,7 +37,7 @@ import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
 import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
 import { apply, copyLineShape, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
+import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
@@ -444,9 +444,9 @@ async function dispatch(msg: ToClock) {
   if (!cs.api) await repairPending();
   // T-4214: a name its stations took when applied (or for a station refused, or another game's) has nothing left to do
   if (msg.kind === "stationName" && !nameOwed(msg.ticket, game)) return;
-  // T-3803: a follow-up's first edit HOLD_MS ago: an edit neither joins it nor goes ahead of it any more, so its state
-  // still comes at most then however quickly edits keep coming
-  const due = !!followUp && holdCapped(msg) && performance.now() - followUp.ask.at >= holdLimitMs(cs.clk.rate, HOLD_MS);
+  // Past the limit an edit neither joins the follow-up nor goes ahead of it, so new trips come before the drawn ones run
+  // out and the edits held stay few. Otherwise the follow-up waits for a pause in the clicks (Anita 12-24).
+  const due = !!followUp && holdCapped(msg) && performance.now() - followUp.ask.at >= holdLimitMs(cs.clk.rate);
   // T-4272: demand's results wait for the state; the page's money figures and the clock pass
   if (followUp && waitsFollowUp(msg, { epoch: cs.epoch })) return keepUntilState(msg);
   if (followUp && !jumpsAhead(msg) && !passesFollowUp(msg)) {

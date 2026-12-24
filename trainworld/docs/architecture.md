@@ -160,15 +160,18 @@ Web first, so it can be shared as a link.
   follow-up waits (`keepUntilState`; a question from a game no
   longer in hand is answered empty, riders are dropped); trips from a timer (the boarding account's last step, the
   next hour) go after its state (`whenNoneWaits`); a held follow-up keeps its own passes and the rest end it; anything
-  else runs it first, as above (a state sent from outside, an edit 5 s after the follow-up's first, a question that is
+  else runs it first, as above (a state sent from outside, an edit past the hold limit below, a question that is
   no pass under a hold). Each edit's answer names the blocks run
   whole since the edit before it and what ran each (`ms["forced:…"]`). **An edit goes ahead** [T-3803]: one of
   the main path that changes no service, coming before or between the pieces of a follow-up that
   builds the network (`goesAhead`, `standAside`). An edit in that follow-up still waiting for a world
   holding it (its answer, or the page's split of an early answer's money) gets the rows built so far,
   or new ones, as a rows state and then its answer; the rest of the follow-up joins the new edit's
-  (one state for both, not held), or goes on its own when the new edit makes none. An edit 5 s or more after a
-  follow-up's first edit neither joins it nor goes ahead, so its state still comes at least that often. The network cache
+  (one state for both, not held), or goes on its own when the new edit makes none. So in a run of quick
+  clicks the redrawn network, new trips and autosave wait for a pause [T-7575], up to a limit
+  (`holdLimitMs`): an edit half a game hour or more after the follow-up's first edit (30 s at 1x, 7.5 s at 4x) runs it
+  whole first, since the page holds trips only for this game hour and the next. A clock paused or slower than 1x counts
+  as 1x, so the edits held stay few. The network cache
   is written only at the end of a build, so one dropped part way leaves it as the last finished build
   did. The track tool's blueprint segment that changes no line for demand asks `early`: it is
   answered before its state, the tool asks the next ghost from the answer's node, and the ghost
