@@ -24,9 +24,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Realms (what players see as regions), drawn by her 12-24 ("for regions maybe we coudl do this?"), as I read it: Mauritania; Senegal, Gambia and Cape Verde;
    Guinea-Bissau, Guinea, Sierra Leone and Liberia; Ivory Coast; Mali and Burkina Faso; Ghana, Togo and Benin; Niger; Nigeria as it is. Libya alone (mine).
    Nepal and Bhutan have every tile, so they go first: helper himalaya-plan, notes/T-3764-himalaya.md. Sri Lanka lacks tiles too, waits.
-2. **From the main orchestrator, T-7693** (0.4 networks earn less in 0.5.1; no bug): is T-4721's local car for outings across a zone line too strong
-   (-52% boardings, Lausanne), and does Switzerland's 10 km reach hold? Helper swiss-rail-check, notes/T-7693-swiss-check.md. A rule change goes to Anita.
-  
+2. **Swiss check for T-7693, done**: both rules stay. Cross-line outings by rail 9% (0.4: 20%) against about 8% real (est., 5-12%); reach 10 fits (9-14).
+   notes/T-7693-swiss-check.md. Nothing to change unless she wants cars dearer anyway.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
    places' trips from afar). The "Before and after" tab: http://localhost:8800/twtrips/. India to China and Bangladesh come out at 10 x real,
@@ -68,4 +67,4 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
   listed but not shipped? Yours if it is in the freeze or registry.
   (12-21: Niigata; its files and registry row are there, and the cited runs folder doesn't mention it. Look again on a fresh dist.)
 - **Waits for Anita's OK (asked 12-24)**: the shorter docs/orchestrator-world.md, in notes/rules-review-world.md between the ===== lines. On her yes: the steps at its top (put it in, history entry, `RULE_FILE_CHARS` to 13000).
-- **Car cost question** (hers, 12-24: "how much slower / less liked would we have to make cars to counteractthis?"): told her by hand estimate +30% on cross-line outings only, +3% everywhere for those fares, +5-8% everywhere for all riders lost since 0.4 (share goes as cost ratio cubed). Swiss figures decide; test on the Lausanne save; nothing changes without her.
+- **Car cost question** (hers, 12-24): answered by hand estimate (share goes as cost ratio cubed: +5-8% on cars everywhere gives back all riders lost since 0.4), then by the Swiss check: not needed.
