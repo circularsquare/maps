@@ -251,9 +251,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Built and reviewed with T-7628, kept out because the privacy page doesn't name it yet: a line about the last loss goes with the player's next report, and the count tells losses while calculating apart. notes/T-7628-line.patch (not test-applied yet).
   - Goal: A report after a loss says what the game was doing, and the privacy page names it
   - Other: notes/T-7628.md
-- T-7661 [P2] {L:small-fixes} A racket-shaped tram line serves only some stops
-  - Context: One player on 0.5.1 (in-game report 1798113797, Fukuoka tram): a stem with a loop at its end, 16 stops, but the stops chosen work only partway and the timetable ends at the seventh. It may be only how the timetable splits the two ways. Being looked at.
-  - Goal: Such a line runs to all its stops, or the game says why not
+- T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops
+  - Context: Found from one player's racket-shaped tram (in-game report 1798113797). Right-clicking a stop to make a line with exact stops turn into a loop drops every stop made only on the way back, with no message: 7 of 16 in the scene. In 0.5.1 and on master.
+  - Goal: A line turned into a loop keeps every stop it made in either direction
   - Other: notes/player-bugs-2026-12-24.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
@@ -768,6 +768,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In Exact, + or - on Daily trains spaces the whole day again and drops every placed time without asking. The count leaves out trains added the other way. The chart zooms to about an hour after a drag, leaving the moved train off screen.
   - Goal: Changing the count keeps placed trains or asks first, the count is right both ways, and the chart stays where it was after a drag
   - Other: SchedulePanel.tsx:273, TrainTable.tsx:512, wasm/schedule.rs:577; scratch/exactmode
+- T-7663 [P3] {L:timetables} A loop's timetable shows all its stops
+  - Context: From the same player's tram: trams go out along a stem, around a loop and back without turning, but the timetable lists stops 1-7 and hides 8-16 under the other direction's button, so it looks as if the line stops halfway.
+  - Goal: Where trams carry on without turning, the timetable shows the stops that follow
+  - Other: notes/T-7661.md, fix B. About 60-100 lines, or one line of text under the table
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
