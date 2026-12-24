@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import { computed } from "@preact/signals";
 import { lineSeconds } from "./clock";
 import { lineCountry, rowIn } from "./holidays";
-import type { LineInput, LineStats, WorldView } from "./types";
+import type { LineInput, LineStats, StationId, WorldView } from "./types";
 import { linesById, rowHeadwayShown, rowTrainsShown, rowWeekendShown, stopsById, world } from "./world";
 import { cityById } from "./cities";
 import { inactiveAt } from "./inactiveCities";
@@ -62,10 +62,12 @@ export function idleWhy(id: string): IdleWhy | null {
   return null;
 }
 
-/** T-7505: the name of the inactive city line `l` stops in ("" where none is found). */
+/** T-7505: every stop that makes a line inactive when it is in an inactive city: its own, and those only its way back has. */
+export const lineStops = (st: LineStats | undefined, l: LineInput): StationId[] => [...l.stops, ...(st?.backStops ?? []), ...(st?.backRun ?? [])];
+/** The name of the inactive city line `l` stops in ("" where none is found). */
 function inactiveCityOf(w: WorldView, l: LineInput): string {
-  const st = w.lineStats[l.id], at = stopsById(w);
-  for (const s of [...l.stops, ...(st?.backStops ?? []), ...(st?.backRun ?? [])]) {
+  const at = stopsById(w);
+  for (const s of lineStops(w.lineStats[l.id], l)) {
     const p = at.get(s), id = p && inactiveAt(p.lng, p.lat);
     if (id) return tPlace(id, cityById(id).name);
   }

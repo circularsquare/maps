@@ -358,6 +358,7 @@ export const CLICK_MODE_COLOURS = {
   building: "#a15b7b",
   passage: "#b0866a",
   fares: "#e06a4e",
+  cities: "#64748b",
 } as const;
 
 /** T-3740: each fare zone number's colour, 1 to 12, on the map's tint, the tool's stepper and the station panel;

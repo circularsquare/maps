@@ -333,7 +333,7 @@ export function BlueprintBar() {
 }
 
 // The track picture can be taller than the other controls. The phone's notices live outside the map.
-function watchSelectionHeight(bar: HTMLDivElement | null) {
+export function watchSelectionHeight(bar: HTMLDivElement | null) {
   const main = bar?.closest<HTMLElement>("#main");
   if (!bar || !main) return;
   const observer = new ResizeObserver(() => main.style.setProperty("--selection-height", bar.offsetHeight + "px"));

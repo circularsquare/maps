@@ -1058,6 +1058,22 @@ to the first row (`placesTotals`, `builtCountries` in `game/worldTotals.ts`; a c
 Hovers as a city row's with the country's name. A click opens the country view
 ([ui-inspectors.md](ui-inspectors.md#the-country-view)), a double click also moves the camera to its built stations.
 
+**Inactive cities** [T-7505, `game/pickCities.ts`, `map/cityPicks.ts`, `ui/CitiesBar.tsx`; what one is:
+[track-and-service.md](track-and-service.md) 6.5]: a crossed skyline beside the flag (hover "Deactivate cities for
+performance") starts the tool `cities`. It is disabled with no built city, and while looking at a shared network that
+isn't saved. The map fits every built station, and each built city is one bubble with its name, all one size, in place of
+every trip bubble and region button whatever the demand settings and zoom: filled blue with a white outline while active, hollow and grey
+once picked. A name with no clear room shows on hover, or after zooming in. A click or tap on a bubble switches it. The
+bubbles are page elements, so the player's bubble size and opacity leave them alone.
+The bar says, at each click, how many cities and lines will be inactive, which of those lines also stop in active cities
+(five bullets, then "+4 more") and which active cities will have no running line left. "Deactivate all" turns to
+"Activate all" once every city is picked. "Save and reload" works once the pick differs from the cities inactive now, and
+is the only thing that applies it (`reloadIntoGame({ inactive })`); Cancel, Esc, the cross or another tool drops the pick.
+On a phone the dock folds away meanwhile. Where the screen can't hold the cities and none would show, the map goes to the
+one with the most stations.
+An inactive city keeps its row in the list, greyed, with "Inactive" in place of its split bar, and its city view says
+"Inactive" in place of its trips.
+
 ## Achievements
 
 [T-2124, `game/achievements.ts`, `ui/Achievements.tsx`, `ui/inspector/AchievementsView.tsx`; design and

@@ -275,6 +275,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `fareCurve.ts`, `fareDefault.ts`, `fareInEffect.ts`: distance fare curve, defaults, solved fares
 - `fareEstimate.ts`, `fareUndo.ts`: live fare estimate and fare/border undo
 - `fareZones.ts`, `fareZonePaint.ts`: fare areas, zone pricing, paint tool state
+- `inactiveCities.ts`, `pickCities.ts`: the inactive cities in force, and the pick being made with what it will do
 - `income.ts`, `countryIncome.json`, `fareBits.json`: national income fare scales and car costs
 - `borderMults.ts`, `borderTable.ts`: sandbox country-pair border multipliers
 - `points.ts`, `goalRules.ts`: region points, stars, score, goals
@@ -383,6 +384,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `edgeEdit.ts`, `nodeDrag.ts`, `dragHandles.ts`, `endMarkers.ts`, `movePlan.ts`: PI/node/platform drags and built-track move plans
 - `blueprintBox.ts`: Select drag box, move, rebuild highlights
 - `fareZoneTool.ts`, `fareZoneCells.ts`: fare-zone paint tool and cell overlay
+- `cityPicks.ts`: the city bubbles that pick inactive cities
 - `joinButtons.ts`, `stopMarkers.ts`, `routeMarks.ts`, `curveCircle.ts`, `screenPlace.ts`: tool marks, route gaps and screen projection
 - `realSnap.ts`, `streetSnap.ts`, `realNetwork.ts`, `realStations.ts`, `regionsJson.ts`: real-rail/tram snapping and reference layer
 - `trainGuard.ts`, `terminalBays.ts`, `trainFollow.ts`, `cameraFollow.ts`: train spacing, crossing holds, terminal bays, camera follow
@@ -423,7 +425,7 @@ Network diagram (docs/ui-diagram.md).
 - `Dock.tsx`, `TopBar.tsx`, `SkyBanner.tsx`, `GoalTicks.tsx`: side dock, top bar, sky/demand banner, goals
 - `StatusTag.tsx`, `BusyTag.tsx`, `EditNote.tsx`, `PassingNote.tsx`, `RetryNote.tsx`, `TroubleList.tsx`: status tags, transient notes, trouble list
 - `BuildTab.tsx`, `Blueprint.tsx`, `ToolBar.tsx`, `ToolNotes.tsx`, `TouchBar.tsx`, `TrackPicture.tsx`, `trackPrice.ts`, `toolKeys.ts`: build tools, quotes, bars, hints, hotkeys
-- `LinesTab.tsx`, `LinesGear.tsx`, `GroupPill.tsx`, `StationsTab.tsx`, `stationLines.ts`, `listParts.tsx`, `Cities.tsx`: Lines, Stations and Cities tabs
+- `LinesTab.tsx`, `LinesGear.tsx`, `GroupPill.tsx`, `StationsTab.tsx`, `stationLines.ts`, `listParts.tsx`, `Cities.tsx`, `CitiesBar.tsx`: Lines, Stations and Cities tabs, the inactive cities bar
 - `MoneyTab.tsx`, `MoneyHistory.tsx`, `MoneyText.tsx`, `FareGraph.tsx`, `AdvancedFares.tsx`, `FareZoneParts.tsx`, `TripSplitGraph.tsx`: finances, history, fares, fare zones
 - `SettingsTab.tsx`, `SettingsSearch.tsx`, `LanguageSelect.tsx`, `SideSwitch.tsx`: settings, search, language, running side
 - `SavesPanel.tsx`, `thumbShade.ts`, `KeepDot.tsx`: saves modal, thumbnails, browser-only dot

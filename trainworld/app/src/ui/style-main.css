@@ -486,6 +486,11 @@ button.save-add:hover { color: var(--text); }
 .tool-bar, .tool-bar-pop, .tool-chip { font: 12px/1.45 var(--font); }
 .tool-bar .btn.lv, .tool-bar-pop .btn.lv { font-size: 15px; }
 .tool-bar { border-top: 2px solid var(--mode); } /* T-2446: the mode's colour, 2 px */
+/* T-7505: as wide whatever is picked, so its buttons stay put */
+.cities-bar { width: 340px; white-space: normal; }
+.cities-bar .cb-lines, .cities-bar .cb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.cities-bar .cb-actions { justify-content: flex-end; }
+.cities-bar .cb-actions .btn:first-child { margin-right: auto; }
 .tool-bar .tb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .tool-bar .tb-speed, .tool-bar-pop .tb-speed { display: inline-flex; align-items: center; gap: 4px; }
 .tool-bar .btn.tb-advanced { margin-left: auto; gap: 4px; padding: 0 6px 0 4px; }
@@ -888,6 +893,33 @@ html.no-blueprints .stn-label.plan { display: none; }
 .intercity-label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px;
   padding: 0 2px; color: var(--map-ink);
   text-shadow: 0 0 2px var(--map-land), 0 0 2px var(--map-land), 0 0 3px var(--map-land); }
+/* T-7505: the bubbles that pick inactive cities (map/cityPicks.ts, whose distances are these); the element is the tap area */
+.city-picks { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; --off-fill: #fff; --off-rim: #7d7d7d; }
+.city-picks[data-shade="dark"] { --off-fill: #26282b; --off-rim: #c4c4c4; }
+.city-pick { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; pointer-events: auto; cursor: pointer; font-size: 12px; }
+.city-pick[hidden] { display: none; }
+#game:has(.cities-bar) .realm-button { display: none; }
+.city-pick::before { content: ""; position: absolute; inset: 4px; box-sizing: border-box; border-radius: 50%; background: #1e3ce6;
+  border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); }
+.city-pick.off::before { background: var(--off-fill); border-color: var(--off-rim); box-shadow: none; }
+.city-pick:hover { z-index: 1; }
+.city-pick:hover::before { inset: 2px; }
+.city-pick span { position: absolute; top: 50%; left: 25px; transform: translateY(-50%); white-space: nowrap; padding: 0 2px; color: var(--map-ink);
+  text-shadow: 0 0 2px var(--map-land), 0 0 2px var(--map-land), 0 0 3px var(--map-land); }
+.city-pick.off span { color: var(--off-rim); }
+.city-pick[data-name="left"] span { left: auto; right: 25px; }
+.city-pick[data-name="below"] span, .city-pick[data-name="above"] span { left: 50%; top: 25px; transform: translateX(-50%); }
+.city-pick[data-name="above"] span { top: auto; bottom: 25px; }
+.city-pick[data-name="hover"]:not(:hover) span { visibility: hidden; }
+@media (pointer: coarse) {
+  .city-pick { left: -20px; top: -20px; width: 40px; height: 40px; }
+  .city-pick::before { inset: 12px; }
+  .city-pick:hover::before { inset: 10px; }
+  .city-pick span { left: 33px; }
+  .city-pick[data-name="left"] span { right: 33px; }
+  .city-pick[data-name="below"] span { top: 33px; }
+  .city-pick[data-name="above"] span { bottom: 33px; }
+}
 
 #debug {
   position: absolute; right: 0; top: var(--bar-h); z-index: 3; margin: 0;

@@ -23,5 +23,7 @@ A tunnel costs more to keep up as well as more to [build](levels-and-tunnels.md)
 
 Your lines share the bill by how many trains they run on each stretch. On a [busway](brt.md), bus lines share it by how many buses they run each day. A line's profit already has its share taken out. [Terrain](terrain.md) and [water](water.md) don't change upkeep.
 
+You can make a city inactive from the Cities panel. Nothing in it costs upkeep until you make it active again. Its people take no trips meanwhile, and any line that stops there stays parked. Your trains wait for you, and a loan still wants its payments.
+
 Exact rule: `docs/track-and-service.md` "Blueprint, trains and running costs", the Upkeep item, which also has how it splits by line and region.
 In the code: **main** `sim/src/track/cost.rs` `track_upkeep_km`, `tracks_share`, also `station_upkeep` `sim/src/track/wasm/money.rs` `edge_upkeep_km`, `upkeep`, `line_upkeep` `sim/src/track/params.rs` `UPKEEP_GROUND_KM`, `ECONOMY`

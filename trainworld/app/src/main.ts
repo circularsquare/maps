@@ -675,7 +675,7 @@ effect(() => {
   // a shift-click places a refused track point (T-410), which MapLibre's shift-drag zoom would eat
   if (tool.value === "select") map.boxZoom.enable();
   else map.boxZoom.disable();
-  map.getCanvas().style.cursor = tool.value === "select" ? "" : "crosshair";
+  map.getCanvas().style.cursor = tool.value === "select" || tool.value === "cities" ? "" : "crosshair";
   if (tool.value !== "track") tools.reset();
 });
 

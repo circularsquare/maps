@@ -14,10 +14,13 @@ import { setHintShower } from "../game/deleteHint";
 import { moneyState } from "../game/money";
 import { touchInput } from "../map/touch";
 import { TOOLS } from "./toolKeys";
-import { ask, selection, showCountries, tab } from "../game/ui";
+import { startPickingCities } from "../game/pickCities";
+import { ask, selection, showCountries, tab, tool } from "../game/ui";
+import { builtCities } from "../game/worldTotals";
+import { live } from "../map/live";
 import type { ComponentChildren } from "preact";
 import { t, tRich } from "../i18n";
-import { gameStamp } from "../workers/clockClient";
+import { canReloadIntoGame, gameStamp, saveSlotsState } from "../workers/clockClient";
 import type { Achieved } from "../workers/saveFile";
 import { LeaderboardButton } from "./Leaderboard";
 import { DiagramButton } from "./DiagramButton";
@@ -30,14 +33,24 @@ export function openAchievements() {
   selection.value = { kind: "achievements" };
 }
 
-/** T-4631: the network diagram's button, then the toggle between the cities and countries lists. */
+/** T-4631: the network diagram's button, the toggle between the cities and countries lists, and T-7505's inactive cities. */
 function LeftButtons() {
   const on = showCountries.value, tip = t("cities.showCountries");
   return (
     <span class="ach-btns">
       <DiagramButton />
       <button type="button" class={"btn icon" + (on ? " on" : "")} data-tip={tip} aria-label={tip} aria-pressed={on} onClick={() => (showCountries.value = !on)}><Icon.flag /></button>
+      <DeactivateButton />
     </span>
+  );
+}
+
+function DeactivateButton() {
+  const on = tool.value === "cities", viewing = !!saveSlotsState.value.viewing;
+  const tip = viewing ? t("cities.deactivateUnsaved") : t("cities.deactivate");
+  return (
+    <button type="button" class={"btn icon" + (on ? " on" : "")} data-tip={tip} aria-label={tip} aria-pressed={on} disabled={!on && (!canReloadIntoGame() || !builtCities().size)}
+      onClick={() => (on ? live.tools?.exit() : startPickingCities())}><Icon.citiesOff /></button>
   );
 }
 

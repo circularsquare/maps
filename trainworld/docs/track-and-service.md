@@ -3051,7 +3051,8 @@ lines; its format is in [architecture.md](architecture.md) 11.
 
 **Inactive cities** (T-7505). A line runs only if it is built and none of its stops is in an inactive city, on either
 way. An inactive city's people and stations take no part in trips, and what is built there costs nothing to keep. The
-player's list is stored once, in the save (`SaveHeader.inactive`, left out when empty), and changes only at a reload:
+player picks them from the Cities tab ([ui-panels.md](ui-panels.md#cities-tab)). The list is stored once, in the save
+(`SaveHeader.inactive`, left out when empty), and changes only at a reload:
 `leave` with `inactive` writes the save with the new list, and the game opens with it (`game/inactiveCities.ts`,
 `workers/clockInactive.ts`). The track model asks the app about each stop as it builds a line (`track/inactive.rs`), so
 an edit that gives a line a stop there stops it, and undo runs it again. `LineSvc::built` is the line's plan all
