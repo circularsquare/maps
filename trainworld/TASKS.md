@@ -703,6 +703,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Delete a line, draw one with as many stops, then switch purpose or day before trips are calculated. The new line gets the old line's width, because figures are matched by number and stop count only (found in T-7572's review).
   - Goal: A new line is plain in Traffic until its own trips are calculated
   - Other: stretchDay in demandLayers.ts
+- T-7591 [P3] {L:track-rework} Lines stop when a real network is built again
+  - Context: Built again from today's sources, 51 lines on eight premade networks stop: Saint Petersburg 15, Osaka 9, Berlin 7, Toronto 6, Moscow 6, Hong Kong 5, Madrid 2, Fukuoka 1. The files players get run 49 of them. Mostly the builder adds a turnback, then refuses it for a curve too tight.
+  - Goal: Every line a premade network runs today also runs when that network is built again, so those cities can be updated
+  - Other: notes/T-7569.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
