@@ -149,5 +149,29 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-33",
+    "title": "Delete the work tree t6366?",
+    "text": "OK to delete the work tree t6366 from this computer? Its task is closed, and its changes are saved as a patch and a note, compared byte for byte. Auto mode refused the removal, so it needs your yes.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-34",
+    "title": "Cut a hotfix for 0.5.1?",
+    "text": "Should I cut a hotfix from 0.5.1? It would hold small fixes only, without the curve fix. The main reason: 10 of the 26 in-game reports from 0.5.1 are the map's graphics dying, and one phone can't start its game at all; the fix opens with lighter settings after a loss, but it isn't proven to stop the losses (T-7628). Also in it: copying a bus line works again (T-7623); running out of memory no longer turns off intercity trips for every game (T-7630); false level crossings on real networks are gone (T-7641, needs your OK on rule R10); Save and reload no longer leaves a signed-in player with two copies of a game (T-7664); cards taller than the window (T-7629); prices that vanish from Construct buttons (T-7616); satellite pictures in Korea and Canada (T-7605). I'd say yes. After your yes I build and test it, and ask again before it goes out.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-35",
+    "title": "Deploy the game server?",
+    "text": "OK to deploy shonei-server? It is committed and holds four things for the game: accounts can keep 256 MB of saves instead of 128; community saves show which version they were shared from (T-7296); the statistics count players per build (T-7293); uploads and shared saves go through one check (T-5868). The other sites on that server restart with it. I'd do it before a hotfix, so that its players are counted per build.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
