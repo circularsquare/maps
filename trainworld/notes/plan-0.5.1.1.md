@@ -57,3 +57,8 @@ On the board: Changelog, "v0.5.1.1" on the switch. It is tree r051's own changel
 
 - T-7554's small loop fix (both ways, Exact stops off, a second lap with fewer stops). Master gets a wider rule; on the merge back master's version stays.
 - T-7670: one line, `precision highp int;` in the station shader, for stations that don't draw on one Android phone. The cause is likely (about 75%), not proven.
+
+## State, 12-24 11:05
+
+r051 at d8cc91819 has everything. Full suite 1,365 passed, level 110, held saves (landing set, 10 saves) 0 failures; all 41 were clean before the loop fix. ad71140bcb914d42f makes the test build
+(artifacts/trainworld/publish/20261223-183010-v0.5.1.1-t1) with smoke, perf_bench, the phone game and an address on 8800 for Anita. The final build comes after her changelog edits, their translation and `changelog.py publish`.
