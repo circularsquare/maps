@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1061",
+      "text": "The satellite map shows imagery in Korea and in Canada near the US border, where it had white and navy blocks or a blur.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7605",
+      "by": "agent",
+      "at": "2026-12-24T04:22:14Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c1060",
       "text": "a new line no longer starts with a deleted line's riders, money or width",
       "edited": null,

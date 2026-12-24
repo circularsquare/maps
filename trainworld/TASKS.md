@@ -185,7 +185,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7229 [P3] {L:edit-speed} Automatic turnback crossovers wait as blueprint nodes
   - Context: Set aside 12-22 after three tries: at least seven places misread track that has a planned crossover on it, one of them storing stops in the wrong order. Some can already matter on master for crossovers the player draws. Needs the other design (splitting track while trains keep their places, 4-5 landings), after 0.5.1. The cleanup is T-7471.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
-  - Other: notes/T-7229-diagnosis3.md lists the places. Designs: notes/T-7229-design2.md, option 2. Tree t7229 kept until T-7471 lands
+  - Other: notes/T-7229-diagnosis3.md lists the places. Designs: notes/T-7229-design2.md, option 2. Old code: scratch/treesweep-2026-12-23/t7229
 - T-7231 [P3] {L:edit-speed} {after:T-7311} An unbuilt station on built track leaves it uncut
   - Context: Three landings of notes/T-7231-plan.md, in order: 11b2a (was T-7312), trains' parts exist beside path parts; 11b2b (was T-7320), running lines run on them, starting with its 10 minute probe; 11b3, an unbuilt station stops cutting built track, after T-7219, T-4484 and T-4485. Neon, about 75, 85 and 80 min.
   - Goal: A station placed on a busy trunk is as fast as one on empty track, and changes no running line's delay before Construct, long wrong-way legs included (throat.rs, left by T-7319)
@@ -470,10 +470,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
-- T-7605 [P3] {L:map-look} Satellite map has no blank blocks near Japan and US
-  - Context: Two Discord reports: white and navy blocks over Korea and southern Quebec. Japan's and the US's own imagery is asked for there too; that its blank tiles cover the world imagery is a guess.
-  - Goal: Both places show imagery
-  - Other: orch15/reports/findings.md 1.3; map/basemap.ts 116-123
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -592,7 +588,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
-  - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
+  - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' A first version sits uncommitted in tree t6366 since 12-14. T-7558 covers the same lines: when it lands, close this one or say what is left.
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
 - T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
   - Context: Found by T-6518's held-save test: in the Korea day 1737 held save (level 41, before level 73), pieces 1795 and 1821 meet 3.05-3.12 mm apart at four keys on master too, with no station push carried. Joint geometry from the old save, not a push (review/T-6518-diagnosis.md).
@@ -1022,7 +1018,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
   - Context: T-6730's second landing, pipeline and tools only: hotel and guest-house counts from OSM, visitors a day per place, a home/abroad share with a hand list, visitors placed at hotel points; Japan's 79 towns keep their counts. Plan: notes/T-6730-plan.md L2. About 100 min plus a 2.5 h OSM pass.
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
-  - Other: notes/T-6730-plan.md
+  - Other: notes/T-6730-plan.md. The OSM hotel sweep is done (405 files, data/work/osm_hotels). Code so far: tree t6846, kept.
 - T-7075 [P3] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
   - Context: Her 12-18: attraction trips use one 14.4 km decay (halving every 10 km, like airports), against 1 km for social outings. Tourists' half should start at T-6846's hotel points with a short decay, locals' half a shorter one, each place with its own tourist share from attractions_json.py. Sim change (trainworld orchestrator) plus one data column.
   - Goal: Attraction trips are about as long as real visits: tourists from hotels near the sights, locals from across town.
