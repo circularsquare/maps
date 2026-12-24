@@ -243,7 +243,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Narrowing or deleting only a middle piece under a crossover over three or more pieces leaves its level crossings as they were until something nearby is edited or the save is reloaded. Found by reading, not seen in a game.
   - Goal: The live game and a reloaded one have the same level crossings after such an edit
   - Other: notes/T-7641.md
-- T-7645 [P1] {L:small-fixes} Two held lines take longer routes again
+- T-7645 [P1] {L:small-fixes} Two held lines take longer routes again (taking, 2026-12-24, agent t7645)
   - Context: T-7460 (1f6450dac, only on master) prices a stop with new crossovers that the conversion of a 0.4 save then doesn't lay, so World Sandbox day 73's Lines 1 and 4 by id take longer routes and Line 10 loses most night trains.
   - Goal: 0.4 saves convert to the routes 0.5.1 gives, and lines drawn now keep T-7460's crossovers
   - Other: notes/T-7645.md
