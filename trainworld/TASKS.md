@@ -474,7 +474,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Goal: No line stands longer at its end than the time it saves is worth
   - Other: notes/T-7653.md, notes/T-7200-plan.md
 - T-7655 [P3] {L:passing-tracks} Lines set by train count also wait at their ends
-  - Context: Found with T-7653: a line set by number of trains gets no wait at its end if any junction on it is shared with another line. That rules out all 150 such lines in the kept saves that wait for faster trains, so what T-7192 built reaches none of them. The reason for the exclusion seems gone.
+  - Context: 49 of 90 lines set by number of trains need a wait at their ends to let faster trains by, and get none. Whole gaps, which Anita agreed to on 12-20, would halve most of these short lines; whole minutes cost about 4%. Planned (notes/T-7655-plan.md), waits for her yes to minutes; after the second landing of T-7653.
   - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
   - Other: notes/T-7653.md. After T-7653
 - T-7659 [P3] {L:passing-tracks} Passing tracks button also joins loose outer tracks
