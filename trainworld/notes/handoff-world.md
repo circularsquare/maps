@@ -40,7 +40,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    `local_b36dd195-1aad-4e10-be88-3d83bdd9cd66` (owns notes/T-6730*.md, T-7559.md), Domestic long trips
    `local_778f28aa-bde0-44cb-a3df-61a877d41f79` (owns notes/T-7600*.md); it hands off to a new session on her word. Say "domestic", not "at home", to her.
 6. **Networks**: never run `realnet.py ship` for nyc hon tor ber mos osa mad sai fuk before T-7569.
-7. **Open world tasks**. Helper `plan-world` is planning T-3838 (Reggio's landmass) and T-6814 (US code clean-up) since 23:01. Ready: T-7178 (after the T-5548 solves), T-7217 (outlier check), T-4020 (measure
+7. **Open world tasks**. T-3838 (which landmass a zone is on; builder t3838 since 23:20, then its queue job for 13 zones before t5548-rest if it lands in time: plan's run section). T-6814's rest went to the main orchestrator (sim/). Ready: T-7178 (after the T-5548 solves), T-7217 (outlier check), T-4020 (measure
    four airports). T-6846: tree t6846 is kept for its builder.
 - **Changelog** (hers, 12-22: "please dont put stuff in changelog without thinking about it"): is the item missing from the published version? c991 is hidden.
 - notes/zone-fixes-by-country.md before any country's run. A second zone needing Moose Jaw's `gate_relax` on school_rate goes to her.
