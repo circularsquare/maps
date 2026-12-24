@@ -180,6 +180,48 @@ Owners: 1 to 4, 7, 8, 14 a sim builder (Opus or Astra); 5, 9, 15 an app builder 
 About 18 hours of builder time in about 35 runs, before plan checks, reviews and translations (16 languages, through
 `checks/l10n.mjs`). 7 and 14 release together with 5 and at least one new kind (A7).
 
+## Hidden until 0.6 (hers, 12-24, through the orchestrator)
+
+Her words, in the orchestrator's chat: "this is obviously an extremely high player impact change so i think it'd go
+out as 0.6 and before its ready (which may take a while of balancing) we can just hide the new modes part so that
+people cant actually build any of this stuff". Landings go to master as built; updates before 0.6 publish with the
+new part hidden; she balances on 8800.
+
+**What each landing is to a player before 0.6**
+- Nobody can notice: 1, 3, 4 (4 adds a save level, as any update may).
+- Only needs no button: 5 (the picker and the first-load offer), 9 to 13 (track kinds, the bar's icons, the Cable car
+  button, the gear), 15 (the Modes sheet).
+- Changes games people have, whatever is hidden: 2 (a tram section's room in boarding drops from 160 to 120, so
+  crowded trams leave more riders behind), 7 (train and high-speed numbers, the $4M tram stop), 8 (the 6 m level, ramp
+  floors, the tram curve), 14 (upkeep by use and by country), 16 (real starts).
+
+**One switch: the rules set**, chosen once at start, `today` or `next`; `next` on 8800 and in dev builds, `today` in
+published ones. It is a value the app passes to the sim at start, so the published binary is the one she plays.
+- The type table, the kind table (ramp floors, tram curve, prices) and the upkeep numbers hold two sets of values.
+  One code path reads the chosen set. In `today` the new types take the train's row, the tram keeps its two room
+  numbers, and upkeep's cut, its rider and train parts and its country scaling are zero or one, so the new upkeep rule
+  gives today's bill.
+- The same switch shows or hides everything in the second group above.
+- Not under the switch, held as the last landings of 0.6: the level's height itself (8's first half: a constant read
+  in about 15 sim files; nothing needs it to balance, since ramps are set in metres) and 16 (the starts bake in the
+  final numbers). 8's ramp floors and tram curve are table values and go under the switch.
+- Deleted at 0.6, in one named landing: the `today` set and the switch.
+- Chosen over holding 7, 8, 14 and 16 back to the end: that leaves her nothing to balance on until one large late
+  landing, and it is the same code either way; the second set costs one more value per changed number.
+
+**Saves**
+- A save records the set it was written under. A build on `today` refuses a save written under `next`, as an older
+  build refuses a newer save today: such a save can hold metro lines, new track kinds, 75 m tram ramps and 15 m
+  curves that `today` would run on the wrong numbers.
+- A save from a published build before 0.6 is a `today` save: every line a Train, High speed or Tram, no new kinds.
+  It loads in 0.6 with nothing lost and takes the new numbers then, as "Old games" describes. A dev build loads it
+  the same way, which is how old games are tried on 8800.
+- Saves made on 8800 load in 0.6.
+
+**Order**: 1, then the switch (a new landing, S: the second set, the start value, the save's set and the refusal),
+3 and 4 at any time; after S, in any order and each visible on 8800 only: 2, 5, 8's table half, 9 to 13, 14, 15, with
+6 before 7 and 18 after 10 to 13; at 0.6, last: 8's level height, 16, then the deletion.
+
 ## Old games
 
 - Every line at train stations loads as Train or High speed, by `LHS1`, and lines at tram stops as Tram; all still
