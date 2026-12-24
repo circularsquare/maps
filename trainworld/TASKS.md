@@ -229,9 +229,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7563 [P3] {L:small-fixes} A port's hover doesn't talk about platforms
   - Context: Hovering a ferry port says 'Nobody waiting on the platforms': that message only tells trams from everything else. Seen while building T-7485, whose lineVehicle in game/world.ts gives the vehicle.
   - Goal: A port's hover says port, a bus stop's says stop
-- T-7599 [P2] {L:small-fixes} Setting stops on huge saves doesn't crash the game
-  - Context: In-game report 1798071765, 0.4.7.4, about 7,000 stations: the track model crashes when stops are set, and the change is lost. Cause unknown: find it from the code and our own biggest saves.
-  - Goal: Stop edits on that save apply
+- T-7599 [P2] {L:small-fixes} A full memory says so and reloads clean
+  - Context: The crash this came from (0.4.7.4, about 7,000 stations) is explained: one read for the station markers filled the memory, and it is gone since 0.5.0.2 (notes/T-7599.md). Left are steps 2 and 3 of the plan: name the memory and the read that failed, and skip the repair when the memory is nearly full.
+  - Goal: The game doesn't freeze again and again when its memory is full
   - Other: orch15/reports/findings.md 1.2
 - T-7632 [P2] {L:small-fixes} The privacy page names everything the game sends
   - Context: Found while reading for T-7628: privacy.html doesn't seem to mention that failures are counted by version and device kind, or that feedback sends the graphics card's name. Check it against everything the page sends.
@@ -250,6 +250,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Four players on the first night of 0.5.1 didn't know what 'platforms do not take up space' means or whether to pick 'Redraw all'. New wording is drafted and checked against the code.
   - Goal: A player can choose without asking on Discord
   - Other: ask a-2026-12-24-10
+- T-7643 [P1] {L:small-fixes} Big 0.4 games open as fast as they did
+  - Context: Seen in node while measuring T-7599: two old saves took 133 s and over 4 minutes to load on master, 1.3 and 4.6 s on 0.4.7.4. Being checked: it may be the one-time conversion, or the test setup.
+  - Goal: A big 0.4 game opens in 0.5 without a wait of minutes
+  - Other: notes/T-7643.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -754,10 +758,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
-- T-7586 [P2] {L:timetables} Switching a line to Exact doesn't add trains (taking, 2026-12-24, agent t7586)
-  - Context: With the same service, a 4-train line became 5 and a 1-train line became 3 on pressing Exact. Likely the 15 s rounding of departures (daily.rs:261) and gaps between periods, so a train just misses its next trip. Whether it charges for them is unchecked.
-  - Goal: A line switched to Exact keeps its train count unless its service changes
-  - Other: Found playing it before 0.5.1; scratch/exactmode
 - T-7587 [P3] {L:timetables} Exact timetables keep placed trains and don't jump
   - Context: In Exact, + or - on Daily trains spaces the whole day again and drops every placed time without asking. The count leaves out trains added the other way. The chart zooms to about an hour after a drag, leaving the moved train off screen.
   - Goal: Changing the count keeps placed trains or asks first, the count is right both ways, and the chart stays where it was after a drag

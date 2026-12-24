@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1071",
+      "text": "fixed switching a line to exact timetables adding trains",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7586",
+      "by": "t7586",
+      "at": "2026-12-24T09:05:01Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c1070",
       "text": "a game that runs out of memory no longer turns off Calculate intercity trips for every game, and the map says when a game has no intercity trips",
       "edited": null,

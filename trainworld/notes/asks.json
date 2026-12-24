@@ -69,5 +69,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-14",
+    "title": "Phones always calculate trips on one core?",
+    "text": "On phones and tablets, may the game always calculate trips on one core, whatever the Cores setting says (the slider would go there)? Auto already gives every phone one core. Picking more is what an Android player who can't open their game had done: it takes about 0.7 GB more memory on a device that has little, and a browser on a phone kills the map when memory runs short (likely, not proven). The cost: phones that run fine on 2 to 4 cores today would load about 1.6 times slower. The gentler choice: keep the slider, and go back to one core only on a phone that has already lost its graphics once. I'd take the gentler one: it takes nothing away from phones that work, and the player who can't get in would lose the map once more and then load with one core. Computers are not touched either way.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
