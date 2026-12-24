@@ -277,7 +277,8 @@ export type ToDemand =
       barrier?: boolean;
       /** T-409: the market's zones as one, so its clusters merge through it */
       oneMarket?: boolean;
-      /** T-124: a cluster solved solves every period, none kept */
+      /** T-124, T-7606: every cluster solves every period, nothing kept from an earlier solve: a network whose figures
+       * came with a hole, asked for again */
       fresh?: boolean;
       /** T-393: the city in view: its cluster is solved first */
       first?: CityId;
@@ -496,6 +497,8 @@ export type FromDemand =
       kind: "result";
       version: number;
       period: number;
+      /** T-7606: what is missing from these figures (`holeIn`), in words for twstats: `DemandClientSolve.refuse` */
+      hole?: string;
       /** DemandApi.summary(): round, trips, rail, walk, ms, pairs, crowding stats; driving is
        * trips minus rail, walk and (index 13, T-2214) the trips no way serves */
       summary: number[];

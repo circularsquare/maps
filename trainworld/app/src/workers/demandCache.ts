@@ -295,6 +295,15 @@ export function fromStored(stored: StoredDemand, ids: Ids, places: number): DayD
   });
 }
 
+/** T-7606: every total of kept figures is a number (a result kept before the page refused such figures may hold one
+ * that is not) */
+export const finiteTotals = (days: DayDemand[]): boolean => days.every((d) => {
+  let sum = (d.intercity?.tripsPerDay ?? 0) + (d.intercity?.railTripsPerDay ?? 0);
+  for (const v of [d.view!, ...d.cities.values()]) sum += v.tripsPerDay + v.railTripsPerDay;
+  for (const l of d.view!.lines.values()) sum += l.ridersPerDay;
+  return Number.isFinite(sum);
+});
+
 /** Bytes of the typed arrays in a stored result, and the count of other numbers: its size, near enough.
  * T-2499: an array the days share (the corridor table, T-1008) counts once, as it is stored. */
 export function storedSize(days: StoredDay[]): number {

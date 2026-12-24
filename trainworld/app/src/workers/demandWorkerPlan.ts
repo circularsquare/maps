@@ -241,7 +241,7 @@ async function agreeSplit(
   const factsOf = (c: JobCluster): ClusterFacts | null => {
     if (!c.pops.length) return null;
     // (T-3373 B stage 8: a re-deal that adds or drops periods for a population must run setUp to solve gained periods and forget dropped ones)
-    const f: ClusterFacts = { pops: c.pops.length, part: !!c.part, same: c.pops.every((p) => held.get(p) === c.sig && (p.solved_mask() & allMask) === maskOfPop(p)) && !(job.refresh && localHeld(c)), noise: noisy && !job.refresh && noiseOk(c) };
+    const f: ClusterFacts = { pops: c.pops.length, part: !!c.part, same: c.pops.every((p) => held.get(p) === c.sig && (p.solved_mask() & allMask) === maskOfPop(p)) && !job.fresh && !(job.refresh && localHeld(c)), noise: noisy && !job.refresh && noiseOk(c) };
     if (!localable) return f;
     const rf = c.pops.filter((p) => held.get(p) !== c.sig);
     const frozen = c.pops.every((p) => { const needM = maskOfPop(p); return rf.includes(p) || ((p.solved_mask() & needM) === needM && state.mine.every((q) => { if (!solvesQ(p, q)) return true; const h = heldQ.get(p)?.[q]; return h === c.psig[q] || h === c.psig[q] + LOCAL; })); });
@@ -374,7 +374,7 @@ export async function planJob(r: Prep) {
   // (sharing, every market cluster is solved, since both sides of a period must step it; and
   // not sharing, every one last solved sharing, whose shared periods are held apart)
   // (T-2188: the idle refresh's, every cluster holding a period from a local solve)
-  const dirty = agreed ? state.jobClusters.filter((c) => agreed!.get(c)!.dirty) : sp ? state.jobClusters.slice() : state.jobClusters.filter((c) => (!!c.part && (sharing || sharedParts.has(c.part))) || c.pops.some((p) => held.get(p) !== c.sig) || (!!job.refresh && localHeld(c)));
+  const dirty = agreed ? state.jobClusters.filter((c) => agreed!.get(c)!.dirty) : sp || job.fresh ? state.jobClusters.slice() : state.jobClusters.filter((c) => (!!c.part && (sharing || sharedParts.has(c.part))) || c.pops.some((p) => held.get(p) !== c.sig) || (!!job.refresh && localHeld(c)));
   const sideOf = (c: JobCluster, q: number): Side | null => {
     if (sp) return !c.pops.some((p) => solvesQ(p, q)) ? null : othersOf(c, q).length ? "held" : "all";
     const ci = state.mine.includes(q), mk = marketQs.includes(q);

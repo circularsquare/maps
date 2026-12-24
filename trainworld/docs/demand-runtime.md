@@ -426,6 +426,18 @@ solve of the cluster's period with the same inputs (`psig`, per period like `sig
 is the cluster's; the other periods are solved from free flow. A train-count change at one level
 re-solves that level's periods (three at high, one at medium or low), a new station or a fare change all five.
 
+**Figures with a hole never replace finished ones, and are never cached** (T-7606, notes/T-7606.md). A worker reading out a period says so
+when a population it counts holds no solve of it (`holeIn`: those riders would read as 0) or a total is not a number. The
+market's period another worker solves is no hole, nor is a city that was solved and has no trips. The page also refuses a
+complete set of periods in which a zone is in some and missing from others; one missing from all five is shown and
+counted on twstats. A refused network is asked for again once with nothing kept (`fresh`: every cluster, every period).
+If that has a hole too, the last finished figures stay, "calculating trips" ends and a waiting edit goes; the page counts
+that solve as over, and lets its workers run to its end (`go`) so nothing waits for their job. On a first load, with
+none of this game's to keep, the solve goes on and shows what it has: whatever is missing or not a number counts and
+pays as 0 (`holeAsZero`), until a later solve. A hole in a rough solve waits for the whole solve that follows, one in a
+side pool ends the pool. Each solve with a hole sends twstats one line (`figuresHole`). A cached result with a total
+that is not a number is a miss.
+
 After an edit (a solve without the round barrier) the clusters to solve go one after another, the
 zone in view's first (T-393), then the city view's zone's (T-2453), each to its last round. The zone in view's goes
 period after period (T-2624; periods

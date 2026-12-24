@@ -657,7 +657,7 @@ export class DemandClient {
     if (key === this.lastKey) {
       const same = this.latest();
       if (same) this.pub.netWorld.set(same, wv);
-      if (this.idle() || (same && !this.waiting && this.cur?.svc === same && demandView.peek()?.final && demandView.peek()?.version === this.cur.version)) finalWorld.value = wv;
+      if (this.idle() || (same && !this.waiting && this.cur?.svc === same && demandView.peek()?.final && (this.cur.refused || demandView.peek()?.version === this.cur.version))) finalWorld.value = wv;
       // nothing demand reads changed: the solve in hand (or waiting) is the loaded game's; stations
       // built or removed on no line may reach other zones (T-2410)
       const held = this.latest();

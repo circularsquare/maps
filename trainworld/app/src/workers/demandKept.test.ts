@@ -1,0 +1,235 @@
+// docs/demand-runtime.md "Solving clusters" (T-7598, T-7606): which figures an edit keeps, and that figures with a hole
+// in them never reach the page.
+// Run with: npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts
+
+import type { FromDemand, ToDemand } from "./demandProtocol";
+import type { DemandClient } from "./demandClient";
+import type { Service, Solve } from "./demandClientCores";
+import type { JobCluster, Population } from "./demandWorkerState";
+
+(globalThis as { location?: unknown }).location ??= { search: "", hash: "" };
+(globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+(globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
+(globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
+(globalThis as { window?: unknown }).window ??= { location, setTimeout, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(msg);
+}
+
+const { DemandApi, EverydayApi, IntercityApi } = await import("../wasm/demand/sim");
+const { heldQ, holeIn, keptIn, LOCAL, setOn } = await import("./demandWorkerState");
+const ALL = 0b11111, DAY = [0, 1, 2, 3, 4];
+/** a population of a kind holding the periods of `mask` solved */
+const pop = (kind: { prototype: object }, mask = ALL) => Object.assign(Object.create(kind.prototype) as object, { solved_mask: () => mask }) as unknown as Population;
+
+// what is kept
+{
+  const before = DAY.map((q) => `${q}`), now = before.map((s, q) => (q === 0 ? "0 fewer trains" : s));
+  const a = pop(DemandApi), b = pop(DemandApi);
+  const c = { pops: [a, b], psig: now } as unknown as JobCluster;
+  // both accepted for the network as it is now; `b` was last set up on the one before
+  for (const p of [a, b]) heldQ.set(p, now.map((s) => s + LOCAL));
+  setOn.set(a, now);
+  setOn.set(b, before);
+  assert(keptIn(c, DAY, [b]) === 0b11110, "a period accepted on this network but set up on another is not kept once its zone is set up again");
+  assert(keptIn(c, DAY, [a]) === ALL, "it is kept while the zone is left alone");
+  setOn.set(b, now);
+  assert(keptIn(c, DAY, [a, b]) === ALL, "and when the zone was last set up on this network");
+}
+
+// what is a hole
+{
+  const a = pop(DemandApi), aHole = pop(DemandApi, 0b11011), e = pop(EverydayApi), market = pop(IntercityApi), marketHole = pop(IntercityApi, 0b11011);
+  const hole = (pops: Population[], q = 2, pick?: (p: unknown) => boolean, elsewhere = false, totals: number[][] = [[1, 2]]) => holeIn([{ pops } as unknown as JobCluster], q, pick, elsewhere, totals);
+  assert(hole([aHole]) === "commute period missing", "a commute period that is missing is a hole");
+  assert(hole([aHole, e]) === "commute period missing", "with an outings layer too");
+  assert(!hole([aHole, e], 1), "its other periods have none");
+  assert(!hole([a, e]), "nor has a game with intercity off");
+  assert(!hole([a, e, market]), "nor one with every population solved");
+  assert(hole([a, e, marketHole]) === "market period missing", "a market period no worker holds is a hole");
+  assert(!hole([a, e, marketHole], 2, undefined, true), "one the other worker holds is not");
+  assert(!hole([a, aHole], 2, (p) => p !== aHole), "nor is a population this result does not count");
+  assert(!hole([a], 2, undefined, false, [[0, 0], []]), "a zone with no trips has none");
+  assert(hole([a], 2, undefined, false, [[1, 2], [1, NaN, 3]]) === "total not a number", "a total that is not a number is a hole");
+}
+
+// what the page does with one
+const { DemandClientSolve } = await import("./demandClientSolve");
+const { DemandClientPublish } = await import("./demandClientPublish");
+const { DemandClientMemory } = await import("./demandClientMemory");
+const { DemandClientCache } = await import("./demandClientCache");
+const { demandUpdating, finalWorld } = await import("../game/demand");
+const { DEMAND_DAYS } = await import("../game/days");
+const { demandRecovered } = await import("../game/crashCount");
+const { holeAsZero } = await import("./demandSums");
+const { ROUNDS } = await import("./demandLoadModel");
+const { CITIES } = await import("../game/cities");
+
+type SolveMsg = Extract<ToDemand, { kind: "solve" }>;
+const network = (base = 1) => ({ fare: { base, perKm: 0.1 }, stations: [], lines: [] }) as unknown as Service;
+const zone = CITIES[0].id;
+
+const none = () => {}, no = () => false;
+/** `o`, every member it lacks a function doing nothing */
+const lax = <T extends object>(o: T): T => new Proxy(o, { get: (t, k) => (k in t ? t[k as keyof T] : none) });
+
+function page(finalShown: boolean) {
+  const solves: SolveMsg[] = [], went: Extract<ToDemand, { kind: "go" }>[] = [], did = { staleDone: 0, solveDone: 0, wrote: 0 };
+  const h = {
+    cur: null as Solve | null, waiting: null as { svc: Service; arrivedAt: number } | null, log: [] as Solve[], version: 0, computeN: 1, status: "ready",
+    workers: [{ postMessage: (m: ToDemand) => { if (m.kind === "solve") solves.push(m); else if (m.kind === "go") went.push(m); } }],
+    hold: null, failed: "", holding: null, cacheSolve: null, idle: no, checkHold: none, latest: () => h.waiting?.svc ?? h.cur?.svc,
+    fail(why: string) { h.failed = why; },
+    packs: lax({ opened: new Set<string>(), solveNeed: () => new Set(), allOpen: () => true, firstZones: () => [], marketWanted: [], fetching: new Set(), fetchingUndecided: new Set(), fetchingBare: new Set(), bareOpen: new Set(), auxFetching: new Set(), auxOpen: new Set(), bareKept: new Map() }),
+    levels: lax({ coarseOf: () => [], levelPosted: new Map() }), bars: lax({ job: null }), shownSnap: lax({}),
+    asides: lax({ withFocus: <T,>(d: T) => d, sideOver: <T,>(d: T) => d }),
+    queries: lax({ pendingQueries: new Map(), aheadP: new Map(), modesP: null, inSums: <T,>(_m: unknown, _t: unknown, inline: () => T) => Promise.resolve(inline()), staleDone: () => { did.staleDone++; } }),
+    solver: null as unknown as InstanceType<typeof DemandClientSolve>,
+    pub: null as unknown as InstanceType<typeof DemandClientPublish>,
+    memCtrl: null as unknown as InstanceType<typeof DemandClientMemory>,
+    cache: null as unknown as InstanceType<typeof DemandClientCache>,
+  };
+  const client = h as unknown as DemandClient;
+  h.solver = new DemandClientSolve(client);
+  h.pub = new DemandClientPublish(client);
+  h.memCtrl = Object.assign(new DemandClientMemory(client), { memShort: () => true, allReady: () => true });
+  h.cache = Object.assign(new DemandClientCache(client), { cacheOn: true, writeStored: () => { did.wrote++; return Promise.resolve(true); } });
+  const { solveDone } = h.pub;
+  h.pub.solveDone = (s) => { did.solveDone++; solveDone.call(h.pub, s); };
+  const view = { version: 0, day: 0, round: ROUNDS, final: finalShown, lines: new Map(), stations: new Map() };
+  h.pub.days = DEMAND_DAYS.map(() => ({ view, cities: new Map(), intercity: null })) as unknown as typeof h.pub.days;
+  const f0 = new Float32Array(0);
+  const result = (period: number, more: object = {}, version = h.version) => h.solver.receive(0, { kind: "result", version, period, summary: [0, 1, 1, 0], citySummary: {}, intercitySummary: [], seg: f0, board: f0, alight: f0, loadOfCrush: f0, ms: 1, setupMs: 0, memBytes: 1, ...more } as unknown as FromDemand);
+  const done = () => h.solver.receive(0, { kind: "done", version: h.version, memBytes: 5, localHeld: true } as unknown as FromDemand);
+  const quiet = () => (h.memCtrl as unknown as { quietIn(): number }).quietIn() === 0;
+  return { h, solves, went, did, asked: () => solves.length, result, done, quiet };
+}
+const HOLE = { hole: "commute period missing" };
+const settled = () => new Promise((r) => setTimeout(r, 50));
+
+{
+  const { h, solves, asked, result } = page(true), first = network(), later = network(), shown = h.pub.days;
+  h.pub.netWorld.set(first, 7);
+  h.solver.dispatch(first, 0);
+  assert(asked() === 1 && !solves[0].fresh, "an edit's solve may keep figures");
+  result(0);
+  result(1, HOLE);
+  assert(asked() === 2 && solves[1].fresh && h.cur!.svc === first, "a hole asks for the same network again with nothing kept");
+  assert(demandRecovered.peek() === "hole in figures: commute period missing, asked again", "and is told to twstats");
+  result(2, HOLE, 1);
+  assert(asked() === 2, "what the refused solve still sends is nothing");
+  h.waiting = { svc: later, arrivedAt: 0 };
+  h.solver.flush();
+  assert(asked() === 2 && h.solver.firm(), "an edit waits for it as for any whole solve");
+  h.waiting = null;
+  result(0, HOLE);
+  assert(asked() === 2 && !h.failed, "a second hole asks no more");
+  assert(!h.solver.firm(), "and holds no edit back");
+  await settled();
+  assert(!demandUpdating.peek() && finalWorld.peek() === 7, "nothing waits for its figures");
+  assert(h.pub.days === shown, "the last finished ones stay");
+  for (const q of DAY) result(q);
+  assert(h.pub.days === shown && asked() === 2, "none of it is taken any more");
+  h.waiting = { svc: later, arrivedAt: 0 };
+  h.solver.flush();
+  assert(asked() === 3 && !solves[2].fresh && h.cur!.svc === later && demandUpdating.peek(), "a later edit goes as ever");
+}
+// a second hole with the workers in step (a zone just opened): they are let go, and what waits goes
+{
+  const { h, solves, went, did, asked, result, done, quiet } = page(true), later = network(), shown = h.pub.days;
+  h.memCtrl.lastStir = -Infinity;
+  const kept = h.pub as unknown as { localEdits: number; refreshTimer: number };
+  kept.localEdits = 1; // the figures shown are an edit's local result
+  h.packs.opened.add(zone);
+  h.solver.dispatch(network(), 0);
+  result(0, HOLE);
+  assert(asked() === 2 && solves[1].barrier && !went.length, "a zone just opened is solved in step");
+  assert(h.memCtrl.solving() && !quiet(), "the solve asked again runs");
+  kept.refreshTimer = 0;
+  result(0, HOLE);
+  assert(!h.memCtrl.solving() && quiet(), "a solve refused twice is over before its workers are done");
+  assert(went.length === 1 && went[0].version === h.version && went[0].round === ROUNDS, "its workers wait for no round");
+  await settled();
+  assert(h.pub.days === shown && !h.failed && !demandUpdating.peek(), "the last finished figures stay");
+  assert(kept.localEdits === 1 && kept.refreshTimer, "and their refresh is still to come");
+  done();
+  assert(!did.solveDone && kept.localEdits === 1 && !did.wrote, "its `done` counts, caches and deals nothing");
+  assert(did.staleDone === 1 && h.cur!.memBytes[0] === 5 && h.solver.doneBy.size === 1, "but its memory is noted and stale questions are asked again");
+  h.waiting = { svc: later, arrivedAt: 0 };
+  h.solver.flush();
+  assert(asked() === 3 && h.cur!.svc === later, "the next solve goes");
+}
+// an edit already waiting at the second refusal
+{
+  const { h, asked, result } = page(true), later = network();
+  h.solver.dispatch(network(), 0);
+  result(0, HOLE);
+  h.waiting = { svc: later, arrivedAt: 0 };
+  result(0, HOLE);
+  await settled();
+  assert(asked() === 3 && h.cur!.svc === later && !h.waiting, "a waiting edit goes at once");
+}
+// a first load, with nothing finished to keep: its figures show as they are
+{
+  const { h, went, did, asked, result, done } = page(false), told: string[] = [], wrote = () => did.wrote;
+  const off = demandRecovered.subscribe((l) => void told.push(l));
+  told.length = 0;
+  h.packs.opened.add(zone);
+  h.cache.packHashOf(zone).set("pack"); // (a write waits for it)
+  h.solver.dispatch(network(), 0);
+  const row = (round: number, trips = 10, rail = 5) => [round, trips, rail, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const rounds = (holes: boolean) => {
+    for (let r = 0; r <= ROUNDS; r++) for (const q of DAY) {
+      if (holes && q === 1) result(q, { hole: "total not a number", summary: row(r, NaN, NaN), citySummary: { [zone]: row(r, NaN, NaN) } });
+      else if (holes && q === 2) result(q, { ...HOLE, summary: row(r, 0, 0), citySummary: { [zone]: [] } });
+      else if (holes && q === 3) result(q, { summary: row(r, 0, 0) });
+      else result(q, { summary: row(r), citySummary: { [zone]: row(r) } });
+    }
+  };
+  result(1, HOLE);
+  assert(asked() === 2 && went.length === 0, "the first hole asks again here too");
+  const solve = h.cur!;
+  rounds(true);
+  done();
+  await settled();
+  assert(asked() === 2 && !h.failed && !solve.refused, "the second does not stop the load");
+  assert(solve.published === ROUNDS && went.map((g) => g.round).join() === "1,2,3", "its rounds go on in step");
+  const view = h.pub.days[0].view!;
+  assert(view.version === solve.version && view.final && view.tripsPerDay === 20 && view.railTripsPerDay === 10, "the figures show, 0 where there is none");
+  assert(!demandUpdating.peek() && !h.memCtrl.solving(), "and the load ends");
+  assert(told.join("; ") === "hole in figures: commute period missing, asked again; hole in figures: total not a number, shown as they are", "one line for each solve");
+  assert(did.solveDone === 1 && !did.wrote, "they are not cached");
+  h.waiting = { svc: network(2), arrivedAt: 0 };
+  await h.cache.writeStandIn();
+  assert(!did.wrote, "nor as an edit's stand-in");
+  h.waiting = null;
+  h.solver.dispatch(network(), 0);
+  rounds(false);
+  await settled();
+  assert(h.pub.days[0].view!.railTripsPerDay === 25 && wrote() === 1, "a whole result after them is");
+  h.waiting = { svc: network(2), arrivedAt: 0 };
+  await h.cache.writeStandIn();
+  assert(wrote() === 2,"and stands in for an edit's");
+  off();
+}
+// what a hole shown anyway counts as
+{
+  const summary = [0, NaN, 1, 0];
+  const r = { summary, citySummary: { [zone]: [] as number[] }, intercitySummary: [], seg: new Float32Array([1, NaN]), parts: { keys: ["work"], seg: new Float32Array([Infinity]) } };
+  holeAsZero(r as unknown as Parameters<typeof holeAsZero>[0]);
+  assert(summary.join() === "0,0,1,0" && [...r.seg].join() === "1,0" && r.parts.seg[0] === 0 && r.parts.keys[0] === "work", "every number that is not one is 0, in place");
+  assert(r.citySummary[zone].length === 14 && r.citySummary[zone].every((v) => v === 0), "and so is a zone's missing row");
+}
+{
+  const { h, solves, asked, result } = page(true);
+  h.packs.opened.add(zone);
+  h.solver.dispatch(network(), 0);
+  assert(h.cur!.cities.length === 1, "the solve covers the zone");
+  for (const q of DAY) result(q, q === 3 ? {} : { citySummary: { [zone]: [0, 1, 1, 0] } });
+  assert(asked() === 2 && solves[1].fresh, "a zone one period lacks is a hole");
+}
+
+console.log("demandKept.test.ts: ok");
+// the page's modules keep timers going
+(globalThis as unknown as { process: { exit(code: number): void } }).process.exit(0);

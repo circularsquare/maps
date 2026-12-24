@@ -327,6 +327,22 @@ export function keptIn(c: JobCluster<Reader>, periods: readonly number[], setUp:
   };
   return periods.reduce((m, q) => (c.pops.every((p) => keeps(p, q)) ? m | (1 << q) : m), 0);
 }
+/** T-7606: what is missing from period q's figures over `cs`, in words for twstats: a population they count (`pick`) that
+ * holds no solve of the period, whose riders would read as 0, or a total that is not a number (`totals`). None where the
+ * market's period is the other worker's (`marketElsewhere`: its loads added, or left to that worker's part) */
+export function holeIn(cs: readonly JobCluster<Reader>[], q: number, pick: ((p: Reader) => boolean) | undefined, marketElsewhere: boolean, totals: readonly ArrayLike<number>[]): string | undefined {
+  for (const c of cs) for (const p of c.pops) {
+    if ((pick && !pick(p)) || p.solved_mask() & (1 << q)) continue;
+    const kind = kindOf(p);
+    if (kind !== "market" || !marketElsewhere) return `${kind} period missing`; // i18n-ignore
+  }
+  for (const v of totals) {
+    let sum = 0;
+    for (let k = 0; k < v.length; k++) sum += v[k];
+    if (!Number.isFinite(sum)) return "total not a number"; // i18n-ignore
+  }
+  return undefined;
+}
 /** T-1609: per cluster `sig` and period, the last whole solve's loads before the capacity fit over
  * those after it, where they differ (route nodes of the whole network, the three blocks as `step`'s
  * totals): the frozen loads a local refine crowds on are the populations' capped loads times this */

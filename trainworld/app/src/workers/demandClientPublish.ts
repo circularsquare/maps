@@ -306,11 +306,7 @@ export class DemandClientPublish {
         if (!s.barrier && !s.refresh && s.work && s.lastUnitAt !== undefined) noteEditSolve(s.work, s.refinedAt - s.lastUnitAt, s.localEndAt !== undefined && s.wholeAt !== undefined && s.wholeAt > s.localEndAt ? s.wholeAt - s.localEndAt : null);
         // T-3932: the edit's wait, from the first edit this solve's chain of restarts follows on from (T-3925)
         if (!s.barrier && !s.refresh && s === this.h.cur) this.h.memCtrl.editTimed = { ms: s.refinedAt - (s.restartFrom ?? s.sentAt), workers: this.h.computeN };
-        const k = this.uncovered.findIndex((u) => u.svc.deref() === s.svc);
-        if (k >= 0) {
-          this.uncovered.splice(0, k + 1);
-          demandBehindFrom.value = this.uncovered[0]?.minute ?? null;
-        }
+        this.coverEdits(s);
         this.h.queries.aheadP.clear();
         this.cityVersion.clear();
         this.h.memCtrl.flushPendingCloses(s.version);
@@ -329,18 +325,50 @@ export class DemandClientPublish {
           // T-1734: what was held back meanwhile
           if (s.barrier === false || stale) this.h.solver.flush();
           // T-2560: the levels of detail waited for this solve as for a load's card (`checkHold`)
-          if (s.svc === this.h.cacheSolve) {
-            this.h.cacheSolve = null;
-            const now = Date.now();
-            this.h.levels.touchFine(now);
-            this.h.levels.lodSoon();
-          }
+          this.cacheSolved(s);
         }
       }
       this.h.bars.progress();
       this.h.checkHold();
       // T-4501: the bare copies this final made redundant close, and a zone drawn that it leaves out gets one
       if (final) { this.h.packs.bareForBubbles(); this.h.packs.sweep(); }
+    });
+  }
+
+  /** no edit up to `s`'s network waits for figures any more */
+  private coverEdits(s: Solve) {
+    const k = this.uncovered.findIndex((u) => u.svc.deref() === s.svc);
+    if (k < 0) return;
+    this.uncovered.splice(0, k + 1);
+    demandBehindFrom.value = this.uncovered[0]?.minute ?? null;
+  }
+
+  private cacheSolved(s: Solve) {
+    if (s.svc !== this.h.cacheSolve) return;
+    this.h.cacheSolve = null;
+    this.h.levels.touchFine(Date.now());
+    this.h.levels.lodSoon();
+  }
+
+  /** T-7606: `s`, the solve in hand, ends with the figures shown kept as they are: what waited for its final goes on, as
+   * `publish` ends a solve, after what is still to be shown of the solves before it. */
+  keepLast(s: Solve) {
+    this.inOrder(s, () => {
+      if (s !== this.h.cur) return;
+      finalWorld.value = this.netWorld.get(s.svc) ?? -1;
+      this.coverEdits(s);
+      demandUpdating.value = false;
+      demandSolving.value = null;
+      demandWork.value = null;
+      this.unsettled = null;
+      // the figures kept may be a local result's, whose refresh this solve put off: it waits its 2 minutes again (a refused
+      // refresh does not come back by itself, or it would for good)
+      if (!s.refresh) { this.localAt = performance.now(); this.refreshSoon(); }
+      this.h.solver.flush();
+      this.cacheSolved(s);
+      this.h.asides.retireFocus();
+      this.h.bars.progress();
+      this.h.checkHold();
     });
   }
 

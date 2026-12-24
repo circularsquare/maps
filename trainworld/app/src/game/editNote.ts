@@ -116,10 +116,8 @@ function solvedForNow(w: WorldView, dv: DemandView): boolean {
  * once however many lines it rides. Summed from the zones rather than read off the network view,
  * whose total a zone's later figures (a local or focus result) put in leave as it was. */
 export function railTrips(d: DayDemand): number {
-  // a solve with no market gives the market's figures as NaN (no summary to add up)
-  const ok = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? v : 0);
-  let n = ok(d.intercity?.railTripsPerDay);
-  for (const v of d.cities.values()) n += ok(v.railTripsPerDay);
+  let n = d.intercity?.railTripsPerDay ?? 0;
+  for (const v of d.cities.values()) n += v.railTripsPerDay;
   return n;
 }
 
