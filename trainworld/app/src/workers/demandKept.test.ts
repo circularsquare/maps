@@ -2,7 +2,8 @@
 // in them never reach the page.
 // Run with: npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts
 
-import type { FromDemand, ToDemand } from "./demandProtocol";
+import type { PopView } from "./demandClusters";
+import type { DemandNetwork, FromDemand, ToDemand } from "./demandProtocol";
 import type { DemandClient } from "./demandClient";
 import type { Service, Solve } from "./demandClientCores";
 import type { JobCluster, Population } from "./demandWorkerState";
@@ -19,23 +20,66 @@ function assert(cond: unknown, msg: string): asserts cond {
 
 const { DemandApi, EverydayApi, IntercityApi } = await import("../wasm/demand/sim");
 const { heldQ, holeIn, keptIn, LOCAL, setOn } = await import("./demandWorkerState");
+const { sameView } = await import("./demandView");
+const { TIMES_PER_STOP } = await import("../game/periods");
 const ALL = 0b11111, DAY = [0, 1, 2, 3, 4];
 /** a population of a kind holding the periods of `mask` solved */
 const pop = (kind: { prototype: object }, mask = ALL) => Object.assign(Object.create(kind.prototype) as object, { solved_mask: () => mask }) as unknown as Population;
 
+/** a zone's view of two lines: 3 stops of one running on past it, then 5 stops of one of its own */
+const LINES = [3, 5], STOPS = 8, NODES = 2 * STOPS;
+const zoneView = (): PopView => ({
+  net: {
+    stXY: Float32Array.from({ length: 2 * STOPS }, (_, k) => 1000 * k), complex: new Uint32Array(0), lineN: Uint32Array.from(LINES), stops: Uint32Array.from({ length: STOPS }, (_, k) => k),
+    times: new Float32Array(TIMES_PER_STOP * STOPS).fill(100), tph: new Float32Array(DAY.length * LINES.length).fill(10), cars: Float32Array.of(8, 8), hopKm: new Float32Array(NODES).fill(1),
+    fare: { base: 1, perKm: 0.1 }, span: new Float32Array(DAY.length * NODES).fill(0.5), gaps: new Float32Array(DAY.length * NODES).fill(1.5),
+  } as unknown as DemandNetwork,
+  stLocal: new Int32Array(0), nodeGlobal: new Uint32Array(NODES), pads: Uint32Array.of(0),
+});
+/** that view with line `l`'s `key` doubled in period `q` */
+type Timed = "tph" | "times" | "span" | "gaps";
+const moved = (key: Timed, l: number, q: number): PopView => {
+  const v = zoneView(), a = v.net[key]!, o = l === 0 ? 0 : LINES[0], m = LINES[l], P = DAY.length;
+  if (key === "tph") a[P * l + q] *= 2;
+  else if (key === "times") for (const run of [0, 1]) for (let k = 0; k < m; k++) a[TIMES_PER_STOP * o + (run * P + q) * m + k] *= 2;
+  else for (let k = 0; k < 2 * m; k++) a[q * NODES + 2 * o + k] *= 2;
+  return v;
+};
+
 // what is kept
 {
-  const before = DAY.map((q) => `${q}`), now = before.map((s, q) => (q === 0 ? "0 fewer trains" : s));
-  const a = pop(DemandApi), b = pop(DemandApi);
-  const c = { pops: [a, b], psig: now } as unknown as JobCluster;
+  const before = zoneView(), view = moved("tph", 1, 0);
+  const a = pop(DemandApi), b = pop(DemandApi), now = DAY.map((q) => `cluster ${q}`);
+  const c = { pops: [a, b], psig: now, views: new Map([[a, view], [b, view]]) } as unknown as JobCluster;
   // both accepted for the network as it is now; `b` was last set up on the one before
   for (const p of [a, b]) heldQ.set(p, now.map((s) => s + LOCAL));
-  setOn.set(a, now);
+  setOn.set(a, view);
   setOn.set(b, before);
   assert(keptIn(c, DAY, [b]) === 0b11110, "a period accepted on this network but set up on another is not kept once its zone is set up again");
   assert(keptIn(c, DAY, [a]) === ALL, "it is kept while the zone is left alone");
-  setOn.set(b, now);
+  setOn.set(b, view);
   assert(keptIn(c, DAY, [a, b]) === ALL, "and when the zone was last set up on this network");
+  setOn.set(b, moved("tph", 1, 0));
+  assert(keptIn(c, DAY, [b]) === ALL, "a period moved only elsewhere in the cluster is kept: the zone's own view is as it was");
+  for (const key of ["tph", "times", "span", "gaps"] as const) for (const q of DAY) {
+    c.views.set(a, moved(key, 0, q));
+    setOn.set(a, before);
+    assert(keptIn(c, DAY, [a]) === (ALL & ~(1 << q)), `${key} moved in the view drop period ${q} alone, on a line that only crosses it too, as the sim does`);
+  }
+}
+
+// which lines count for a zone
+for (const key of ["tph", "times", "span", "gaps"] as const) for (const q of DAY) {
+  assert(!sameView(zoneView(), moved(key, 1, q)), `${key} of the zone's own line in period ${q} count`);
+  assert(sameView(zoneView(), moved(key, 0, q)), `${key} of a line that only crosses it in period ${q} do not`);
+}
+// (an array of all 1s is left out of a view)
+for (const key of ["span", "gaps"] as const) for (const l of [0, 1]) {
+  const on = zoneView(), off = zoneView();
+  on.net[key]!.fill(1);
+  on.net[key]![l === 0 ? 0 : 2 * LINES[0]] = 0.5;
+  off.net[key] = key === "span" ? new Float32Array(0) : undefined;
+  assert(sameView(on, off) === (l === 0) && sameView(off, on) === (l === 0), `${key} gone from the view count by their line`);
 }
 
 // what is a hole

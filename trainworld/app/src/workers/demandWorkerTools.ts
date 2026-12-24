@@ -68,12 +68,12 @@ const setUpOrder = (pops: Population[]) => [...pops.filter((p) => p instanceof D
 function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) {
   for (const p of pops) {
     if (p instanceof IntercityApi) c.views.set(p, clusterView(c));
+    else setOn.set(p, viewOf(c, p));
     const m = viewOf(c, p).net;
     const sig = held.get(p);
     if (sig !== undefined) p.keep_shown(sig);
     held.delete(p);
     disturbed(p);
-    setOn.set(p, c.psig);
     p.set_complexes(m.complex);
     p.set_upgrades(m.ups ?? new Uint8Array(0));
     // T-2926, before set_network. Unguarded so a population type without the setter fails the typecheck (T-3909, T-3919)

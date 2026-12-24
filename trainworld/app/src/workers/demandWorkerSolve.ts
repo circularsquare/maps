@@ -485,7 +485,7 @@ async function runEditLocal(r: RunState) {
       sendMessage({ kind: "result", ...msg, cluster: { cities: touched, market: false, lines: c.lines.slice(), local: true } }, transfer);
     };
     try {
-      const keep = keptOf(c);
+      const keep = keptOf(c, e.fresh);
       localKeep.set(c, keep);
       const hasEarly = job.rounds > EARLY_ROUND;
       // (T-3373 B: for any period where this worker's populations are all frozen, send frozen loads and its part)

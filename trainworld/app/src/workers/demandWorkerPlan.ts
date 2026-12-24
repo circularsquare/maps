@@ -339,9 +339,9 @@ export async function planJob(r: Prep) {
   // T-3512: this worker's periods every population of c holds from c's last solve on these inputs: a local solve
   // keeps them as they are, and the whole solve after it keeps those held from a whole solve (setUp's test; T-2188:
   // one held from a local solve, `LOCAL`, it solves; T-3373 B: under the split, those every holder keeps, settled before
-  // any set-up; without one, `localSolve` asks once its populations are set up)
+  // any set-up; without one, asked before a set-up it takes the populations about to be, `setUp`)
   let agreed: Map<JobCluster, Agreed> | null = null;
-  const keptOf = (c: JobCluster<Reader>) => (job.fresh ? 0 : agreed?.get(c as JobCluster)?.kept ?? keptIn(c, state.mine));
+  const keptOf = (c: JobCluster<Reader>, setUp?: readonly Population[]) => (job.fresh ? 0 : agreed?.get(c as JobCluster)?.kept ?? keptIn(c, state.mine, setUp));
   const citiesOf = (c: JobCluster, f: Population[]) => c.cities.filter((id) => f.includes(cities.get(id)!) || (everyday.has(id) && f.includes(everyday.get(id)!)));
   // T-1733: a city population holding every period solved on the view it has now
   const intact = (c: JobCluster, p: Population) => { const needM = maskOfPop(p); return cityOn.has(p) && (p.solved_mask() & needM) === needM && sameView(cityOn.get(p)!, viewOf(c, p)); };
@@ -390,7 +390,7 @@ export async function planJob(r: Prep) {
   if (firsts.length) dirty.sort((a, b) => rank(a) - rank(b));
   // T-3512: the share of c's changed periods' passes that `fresh` took in c's last whole solve here (-1: not known)
   const freshShare = (c: JobCluster, fresh: Population[]) => {
-    const kept = keptOf(c);
+    const kept = keptOf(c, fresh);
     let f = 0, all = 0;
     for (const q of state.mine) {
       if (kept & (1 << q)) continue;
@@ -483,7 +483,7 @@ export async function planJob(r: Prep) {
       const intercity = !!prev || fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN));
       // (T-2188: a city edit's local result is its final, so it keeps its local solve however much of the cluster
       // it touches; an intercity edit's whole solve follows, so it goes there at once as T-3512 has it, below)
-      if (import.meta.env.DEV) console.info(`T3512 v${job.version} periods ${state.mine.join(",")} kept ${keptOf(c).toString(2)}: ${fresh.length} of ${c.pops.length} populations touched, ${Math.round(100 * share)}% of the cluster's passes${share >= shareMax ? ", solved whole at once unless a city edit" : ""}`); // i18n-ignore
+      if (import.meta.env.DEV) console.info(`T3512 v${job.version} periods ${state.mine.join(",")} kept ${keptOf(c, fresh).toString(2)}: ${fresh.length} of ${c.pops.length} populations touched, ${Math.round(100 * share)}% of the cluster's passes${share >= shareMax ? ", solved whole at once unless a city edit" : ""}`); // i18n-ignore
       // (a window holds the market's pairs, so a cluster with no market part opens none, though its edit is read
       // against a kept city: as with intercity trips off, T-4367)
       const win = mPart && ed && (!!prev || reach > 0 || ed.switched) ? { part: mPart, ed, reach } : null;
@@ -591,7 +591,7 @@ export function setupWork(r: Plan) {
       const e = editOf.get(c), fresh = localOf.get(c), v0 = inView(c, 0), v1 = inView(c, 1);
       const solves = (l?: { locals: number[] }) => !sp || !!l?.locals.includes(sp.me);
       if (e && (sp ? solves(agreed?.get(c)?.edit) : e.fresh.length > 0)) {
-        const k = keptOf(c), sz = e.fresh.length || 1;
+        const k = keptOf(c, e.fresh), sz = e.fresh.length || 1;
         for (const q of state.mine) if (!(k & (1 << q))) {
           const exp = localExp(c, e.fresh, q);
           if (job.rounds > EARLY_ROUND) {
@@ -601,7 +601,7 @@ export function setupWork(r: Plan) {
           } else work.plan(0, 1, exp, v0, -1, sz);
         }
       }
-      if (fresh) { const k = keptOf(c); if (fresh.length) for (const q of state.mine) if (!(k & (1 << q))) work.plan(1, 1, localExp(c, fresh, q), v1, q, fresh.length); }
+      if (fresh) { const k = keptOf(c, fresh); if (fresh.length) for (const q of state.mine) if (!(k & (1 << q))) work.plan(1, 1, localExp(c, fresh, q), v1, q, fresh.length); }
       else if (!(e && ends)) {
         if (previews(c)) work.plan(1, 1, splitExp(c), v1, -1, splitSize(c));
         planWhole(c);

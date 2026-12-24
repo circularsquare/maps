@@ -6,7 +6,7 @@ import { EMPTY_ATTRACTIONS, type AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
 import { type BareFigures, type ClusterFacts, type DemandNetwork, type FromDemand, type Heap, type MarketRows, type ToDemand } from "./demandProtocol";
 import { LOAD_SCALE, addInto, stepOf, toF32 } from "./exactSum";
-import { cellBox, type Box, type Cluster, type PopView } from "./demandClusters";
+import { cellBox, periodSigs, type Box, type Cluster, type PopView } from "./demandClusters";
 import { ShownPop, type SnapFares } from "./demandShown";
 
 export type SolveJob = Extract<ToDemand, { kind: "solve" }>;
@@ -310,19 +310,25 @@ export const heldQ = new Map<Population, string[]>();
 /** T-1609: a period solved alone against its cluster's frozen loads (`heldQ` psig plus this), which
  * a later solve may refine against again but never keeps as a whole solve's */
 export const LOCAL = "~local"; // i18n-ignore
-/** T-7598: per population, the `psig`s of its cluster on the network it was last set up on. `heldQ` moves on to later
- * networks an edit did not count for it on, or that are within noise; the sim compares the next set-up with this one */
-export const setOn = new WeakMap<Population, string[]>();
+/** T-7598: per city population, the view it was last set up on. `heldQ` moves on to later networks an edit did not count
+ * for it on, or that are within noise; the sim compares the next set-up with this one */
+export const setOn = new WeakMap<Population, PopView>();
 /** T-3512: the periods of `periods` (bits) every population of c holds solved for c's `psig`, in a whole solve or a
  * local one (`LOCAL`); a stand-in from the snapshot (`ShownPop.psig`). T-7598: one in `setUp` is about to be set up on
- * c's network, which drops every period whose inputs moved since its last set-up, so it keeps only those of `setOn`.
+ * c's network, which drops every period whose inputs in its own view moved since its last set-up (`setOn`), so it keeps
+ * only those with the same signature in both views (T-7607; a market part has no `setOn`, so none).
  * `solves`: the periods of a population solved here, under a split (T-3373 B); the others are their holders' to judge */
 export function keptIn(c: JobCluster<Reader>, periods: readonly number[], setUp: readonly Population[] = [], solves?: (p: Reader, q: number) => boolean): number {
+  // (a city's commutes and outings share a view, asked about for every period)
+  const sigs = new Map<PopView, string[]>();
+  const sigOf = (v: PopView, q: number) => { let s = sigs.get(v); if (!s) sigs.set(v, (s = periodSigs(v.net))); return s[q]; };
   const keeps = (p: Reader, q: number) => {
     if (solves && !solves(p, q)) return true;
     const h = p instanceof ShownPop ? p.psig(q) : heldQ.get(p)?.[q];
     if (!(p.solved_mask() & (1 << q)) || (h !== c.psig[q] && h !== c.psig[q] + LOCAL)) return false;
-    return p instanceof ShownPop || setOn.get(p)?.[q] === c.psig[q] || !setUp.includes(p);
+    if (p instanceof ShownPop || !setUp.includes(p)) return true;
+    const on = setOn.get(p);
+    return !!on && sigOf(on, q) === sigOf(viewOf(c, p), q);
   };
   return periods.reduce((m, q) => (c.pops.every((p) => keeps(p, q)) ? m | (1 << q) : m), 0);
 }
