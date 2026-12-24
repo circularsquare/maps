@@ -42,7 +42,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - borders | Trips across borders | Commuting between zones with no cut (one commute reach per country), how many people cross each border, and one-way flows.
 - new-countries | More countries | Countries not built yet: Myanmar, Laos and Timor-Leste are what is left of Southeast Asia.
 - world-rebuild | Next world rebuild | Fixes that wait for the next rebuild of every pack, gathered so they all ride along.
-- islands | Islands and ferries in trips | Trips between islands and across water: who drives, who flies, which ferries carry cars.
+- islands | Islands and ferries in trips | Trips between islands and across water: who drives, who flies, which ferries carry cars. | done:2026-12-24
 - car-free | Car-free homes | How many homes have no car, by country and region. | done:2026-11-16
 - route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks. | done:2026-12-21
 - ridership-checks | Checks against real ridership | Comparing the game's riders with real counts in Japan, New York and elsewhere.
