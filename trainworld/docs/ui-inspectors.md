@@ -235,7 +235,8 @@ purpose filter the purpose drawn is ringed in the bar.
   group's row is dragged exactly as a line's, never into itself or a group inside it. Let go over
   the middle third of a group's row and the row joins that group; over a line's row in a group, it
   joins that line's group; over a line's row at the dragged row's own level (both outside any group,
-  or both straight in one group), the two make a new group there. Let go over the top or
+  or both straight in one group), the two make a new group there, unless they are all their group
+  holds, which changes nothing. Let go over the top or
   bottom third, and the row goes into the gap there: out of its group if it was in one, unless the
   gap is inside an open group (between its row and its first member, or between two of its members),
   where it goes into that group at that place; the gap under a group's last row counts as inside
