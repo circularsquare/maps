@@ -237,7 +237,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Built and reviewed with T-7628, kept out because the privacy page doesn't name it yet: a line about the last loss goes with the player's next report, and the count tells losses while calculating apart. notes/T-7628-line.patch (not test-applied yet).
   - Goal: A report after a loss says what the game was doing, and the privacy page names it
   - Other: notes/T-7628.md
-- T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops (taking, 2026-12-24, agent t7661)
+- T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops
   - Context: Found from one player's racket-shaped tram (in-game report 1798113797). Right-clicking a stop to make a line with exact stops turn into a loop drops every stop made only on the way back, with no message: 7 of 16 in the scene. In 0.5.1 and on master.
   - Goal: A line turned into a loop keeps every stop it made in either direction
   - Other: notes/player-bugs-2026-12-24.md
@@ -265,7 +265,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
   - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
-- T-7677 [P3] {L:small-fixes} No false notice that figures stopped while clicking
+- T-7677 [P3] {L:small-fixes} No false notice that figures stopped while clicking (taking, 2026-12-24, agent t7677)
   - Context: Found reviewing T-7575, by reading: three minutes of unbroken quick clicks keep the first click's questions unanswered, so the notice that figures stopped shows although every click is answered. No player report. Counting from the worker's last answer of any kind fixes it in a few lines.
   - Goal: The notice shows only when the game's worker really stopped answering
   - Other: clockClient.ts unansweredSince, figuresStopped.ts; notes/T-7575.md
@@ -439,6 +439,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
   - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
   - Other: Plan: notes/T-7581-plan.md landing 3; notes/T-7581-check3.md. After T-7691
+- T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6
+  - Context: Anita 12-24: new modes go out as 0.6, and before that 'we can just hide the new modes part so that people cant actually build any of this stuff'. Hiding buttons doesn't cover changed prices and speeds, so one set of rules is picked at start: today's in published builds, the new ones at their own address on 8800.
+  - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
+  - Other: Plan: notes/T-7581-plan.md 'Hidden until 0.6'. After T-7691; T-7595 waits for it
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -607,7 +611,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7592 [P2] {L:releases} The last New York-only checks move or go
+- T-7592 [P2] {L:releases} The last New York-only checks move or go (taking, 2026-12-24, agent t7592)
   - Context: Left by T-7590: checks/edit-size.mjs, the AWS timing runs, and four checks (t1174, t2935, t3395, t988) still open New York's real network. So do the Rust tests that only run on request: delete those nobody needs. Anita 12-23: get rid of any tests that only look at it.
   - Goal: Nothing judges the game on New York's real network alone, so slowdowns on big saves are seen
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
