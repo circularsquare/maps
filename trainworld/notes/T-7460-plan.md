@@ -142,7 +142,7 @@ If the survey shows many running lines moving, don't add an exception. Bring the
 - trainworld/sim/src/track/wasm/turns.rs#MidRun#propose_cands
 - trainworld/sim/src/track/wasm/mend.rs#mend_old_cycles (comment only, unless `LastTry` goes)
 
-Tests: `turns_tests.rs`, `gap_tests.rs`, `plats_tests.rs` and `perdir_tests.rs`, all in `trainworld/sim/src/track/wasm/`.
+Tests: `trainworld/sim/src/track/wasm/turns_tests.rs`, `trainworld/sim/src/track/wasm/gap_tests.rs`, `trainworld/sim/src/track/wasm/plats_tests.rs` and `trainworld/sim/src/track/wasm/perdir_tests.rs`.
 Docs: `trainworld/docs/track-rules.md`, `trainworld/docs/track-and-service.md`, `trainworld/DECISIONS.md`.
 
 VERDICT: PASS - simplest: delete the filter that withholds crossovers at track ends, so D1 applies wherever a train may turn
