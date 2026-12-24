@@ -71,6 +71,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import checkout  # noqa: E402
 import fit_board  # noqa: E402
 import shared_lock  # noqa: E402
+import progress  # noqa: E402  tools/, which shared_lock puts on the path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAPS = checkout.MAPS
@@ -85,6 +86,7 @@ GAME = (*CARRIED_GAME, "local-splits.json", "realms.json", "start-difficulty.jso
         "countryIncome.json", "zone-successors.json")
 ZONE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")
 SHIPPED = "pipeline/zones_shipped.json"
+STEP_TAIL = 30
 
 
 def frozen_dir(root):
@@ -818,9 +820,20 @@ def check(path):
     return bad
 
 
+def run_step(name, cmd, *, note="", failed=None, **kwargs):
+    """Run a build step with captured merged output, exiting with its name and output tail on failure."""
+    r = progress.run_child(cmd, echo=True, **kwargs)
+    if failed(r) if failed else r.returncode:
+        tail = "\n".join((r.stdout or "").rstrip().splitlines()[-STEP_TAIL:])
+        suffix = f"; {note}" if note else ""
+        detail = f"\n{tail}" if tail else ""
+        sys.exit(f"{name} failed ({r.returncode}){suffix}{detail}")
+    return r
+
+
 def build(path, tree, out, *, for_check=False):
     """The tree's app built on the freeze's data, into `out`."""
-    path, tree, out = Path(path), Path(tree), Path(out)
+    path, tree, out = Path(path).resolve(), Path(tree).resolve(), Path(out).resolve()
     app = tree / "trainworld/app"
     bad = check(path)
     if bad:
@@ -839,28 +852,28 @@ def build(path, tree, out, *, for_check=False):
         if problem:
             sys.exit(f"no build: {problem}")
     rels = [f"trainworld/app/src/game/{g}" for g in GAME if (path / "game" / g).exists()]
-    dirty = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--", *rels], capture_output=True, text=True).stdout.strip()
+    dirty = git(tree, "status", "--porcelain", "--", *rels)
     if dirty:
         sys.exit(f"{tree} has changes in the game data files, which a build on a freeze replaces for a while:\n{dirty}")
-    if tree.resolve() == MAPS.resolve():  # the main tree's WASM is rebuilt after a sim/ landing (T-4881)
+    if tree == MAPS.resolve():  # the main tree's WASM is rebuilt after a sim/ landing (T-4881)
         shared_lock.wait_app(ROOT)
     vite = app / "node_modules/vite/bin/vite.js"
     if not vite.exists():
         sys.exit(f"{app} lacks node_modules: run its `npm install` first")
     # T-5762: a landing's WASM build is light; a publish ships the full one (a snapbuild's bindings already are)
-    if subprocess.run([sys.executable, str(tree / "trainworld/tools/snap_wasm.py"), "--if-light", str(MAPS / ".tw-snap-target"),
-                       str(MAPS / ".tw-snap-target-demand"), str(app)], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode:
-        sys.exit("the full WASM build failed: no build")
+    run_step("snap_wasm.py", [sys.executable, str(tree / "trainworld/tools/snap_wasm.py"), "--if-light",
+                              str(MAPS / ".tw-snap-target"), str(MAPS / ".tw-snap-target-demand"), str(app)],
+             note="the full WASM build failed; no build")
     if not for_check:
         # A start is repaired on every new game unless it is in the build's own format, which a freeze can't know.
         starts = out.parent / "starts"
         if starts.exists():
             shutil.rmtree(starts)  # Vite copies every start in it, an earlier run's too
-        if subprocess.run([sys.executable, str(tree / "trainworld/pipeline/realnet.py"), "resave", str(path / "packs/real"), str(starts)],
-                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode:
-            sys.exit("a real network start did not convert to the same lines, stops and trains (above): no build")
+        run_step("realnet.py resave", [sys.executable, str(tree / "trainworld/pipeline/realnet.py"), "resave",
+                                       str(path / "packs/real"), str(starts)],
+                 note="a real network start did not convert to the same lines, stops and trains; no build")
         env["TW_PACKS_REAL"] = str(starts)
-    commit = subprocess.run(["git", "-C", str(tree), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    commit = git(tree, "rev-parse", "--short", "HEAD")
     t0 = time.time()
     corridors = app / "src/game/market-corridors.bin"
     own = corridors.read_bytes() if corridors.is_file() else None
@@ -876,25 +889,24 @@ def build(path, tree, out, *, for_check=False):
         drives = path / "packs/market-drives.bin"
         if not drives.is_file():
             sys.exit(f"{drives} is missing: the corridor file needs the freeze's routed drives")
-        made = subprocess.run(["node", str(tree / "trainworld/tools/corridor_file.mjs"), "--strict", "--need-drives"], cwd=str(app),
-                              env=dict(os.environ, TW_MARKET_DRIVES=str(drives)),
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if made.returncode or not corridors.is_file() or corridors.stat().st_mtime < t0:
-            sys.exit(f"corridor_file.mjs failed ({made.returncode}); no build on a file browsers would refuse")
+        run_step("corridor_file.mjs", ["node", str(tree / "trainworld/tools/corridor_file.mjs"), "--strict", "--need-drives"],
+                 note="no build on a file browsers would refuse",
+                 failed=lambda r: r.returncode or not corridors.is_file() or corridors.stat().st_mtime < t0,
+                 cwd=str(app), env=dict(os.environ, TW_MARKET_DRIVES=str(drives)))
         file_bytes = corridors.read_bytes()
-        p = subprocess.run(["node", str(vite), "build", "--outDir", str(out), "--emptyOutDir"], cwd=str(app),
-                           env=env)
-        # Vite empties outDir. Even a failed validation must leave a check dist undeployable.
-        if marker and out.is_dir():
-            metadata.write_text(json.dumps(marker), encoding="utf-8")
+        try:
+            run_step("vite build", ["node", str(vite), "build", "--outDir", str(out), "--emptyOutDir"],
+                     cwd=str(app), env=env)
+        finally:
+            # Vite empties outDir. Even a failed build or validation must leave a check dist undeployable.
+            if marker and out.is_dir():
+                metadata.write_text(json.dumps(marker), encoding="utf-8")
     finally:
-        subprocess.run(["git", "-C", str(tree), "checkout", "--", *rels], check=True)
+        run_step("git checkout", ["git", "-C", str(tree), "checkout", "--", *rels])
         if own is None:
             corridors.unlink(missing_ok=True)
         else:
             corridors.write_bytes(own)
-    if p.returncode:
-        sys.exit(f"vite build failed ({p.returncode})")
     sha = hashlib.sha256(file_bytes).hexdigest()
     if not any(hashlib.sha256(a.read_bytes()).hexdigest() == sha for a in (out / "assets").glob("market-corridors*.bin")):
         sys.exit("the build holds no copy of the corridor file made for it (assets/market-corridors*.bin)")
