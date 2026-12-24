@@ -24,9 +24,9 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-5",
+    "id": "a-2026-12-24-6",
     "title": "Passing tracks button when a branch is too close",
-    "text": "The Passing tracks button sometimes lays tracks that aren't joined to the line at one end, and trains can't use those (T-7631, a player's report). The fix joins them wherever there is room. When a branch leaves the line under about 25 to 39 m from the platform there is no room: should the button refuse with the message it already has, 'Passing tracks can't be laid at this station.', or lay them unjoined as it does now? I'd refuse. On 12-15 you didn't want passing tracks refused because of a branch or crossover, only laid shorter, but nobody told you then that the short end is left unjoined. On 12-17 you were fine with refusing between close stations.",
+    "text": "The Passing tracks button sometimes lays tracks that aren't joined to the line at one end, and trains can't use those (T-7631, a player's report). The fix joins them wherever there is room. When a branch leaves the line under about 25 to 39 m from the platform there is no room: should the button refuse with the message it already has, 'Passing tracks can't be laid at this station.', or lay them unjoined as it does now? I'd refuse. It touches your Track goal 4, 'A track you draw is refused only in these cases:', whose list has no branch in it; on 12-15 you took that case off the list and wanted the tracks laid shorter, but nobody told you then that the short end is left unjoined. On 12-17 you were fine with refusing between close stations.",
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
