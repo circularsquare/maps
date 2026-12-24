@@ -359,9 +359,13 @@ today's x2.27 (r3_landscale.txt).
   above). The lift by income adds little there. France's fall is all inside the open area (0.37 of today's), where today's
   0.5 gives 0.56 of no border against a real 0.11 (r5_fr-FR.txt); outside it France rises to 1.66. Japan falls most to
   China, 235,384 to 60,179.
-- **Small places get no long trips from most far countries in the prototype**: Hong Kong, Macau, Sint Maarten, Luxembourg,
+- **Small places got no long trips from most far countries in the prototype**: Hong Kong, Macau, Sint Maarten, Luxembourg,
   Monaco, Bahrain. A small place's coarse map cell goes to its neighbour. 3,523 pairs, whose real figures come to 129,243
-  legs a day. Landing A1 checks it.
+  legs a day, all at target 0 in the 15.89M. A1 as built (T-7577) reads a coarse cell that holds several countries at its
+  finer cells, so these pairs have unit legs and A2 gives them their targets: expect A2's world total about 0.15M to
+  0.2M above 15.89M (129,243 x 1.2 plus their lift; an estimate, not run). Left after A1: Macau, whose fine cell is shared
+  with Zhuhai (462,718 people on the field against 670,661 in its place; unit legs 1.6 times too few, 1.8 from far
+  away). C settles it for every place at once (unit legs counted from the rows), so no fix to the field for Macau.
 - **The lift is most of the figure** where a huge neighbour sits behind a border with little counted travel: India to
   China 47,698 (32,472 today, target 4,548), India to Bangladesh 42,680 (29,992, target 3,796).
 
@@ -488,6 +492,14 @@ trainworld orchestrator's to schedule. Minutes are builder time.
   rewrites only those two from the same helper when the table changes. `border_fit.py` reads the rows' `g_ab`, `t_ab`
   and refuses rows without them; its place-centre estimate goes. Data run: market-only pass, rows, fit, `--abroad`,
   rows. The game is unchanged.
+  - *Unit legs come from the rows, place to place* (added 12-23 after T-7577; allow about 20 min more, a guess). The
+    fit's unit legs and today's legs are counted as the game makes trips: the market scenario place to place, as
+    T-7577's `place_legs` counts today's, with every border at factor 1 and the abroad rates `g_ab`, `t_ab`. The field
+    then supplies only the two normalisers. Reason: on the field a destination weighs what its cells hold, in the game
+    what its place holds, and the two differ (9% over all pairs by legs; Macau 1.8 times from far away, Bahrain 1.49
+    from Saudi Arabia), so a factor fitted on the field gives the wrong trips in the game. Counted from the rows,
+    factor x unit legs is the game's trips for every place, and F's 5% check holds for Macau without a fix of its own.
+    The share of long legs overnight (the day-trip multiple) stays per field cell: it is a ratio.
 - **D. Sandbox border values above 1** (trainworld; app and sim; about 60 min; any time before F). One shared limit
   beside `savedBorders` in `saveFile.ts` (finite, 0 to a top value the registry build checks is above the table's
   largest factor) read by the clock worker's `border` op, `savedBorders` (so `sharedSave.ts` and both
@@ -620,7 +632,9 @@ trips to unzoned cells abroad would fall out of "elsewhere" (Nigeria has 20M of 
 - B, E: Rust suite passes; t1148 passes as on master (4 PASS lines, worst trips 5.8e-8 of the sim's); master's rows
   unchanged in `g`, `t`, `a`, `ta`, `dep`, `near`.
 - C: `market_check.py` reads every pack with 0 problems (master: 4,925 packs, 0 problems); every pack has the four
-  arrays; each zone's `zone_wg` at least its `zone_ng`; the game's figures on the real NYC save equal master's.
+  arrays; each zone's `zone_wg` at least its `zone_ng`; the game's figures on the real NYC save equal master's; the
+  fit's today's legs equal the rows' place to place for every pair (same count), Macau, Hong Kong, Luxembourg and
+  Bahrain named in the report.
 - D: a value of 5 typed in a sandbox holds, survives save and reload, passes the shared-save check, and undo then
   redo returns to it after 3 s (the case the read found).
 - F, on the new rows against master's in the same run: legs at home equal master's in every country (within 0.1%);
