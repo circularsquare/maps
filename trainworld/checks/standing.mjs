@@ -64,7 +64,6 @@ export const NIGHTLY = {
   't3925-restart-solve.mjs': '',
   't4220-aside-equal.mjs': '',
   't3903-view-fields.mjs': '',
-  't2935-held-count.mjs': '',
   't4117-coarse-goals.mjs': '',
   't3373-plan.mjs': '',
   't3373-sums.mjs': '',

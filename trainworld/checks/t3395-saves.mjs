@@ -1,6 +1,6 @@
 // T-3395 stage 2: the game side of protecting saves from damage, against a local shonei-server with the
 // save check (trainworldSaveCheck), two browser profiles: S signed in (dev sign-in), L signed out. Made-up
-// damaged saves are the real NYC save cut to 60%; a save "the server stored before its check" is made by
+// damaged saves are the typical save cut to 60%; a save "the server stored before its check" is made by
 // cutting its file in the server's scratch store after a whole upload.
 //   S: a damaged slot edited here is refused 422 and keeps its bytes, with the sync note, and is never sent
 //      again (one PUT over two loads); a slot whose account copy is damaged is left as it is; an account game
@@ -29,7 +29,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { GAME_NAVIGATION, launchChrome, REAL_SAVE, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, ANGLE, SHOTS, MAPS, NOISE } from './lib.mjs';
+import { playerSave } from './lib/player-saves.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -54,9 +55,10 @@ async function until(f, ms = 30000, step = 400) {
 }
 
 // ---- the saves
-const REAL = new Uint8Array(readFileSync(REAL_SAVE));
+const REAL = new Uint8Array(readFileSync(playerSave('typical')));
+const network = { lines: 50, stations: 690 };
 const DAMAGED = REAL.slice(0, Math.floor(REAL.length * 0.6));
-/** the real save, whole, with `fields` set in its header and its network passed through `net` */
+/** the typical save, whole, with `fields` set in its header and its network passed through `net` */
 const remade = (fields, net = (t) => t) => {
   const raw = gunzipSync(REAL), n = raw.readUInt32LE(4);
   const h = { ...JSON.parse(raw.subarray(8, 8 + n).toString('utf8')), ...fields };
@@ -80,22 +82,22 @@ src = join(src, '..', 'shonei-server');
 /** shonei-server at commit `rev` built into the temp folder: a shared clone (git only, no tar) checked out there */
 function buildServer(rev, name) {
   const tree = join(dataDir, 'src-' + name);
-  if (spawnSync('git', ['clone', '-q', '--shared', '--no-checkout', src, tree]).status !== 0) throw new Error('git clone failed');
-  const co = spawnSync('git', ['-C', tree, 'checkout', '-q', rev], { encoding: 'utf8' });
+  if (spawnSync('git', ['clone', '-q', '--shared', '--no-checkout', src, tree], { windowsHide: true }).status !== 0) throw new Error('git clone failed');
+  const co = spawnSync('git', ['-C', tree, 'checkout', '-q', rev], { windowsHide: true, encoding: 'utf8' });
   if (co.status !== 0) throw new Error('git checkout ' + rev + ' failed: ' + co.stderr);
   const go = existsSync('C:/Program Files/Go/bin/go.exe') ? 'C:/Program Files/Go/bin/go.exe' : 'go';
   const out = join(dataDir, name + '.exe');
-  const b = spawnSync(go, ['build', '-p', '1', '-o', out, '.'], { cwd: tree, encoding: 'utf8' });
+  const b = spawnSync(go, ['build', '-p', '1', '-o', out, '.'], { windowsHide: true, cwd: tree, encoding: 'utf8' });
   if (b.status !== 0) throw new Error('go build failed: ' + b.stderr);
   return out;
 }
-const head = spawnSync('git', ['-C', src, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+const head = spawnSync('git', ['-C', src, 'rev-parse', 'HEAD'], { windowsHide: true, encoding: 'utf8' }).stdout.trim();
 const exe = EXE ?? buildServer(head, 'shonei');
 if (!OLD_EXE && OLD_REV) OLD_EXE = buildServer(OLD_REV, 'shonei-old');
 const run = join(dataDir, 'run');
 mkdirSync(run);
 for (const f of ['traders.json', 'traderstock.json']) if (existsSync(join(src, f))) copyFileSync(join(src, f), join(run, f));
-server = spawn(exe, [], { cwd: run, stdio: 'ignore', env: { ...process.env, SHONEI_SECRET: 'local-check', SHONEI_DEV: '1' } });
+server = spawn(exe, [], { windowsHide: true, cwd: run, stdio: 'ignore', env: { ...process.env, SHONEI_SECRET: 'local-check', SHONEI_DEV: '1' } });
 if (!await until(() => fetch(SERVER + 'noritetsu/config').then((r) => r.ok), 30000)) throw new Error('the local server did not start');
 const cfg = await (await fetch(SERVER + 'noritetsu/config')).json();
 report('server has the save check', cfg.trainworldSaveCheck >= 1 && cfg.trainworldGames === true && cfg.dev === true, JSON.stringify({ check: cfg.trainworldSaveCheck }));
@@ -186,15 +188,15 @@ const storeOf = (p, key) => p.evaluate(async (key) => {
 }, key);
 const slotsOf = (p) => p.evaluate(async () => (await (await import('/src/workers/saveFile.ts')).listSlots()).map((s) => ({ key: s.key, name: s.name, lines: s.lines, damaged: !!s.damaged, cloud: s.cloud ?? null })));
 /** slots written into this browser: [key, bytes, name, at, edit, sync record or null, backups {tier: [bytes, at]}] */
-const inject = (p, slots) => p.evaluate(async (slots) => {
+const inject = (p, slots) => p.evaluate(async ([slots, network]) => {
   const sf = await import('/src/workers/saveFile.ts');
   for (const [key, bytes, name, at, edit, rec, backups] of slots) {
-    await sf.writeStored(key, { bytes: Uint8Array.from(bytes), at, day: 3, name, edit, origin: rec?.id ?? key, cities: ['nyc'], lines: 109, stations: 1756, cash: 100 });
+    await sf.writeStored(key, { bytes: Uint8Array.from(bytes), at, day: 3, name, edit, origin: rec?.id ?? key, cities: ['nyc'], ...network, cash: 100 });
     if (rec) await sf.writeSync(key, rec);
-    for (const [tier, [b, bat]] of Object.entries(backups ?? {})) await sf.writeStored('backup:' + key + ':' + tier, { bytes: Uint8Array.from(b), at: bat, day: 2, edit: bat, origin: rec?.id ?? key, lines: 109, stations: 1756, cash: 100 });
+    for (const [tier, [b, bat]] of Object.entries(backups ?? {})) await sf.writeStored('backup:' + key + ':' + tier, { bytes: Uint8Array.from(b), at: bat, day: 2, edit: bat, origin: rec?.id ?? key, ...network, cash: 100 });
   }
-}, slots);
-const shot = (p, name) => p.screenshot({ path: join(ARTIFACTS, name) });
+}, [slots, network]);
+const shot = (p, name) => p.screenshot({ path: join(SHOTS, name) });
 const text = (p, sel) => p.locator(sel).first().innerText().catch(() => '');
 
 const S = await device('s'), L = await device('l');
@@ -254,7 +256,7 @@ try {
   await s.click(row5 + ' .save-version-open');
   await inGame(s);
   const opened5 = await until(async () => { const l = await slotsOf(s); const act = await s.evaluate(async () => (await import('/src/workers/clockClient.ts')).saveSlotsState.value.active); const x = l.find((y) => y.key === act); return x?.lines ? { x, act } : null; }, 60000);
-  report('the pinned copy opens as a new game', !!opened5 && opened5.x.lines > 100 && opened5.act.startsWith('slot-') && opened5.x.cloud?.id !== G5, JSON.stringify(opened5?.x));
+  report('the pinned copy opens as a new game', !!opened5 && opened5.x.lines === network.lines && opened5.act.startsWith('slot-') && opened5.x.cloud?.id !== G5, JSON.stringify(opened5?.x));
   const a5 = await gameOf(G5);
   report('the damaged game on the account is untouched', a5?.rev === 2, 'rev ' + a5?.rev);
 
@@ -288,7 +290,7 @@ try {
   await s.click(row4 + ' .save-version-open');
   await inGame(s);
   const opened4 = await until(async () => { const l = await slotsOf(s); const act = await s.evaluate(async () => (await import('/src/workers/clockClient.ts')).saveSlotsState.value.active); const x = l.find((y) => y.key === act); return x?.lines && act !== 'slot-g4' ? { x, act } : null; }, 60000);
-  report('Open a copy: the pinned copy plays in a slot of its own', !!opened4 && opened4.x.lines > 100, JSON.stringify(opened4?.x));
+  report('Open a copy: the pinned copy plays in a slot of its own', !!opened4 && opened4.x.lines === network.lines, JSON.stringify(opened4?.x));
   const after4 = await storeOf(s, 'slot-g4');
   report('Open a copy: the damaged original stays', after4.bytes === DAMAGED.length && (await gameOf(G4))?.rev === 1);
 
@@ -373,7 +375,7 @@ try {
   await l.click(row1 + ' .save-version-open');
   await inGame(l);
   const openedL = await until(async () => { const ls = await slotsOf(l); const act = await l.evaluate(async () => (await import('/src/workers/clockClient.ts')).saveSlotsState.value.active); const x = ls.find((y) => y.key === act); return x?.lines && !['slot-l1', 'slot-l2'].includes(act) ? x : null; }, 60000);
-  report('the good copy opens as a copy; the damaged slot stays', !!openedL && openedL.lines > 100 && (await storeOf(l, 'slot-l1')).bytes === DAMAGED.length, JSON.stringify(openedL));
+  report('the good copy opens as a copy; the damaged slot stays', !!openedL && openedL.lines === network.lines && (await storeOf(l, 'slot-l1')).bytes === DAMAGED.length, JSON.stringify(openedL));
   // slot-l2 failed to load, so its bytes were kept aside; deleting the game takes them too
   const asideOf = async (key) => (await storeOf(l, key)).keys.filter((k) => String(k).startsWith('unreadable-') && String(k).endsWith(':' + key));
   const aside2 = await asideOf('slot-l2');
@@ -501,7 +503,7 @@ try {
     const run2 = join(dataDir, 'run-old');
     mkdirSync(run2);
     for (const f of ['traders.json', 'traderstock.json']) if (existsSync(join(src, f))) copyFileSync(join(src, f), join(run2, f));
-    server = spawn(OLD_EXE, [], { cwd: run2, stdio: 'ignore', env: { ...process.env, SHONEI_SECRET: 'local-check', SHONEI_DEV: '1' } });
+    server = spawn(OLD_EXE, [], { windowsHide: true, cwd: run2, stdio: 'ignore', env: { ...process.env, SHONEI_SECRET: 'local-check', SHONEI_DEV: '1' } });
     if (!await until(() => fetch(SERVER + 'noritetsu/config').then((r) => r.ok), 30000)) throw new Error('the old server did not start');
     const ocfg = await (await fetch(SERVER + 'noritetsu/config')).json();
     report('old server: no save check', ocfg.trainworldSaveCheck === undefined && ocfg.trainworldGames === true);

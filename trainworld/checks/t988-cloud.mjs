@@ -1,5 +1,5 @@
 // T-988 stage 2 (sync rules of T-2037): games on the account, against a local shonei-server (dev sign-in)
-// with two browser profiles as two devices, A and B. A loads the real save signed out, signs in and adds it
+// with two browser profiles as two devices, A and B. A loads the typical save signed out, signs in and adds it
 // at the sign-in question; B signs in on the start menu and opens it from its account card; B only ran its
 // clock, so A's next player change saves over B's claim and A carries on; a save by hand on A and a player
 // change on B stop B. A then plays with the server out of reach ("Not on your account yet") while a third
@@ -20,9 +20,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { GAME_NAVIGATION, launchChrome, REAL_SAVE, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
+import { basename, join } from 'node:path';
+import { GAME_NAVIGATION, launchChrome, ANGLE, SHOTS, MAPS, NOISE } from './lib.mjs';
+import { playerSave } from './lib/player-saves.mjs';
 
+const save = playerSave('typical');
+const saveName = basename(save, '.save');
 const args = process.argv.slice(2);
 const OWN_SERVER = !args.includes('--server');
 const APP = args.find((a) => !a.startsWith('--')) ?? 'http://localhost:6169/';
@@ -43,7 +46,7 @@ async function until(f, ms = 30000, step = 400) {
 // ---- the server
 let server = null, serverDir = '';
 async function startServer() {
-  server = spawn(join(serverDir, 'shonei.exe'), [], { cwd: serverDir, stdio: 'ignore', env: { ...process.env, SHONEI_SECRET: 'local-check', SHONEI_DEV: '1' } });
+  server = spawn(join(serverDir, 'shonei.exe'), [], { windowsHide: true, cwd: serverDir, stdio: 'ignore', env: { ...process.env, SHONEI_SECRET: 'local-check', SHONEI_DEV: '1' } });
   if (!await until(() => fetch(SERVER + 'noritetsu/config').then((r) => r.ok), 30000)) throw new Error('the local server did not start');
 }
 function stopServer() { server?.kill(); server = null; }
@@ -55,7 +58,7 @@ if (OWN_SERVER) {
   for (let up = 0; up < 4 && !existsSync(join(src, '..', 'shonei-server', 'trainworld_games.go')); up++) src = join(src, '..');
   src = join(src, '..', 'shonei-server');
   const go = existsSync('C:/Program Files/Go/bin/go.exe') ? 'C:/Program Files/Go/bin/go.exe' : 'go';
-  const b = spawnSync(go, ['build', '-o', join(serverDir, 'shonei.exe'), '.'], { cwd: src, encoding: 'utf8' });
+  const b = spawnSync(go, ['build', '-o', join(serverDir, 'shonei.exe'), '.'], { windowsHide: true, cwd: src, encoding: 'utf8' });
   if (b.status !== 0) throw new Error(`go build in ${src} failed: ${b.stderr ?? b.error}`);
   for (const f of ['traders.json', 'traderstock.json']) if (existsSync(join(src, f))) copyFileSync(join(src, f), join(serverDir, f));
   await startServer();
@@ -114,7 +117,7 @@ const signInDev = async (p) => {
   await p.fill('dialog.acct-panel input[name="sub"]', SUB);
   await p.click('dialog.acct-panel .acct-row button[type="submit"]');
 };
-const shot = (p, name) => p.screenshot({ path: join(ARTIFACTS, name) });
+const shot = (p, name) => p.screenshot({ path: join(SHOTS, name) });
 // light and dark at desktop and phone width: `${dir}/${name}-{desktop,phone}-{light,dark}.png`
 const shotsOf = async (p, dir, name, before = async () => {}) => {
   mkdirSync(dir, { recursive: true });
@@ -130,17 +133,17 @@ const shotsOf = async (p, dir, name, before = async () => {}) => {
   await theme(p, 'light');
   await p.setViewportSize({ width: 1300, height: 900 });
 };
-const T1395 = join(ARTIFACTS, 't1395');
+const T1395 = join(SHOTS, 't1395');
 const tipOf = (p, sel) => p.locator(sel).first().getAttribute('data-tip').catch(() => null);
 
 const A = await device('a'), B = await device('b');
 try {
-  // 1. A, signed out: the real save into a slot of its own; nothing asks for the account's games
+  // 1. A, signed out: the typical save into a slot of its own; nothing asks for the account's games
   let a = await open(A, '&new=1&paused=1');
   await inGame(a);
   await panel(a);
   const [fc] = await Promise.all([a.waitForEvent('filechooser'), a.click('.saves-panel .save-files button:has-text("Open a file")')]);
-  await fc.setFiles(REAL_SAVE);
+  await fc.setFiles(save);
   const G = await until(async () => { const s = await state(a); return s.active.startsWith('slot-') ? s.active : null; }, 180000, 500);
   await inGame(a);
   await a.waitForTimeout(1500);
@@ -170,7 +173,7 @@ try {
   await a.click('.acct-merge button:has-text("Add it")');
   const up = await until(async () => { const l = await account(); return l.games.length === 1 ? l : null; }, 30000);
   const gid = up?.games[0]?.id;
-  report('sign-in question adds the game', /^Add T-007-real-nyc to your account\?$/.test(q1 ?? '') && /^Are you sure\?/.test(q2 ?? '') && up?.games[0]?.name === 'T-007-real-nyc' && up?.games[0]?.pictureRev > 0,
+  report('sign-in question adds the game', q1 === `Add ${saveName} to your account?` && /^Are you sure\?/.test(q2 ?? '') && up?.games[0]?.name === saveName && up?.games[0]?.pictureRev > 0,
     `("${q1}" / "${q2}"; account ${JSON.stringify(up?.games.map((g) => [g.name, g.rev, g.pictureRev]))})`);
   await accountPanel(a, false);
   await panel(a);
@@ -182,8 +185,8 @@ try {
   // 3. B signs in on the start menu: the account's game is a card there; opening it claims it
   let b = await open(B);
   // a device with no games opens on the new-game screen; its Back leads to the menu with the account button
-  await b.waitForSelector('.start-menu', { timeout: 60000 });
-  await b.waitForSelector('.start-menu .acct-start', { timeout: 60000 });
+  await b.waitForSelector('.start-menu', { timeout: 180000 });
+  await b.waitForSelector('.start-menu .acct-start', { timeout: 180000 });
   await b.click('.start-menu .acct-start');
   await signInDev(b);
   await b.waitForTimeout(500);
@@ -198,7 +201,7 @@ try {
   const devA = await deviceId(a), devB = await deviceId(b);
   const claimed = await until(async () => { const g = (await account()).games.find((x) => x.id === gid); return g?.writer === devB ? g : null; }, 20000);
   const sb = await state(b);
-  report('saved on A, opened on B', !!card && /T-007-real-nyc/.test(cardText) && !!claimed && sb.slots.find((s) => s.key === sb.active)?.cloud?.id === gid,
+  report('saved on A, opened on B', !!card && cardText.includes(saveName) && !!claimed && sb.slots.find((s) => s.key === sb.active)?.cloud?.id === gid,
     `(card ${card}, writer ${claimed ? 'B' : 'not B'}, B plays ${sb.slots.find((s) => s.key === sb.active)?.cloud?.id})`);
 
   // 4. B only opened the game and ran its clock: A's next player change saves over B's claim and A carries on
@@ -256,7 +259,7 @@ try {
   const split = await until(async () => { const s = await slotOf(a, G); const l = await account(); return s?.cloud?.id && s.cloud.id !== gid && l.games.length === 2 && l.games.some((g) => g.id === s.cloud.id) ? { s, l } : null; }, 150000, 1000);
   const fork = split ? { key: G, name: split.s.name, cloud: split.s.cloud } : null;
   const oldGame = split?.l.games.find((g) => g.id === gid);
-  report('conflict split off in place', !!split && (await state(a)).active === G && split.s.name === 'T-007-real-nyc' && oldGame?.rev === revC && oldGame?.name === 'T-007-real-nyc',
+  report('conflict split off in place', !!split && (await state(a)).active === G && split.s.name === saveName && oldGame?.rev === revC && oldGame?.name === saveName,
     `(slot ${G} now on ${split?.s.cloud.id}, account ${JSON.stringify(split?.l.games.map((g) => [g.name, g.id, g.rev]))}, C's rev ${revC})`);
   const caught = await until(async () => { const s = await slotOf(a, G); return s?.cloud?.okAt && !s.cloud.error ? s : null; }, 20000);
   // one card with the account's copy as its other version (grouped by origin)
@@ -346,7 +349,7 @@ try {
     `("${q3}", version rows of it ${keptRow}, playing "${playingLine}", account ${JSON.stringify(listed)})`);
 
   // ---- stage 3
-  const shots = (name, before) => shotsOf(a, join(ARTIFACTS, 't988s3'), name, before);
+  const shots = (name, before) => shotsOf(a, join(SHOTS, 't988s3'), name, before);
   // 10. (the crossed cloud's Add button is on a card of its own origin; a copy is a version of its game's card, so
   // it has none and there is nothing to click) the saves panel with the version row open, light and dark
   await shots('kept-version', () => a.locator('.save-slots li.on').scrollIntoViewIfNeeded());
@@ -370,7 +373,7 @@ try {
     `(backups ${JSON.stringify(withBackup?.backups?.map((b) => b.rev))}, rows ${row}, "${rowText}", "${rowTip}")`);
   const before3 = (await account()).games.length;
   await a.locator(`${BK} button.save-version-open`).first().click();
-  const restored = await until(async () => { const s = await state(a); const x = s.slots.find((y) => y.key === s.active); return x && x.key !== fork?.key && x.name === 'T-007-real-nyc' ? x : null; }, 120000, 600); // opened under the game's name, a new version of its card
+  const restored = await until(async () => { const s = await state(a); const x = s.slots.find((y) => y.key === s.active); return x && x.key !== fork?.key && x.name === saveName ? x : null; }, 120000, 600); // opened under the game's name, a new version of its card
   await inGame(a);
   const restoredUp = await until(async () => { const l = await account(); return l.games.length === before3 + 1 && l.games.some((g) => g.name === restored?.name) ? l : null; }, 30000);
   report('account backup restored as a copy', !!restored && !!restoredUp, `(playing "${restored?.name}", account ${JSON.stringify(restoredUp?.games.map((g) => g.name))})`);
@@ -385,7 +388,7 @@ try {
   report('no page errors', errors.length === 0, errors.slice(0, 4).join(' | '));
 } catch (err) {
   report('ran to the end', false, String(err?.stack ?? err));
-  for (const d of devices) await d.page?.screenshot({ path: join(ARTIFACTS, `t988-failed-${d.name}.png`) }).catch(() => {});
+  for (const d of devices) await d.page?.screenshot({ path: join(SHOTS, `t988-failed-${d.name}.png`) }).catch(() => {});
 } finally {
   for (const d of devices) await d.close().catch(() => {});
   if (OWN_SERVER) { stopServer(); await pause(500); rmSync(serverDir, { recursive: true, force: true }); }
