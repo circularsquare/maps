@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1064",
+      "text": "Lines that reverse at a track end partway get the crossover they need.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7460",
+      "by": "t7460",
+      "at": "2026-12-24T06:37:47Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1063",
       "text": "Copying a bus line works again.",
       "edited": null,
