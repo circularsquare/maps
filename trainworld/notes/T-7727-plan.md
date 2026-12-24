@@ -39,7 +39,7 @@ condition for all edits alike: whether the line's stops are being edited.
   estimate fails it. If it does and the cause isn't found in two tries, stop and report the shape.
 - `edit-steps.mjs`: three steps, each the hover (`via_path`) and click (`add_line_via`) of a waypoint on the line's own track, halfway along:
   `busy-waypoint` (the busiest line), `long-waypoint` (the line with most stops), `loop-waypoint` (the loop with most stops). Nothing counts this
-  hover today. On the big save the last two are line 226 (117 stops) and line 272 (63), about 15 and 30 s a hover on master.
+  hover today. On the big save the last two are line 35 (166 stops) and line 272 (63), about 60 and 30 s a hover on master.
 - Stop rule for A: `edit-work.mjs` against master in the same run. `busy-waypoint` and `long-waypoint` lower, `loop-waypoint` and every stop step no higher. Otherwise stop and report.
 
 ## 3. Landing B: one path for stops and waypoints
@@ -99,16 +99,11 @@ condition for all edits alike: whether the line's stops are being edited.
 | under about 450 m | wrongly refused, up to the stretch trains already turn on | wrongly refused |
 
 - A **stop** at such spots goes in and the line runs (dead ends of 1,500, 1,900 and 2,080 in the scene, Auto-build on and off). So trains can get there.
-- **Likely cause, first column.** Running on to a track end and turning short of it in a shunt are stored as the same search state (`cycle.rs#passes_vias` says so).
-  The cheaper short turn replaces the true way, and only the finished trip is checked, so nothing is left. A joint in the dead end makes the two different
-  states, and then the click goes in (2 of 2). Not proven by a trace.
-- **Second column under 450 m: cause unknown.** A joint does not help (4 tried). The limit is `THROAT_MAX_M`, 450 m from the crossover, where trains may run
-  back against a track's direction. `stubs_use_single` is also checked only on the finished trip, so it may be the same fault.
-- **The fix to try**: count a waypoint as passed at the step that reaches it, by where the shunt really turns, so the two states differ. Same for the second
-  check if a trace shows it. It is a landing of its own because it changes the search for every line with waypoints.
-- **Done for T-7447**: every cell above goes in and the line runs, or asks for a crossover with Auto-build off. Asserts go in
-  `t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover`.
-- If T-7447 isn't fixed when B is ready, B lands without section 3a and the refusal stays. B alone does not remove these refusals.
+- **Two faults, both traced** (`notes/T-7447-plan-2.md`). First column: the search keeps a cheaper trip that runs to the bare end and back on the same track, which is
+  stored as a short shunt and misses the waypoint, and drops the good one. Under 450 m: the crossover asked for at the dead end is laid beside the station's.
+- **The fix**: skip that turn in the search, and lay at the bare end. With both tried in a tree, every cell above goes in and runs, or asks for a crossover with Auto-build
+  off. No extra search work on the big save's busiest and longest lines.
+- If T-7447 isn't in when B is ready, B lands without section 3a and the refusal stays. B alone does not remove these refusals.
 
 **What the player will see from B.** With Auto-build on, adding, moving or removing a waypoint, or turning a line's end around a loop, builds a crossover partway
 along the line when it saves more than 20 seconds on the round trip. The Shift hover draws the way the click builds. A waypoint on track the trains can't
@@ -156,6 +151,8 @@ About 1,000 M steps take 0.25 s.
 - **Loops are the slow case, today too.** (The 117-stop line is not one.) `cycle_floor` gives a loop nothing, so no hop is skipped and both searches run on every hop. With B the two big
   loops would cost about 1.65 times today: 470,000 M (about 2 minutes) and 190,000 M (50 s), before what A saves inside each search and
   what pricing the best hop first saves. Neither is measured on a loop.
+- A 166-stop line (35) that my count left out, as its filter took only running lines in order, is slower still on one track: 62 s a hover in the Rust test build. `long-waypoint` takes
+  whichever line with a route has the most stops.
 - **A drag stays quick**: it only moves the dot. The release is one edit, about the cost of one hover.
 - **Stop rule for B**: all three waypoint steps no higher than **master in the same run**, and no higher than master before A (A's saved run). No stop step
   higher than master in the same run. Otherwise stop and report the counts, and B does not land. If only `loop-waypoint` fails, say so: the next thing
@@ -295,7 +292,7 @@ shows while editing stops). In-game strings: B `issues.viaRoute` out, `issues.vi
 
 ## Estimate and builder
 
-- A about 60 min, B about 100 min, C about 75 min, T-7447 before B not estimated (one cause is unknown). Wall time from launch to landing of similar track edits on 12-24: T-7544 53 min (182 lines added), T-7599 98 min (115), T-7671 109 min
+- A about 60 min, B about 100 min, C about 75 min, T-7447 before B about 45 min. Wall time from launch to landing of similar track edits on 12-24: T-7544 53 min (182 lines added), T-7599 98 min (115), T-7671 109 min
   (143). T-7618, the change before this one, took 7 hours for 915 lines, so B stops after step 4 and hands back if it is past 100 min.
 - Builder: Claude Opus for A and B, Gemini Neon for C. An estimate that is too high loses routes silently, as T-7618's plan said. Gemini Neon can check.
 
