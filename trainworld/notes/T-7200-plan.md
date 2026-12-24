@@ -68,10 +68,10 @@ A row right under "Waiting for faster trains", with each end that has a wait und
 - It follows the period running now, like the other rows. A line can have it at rush hour and not at night.
 - "Average speed" stays as it is. Anita didn't ask for a change there.
 
-**If T-7653 lands first** (notes/T-7653.md; not decided yet): `line_end_k` still holds whole gaps per end and period, so
-nothing in this plan's code changes. The numbers get smaller: a line set by headway keeps a gap only where at least 1 in 4
-of its trains needs it. Then Cranford has no row at all, the A in the rush shows 12 min at Marble Hill and 6 at Battery Pl
-(60 and 12 today), and the row is on 15 lines in place of 38 in the 7 saves that have any. The proof line changes with it (below).
+**If T-7653 lands first** (notes/T-7653-plan.md): `line_end_k` still holds whole gaps per end and period, so nothing in this
+plan's code changes. Some numbers get smaller: the A in the rush shows 12 min at Marble Hill and 6 at Battery Pl (60 and 12
+today; 42 and 12 with only its part 1). Cranford keeps its row as it is, so the proof below stays. Only the 1 in 4 rule, not
+planned now, would take Cranford's row away.
 
 ## Strings, for Anita to read later
 
@@ -157,8 +157,6 @@ no `--full`, no figure diff and no benchmark.
 - Each end shows a whole number of the line's gaps for the period on screen. In the model alone: 10 min at Babylon and 10
   at Plainfield from morning to afternoon (10 min headway), 20 and 20 in the evening (20 min headway). The full game may
   settle on another whole number; compare with `line_rows` read in the page, not with these.
-  **After T-7653**, open **LIRR Main Line DT** in place of Cranford: 12 min at Stony Brook from morning to afternoon and 20 there in the
-  evening, nothing at World Trade Center (counted from today's timetables, so read `line_rows` here too).
 - The rows add up to "Round trip", within 1 s per row shown for rounding.
 - In the night period the row is gone (Cranford stores no wait there). If the clock isn't there, the unit test's zero is enough.
 
