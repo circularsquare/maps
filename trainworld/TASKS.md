@@ -123,6 +123,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The 237 MB more than 0.4.7.4 is probably not real: the speed tool ran 0.4.7.4 with a blank map. About 485 MB on New York; 270-310 of it is accounted for. Known savings: the old drawing's 44 bytes per segment go with T-7302 (about 14 MB). First read 0.4.7.4 again with its map drawn (T-7306).
   - Goal: A New York sized game settles within 100 MB of 0.4.7.4, or what keeps the memory is written down
   - Other: notes/speed-0.4.7.4-vs-0.5.0.6.md, notes/T-6192.md
+- T-7720 [P3] {L:loading} One worker layout in the code
+  - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
+  - Goal: Both switches and the layouts behind them are gone
+  - Other: After T-6260
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -612,7 +616,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7716 [P1] {L:schematic-layout} Saving the schematic as a picture doesn't crash the game
+- T-7716 [P1] {L:schematic-layout} Saving the schematic as a picture doesn't crash the game (taking, 2026-12-24, agent t7716)
   - Context: A 0.5.1.1 player (16 GB) saved the line map as a picture: the map's graphics went, then the game crashed. Likely, not proven: the picture may reach 120 million pixels, about 480 MB, in one go (picture() in diagram/view.ts).
   - Goal: The picture downloads and the map stays, on a big network too
   - Other: Report 1798137745, notes/player-bugs-2026-12-24.md
