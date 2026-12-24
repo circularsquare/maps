@@ -84,7 +84,7 @@ impl TrackApi {
                 d.vias = vias;
                 d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, runs);
                 let d_backup = d.clone();
-                let r = self.run_line_turnbacks(id, d);
+                let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Add, crossovers::MidRun::UntilClosed, None));
                 if r == 0 {
                     return 0;
                 }
@@ -123,7 +123,7 @@ impl TrackApi {
         {
             d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
         }
-        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal, None))
+        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal, crossovers::MidRun::UntilClosed, None))
     }
 
     /// T-4929, T-4984, T-5175: line `id`'s waypoints in running order, six numbers each: the piece, its track's slot,
@@ -249,10 +249,9 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
     let build_ret = || run_hop_cands(1, &back_stops, &back_stops, after, prefer);
 
     type OnTrackBest = (bool, crate::track::net::RouteCost, Vec<Via>, [Vec<PathEntry>; 2], Via);
-    let run_pass1 = |ret_cands: &mut Option<Vec<(u8, u32, (u32, u32))>>| -> (Option<OnTrackBest>, bool) {
+    let run_pass1 = |ret_cands: &mut Option<Vec<(u8, u32, (u32, u32))>>| -> Option<OnTrackBest> {
         let mut best: Option<OnTrackBest> = None;
-        let mut capped = false;
-        let mut try_on_track = |cands: &[(u8, u32, (u32, u32))], best: &mut Option<OnTrackBest>| {
+        let try_on_track = |cands: &[(u8, u32, (u32, u32))], best: &mut Option<OnTrackBest>| {
             for &(run, hop_idx, hop) in cands {
                 if one_way_loop && run == 1 {
                     continue;
@@ -269,7 +268,6 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                     // Only bound once `best` keeps its return and is non-past: a `keeps_back` or non-past candidate beats it at any cost.
                     let ub = best.as_ref().filter(|b| b.0).map_or(f64::INFINITY, |b| b.1.search_limit() - 0.001);
                     let Some(cy) = route_via_cand(net, id, &cand, false, ub, from.see(net, &cand)) else { continue };
-                    capped |= cy.capped;
                     if cy.runs[0].is_empty()
                         || (!is_loop && (cy.runs[1].is_empty() || net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_some()))
                         || ((run == 1 || (is_loop && had_back)) && cy.runs[1].is_empty())
@@ -289,26 +287,24 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
             let rc = ret_cands.get_or_insert_with(&build_ret);
             try_on_track(rc, &mut best);
         }
-        (best, capped)
+        best
     };
 
     #[cfg(test)]
     let best = if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-        let (on, on_cap) = crate::track::net::with_bound(crate::track::net::Bound::On, || run_pass1(&mut ret_cands));
-        let (off, off_cap) = crate::track::net::with_bound(crate::track::net::Bound::Off, || run_pass1(&mut ret_cands));
-        if !on_cap && !off_cap {
-            assert_eq!(
-                on.as_ref().map(|b| (&b.2, &b.3, b.4)),
-                off.as_ref().map(|b| (&b.2, &b.3, b.4)),
-                "bounded and unbounded via_slot disagreed on line {id}"
-            );
-        }
+        let on = crate::track::net::with_bound(crate::track::net::Bound::On, || run_pass1(&mut ret_cands));
+        let off = crate::track::net::with_bound(crate::track::net::Bound::Off, || run_pass1(&mut ret_cands));
+        assert_eq!(
+            on.as_ref().map(|b| (&b.2, &b.3, b.4)),
+            off.as_ref().map(|b| (&b.2, &b.3, b.4)),
+            "bounded and unbounded via_slot disagreed on line {id}"
+        );
         on
     } else {
-        run_pass1(&mut ret_cands).0
+        run_pass1(&mut ret_cands)
     };
     #[cfg(not(test))]
-    let best = run_pass1(&mut ret_cands).0;
+    let best = run_pass1(&mut ret_cands);
     if let Some((_, _, vias, runs, placed)) = best {
         return Some(ViaSlot::OnTrack(vias, runs, placed));
     }

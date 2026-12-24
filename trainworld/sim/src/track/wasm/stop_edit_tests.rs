@@ -141,16 +141,12 @@ fn y_line() -> (TrackApi, u32, [u32; 8]) {
 #[test]
 fn t6342_bounded_pick_matches() {
     use crate::track::net::{with_bound, Bound};
-    use crate::track::wasm::platforms::{beats_choice, take_end_skips, take_slot_cuts};
+    use crate::track::wasm::platforms::beats_choice;
 
     let click = |mode| with_bound(mode, || {
         let (mut a, id, [s0, s1, t, _, _, b1, b2, b3]) = y_line();
         let before = a.w.net.line_data(id).unwrap();
-        take_slot_cuts();
-        take_end_skips();
         assert_eq!(a.toggle_stop(id, s1), 0, "{}", a.issues());
-        assert_eq!(take_slot_cuts() > 0, mode == Bound::On, "only the bounded click prunes slots");
-        assert_eq!(take_end_skips() > 0, mode == Bound::On, "only the bounded click skips losing end gaps");
         let net = &a.w.net;
         assert_eq!(net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
         let near = net.line_data(id).unwrap();
@@ -163,6 +159,100 @@ fn t6342_bounded_pick_matches() {
         near.runs
     });
     assert_eq!(click(Bound::On), click(Bound::Off));
+}
+
+/// Adding a stop to a line with a one-way stop on a loop off its main track, which the other way doesn't go by: every
+/// place's floor is under its price (`choose_slots` checks it), and leaving places out by it changes no pick.
+#[test]
+fn t7618_a_bound_drops_no_winner() {
+    use crate::track::net::{with_bound, Bound};
+    use crate::track::wasm::test_util::scenes;
+    let click = |mode| {
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 8000.0, &[(500.0, "A"), (6300.0, "Q"), (7500.0, "C")]);
+        let [st_a, q, c] = stations[..] else { unreachable!() };
+        let main = |a: &TrackApi, x: f64| [2.0, scenes::piece_near(a, x, 0.0) as f64, x, 0.0, 0.0];
+        let ends = [main(&a, 1500.0), main(&a, 5500.0)].concat();
+        assert_eq!(a.add_route(&ends, &[2600.0, 700.0, 0.0, 0.0, 4400.0, 700.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+        let e = scenes::piece_near(&a, 3500.0, 700.0);
+        assert_eq!(a.add_station(3, e, 3500.0, 700.0, 120, "P".into()), 0, "{}", a.issues());
+        let p = scenes::station_named(&a, "P");
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[st_a, c], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.one_way_stop(l, p), 0, "{}", a.issues());
+        assert_eq!(a.line_one_stops(l), [p]);
+        with_bound(mode, || assert_eq!(a.toggle_stop(l, q), 0, "{}", a.issues()));
+        assert!(!a.line_broken(l) && a.line_one_stops(l) == [p]);
+        a.w.net.line_runs(l).clone()
+    };
+    let [on, off, checked] = [Bound::On, Bound::Off, Bound::Check].map(click);
+    assert_eq!(on, off);
+    assert_eq!(on, checked);
+}
+
+/// Where the quickest place for a stop can't be built, a click takes the next that can, and the line runs on.
+#[test]
+fn t7618_a_click_takes_a_place_it_can_build() {
+    use crate::track::wasm::test_util::scenes;
+    let click = |refuse: bool| {
+        let mut s = scenes::y_junction();
+        stop_places::REFUSE_PLACES.set(refuse.into());
+        let hover = s.a.click_path(s.main_line, s.branch);
+        assert_eq!(stop_places::REFUSE_PLACES.get(), 0);
+        // (the stop order looked for after a click is no part of the hover)
+        let picks = s.a.w.stop_memo.pick.clone();
+        let code = order_table::with_order(false, || s.a.toggle_stop(s.main_line, s.branch));
+        assert!(picks.is_some_and(|(_, p)| p.is_ok_and(|p| p.retried == refuse)), "the click takes the hover's place");
+        assert_eq!(code, 0, "{}", s.a.issues());
+        s.a.settle_owed();
+        assert!(!s.a.line_broken(s.main_line) && s.a.issue_kinds().is_empty(), "{}", s.a.issues());
+        assert_eq!(lines::tail_rows(&hover, 3), s.a.line_polylines_of(&[s.main_line]).as_slice(), "refused {refuse}: the hover shows the click");
+        let name = |&n: &u32| s.a.w.net.station_name(n).to_string();
+        s.a.w.net.line_stops(s.main_line).iter().map(name).collect::<Vec<_>>()
+    };
+    assert_eq!(click(false), ["Branch", "Trunk", "Main"]);
+    assert_eq!(click(true), ["Trunk", "Main", "Branch"]);
+
+    // Where no place can be built, the click is refused, after a hover or without one, and the line runs on.
+    for hovered in [false, true] {
+        let mut s = scenes::y_junction();
+        let was = s.a.w.net.line_data(s.main_line);
+        stop_places::REFUSE_PLACES.set(usize::MAX);
+        if hovered {
+            s.a.click_path(s.main_line, s.branch);
+        }
+        assert_ne!(s.a.toggle_stop(s.main_line, s.branch), 0);
+        stop_places::REFUSE_PLACES.set(0);
+        assert!(!s.a.issues.is_empty() && !s.a.line_broken(s.main_line));
+        assert_eq!(s.a.w.net.line_data(s.main_line), was);
+    }
+
+    // A stop whose quickest place is in the middle, over a crossover not laid yet, though trains could go the long way
+    // around without one.
+    use crate::track::wasm::crossovers::detour::detour_tests::{add_west_feeder_station, trunk_with_detour_loop};
+    let line = || {
+        let (mut a, mid, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
+        let w = add_west_feeder_station(&mut a);
+        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 60.0, 4, 0, "L".into()), 0, "{}", a.issues());
+        (a, [w, mid, b])
+    };
+    let secs = |a: &TrackApi| route_search::line_cycle_cost(&a.w.net, 1, &a.w.net.line_data(1).unwrap()).unwrap();
+    let crossovers = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.is_crossover_single(e)).count();
+    let (mut a, [w, mid, b]) = line();
+    assert_eq!(a.set_stops(1, &[w, mid, b]), 0, "{}", a.issues());
+    let around = secs(&a);
+    let (mut a, _) = line();
+    a.set_auto_crossovers(true);
+    assert_eq!(a.toggle_stop(1, mid), 0, "{}", a.issues());
+    let trip = secs(&a);
+    assert_eq!((a.w.net.line_stops(1), a.line_broken(1)), (&[w, mid, b][..], false));
+    assert!(crossovers(&a) > 0 && trip < around, "{trip} s with the stop, {around} without a crossover");
+    for order in [[mid, w, b], [w, b, mid]] {
+        let (mut a, _) = line();
+        a.set_auto_crossovers(true);
+        if a.set_stops(1, &order) == 0 && !a.line_broken(1) {
+            assert!(trip <= secs(&a) + 0.001, "{trip} s in the middle, {} as {order:?}", secs(&a));
+        }
+    }
 }
 
 /// T-1899: A - JA, then from JA to JB a direct stretch (10 km) and a long way round north through

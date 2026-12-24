@@ -402,7 +402,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   while the worked-out return passes — stores its return (`Network::partner_back`
   where every step is a valid move or turn, else the cycle router). A return that passes the route and gap
   checks stays put. After repairs, a running line whose return failed those checks or whose route was repaired
-  gets the same crossover choice as an edit, unless the mend already laid it. With Auto-build crossovers
+  gets its turnbacks as an edit does, unless the mend already laid them, and a crossover partway only while it has no round
+  trip without one. With Auto-build crossovers
   off, this final pass routes the line on existing track. Every load step routes a line whose saved route was all built
   on built track first (`TrackWorld::was_built`, noted before the first of them; a line saved with no return counts by its partner tracks).
   An open two-way line keeps its return stops even when no return path works,
@@ -643,7 +644,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   speed. A direct single-track draw with no corners whose ends fall on the same track of the same piece is refused
   (`CrossingOverlap`) instead of laying an overlapping rail; non-adjacent tracks outside stations fall back as before. On double track whose
   tracks run opposite ways no through line takes one (it leads against the other track's way).
-- **Crossover offers** (T-3975, T-5054, T-5055; `wasm/crossovers.rs`, `wasm/detour.rs`, `app/src/game/crossoverOffer.ts`): when a rail line's own stop, platform or waypoint edit fails to reach a track without a crossover (`Auto-build crossovers` off) or routes a changed hop on 2+ track pieces `>= 1.5x` as long or `>= 2` minutes slower than a direct crossover route, the game previews the planned S-curve crossover(s) and offers to build them (with the minutes saved on a detour, and `Keep this way` to decline). Detour offers are never auto-built and never run during non-line track edits.
+- **Crossover offers** (T-3975, T-5054, T-5055; `wasm/crossovers.rs`, `wasm/detour.rs`, `app/src/game/crossoverOffer.ts`): when a rail line's own stop, platform or waypoint edit fails to reach a track without a crossover (`Auto-build crossovers` off) or routes a changed hop on 2+ track pieces `>= 1.5x` as long or `>= 2` minutes slower than a direct crossover route, the game previews the planned S-curve crossover(s) and offers to build them (with the minutes saved on a detour, and `Keep this way` to decline). With `Auto-build crossovers` on, a stop or platform edit lays every crossover that saves the line's round trip more than 20 s, in the middle of a run as at its ends. Waypoint edits, turning a line's end and track edits lay a mid-run crossover only for a line that can't run without it, and track edits never offer one.
 - **Old crossovers** (T-338, design notes/T-334.md; gone with T-3974): the tool that made two diagonals between two
   parallel tracks (edge flag 32, a flag the game no longer writes) is removed, and so is `EdgeData.crossover`. A save that
   holds them loads each diagonal as a plain piece of its own track count with a 50 km/h piece limit (`save::OLD_CROSSOVER_KMH`),

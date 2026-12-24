@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::stubturn_tests::{continuous, cycle, double, draw_xo, propose, station};
+use crate::track::wasm::stubturn_tests::{continuous, cycle, double, draw_xo, propose, propose_with, station};
 use crate::track::wasm::TrackApi;
 
 /// Where a terminus's turnback lies, drawn by hand (W's trains arrive westbound on the north track, E's eastbound on the
@@ -59,7 +59,6 @@ fn t5415_cycle_min_over_candidates() {
                 let plain = cycle(&a, &[w, e]);
                 if let Some(p) = &plain {
                     assert!(continuous(&a.w.net, p, &[]), "{label}: {p:?}");
-                    assert!(!p.capped, "{label}");
                 }
                 let best = propose(&a, &[w, e]).unwrap_or_else(|| panic!("{label}: a candidate turns any one-way terminus"));
                 match &plain {
@@ -310,6 +309,65 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
     capped_search_repeats_only_over_blueprint();
 }
 
+/// Where no round trip closes, the search is told so early; where a train only gets to its stop's platform by an odd way,
+/// the trip stands however early it asks.
+#[test]
+fn t7618_no_way_is_proved() {
+    let asked = |at: usize, f: &dyn Fn() -> Option<f64>| {
+        let was = ASK_AT.replace(at);
+        Network::take_search_counts();
+        let found = f();
+        ASK_AT.set(was);
+        (found, Network::take_search_counts().0)
+    };
+    let (a, w, e) = fixture(false, Turnback::None, Turnback::None);
+    let joined = || cycle(&a, &[w, e]).map(|c| c.cost_s);
+    let ((early, few), (late, many)) = (asked(1, &joined), asked(usize::MAX, &joined));
+    assert_eq!((early, late), (None, None), "one-way tracks and nowhere to turn");
+    assert!(few < many, "{few} states with the test, {many} without");
+
+    // One platform at `x`, on the track at `y`.
+    let one_platform = |a: &mut TrackApi, x: f64, y: f64, name: &str| {
+        a.set_station_one(&[x, y]);
+        let s = station(a, x, name);
+        a.set_station_one(&[]);
+        s
+    };
+    for y in [-2.0, 2.0] {
+        // Trains of one way pass M, turn and come back to stop at it. None can turn at E's end as it is drawn.
+        let (mut a, w, e) = fixture(false, Turnback::Arrival, Turnback::None);
+        let m = one_platform(&mut a, 2000.0, y, "M");
+        // Trains cross in behind the platform of an end stop that has none on the track they come by.
+        let mut b = double(4000.0, false);
+        let ends = [station(&mut b, 800.0, "W"), one_platform(&mut b, 3000.0, y, "E")];
+        for (what, a, stops) in [("a pass and return", &a, &[w, m, e][..]), ("a platform on one track", &b, &ends[..])] {
+            let trip = || propose(a, stops).map(|p| p.cycle.cost_s);
+            let (early, late) = (asked(1, &trip).0, asked(usize::MAX, &trip).0);
+            assert!(late.is_some() && early == late, "{what}, platform at {y}: {early:?} asked early, {late:?} never asked");
+        }
+    }
+
+    // A shift-click lays nothing where a train turns at a bare track end partway, but may on a run's first stretch,
+    // which uses the turnaround the run's end stood. With the crossovers by the stops ruled out one after another, trains
+    // leave P to turn at the end of the track.
+    let mut a = double(4000.0, false);
+    let q = one_platform(&mut a, 1000.0, 2.0, "Q");
+    let p = one_platform(&mut a, 2000.0, -2.0, "P");
+    let mut shift = Candidates { not_partway: true, ..Candidates::default() };
+    let trip = |shift: &Candidates| propose_with(&a, &[p, q], &[q, p], shift.clone());
+    let out_m = |x: &Proposal| x.cycle.runs[0].iter().map(|&e| a.w.net.entry_len(e)).sum::<f64>();
+    let was = ASK_AT.replace(usize::MAX);
+    for _ in 0..20 {
+        let near = trip(&shift).filter(|x| out_m(x) < 4500.0);
+        shift.disabled.extend(near.into_iter().flat_map(|x| x.laid));
+    }
+    ASK_AT.set(was);
+    let first_run = || trip(&shift).map(|x| out_m(&x));
+    let (early, late) = (asked(1, &first_run).0, asked(usize::MAX, &first_run).0);
+    assert!(late.is_some_and(|m| m > 4500.0), "premise: out to the end of the track and back past P, {late:?} m");
+    assert_eq!(early, late, "a shift-click's turn on the first stretch");
+}
+
 /// A built-first search stopped at the limit is made once where all is built, and again where it came to blueprint: the
 /// line then waits for the way it finds there.
 fn capped_search_repeats_only_over_blueprint() {
@@ -338,15 +396,17 @@ fn capped_search_repeats_only_over_blueprint() {
             exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view, own: [&[], &[]],
         };
         let found = net.route_cycle_in(&c, None, cap, f64::INFINITY).map(|p| p.cycle.past);
-        let (settled, capped, _) = Network::take_search_counts();
-        (found, settled, capped)
+        let (_, stopped, _, labels) = Network::take_search_counts();
+        (found, stopped, labels)
     };
     let (all_built, drawn) = (ring(false), ring(true));
     let quickest = View { built_only: false, ..View::AsBuilt };
-    let (found, settled, _) = route(&drawn, quickest, CYCLE_SETTLE_MAX);
+    let (found, _, labels) = route(&drawn, quickest, CYCLE_SETTLE_MAX);
     assert_eq!(found, Some(false), "the drawn way is a cycle");
-    let cap = settled + 1;
+    let cap = labels + 1;
     assert_eq!(route(&all_built, View::AsBuilt, CYCLE_SETTLE_MAX).0, Some(false), "so is the way around");
-    assert_eq!(route(&all_built, View::AsBuilt, cap), (None, cap, 1), "all built: one search");
-    assert_eq!(route(&drawn, View::AsBuilt, cap),(Some(true), cap + settled, 1), "blueprint met: a second search, and the line waits");
+    let (found, stopped, _) = route(&all_built, View::AsBuilt, cap);
+    assert_eq!((found, stopped), (None, 1), "all built: no way within the limit");
+    let (found, stopped, _) = route(&drawn, View::AsBuilt, cap);
+    assert_eq!((found, stopped), (Some(true), 1), "blueprint met: a second search, and the line waits");
 }

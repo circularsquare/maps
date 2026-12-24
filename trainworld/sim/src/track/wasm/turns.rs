@@ -106,8 +106,9 @@ impl Relay {
 /// Which mid-run lane-change crossovers `lay_input` may lay.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::track::wasm) enum MidRun {
+    /// Wherever they pay: a stop edit, the one kind of edit whose pricing counts them.
     Lay,
-    /// Only until a cycle closes without them (the rest are a detour offer's).
+    /// Only until a cycle closes without them: a waypoint, a turn offer, and a repair, which keeps the way a line runs.
     UntilClosed,
     /// A load's last try at a line: as `UntilClosed`, and past a closed cycle where they save `LAST_TRY_SAVES`.
     LastTry,
@@ -117,8 +118,7 @@ pub(in crate::track::wasm) enum MidRun {
     Never,
 }
 
-/// Once a cycle closes, further lane changes belong to the detour offer.
-pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) -> Candidates {
+fn propose_cands(mid: MidRun, closed_on_track: bool) -> Candidates {
     match mid {
         MidRun::Never => Candidates::turnbacks(),
         MidRun::UntilClosed | MidRun::LastTry | MidRun::OwnTrack if closed_on_track => Candidates::turnbacks(),
@@ -139,6 +139,8 @@ pub(super) fn seed_known(out: &Laid, seed: Option<CycleSeed>) -> Known {
 #[cfg(test)]
 thread_local! {
     static CHECK_REUSE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// The side of its stop (1 past it) of each crossover `lay_far_end` laid and judged.
+    pub(super) static FAR_ENDS_JUDGED: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(vec![]) };
 }
 
 /// Whether a train going from `p` to `q` reverses. Pieces on either side of a node may count opposite ways.
@@ -555,12 +557,20 @@ impl TrackApi {
                 }
             }
             pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+            // From a farther spot on the same side a train runs all of the nearer one's way and more, so where the nearest
+            // that fits saves too little, no other can do better.
+            let mut judged = [false; 2];
             for (_, p, q, shunt) in pieces {
+                let side = usize::from(shunt.is_some());
+                if judged[side] { continue; }
                 let recs = &self.w.net.edge_recs[path_edge(p) as usize];
                 let [Some(a), Some(b)] = [p, q].map(|x| recs.slot_of(path_key(x))) else { continue };
                 let mark = out.mark();
                 if !self.lay_on_part(p, q, [a as usize, b as usize], shunt, built, out) { continue; }
                 if !self.on_dropped(inp.line_id(), &out.singles[mark[5]..]) {
+                    judged[side] = true;
+                    #[cfg(test)]
+                    FAR_ENDS_JUDGED.with_borrow_mut(|n| n.push(side));
                     let net = &self.w.net;
                     if let Some(after) = net.route_cycle(&out.runs(inp)).filter(|c| net.laid_rank(&runs, c).better_than(before, least)) {
                         return Some(after);
@@ -836,7 +846,7 @@ impl TrackApi {
     }
 
     /// Lay Rule 1's Terminal scissors (before the cost search when `l` already has a path; once routed when sent with
-    /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows, the rest left to `check_detour_offer`),
+    /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows),
     /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
     /// not already join), all as `view` sees the track. Err as `lay_input`, only where `refuse`.
     #[allow(clippy::too_many_arguments)]
@@ -860,12 +870,12 @@ impl TrackApi {
         if refuse { res } else { Ok(()) }
     }
 
-    /// `lay_line` for line `l` with its stop edit sketched. A new end whose turn passes an unbuilt station keeps that
+    /// `lay_line` for line `l` with its edit sketched. A new end whose turn passes an unbuilt station keeps that
     /// turn while it runs, and gets the crossover it will need once the station is constructed.
-    pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
+    pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, mid: MidRun, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;
-        let res = self.lay_line(l, false, MidRun::UntilClosed, refuse, false, view, laid, seed);
+        let res = self.lay_line(l, false, mid, refuse, false, view, laid, seed);
         if view.built_only && self.rests_on_unbuilt(l) && !self.planned_cycle_ok(l) {
             self.relay_broken([(l, Relay { built: false, running: true })], laid);
         }

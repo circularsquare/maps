@@ -1244,7 +1244,7 @@ pub(super) fn lane_of(tracks: u8) -> u8 {
 /// Active state for a dry run (`TrackApi::dry`): each trial commit pushes its inverse, op, replayable mark, and placed turnbacks here.
 pub(super) struct DryRun {
     mend: bool,
-    tried: bool,
+    pub(super) tried: bool,
     undo: Vec<Op>,
     ops: Vec<(Op, bool, Vec<((u32, u32), super::crossovers::TurnbackRecord)>)>,
 }

@@ -901,3 +901,23 @@ fn t6488_a_side_switch_keeps_each_waypoint_on_its_run() {
     assert_eq!(v0.key, fwd_after, "run 0 waypoint rekeyed to run 0's new track");
     assert_eq!(v1.key, back_after, "run 1 waypoint rekeyed to run 1's new track");
 }
+
+/// A waypoint is priced on the track there is, so its click lays no crossover to save time, and the line runs as the hover
+/// showed. A stop edit would lay one here (`t7618_a_click_takes_a_place_it_can_build`).
+#[test]
+fn t7618_a_waypoint_click_builds_what_its_hover_showed() {
+    use super::crossovers::detour::detour_tests::{add_west_feeder_station, trunk_with_detour_loop};
+    let (mut a, _, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
+    let w = add_west_feeder_station(&mut a);
+    assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 60.0, 4, 0, "L".into()), 0, "{}", a.issues());
+    a.set_auto_crossovers(true);
+    let around = a.w.net.line_path(1).to_vec();
+    let on_way = test_util::scenes::piece_near(&a, 3750.0, -400.0);
+    let hover = a.via_path(1, on_way, 0, 0.1);
+    assert_eq!(a.add_line_via(1, on_way, 0, 0.1), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.line_vias(1).len(), 6, "premise: one waypoint");
+    assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[1]));
+    assert_eq!(a.w.net.line_path(1), around, "the long way around, over no new crossover");
+    assert!((0..a.w.net.edge_count() as u32).all(|e| !a.w.net.edge_ok(e) || !a.w.net.is_crossover_single(e)));
+}

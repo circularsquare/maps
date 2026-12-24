@@ -14,7 +14,7 @@ use crate::track::throat::{SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use manual_crossover::{invert_map, ChainSeg, ManualCrossoverReq, NodeEnd, XoEnd};
 use manual_crossover::{XoCut, XoCuts, XoSingle};
 pub(super) use turns::CycleInput;
-pub(super) use turns::{propose_cands, CycleSeed, Laid, LayErr, MidRun, Relay};
+pub(super) use turns::{CycleSeed, Laid, LayErr, MidRun, Relay};
 
 #[derive(Default)]
 pub(super) struct MovedCrossovers {
@@ -835,15 +835,6 @@ impl TrackApi {
         rec
     }
 
-    /// T-4798 / T-5049 / T-5415: run a rail stop/platform/via edit (`Op::Line`),
-    /// laying as blueprints the crossovers each line of it needs for its cheapest cycle and Terminal scissors
-    /// (`turns.rs`), writing its runs as that cycle where they did not join, and removing blueprint turnbacks no line
-    /// uses any more, in one undoable edit without charging construction. Refuses with `NoRoomForCrossovers` where a
-    /// crossover the line needs finds no room and it closed a cycle before.
-    pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData) -> u32 {
-        self.with_detour_offer(id, |a| a.run_line_turnbacks_inner(id, d, vec![], false))
-    }
-
     pub(super) fn with_detour_offer(&mut self, id: u32, f: impl FnOnce(&mut Self) -> u32) -> u32 {
         let before_hops = if self.dry.is_none() { self.snapshot_line_hops(id) } else { HashSet::new() };
         let r = f(self);
@@ -853,12 +844,15 @@ impl TrackApi {
         r
     }
 
-    pub(super) fn run_line_turnbacks_inner(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool) -> u32 {
-        self.run_line_turnbacks_kind(id, d, pre_ops, allow_dup, EditKind::Add, None)
-    }
-
-    pub(super) fn run_line_turnbacks_kind(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, seed: Option<CycleSeed>) -> u32 {
-        match self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind, seed) {
+    /// T-4798 / T-5049 / T-5415: run a rail stop/platform/via edit (`Op::Line`),
+    /// laying as blueprints the crossovers each line of it needs for its cheapest cycle and Terminal scissors
+    /// (`turns.rs`), writing its runs as that cycle where they did not join, and removing blueprint turnbacks no line
+    /// uses any more, in one undoable edit without charging construction. Refuses with `NoRoomForCrossovers` where a
+    /// crossover the line needs finds no room and it closed a cycle before.
+    /// `mid` is which crossovers in the middle of a run it may lay.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn run_line_turnbacks_kind(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, mid: MidRun, seed: Option<CycleSeed>) -> u32 {
+       match self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind, mid, seed) {
             Ok(r) => r,
             Err(issue) => self.refuse(issue),
         }
@@ -905,7 +899,8 @@ impl TrackApi {
 
     /// With turnbacks off, `commit_line_in` never sends an unrouted Add here; an unrouted removal goes through
     /// `cycle_on_track` and commits not running.
-    fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, seed: Option<CycleSeed>) -> Result<u32, Issue> {
+    #[allow(clippy::too_many_arguments)]
+    fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, mid: MidRun, seed: Option<CycleSeed>) -> Result<u32, Issue> {
         let pre_inv = (!pre_ops.is_empty())
             .then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).map_err(|mut v| v.swap_remove(0)))
             .transpose()?;
@@ -935,7 +930,7 @@ impl TrackApi {
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id, crate::track::net::View::Planned).is_some();
         let mut laid = Laid { sketched: vec![base_inv], from, ..Laid::default() };
-        let no_room = self.lay_edit(id, refuse_room, &mut laid, seed).err();
+        let no_room = self.lay_edit(id, mid, refuse_room, &mut laid, seed).err();
         let still_empty = self.w.net.line_path(id).is_empty();
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
@@ -1540,7 +1535,7 @@ impl TrackApi {
             let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };
             laid.sketched.push(inv);
             laid.ops.push(line_op);
-            let _ = self.lay_edit(id, false, &mut laid, None);
+            let _ = self.lay_edit(id, MidRun::UntilClosed, false, &mut laid, None);
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         } else {
             laid.ops.push(line_op);

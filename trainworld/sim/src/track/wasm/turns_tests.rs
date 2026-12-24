@@ -36,6 +36,66 @@ pub(in crate::track::wasm) fn double_line(auto: bool, l: u32) -> (TrackApi, u32,
     (a, w, es)
 }
 
+/// Two doubles joined by two bowed singles, with a single tail west of A: no crossover fits at the end E, and the
+/// nearest room past it is 850 m on. One is drawn from `xo`, with a point just before it. For line A, E the ordinary search finds
+/// none there.
+fn split_beyond_end(xo: f64) -> (TrackApi, [u32; 2]) {
+    use crate::track::wasm::stubturn_tests::station;
+    use crate::track::wasm::test_util::{api_no_auto, at_node, ends};
+    let mut a = api_no_auto();
+    let draw = |a: &mut TrackApi, way: Vec<f64>, bends: &[f64], tracks: u8| assert_eq!(a.add_route(&way, bends, tracks, false), 0, "{}", a.issues());
+    draw(&mut a, ends(free(2782.0, 0.0), free(3080.0, 0.0)), &[], 2);
+    let west = a.route_end();
+    draw(&mut a, ends(free(3680.0, 0.0), free(6680.0, 0.0)), &[], 2);
+    let east = node_near(&a, 3680.0);
+    // Separate bends keep the two singles from merging into one double.
+    for (sign, way) in [(-1.0, 1), (1.0, 2)] {
+        a.set_route_join(&[3080.0, sign * 2.0, 3680.0, sign * 2.0]);
+        a.set_route_ways(&[way]);
+        let way = ends(at_node(&a, west), at_node(&a, east));
+        draw(&mut a, way, &[3380.0, sign * 50.0, 400.0, 0.0], 1);
+    }
+    a.set_route_ways(&[]);
+    a.set_route_join(&[]);
+    let way = ends(at_node(&a, node_near(&a, 2782.0)), free(2600.0, 0.0));
+    draw(&mut a, way, &[], 1);
+    let stops = [station(&mut a, 2862.0, "A"), station(&mut a, 3000.0, "E")];
+    station(&mut a, 3760.0, "D");
+    let point = xo - 10.0;
+    assert_eq!(a.add_point(edge_at(&a, point), point, 0.0), 0, "{}", a.issues());
+    draw_xo(&mut a, xo, -2.0, xo + 150.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (a, stops)
+}
+
+/// T-7639 (R80): where trains run far past their last stop to turn, one crossover is tried a side, at the nearest spot
+/// that fits: it stays where it saves more than 20 s, and else no farther one is tried.
+#[test]
+fn t7639_the_nearest_spot_on_each_side_decides() {
+    use crate::track::wasm::crossovers::turns::FAR_ENDS_JUDGED;
+    use crate::track::wasm::stubturn_tests::{cycle, propose};
+    for (xo, saves) in [(6425.0, true), (3970.0, false)] {
+        let (mut a, stops) = split_beyond_end(xo);
+        // (A has no crossover to turn at either, so the trip before the far one is laid is the one quoted with A's)
+        let quote = propose(&a, &stops).expect("the drawn crossover turns trains past E");
+        assert_eq!(quote.laid.len(), 1, "A's own: {:?}", quote.laid);
+        let (was, before) = (singles(&a), quote.cycle.cost_s - crate::track::params::XO_TIE_S);
+        a.set_auto_crossovers(true);
+        FAR_ENDS_JUDGED.take();
+        assert_eq!(a.set_line_with_trains(0, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        let judged = FAR_ENDS_JUDGED.take();
+        let new: Vec<f64> = singles(&a).into_iter().filter(|s| !was.contains(s)).map(|s| mid_x(&a, s)).filter(|&x| x > 3000.0).collect();
+        let saved = before - cycle(&a, &stops).unwrap().cost_s;
+        let seen = format!("drawn at {xo}: new at {new:?}, saved {saved}, judged {judged:?}");
+        if saves {
+            assert!(new.len() == 1 && (new[0] - 3854.0).abs() < 5.0 && (saved - 145.0).abs() < 2.0, "{seen}");
+        } else {
+            assert!(new.is_empty() && !judged.is_empty(), "{seen}");
+            assert!((0..2).all(|side| judged.iter().filter(|&&s| s == side).count() <= 1), "{seen}");
+        }
+    }
+}
+
 fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
     [2.0, e as f64, x, y, 0.0]
 }

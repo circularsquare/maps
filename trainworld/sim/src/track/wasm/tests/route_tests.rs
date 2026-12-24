@@ -47,8 +47,9 @@ fn t6283_hover_leaves_out_the_reorder() {
     let hover = a.click_path(id, sb);
     assert_eq!(order_table::with_order(false, || a.toggle_stop(id, sb)), 0, "{}", a.issues());
     let before = a.w.net.line_data(id).unwrap();
-    let edges: Vec<_> = lines::drawn_edges(&a.w.net, id, &before).into_iter().map(f64::from).collect();
-    assert_eq!(lines::tail_edges(&hover, 3), edges.as_slice());
+    // (the click may lay crossovers, whose split pieces the hover's own list leaves out)
+    a.settle_owed();
+    assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[id]).as_slice());
     assert_eq!(a.undo(), 0);
     assert_eq!(a.toggle_stop(id, sb), 0, "{}", a.issues());
     let after = a.w.net.line_data(id).unwrap();

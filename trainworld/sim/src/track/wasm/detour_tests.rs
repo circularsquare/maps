@@ -53,7 +53,7 @@ fn path_len_m(a: &TrackApi, line: u32) -> f64 {
 /// - Station B sits on the shared tail at `(b_x + 300, -400)`.
 /// Without a crossover on the trunk between A and the branches, A -> B must take the North detour loop.
 /// With a crossover on the trunk (`slot 0 <-> slot 1`), A -> B takes the direct South-East leg.
-fn trunk_with_detour_loop(trunk_end: f64, ax: f64, b_x: f64, detour_h: f64, limit_kmh: u32) -> (TrackApi, u32, u32) {
+pub(in crate::track::wasm) fn trunk_with_detour_loop(trunk_end: f64, ax: f64, b_x: f64, detour_h: f64, limit_kmh: u32) -> (TrackApi, u32, u32) {
     let mut a = api();
     let tail_x = b_x + 1400.0;
     // 1. Double-track trunk, both tracks two-way.
@@ -130,7 +130,7 @@ fn trunk_with_detour_loop(trunk_end: f64, ax: f64, b_x: f64, detour_h: f64, limi
 /// Add a single-track west feeder linked into slot 0 of the trunk's west end `(0, 0)` and place station `W` there,
 /// so `W -> B` traverses the double-track trunk without `W` being a double-track terminus (letting us test
 /// `auto_crossovers = true` without a terminus turnback crossover pre-bridging slots 0 and 1).
-fn add_west_feeder_station(a: &mut TrackApi) -> u32 {
+pub(in crate::track::wasm) fn add_west_feeder_station(a: &mut TrackApi) -> u32 {
     let k = a.w.net.k_at(0.0);
     let n_west = node_near(a, 0.0, 0.0);
     a.set_route_join(&[f64::NAN, f64::NAN, 0.0, 2.0 * k]);
@@ -143,10 +143,10 @@ fn add_west_feeder_station(a: &mut TrackApi) -> u32 {
 
 #[test]
 fn t5055_detour_1_5x_length_offer_accept_and_decline() {
-    let make_line = || {
+    let make = |auto: bool| {
         let (mut a, _, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
         let sw = add_west_feeder_station(&mut a);
-        a.set_auto_crossovers(true);
+        a.set_auto_crossovers(auto);
         let lay = |a: &mut TrackApi| a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into());
         Network::take_search_counts();
         assert_eq!(a.dry(false, lay).value, 0);
@@ -155,6 +155,13 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
         assert_eq!(Network::take_search_counts().2, lay_proposals);
         a
     };
+    // With automatic crossovers on, the edit lays it.
+    let mut laid = make(true);
+    assert!((path_len_m(&laid, 1) - 4416.0).abs() < 1.0, "{}", path_len_m(&laid, 1));
+    assert!((0..laid.w.net.edge_count() as u32).any(|e| laid.w.net.edge_ok(e) && laid.w.net.is_crossover_single(e)));
+    assert!(laid.crossover_offer_info().is_empty());
+
+    let make_line = || make(false);
 
     let mut a = make_line();
     let detour_len = path_len_m(&a, 1);
@@ -196,8 +203,10 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert_eq!(Network::take_search_counts().2, 0);
 }
 
-/// A running line is offered no crossover onto a blueprint leg it would keep off; once that leg is built it is.
+/// A running line gets no crossover onto a blueprint leg it would keep off, nor an offer of one; once that leg is built
+/// the edit lays it.
 pub(in crate::track::wasm) fn t7352_no_offer_for_a_crossover_onto_blueprint_track() {
+    let mut long = 0.0;
     for leg_built in [false, true] {
         let (mut a, _, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
         let sw = add_west_feeder_station(&mut a);
@@ -208,12 +217,13 @@ pub(in crate::track::wasm) fn t7352_no_offer_for_a_crossover_onto_blueprint_trac
         assert_eq!(a.w.net.edge_built[leg as usize], leg_built);
         a.set_auto_crossovers(true);
         assert_eq!(a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
-        assert!(a.w.net.line_constructed(1) && a.w.net.edit_from(1).running, "runs the long way round");
-        assert_eq!(!a.crossover_offer_info().is_empty(), leg_built);
+        assert!(a.crossover_offer_info().is_empty());
         if leg_built {
-            let long = path_len_m(&a, 1);
-            assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
-            assert!(path_len_m(&a, 1) < long);
+            // (an edit lays its crossovers in blueprint, to be paid for with the edit, so the line isn't constructed yet)
+            assert!(!a.line_broken(1) && path_len_m(&a, 1) < long);
+        } else {
+            assert!(a.w.net.line_constructed(1) && a.w.net.edit_from(1).running, "runs the long way round");
+            long = path_len_m(&a, 1);
         }
     }
 }

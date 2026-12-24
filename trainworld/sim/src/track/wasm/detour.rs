@@ -1,9 +1,9 @@
 //! T-5055 (Stage 3 of notes/T-3975-split.md): crossover offer when a line's own edit leaves it running a long way
 //! round for want of a crossover.
 //!
-//! Runs ONLY on the edited line's own stop/platform/via/route edit (invoked from `run_line_turnbacks`
-//! after a rail edit succeeds), never on track-edit reroutes of other lines. Always produces an offer
-//! (`saved_s > 0`, never silently auto-built) so the player can build the crossover(s) or keep the longer route.
+//! Runs ONLY on the edited line's own stop/platform/via/route edit (invoked from `run_line_turnbacks_kind`
+//! after a rail edit succeeds), never on track-edit reroutes of other lines. With automatic crossovers on the edit has
+//! laid what pays already (`lay_edit`); else the player builds the crossover(s) or keeps the longer route.
 //! T-5415: the long way round is measured on the line's whole cycle (`route_cycle`), as it stands against the cheapest
 //! proposed cycle (`propose_cycle`), so the detour and the turnbacks are priced by one rule.
 

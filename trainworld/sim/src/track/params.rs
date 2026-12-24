@@ -680,8 +680,13 @@ pub const TURN_MIN_S: f64 = 60.0;
 /// T-5415: what an unbuilt crossover costs the full-cycle search on top of its running time, once however often the
 /// cycle crosses it (s): an existing turnback wins every tie, and every near-tie inside this.
 pub const XO_TIE_S: f64 = 20.0;
-/// The most states one full-cycle pass settles across all starts before returning its best cycle so far.
-pub const CYCLE_SETTLE_MAX: usize = 200_000;
+/// `XO_TIE_S` for a crossover in the middle of a run, where trains don't turn.
+pub const MID_XO_S: f64 = XO_TIE_S;
+/// The most labels one route search holds, so that it can't use up the browser's 4 GB: about 1 GB of them, four times the
+/// largest search seen on a save. A search that gets here answers "no way".
+pub const CYCLE_SETTLE_MAX: usize = 3_600_000;
+/// The most places a stop click tries to build in, since each costs a whole pick and commit.
+pub const STOP_PLACES_MAX: usize = 8;
 /// How far short of a bare track end a reversing train's tail stops, m (T-797 B3).
 pub const BARE_END_CLEAR_M: f64 = 20.0;
 pub const KINGMAN_C0: f64 = 0.2;

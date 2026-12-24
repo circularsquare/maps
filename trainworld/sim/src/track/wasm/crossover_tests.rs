@@ -1117,19 +1117,16 @@ fn t7401_line_through_a_one_way_join_gets_its_crossover() {
 /// need or no edit.
 #[test]
 fn t7401_join_crossover_is_offered_and_only_where_needed() {
-    // B to the first stop runs already.
+    // B to the first stop runs already, drawn with automatic crossovers off: one would save it time.
     let fork = |auto: bool, xs: &[f64]| {
         let mut a = double_road(false, &[]);
-        if auto {
-            a.set_auto_crossovers(true);
-        } else {
-            crate::track::wasm::test_util::auto_off(&mut a);
-        }
+        crate::track::wasm::test_util::auto_off(&mut a);
         let stops: Vec<u32> = xs.iter().map(|&x| stop_on(&mut a, [x, 0.0])).collect();
         let mut f = Fork::new(a, [2000.0, 0.0], -400.0);
         let (l, stops) = (f.a.new_line_id(), [vec![f.b], stops].concat());
         assert_eq!(run_line(&mut f.a, l, &stops[..2]), 0, "{}", f.a.issues());
         assert!(!f.a.line_broken(l) && f.crossovers().is_empty(), "two stops run as before");
+        f.a.set_auto_crossovers(auto);
         (f, l, stops)
     };
     let (mut f, l, stops) = fork(true, &[2500.0, 3500.0]);
@@ -1165,7 +1162,9 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     let (mut f, l, stops) = fork(true, &near_end);
     let alone = load_old(&f.a.save());
     let broken = f.a.new_line_id();
+    f.a.set_auto_crossovers(false);
     assert_eq!(run_line(&mut f.a, broken, &stops[..2]), 0, "{}", f.a.issues());
+    f.a.set_auto_crossovers(true);
     let d = crate::track::wasm::lines::set_stops_data(&f.a.w.net, broken, &stops).unwrap();
     assert_eq!(f.a.commit_unrouted(broken, &d, vec![], crate::track::wasm::crossovers::EditKind::Add), 0);
     let before = singles(&f.a);

@@ -560,6 +560,7 @@ pub use snapshot::LINE_INFO_STRIDE;
 mod runrows;
 mod demand;
 mod stopchip;
+mod stop_places;
 mod platpic;
 mod joins;
 mod service;
