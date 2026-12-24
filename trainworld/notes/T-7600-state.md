@@ -483,5 +483,8 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   trips-today.html beside it with a headless browser (window 1220x1010, scale 2, its own profile folder). To update
   it: edit the HTML, render again. This session is past 516k of context; asked her whether to hand over to a third
   planning session (the state here and the calls table are current; notes/T-7600-handover.md would need rewriting).
+- 12-24 16:35: pictures redrawn with few words (her ask): s2/pics.py makes trips-one-person (five trips, same columns,
+  France counted) and trips-inside-abroad (share of long trips inside the country, before the number per country).
+  They replace trips-today.png. Under 1% of a Swede's far trips go to Sweden: the clearest single view of the tangle.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
