@@ -630,6 +630,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7745 [P2] {L:track-simplify} Read the track code once for what to merge
   - Context: Track code went from 82,000 to 124,000 lines since the start of December, and reorganizing it added lines on balance. Anita's yes 12-24: two or three agents read it once, after T-7661, T-7447, T-7735, T-7691 and T-7667 have landed.
   - Goal: A short list of the biggest merges and deletions, with lines saved and what each risks, shown to Anita in plain words
+- T-7746 [P3] {L:track-simplify} Go through the bug fixes for patches
+  - Context: Anita 12-24: review the bug fixes and mark each as a patch that should be redone more generally, or as simple as it gets. 647 fixes since 12-06 changed game code, 25,000 lines net; 317 of them added 20 or more. Batches of 30, biggest first; list and verdicts in notes/fix-review.jsonl.
+  - Goal: Every fix that added 20 or more lines has a verdict, and each family of patches is a task or dropped
+  - Other: Brief: artifacts/trainworld/scratch/fix-review/brief.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
