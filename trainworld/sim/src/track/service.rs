@@ -845,6 +845,8 @@ pub struct Service {
     /// them all (a world just made or reloaded).
     changed: Vec<u32>,
     pub changed_all: bool,
+    /// Of `changed`, the lines the edits themselves touched (`note_edited`), not those their train work moved.
+    edited: Vec<u32>,
     /// T-4299: the same lines for the model's kept money (`wasm/kept.rs`, `take_kept`), its own cursor
     kept_changed: Vec<u32>,
     kept_all: bool,
@@ -898,7 +900,7 @@ impl Service {
             lines, moves,
             // an edit's train work leaves these to `note_changes` and the clock worker, so the reading sees them as they stand
             eras: _, shifts: _, cal: _,
-            cap: _, pairs: _, changed: _, changed_all: _, kept_changed: _, kept_all: _, timing_memo: _, timing_keys: _,
+            cap: _, pairs: _, changed: _, changed_all: _, edited: _, kept_changed: _, kept_all: _, timing_memo: _, timing_keys: _,
             spaced: _, timing_held: _, moved: _, spans: _, taken_spans: _, recut_only: _,
         } = self;
         (lines.clone(), moves.clone())
@@ -949,6 +951,12 @@ impl Service {
         self.kept_changed.extend_from_slice(lines);
     }
 
+    /// `note_changed` for the lines an applied edit or undo touched itself.
+    pub fn note_edited(&mut self, lines: &[u32]) {
+        self.note_changed(lines);
+        self.edited.extend_from_slice(lines);
+    }
+
     /// Every line changed (a world just made or reloaded), for both readers.
     pub fn note_all(&mut self) {
         self.changed_all = true;
@@ -969,12 +977,36 @@ impl Service {
     /// The lines whose service changed since the last call, ascending; `[u32::MAX]` for all of them.
     pub fn take_changed(&mut self) -> Vec<u32> {
         let mut v = std::mem::take(&mut self.changed);
+        self.edited.clear();
         if std::mem::take(&mut self.changed_all) {
             return vec![u32::MAX];
         }
         v.sort_unstable();
         v.dedup();
         v
+    }
+
+    /// `take_changed` for the edited lines and `also` alone, the others staying noted; None (nothing taken) when every
+    /// line is noted.
+    pub fn take_edited(&mut self, also: &[u32]) -> Option<Vec<u32>> {
+        let mut v = self.peek_edited()?;
+        self.edited.clear();
+        v.extend_from_slice(also);
+        v.sort_unstable();
+        v.dedup();
+        self.changed.retain(|l| v.binary_search(l).is_err());
+        Some(v)
+    }
+
+    /// The lines noted by `note_edited` since a take, ascending; None when every line is noted.
+    pub fn peek_edited(&self) -> Option<Vec<u32>> {
+        if self.changed_all {
+            return None;
+        }
+        let mut v = self.edited.clone();
+        v.sort_unstable();
+        v.dedup();
+        Some(v)
     }
 
     /// `take_changed` without taking.

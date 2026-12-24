@@ -179,7 +179,9 @@ Web first, so it can be shared as a link.
   first** [T-2766]: the line tool's stop clicks ask `rows`; the worker applies the edit, posts a state
   of the rows alone (`rows`: world and money, no network, no trips; the renderer keeps its network)
   and then answers, so a refusal for money comes at its click. The rows go a task after the edit through the message
-  queue, so queued clicks share one rows state and each gets an answer after it [T-4114]. Consecutive plain stop
+  queue, so queued clicks share one rows state and each gets an answer after it [T-4114]. While train work is owed, a
+  rows state reads only the lines edits changed [T-7575]: the lines that work moved keep their last whole rows until the
+  next full state reads them. Consecutive plain stop
   clicks waiting on the same line in the same game with the same automatic speed setting go to the sim together.
   It places them in one undo step, skips a group that cancels out, or asks the worker to retry each click in order
   [T-6426]. A click already being placed cannot join a group. Its

@@ -141,7 +141,7 @@ mod related_tests;
 
 /// T-1382: the changes the clock worker reads its state rows again for.
 #[path = "changed_tests.rs"]
-mod changed_tests;
+pub(super) mod changed_tests;
 
 /// T-4299: the kept money against a whole rebuild after each kind of edit.
 #[path = "kept_tests.rs"]

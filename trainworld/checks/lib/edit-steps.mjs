@@ -52,7 +52,9 @@ export async function bundleWorker(appDir = path.resolve(here, '../../app')) {
 
 /** `playerSave`: the save is a player's. The first edit after loading is made 200 km from every line and told to its
  * `onFirst({ retimed, lines })` (how many of the lines had their times changed), the made network goes on the clear ground nearest
- * the busiest track, and a stop of the busiest line is clicked. Without it edit-size.mjs gets the steps its record was made with. */
+ * the busiest track, and a stop of the busiest line is clicked, then twice in a row, its `onRows({ noted, read, left })` told
+ * the lines the first of the two noted and those the second's rows state read and left. Without it edit-size.mjs gets the
+ * steps its record was made with. */
 export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi, onPost, playerSave = null, onStep }) {
   const { StateRows, PlatformLines, movedPaths, NEED_SETTLE, railsByPiece, drawnEdge, isApart,
     EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } = mod;
@@ -397,6 +399,24 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
     }
     const midStop = busyLineStops[Math.floor(busyLineStops.length / 2)];
     trial('busy-stop', a => a.click_path(busyLine, midStop), a => a.toggle_stop(busyLine, midStop));
+    // The click before has its train work done but not read when the next one comes: the next one's rows state.
+    const clickBefore = () => {
+      if (rawApi.toggle_stop(busyLine, midStop) !== 0) throw new Error(`stop click: ${rawApi.issue_kinds()}`);
+      while (rawApi.settle_owed_step()) {}
+      rawApi.settle_owed();
+    };
+    clickBefore();
+    const noted = rawApi.peek_noted_lines().length;
+    measure('next-stop-rows', () => {
+      if (api.toggle_stop(busyLine, midStop) !== 0) throw new Error(`stop click: ${rawApi.issue_kinds()}`);
+      rows.bind(api, FRAME);
+      rows.begin(api, { rect: [bx - 3000, by - 3000, bx + 3000, by + 3000] });
+      pl.sync(rows.edges(api), rows.changes(0), (id) => rows.edgeNow(id));
+      const nodes = rows.nodes(api, env);
+      pl.setLines(rows.lines(api, env, nodes), rows.changes(2), (id) => rows.lineNow(id));
+    });
+    playerSave.onRows?.({ noted, read: rows.work.lines, left: rows.left?.size ?? 0 });
+    syncState(false);
   }
 
   rawApi.free();

@@ -3,6 +3,9 @@
 use super::*;
 use crate::track::timing::PROFILE_VARS;
 
+#[cfg(test)]
+mod rows_take_tests;
+
 /// Row layout for `line_held`, `line_row_held` and `line_row_limits_rest`; mirrored by `HELD_COL` in `app/src/workers/infoRows.ts`.
 pub(super) const HELD_STRIDE: usize = 13;
 pub(super) const HELD_LIMIT: usize = 7;

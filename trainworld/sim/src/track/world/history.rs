@@ -1865,10 +1865,10 @@ impl TrackWorld {
     /// The lines a step of an edit touched, noted as changed and kept in `der` for its services (`services_begin`).
     pub(super) fn note_lines(&mut self, t: &super::net::Touch, der: &mut super::net::Derived, check_back_watch: bool) {
         der.lines = self.lines_touched(t, der, check_back_watch);
-        self.svc.note_changed(&der.lines);
+        self.svc.note_edited(&der.lines);
         // T-4231: a line whose weekend setting changed (percent or manual flag) must be re-read even
         // when its weekend rates and phases stay the same (e.g. small fleets whose rounded-up counts match).
-        self.svc.note_changed(&t.weekend);
+        self.svc.note_edited(&t.weekend);
     }
 }
 

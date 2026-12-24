@@ -368,7 +368,9 @@ export function checkRows(got: { edges: ClockEdge[]; nodes: ClockNode[]; lines: 
   if (tracks) console.error(`T-6556 check: track records differ from a whole read (${tracks})`);
   const planned = got.lines.some((l) => l.ok && !l.running);
   const keys: ("edges" | "nodes" | "lines")[] = planned ? ["edges", "nodes"] : ["edges", "nodes", "lines"];
-  const bad = keys.filter((k) => !sameValue(got[k], full[k]));
+  // (a rows state's lines whose train work is owed are as before it, until the full state)
+  const read = (l: ClockLine) => !stateRows.left.has(l.id);
+  const bad = keys.filter((k) => !(k === "lines" ? sameValue(got.lines.filter(read), full.lines.filter(read)) : sameValue(got[k], full[k])));
   if (bad.length) console.error(`T-1382 check: the ${bad.join(", ")} read from changes differ from a full read`);
   const names = stateRows.namesDiffer(fresh);
   if (names) console.error(`T-4300 check: the complexes' names kept from changes differ from a full read's (${names})`);

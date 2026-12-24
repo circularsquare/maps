@@ -84,13 +84,13 @@ async function runChildMode(buildDir, outFile, save) {
   const counts = new BigUint64Array(exports[COUNTS_EXPORT].buffer, 0, slotCount * 2);
 
   const steps = [];
-  let stepIdx = 0, first = null;
+  let stepIdx = 0, first = null, nextClick = null;
   runCity({
     TrackApi: simMod.TrackApi,
     saveBytes,
     loadLevel,
     mod,
-    playerSave: { onFirst: (r) => { first = r; } },
+    playerSave: { onFirst: (r) => { first = r; }, onRows: (r) => { nextClick = r; } },
     measure: (name, fn) => {
       counts.fill(0n);
       fn();
@@ -115,6 +115,7 @@ async function runChildMode(buildDir, outFile, save) {
   fs.writeFileSync(outFile, JSON.stringify({
     elapsedMs,
     first,
+    nextClick,
     slotNames: names.slice(1),
     steps,
   }));
@@ -191,10 +192,12 @@ function compareRuns(base, head) {
   return { stepDiffs, changedSteps, lessFns, moreFns, lessI, moreI, lessB, moreB, mostLess, mostMore, mostLessB, mostMoreB };
 }
 
-function printReport({ save, first, masterCommit, treeLabel, treeCommit, totalSec, nSteps, cmp, outPath }) {
+function printReport({ save, first, nextClick, masterCommit, treeLabel, treeCommit, totalSec, nSteps, cmp, outPath }) {
   const lines = [];
   lines.push(`Edit work on the ${save} save: master ${masterCommit} -> ${treeLabel} ${treeCommit}   (${nSteps} steps, ${totalSec} s)`);
   lines.push(`First edit after loading, far from every line: times changed on ${first.master.retimed} of ${first.master.lines} lines in master, ${first.tree.retimed} of ${first.tree.lines} in ${treeLabel} (0 is right)`);
+  const rowsRead = ({ noted, read, left }) => `${read} lines read and ${left} left of ${noted} noted`;
+  lines.push(`A stop click right after another: ${rowsRead(nextClick.master)} in master, ${rowsRead(nextClick.tree)} in ${treeLabel}`);
 
   if (cmp.changedSteps.length) {
     lines.push('Steps that changed          instructions              bytes copied');
@@ -343,14 +346,14 @@ async function compareOn(save, { mapsRoot, treeDir, treeLabel, masterCommit, tre
     const treeData = JSON.parse(fs.readFileSync(treeOut, 'utf8'));
     const totalSec = Math.round((performance.now() - t0) / 1000);
     const cmp = compareRuns(baseData, treeData);
-    const first = { master: baseData.first, tree: treeData.first };
+    const first = { master: baseData.first, tree: treeData.first }, nextClick = { master: baseData.nextClick, tree: treeData.nextClick };
 
     const outDir = path.join(mapsRoot, 'artifacts', 'trainworld', 'edit-work');
     fs.mkdirSync(outDir, { recursive: true });
     const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const outPath = path.join(outDir, `${treeLabel}-${save}-${ts}.json`);
     fs.writeFileSync(outPath, JSON.stringify({
-      save, first, masterCommit, treeLabel, treeCommit, totalSec,
+      save, first, nextClick, masterCommit, treeLabel, treeCommit, totalSec,
       masterElapsedMs: baseData.elapsedMs,
       treeElapsedMs: treeData.elapsedMs,
       steps: cmp.stepDiffs,
@@ -358,7 +361,7 @@ async function compareOn(save, { mapsRoot, treeDir, treeLabel, masterCommit, tre
       moreFns: cmp.moreFns,
     }, null, 2));
 
-    printReport({ save, first, masterCommit, treeLabel, treeCommit, totalSec, nSteps: cmp.stepDiffs.length, cmp, outPath });
+    printReport({ save, first, nextClick, masterCommit, treeLabel, treeCommit, totalSec, nSteps: cmp.stepDiffs.length, cmp, outPath });
   } finally {
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
   }

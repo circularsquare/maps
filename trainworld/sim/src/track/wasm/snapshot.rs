@@ -34,10 +34,25 @@ impl TrackApi {
         if self.w.net.take_repriced() && v.first() != Some(&u32::MAX) {
             v = vec![u32::MAX];
         }
+        self.take_stamped(v)
+    }
+    /// `take_changed_lines` for a state of the rows alone. While answered edits owe their train work, only the lines edits
+    /// changed and `also` are taken: what the train work moved stays noted for the next `take_changed_lines`, as a click
+    /// often begins that work again.
+    pub fn take_edited_lines(&mut self, also: &[u32]) -> Vec<u32> {
+        if !self.w.owes() || self.w.net.repriced() {
+            return self.take_changed_lines();
+        }
+        match self.w.svc.take_edited(also) {
+            Some(v) => self.take_stamped(v),
+            None => self.take_changed_lines(),
+        }
+    }
+    fn take_stamped(&mut self, noted: Vec<u32>) -> Vec<u32> {
         // (T-4299: the kept money first, whose model state the track limits are worked out for once; the state's first read,
         // so with every line's money compared)
         self.kept_with(true);
-        let a = self.stamped_kept(v);
+        let a = self.stamped_kept(noted);
         self.stamped_rows = a.rows;
         self.keep_stamps(a.now);
         a.out
@@ -49,6 +64,17 @@ impl TrackApi {
     /// The edit's map patch compares its own fields against the page, so it needs no line stamps.
     pub fn peek_noted_lines(&self) -> Vec<u32> {
         if self.w.net.repriced() { vec![u32::MAX] } else { self.w.svc.peek_changed() }
+    }
+    /// Of `peek_noted_lines`, those edits changed, or `[u32::MAX]` when every line is noted.
+    pub fn peek_edited_lines(&self) -> Vec<u32> {
+        if self.w.net.repriced() { None } else { self.w.svc.peek_edited() }.unwrap_or_else(|| vec![u32::MAX])
+    }
+    /// Whether `peek_changed_lines` would list noted line `l`.
+    pub fn line_moved(&mut self, l: u32) -> bool {
+        self.kept_now();
+        let mut a = Ahead { noted: vec![l], ..Ahead::default() };
+        self.stamped(&mut a, 1);
+        !a.out.is_empty()
     }
     /// `take_changed_lines` without taking: what has changed since, for the phase tables to be read
     /// after the trials that pricing a planned line runs (T-1540).
