@@ -266,6 +266,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7733 [P2] {L:small-fixes} Phones get the lasting intercity trips note
   - Context: Phones still show the old note once for 45 seconds when intercity trips are off; computers have one that stays until it is closed. Anita's yes 12-24. Same text and same rule as on computers.
   - Goal: On a phone the note stays until the player closes it or turns intercity trips on
+- T-7734 [P3] {L:small-fixes} Drop the plainer drawing fallback for lines
+  - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
+  - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
+  - Other: notes/T-7650-plan.md; after the next release
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
