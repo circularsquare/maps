@@ -1,7 +1,8 @@
-# T-7581 planning session: where it stands (12-23, first table shown)
+# T-7581 planning session: where it stands (12-24, plan drafted)
 
-For whoever picks this up. Her calls are the table at the top of notes/T-7581.md, with her words. There is no plan file
-yet (notes/T-7581-plan.md comes once the design is agreed). This file is only the state.
+For whoever picks this up. Her calls are the table at the top of notes/T-7581.md, with her words. The plan is a draft in
+notes/T-7581-plan.md (12-24): not checked, and eight picks of mine in it (A1 to A8) wait for her. This file is only the state.
+The sections below are a log, oldest first; "Next" is current.
 
 ## Done
 - Read: the 11-27 design (notes/T-4334.md), the monorail plans and landings (T-4335, T-4483 to T-4485, T-7299), the
@@ -59,13 +60,17 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   session from ending a turn with work left ("it looks like you ended again"); the rule below is the answer.
 
 ## Next
-1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
-   not looked up yet).
-2. Train type or track kind for each new mode, read against the code (`FLEET_ROWS` in sim/src/track/wasm/money.rs, a
-   line's `fast` flag, `TRACK_SPECS`).
-3. Upkeep by use: today's rule, real figures, a worked example on one line.
-4. Mockups of picking a mode (artifacts/trainworld/scratch/t7581/).
-5. The plan, its check (docs/orchestrator/plan-check.md), landings.
+1. Her answers on A1 to A8 and the guessed rows (asked 12-24, each with my pick), then the plan's table and landings
+   fixed to them.
+2. The plan check (docs/orchestrator/plan-check.md) on notes/T-7581-plan.md, by a read-only helper, once she has agreed.
+3. The message to the orchestrator: where the plan, its check and her calls are, the landings, the six lookups, the
+   acks due, the follow-ups. The brief names local_d859d0b8-c1ae-4a91-aa95-832ec00fac37 ("trainworld orchestrator
+   15"), which the session list marks done on 12-24; "trainworld orchestrator 23" is the live one. Demand questions go
+   to "world data orch 22" ("world data orch 0" is done); it answered the maglev question on 12-24.
+4. Still not worked out: upkeep by use for busways, tram stops, bus stations, ports, cable car and underground
+   stations; turning at the ends per mode (she kept high speed at 3 minutes); a second pass on the icons.
+5. The sheet: artifacts/trainworld/scratch/t7581/modes_sheet.py builds modes-sheet.html, .txt and both screenshots;
+   maglev.py has the high-speed and maglev figures.
 
 ## Files
 - artifacts/trainworld/scratch/t7581/stops.py and stops.txt: what a stop costs and average speeds, from the rules.
