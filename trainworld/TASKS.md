@@ -776,7 +776,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-7558-trace.md section 7
 - T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
-  - Goal: Every edit of a line follows rule D1 in the middle of a line too, the hover shows what the click builds, and rule row R111 is gone
+  - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
 - T-7730 [P3] {L:track-rework} Construct doesn't charge for a crossover that stops the line
   - Context: Rare, by reading (T-7487): four tracks, automatic crossovers off, a hand-drawn crossover between two tracks going the same way. Constructing the station builds and charges for the crossover, and then the line can't run. An older form is live.
