@@ -749,7 +749,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
-- T-7586 [P2] {L:timetables} Switching a line to Exact doesn't add trains
+- T-7586 [P2] {L:timetables} Switching a line to Exact doesn't add trains (taking, 2026-12-24, agent t7586)
   - Context: With the same service, a 4-train line became 5 and a 1-train line became 3 on pressing Exact. Likely the 15 s rounding of departures (daily.rs:261) and gaps between periods, so a train just misses its next trip. Whether it charges for them is unchecked.
   - Goal: A line switched to Exact keeps its train count unless its service changes
   - Other: Found playing it before 0.5.1; scratch/exactmode
@@ -897,10 +897,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Where two-way single track meets double track, the map can draw a grey diagonal to the double's other track that can't be selected or deleted. The held saves check counts such links only between two multi-track pieces, so nobody knows if any save has one.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
-- T-7597 [P2] {L:checks} A background build keeps its cores claimed until it ends (taking, 2026-12-24, agent t7597)
-  - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
-  - Goal: A timing never shares its cores with a build the core list doesn't show
-  - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
 - T-7625 [P3] {L:checks} Release builds stop filling the disk
   - Context: Each release candidate keeps a full 7.2 GB copy of the map data, and the daily cleanup skips artifacts/trainworld/publish. Nine since 12-20 take 72 GB.
   - Goal: A release build shares its map data with the others on disk, or the daily cleanup keeps only the live build and the one before it.
