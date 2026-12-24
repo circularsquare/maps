@@ -42,3 +42,7 @@ r0511-neon-play.md). Full suite and held saves run; both run again once T-7554's
 4. Changelog on the board, translations of new strings, her OK on new player text (sections A and B of
    artifacts/trainworld/review/text-for-anita-2026-12-24.txt).
 5. Her yes.
+
+## Save level
+
+The build must say save level 110: `node artifacts/trainworld/scratch/r0511/level.mjs <the build's track WASM>`. The tree's test build said 112 on 12-24 (notes/T-7668.md); release builds count it afresh.

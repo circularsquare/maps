@@ -912,6 +912,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Each release candidate keeps a full 7.2 GB copy of the map data, and the daily cleanup skips artifacts/trainworld/publish. Nine since 12-20 take 72 GB.
   - Goal: A release build shares its map data with the others on disk, or the daily cleanup keeps only the live build and the one before it.
   - Other: notes/T-4088.md
+- T-7668 [P2] {L:checks} Tree builds count their own save level
+  - Context: A tree's test build starts from a shared copy of older compiled files and can keep that copy's save version number: the hotfix tree tested as 112 with code that says 110. Release builds count it afresh, so players aren't affected.
+  - Goal: Every tree's tests and builds use that tree's own save level and code
+  - Other: notes/T-7668.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
