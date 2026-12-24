@@ -855,9 +855,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6598 [P2] {L:board} A new ask is checked against her answered ones
   - Context: The check is in: asks.py shows every earlier ask that matches and refuses until they are named. Left: her old board answers written into the docs. Her 11-28: 'ideally you should just be able to find the answer'; 12-15: 'no, you've asked me this like 5 times'.
   - Goal: She is never asked what she already answered: asks.py checks a new ask against answered ones, and old board answers are written into docs
-- T-6459 [P3] {L:checks} Weekly rule-file prune
-  - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
-  - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
 - T-6521 [P2] {L:checks} Rust test builds finish faster
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
