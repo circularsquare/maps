@@ -1043,7 +1043,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
 - T-7601 [P2] {L:world-rebuild} {after:T-7577} {goal:D6} Domestic trips over 300 km from one rule
   - Context: The one landing of notes/T-7600-plan.md, agreed with Anita 12-23, plan check passed with fixes. far_rule.py sets each country's far level, at most 2; the four fitted and eight interim levels go. Data only, Opus, about 150 min. Rows, corridors and freeze are the orchestrator's runs.
-  - Goal: Domestic trips over 300 km follow income and country size, at the size Anita picks (world number 14.4 not settled), and no country rises
+  - Goal: Domestic trips over 300 km follow income and country size, and no country rises. ON HOLD 12-23 until Anita answers in the T-7600 session: land it as planned, or design how trips spread among pairs first
   - Other: Plan: notes/T-7600-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
