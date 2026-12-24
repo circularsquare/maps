@@ -255,3 +255,13 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   countries and undershoots reality in others. The real open problem is how far trips are spread among a country's
   pairs.
 - Nothing is running. No asks open with her; she asked what we are doing, answered in plain words 21:10.
+
+## 12-23 21:20
+
+- Correction to the rule above: she DOES want proposals put in front of her (21:15: "i do want you to put stuff in
+  front of me. i meant dont tell others to build it"). The rule that stands: tell no orchestrator to build until she
+  says the design is settled.
+- Her question: "so we're not concerned with overshooting, right? so how should taht change our plan". Answered
+  (T-7600.md "If being over reality is not a fault"): then nothing is lowered; the job is raising what is under
+  reality. Asked: for China, which wins, the total near real or Beijing-Shanghai not under real. My pick: don't
+  undershoot the pair; leave totals over; treat "China near 5" as needing the spread fix.
