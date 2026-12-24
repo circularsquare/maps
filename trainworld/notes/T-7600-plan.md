@@ -1,3 +1,10 @@
+# NOT AGREED. A DRAFT. DO NOT BUILD OR SCHEDULE.
+
+Her words, 12-23 21:10: "this plan does not feel settled to me ta all. please stop sending it." The hand-over to the
+world data orchestrator is withdrawn. The text below passed its plan check as a piece of engineering, but the design
+is not hers yet: it undershoots reality in named places (notes/T-7600.md, "Where the plan undershoots reality, and
+why"), and she has not said the design is settled.
+
 # T-7600 plan: a country's domestic trips over 300 km from one rule
 
 Third writing, 12-23 21:00, by the T-7600 planning session; its second check passed with fixes, which are in
