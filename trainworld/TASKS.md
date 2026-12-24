@@ -197,14 +197,18 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7651 [P2] {L:edit-speed} One edit on the biggest save calculates for 17 minutes
-  - Context: Arab Homeland, 336 lines, 2 workers on a full machine, master before T-7561: removing the middle stop of the line with the most stops took 703 s per worker for the edit's own part, where the game expected 44 and 121 s, then a whole calculation began. Being diagnosed.
-  - Goal: Known why, compared with 0.5.1, and fixed if the game does needless work
+- T-7651 [P2] {L:edit-speed} Big edits count long trips when choosing what calculates first
+  - Context: Diagnosed (notes/T-7651.md): after an edit the nearby cities are calculated first, and long trips near them too, but the game counts only the cities. On the biggest save that first part took 703 s where 44 and 121 were expected, then everything was calculated anyway. Plan being written, builds after T-7621.
+  - Goal: On the biggest save such an edit shows its final trips about 40% sooner
   - Other: artifacts/trainworld/scratch/t7561/big-edit-0600/, notes/T-7589.md
 - T-7639 [P1] {L:edit-speed} A stop on a huge network is placed within seconds
   - Context: On Connor's line 245 one click tries about 290 crossover places, laying and routing each: 33 s today, 284 once T-7618 lets the search finish. The plan stops at the first place that fits on each side: 12 s.
   - Goal: Adding or hovering a stop at a line's end takes no longer than today, with T-7618 in
   - Other: notes/T-7639-plan.md. Built with T-7618 in one tree
+- T-7652 [P2] {L:edit-speed} Opening a save drops train spacing lines no longer need
+  - Context: Found with T-7651: a save keeps two lines spaced alike at a merge long after their trains stopped matching (Arab Homeland: line 87 runs 0.8 trains an hour, its trains could run 1.5). The first real edit then moves another line by 20 minutes and calculates everything.
+  - Goal: An edit moves only lines it concerns, also in an old save
+  - Other: notes/T-7651.md. Changes T-3233: a load keeps saved spacing
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
