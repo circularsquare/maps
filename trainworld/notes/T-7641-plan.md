@@ -59,3 +59,9 @@ Edit time: no new search, both `host_run` calls are already made for these pairs
 - trainworld/docs/track-rules.md
 - trainworld/docs/track-and-service.md
 - trainworld/changelog/next.json
+
+## Settled after the check (12-24, orchestrator)
+- The new assertion goes into R10's existing test in `diamond_tests.rs` (`t5121_s4_scissors_crossover_diamond_and_parallel_non_crossing`), as its own block; no new test name.
+- Run `held-saves.mjs` once on master's WASM first and report both results. Build the tree's WASM before proofs 3 and 4.
+- Changelog: `--area track --fix`.
+- R10's new wording is with Anita (a-2026-12-24-16). The fix may land first with the docs' 6.2 line; the row changes on her yes.
