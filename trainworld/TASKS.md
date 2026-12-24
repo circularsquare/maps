@@ -243,6 +243,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Four players on the first night of 0.5.1 didn't know what 'platforms do not take up space' means or whether to pick 'Redraw all'. New wording is drafted and checked against the code.
   - Goal: A player can choose without asking on Discord
   - Other: ask a-2026-12-24-10
+- T-7644 [P3] {L:small-fixes} Editing mid-crossover track updates its level crossings
+  - Context: Narrowing or deleting only a middle piece under a crossover over three or more pieces leaves its level crossings as they were until something nearby is edited or the save is reloaded. Found by reading, not seen in a game.
+  - Goal: The live game and a reloaded one have the same level crossings after such an edit
+  - Other: notes/T-7641.md
+- T-7645 [P1] {L:small-fixes} Two held lines take longer routes again
+  - Context: World Sandbox day 73's Line 2 is 33.8 km again instead of 32.1 (T-7404's better route), and a second line is longer too, since a landing between 12-23 15:31 and 12-24 04:30. Being diagnosed.
+  - Goal: Both lines take the pinned routes again, or the change is pinned with its reason, before any hotfix takes that landing
+  - Other: notes/T-7645.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
