@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7397 [P1] {L:edit-speed} Show the lag after an hour is gone (2026-12-24): closed without code: Shown on 0.5.1's candidate, 75 minutes on Arab Homeland: from minute 5 to 75 panning stays at 17 ms a frame, an edit takes 0.6 s (1.3 at first), page memory grows 10 MB. The leaks were fixed 12-21. notes/T-7397.md.
 - T-7646 [P3] {L:small-fixes} The trip explorer's distance line hides under its heading (2026-12-24): The panel title had 6 px of background hanging below it and painted over the line after it. It covers nothing below itself now, and the line panel's special case is gone. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7607 [P3] {L:edit-speed} Edits recalculate the right cities for lines with few stops (2026-12-24): After a train change a city is calculated again only for the periods that changed as that city sees them; lines that only pass through no longer count. A player's save: 1 city and 1 period for each of three edits. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7645 [P1] {L:small-fixes} Two held lines take longer routes again (2026-12-24): T-7460 (unreleased) priced stops with crossovers a 0.4 save's conversion doesn't lay: two lines took longer routes. Fixed; the save that showed it is in the landing's held saves. Close check (Neon): done. (on the worker's report; tree unchanged).

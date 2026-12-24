@@ -201,10 +201,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7397 [P1] {L:edit-speed} Show the lag after an hour is gone
-  - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
-  - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
-  - Other: notes/T-7397.md
 - T-7651 [P2] {L:edit-speed} One edit on the biggest save calculates for 17 minutes
   - Context: Arab Homeland, 336 lines, 2 workers on a full machine, master before T-7561: removing the middle stop of the line with the most stops took 703 s per worker for the edit's own part, where the game expected 44 and 121 s, then a whole calculation began. Being diagnosed.
   - Goal: Known why, compared with 0.5.1, and fixed if the game does needless work
@@ -219,7 +215,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
-- T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open
+- T-6089 [P2] {L:small-fixes} Save panel drops two tooltips and says Save and Open (taking, 2026-12-24, agent t6089)
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
 - T-6613 [P3] {L:small-fixes} Moved trains reset and hold limits on the right day
@@ -393,7 +389,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-6490 [P2] {L:other-modes} {goal:T6} A bus stop stays at the station clicked (taking, 2026-12-24, agent t6490)
+- T-6490 [P2] {L:other-modes} {goal:T6} A bus stop stays at the station clicked
   - Context: Landing 1 is in: a click or hover on a bus route that can't take a stop says why. Left: landing 2 of notes/T-6490-plan.md, the sim stores the station a stop was clicked onto, so another station built closer doesn't take it.
   - Goal: A bus stop clicked onto a station stays at that station when another is built closer
   - Other: notes/picks-as-hints-2026-12-14.md
@@ -542,9 +538,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7505 [P2] {L:memory} Players can deactivate cities they built
-  - Context: Her 12-22 idea, for memory and long calculations. T-7459 measured it: with only one city left, opening is about 80% shorter and an edit's trips 31-48%. Memory falls 47% at best, about 28% (5.1 to 3.7 GB) if a real pause keeps everything but the trip workers. Paused cities stay paused on loading; resuming recalculates.
-  - Goal: A paused city's lines stop, its trips aren't calculated, and it resumes as it was
+- T-7505 [P2] {L:memory} Make cities inactive or active from the Cities panel
+  - Context: An inactive city's lines stop, its trips aren't calculated and its upkeep is free, but nothing in the game sets it yet. Her design: a button in the Cities panel, map bubbles to pick cities in bulk, then confirm and reload. Also left: memory text, wiki upkeep page, changelog, and a passing line's upkeep share (notes/T-7505.md).
+  - Goal: Players can switch off cities they aren't working on, so a big game uses less memory and calculates trips faster, and switch them back on as they were.
   - Other: Her yes 12-22, with her own way in: a button in the Cities panel, bubbles on the map to deactivate or activate in bulk, then confirm and reload. After 0.5.1. Plan: notes/T-7505-plan.md, being redone. notes/T-7459.md
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
