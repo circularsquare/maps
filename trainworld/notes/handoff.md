@@ -2,7 +2,7 @@
 
 Orchestrator: session b2e1f1d8-292a-4a15-a21e-5912287e9bde, name trainworld orchestrator 23, account 1 (app), since 2026-12-23 23:00
 Previous: session b13149fe-c953-4c30-be9b-717375da2bef, name trainworld orchestrator 15 (local_d859d0b8-c1ae-4a91-aa95-832ec00fac37), handed over 2026-12-23 23:00, finishing in-flight work
-Updated: 2026-12-24 00:34
+Updated: 2026-12-24 01:10
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14 while she is home).** Goals: trainworld/GOALS.md. **Live: 0.5.1 for everyone since 12-23 22:50** (build my0yp8h3, freeze 20261223-183010, release tree r051 at f6be01da7, website fa28245, public copy 1689579). Keep 5-7 slots full, one always a simplification. Opus builds by default until 12-25, medium effort (docs/orchestrator.md "Current settings"). World data is its own orchestrator and hands over tonight too.
@@ -22,7 +22,7 @@ Updated: 2026-12-24 00:34
 **Queue:** T-7599 (huge saves run out of memory; its measurement first; wasm.rs held by t7617), T-7586 (after t7596), T-7563. Then T-7587 (planned, Neon's check in notes/T-7587-check.md, ack a-2026-12-24-1, to which add: exact days in older saves count as changed until 0 and then a number is typed; after T-7586), T-7575 landing 1 (after t7505), T-6490 landing 2, T-7560, T-7497, T-7607, T-7521, T-7302, T-7544, T-7554 landing 2 (after t7505; orch15/decisions7554.txt), T-7546 and T-7469 (steps and wording to her first). **Held on her word (12-23 23:05, "none of the new long trips stuff is finalized, we aren't looking at that yet"):** T-6730's landings B, D, E, F and all of T-7600; file, start and land none of them. T-4335 waits for the modes plan; T-7311 held; T-7229, T-6873, T-7570 set aside.
 **To file:** the notice can read "Calculating trips in 1 cities…" (statusTag.calculatingCities and recomputingCities in en.json; after t7596); limit `back_watch` by distance; loads that settle a little more on a second settle.
 
-**6. To ask her, file each with asks.py first:** the server deploy (T-7293, T-7296) now that 0.5.1 is live; friends plan's two questions (T-3850); strings: "Already a stop", "Too close to another stop", "Transit share still calculating", T-7505's "Inactive", "Inactive because it stops in {city}", "{line} is inactive because it stops in {city}.", T-7596's and T-7593's; lines partly built in 0.4 (T-7554); T-7546's design; wording in notes/T-5906-plan.md and T-7469-plan.md; design wishes from Discord (orch15/reports/findings.md section 3); which old map data to purge from R2 (8 versions, 27.5 GB); T-7287. Open: ack a-2026-12-24-1 (T-7587, + and - keep placed trains).
+**6. To ask her, file each with asks.py first:** the server deploy (T-7293, T-7296) now that 0.5.1 is live; friends plan's two questions (T-3850); strings: "Already a stop", "Too close to another stop", "Transit share still calculating", T-7505's "Inactive", "Inactive because it stops in {city}", "{line} is inactive because it stops in {city}.", T-7596's and T-7593's; lines partly built in 0.4 (T-7554); T-7546's design; wording in notes/T-5906-plan.md and T-7469-plan.md; design wishes from Discord (orch15/reports/findings.md section 3); which old map data to purge from R2 (8 versions, 27.5 GB); T-7287. Open: ack a-2026-12-24-1 (T-7587, + and - keep placed trains); a-2026-12-24-2 (old release builds).
 **Owed to her:** Helium against Neon; a daily summary with net lines of game code; how the compaction trial went.
 
 **7. Planning sessions, top level, she talks to them directly:** New modes (T-7581, local_dd2983e5-75a1-4a68-88d5-bb979fe936d2; when it says the plan is checked, file its landings), Trips abroad (T-6730, local_b36dd195-1aad-4e10-be88-3d83bdd9cd66), Domestic long trips (T-7600, local_778f28aa-bde0-44cb-a3df-61a877d41f79). Don't relay their reports in detail.
@@ -33,7 +33,7 @@ Keep trees: r051 (a hotfix may be cut from it), t5900 (only 0.4.7.4 build with m
 **Server:** leaderboard account uc342fbceb991cf93 hidden 12-19 (lift on her word). Backup sign-in may expire around 12-26 (notes/backup-403-2026-12-20.md).
 **Unchecked:** "I5 parted rails, 4 places, Line 1a" on caracas-day-45; Vicar Lane grey wedge z16.4 Leeds. **Paused:** T-6838, T-6275.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Disk:** ab0b96af6151d7a3c frees 10 GB+ since 00:50 (world data's next solve needs 43 GB free).
+**Disk:** 51 GB free at 01:10 (15.7 GB cleared, notes/T-4088.md); world data told, its next solves can start. On her yes to a-2026-12-24-2: eight old release builds, about 57 GB; delete nothing there before it.
 **Task ids:** next free T-7625 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md and her-words-orch23-2026-12-23.md (asleep since 23:33).
 
 ## From the questions tab
