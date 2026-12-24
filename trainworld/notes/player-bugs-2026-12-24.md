@@ -23,10 +23,14 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | Rai, Dale X | One line using two platforms at a station: expected in this update, not found | 1585585479615783064, 1585587572443451560 | A question. With 1798104458, two players want to pick several platforms |
 | Baltin | After the update profit fell to a third and riders by 25%, in a world of 200+ hours | 1585645323576016957, 1585645417360527371, 1585645474465980467, 1585646223279525924 | Not settled. No task fits for sure; T-7630 only if their inter-city trips got turned off. Fourth player whose income fell, with J, Demi and thejmfc |
 | NewModelArmy | "Another broken region border", in Turkmenistan: part of the north is drawn light with ragged straight edges (picture). A wide gray diagonal band crosses the same picture | 1585644921417629808 | No task fits the border; T-5059 collects border fixes. The band looks like T-5907 |
-| Dale X | Built a turnback track past the terminal, and the alert still says to build one (picture: line 1 turns past Xinzhuang, at most 15 trains an hour; two tail tracks, the line drawn on one). Since then "everyone on the train won't get off after arriving" | 1585666673426571407, 1585674679715102764 | New, no task fits. Not checked in the code or on a save; version not said |
+| Dale X | Built a turnback track past the terminal, and the alert still says to build one (picture: line 1 turns past Xinzhuang, at most 15 trains an hour; two tail tracks, the line drawn on one). Since then "everyone on the train won't get off after arriving" | 1585666673426571407, 1585674679715102764 | T-7671. Not checked in the code or on a save; version not said |
 | Amberley | After converting the save, city metro lines earn less and the Singapore to Batam lines "are now all gone" as earners | 1585676377837797457, 1585677329412268187, 1585677547839033536, 1585678106314809345 | Anita has answered in the channel: city commutes got shorter, trips abroad are to be retuned. T-7630 not ruled out |
 | Baltin | Where the income fell: mainly Lausanne and nearby Swiss and French cities | 1585664946971345049 | Adds to the row above. T-7634 is about Finland and Russia only |
 | Amberley | What do more platforms do in this update? | 1585677785140170774 | A question, as Rai's and Dale X's |
+| HWTra | The Luxembourg save after converting: three lines take very long detours (RE70, a line L, RB65: 171.7 km for 17 stops) and S2 runs on past its terminal. HWTra thinks single track on a branch is behind it (6 pictures) | 1585695425115988202, 1585696743180345364, 1585696855046750311, 1585698234821779588, 1585699782184280097 | T-7558 (old lines with long detours); S2 may be T-7506 or T-7497. Not in 0.5.1.1. A real save with four cases. |
+| weik! | City metros "got nerfed pretty hard", then "profit change seems minimal"; Batam lines still do fine | 1585689557494403083, 1585690291510321174, 1585687714194395251 | As Amberley's row. One of the two finds Batam fine |
+| mnemosynova | At a shared terminal each of two lines takes one platform, so neither has both directions (picture) | 1585696589337333952, 1585696627937648773, 1585696864400056463, 1585696949074399375 | A question, near the wish for several platforms a line |
+| nikobe_12 | Some trains of a line turning back halfway | 1585690471395762319 | A question. T-5456 (line variants) |
 
 ## In the game
 
@@ -63,9 +67,13 @@ Continues `player-bugs-2026-12-23.md`. Times are local. Verdicts mean the same a
 | 1798115800 (bzhc) | Groups of lines, shown separately on the map and schematic | Design wish. Line groups exist; showing one group alone may be the new part |
 | 1798115594 | Stops and departure times set for each train (beta 0.5.0.6) | Design wish |
 | 1798122381 | Out of memory on opening the save; "crashes right away very often since the update" (0.5.1, Safari 27.2, Tokyo, 4,868 stations, 294 lines) | Same save size as 1798098835, so probably the same player; that one is now shown as out of memory too. T-7630 offers to open without intercity trips; T-7599 (master) only makes the failure cleaner. T-5382 is the long-term one |
-| 1798120031 (naonao) | A placed station's box doesn't draw; selecting the station fills it black, with a torn white triangle (2 pictures, 0.5.1, Android, Chrome 159, PowerVR D-Series graphics) | New, no task fits. Looks like the station drawing failing on this graphics chip. T-952 (10-22) was an earlier PowerVR fault. T-7650's fallback is for lines and track |
+| 1798120031 (naonao) | A placed station's box doesn't draw; selecting the station fills it black, with a torn white triangle (2 pictures, 0.5.1, Android, Chrome 159, PowerVR D-Series graphics) | T-7670, in 0.5.1.1: likely the cause, not tried on such a phone |
 | 1798121235 | Built track's top speed changes: laid at 120 km/h, it becomes 119 | Probably T-7617. Same graphics card as 1798118861, may be the same player |
 | 1798120143 | Wants the old stations as a choice: "it got complicated and boring" | Design wish, a complaint about 0.5 |
+| 1798127386 (rasyo-mon) | Passing got harder: a train that should wait on the side track takes the main one, so the faster train goes through on the side track (3 pictures, Shinkansen, 4 tracks; Android, 302 lines). The page also died once while playing, and one copy of a save is kept aside as unreadable | T-7193 is near, but that is about both lines stopping. Not settled. When the copy went bad, and in which version, isn't in the report; the game itself was open and synced |
+| 1798128301 | The map lags on zooming and dragging each time blueprints are placed (0.5.1, Chrome, 116 lines, three cities; one save failed to open once, the game was open at the time) | T-6946 is the nearest |
+| 1798128385 (eaglelord) | "Please remove", with a picture of Vancouver: dark angular areas over the sea | Probably T-5907, on master, not in 0.5.1.1 |
+| 1797775221 (tsubaki) | Follow-up to a beta report from 12-20: "fixed in v5.1, thanks for fix" | Done |
 
 ## The graphics loss
 
@@ -100,7 +108,7 @@ Two more by 08:46, both 0.5.1. In all, 10 of the 26 in-game reports from 0.5.1, 
 - Setting stops or platforms comes up three times: 1798117644 says so, 1798090655 changed a station's track direction, and BlackSyX's
   white map shows Pick platforms on. T-7599 (huge saves crash when stops are set) may be the same moment.
 
-None new by 10:34: still 10, now of 30 in-game reports from 0.5.1.
+None new by 11:46: still 10, now of 33 in-game reports from 0.5.1.
 
 ## Wishes
 
@@ -108,12 +116,12 @@ Dale X: crossover past the terminal, and a named depot between or after stations
 
 ## Where the last look stopped
 
-Looked at 10:34 on 12-24.
+Looked at 11:46 on 12-24.
 
 | Source | Last id | Time |
 |---|---|---|
-| bug-reports | 1585644921417629808 | 12-24 08:06 |
-| general | 1585680401194688656 | 12-24 10:27 |
-| screenshots | 1585670664214417442 | 12-24 09:49 |
+| bug-reports | 1585699782184280097 | 12-24 11:44 |
+| general | 1585695921914777772 | 12-24 11:29 |
+| screenshots | 1585698984188706978 | 12-24 11:41 |
 | suggestions | 1585628525224787971 | 12-24 07:01 |
-| In the game | 1798122381 | 12-24 09:26 |
+| In the game | 1798128385 | 12-24 11:06 |
