@@ -913,7 +913,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
   - Goal: The step is kept or deleted on its numbers after 20 plans
-- T-7324 [P2] {L:checks} Judge the three-day trial of landing groups
+- T-7324 [P2] {L:checks} Judge the three-day trial of landing groups (taking, 2026-12-24, agent t7324)
   - Context: The tool is in: simulation trees named in one finish call are stacked, tested once and landed in one step, and a failing tree is set aside by name. Left is the trial, 12-21 to 12-24: count full Rust runs per landed simulation change with artifacts/trainworld/scratch/t7324/count.py, then keep it or take it out.
   - Goal: Under 0.6 full Rust runs per landed simulation change over three days, or the group code is taken out
   - Other: Plan: notes/T-7324-plan.md

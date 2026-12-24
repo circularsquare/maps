@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1102",
+      "text": "fixed adding a stop to a running line sometimes stopping the line on big networks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7618",
+      "by": "t7618",
+      "at": "2026-12-24T20:47:54Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1101",
       "text": "fixed riders staying on board at the last stop where trains turn around on the track past the station before stopping there",
       "edited": null,
