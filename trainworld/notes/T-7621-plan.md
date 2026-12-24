@@ -93,7 +93,7 @@ None stored. `leaving` is computed from the two existing sets. `refreshFor` is a
 - trainworld/DECISIONS.md (one line: cities left alone go to low detail with the quiet recalculation)
 - trainworld/changelog/next.json
 
-`demandLod.ts` and `checks/recent-builds-lod.mjs` are no longer touched.
+The level-of-detail rules themselves and the recent-builds check are no longer touched.
 
 ## Order and overlap
 
