@@ -42,6 +42,8 @@ its third check is T-6730-check.md (pass with fixes, fixes made). This file is o
    landed together in a later update. So F waits for T-7600 and the fit is rerun on its levels first, with the table and
    the 1.2 shown to her again. The landings that change no trips (A1, A2, B, C, D, E) can go ahead, if she and the
    orchestrators agree; A1 then holds today's four levels as the fit's own numbers so the 0.5.1 dampening moves nothing.
+   First try at T-7600's rough levels (0.899 near, 1.1 far for every origin): 14.55M at x1.2, 8.4% under 15.89M;
+   scratch r11_compare.txt, rerun with `r11_levels.py <tag> <near> <far>` then `r11_compare.py` (about 10 s each).
 
 ## Limits this session worked under
 Edits and commits only to trainworld/notes/T-6730*.md and T-7559.md, by explicit path; no push. Scripts on one core in the

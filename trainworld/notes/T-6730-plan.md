@@ -99,13 +99,19 @@ it never moves to another country. Trips at home and every other border's trips 
   so the lift (about 2.7M of the 13.24M legs before the multiplier) and the limits in rule 2 and the similar pair. After
   T-7600 the fit needs each origin's level without the country's size in it (the rate with everything in reach): a level
   solved to a small country's home total would put Switzerland's far "no border" at 0. A real correction (China's far
-  level about halving) should carry over, and would shrink China's 3.69x rise. A refit on changed levels moves the
+  level about halving) should carry over. A refit on changed levels moves the
   figures she approved, so it goes to her with the table. Not agreed with her; told to the T-7600 session 12-23
   (notes/T-7600.md point 5). Until then the fit keeps today's four blends.
   Her words since, relayed by the T-7600 session (T-6730.md, row "Landing with T-7600"): the domestic fit first, then
   the abroad fit, "and land it all at once in some future update"; the 0.5.1 dampening of eight countries' far level
   should not move trips abroad. Read here as: F goes out with T-7600's home change, after a fit rerun on its levels;
   A1 holds today's four blends as the fit's own stored numbers (not read from longhaul.json) until then.
+  A first try at T-7600's rough levels, every origin 0.899 near and 1.1 far (scratch r11_compare.txt, 12-23): 14.55M
+  at x1.2 against 15.89M (-8.4%; far 0.5 gives 13.95M, far 2.2 15.68M). Targets hardly move (10.54M to 10.49M); the
+  lift falls from 2.70M to 1.64M, a fifth of the plan to an eighth. x1.31 would give back 15.89M. China 0.91 of the
+  approved plan (its rise is its targets, 814,853 against today's 342,445, not the lift), India 0.85, Japan 0.84,
+  Germany 0.91, France 0.85. Targets above "no border" go from 27% of target legs to 36% (Britain: no border 698,196
+  against 614,736 counted). Unpinned, tonight's registry would give 15.67M. Rough figures, shown to her as such.
 
 ## How a pair's target is set
 
