@@ -420,9 +420,9 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-3838 [P3] {L:islands} Reggio Calabria counts as part of Sicily (taking, 2026-12-23, agent t3838)
-  - Context: Cosenza to Reggio (10,000 trips each way) can't go by car, the Isle of Wight can drive to London, and Naval (Biliran) has no road to Leyte. Still so 12-21, and no rebuild fixes it: market_zones.py looks the landmass up from one world-map point. Fix: read it from the pack's own land part. notes/T-2216.md
-  - Goal: The three are on the right landmass after their countries' next market step
+- T-3838 [P3] {L:islands} Reggio, Isle of Wight and 11 more get their landmass
+  - Context: The rule is on master: a zone's landmass is the one most of its people live on. 13 zones change (Reggio Calabria, Isle of Wight and 11 more). Left: their market step, the drives and the corridor file, one small queue job just before t5548-rest. Plan: notes/T-3838-plan.md
+  - Goal: Cosenza to Reggio offers a car, Isle of Wight to London has none
   - Other: notes/T-2216.md
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
@@ -906,6 +906,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
   - Goal: A timing never shares its cores with a build the core list doesn't show
   - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
+- T-7624 [P3] {L:checks} Every builder report reaches the board (taking, 2026-12-24, agent t7624)
+  - Context: 12-24: six reports of this session's agents never reached the reports list, among them three builders', so the review of T-7617 refused to start. Likely the hook reads the agent's transcript before the last message's result is written; not confirmed. reports.py sweep finds them afterwards.
+  - Goal: A builder's report is on the list as soon as it stops, without a sweep
+  - Other: tools/reports.py from_stop and deliveries
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
