@@ -488,5 +488,9 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   They replace trips-today.png. Under 1% of a Swede's far trips go to Sweden: the clearest single view of the tangle.
 - 12-24 16:45: the reach test is in (T-7600.md "The shorter kind with no number per country"): fits as well as today
   with one rule for all countries. Shown to her as s2/shorter-kind-simpler.png (pic3.py). Nothing is running.
+- **12-24, evening: she said yes to the direction** ("okay yay! what next"): two pots, own country only, nothing per
+  country. Not "settled". Both pots tested together (T-7600.md "Both pots together"). Asked her: big-city pull at half.
+  Then: ask the trips abroad session how the abroad pot is sized; one square-to-square run of the whole model; her
+  settled; plan, plan check, landings. Best done by a fresh session (this one is far past 500k): offered to her.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
