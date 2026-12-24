@@ -54,5 +54,21 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-63",
+    "title": "Waypoints on track the trains can't reach",
+    "text": "Refused today ('No route passes this track.', live), while a stop there is added and the line shows as broken. Add the waypoint and show the line as broken, same as stops? I'd say yes.",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-64",
+    "title": "Every line keeps to built track",
+    "text": "In the next update every line keeps to built track when it can, adding crossovers there, even if a route over track that is only drawn is quicker. You said yes on 12-21 for a line you're still making; new are stopped lines and lines whose first stops aren't on built track. Keep it for every line? I'd say yes.",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
   }
 ]
