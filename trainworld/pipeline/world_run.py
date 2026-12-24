@@ -1407,7 +1407,7 @@ class Run(Rebuild):
             except Exception as e:
                 ok, tail = False, e
             if not ok:
-                print(f"  warning: {what} not rebuilt: {str(tail)[-200:]}", flush=True)
+                self.problem(f"{what} not rebuilt (again: world_run.py step {' '.join([name, *args])}): {str(tail)[-300:]}")
 
     def market_step(self, ids, L):
         """The solve's market and trips step for `ids` (registry order). Its limit grows with the registry,

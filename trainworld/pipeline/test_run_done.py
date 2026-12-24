@@ -122,6 +122,18 @@ class RunEnd(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("1 problems", out)
 
+    def test_a_failed_step_after_the_join_is_not_done_and_the_later_steps_run(self):
+        def step(name, args, log):
+            return name != "zone_outlines", 1, "bad shape"
+
+        with mock.patch.object(self.run, "market_step", return_value=True), \
+                mock.patch.object(self.run, "step", side_effect=step) as steps:
+            self.run.publish([], [], self.run.logs / "join")
+        self.assertEqual([c.args[0] for c in steps.call_args_list], ["realms", "zone_outlines", "zone_aliases", "place_index"])
+        self.assertEqual(self.run.report["problems"],
+                         ["coarse zone outlines not rebuilt (again: world_run.py step zone_outlines --jobs 1): bad shape"])
+        self.assertEqual(self.end(["tas"])[0], 1)
+
     def test_build_wants_gated_or_further(self):
         self.assertEqual(self.end(["tas", "khd"], "gated")[0], 0)
         self.assertEqual(self.end(["khd", "adj"], "gated")[0], 1)
