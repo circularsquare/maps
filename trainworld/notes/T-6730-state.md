@@ -55,6 +55,21 @@ finalized, we aren't looking at that yet. just go ahead with resolving with no c
      yardsticks to her (one world pair 0.90 / 2.4, or the four blends). She then withdrew the near part of that design
      ("shorter long trips are all spent at home" is not what she meant), so that question to her is moot as asked.
    - Words she asked for: "domestic" or "inside the country", and "trips abroad"; not "stay home" or "at home".
+   - 12-24, evening: T-7600's second session reported the model she chose there (two pots; domestic trips compete only
+     inside the country, nearby by reach and faraway by share of the country, one world number each; the per-country
+     levels kR, kT go). It asked what that means for the fit. My answers, a view and not her word:
+     - Abroad keeps today's stored sums and today's budget and weights, used for trips abroad only, so trips abroad and
+       the fit's unit legs do not move (the fit uses today's rates times today's sum over the world sum, which is
+       budget over the world sum). No new sum over foreign places only: a border factor would then cancel for every
+       country, the Bangladesh fault everywhere. The world sum of this plan replaces today's at F, when she picks
+       trips abroad up again.
+     - The far level is already the fit's own (landed, 38a267d6b). If the rule's levels go, the near level is pinned
+       the same way (0.856, open area 1.149, US 0.910, Japan 0.802) and the open-area list kept; figures then hold
+       exactly. Two world numbers (near 0.90, far 2.4, run f24) give the same 15.89M and would match "nothing per
+       country"; hers to choose when she comes back to trips abroad.
+     - What assumes levels: border_fit.py's read of the rule's near level and open-area list, and its domestic legs in
+       "today's legs"; in the unbuilt landings, the text "at home: today's rule, untouched", the border weight kept as
+       the weight at home, E's helper and G's "a scenario is levels only". B, C, D, F do not.
    Reruns: scratch `r11_levels.py <tag> <near, or -1 to keep> <far>` then `r11_compare.py`, about 10 s each; output
    r11_compare.txt. The ninth pass's own files are untouched.
 
