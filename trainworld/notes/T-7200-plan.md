@@ -66,9 +66,12 @@ A row right under "Waiting for faster trains", with each end that has a wait und
 - **Hidden** when both ends are under 0.5 s: no stored wait, or an ordinary turnback (that stays in "Turning at the
   ends"). An end with no wait of its own gets no line under the row. `delayRow` already does both.
 - It follows the period running now, like the other rows. A line can have it at rush hour and not at night.
-- **Average speed** stops counting this wait, as it already leaves out turning at the ends (its rule: the layover doesn't
-  count). On lines with the row the figure goes up. Her words don't mention this. It is the same rule applied to the
-  same standing time, but if the plan check calls it an unasked extra, cut step 6 and its doc lines; the rest stands.
+- "Average speed" stays as it is. Anita didn't ask for a change there.
+
+**If T-7653 lands first** (notes/T-7653.md; not decided yet): `line_end_k` still holds whole gaps per end and period, so
+nothing in this plan's code changes. The numbers get smaller: a line set by headway keeps a gap only where at least 1 in 4
+of its trains needs it. Then Cranford has no row at all, the A in the rush shows 12 min at Marble Hill and 6 at Battery Pl
+(60 and 12 today), and the row is on 15 lines in place of 38 in the 7 saves that have any. The proof line changes with it (below).
 
 ## Strings, for Anita to read later
 
@@ -103,8 +106,7 @@ A row right under "Waiting for faster trains", with each end that has a wait und
    has only `num` and `st`, so pass the two names in as an optional prop `ends`, from `name` and `l.stops` in
    `RailLineInspector`. `BusInspector` passes nothing and never has the row.
 5. **en.json, context.json**: the message and its note.
-6. **schedule.tsx `AverageSpeed`**: subtract the two waits with the turnaround; its comment says "standing at the ends".
-7. **tools/old-save-survey.mjs:97** splits `line_rows` by a fixed 5 and reads two builds side by side. Use
+6. **tools/old-save-survey.mjs:97** splits `line_rows` by a fixed 5 and reads two builds side by side. Use
    `flat.length / api.line_period_count(id)` as the stride. Its named figures are the first five, unchanged.
 
 ## Readers, from a search
@@ -114,7 +116,7 @@ Everyone who takes the round trip apart:
 | Reader | What it does | Change |
 |---|---|---|
 | LineInspector.tsx:227 `RoundTrip` (rail, bus, ferry) | running = whole minus parts | yes, step 4 |
-| schedule.tsx:630 `AverageSpeed` (rail, bus, ferry) | whole minus turning | yes, step 6 |
+| schedule.tsx:630 `AverageSpeed` (rail, bus, ferry) | whole minus turning | no: left out, Anita didn't ask for it |
 | schedule.tsx:122 `busyTip` | compares rows' trips, quotes the delay only | no: what it says stays true |
 | clockMain.ts:958 `moneyLag` | (whole minus turning) / 2 as a typical run, for when money lands | no: it reads `lines_info`, is averaged over all lines and shown nowhere. Name it in the report |
 | sim `trip_parts`, `busy_trains`, settle.rs:693, :713, wasm/service.rs:461 | already split off the gaps | no |
@@ -127,7 +129,8 @@ refreshes the panel), bin/edit_fuzz.rs:542 (ignores it), wasm/tests/line_tests.r
 
 ## Tests
 
-- **New, `t7200_line_rows_carry_each_ends_wait`** (sim/src/track/wasm/tests/line_tests.rs), on `shinkansen()` with
+- **New, `t7200_line_rows_carry_each_ends_wait`** (sim/src/track/timing/tests.rs, beside
+  `t7202_headway_end_gaps_are_stored`), on `shinkansen()` with
   `set_passing(&n[1..6])`, read through `TrackApi::of_world`:
   - headways 10/30 min, as in `t7202_headway_end_gaps_are_stored`: the local's rush row gives `k0 x 600` and `k1 x 600`;
   - counts 11/12 at a phase with a stored wait, as in `t7192_end_k_survives_a_reload`;
@@ -135,7 +138,8 @@ refreshes the panel), bin/edit_fuzz.rs:542 (ignores it), wasm/tests/line_tests.r
     turnarounds, within 1e-6 s;
   - the express, with nothing stored: both waits exactly 0.
 - **Changed expected result, approved here:** line_tests.rs:252 `rows.len()` 15 -> 21, and its row slice 5 -> 7.
-- Heading its comment cites: docs/track-and-service.md "Round trips on the trains' own waits".
+- The rule it checks is the bold paragraph "Round trips on the trains' own waits" in docs/track-and-service.md (:1538).
+  timing/tests.rs needs no doc heading named in the test's comment.
 
 ## Done command and proof
 
@@ -153,6 +157,8 @@ no `--full`, no figure diff and no benchmark.
 - Each end shows a whole number of the line's gaps for the period on screen. In the model alone: 10 min at Babylon and 10
   at Plainfield from morning to afternoon (10 min headway), 20 and 20 in the evening (20 min headway). The full game may
   settle on another whole number; compare with `line_rows` read in the page, not with these.
+  **After T-7653**, open **LIRR Main Line DT** in place of Cranford: 12 min at Stony Brook from morning to afternoon and 20 there in the
+  evening, nothing at World Trade Center (counted from today's timetables, so read `line_rows` here too).
 - The rows add up to "Round trip", within 1 s per row shown for rounding.
 - In the night period the row is gone (Cranford stores no wait there). If the clock isn't there, the unit test's zero is enough.
 
@@ -161,10 +167,8 @@ If the save doesn't show the row in 2 runs, stop and report what `line_rows` giv
 
 ## Docs and wiki
 
-- trainworld/docs/ui-inspectors.md "The round trip": the new row, when it shows, `line_rows` as its source. "Average
-  speed" (:427): the round trip less all the standing at the ends.
-- trainworld/wiki/stop-times.md: "Waiting" goes from up to three rows to up to four; "Average speed" leaves out the wait at
-  the ends. Rebuild read/ with `python trainworld/tools/wiki_build.py`.
+- trainworld/docs/ui-inspectors.md "The round trip": the new row, when it shows, `line_rows` as its source.
+- trainworld/wiki/stop-times.md: "Waiting" goes from up to three rows to up to four. Rebuild read/ with `python trainworld/tools/wiki_build.py`.
 - trainworld/wiki/slower-trains.md "Averages in the figures": one sentence, the line panel lists this wait in the round trip.
 - docs/track-and-service.md already states the rule for the wait and doesn't change. No DECISIONS entry.
 
@@ -172,13 +176,13 @@ If the save doesn't show the row in 2 runs, stop and report what `line_rows` giv
 
 - trainworld/sim/src/track/service.rs
 - trainworld/sim/src/track/wasm/schedule.rs
+- trainworld/sim/src/track/timing/tests.rs
 - trainworld/sim/src/track/wasm/tests/line_tests.rs
 - trainworld/app/src/workers/infoRows.ts
 - trainworld/app/src/workers/clockSnapshot.ts
 - trainworld/app/src/workers/protocolState.ts
 - trainworld/app/src/game/types.ts
 - trainworld/app/src/ui/inspector/LineInspector.tsx
-- trainworld/app/src/ui/inspector/schedule.tsx
 - trainworld/app/src/i18n/messages/en.json
 - trainworld/app/src/i18n/context.json
 - trainworld/tools/old-save-survey.mjs

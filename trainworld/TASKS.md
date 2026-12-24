@@ -437,6 +437,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Found planning T-7200: in one New York save the A stands 60 minutes at Marble Hill in the rush, and an LIRR line 40, so faster trains can pass on the way. Maybe right, maybe far too long; it takes extra trains. No line set by train count gets such a wait. Being looked at.
   - Goal: No line stands longer at its end than the time it saves is worth
   - Other: notes/T-7653.md, notes/T-7200-plan.md
+- T-7655 [P3] {L:passing-tracks} Lines set by train count also wait at their ends
+  - Context: Found with T-7653: a line set by number of trains gets no wait at its end if any junction on it is shared with another line. That rules out all 150 such lines in the kept saves that wait for faster trains, so what T-7192 built reaches none of them. The reason for the exclusion seems gone.
+  - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
+  - Other: notes/T-7653.md. After T-7653
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
