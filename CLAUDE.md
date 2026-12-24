@@ -36,6 +36,7 @@ it is set with `python cores.py cap <n>`, never written into a doc.
 - **A long job** (more than 2 cores) claims first: `python cores.py claim <n> <name> --pid <pid> "what it is"`. The
   last line printed is what you may use; size workers to it. Trainworld's Playwright checks claim for themselves.
 - **Release when done**: `python cores.py release <name>`. A claim whose pid died is dropped on the next call.
+  A claim that does nothing for 10 minutes stops counting until it works again. A detached job must pass `--pid`.
 
 ## Orchestrator sessions
 

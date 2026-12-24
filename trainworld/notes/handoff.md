@@ -18,6 +18,7 @@ Updated: 2026-12-23 23:00
 **After T-7590 lands,** six edits in trainworld/CLAUDE.md, listed in its report r-t7590 (the real save -> the two players' saves in checks/player-saves.json; the edit-work, NYC and hand-built lines), and publish.md's "The bench, all three saves (T-4025, about 40 minutes with the build)" -> "The bench, both saves (T-4025)". No AWS run until T-7592.
 
 **5. Builders running** (all under session b13149fe): t7460 a5faf3f0a58df9547 (one condition for shift-clicks approved, closing checks), t7596 aed0e732077f2bd4f (saved games list; its server part is a separate shonei-server landing whose deploy waits for her), t7606 a1d319c8b3cdf6287 (last game runs, and why an idle game solves twice), t7603 ae9729b272ad4508f, t7605 ab1fc22e632a9ff6d, a9c2fa36d148d1217 (Connor's save, T-7618: which rule stops the line).
+**T-7618, Connor's Vermonter:** cause proved, plan notes/T-7618-plan.md; its check (T-7618-check.md) and three Helium reads (T-7618-read-*.md) run now. Starts after t7460 lands (params.rs). Its new sentence "This route is too long to work out" goes to Anita. No stopgap of a higher step limit in a hotfix unless timed on Seoul.
 **Queue:** T-7599 (huge saves run out of memory; its measurement first; wasm.rs held by t7481), T-7617, T-7558, T-7586 (after t7481, t7578b, t7596), T-7563. Then T-7587, T-7575 landing 1 (after t7505), T-7552 landing 2, T-6490 landing 2, T-7551 (cores.py, can go now that the publish is over), T-7560, T-7497, T-7607, T-7521, T-7302, T-7568, T-7544, T-7554 landing 2 (after t7505; orch15/decisions7554.txt), T-7546 and T-7469 (steps and wording to her first). **Held on her word (12-23 23:05, "none of the new long trips stuff is finalized, we aren't looking at that yet"):** T-6730's landings B, D, E, F and all of T-7600; file, start and land none of them. T-4335 waits for the modes plan; T-7311 held; T-7229, T-6873, T-7570 set aside.
 **To file:** a background recalculation about every 2 minutes with nothing edited (t7606 reads it now); limit `back_watch` by distance; loads that settle a little more on a second settle.
 
@@ -32,7 +33,7 @@ Keep trees: r051 (a hotfix may be cut from it), t5900 (only 0.4.7.4 build with m
 **Server:** leaderboard account uc342fbceb991cf93 hidden 12-19 (lift on her word). Backup sign-in may expire around 12-26 (notes/backup-403-2026-12-20.md).
 **Unchecked:** "I5 parted rails, 4 places, Line 1a" on caracas-day-45; Vicar Lane grey wedge z16.4 Leeds. **Paused:** T-6838, T-6275.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Task ids:** next free T-7622 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md.
+**Task ids:** next free T-7623 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
