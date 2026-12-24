@@ -311,8 +311,6 @@ export interface Solve {
   /** T-2188: the idle refresh, a whole solve of the network shown: quiet (no status, no clock cap) until an edit
    * waits on it (`shown`); the zones its lead worker solves (`plan.solving`), for the status once shown */
   refresh?: { shown: boolean; solving?: CityId[] };
-  /** T-4265: the zones its lead worker's plan solves: no worker holds their figures on screen past their clusters' set-up */
-  solving?: Set<CityId>;
   /** T-1790: local cluster results shown so far, and (T-1734) when the first was */
   localShown?: number;
   localShownAt?: number;

@@ -3144,6 +3144,56 @@ fn shown_rail_selection_survives_a_new_network() {
     }
 }
 
+/// docs/demand-runtime.md "Warm-up and the worker pool" (T-7552). A city's bubbles take their trips with other places
+/// from the final on screen while a newer network is solved.
+#[test]
+fn shown_legs_with_other_places_survive_a_new_network() {
+    let mut packs = world_packs();
+    let rows = rows_json(&packs);
+    let mut v: serde_json::Value = serde_json::from_str(&with_everyday(&packs[0], [1000., 100.], true)).unwrap();
+    v["everyday_kind"] = serde_json::json!([0, E_AIRPORT]);
+    v["commute_home"] = serde_json::json!([0]);
+    v["commute_place"] = serde_json::json!([1]);
+    v["commute_work"] = serde_json::json!([0]);
+    v["commute_trips"] = serde_json::json!([500.]);
+    packs[0] = v.to_string();
+    let day = WEEKDAY as u32;
+    let bits = |v: &[f64]| v.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+    // longer trips, commutes and the two everyday kinds
+    let kinds = [1, 2, 1 << 2, 1 << (2 + E_AIRPORT)];
+    for chunk in [0., MARKET_CHUNK] {
+        let mut a = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+        a.set_chunk(chunk);
+        world_lines(&mut a, true, true);
+        solve_all(&mut a);
+        let ends = [0usize, 1].map(|place| {
+            let g = a.m.groups.iter().find(|g| a.m.zones[a.m.cell_zone[g.lo]].place == place).unwrap();
+            let xy: Vec<f32> = (0..g.city.len()).flat_map(|i| [g.city.x[i], g.city.y[i]]).collect();
+            (place as u32, vec![1f32; xy.len() / 2], xy)
+        });
+        let legs = kinds.map(|k| a.zone_legs_day(0, &ends[0].2, day, 31, k, true));
+        let air = ends.each_ref().map(|(p, w, xy)| a.airport_legs_day(*p, *p, xy, w, day, 31, true));
+        for (what, v) in legs.iter().chain(&air).enumerate() {
+            assert!(v.iter().any(|&v| v > 0.), "answer {what} has no rail in it");
+        }
+        a.keep_shown("first".into());
+        for (far, sampling) in [(true, chunk), (false, chunk), (true, MARKET_CHUNK - chunk)] {
+            a.set_chunk(sampling);
+            world_lines_timed(&mut a, far, true, 1800.);
+            assert!(a.solve(0));
+            for (k, want) in kinds.into_iter().zip(&legs) {
+                assert_eq!(bits(&a.shown_zone_legs_day(0, &ends[0].2, day, k)), bits(want), "kinds {k}");
+            }
+            for ((p, w, xy), want) in ends.iter().zip(&air) {
+                assert_eq!(bits(&a.shown_airport_legs_day(*p, *p, xy, w, day)), bits(want), "end {p}");
+            }
+        }
+        a.drop_shown();
+        assert!(a.shown_zone_legs_day(0, &ends[0].2, day, 1).is_empty());
+        assert!(a.shown_airport_legs_day(0, 0, &ends[0].2, &ends[0].1, day).is_empty());
+    }
+}
+
 /// T-2762: `selection_all_day` + `selection_rail_day` match `selection_flows_day` across exact and chunked
 /// solves, weekdays and rush days, and unserved vs served market parts.
 #[test]

@@ -32,7 +32,7 @@ import { askCorridorsAgain, rowsFor } from "./demandWorkerMarket";
 import { query } from "./demandWorkerQuery";
 import { holdSnap, planAside } from "./demandWorkerAside";
 import { run } from "./demandWorkerSolve";
-import { auxJobs, dead, deal, factsIn, failed, goAllows, heap, inbox, KEEP_VERSIONS, oomNow, panicNow, sendMessage, state, zonesIn } from "./demandWorkerState";
+import { auxJobs, dead, deal, factsIn, failed, goAllows, heap, inbox, oomNow, panicNow, pruneVersions, sendMessage, state, zonesIn } from "./demandWorkerState";
 
 /** init and open in arrival order, each after the one before (T-149: packs arrive one by one) */
 let opening: Promise<void> = Promise.resolve();
@@ -107,7 +107,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     if (!msg.aside) state.bordersWanted = msg.net.borders ?? "";
     if (state.aux && !msg.aside) {
       auxJobs.set(job.version, job);
-      for (const v of auxJobs.keys()) if (auxJobs.size > KEEP_VERSIONS && v !== job.version) auxJobs.delete(v);
+      pruneVersions(auxJobs, job);
     }
     state.wake?.();
     if (msg.only) startRough();

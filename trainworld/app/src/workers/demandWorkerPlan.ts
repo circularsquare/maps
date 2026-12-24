@@ -11,7 +11,7 @@ import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
 import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
-import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, KEEP_VERSIONS, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
+import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, pruneVersions, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
 
 export type EditInfo = {
   fresh: Population[];
@@ -529,7 +529,7 @@ export function setupWork(r: Plan) {
   const nodes = 2 * n.stops.length;
   state.jobNodes = nodes;
   versions.set(job.version, { clusters: state.jobClusters, stations: n.stXY.length / 2, railed: n.stXY.length > 0 && n.lineN.length > 0, nodes, rounds: job.rounds, markets: sp && mSolver ? allP.filter((q) => mSolver[q] === sp.me) : marketQs, ...(sp ? { split: { market: !!regional } } : {}) });
-  for (const v of versions.keys()) if (versions.size > KEEP_VERSIONS && v !== job.version) versions.delete(v);
+  pruneVersions(versions, job);
   sendMessage({ kind: "plan", version: job.version, solving: dirty.map((c) => (refined(c) ? freshCities(c) : c.cities)), kept: state.jobClusters.filter((c) => !dirty.includes(c)).flatMap((c) => c.cities), ...(ahead ? { ahead: dirty[0].cities } : {}), local: editN, ...(ends ? { final: true } : {}) });
   // T-2729: an edit's solve's units, as the loops below make them; a cluster's kept periods come
   // off as it is set up

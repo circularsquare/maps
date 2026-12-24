@@ -118,9 +118,8 @@ solved with no station in it.
   edit's solve, not round by round with a barrier (`newZones`: 3.5x the wait on a big game); never a
   loading save's zones, which open ahead of its network and are solved with the barrier anyway (T-4433).
   While a zone a station reaches shows figures of no solve covering it (`solvedShown`: the solve shown's, its cluster's
-  final, the focus pool's), its bare copy answers for it (`isBare`). Its trips with other places come from the last
-  answer meanwhile (`lastLegs`, none for a zone not asked about before): the solving workers' would wait behind their
-  pass, for the network before the line.
+  final, the focus pool's), its bare copy answers for it (`isBare`). Its trips with other places come from the solving
+  workers at their next break, of the last final ("The bubbles of a zone on screen" below).
   A bare copy beside an open in every worker (T-4051's, or one opened for "The first drawing" below) closes once a
   solve's figures show and the zone's bubbles have their full answer (at the next sweep or final), or as a spare zone's (60 s after its bubbles leave the map, at most 2 kept); one that fails to
   download or open is dropped alone, the zone staying open in every worker, and asked for again 10, 30, 60 s later.
@@ -258,12 +257,11 @@ worker sends its subzone sums for a round (`sub_sums`, per city) unasked, from t
 periods had that round and ahead of its last result for it; the client adds them up when the
 round is published. Only the zones on screen's go (`view`; T-2596: all 82 of a big save's took each worker
 about 4 s a round; T-3493: every zone's at the last round was 1.3 GB of the page's 2 GB of buffers in 10 minutes on all-China). The
-others' are kept in the worker (`keepSums` `quiet`) for a question: the page asks for a zone's when it is first shown and keeps the answer
-(`cellModes`), so a zone first shown mid-solve gets it at the zone's final ("The first drawing" below shows it meanwhile). The sums
+others' are kept in the worker (`keepSums` `quiet`) for a question: the page asks for a zone's when it is first shown
+(`cellModes`), and a zone first shown mid-solve gets it at the worker's next break, from the last final (T-7552; "The first drawing" below shows it meanwhile). The sums
 are the day shown's (`sub_sums_day`, the average day by default, T-1904, notes/T-1904.md), and for the
 zone in view and the nearby zones (`view`, sent by the page whenever they or the day shown change)
-the weekday's too. The page keeps each zone's sums of the final it shows until a newer final of
-that zone is shown (T-4265, `keepShownSums`), the solve's own rounds beside them. The commuters by mode per cell (`cell_modes`) read only those sums and the
+the weekday's too. The page keeps them until the next solve is sent. The commuters by mode per cell (`cell_modes`) read only those sums and the
 network's subzones, so the worker with no periods answers them whatever round the others are in.
 Stations, selections, transfers, trips and longer-trip queries read a period's state, so a worker
 answers them only at a round all its periods hold; a selection's far end spread (`flows`) reads
@@ -285,13 +283,20 @@ asked for at once, so each publish finds its answer waiting, and the final repla
 A worker already past the round asked about answers nothing and the question goes to the newer
 round. After an edit most questions about a zone being solved wait for its final (the workers hold a
 network the map does not show yet); others are answered at once ("Clusters" below). T-327, notes/T-327.md.
-The bubbles of a zone on screen at that final don't change meanwhile (T-4265, notes/T-4265.md): they are drawn from the sums the page kept of the
-final it shows, and the aux worker maps those onto cells while the zone's network has the subzones of
+The bubbles of a zone on screen at that final don't change meanwhile (T-4265, notes/T-4265.md). Asked for again, or for a zone
+first shown, they come from the solving workers, which answer at their next break from the last final each keeps (T-7552,
+`KEPT_SELECTION`): the sums, the trips by one purpose, and the trips with other places (`regLegs`, `airLegs`, the airports'
+across the zone line included). The aux worker maps the sums onto cells while the zone's network has the subzones of
 that final (every network it was set on since its layout last changed, `demandLayoutSpan.ts`, Rust
 `layout_kept`; a span stretches over skipped versions only from the network of its newest, so a zone the aux worker
-set up for an older version, T-5382, is set up again). Their trips with other places, the airports' across the zone line
-included, are the last answered for the zone and day (`lastReg`, `lastAir`, T-4277), none for a zone not drawn
-since the game loaded. The map does not ask the solving workers for those layers during a calculation.
+set up for an older version, T-5382, is set up again). The trips with other places are asked of the one solve whose market is on screen (`marketVersion`, else the
+view's), since an edit's local result and the focus pool solve no market. A worker answers them from every market part of that
+solve or not at all, never from some parts or from two solves. A zone's legs are whole or there are none: when the workers can't
+give these trips, a zone on screen keeps its last bubbles, and one first shown its first drawing, until they can. That is so after an
+edit that opens another market pack (T-4640 frees the old parts), while some of a solve's market clusters are final and others not,
+and over a kept result. Only the focus pool's estimates during a load go without them, until the final. Networks on screen are not dropped from
+the workers however many newer ones follow (`onScreen`, `pruneVersions`). After a kept result, a worker restart or a refused
+solve there is no last final, and the train share waits for the next.
 For a bubble selection (T-6924, T-6925), each population keeps its last final's selection figures until its next final.
 At a pass's yield the worker answers from them when both the commute and any everyday layer match the final on
 screen. An untouched city can still answer directly from its own final during another city's local edit in
@@ -299,7 +304,7 @@ the same cluster. This covers the local far end and purposes (`flowRail`, `purpo
 use each market part's rail figures and pair tables for that final. Airport squares come from the matching everyday
 layer, on the zone's holder (`bareSquares`) for a split solve. A missing part or zone causes a retry. Split solves use
 the shown version's holders and require coverage of all periods as for a live answer.
-A station's riders and a zone's trips by length still wait, and so do the full answers of one purpose's bubbles.
+A station's riders and a zone's trips by length still wait.
 
 ## The first drawing
 

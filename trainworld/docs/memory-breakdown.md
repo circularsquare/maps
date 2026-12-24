@@ -133,7 +133,7 @@ the memory-infra table below shows `malloc` and the partitions moving most.
 - **The aux worker's consumers** are the list above; none needs a zone off screen.
   *Stage 1 done:* `demandClient.ts` (`holdersOf`/`holds` solving holders only; `auxFetching`/`auxOpen`/`onAuxOpen`),
   `demandClientPacks.ts` (`auxWanted`/`auxKeepSet`/`ensureAux`/`fetchAux`/`whenAuxOpen`/`closeAux`, swept with
-  `CLOSE_MS` 60 s and `KEEP_SPARE` 2), `demandWorkerPlan.ts` (`setupAuxCity` from `auxJobs` kept to `KEEP_VERSIONS`)
+  `CLOSE_MS` 60 s and `KEEP_SPARE` 2), `demandWorkerPlan.ts` (`setupAuxCity` from `auxJobs`, kept by `pruneVersions`: the newest 6 and those on screen)
   and `demandWorkerQuery.ts` (lazy `cellModes` subzone setup on demand); `auxShared` (phones) unchanged.
 
 ## Recommendations for T-5382
@@ -316,7 +316,7 @@ Once an edit replaces a network, a demand result or an edge map, only what is st
 | Bus and rail road routing | `map/busRoads.ts` `BusRoads`: `tiles`, `legs`, `snaps` | `legs` cleared past 300, `snaps` past 400, all cleared on a graph reset; `MAX_TILES` 100 caps a leg's length, not the cache | Main | `RoadFeed`, `ferryWater` |
 | Ferry water | `workers/ferryWater.worker.ts` `tiles`, `rasters`, `legs`, `assembled` | `KEEP_TILES` 160, `KEEP_RASTERS` 12, `KEEP_LEGS` 200 | Other worker | `clockGround` `waterFetches`, `ferry/ferryWater.ts` (page side) |
 | Band memo | `map/lineBands.ts` `BandMemo` (`memo`): each sample's ribbon in typed columns (`RibbonPool`, `ShapePool`, `DepPool`, T-4310) | replaced when the network's bands are rebuilt (past 400 changed edges, the pools start again); interned ids never renumber while it lasts | Clock | `map/ribbonSlots.ts` `SlotState` (the lines' slots and Traffic ribbons) |
-| Demand worker zone and market state | `workers/demandWorkerState.ts` `cities`, `everyday`, `marketParts`, `sumsByRound`, `cityOn`, `auxJobs`; `capRatio` | by open zones (solving holders hold their assigned zones; dedicated aux holds only near-screen + bare zones, swept after `CLOSE_MS` 60 s, `KEEP_SPARE` 2); `auxJobs` capped at `KEEP_VERSIONS` (6); `capRatio` drops its oldest past 32 | Solving / Aux | `demandWorkerPacks.ts` `reopenLater`, `spareParts`; `snapOn()` and `ShownStore` (empty by default) |
+| Demand worker zone and market state | `workers/demandWorkerState.ts` `cities`, `everyday`, `marketParts`, `sumsByRound`, `cityOn`, `auxJobs`; `capRatio` | by open zones (solving holders hold their assigned zones; dedicated aux holds only near-screen + bare zones, swept after `CLOSE_MS` 60 s, `KEEP_SPARE` 2); `auxJobs` capped at the newest 6 and those on screen (`pruneVersions`); `capRatio` drops its oldest past 32 | Solving / Aux | `demandWorkerPacks.ts` `reopenLater`, `spareParts`; `snapOn()` and `ShownStore` (empty by default) |
 
 ### Past memory fixes and regressions
 

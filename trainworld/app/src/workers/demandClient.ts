@@ -201,7 +201,6 @@ export class DemandClient {
     withoutBroken: (ids) => this.packs.withoutBroken(ids),
     viewedSet: () => this.packs.viewedSet(),
     waiting: () => this.failed || this.packs.inGameLoad() || !!this.cacheSolve,
-    clearSums: () => { this.queries.lastReg.clear(); this.queries.lastAir.clear(); },
     isOpen: (id) => this.packs.opened.has(id),
     relevelable: (id) => this.packs.opened.has(id) && this.packs.fetching.has(id),
     reopen: (id) => {

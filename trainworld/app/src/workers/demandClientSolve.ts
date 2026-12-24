@@ -210,13 +210,12 @@ export class DemandClientSolve {
     this.rough = { svc, id };
     const { net, layout, ids } = packService(svc);
     const version = ++this.h.version;
-    this.h.pub.keepShownSums(null);
+    this.h.pub.pushed.clear();
     const now = performance.now();
     // T-2793: its figures are this zone's riders alone: over a final result they are for the zone's own view, no line's
     const onFinal = !!demandView.peek()?.final;
     this.h.cur = { version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.coarseOf([id]), showEstimates: !shown && !onFinal, newZones: !shown && onFinal, rough: true };
-    this.h.log.push(this.h.cur);
-    if (this.h.log.length > 50) this.h.log.shift();
+    this.h.pub.noteSolve(this.h.cur);
     demandUpdating.value = true;
     demandScope.value = 0;
     const msg: ToDemand = { kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], ids };
@@ -246,7 +245,7 @@ export class DemandClientSolve {
     const need = this.h.packs.solveNeed(svc);
     const job = this.h.bars.job;
     if (job && this.h.jobNeedsSolve(job) && job.cities.every((id) => cities.includes(id) || (need !== null && !need.has(id)))) job.version = version;
-    this.h.pub.keepShownSums(null);
+    this.h.pub.pushed.clear();
     // T-232: a re-solve after an edit keeps the last final result shown until its own final round,
     // so the figures never step through the rounds; estimates show only where nothing final is
     // shown yet: before the first final result or after a whole-game load. T-2793: a zone just opened
@@ -270,8 +269,7 @@ export class DemandClientSolve {
       solveRestarted.value++;
     }
     this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}), ...(refused ? { fresh: true } : {}) };
-    this.h.log.push(this.h.cur);
-    if (this.h.log.length > 50) this.h.log.shift();
+    this.h.pub.noteSolve(this.h.cur);
     // (T-2188: the refresh shows nothing unless an edit waits for it, `showRefresh`)
     if (!refresh) {
       demandUpdating.value = true;
@@ -338,7 +336,8 @@ export class DemandClientSolve {
   }
 
   /** A solve to every worker, each solving worker told its part of the origins (T-1543). */
-  private postSolve(msg: Extract<ToDemand, { kind: "solve" }>) {
+  private postSolve(job: Extract<ToDemand, { kind: "solve" }>) {
+    const msg = { ...job, onScreen: this.h.pub.onScreen() };
     const n = this.h.computeN;
     // T-3373 B: under `?split=1` each solving worker its holding plan (no T-1543 parts: every solve is whole)
     const plan = this.h.holding && this.splitPlan(msg.version);
@@ -464,10 +463,8 @@ export class DemandClientSolve {
       const key = `${msg.version}:${msg.round}:${msg.city}:${msg.day ?? 0}${msg.local ? ":local" : ""}`;
       const list = this.h.pub.pushed.get(key);
       if (list) list.push({ mask: msg.mask, sums: msg.sums, everyday: msg.everyday });
-      // (T-4265: or the final shown's, as a zone off screen's come after its results, when the next solve went at that final)
-      else if (this.h.cur && (msg.version === this.h.cur.version || (msg.round >= ROUNDS && msg.version === this.h.pub.shownOf(msg.city)))) this.h.pub.pushed.set(key, [{ mask: msg.mask, sums: msg.sums, everyday: msg.everyday }]);
-      // (T-4277: a final's, kept through the next solve, added into one as soon as it is whole: those that come after the
-      // next solve went would otherwise be held a solving worker's copy each until its end)
+      else if (msg.version === this.h.cur?.version) this.h.pub.pushed.set(key, [{ mask: msg.mask, sums: msg.sums, everyday: msg.everyday }]);
+      // (a final's, held until the next solve, added into one as soon as it is whole: one worker's memory however many sent them)
       const kept = msg.round >= ROUNDS ? this.h.pub.pushed.get(key) : undefined;
       if (kept && kept.length > 1 && everyPeriodOnce(kept)) this.h.pub.pushed.set(key, [mergeSums(kept)]);
       return;
@@ -615,7 +612,6 @@ export class DemandClientSolve {
     }
     if (msg.kind === "plan") {
       if (i === (s.lead ?? 0)) {
-        s.solving = new Set(msg.solving.flat());
         if (s.refresh) s.refresh.solving = msg.solving.flat();
         if (!s.refresh || s.refresh.shown) demandSolving.value = new Set(msg.solving.flat());
         if (msg.ahead) s.ahead = { cities: msg.ahead, key: msg.ahead.join(",") };

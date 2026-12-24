@@ -24,8 +24,6 @@ export interface LodHooks {
   viewedSet(): Set<CityId>;
   /** the pool has failed, holds a load or a cached solve, or has a loading save's zones still on the way */
   waiting(): boolean;
-  /** the shown figures' sums kept for a game are forgotten */
-  clearSums(): void;
   /** the zone's pack is open in every worker */
   isOpen(id: CityId): boolean;
   /** the zone's pack is open and still fetched, so it can be opened again at another level */
@@ -123,7 +121,6 @@ export class DemandLod {
    * `built`: its save's last two builds, latest first). */
   lodReset(saved: string[] | null, built: string[][] | null = null) {
     this.lodZones = null;
-    this.h.clearSums();
     this.savedFine = saved;
     this.fine = new Set();
     this.touched.clear();

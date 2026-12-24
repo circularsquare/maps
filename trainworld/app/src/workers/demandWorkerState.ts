@@ -120,8 +120,7 @@ export type Sums = { mask: number; sums: Float32Array; everyday: Float32Array | 
  * A city's bubble sums for `rounds` of a solve, kept for `subSums` and sent unasked with the last
  * round (`kept`: by day, already worked out). The day shown's always, since a day other than a
  * weekday is otherwise read from the live state, which is a round ahead by the time it is asked
- * (T-1904: the average day's bubbles waited a whole round, the cached result's for the final), and
- * T-4265: the page keeps a final's for those zones while a whole solve after an edit leaves no worker holding them.
+ * (T-1904: the average day's bubbles waited a whole round, the cached result's for the final).
  * The zones on screen the weekday's as well.
  */
 export function keepSums(version: number, rounds: number[], id: CityId, a: DemandApi, kept?: Map<number, Sums>, local?: true, quiet?: true) {
@@ -416,7 +415,11 @@ export function boxesOf(cityInfo: Record<CityId, number[]>): { boxes: Record<Cit
 export interface Version { clusters: JobCluster[]; stations: number; railed: boolean; nodes: number; rounds: number; markets: number[]; split?: { market: boolean } }
 export const maskOf = (qs: number[]) => qs.reduce((m, q) => m | (1 << q), 0);
 export const versions = new Map<number, Version>();
-export const KEEP_VERSIONS = 6;
+const KEEP_VERSIONS = 6;
+/** The networks kept as `job` comes: the newest, and those on screen however old (T-7552), whose last final still answers */
+export function pruneVersions(kept: Map<number, unknown>, job: SolveJob) {
+  for (const v of kept.keys()) if (kept.size > KEEP_VERSIONS && v !== job.version && !job.onScreen?.includes(v)) kept.delete(v);
+}
 /** T-5382 Stage 1, the aux worker: recent solve jobs so a zone opened on demand after a pan can set its subzones up. */
 export const auxJobs = new Map<number, SolveJob>();
 /** every population of the cluster holds its network solved to the last round */

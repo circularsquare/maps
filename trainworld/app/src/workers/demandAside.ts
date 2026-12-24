@@ -869,8 +869,7 @@ export class DemandAside {
     const s: Solve = { version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.levelFor(id) === LOD_COARSE ? [id] : [], showEstimates: true, rough: true, barrier: true };
     this.fsolve = s;
     this.fversions.add(version);
-    this.h.log.push(s);
-    if (this.h.log.length > 50) this.h.log.shift();
+    this.h.pub.noteSolve(s);
     this.flog.push({ version, zone: id, sentAt: now, openAt: this.fopened.get(id), roundAt: [] });
     p.solve({ kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], keep: true, ids });
     this.wakeFocusAsks();

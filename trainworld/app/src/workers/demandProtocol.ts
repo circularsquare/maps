@@ -201,7 +201,8 @@ export interface SelSquares { xy: Float32Array; share: Float32Array; air?: Float
 export const ALL_PERIODS = (1 << PERIODS.length) - 1;
 
 const LOCAL_SELECTION = ["flowRail", "flows", "purposes"] as const;
-const KEPT_SELECTION = [...LOCAL_SELECTION, "icSel", "bareSquares"] as const;
+/** The questions a solving worker answers from the last final it keeps while it solves a newer network (`finalSource`) */
+const KEPT_SELECTION = [...LOCAL_SELECTION, "icSel", "bareSquares", "subSums", "cellModes", "purposeModes", "airLegs", "regLegs"] as const;
 export const isKeptSelection = <T extends { kind: QueryKind }>(m: T): m is Extract<T, { kind: typeof KEPT_SELECTION[number] }> => KEPT_SELECTION.some(k => k === m.kind);
 /** The questions for the demand views, `ToDemand`'s and `FromDemand`'s kinds alike */
 const QUERY_KIND_LIST = ["cells", "subSums", "cellModes", "station", ...LOCAL_SELECTION, "icSel", "icStation", "purposeModes", "transfers", "trip", "icTrip", "bare", "bareFlows", "bareSquares", "tripLengths", "airLegs", "zoneSquares", "regLegs", "icEveryday", "icZone"] as const;
@@ -315,6 +316,9 @@ export type ToDemand =
       /** T-2188: the idle refresh, a whole solve of the network solved last: the clusters holding a period from a
        * local solve (an edit's that ended there, a T-1609 refine) are solved whole in those periods */
       refresh?: boolean;
+      /** T-7552: the solves whose figures are on screen: their networks are kept however many newer ones there are, so a
+       * question about them is answered from the last final a worker keeps */
+      onScreen?: number[];
       /** T-4220: before its whole solve's first set-up, send what is on screen (`shown`) */
       snap?: boolean;
       /** T-4220 stage 4, a focus worker: a side job, the zones `aside` plans fresh for `net` against the figures on screen

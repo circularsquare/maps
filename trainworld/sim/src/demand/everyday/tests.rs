@@ -110,6 +110,11 @@ fn shown_selection_survives_a_new_network() {
     let terminals = a.cell_modes_of_day_terminals(AIRPORT as u32, day);
     assert!(terminals.iter().any(|&v| v > 0.));
     assert!(!before.is_empty());
+    let modes = [
+        [a.cell_modes_day(day), a.cell_unreach_day(-1, day)].concat(),
+        [a.cell_modes_of_day(AIRPORT as u32, day), a.cell_unreach_day(AIRPORT as i32, day)].concat(),
+    ];
+    assert!(modes.iter().all(|m| m.iter().any(|&v| v > 0.)));
     a.keep_shown("first".into());
     let mut xy = vec![0.0, 0.0, 4000.0, 0.0];
     for same in [true, false] {
@@ -124,12 +129,16 @@ fn shown_selection_survives_a_new_network() {
         assert_eq!(a.shown_mask(), 1);
         assert_eq!(bits(&a.shown_selection_sparse_day(1, &[1], day)), bits(&before));
         assert_eq!(bits(&a.shown_cell_modes_of_day_terminals(AIRPORT as u32, day)), bits(&terminals));
+        for (kind, want) in [-1, AIRPORT as i32].into_iter().zip(&modes) {
+            assert_eq!(bits(&a.shown_cell_modes_day(kind, day)), bits(want));
+        }
     }
     a.drop_shown();
     assert!(a.shown_sig().is_empty());
     assert_eq!(a.shown_mask(), 0);
     assert!(a.shown_selection_sparse_day(1, &[1], day).is_empty());
     assert!(a.shown_cell_modes_of_day_terminals(AIRPORT as u32, day).is_empty());
+    assert!(a.shown_cell_modes_day(-1, day).is_empty());
 }
 
 #[test]

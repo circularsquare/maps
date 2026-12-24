@@ -73,7 +73,7 @@ function client(city: CityId, s: State) {
   const svc = { fare: { base: 0, perKm: 0 }, stations: [{ id: "a", x: 0, y: 0 }], lines: [] };
   const plan = { cities: [{ id: city, by: 0 }], market: 1, active: [0, 1] };
   const shownSolve = { version, svc, cities: s.covered ? [city] : [], markets: [], published: ROUNDS, ...(version === CACHE_VERSION ? {} : { plan }) };
-  const newer = { version: version + 1, svc, cities: [city], markets: [], published: -1, plan, solving: new Set([city]), got: {} };
+  const newer = { version: version + 1, svc, cities: [city], markets: [], published: -1, plan, got: {} };
   const focusSolve = { version: 900, svc, cities: [city], published: 1 };
   const unanswered: string[] = [];
   const silent = (who: string) => ({ postMessage: (m: { kind: string }) => { unanswered.push(`${who} ${m.kind}`); } });
@@ -86,7 +86,7 @@ function client(city: CityId, s: State) {
       fpool: s.focus ? { alive: true, n: 1, open: [city], workers: [silent("focus")] } : null, fversions: new Set(s.focus ? [900] : []), fshown: new Map(s.focus ? [[city, focusSolve]] : []),
       fpushed: new Map(), fsent: [], focusSource, shownFocus: focusSource, focusAsked: () => null, focusComing: () => false, wakeFocusAsks() {}, focusSoon() {},
     },
-    pub: { cityVersion: new Map(), pushed: new Map(), gone: (_: CityId, v: number) => !!s.solving && v < newer.version, unsettledZone: () => false, addBareViews() {}, askTurn() {} },
+    pub: { cityVersion: new Map(), pushed: new Map(), legsKey: () => "", unsettledZone: () => false, addBareViews() {}, askTurn() {} },
     memCtrl: { allReady: () => !s.restarting, reopening: () => !!s.restarting, refreshing: !!s.restarting, respawnWaits: [] },
     levels: { levelPosted: new Map(), releveling: new Set(), levelFor: () => 0 },
     cache: { cachedModes: null, cacheShown: () => version === CACHE_VERSION, hashPack() {} },

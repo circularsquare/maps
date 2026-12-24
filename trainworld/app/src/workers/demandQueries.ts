@@ -158,11 +158,6 @@ function addAir(modes: Float32Array, n: number, i: number, v: number, flip: bool
   modes[i - 3 * n] += visitors * v;
 }
 
-/** T-3503: what the last regional answers may hold (a zone's answer is 48 bytes a square: New York about 2 MB,
- * and a zone asks for about ten kinds and days) */
-const LAST_REG_BYTES = 48e6;
-/** T-4277: the zones whose airports' trips across their line `lastAir` keeps (a few terminal cells each) */
-const LAST_AIR_ZONES = 256;
 /** T-3503: `regLegs`' kinds: longer trips (bit 0), commutes (bit 1), each everyday kind (bit 2 + k) */
 const REG_COMMUTES = 2;
 const REG_ALL = 3 | EVERYDAY_KEYS.reduce((b, _, k) => b | (1 << (2 + k)), 0);
@@ -204,7 +199,6 @@ function routeNodes(layout: Solve["layout"]): RouteNodes {
 const stationIndices = (solve: Solve, members: string[]) => members.map((m) => solve.ids.stations.indexOf(m)).filter((i) => i >= 0);
 
 /** one worker's bubble sums of a round: its periods' mask, the sums, the everyday purposes' */
-export type SumsParts = { mask: number; sums: Float32Array; everyday: Float32Array | null };
 
 /** The views' questions (T-078): each asked of the workers holding the figures, of the solve and round the view shows
  * (`target`, `viaRound`), and the sums worker that works out what comes back. */
@@ -267,7 +261,7 @@ export class DemandQueries {
    * one): a longer-trips question posted before it would hold it up in the worker's queue */
   private flowsPosted: Promise<void> | null = null;
   cellsP: Promise<CityCells | null> | null = null;
-  modesP: { version: number; round: number; day: DemandDay; src?: number; bare: boolean; p: Promise<CellModes | null> } | null = null;
+  modesP: { version: number; round: number; day: DemandDay; legs: string; bare: boolean; p: Promise<CellModes | null> } | null = null;
   /** `purposeModes` answers: `version:round:purpose` (and `t` for the terminals' orientation) */
   readonly purposeP = new Map<string, Promise<CellModes | null>>();
   /** T-327: view answers asked of the running solve by round, `question|version|round` */
@@ -520,14 +514,13 @@ export class DemandQueries {
     const round = demandView.peek()?.round ?? 0;
     const day = shownDay.peek();
     const src = this.h.pub.cityVersion.get(other ?? activeCity.peek()); // T-392, as in cellModes
-    const shown = src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
     const city = other ?? activeCity.peek(), bare = this.h.packs.isBare(city);
-    const key = `${version}:${round}:${day}:${purpose}:${src ?? ''}:${bare ? "b" : ""}${terminals ? "t" : ""}`;
+    const key = `${version}:${round}:${day}:${purpose}:${src ?? ''}:${this.h.pub.marketVersion ?? ''}:${bare ? "b" : ""}${terminals ? "t" : ""}`;
     const cached = other === undefined ? this.purposeP.get(key) : undefined;
     if (cached) return cached;
-    const p = purpose === "work" ? this.cellModes(false, other) : this.tracked(async (late): Promise<CellModes | null> => {
-      const at: Target = { ...shown, late };
+    const p = purpose === "work" ? this.cellModes(false, other) : this.fromShown(src, version, round, async (at) => {
+      const tg = this.liveAt(at, city);
       const cells = await this.cityCells(other);
       if (!cells) return null;
       const kinds = bareKinds(purpose);
@@ -539,7 +532,7 @@ export class DemandQueries {
         for (const kind of kinds) {
           const terminals = ends && kind === AIRPORT_KIND ? { terminals: true } : {};
           let mask = 0;
-          for (const r of byMask(await this.ask((id) => ({ kind: "purposeModes", id, version: at.version, purpose: kind, ...terminals }), undefined, [], other, other === undefined ? this.liveAt(at) : at))) {
+          for (const r of byMask(await this.ask((id) => ({ kind: "purposeModes", id, version: at.version, purpose: kind, ...terminals }), undefined, [], other, tg))) {
             if (r.kind !== "purposeModes" || !r.modes) return null;
             mask |= r.mask;
             if (r.modes.length === modes.length) addInto(modes, r.modes);
@@ -552,11 +545,9 @@ export class DemandQueries {
       if (!modes) return null;
       // T-3503: the purpose's trips with other places (airports' at their terminals, by the local legs, which find the
       // terminals in the old orientation: T-4658)
-      const flip = air && !terminals, tg = other === undefined ? this.liveAt(at) : at;
-      const local = !air ? null : flip ? (this.lastLegs(city, at.version) ? null : await gather(true)) : modes.slice();
-      await this.regionalInto(modes, city, at.version, other, tg, kinds.reduce((b, k) => b | (1 << (2 + k)), 0), flip);
-      if (air && this.lastLegs(city, at.version)) this.addLastAir(modes, city, flip);
-      else if (local) await this.airportAcross(modes, local, cells, city, at.version, other, tg, undefined, flip);
+      const flip = air && !terminals, local = !air ? null : flip ? await gather(true) : modes.slice(), reg = this.regionalAt(city, at.late);
+      if (!(await this.regionalInto(modes, city, other, reg, kinds.reduce((b, k) => b | (1 << (2 + k)), 0), flip))) return null;
+      if (air && !(local && await this.airportAcross(modes, local, cells, city, other, reg, flip))) return null;
       if (!stillShown(other, city, version, day)) return null;
       return { ...cellModesOf(version, day, modes), ...(bare ? this.shareless(city) : {}) };
     });
@@ -570,11 +561,11 @@ export class DemandQueries {
 
   /** T-3500: the airport trips from across the zone line added to `modes` (eight blocks) at a zone's
    * airports: each 6 km zone's spread over its terminal cells by their airport legs in `weights`
-   * (eight blocks; T-3503: the residents' end comes with the other trips, `regionalInto`). As they
-   * were when the workers cannot say. */
-  private async airportAcross(modes: Float32Array, weights: Float32Array, cells: CityCells, city: CityId, version: number, other: CityId | undefined, t: Target, keep?: string, flip = false): Promise<void> {
+   * (eight blocks; T-3503: the residents' end comes with the other trips, `regionalInto`). False: not
+   * answered, as `regionalInto`. */
+  private async airportAcross(modes: Float32Array, weights: Float32Array, cells: CityCells, city: CityId, other: CityId | undefined, t: Target, flip = false): Promise<boolean> {
     const n = cells.n;
-    if (modes.length !== 8 * n || weights.length !== 8 * n) return;
+    if (modes.length !== 8 * n || weights.length !== 8 * n || this.noMarket(t.version)) return true;
     const ends = [[], [3, 4, 5, 7]].map((blocks) => {
       const at: number[] = [], w: number[] = [];
       for (let c = 0; c < n && blocks.length; c++) {
@@ -591,69 +582,53 @@ export class DemandQueries {
       });
       return { at, xy, w: Float32Array.from(w) };
     });
-    if (!ends[0].at.length && !ends[1].at.length) return;
+    if (!ends[0].at.length && !ends[1].at.length) return true;
     const [h, a] = ends;
-    const replies = await this.ask((id) => ({ kind: "airLegs", id, version, xy0: h.xy, w0: h.w, xy1: a.xy, w1: a.w }), undefined, [], other, t);
+    const replies = await this.ask((id) => ({ kind: "airLegs", id, version: t.version, xy0: h.xy, w0: h.w, xy1: a.xy, w1: a.w }), undefined, [], other, t);
     const sums = ends.map((e) => new Float64Array(3 * e.at.length));
     let mask = 0;
     for (const r of byMask(replies)) {
-      if (r.kind !== "airLegs" || !r.legs0 || !r.legs1) return;
+      if (r.kind !== "airLegs" || !r.legs0 || !r.legs1) return false;
       mask |= r.mask;
       [r.legs0, r.legs1].forEach((v, e) => { if (v.length === sums[e].length) addInto(sums[e], v); });
     }
-    if (mask !== ALL_PERIODS) return;
-    const put: number[] = [], add: number[] = [];
+    if (mask !== ALL_PERIODS) return false;
     ends.forEach(({ at }, e) => {
       const s = sums[e], o = 3 * e;
       at.forEach((c, i) => {
         const rail = Math.max(0, s[3 * i + 1]), walk = Math.max(0, s[3 * i + 2]);
         const v = [rail, walk, Math.max(0, s[3 * i] - rail - walk)];
-        for (let b = 0; b < 3; b++) { addAir(modes, n, (o + b) * n + c, v[b], flip, this.h.solver.airportVisitors); put.push((o + b) * n + c); add.push(v[b]); }
+        for (let b = 0; b < 3; b++) addAir(modes, n, (o + b) * n + c, v[b], flip, this.h.solver.airportVisitors);
       });
     });
-    if (keep === undefined) return;
-    this.lastAir.delete(keep);
-    this.lastAir.set(keep, { n: modes.length, at: Int32Array.from(put), add: Float64Array.from(add) });
-    for (const k of this.lastAir.keys()) { if (this.lastAir.size <= LAST_AIR_ZONES) break; this.lastAir.delete(k); }
-  }
-  /** T-4277: what `airportAcross` last added to a zone's bubbles, by zone and day (`city:day`), for while the workers
-   * solve the zone again, as `lastReg` is for the rest of its trips with other places */
-  lastAir = new Map<string, { n: number; at: Int32Array; add: Float64Array }>();
-  private addLastAir(modes: Float32Array, city: CityId, flip: boolean) {
-    const last = this.lastAir.get(`${city}:${shownDay.peek()}`);
-    if (last && last.n === modes.length) for (let i = 0; i < last.at.length; i++) addAir(modes, modes.length / 8, last.at[i], last.add[i], flip, this.h.solver.airportVisitors);
+    return true;
   }
 
   /** T-3503: the trips with other places added to a zone's legs of every purpose (`everydayToo`) or
    * of work alone: under every purpose the airports' from across the zone line too, at their
-   * terminals by the Airport purpose's legs. */
-  private async withRegional(modes: Float32Array, city: CityId, version: number, other: CityId | undefined, t: Target, everydayToo: boolean): Promise<void> {
-    await this.regionalInto(modes, city, version, other, t, everydayToo ? REG_ALL : REG_COMMUTES, everydayToo);
-    if (!everydayToo || AIRPORT_KIND < 0) return;
-    // (T-4265: while the workers solve the zone again, the last answer alone: their airport legs would come back empty
-    // after a pass)
-    if (this.lastLegs(city, version)) return this.addLastAir(modes, city, true);
-    const key = `${city}:${shownDay.peek()}`;
+   * terminals by the Airport purpose's legs. False: not answered, as `regionalInto`. */
+  private async withRegional(modes: Float32Array, city: CityId, other: CityId | undefined, t: Target, everydayToo: boolean): Promise<boolean> {
+    if (!(await this.regionalInto(modes, city, other, t, everydayToo ? REG_ALL : REG_COMMUTES, everydayToo))) return false;
+    if (!everydayToo || AIRPORT_KIND < 0) return true;
     const [air, cells] = await Promise.all([this.purposeModes("airport", other, true), this.cityCells(other)]);
-    if (!air || !cells) return;
+    if (!air || !cells) return false;
     const w = concat([air.homeRail, air.homeWalk, air.homeDrive, air.workRail, air.workWalk, air.workDrive, air.homeNone, air.workNone]);
-    await this.airportAcross(modes, w, cells, city, version, other, t, key, true);
+    return this.airportAcross(modes, w, cells, city, other, t, true);
   }
 
   /** T-3503: each zone's 600 m squares and its cells' shares of them (static for a pack's cells). */
   zsq = new Map<CityId, Promise<ZoneSq | null>>();
-  private zoneSq(city: CityId, version: number, other: CityId | undefined, auxFirst = false): Promise<ZoneSq | null> {
+  private zoneSq(city: CityId, version: number, other: CityId | undefined): Promise<ZoneSq | null> {
     let p = this.zsq.get(city);
     if (!p) {
       const ask = async (w: number) => {
         const [r] = await this.ask((id) => ({ kind: "zoneSquares", id, version }), [w], [], other);
         return r?.kind === "zoneSquares" && r.xy && r.sq && r.share ? { xy: r.xy, sq: r.sq, share: r.share } : null;
       };
-      // (`auxFirst`, T-4265: the aux worker, never busy, while the solving workers solve the zone again)
       // Read `placedHolders` instead of `solvingHolders` so bare/unsolved zones never get placed as phantom units.
       const bare = this.h.packs.isBare(city);
       const holder = bare ? undefined : this.h.placedHolders(city)[0];
-      const aux = bare || auxFirst || (!this.h.auxShared && this.h.packs.auxOpen.has(city)) || holder === undefined;
+      const aux = bare || (!this.h.auxShared && this.h.packs.auxOpen.has(city)) || holder === undefined;
       const first = aux ? this.h.auxAt : holder;
       const second = aux ? holder : this.h.auxAt;
       const q: Promise<ZoneSq | null> = (async () => (await ask(first)) ?? (second !== undefined && second !== first ? await ask(second) : null))();
@@ -662,9 +637,16 @@ export class DemandQueries {
     }
     return p;
   }
-  /** T-3503: the last whole answer per zone, kinds and day, so the bubbles keep their size while a
-   * round's is out */
-  lastReg = new Map<string, Float64Array>();
+  /** a split solve with no market open: no trips with other places, and nobody to ask */
+  private noMarket(version: number): boolean {
+    return this.h.log.find((x) => x.version === version)?.plan?.market === null;
+  }
+  /** T-7552: where zone `city`'s trips with other places are asked about: the one solve whose market is on screen, whichever
+   * solve the zone's own legs come from (an edit's local result and the focus pool solve no market) */
+  private regionalAt(city: CityId, late: Target["late"]): Target {
+    const view = demandView.peek()!, m = this.h.pub.marketVersion;
+    return this.liveAt({ ...(m !== undefined ? shownTarget(m, ROUNDS, view.version) : shownTarget(view.version, view.round)), late }, city);
+  }
   /**
    * T-3503: the regional layer's trips with other places added to a zone's legs `modes` (eight
    * blocks), at the end of each that is in the zone: longer trips leaving, the residents' commutes
@@ -672,52 +654,38 @@ export class DemandQueries {
    * here at the destinations (airports' instead by `airportAcross`). Each 600 m square takes its 6 km
    * zone's share by people, attraction or jobs (`IntercityApi.zone_legs_day`, as a selection counts
    * them), and its cells their share of it. `kinds` as `regLegs`. Rail is rail, walking walking, no way
-   * (T-3987) No route, the rest (car and plane) driving.
+   * (T-3987) No route, the rest (car and plane) driving. False: no worker can say now, so the zone has no answer yet
+   * (T-7552: legs are whole or there are none).
    */
-  private async regionalInto(modes: Float32Array, city: CityId, version: number, other: CityId | undefined, t: Target | undefined, kinds: number, flipAir = false): Promise<void> {
+  private async regionalInto(modes: Float32Array, city: CityId, other: CityId | undefined, t: Target, kinds: number, flipAir = false): Promise<boolean> {
     // T-4658: with `flipAir` the airport's own part is asked for apart, its visitors' share counted at the destination end
     const air = AIRPORT_KIND >= 0 ? 1 << (2 + AIRPORT_KIND) : 0;
-    if (!flipAir || !(kinds & air)) return this.regionalPart(modes, city, version, other, t, kinds, false);
-    if (kinds & ~air) await this.regionalPart(modes, city, version, other, t, kinds & ~air, false);
-    await this.regionalPart(modes, city, version, other, t, air, true);
+    if (!flipAir || !(kinds & air)) return this.regionalPart(modes, city, other, t, kinds, false);
+    if (kinds & ~air && !(await this.regionalPart(modes, city, other, t, kinds & ~air, false))) return false;
+    return this.regionalPart(modes, city, other, t, air, true);
   }
-  private async regionalPart(modes: Float32Array, city: CityId, version: number, other: CityId | undefined, t: Target | undefined, kinds: number, visitors: boolean): Promise<void> {
+  private async regionalPart(modes: Float32Array, city: CityId, other: CityId | undefined, t: Target, kinds: number, visitors: boolean): Promise<boolean> {
+    if (this.noMarket(t.version)) return true;
+    if (t.version === CACHE_VERSION) return false; // (in no worker)
     const n = modes.length / 8;
-    // T-4265, T-4501 (`lastLegs`): the last answer alone (none for a zone not asked about before), while the workers' answer
-    // would wait behind their pass for figures they no longer hold, or of the network before the line that reached the zone
-    const last = this.lastLegs(city, version);
-    if (last && !this.lastReg.has(`${city}:${kinds}:${shownDay.peek()}`)) return;
-    let z = await this.zoneSq(city, version, other, last);
+    let z = await this.zoneSq(city, t.version, other);
     if (z && z.sq.length !== n) {
       // the zone was opened again with another set of cells (demandLod.ts)
       this.zsq.delete(city);
-      z = await this.zoneSq(city, version, other, last);
+      z = await this.zoneSq(city, t.version, other);
     }
-    if (!z || z.sq.length !== n) return;
+    if (!z) return false;
+    if (z.sq.length !== n) return true;
     const m = z.xy.length / 2, xy = z.xy;
-    const replies = last ? [] : await this.ask((id) => ({ kind: "regLegs", id, version, xy, kinds }), undefined, [], other, t);
-    const key = `${city}:${kinds}:${shownDay.peek()}`;
-    let sum: Float64Array | undefined = new Float64Array(8 * m), mask = 0;
-    for (const r of byMask(replies)) {
-      if (r.kind !== "regLegs" || !r.legs) { sum = undefined; break; }
-      // an empty answer: no regional market in this worker (a game with no line yet), or none at
-      // this moment: the last answer stands, and `lodReset` drops them when a game is loaded
-      if (!r.legs.length) { sum = undefined; break; }
+    const sum = new Float64Array(8 * m);
+    let mask = 0;
+    for (const r of byMask(await this.ask((id) => ({ kind: "regLegs", id, version: t.version, xy, kinds }), undefined, [], other, t))) {
+      if (r.kind !== "regLegs" || !r.legs) return false;
       mask |= r.mask;
+      // (empty: no regional market in this worker, as in a game with no line yet)
       if (r.legs.length === sum.length) addInto(sum, r.legs);
     }
-    if (sum && mask === ALL_PERIODS) {
-      this.lastReg.delete(key);
-      this.lastReg.set(key, sum);
-      let bytes = 0;
-      for (const v of this.lastReg.values()) bytes += v.byteLength;
-      for (const k of this.lastReg.keys()) {
-        if (bytes <= LAST_REG_BYTES || this.lastReg.size < 2) break;
-        bytes -= this.lastReg.get(k)!.byteLength;
-        this.lastReg.delete(k);
-      }
-    } else if ((sum = this.lastReg.get(key))) { this.lastReg.delete(key); this.lastReg.set(key, sum); }
-    if (!sum || sum.length !== 8 * m) return;
+    if (mask !== ALL_PERIODS) return false;
     for (let c = 0; c < n; c++) {
       const i = z.sq[c];
       for (let end = 0; end < 2; end++) {
@@ -735,6 +703,7 @@ export class DemandQueries {
         }
       }
     }
+    return true;
   }
 
   /** T-2365: a zone's trips a day by length on the day shown (game/tripLengths.ts), from every
@@ -804,18 +773,19 @@ export class DemandQueries {
   /** T-1533: while a solve's estimates step through the rounds every worker is soon past the round
    * shown, and a question about it comes back empty (a weekend's sums are never pushed): it is asked
    * of the next round instead, which each worker answers on reaching it (T-327). */
-  private liveAt(at: Target): Target {
-    const t = this.target();
+  private liveAt(at: Target, zone: CityId): Target {
+    const t = this.target(zone);
     return t?.wait && t.version === at.version && t.round > at.round ? { ...t, late: at.late } : at;
   }
 
-  /** Zone `id`'s trips with other places come from the last answer (`lastReg`, `lastAir`; none for a zone not asked
-   * about before): `gone`, or (T-4501) a zone open in every worker answered from its bare copy, which the next solve
-   * covers: the workers' answer is of the network before the line that reached it, and waits behind their pass */
-  private lastLegs(id: CityId, version: number): boolean {
-    return this.h.pub.gone(id, version) || (this.h.packs.isBare(id) && this.h.packs.fetching.has(id));
+  /** A zone's legs from the figures it shows: solve `src`'s, a cluster's put in the view (T-392), else the view's. A zone
+   * whose local result was off screen has it in no worker once the whole solve runs: the view's final answers (T-7552). */
+  private fromShown(src: number | undefined, version: number, round: number, run: (at: Target) => Promise<CellModes | null>): Promise<CellModes | null> {
+    return this.tracked(async (late) => {
+      const own = src === undefined ? null : await run({ ...shownTarget(src, ROUNDS, version), late });
+      return own || src === version ? own : run({ ...shownTarget(version, round), late });
+    });
   }
-
 
   cellModes(everydayToo = true, zone?: CityId): Promise<CellModes | null> {
     this.syncFocus();
@@ -830,20 +800,17 @@ export class DemandQueries {
     const round = f ? f.round : demandView.peek()?.round ?? 0;
     // T-392: a zone shown from a cluster solved ahead of its solve's final is asked about there
     const src = f ? f.s.version : this.h.pub.cityVersion.get(other ?? activeCity.peek());
-    const shown = f ? shownTarget(f.s.version, f.round, version) : src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
-    const bare = this.h.packs.isBare(other ?? activeCity.peek());
-    if (everydayToo && other === undefined && this.modesP?.version === version && this.modesP.round === round && this.modesP.day === day && this.modesP.src === src && this.modesP.bare === bare) return this.modesP.p;
+    const bare = this.h.packs.isBare(other ?? activeCity.peek()), legs = this.h.pub.legsKey(other);
+    if (everydayToo && other === undefined && this.modesP?.version === version && this.modesP.round === round && this.modesP.day === day && this.modesP.legs === legs && this.modesP.bare === bare) return this.modesP.p;
     // T-328: the cached result's bubbles, when it kept this zone's for this day
     const kept = this.h.cache.cachedModes;
     if (version === CACHE_VERSION && everydayToo && other === undefined && day === (kept?.day ?? 0) && kept?.city === activeCity.peek()) {
       return Promise.resolve(cellModesOf(version, day, kept.data, true));
     }
-    const p = this.tracked(async (late): Promise<CellModes | null> => {
-      const at: Target = { ...shown, late };
-      const city = other ?? activeCity.peek();
-      const tg = other === undefined ? this.liveAt(at) : at;
-      if (bare) return this.bareModes(city, everydayToo, version, round, day, other, at.version, tg);
+    const run = async (at: Target): Promise<CellModes | null> => {
+      const city = other ?? activeCity.peek(), tg = this.liveAt(at, city);
+      if (bare) return this.bareModes(city, everydayToo, version, round, day, other, at.late);
       let mask = 0;
       let sums: Float32Array | null = null;
       let extra: Float32Array | null = null;
@@ -852,14 +819,10 @@ export class DemandQueries {
       // zones on screen when the round was solved (T-1904)
       // (T-2532: an edit's local result's, until its whole solve's are all in)
       // (T-3373 B: under the split, the zone's solving holders alone send theirs)
-      // (T-4265: whole when they hold every period once: a final's kept since may be of a pool of another size)
+      // (whole when they hold every period once)
       const full = (k: string) => { const l = (f ? this.h.asides.fpushed : this.h.pub.pushed).get(k); return l && everyPeriodOnce(l) ? l : undefined; };
       const sent = full(`${at.version}:${at.round}:${city}:${day}`) ?? full(`${at.version}:${at.round}:${city}:${day}:local`);
-      const parts: { mask: number; sums: Float32Array | null; everyday: Float32Array | null }[] = sent ? sent : (await this.ask((id) => ({ kind: "subSums", id, version: at.version }), undefined, [], other, other === undefined ? this.liveAt(at) : at)).map((r) => (r.kind === "subSums" ? r : { mask: 0, sums: null, everyday: null }));
-      // (T-3493: a zone's final asked for is kept for the next whole solve, whose figures it shows until its own final: the
-      // workers send only the zones on screen's sums, not every zone's, so a zone first shown after the final has none; during a
-      // whole solve that question comes back empty, and `firstModes` draws the zone meanwhile)
-      if (!sent && !f && at.round >= ROUNDS && parts.every((r) => r.sums) && everyPeriodOnce(parts)) this.h.pub.pushed.set(`${at.version}:${at.round}:${city}:${day}`, [mergeSums(parts as SumsParts[])]);
+      const parts: { mask: number; sums: Float32Array | null; everyday: Float32Array | null }[] = sent ? sent : (await this.ask((id) => ({ kind: "subSums", id, version: at.version }), undefined, [], other, other === undefined ? tg : at)).map((r) => (r.kind === "subSums" ? r : { mask: 0, sums: null, everyday: null }));
       // in worker (period) order, not arrival order, so the same result gives the same bubbles to
       // the bit (T-328: the cached bubbles are compared with the fresh ones)
       for (const r of [...parts].sort((a, b) => a.mask - b.mask)) {
@@ -886,14 +849,15 @@ export class DemandQueries {
       // Old commuter queries count one person; convert before adding everyday travel.
       // (work alone for the purpose filter, T-158: `everydayToo` false)
       for (let k = 0; k < r.modes.length; k++) r.modes[k] = 2 * r.modes[k] + (everydayToo ? extra?.[k] ?? 0 : 0);
-      await this.withRegional(r.modes, city, at.version, other, tg, everydayToo);
-      if (!stillShown(other, city, version, day)) return null;
-      return cellModesOf(version, day, r.modes);
-    });
+      // (the focus pool's figures of a zone during a load are estimates without these trips, `legsKey`)
+      if (!(f && !demandView.peek()?.final) && !(await this.withRegional(r.modes, city, other, this.regionalAt(city, at.late), everydayToo))) return null;
+      return stillShown(other, city, version, day) ? cellModesOf(version, day, r.modes) : null;
+    };
+    const p = f ? this.tracked((late) => run({ ...shownTarget(f.s.version, f.round, version), late })) : this.fromShown(src, version, round, run);
     if (!everydayToo || other !== undefined) return p; // cached by purposeModes, or a nearby zone's
-    this.modesP = { version, round, day, src, bare, p };
+    this.modesP = { version, round, day, legs, bare, p };
     p.then((v) => {
-      if ((!v || v.first) && this.modesP?.p === p) this.modesP = null; // not cached when it failed, or is a first drawing
+      if ((!v || v.first) && this.modesP?.p === p) this.modesP = null; // as `purposeP`
     });
     return p;
   }
@@ -901,11 +865,10 @@ export class DemandQueries {
   /** T-325: `cellModes` of a zone open bare, from the aux worker's no-rail pass: the commuters by
    * mode (no rail) and each solving worker's periods' everyday legs, added up as `cellModes` adds
    * the workers' answers for a solved city. */
-  private async bareModes(city: CityId, everydayToo: boolean, version: number, round: number, day: DemandDay, other: CityId | undefined, solve: number, t: Target): Promise<CellModes | null> {
+  private async bareModes(city: CityId, everydayToo: boolean, version: number, round: number, day: DemandDay, other: CityId | undefined, late: Target["late"]): Promise<CellModes | null> {
     const m = await this.bareLegs(city, bareKinds(everydayToo ? "all" : "work"));
     if (!m || !stillShown(other, city, version, day) || demandView.peek()?.round !== round) return null;
-    await this.withRegional(m, city, solve, other, t, everydayToo);
-    if (!stillShown(other, city, version, day)) return null;
+    if (!(await this.withRegional(m, city, other, this.regionalAt(city, late), everydayToo)) || !stillShown(other, city, version, day)) return null;
     return { ...cellModesOf(version, day, m), ...this.shareless(city) };
   }
 

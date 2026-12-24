@@ -22,6 +22,13 @@ impl EverydayApi {
         self.modes_flow(Some(h), Some(kind as usize), day as usize, None, false)
     }
 
+    /// The kept final's `cell_modes_day` (`kind` negative: every purpose's) or `cell_modes_of_day`, with the two blocks
+    /// of `cell_unreach_day` after.
+    pub fn shown_cell_modes_day(&self, kind: i32, day: u32) -> Vec<f32> {
+        let Some(h) = &self.shown else { return vec![] };
+        self.modes_flow(Some(h), usize::try_from(kind).ok(), day as usize, None, true)
+    }
+
     pub fn keep_shown(&mut self, sig: String) {
         self.shown = Some(Shown {
             sig, mask: self.solved_mask(), edge_pair: self.edge_pair.clone(),
