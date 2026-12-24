@@ -279,7 +279,7 @@ try {
   await a.click(`${oldRow} .save-delete`);
   const old8 = (await account()).games.find((x) => x.id === gid), revs8 = new Set([...(old8?.backups ?? []), ...(old8?.pinned ? [old8.pinned] : [])].map((b) => b.rev));
   revs8.delete(old8?.rev);
-  const expect8 = `Delete this version and its ${revs8.size} backup${revs8.size > 1 ? 's' : ''} from your account?`;
+  const expect8 = `Delete this version and its ${revs8.size > 1 ? `${revs8.size} backups` : 'backup'} from your account?`;
   // the question counts again once the account is read, as it opens
   let ask = '';
   await until(async () => (ask = await a.locator(`${oldRow} .callout p`).textContent()) === expect8, 10000);

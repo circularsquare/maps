@@ -1228,9 +1228,9 @@ keeps what it had and earns no more.
     storage as it is, so also one that is damaged or from a newer version [T-4126]) and bin (hover "Delete", asked first), then Open (accent border; closes the panel and
     loads it).
   - **A card's bin deletes the game**: every copy with its backups, after `Delete "Tokyo", its 2 other
-    versions and all 14 backups from this browser and your account?`, naming only what there is (`Delete "Tokyo" and all
-    5 backups from ...`, `Delete "Tokyo" and its 2 other versions from ...`, `Delete "Tokyo" from ...`; "all backups"
-    while the number isn't known) and where ("from this browser", "from your account"; both when a slot is tied to an
+    versions and all 14 backups from this browser and your account?`, naming only what there is (`Delete "Tokyo" and its
+    5 backups from ...`, `Delete "Tokyo" and its 2 other versions from ...`, `Delete "Tokyo" from ...`; one is "its
+    backup"; while the number isn't known, "its backups", or "all their backups" with other versions) and where ("from this browser", "from your account"; both when a slot is tied to an
     account, signed in or not, as the account's goes at the next sign-in) [T-7596], with Delete (in the red of negative
     money) and Keep; the game being played goes last
     [T-2738; `deleteVersions` in `game/accountGames.ts`, shared with the start menu]. The account's

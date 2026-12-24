@@ -1229,7 +1229,8 @@ those who got on, less the load carried on.
   are drawn a row per line and direction with anyone waiting (the line's bullet, "to Van Cortlandt
   Park-242 St", "120 waiting"), the count in the alert red while that platform side is full, or
   "Nobody waiting on the platforms". On a dot, the crowd lines are its pie's numbers ("1,257
-  waiting", red when full, then "Fullest platform 45% full"). A
+  waiting", red when full, then "Fullest platform 45% full"). Both name the place by the station's kind: platforms for
+  trains, stop for trams and buses, port for ferries (`stationVehicle` in `game/vehicle.ts`) [T-7563]. A
   ridership circle away from the network gives its busiest station's name and the same rows. Refreshed each
   game minute while shown.
 - **What else is here** [T-732, `map/hoverRest.ts`]: with the select tool, when the pointer rests

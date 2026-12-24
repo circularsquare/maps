@@ -5,7 +5,6 @@
 import { computed, effect, signal } from "@preact/signals";
 import { demandBehindFrom, demandHeld, demandScope, demandSolving, demandWork, editHeld, solveRestarted, demandUpdating, demandView, focusZones, intercityDemand, marketDue, refiningZone, viewRecomputing } from "../game/demand";
 import { linesPending } from "../game/lineFigures";
-import { count } from "../game/format";
 import { clock, DEMAND_CAP } from "../game/clock";
 import { activeCity, cityById, viewedZone, type CityId } from "../game/cities";
 import { barPlace, leftOf, leftText, STAGE_TEXT, tickWait, type Wait } from "../game/loadBar";
@@ -40,7 +39,7 @@ function recomputing(): string {
   if (focusZones.value.has(activeCity.value)) return t("statusTag.recomputingHere");
   const scope = demandScope.value;
   const n = scope && !refiningZone.value ? demandSolving.value?.size ?? scope : 0;
-  return n > 1 ? t("statusTag.recomputingCities", { count: count(n) }) : t("statusTag.recomputingHere");
+  return n > 1 ? t("statusTag.recomputingCities", { count: n }) : t("statusTag.recomputingHere");
 }
 
 /** T-2523: the zone a clicked thing's panel is still waiting on (a bubble's far end, a trip, a city's trips), or null */
@@ -65,7 +64,7 @@ function waitText(zone: CityId): string {
   if (demandBehindFrom.value !== null) return t("statusTag.calculatingAfterChange");
   const scope = demandScope.value;
   const n = scope && !refiningZone.value ? demandSolving.value?.size ?? scope : 0;
-  return n > 1 ? t("statusTag.calculatingCities", { count: count(n) }) : t("statusTag.calculatingPlace", { name });
+  return n > 1 ? t("statusTag.calculatingCities", { count: n }) : t("statusTag.calculatingPlace", { name });
 }
 
 /** its hover: the time left of a whole solve (or the zone's own load), or that nothing has come for a while */
@@ -244,7 +243,7 @@ export function StatusTag() {
     : load ? (load.step === STAGE_TEXT.demand ? recomputing() : t("statusTag.loadingData"))
     : terrain ? terrain
     : mapWait ? mapWait
-    : wholeSolveUnseen.value ? t("statusTag.recomputingCities", { count: count(demandSolving.value?.size ?? demandScope.value) })
+    : wholeSolveUnseen.value ? t("statusTag.recomputingCities", { count: demandSolving.value?.size ?? demandScope.value })
     : !demandView.value ? (demandIdle.value || tripsOff.value ? null : t("statusTag.loadingDataDots")) // T-318: nothing to load over dead space; T-3851: nor with trips off
     // T-1493: the zone in view has figures but its bubbles are still on their way
     : bubblesWaiting.value ? t("statusTag.loadingDataDots")

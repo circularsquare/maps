@@ -314,7 +314,7 @@ export function VersionsLine({ group, now, act, children }: { group: GameGroup; 
   const [asking, setAsking] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const n = group.others.length, count = backupsOn(groupHeads(group)).count;
-  const backups = t("savesPanel.backups", { known: true, count });
+  const backups = t("savesPanel.backups", { count });
   if (!n && !count && !children && !group.noneLeft) return null;
   const open = versionsShown.value.has(group.origin) !== group.listOpen;
   const toggle = () => {
@@ -400,7 +400,7 @@ function VersionDeleteAsk({ copy, onYes, onKeep }: { copy: Copy; onYes: () => vo
   const ok = !gate || typed.trim() === String(stations);
   useAccountCounted();
   return <div class="callout bad">
-    <p>{count || !known ? t("savesPanel.deleteVersionBackupsQuestion", { backups: t("savesPanel.backups", { known, count }), where }) : t("savesPanel.deleteVersionQuestion", { where })}</p>
+    <p>{count || !known ? t("savesPanel.deleteVersionBackupsQuestion", { backups: t("savesPanel.itsBackups", { known, count }), where }) : t("savesPanel.deleteVersionQuestion", { where })}</p>
     {gate && <label class="delete-type"><span>{t("savesPanel.typeToDeleteVersion", { count: stations })}</span>
       <input type="text" inputMode="numeric" value={typed} autocomplete="off" onInput={(e) => setTyped((e.target as HTMLInputElement).value)} /></label>}
     <div class="pane-foot"><button class="btn text danger" disabled={!ok} onClick={onYes}>{t("savesPanel.deleteVersion")}</button><button class="btn text" onClick={onKeep}>{t("savesPanel.keepIt")}</button></div>
@@ -411,7 +411,7 @@ function VersionDeleteAsk({ copy, onYes, onKeep }: { copy: Copy; onYes: () => vo
 function deleteGroupQuestion(group: GameGroup, playing = false): string {
   const name = group.top.kind === "slot" ? group.top.slot.name : group.top.game.name;
   const heads = groupHeads(group), n = group.others.length, { count, known } = backupsOn(heads);
-  const versions = otherVersions(n), backups = count || !known ? t("savesPanel.allBackups", { known, count }) : "";
+  const versions = otherVersions(n), backups = count || !known ? t(n ? "savesPanel.allBackups" : "savesPanel.itsBackups", { known, count }) : "";
   const what = n && backups ? t("savesPanel.deleteWhatAll", { name, versions, backups }) : backups ? t("savesPanel.deleteWhatBackups", { name, backups })
     : n ? t("savesPanel.deleteWhatMore", { name, versions }) : t("savesPanel.deleteWhat", { name });
   return t("savesPanel.deleteGameQuestion", { playing, what, where: deletedFrom(heads) });

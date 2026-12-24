@@ -3,12 +3,16 @@
 
 import { t } from "../i18n";
 import { vehicleCarCapacity } from "./boarding";
-import type { LineStats } from "./types";
+import type { LineStats, StationInput } from "./types";
 import type { TransitMode } from "./transitModes";
 
 export type Vehicle = "train" | "tram" | "bus" | "boat";
 
 export const vehicleOf = (st: LineStats): Vehicle => (st.bus?.ferry ? "boat" : st.bus ? "bus" : st.tram ? "tram" : "train");
+
+/** What stops at a station, by its kind: the text about people waiting there names the place from this (platforms,
+ * stop, port), whether or not a line stops there yet. */
+export const stationVehicle = (s: Pick<StationInput, "port" | "brt" | "tram"> | undefined): Vehicle => (s?.port ? "boat" : s?.brt ? "bus" : s?.tram ? "tram" : "train");
 
 /** The kind of line it is (T-3695, T-4400): high speed is its trains' kind (T-817), whatever track it runs on. */
 export const modeOf = (st: LineStats): TransitMode => (st.bus ? (st.bus.ferry ? "ferry" : "bus") : st.tram ? "tram" : st.fast ? "hsr" : "train");
