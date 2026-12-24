@@ -119,11 +119,28 @@ None. The Construct button (item 6) isn't an extra: a constructed ferry line wit
 - `trainworld/sim/src/track/world/impact_tests.rs#*` (only if its raw op changes result, see below)
 - `trainworld/app/src/game/issues.ts#*` (one entry)
 - `trainworld/app/src/ui/inspector/BusInspector.tsx#BusInspector`
-- `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`, and the 15 languages' `messages/` and `sources/` (through `l10n.mjs drop`)
+- `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
+- `trainworld/app/src/i18n/messages/ar.json`, `trainworld/app/src/i18n/sources/ar.json`
+- `trainworld/app/src/i18n/messages/ca.json`, `trainworld/app/src/i18n/sources/ca.json`
+- `trainworld/app/src/i18n/messages/de.json`, `trainworld/app/src/i18n/sources/de.json`
+- `trainworld/app/src/i18n/messages/es.json`, `trainworld/app/src/i18n/sources/es.json`
+- `trainworld/app/src/i18n/messages/fr.json`, `trainworld/app/src/i18n/sources/fr.json`
+- `trainworld/app/src/i18n/messages/id.json`, `trainworld/app/src/i18n/sources/id.json`
+- `trainworld/app/src/i18n/messages/it.json`, `trainworld/app/src/i18n/sources/it.json`
+- `trainworld/app/src/i18n/messages/ja.json`, `trainworld/app/src/i18n/sources/ja.json`
+- `trainworld/app/src/i18n/messages/ko.json`, `trainworld/app/src/i18n/sources/ko.json`
+- `trainworld/app/src/i18n/messages/pl.json`, `trainworld/app/src/i18n/sources/pl.json`
+- `trainworld/app/src/i18n/messages/pt.json`, `trainworld/app/src/i18n/sources/pt.json`
+- `trainworld/app/src/i18n/messages/ru.json`, `trainworld/app/src/i18n/sources/ru.json`
+- `trainworld/app/src/i18n/messages/tr.json`, `trainworld/app/src/i18n/sources/tr.json`
+- `trainworld/app/src/i18n/messages/zh-Hans.json`, `trainworld/app/src/i18n/sources/zh-Hans.json`
+- `trainworld/app/src/i18n/messages/zh-TW.json`, `trainworld/app/src/i18n/sources/zh-TW.json`
 - `trainworld/checks/t671-station-snap-check.mjs`
 - `trainworld/docs/track-and-service.md`, `trainworld/wiki/ferries.md`
 
-**Other trees.** t7618 rewrites how a rail stop edit picks and lays its route (`lines.rs`, `platforms.rs`, `vias.rs`, `turns.rs`, a new `stop_places.rs`). It doesn't touch `links.rs`, `ferry.rs` or `net/stations.rs`, and in its diff `removal_runs` and `plan_removal_ops` are called as on master, so this sits on top without a change of plan. T-7681's plan names none of these functions; both edit `en.json`, `context.json` and `track-and-service.md`. t5900 also changes `BusInspector.tsx` and `net/stations.rs`; t7671 changes `validate.rs`, which this doesn't. Start after t7618 lands and rebase.
+## Other trees
+
+t7618 rewrites how a rail stop edit picks and lays its route (`lines.rs`, `platforms.rs`, `vias.rs`, `turns.rs`, a new `stop_places.rs`). It doesn't touch `links.rs`, `ferry.rs` or `net/stations.rs`, and in its diff `removal_runs` and `plan_removal_ops` are called as on master, so this sits on top without a change of plan. T-7681's plan names none of these functions; both edit `en.json`, `context.json` and `track-and-service.md`. t5900 also changes `BusInspector.tsx` and `net/stations.rs`; t7671 changes `validate.rs`, which this doesn't. Start after t7618 lands and rebase.
 
 ## Tests
 
