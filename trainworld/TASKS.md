@@ -116,6 +116,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: With 2 workers, a city edit on New York gives one worker 57 s and the other 27. The split is balanced for a whole calculation, and an edit skips the part that evened it out. By reading, still so on master. An even split saves about a fifth of that wait.
   - Goal: Trips after a city edit with 2 workers are split within 10% of each other
   - Other: notes/T-7561-plan.md (checked; about 80 lines). Build it only if tonight's comparison still shows the gap: `cpu.editThreads` in its JSON; if even, close
+- T-7593 [P2] {L:loading} A game's versions list shows its 0.4 original
+  - Context: Opening a 0.4 save converts it and keeps the original in the browser, stored apart from the game's other versions, so nothing lists it. Anita 12-23: 'why isn't it just visible as one of the versions of the save in the normal list?'
+  - Goal: The original is a row under 'other versions' with its day and version; Open converts it again as a new version, and nothing built since is lost
+  - Other: docs/architecture.md 'The old track model' (old-model-<slot>), 'Versions of one game'; workers/versions.ts, SavesPanel.tsx. After 0.5.1
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -687,10 +691,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line copied onto full track has its headway lowered while its trains are worked out. If another edit comes at that moment, the lowered headway stays. Found by reading in the release review, not seen in play.
   - Goal: The copied line runs the headway it was copied with, wherever it fits
   - Other: put_back_run in world/history.rs; notes/release-review-0.5.1.md, item 4
-- T-7569 [P2] {L:track-rework} The real networks' repairs survive a rebuild (taking, 2026-12-23, agent t7569)
-  - Context: For 0.5.1 a few stopped lines on the premade networks (New York, Hong Kong, Toronto, Moscow, Berlin and maybe more) were mended in the network files. Building one of those networks again from its sources would lose that.
-  - Goal: realnet.py applies the same repairs whenever it builds a network
-  - Other: The table of moves: artifacts/trainworld/scratch/t7506/mended/mends.txt, notes/T-7549.md. Until then no 'realnet.py ship' for those cities
 - T-7570 [P3] {L:track-rework} Stopped lines on Asahikawa that no card names
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
