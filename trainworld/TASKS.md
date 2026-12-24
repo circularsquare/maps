@@ -68,6 +68,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Every country now commutes by one distance setting, so the fitted and borrowed curves, the continuous-city list and the near-line fade do nothing in a build, but docs and agents keep describing them. The 34 small places left on the old curve read it from their own files. Split from T-5548.
   - Goal: One commute rule in the pipeline, with the unused curve settings, code and files gone
   - Other: notes/docs-review/world.md
+- T-7711 [P3] {L:world-tooling} A broken population tile is never saved
+  - Context: The European server for population tiles is down until January 4 and sends an outage page. tier0 would save that page as a tile and every later build there would use it. Found 12-24 planning the Africa batch.
+  - Goal: A download that isn't a real zip stops the build with a clear message and leaves nothing behind
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
