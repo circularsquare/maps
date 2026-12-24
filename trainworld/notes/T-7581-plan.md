@@ -32,7 +32,7 @@ A8. Buses keep their rule; 1.2 is only what the sheet shows. "yes sure"
 
 Also hers, 12-24: a tram stop costs twice today's ($4M at ground); a cable car station $10M, not $8M.
 
-**Waiting for her**: nothing.
+**Waiting for her**: whether upkeep's country factor is anchored where its figures come from ("Upkeep by use").
 
 **Hers, later on 12-24**
 - An old game short of cars after landing 7 is out of this plan's scope ("thats otuof scope just let main orch
@@ -129,10 +129,13 @@ ramp floors keep a ramp's speed from falling too far.
   (boardings and disembarkings by stop already arrive there), added to the flat figure the sim gives and drained
   evenly through the day; the day's profit, its by-region twin and each line's upkeep figure read the same function
   (`workers/clockMoney.ts` `settle`, `unsettleAfter`; `game/profitEstimate.ts`).
-- Country prices (hers, 12-24): the rider and train parts are multiplied by the country's running-cost factor, its
-  income per head over the US's to the power 0.5 (`game/income.ts` `runScale`; India about 0.17), as running costs
-  are. The flat part stays at world prices, as upkeep, construction and vehicles do today. Fares follow the same
-  power by default and the player can change them.
+- Country prices (hers, 12-24): all of upkeep, the flat part and the rider and train parts, is multiplied by the
+  country's running-cost factor, its income per head over the US's to the power 0.5 (`game/income.ts` `runScale`:
+  France 0.74, China 0.39, India 0.17), as running costs are. So what is paid every day follows the country, and what
+  is bought once (track, stations, vehicles) stays at world prices. One exception, hers: maglev's running cost stays
+  at world prices everywhere (its cost is mostly energy and parts). Open with her: the factor makes upkeep cheaper
+  than today almost everywhere, on figures that were already a quarter to a half of France's; proposed, dividing
+  upkeep's factor by France's so it is unchanged there.
 
 **How it is shown** (her 12-24: "$10 per rider" confuses, since players do not know a game day counts 100 days). The
 game already shows prices per ride and per km in one money (a $2.50 fare, running a train $4 a km plus $2 a car) and
