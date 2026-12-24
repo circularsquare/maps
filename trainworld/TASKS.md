@@ -116,6 +116,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: With 2 workers, a city edit on New York gives one worker 57 s and the other 27. The split is balanced for a whole calculation, and an edit skips the part that evened it out. By reading, still so on master. An even split saves about a fifth of that wait.
   - Goal: Trips after a city edit with 2 workers are split within 10% of each other
   - Other: notes/T-7561-plan.md (checked; about 80 lines). Build it only if tonight's comparison still shows the gap: `cpu.editThreads` in its JSON; if even, close
+- T-7621 [P3] {L:loading} An untouched game doesn't show calculating trips
+  - Context: Seen in play: about every 2 minutes with nothing edited. Likely a city left alone for 10 minutes going to coarse detail (lodCheck in demandLodState.ts), which sends a normal calculation. Read in the code, not recorded.
+  - Goal: A city going coarse changes no figure a player sees, and its calculation stays quiet
+  - Other: Check against a report with Solve.coarse in twDemand.log first
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -910,6 +914,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
   - Goal: A timing never shares its cores with a build the core list doesn't show
   - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
+- T-7620 [P2] {L:checks} Old work trees are swept every 12 hours (taking, 2026-12-23, agent t7620)
+  - Context: Anita 12-23: 'do we do a regular sweep of old work trees? we should make that regular if not. maybe every 12 hours'. They were only cleaned up at handovers, which are rare now, and 26 had piled up (about 1.2 GB each). About 20 minutes for one agent.
+  - Goal: When trees nobody works in have sat unchanged for 12 hours, the board watch names them to the orchestrator, at most every 12 hours, and an agent sweeps them
+  - Other: Finder: tools/ops/worktrees.py
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
