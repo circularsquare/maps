@@ -90,7 +90,7 @@ def command(cmd, out, dur):
         if " wasm" in c:
             return "wasm", "built the tree's WASM", 0
         if " figures" in c:
-            return "game", "ran the NYC figure diff", 0
+            return "game", "ran the figure diff", 0
         if re.search(r" check\b", c):
             return "rust", "Rust compile check (%s)" % rust_result(out)[1], 0
         if " test" in c:

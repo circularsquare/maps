@@ -297,4 +297,4 @@ note, report or request for it to "From trainworld" in `notes/handoff-world.md` 
 
 **Demand discussion goes to world data**: what demand figures should be, fits against surveys, demand acks and a worker's
 `Ask Anita:` about demand figures go there the same way, with a `SendMessage`, not to her; it settles them and puts them to her.
-You build and land the sim/ code it hands over, and run the landing's NYC figure diff.
+You build and land the sim/ code it hands over, and run the landing's figure diff.

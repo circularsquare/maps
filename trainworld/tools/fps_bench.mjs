@@ -1,7 +1,7 @@
 // T-5270: deterministic pan/zoom frame rate benchmark for comparing built dists on big saves.
 //
 // Usage:
-//   node trainworld/tools/fps_bench.mjs <distDir> --save <path|name> [--label <name>]
+//   node trainworld/tools/fps_bench.mjs <distDir> --save <typical|big|path|name> [--label <name>]
 //        [--wait-playable] [--workers <n>] [--tool station|track] [--timeout <sec>]
 // --workers 0 selects Auto. --tool adds a mouse drag before the sweep and keeps the tool armed.
 //
@@ -14,13 +14,13 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { GAME_NAVIGATION, collectErrors, GL, launchChrome } from '../checks/lib.mjs';
-import { TREE, MAPS, onlyHosts, serveBenchDist, createSourceMapper } from './bench_gate.mjs';
+import { playerSave } from '../checks/lib/player-saves.mjs';
+import { MAPS, onlyHosts, serveBenchDist, createSourceMapper } from './bench_gate.mjs';
 
 const DATA_DIR = join(MAPS, 'trainworld', 'data');
 const PERFBENCH_SAVES = join(MAPS, 'artifacts', 'trainworld', 'perfbench', 'saves');
 
 const NAMED_SAVES = {
-  nyc: join(TREE, 'trainworld', 'T-007-real-nyc.save'),
   tokyo: join(PERFBENCH_SAVES, 't3939-standin-13zones.save'),
   belgrade: join(PERFBENCH_SAVES, 'belgrade-df9whrkk-r1.save'),
 };
@@ -94,6 +94,8 @@ function parseArgs(argv) {
 function resolveSave(spec) {
   const direct = resolve(spec);
   if (existsSync(direct) && statSync(direct).isFile()) return direct;
+  const player = playerSave(spec);
+  if (player) return player;
   if (NAMED_SAVES[spec] && existsSync(NAMED_SAVES[spec])) return NAMED_SAVES[spec];
   const inSaves = join(PERFBENCH_SAVES, spec.endsWith('.save') ? spec : `${spec}.save`);
   if (existsSync(inSaves) && statSync(inSaves).isFile()) return inSaves;

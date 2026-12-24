@@ -25,7 +25,7 @@ Read before choosing, planning or starting track work, and when a track worker i
 - **No lane rule** (her 12-15: "lets drop the lane rule ... we should be prioritizing this core track work, not putting it behind
   everything"): structural and small track tasks run together as file overlap (`tasks.py launch --files`; `*_tests.rs` never counts),
   agent count and cores allow, core track work first. Each landing runs the full Rust tests on the rebased tree itself, and each
-  route-moving landing's NYC figure diff is run on its own.
+  route-moving landing's figure diff is run on its own.
 
 ## Workers and tests
 

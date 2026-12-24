@@ -21,7 +21,7 @@ waits for the load's final, and reads:
 - **after pan**: the same after flying across 6 cities (`--pan na|asia`) and back;
 - with `--edit`, whether a train count edit's solve asks for the figures on screen (`ShownStore`, below).
 
-The T-5382 scorecard is a focus city alone against the same city inside a big save:
+The two players' saves are `typical` and `big`. The T-5382 scorecard is a focus city alone against the same city inside a big save:
 
     node trainworld/checks/memory-breakdown.mjs nyc --focus nyc --pan na --snap --label nyc-alone
     node trainworld/checks/memory-breakdown.mjs na --focus nyc --pan na --snap --edit --label na-nyc
@@ -335,7 +335,7 @@ Newest last; MB are what the task recorded, not re-measured here. Where a row ha
 | 2026-12-21 | T-7397 | what an edit replaces is let go: replaced solves, the click grids' older networks, the marks' older results, the clock worker's edge maps | see `notes/T-7397.md` | page buffers over 12 minutes of play on a 5,884-station save: +158 -> +62 MB; the clock worker's share not measured |
 | 2026-12-22 | T-7423 | older trip results and replaced solves' networks: the money, achievement and station figures' keys, the lines list's kept rows, the zoomed-out station layer | see `notes/T-7423.md` | New York save, two edits with the panels opened: 1 of 26 results' figures still held, and only the current network; MB not measured |
 
-Measuring this again: `node trainworld/tools/perf_bench.mjs run <dist> --label L --saves nyc --pan na` records settled and
+Measuring this again: `node trainworld/tools/perf_bench.mjs run <dist> --label L --saves typical --pan asia` records settled and
 after-pan MB by bucket (GPU, page, clock, solving, aux, native) in `notes/perf-ledger.jsonl`; `perf_bench.mjs trend`
 prints them by release, and a big save against its city alone when both were run (`na-nyc` / `nyc-alone`,
 `asia-tyo` / `tyo-alone`). The bench's buckets are Windows private bytes of a production build, so they sit below

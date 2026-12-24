@@ -9,11 +9,12 @@ import { join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { HERE, MAPS, REAL_SAVE, startVite, pickFreePort } from './lib.mjs';
+import { HERE, MAPS, startVite, pickFreePort } from './lib.mjs';
 import { liveHolder, mainWasmFresh } from './agent-tree.mjs';
 import { MACHINE_EXIT, ownerAlive, pythonExe } from './cores.mjs';
 import { maps } from './twpaths.mjs';
 import { startHidden } from './lib/hidden.mjs';
+import { playerSave } from './lib/player-saves.mjs';
 import { progress, runChild } from './lib/progress.mjs';
 
 const home = join(maps(), 'artifacts/trainworld/standing');
@@ -28,7 +29,7 @@ const git = (...args) => commandOutput('git', ...args);
 const smoke = 'smoke.mjs';
 const HOUR = 3600e3, LANES = 2, LANE_CORES = 3, CHECK_MINUTES = 15, RUN_MINUTES = 90;
 
-// file -> its arguments. URL and PORT are the run's shared Vite, SAVE the real New York save. A check without them starts
+// file -> its arguments. URL and PORT are the run's shared Vite, SAVE the typical player's save. A check without them starts
 // its own server or needs none.
 export const NIGHTLY = {
   'smoke.mjs': '',
@@ -213,7 +214,7 @@ async function run(opts) {
       const start = Date.now();
       const result = { file, commit, at: new Date().toISOString(), lastPass: previous[file]?.lastPass, status: 'not run' };
       if (start < deadline) {
-        const values = { SAVE: REAL_SAVE, URL: vite?.url, PORT: vite && new URL(vite.url).port };
+        const values = { SAVE: playerSave('typical'), URL: vite?.url, PORT: vite && new URL(vite.url).port };
         const args = [join(HERE, file), ...NIGHTLY[file].split(' ').filter(Boolean).map(a => values[a] ?? a)];
         if (file.endsWith('.test.mjs')) args.unshift('--test');
         const { code, out } = await runChild(file, process.execPath, args,

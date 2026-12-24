@@ -2,7 +2,8 @@
 // is undone, an idle or read panic keeps the state, the fourth non-preview panic in a minute leaves the model down.
 //   node trainworld/checks/t1007-panic.mjs [url]   (about 2 minutes)
 import { readFile } from 'node:fs/promises';
-import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, demandFinal } from './lib.mjs';
+import { playerSave } from './lib/player-saves.mjs';
 const BASE = process.argv[2] ?? 'http://localhost:6132/';
 const { ctx, close } = await launchChrome({ prefix: 'tw-t1007-' });
 const page = await ctx.newPage();
@@ -105,7 +106,7 @@ try {
   await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await settle(1500);
-  const bytes = await readFile(REAL_SAVE);
+  const bytes = await readFile(playerSave('typical'));
   await importSave(page, bytes);
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 120000 });
   await settle(3000);
@@ -124,7 +125,7 @@ try {
   const c0 = await fp();
   await waitForRebuild(await forcePanic('now'));
   const c1 = await fp();
-  check('C1 real save: state after an idle panic equals before', c1 === c0, c0 === c1 ? '' : c0 + '\n' + c1);
+  check('C1 typical save: state after an idle panic equals before', c1 === c0, c0 === c1 ? '' : c0 + '\n' + c1);
   const platform = 320;
   const at = await page.evaluate(async platform => {
     const tw = window.tw, net = tw.renderer.net;
@@ -140,13 +141,13 @@ try {
     throw new Error(`No single-line edge midpoint fits a ${platform} m station`);
   }, platform);
   const st = await edit({ op: 'addStation', at, platform, name: '' });
-  check('C2 station added on the real save', st.ok, JSON.stringify(st.issues));
+  check('C2 station added on the typical save', st.ok, JSON.stringify(st.issues));
   const c2 = await fp();
   const beforeEdit = await forcePanic('afterEdit');
   const st2 = await edit({ op: 'constructAll' });
   check('C3 panicking constructAll answers not ok', !st2.ok);
   await waitForRebuild(beforeEdit);
-  check('C3 real save: state equals the one before the panicking edit', (await fp()) === c2);
+  check('C3 typical save: state equals the one before the panicking edit', (await fp()) === c2);
   const st3 = await page.evaluate(() => window.tw.client.edit({ op: 'constructAll' }));
   check('C4 constructAll works after the panic', st3.ok, JSON.stringify(st3.issues));
   check('C4 cash fell', JSON.parse(await fp()).cash < JSON.parse(c2).cash);

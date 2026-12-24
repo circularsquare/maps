@@ -1,7 +1,7 @@
 // T-5382 stage 0: where a game's memory lives (docs/memory-breakdown.md), by Chrome process, JS context and worker role,
 // at a save's load peak, 30 s after its final, and after flying across several cities; a focus city alone against the
 // same city inside a big save is the T-5382 scorecard (`compare`). Measure only: it changes no game code.
-//   node trainworld/checks/memory-breakdown.mjs <save file | nyc | tyo | na | asia | new> [--focus nyc|tyo|sel|<lng,lat,zoom>]
+//   node trainworld/checks/memory-breakdown.mjs <save file | typical | big | nyc | tyo | na | asia | new> [--focus nyc|tyo|sel|<lng,lat,zoom>]
 //        [--pan na|asia|<lng,lat,zoom;...>] [--label name] [--qs "demandWorkers=2&..."] [--edit] [--snap] [--no-dump] [--port n]
 //   node trainworld/checks/memory-breakdown.mjs compare <alone label> <big label>
 // Its own Vite (dev server: about 30 MB a context above production, T-2485) and a headless Chrome with a throwaway
@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { GAME_NAVIGATION, ARTIFACTS, GL, MAPS, REAL_SAVE, collectErrors, demandFinal, importSave, launchChrome, startVite } from './lib.mjs';
 import { PANS, PLACES, chromeMemory, graphics, heaps, matchDemand, mb, memoryDump, points, rawCdp } from './lib/memory.mjs';
 import { summarise, takeSnapshot } from './lib/heapsnap.mjs';
+import { playerSave } from './lib/player-saves.mjs';
 
 const OUT = join(ARTIFACTS, 't5382');
 const SAVES = { nyc: REAL_SAVE, tyo: join(MAPS, 'trainworld/data/packs/real/tyo.save'), na: join(MAPS, 'artifacts/trainworld/saves/na-day-491.save'), asia: join(MAPS, 'artifacts/trainworld/t3600-asianita-1852.save') };
@@ -76,7 +77,7 @@ async function run(args) {
     else if (['--focus', '--pan', '--label', '--qs', '--port'].includes(a)) opt[a.slice(2)] = args[++i];
     else throw new Error('unknown argument ' + a);
   }
-  const file = what === 'new' ? null : SAVES[what] ?? resolve(what);
+  const file = what === 'new' ? null : playerSave(what) ?? SAVES[what] ?? resolve(what);
   if (file && !existsSync(file)) throw new Error('no save at ' + file);
   const focus = opt.focus ? PLACES[opt.focus] ?? points(opt.focus)[0] : null;
   const pans = opt.pan ? PANS[opt.pan] ?? points(opt.pan) : null;

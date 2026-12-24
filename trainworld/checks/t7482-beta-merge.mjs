@@ -164,7 +164,7 @@ try {
   const full = await once('full');
   report('storage full for one game: it stays, the rest arrive, the menu says so', named(full.main, 'Beta one').length === 1 && !named(full.main, 'Beta two').length
     && slots(full.beta).map(([k]) => k).join() === 'slot-b' && full.beta['backup:slot-b:t0']?.bytes === '3,0'
-    && full.left.join() === 'No room for "Beta two" from the beta. Delete saved games you don\'t need, then reload.', say(full));
+    && full.left.join() === 'No room to copy "Beta two" from the beta. Delete saved games you don\'t need, then reload.', say(full));
 
   await seed();
   await desk.evaluate((name) => new Promise((held) => { void navigator.locks.request(name, () => { held(); return new Promise((free) => { window.free = free; }); }); }), `${BETA}-save-slot-b`);

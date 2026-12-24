@@ -4,7 +4,7 @@
 // publish. How to read it and when to run which saves: notes/T-4025.md.
 //
 //   node trainworld/tools/perf_bench.mjs build <commit | tree folder> [--label L]   a production build, printed path
-//   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves nyc,tokyo,belgrade] [--runs 1]
+//   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves typical,big] [--runs 1]
 //        [--published vX.Y.Z] [--no-ledger] [--edit-trips] [--min-cores 3]       measure, append to the ledger
 //        [--baseline] [--cores 4] [--workers 3|auto] [--query split=0]
 //   --workers auto, --query and --no-core-ledger imply --no-ledger and rule out --baseline and --published.
@@ -12,11 +12,11 @@
 //        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
 //   node trainworld/tools/perf_bench.mjs run <dist> --leaks                         before a publish, about 65 s: exits 1 if edits leave old networks or edge maps behind (`leakRounds` says what it can't see)
 //
-// Inside .tw-trees/<name>/ the default save is nyc and a run is diffed against master's stored numbers
+// The saves are players' (checks/player-saves.json). Inside .tw-trees/<name>/ the default is typical and a run is diffed against master's stored numbers
 // (perfbench/baseline.json) by itself; only the main tree writes the baseline, with `run <dist> --label L --baseline`
-// (all three saves, replaces those saves' lines). A run with more than 4 other cores claimed at its start or end is
+// (both saves, replaces those saves' lines). A run with more than 4 other cores claimed at its start or end is
 // stamped NOISY (n) in the output and its ledger line: report its numbers as noisy and stop.
-//   node trainworld/tools/perf_bench.mjs compare <old> <new> [--saves nyc] [--pairs 3] [--on laptop] [--first-open] [--setup]
+//   node trainworld/tools/perf_bench.mjs compare <old> <new> [--saves typical] [--pairs 3] [--on laptop] [--first-open] [--setup]
 //                                                     two builds in turns: the only fair wall-clock. Each side a release (v0.5.0.6), a build's
 //                                                     folder, or the live game (https://anita.garden/trainsworld/). It makes the saves, checks that both sides are alike, times them
 //                                                     and prints the verdict (perf_compare.mjs; docs/orchestrator/publish.md "The full speed test")
@@ -31,7 +31,7 @@
 //   node trainworld/tools/perf_bench.mjs check-keys <key> ...                      validate custom save keys before building
 //   node trainworld/tools/perf_bench.mjs check [--label L]                          flags of the ledger's lines for L (default the last)
 //   node trainworld/tools/perf_bench.mjs published <label> <vX.Y.Z>                 after a publish: its lines become the reference
-//   node trainworld/tools/perf_bench.mjs trend [--save nyc] [--last 12]              T-5452: the ledger as a table by release: load, edit,
+//   node trainworld/tools/perf_bench.mjs trend [--save typical] [--last 12]              T-5452: the ledger as a table by release: load, edit,
 //        downloads, settled total / GPU / malloc MB, growth after a pan, and each big save against its city alone (`-` where a
 //        line predates a field). Reads the ledger only. Pairs: run the saves na-nyc / nyc-alone, asia-tyo / tyo-alone (a
 //        saves/<name>.save each) with --focus and --pan, e.g. `run <dist> --label L --saves na-nyc,nyc-alone --focus nyc --pan na`
@@ -44,12 +44,13 @@ import { spawn, spawnSync } from 'node:child_process';
 import { ownerAlive } from '../checks/cores.mjs';
 import { progress } from '../checks/lib/progress.mjs';
 import { gunzipSync } from 'node:zlib';
-import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, linkSync, copyFileSync, renameSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
+import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, utimesSync, linkSync, copyFileSync, renameSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
 import { HERE, TREE, MAPS, TREE_NAME, FILE_HOSTS, onlyHosts, readOnly, readDrawn, verifyBenchPage, refuseReferenceInTree, noiseWatch, CORE_LEDGER, withinCap, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 import { PANS, PLACES, matchDemand, points } from '../checks/lib/memory.mjs';
+import { keptSave, PLAYER_SAVES } from '../checks/lib/player-saves.mjs';
 import { STATE } from '../checks/lib/reads.mjs';
 import { badOptions, dataOf, drift, faults, findBuild, liveGame, refusal, report, unlike, workDone } from './perf_compare.mjs';
 
@@ -75,7 +76,7 @@ const LEAKS = !!opt('leaks', false);
 const ONE_OFF = !!QUERY || WORKERS === 'auto' || LEAKS || !CORE_LEDGER;
 if (ONE_OFF && (opt('baseline', false) || opt('published', false))) throw new Error('--query, --workers auto, --leaks and --no-core-ledger runs cannot set reference numbers');
 const NO_LEDGER = ONE_OFF || opt('no-ledger', false);
-/** how a run's page is opened; `editTrips`: also wait for the trips after the edit (about the load's whole solve again on NYC) */
+/** how a run's page is opened; `editTrips`: also wait for the trips after the edit */
 const PAGE = { workers: WORKERS, query: QUERY, editTrips: !!opt('edit-trips', false) };
 /** compare's, for both sides: Cores on Auto as Anita plays (or --workers n for both), the drawing players get, and their map from the internet */
 const AS_PLAYERS = { workers: String(opt('workers', 'auto')), query: 'published=1', editTrips: true, internet: true };
@@ -86,7 +87,7 @@ const FOCUS = typeof opt('focus', null) === 'string' ? (PLACES[opt('focus')] ?? 
 
 /** The bench. \`touches\`: what a change to it would show, for picking one save for a small change. */
 const SAVES = {
-  nyc: { file: join(TREE, 'trainworld', 'T-007-real-nyc.save'), what: 'the real New York save: one zone, 109 lines, the subway' },
+  ...PLAYER_SAVES,
   tokyo: { file: join(HOME, 'saves', 't3939-standin-13zones.save'), from: join(MAPS, 'artifacts', 'trainworld', 't3939-standin-13zones.save'),
     what: "Tokyo's real network with 13 zones open (T-3939's stand-in for the iPhone crash saves): many zones, the big solve" },
   belgrade: { file: join(HOME, 'saves', 'belgrade-df9whrkk-r1.save'), url: 'https://market.anita.garden/trainworld/community/df9whrkk/1/save',
@@ -668,7 +669,7 @@ async function runOnce(save, base, srv, label, { workers, query, editTrips, inte
     if (pick) {
       const e0 = await procs.cpu(), te0 = threadCpu(tabPid);
       await page.evaluate(({ PROBE, node }) => { const t = performance.now(); (0, eval)('(' + PROBE + ')')({ t0: t, edit: node }); window.__e0 = t; window.tw.client.edit({ op: 'removeStation', node }); }, { PROBE: PROBE.toString(), node: pick.node });
-      if (editTrips) await page.waitForFunction(() => window.__b?.marks?.final !== undefined, undefined, { timeout: 600000, polling: 250 }).catch(() => {});
+      if (editTrips) await page.waitForFunction(() => window.__b?.marks?.final !== undefined, undefined, { timeout: Math.max(600, save.timeoutS ?? 0) * 1000, polling: 250 }).catch(() => {});
       else await page.waitForFunction(() => window.__b?.marks?.shown !== undefined, undefined, { timeout: 120000, polling: 50 }).catch(() => {});
       await page.waitForTimeout(editTrips ? 1000 : 3000);
       const e1 = await procs.cpu(), te1 = threadCpu(tabPid);
@@ -836,10 +837,7 @@ function fetchSaves(items) {
     if (!SAVES[n] && existsSync(own)) SAVES[n] = { file: own, what: 'saves/' + n + '.save' };
     const s = SAVES[n];
     if (!s) throw new Error('no save ' + n + ' (' + Object.keys(SAVES).join(', ') + ', or a name in ' + join(HOME, 'saves') + ')');
-    if (existsSync(s.file)) continue;
-    if (s.from && existsSync(s.from)) { cpSync(s.from, s.file); continue; }
-    if (s.url) { const r = spawnSync('curl', ['-s', '-f', '-m', '120', '-o', s.file, s.url], { windowsHide: true }); if (r.status === 0) continue; }
-    throw new Error('the ' + n + ' save is missing: ' + s.file);
+    keptSave(n, s);
   }
   return [...names];
 }
@@ -938,8 +936,6 @@ function toLaptop(command, ...a) {
   if (spawnSync(process.execPath, [LAPTOP, command, ...a], { stdio: 'inherit', windowsHide: true }).status !== 0) throw new Error('laptop_bench.mjs ' + command + ' failed: nothing timed');
 }
 
-/** one New York opening with its edit, on this PC and on the laptop */
-const NYC_MINUTES = 3.5;
 /** Times one save in both builds. Returns true when the pair was fair and every pair ran. */
 async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, write, record }) {
   const [a, b] = sides, from = SAVES[name], machine = laptop ? 'laptop' : 'pc';
@@ -948,7 +944,7 @@ async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, w
 
   const since = Date.now(), minutes = () => Math.round((Date.now() - since) / 60000);
   const openings = new Set(sides.map((s) => s.key)).size * (setupOnly ? 1 : 2) + (setupOnly ? 0 : 2 * pairs);
-  console.log(`up to ${openings} openings` + (name === 'nyc' ? `, about ${Math.round(openings * NYC_MINUTES)} minutes` : '') + ', waiting for free cores not counted');
+  console.log(`up to ${openings} openings`);
   const own = {};
   for (const s of sides) own[s.key] ??= firstOpen && !laptop ? { file: from.file } : await ownSave(s, name);
   record[name] = { own: Object.fromEntries(Object.entries(own).map(([k, { asked, ...o }]) => [k, o])), untimed: {}, order: [], dropped: [] };
@@ -1037,7 +1033,7 @@ async function compare() {
     sides.push({ ...s, key: s.bundle.replace(/\.js$/, '') + '-' + sha(which).slice(0, 8) });
   }
   for (const [k, s] of [['old', sides[0]], ['new', sides[1]]]) { console.log(k + ': ' + s.name + ', build ' + s.build + (s.commit ? ', commit ' + s.commit.slice(0, 9) : '') + ', ' + (s.dist ?? s.live.url) + ', ' + dataOf(s)); if (s.dist) touchDist(s.dist); }
-  const names = fetchSaves(String(opt('saves', 'nyc')).split(','));
+  const names = fetchSaves(String(opt('saves', 'typical')).split(','));
   if (laptop && !setupOnly && !opt('anyway', false)) toLaptop('check');
   const file = join(HOME, 'compare-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '') + '.json');
   const record = { sides, machine: on, pairs, page: AS_PLAYERS, res: { base: {}, head: {} } };
@@ -1063,7 +1059,7 @@ async function main() {
   }
   if (cmd === 'compare') return compare();
   if (cmd === 'open') { await openFor(pos[0], pos[1]); return; }
-  const names = fetchSaves(String(opt('saves', LEAKS ? 'ref-amsterdam-converted' : TREE_NAME ? 'nyc' : 'nyc,tokyo,belgrade')).split(','));
+  const names = fetchSaves(String(opt('saves', LEAKS ? 'ref-amsterdam-converted' : TREE_NAME ? 'typical' : 'typical,big')).split(','));
   if (cmd === 'run') {
     const dist = pos[0];
     if (!dist || !existsSync(join(dist, 'index.html'))) throw new Error('run <dist folder with index.html> --label L');

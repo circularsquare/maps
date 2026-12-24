@@ -138,7 +138,7 @@ const walk = (dir, skip = () => false, rel = '') => readdirSync(join(dir, rel), 
 async function wanted({ saves, dists }) {
   const files = new Map([['node.exe', process.execPath]]);
   const tool = (f) => join(TREE, 'trainworld', 'tools', f);
-  for (const f of [...imports(tool('perf_bench.mjs')), ...imports(tool('ops/laptop_bench.mjs')), 'trainworld/tools/perf_threads.ps1']) files.set('maps/' + f, join(TREE, f));
+  for (const f of [...imports(tool('perf_bench.mjs')), ...imports(tool('ops/laptop_bench.mjs')), 'trainworld/tools/perf_threads.ps1', 'trainworld/checks/player-saves.json']) files.set('maps/' + f, join(TREE, f));
   for (const f of saves) files.set('saves/' + basename(f), f);
   const { playwrightUrl } = await import('../../checks/lib.mjs');
   const modules = resolve(dirname(fileURLToPath(playwrightUrl())), '..');

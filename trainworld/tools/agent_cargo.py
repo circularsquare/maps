@@ -42,7 +42,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    `check` saw it; a worker's runner asks it before taking a report (T-5755)
     python trainworld/tools/agent_cargo.py [--tree <name>] figures <args>
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
-                                                   figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046);
+                                                   figures --player typical --rounds 3 --lines FILE (T-5046, T-7590);
                                                    a relative FILE is from where you run it
     python trainworld/tools/agent_cargo.py save-size  export simulation coverage for checks/edit-size.mjs
     python trainworld/tools/agent_cargo.py warm-seed [--force] [--bg] [--dry-run]
@@ -61,6 +61,7 @@ builds in its own folder; they are never shared (see agent-tree.mjs for why). TW
 """
 
 from datetime import datetime, timezone
+import gzip
 import json
 import os
 import posixpath
@@ -619,9 +620,32 @@ def master_game_json():
 FIGURE_FILE_FLAGS = ("--lines", "--meta", "--save", "--snapshot")
 
 
+def player_figures(name):
+    """`figures --player typical|big`: the flags that run demand_mem on that players' save (checks/player-saves.json), its
+    zones fine and no market. The network goes in sim/target/figures-<name>.net."""
+    with open(os.path.join(TREE, "trainworld", "checks", "player-saves.json"), encoding="utf-8") as f:
+        saves = json.load(f)
+    if name not in saves:
+        raise SystemExit(f"agent_cargo.py figures --player: {' or '.join(saves)}, not {name}")
+    art = Path(twpaths.maps()) / "artifacts" / "trainworld"
+    kept, source = art / "perfbench" / "saves" / saves[name]["file"], art / saves[name]["from"]
+    raw = gzip.decompress((kept if kept.exists() else source).read_bytes())
+    end = 8 + int.from_bytes(raw[4:8], "little")
+    header = json.loads(raw[8:end])
+    net = os.path.join(SIM, "target", f"figures-{name}.net")
+    os.makedirs(os.path.dirname(net), exist_ok=True)
+    with open(net, "wb") as f:
+        f.write(raw[end:])
+    return ["--save", net, "--save-level", str(header.get("level", 0)), "--zones", ",".join(header["opened"]),
+            "--net", header["opened"][0], "--market", ","]
+
+
 def figure_args(argv):
     """demand_mem runs in trainworld/sim, so a relative FILE is made absolute from where `figures` was run. Its --lines
     and --meta files are written by Rust, outside the venv's write guard, so the guard's rule is asked here."""
+    if "--player" in argv:
+        i = argv.index("--player")
+        argv = argv[:i] + player_figures("".join(argv[i + 1:i + 2])) + argv[i + 2:]
     out, roots = list(argv), twpaths.writable()
     for i, a in enumerate(argv[:-1]):
         if a in FIGURE_FILE_FLAGS and not argv[i + 1].startswith("--"):

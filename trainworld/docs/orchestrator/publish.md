@@ -24,8 +24,8 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
 
 ## Smoke
 
-**Only on master**: after a batch lands (fix or revert a commit that breaks master), with 1 NYC `perf_bench` run if it touched
-loading or memory, judged on bytes and memory; and before a publish. At release, pause new agents; smoke and `perf_bench` on all three saves, 1 run each.
+**Only on master**: after a batch lands (fix or revert a commit that breaks master), with 1 `perf_bench` run on the typical save if it touched
+loading or memory, judged on bytes and memory; and before a publish. At release, pause new agents; smoke and `perf_bench` on both saves, 1 run each.
 `node trainworld/checks/smoke.mjs [url | build folder]` from the maps root, about 3 minutes; `$env:TW_CORES='4'` for a light run.
 **A release build** goes by its folder, run from the release tree (the Node checks read the tree they are in): `node trainworld/checks/smoke.mjs <maps root>/artifacts/trainworld/publish/<stamp>/dist`.
 It serves the build itself with the main tree's `noritetsu/dist` beside it, and stops before the first check, naming the file, if one the game asks for is missing. Never smoke a release on 8800 (the New York start drops the query below), and never write a server for it.
@@ -69,17 +69,15 @@ Her 12-20 procedure ("we can choose to explicitly do this full process rarely wh
 deploys i think, or after changing something that we think probably would affect it").
 
 - **When**: before an update deploy, and after a change likely to move loading, trip calculation or memory. Otherwise don't run it.
-- **How**: one command, about 35 minutes for New York (it says so when it starts): `node trainworld/tools/perf_bench.mjs compare <old> <new>`. Each side is a release (`v0.5.0.6`)
+- **How**: one command, on the typical player's save: `node trainworld/tools/perf_bench.mjs compare <old> <new>`. Each side is a release (`v0.5.0.6`)
   or a build's folder, on its own data, or the version players have now by its address (`https://anita.garden/trainsworld/`); a new release is its `freeze.py build` folder. It makes each build's own save of the network, opens both
   with Cores on Auto and the drawing players get, refuses the pair when they didn't load the same or one drew no map or lines (it leaves a picture of each), then times 3 pairs in turns.
-  `--saves nyc,tokyo` adds Tokyo; `--on laptop` times on her laptop, which is quieter. Start it without the core hold: it takes 2 cores to see what loads and holds 4 only during each timed opening.
+  `--saves big` is the big one, too long to run by default (about 8 minutes to load, 10 openings, so over 40 minutes); `--on laptop` times on her laptop, which is quieter. Start it without the core hold: it takes 2 cores to see what loads and holds 4 only during each timed opening.
   `--first-open` is a different question: opening an older save for the first time, converting included.
-- **Never judge speed on New York's real network** (her 12-23: "it's a small save and not at all representative of what players build"). Pass `--saves` with
-  saves players made until T-7590 makes them the default.
-- **The first edit on a save with many cities** (goal P1, checked at releases by her 12-23 "sure, yes"): beside New York, open the new build and the
-  version before it at the same moment on the Arab Homeland save (day 2305, about 100 cities), place one piece of blueprint track, and time until trips are
-  final. Do it as soon as the release copy exists, before the long session. New York alone has 4 cities and hid a wait 7 times as long (notes/T-7589.md;
-  scripts: artifacts/trainworld/scratch/session051, pair-*).
+- **Never judge speed on New York's real network** (her 12-23: "it's a small save and not at all representative of what players build").
+- **The first edit on a save with many cities** (goal P1, checked at releases by her 12-23 "sure, yes"): open the new build and the version before it at the same
+  moment on the big save, place one piece of blueprint track, and time until trips are final. Do it as soon as the release copy exists, before the
+  long session (notes/T-7589.md; scripts: artifacts/trainworld/scratch/session051, pair-*). `edit-work.mjs` counts its cause in 2 minutes: lines whose times that edit changes.
 - **How to read it**: the table's verdict says slower or faster only outside the normal range (one build against itself, notes/T-7306.md) and when no run
   of one build reaches the other's. "Can't tell": more pairs (`--pairs 6`). "NOT TIMED" says what differs and what to do; never time around it.
   It compares code and data together, as a player gets them. Against the live address, track shown, lines shown and trips calculated get no verdict: its files are downloaded. The trips are also given from the last city file on, without a verdict.

@@ -1,6 +1,6 @@
 # Core hold for a timing run (T-4603, her 11-28): the run gets cores of its own instead of waiting for a quiet machine.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 [-Cores 4] [-Timeout 1800] -Run "<command line>"
-#   e.g. ... bench_hold.ps1 -Run "node trainworld/tools/perf_bench.mjs run <dist> --label x --saves nyc"
+#   e.g. ... bench_hold.ps1 -Run "node trainworld/tools/perf_bench.mjs run <dist> --label x --saves typical"
 #   ... bench_hold.ps1 -Restore      put every affinity back from the state files (after a hold that was killed hard)
 # One hold at a time, from any tree: a second one waits for the first, naming it, and after -Timeout s exits 2.
 # Worker calls must pass the shared allowlist first. Missing CPU topology and lock errors other than contention fail immediately.

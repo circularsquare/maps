@@ -3,7 +3,7 @@
 // pinned, so two builds can be compared and two runs of one build agree. Every edit-speed task reports its numbers
 // before and after. How to read it: notes/T-4139.md.
 //
-//   node trainworld/tools/edit_bench.mjs [--url http://127.0.0.1:PORT/] [--save asia|nyc|<file>[,..]] [--runs 3]
+//   node trainworld/tools/edit_bench.mjs [--url http://127.0.0.1:PORT/] [--save typical|big|asia|<file>[,..]] [--runs 3]
 //        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4] [--list lines|stations]
 //        [--baseline] [--dist <perf build folder>] [--steps] [--ready <seconds>]
 //   --ready sets the wait for a game to open, independently of the wait for final trips.
@@ -12,7 +12,7 @@
 //   --dist requires a perf build with T-6758 and serves it instead of starting Vite. --build overrides its label and commit.
 //
 //   Without --url it times this tree's own app, on a Vite it starts on a free port and stops at the end.
-//   Inside .tw-trees/<name>/ --runs defaults to 1, the save to nyc, and a run is diffed against master's stored lines
+//   Inside .tw-trees/<name>/ --runs defaults to 1, the save to typical, and a run is diffed against master's stored lines
 //   (editbench/baseline.json) by itself, a lone sample against the baseline's first (T-4293). Only the main tree writes
 //   the baseline, with --baseline (replaces the file with this run's lines). A run with more than 4 other cores claimed at its start
 //   or end is stamped NOISY (n) on its lines.
@@ -48,6 +48,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFil
 import { cpus } from 'node:os';
 import { ownerAlive } from '../checks/cores.mjs';
 import { setReadyWait } from '../checks/lib/ready.mjs';
+import { playerSave, PLAYER_SAVES } from '../checks/lib/player-saves.mjs';
 import { join, resolve } from 'node:path';
 import { TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 
@@ -58,7 +59,6 @@ const BASELINE = join(HOME, 'baseline.json');                           // maste
 
 const SAVES = {
   asia: join(MAPS, 'artifacts', 'trainworld', 't3600-asianita-1852.save'),
-  nyc: join(TREE, 'trainworld', 'T-007-real-nyc.save'),
 };
 
 const args = process.argv.slice(2);
@@ -276,7 +276,7 @@ function editsOf(ev, long = [], burst = false) {
     const standIn = [frameAfter(placed), drawnAhead].filter((x) => x != null).reduce((m, x) => Math.min(m, x), Infinity);
     const shows = [standIn, rows, built, drawnAhead].filter((x) => x != null && Number.isFinite(x));
     out.push({ op: p.op, station: p.station, noNet: ev[word]?.noNet, ...(burst ? { press: inp?.t } : {}),
-      rowsIn: rowsIn >= 0 ? r0(ev[rowsIn].t - t0) : null, seq: p.seq, post: r0(p.t - t0), answer: ans >= 0 ? r0(ev[ans].t - t0) : null, ok: ans >= 0 ? ev[ans].ok : null,
+      rowsIn: rowsIn >= 0 ? r0(ev[rowsIn].t - t0) : null, seq: p.seq, post: r0(p.t - t0), answer: ans >= 0 ? r0(ev[ans].t - t0) : null, ok: ans >= 0 ? ev[ans].ok : null, issues: ans >= 0 ? ev[ans].issues : undefined,
       standIn: Number.isFinite(standIn) ? r0(standIn) : null, rows: r0(rows), built: r0(built), shows: shows.length ? r0(Math.min(...shows)) : null, work: ans >= 0 ? ev[ans].ms ?? null : null,
       // the steps between (T-4097): the edit's word in, the drawn-ahead frame, the network's state in and taken
       word: word >= 0 ? r0(ev[word].t - t0) : null, ahead: r0(drawnAhead), netIn: netIn >= 0 ? r0(ev[netIn].t - t0) : null, netTake: netTake >= 0 ? r0(ev[netTake].t - t0) : null,
@@ -528,7 +528,8 @@ async function play(g, runs, only, acc, note, records, list) {
       note('  ' + label + ': no sample' + (err ? ' (' + err + ')' : ' (no edit message; saw ' + (seen.join(', ') || 'nothing') + ')') + ' view ' + v);
       return null;
     }
-    if (e.ok === false) note('  ' + label + ': refused');
+    // (a refused edit has no time of its own: the next network drawn is another edit's)
+    if (e.ok === false) { note('  ' + label + ': refused, not counted: ' + JSON.stringify(e.issues ?? [])); return e; }
     if (STEPS && ops === stopOps && Object.keys(keys).length) {
       e.split = splitOf(e, e.work);
       records.push({ label, clicks: [e] });
@@ -782,7 +783,7 @@ async function play(g, runs, only, acc, note, records, list) {
           return [...markers.tiers.keys()].filter((id) => !refused(id));
         }));
         if (size === 'long' && short === undefined) {
-          // Some saves (NYC) give each line its own isolated track.
+          // Some saves give each line its own isolated track.
           const connected = C.candidates.find((l) => l.stops.every((id) => reachable.has(String(id))));
           short = connected ?? C.candidates[0] ?? null;
           if (short && !connected) note('  burst: no connected candidate, using shortest running line ' + short.name + ' on separate track');
@@ -878,18 +879,16 @@ async function play(g, runs, only, acc, note, records, list) {
       const route3 = B.route.length && B.kinds ? Array.from({ length: B.kinds.length }, (_, i) => [B.route[2 * i], B.route[2 * i + 1], B.kinds[i]]).flat() : null;
       for (let k = 0; k < runs; k++) {
         if (kind === 'bus') {
-          await sample(() => doEdit({ op: 'busSpacing', line: B.num, spacing: 400 + 100 * k }), ['busSpacing'], { shows: 'bus: stop spacing, shows', rows: 'bus: stop spacing, rows', built: 'bus: stop spacing, network' }, 'busSpacing ' + (k + 1));
-          await settle();
-          if (route3) {
+          // (each step is undone alone, and only when the game took it: the undo after a refusal would take back an earlier edit;
+          // 400 m or less is the automatic spacing, no change on most lines)
+          const spacing = 600 + 100 * k, undoIf = async (e) => { await settle(); if (e?.ok) await undo(); };
+          await undoIf(await sample(() => doEdit({ op: 'busSpacing', line: B.num, spacing: spacing === B.spacing ? spacing + 50 : spacing }), ['busSpacing'], { shows: 'bus: stop spacing, shows', rows: 'bus: stop spacing, rows', built: 'bus: stop spacing, network' }, 'busSpacing ' + (k + 1)));
+          if (route3) { // (the line's own route again: worked out in full, but no step to undo)
             await sample(() => doEdit({ op: 'busRoute', line: B.num, route: route3 }), ['busRoute'], { shows: 'bus: route, shows', rows: 'bus: route, rows', built: 'bus: route, network' }, 'busRoute ' + (k + 1));
             await settle();
           }
-          await sample(() => doEdit({ op: 'busHand', line: B.num }), ['busHand'], { shows: 'bus: place stops manually, shows', rows: 'bus: place stops manually, rows', built: 'bus: place stops manually, network' }, 'busHand ' + (k + 1));
-          await settle();
-          await undo(); await undo();
-          await sample(() => doEdit({ op: 'copyLine', line: B.num }), ['copyLine'], { shows: 'bus: copy line, shows', rows: 'bus: copy line, rows', built: 'bus: copy line, network' }, 'bus copy ' + (k + 1));
-          await settle();
-          await undo(); await undo();
+          await undoIf(await sample(() => doEdit({ op: 'busHand', line: B.num }), ['busHand'], { shows: 'bus: place stops manually, shows', rows: 'bus: place stops manually, rows', built: 'bus: place stops manually, network' }, 'busHand ' + (k + 1)));
+          await undoIf(await sample(() => doEdit({ op: 'copyLine', line: B.num }), ['copyLine'], { shows: 'bus: copy line, shows', rows: 'bus: copy line, rows', built: 'bus: copy line, network' }, 'bus copy ' + (k + 1)));
         } else {
           await sample(() => doEdit({ op: 'ferryBoat', line: B.num, boat: (B.boat + 1) % 3 }), ['ferryBoat'], { shows: 'ferry: boat size, shows', rows: 'ferry: boat size, rows', built: 'ferry: boat size, network' }, 'ferryBoat ' + (k + 1));
           await settle();
@@ -1113,7 +1112,7 @@ async function main() {
   const ready = opt('ready');
   if (ready !== undefined) setReadyWait(process.env, ready);
   let url = String(opt('url', ''));
-  const saveNames = String(opt('save', TREE_NAME ? 'nyc' : 'asia,nyc')).split(',');
+  const saveNames = String(opt('save', TREE_NAME ? 'typical' : 'typical,big')).split(',');
   refuseReferenceInTree(opt('baseline', false) && '--baseline');
   const runs = Number(opt('runs', TREE_NAME ? 1 : 3));
   const only = opt('only', null) ? String(opt('only')).split(',') : null;
@@ -1166,7 +1165,7 @@ async function main() {
     }
     log('timing ' + url + (vite ? ', this tree\'s own Vite' : ''));
     for (const sn of saveNames) {
-      const file = SAVES[sn] ?? resolve(sn);
+      const file = playerSave(sn) ?? SAVES[sn] ?? resolve(sn);
       if (!existsSync(file)) throw new Error('no save ' + file);
       for (const [index, pass] of passes.entries()) {
         const t = Date.now();
@@ -1193,7 +1192,7 @@ async function main() {
           if (!await g.page.evaluate(() => !!window.tw.slotLines)) {
             throw new Error('this build predates T-6758: build a tree that has it (perf_bench build <tree folder>)');
           }
-          const finalWait = Number(opt('final-wait', 900));
+          const finalWait = Number(opt('final-wait', PLAYER_SAVES[sn]?.timeoutS ?? 900));
           await dismissLoadDialogs(g.page, { timeout: finalWait * 1000 });
           if (pass === 'quiet') {
             // (held: the load's card stays up while its clock is held, which can outlast the main view's final, T-4284)

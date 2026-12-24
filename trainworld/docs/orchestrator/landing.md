@@ -38,7 +38,7 @@ orchestrator doesn't. The orchestrator forwards it one line per report and resum
 - It sweeps the reports and runs the review when the code has had none since its last change (`--hold --ask`).
 - After the review passes it resumes a "Code written" builder once: the builder fixes the findings, rebases, runs every remaining
   check itself and reports "ready to land" with the landing sentence and outcome. The landing agent doesn't run or read those checks.
-- It then compares New York's figures for a simulation change, lands and marks the report read.
+- It then compares the players' saves' figures for a simulation change, lands and marks the report read.
 - Its only command that may commit is `agent-tree.mjs finish`: no other commit, no push, publish, 8800 rebuild or code edits.
 - Back to the orchestrator: lines that moved over 0.1% without a known reason, a finding that changes a rule, an expected test
   result or what a player sees beyond the plan, new player text, a refused command, and files left uncommitted.
@@ -133,9 +133,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - **Land first, thank after**: a SendMessage to a builder, even a thanks, reopens its session, and `finish` refuses its tree until it hands back.
 - **What no gate catches**: a country rebuild updates `docs/data-register.md`.
 - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
-- **The landing's NYC figure diff** (trainworld/CLAUDE.md budget table) and `perf_bench.mjs build` are yours:
-  `agent_cargo.py figures --zones nyc --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7385/bus30.net --save-level 34 --market "," --rounds 3 --lines <csv>`
-  (extracted from `artifacts/trainworld/t3924/bus30.save`, 109 rail + 30 bus lines; take before and after on this same file),
-  from Bash (pattern: `artifacts/trainworld/scratch/fdtrack/run5.sh`). Workers are refused `perf_bench.mjs build`: build both dists yourself
+- **The landing's figure diff** (trainworld/CLAUDE.md budget table) and `perf_bench.mjs build` are yours: before and after,
+  `agent_cargo.py figures --player typical --rounds 3 --lines <csv>`, then the same with `--player big`, from Bash. Workers are refused `perf_bench.mjs build`: build both dists yourself
   and brief the bench worker with `compare <base dist> <tree dist>` only.
 - **Complexity**: note landings whose complexity line went up as one line in the day's summary.
