@@ -453,5 +453,11 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   places count (head count fits Japan, Australia, Sweden; today's far-kind weights fit China, Russia; no one setting
   fits both); (2) it must own every trip over 300 km, so the shorter kind would hand over by about 360 km; (3) it
   needs game code and a data rebuild, not new level numbers. Asked her whether to go on in this direction.
+- **16:40: the recount is in** (T-7600.md "The recount, square to square"; s2/short/squarebands.json). The game is
+  not over real at 100-300 km in the rich countries; misses go both ways. Shown to her 16:40. Nothing is running.
+- Waiting on her: whether the per-pair form of her rule is the direction. If yes, next: (a) how much big built-up
+  places count, tested on counted pairs (Japan's MLIT pairs, survey_targets.json `pairs`) with the per-pair rule;
+  (b) what the shorter kind does once it stops at about 300 km, and a rule for it that has her small-country property
+  (Netherlands and Switzerland are a third under at 100-300 km, Ireland 75% over); (c) the trips abroad session.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
