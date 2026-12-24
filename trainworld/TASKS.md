@@ -230,7 +230,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: pugl, beta (video): each drop between a group's only two lines puts another group around them. Confirmed in the code: the emptied outer group stays since T-6897.
   - Goal: That drop changes nothing
   - Other: orch15/reports/findings.md; LinesTab.tsx 624-631
-- T-7603 [P3] {L:small-fixes} Ferries over 400 km find a way around land
+- T-7603 [P3] {L:small-fixes} Ferries over 400 km find a way around land (taking, 2026-12-23, agent t7603)
   - Context: natteru: Hurghada to Jeddah says 'No water path found'. Over 400 km only a straight line is tried. Workaround: shift click waypoints.
   - Goal: Hurghada to Jeddah works without waypoints
   - Other: orch15/reports/findings.md; route.ts 1011-1014
@@ -238,10 +238,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: natteru: line numbers went 1, 3, 4, 5. A cancelled line's number stays taken for 5 seconds; that they did this is a guess.
   - Goal: The next line gets the lowest free number
   - Other: orch15/reports/findings.md; lineActions.ts 44-55
-- T-7616 [P2] {L:small-fixes} The blueprint cost stays put while a game loads (taking, 2026-12-23, agent t7616)
-  - Context: Anita 12-23, on the 0.5.1 build, waiting for the first load: 'the displayed blueprint cost keeps like disappearing for a second and then reappearing for a second with a slightly higher cost. kinda annoying.'
-  - Goal: The cost keeps its old number until the new one is ready, while a game loads and after edits (her 12-23: 'i think we should just show the old number')
-  - Other: ui/Blueprint.tsx ConstructTotal, game/quotes.ts useBlueprintQuote; T-6792 blanks it on purpose
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -474,7 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
-- T-7605 [P3] {L:map-look} Satellite map has no blank blocks near Japan and US
+- T-7605 [P3] {L:map-look} Satellite map has no blank blocks near Japan and US (taking, 2026-12-23, agent t7605)
   - Context: Two Discord reports: white and navy blocks over Korea and southern Quebec. Japan's and the US's own imagery is asked for there too; that its blank tiles cover the world imagery is a guess.
   - Goal: Both places show imagery
   - Other: orch15/reports/findings.md 1.3; map/basemap.ts 116-123
@@ -522,7 +518,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7617 [P1] {L:track-drawing} Track drawn from a spread station takes the smoothest way
   - Context: Anita 12-23, a Discord report: 'track can still sometimes be weirdly curved !! in cases where we're drawing from a bundle where a station spreads out track. this is cleraly not the most direct / smoothest route between these two endpoints'. She wants a general fix, and why earlier ones weren't.
   - Goal: Drawn track between two ends never bends more than it must, wherever it starts, by one rule
-  - Other: Her save, diagnostics and picture: scratch/orchestrator/orch15/curve7617
+  - Other: Her save, diagnostics and picture: scratch/orchestrator/orch15/curve7617; Tokyo sharp corner: feedback/1798028691-c788e485-1.jpg
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -727,7 +723,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The loop question is off the clicks (12-23). Left: each click first reads back the 116 to 137 lines the click before changed, and overdue follow-ups run whole before it. Anita 12-23: 'adding a stop does take like 3s still sometimes'.
   - Goal: Several stop clicks in a row on this save each answer in about a second
   - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
-- T-7578 [P2] {L:track-rework} A new line can start with a deleted line's figures (taking, 2026-12-23, agent t7578b)
+- T-7578 [P2] {L:track-rework} A new line can start with a deleted line's figures
   - Context: A deleted line's number goes to the next line drawn, so until trips are calculated the new line can show the old one's width, riders and money, and its 30-day money chart can keep the old days for good.
   - Goal: A new line starts plain, with nothing from a deleted line
   - Other: notes/T-7578-plan.md; the first fix (tree t7578, width only) is dropped
@@ -739,6 +735,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
+- T-7618 [P2] {L:track-rework} Adding a station doesn't stop a running line
+  - Context: Connor on Discord, 12-23, Boston save day 1287: the Vermonter breaks when Montreal is added without Saint-Lambert, or when Windsor VT is added, though the track is the same. New York to Quebec City via New Haven is refused too.
+  - Goal: A stop added on track the line already uses never stops the line, or the refusal names the place that blocks it
+  - Other: Save: artifacts/trainworld/feedback/discord/bug-reports/1585459668912832625-1-trainsworld-boston-day-1287.save
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
