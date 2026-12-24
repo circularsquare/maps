@@ -40,14 +40,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-21",
-    "title": "Refuse a station change when its track has no room to curve?",
-    "text": "When you change a built station (widen it, narrow it, add or delete a platform), may the game refuse if the track joining it has no room for a smooth curve to its new place?\nNow: the joining track is slid sideways, which can leave a bend. With the plan (T-7619): that track is laid again as one smooth curve, the way new track is drawn since last night (T-7617).\nHow often: of 4,284 stations in 11 saves, 1 has no room as its track lies now (Suur-Ameerika in your Helsinki day 99 save). Changes that move the track further weren't tried, so it can be a bit more.\nIt touches two of your goals. Track 9 lists the only reasons a station is refused; this would add \"the track joining it has no room for its curve\". Track 1 says a placed track stays where it is unless you edit it or its own station: this is its own station, but the whole first curve moves, not only its end.\nI'd say yes: refusing with a reason is clearer than a bent track, and it is rare. If no, that one edit keeps today's sideways slide, and the old code for it stays.",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-24-31",
     "title": "Calculate everything at once after a long new line on huge networks?",
     "text": "After you add or delete a long line (20 minutes or more), the game first calculates the cities and long trips near it, shows those numbers, and then calculates everything. The plan is to drop that first step and calculate everything at once, which deletes about 1,250 lines of code. On the typical player save and on New York nothing changes, because the game already does that there. It matters on networks of about 260 cities or more. On the Asia save the first new numbers would come after about 45 seconds instead of 5, every city's after about 4 minutes instead of about 1, and the final ones 11 to 22 percent sooner. On the very biggest save the final ones come up to about 40 percent sooner. A line that reaches a new city gets its final numbers sooner on every network. Edits that only touch some cities, like changing train counts, stay as quick as now. The times are worked out from counts, not timed. I'd say yes.",
