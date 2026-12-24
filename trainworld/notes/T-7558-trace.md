@@ -128,3 +128,89 @@ as 0.4 did, or let the player press Sort stops. C needs one probe build before a
 - The plan files S29 L29 as unknown; it is cause A.
 - The brief names `tools/realnet.py`; it is `trainworld/pipeline/realnet.py`. It wasn't needed.
 - The plan gives ejzetvbe L35 as 75.2 out, 684 back; whole pieces read 81.4 and 700.1.
+
+## 7. Very long detours in general (2026-12-24)
+
+Anita's question: what a catch-all could look like. The idea tested: for each hop between two stops, compare the way trains
+take with the shortest way over the same built track, and flag a hop far longer than that.
+
+**Method.** `hops.mjs` (scratch `t7558b`) loads a save once in master's build (5dbbb9ca1ce6) and writes its pieces, stops and
+paths to `dump/`; `signs.mjs` works out the signs from those; `combo.mjs`, `cases.mjs`, `blame.mjs`, `look.mjs` read them. The
+free way: any piece of the line's own kinds of track, change and reverse anywhere, one-way pieces kept to their way. A
+flag is a hop over 1.5 times and 2 km longer than that. 145 of the 157 old saves (12 not reached in the time: S30 S31 S33 C09 C08
+C01 C10 C02 kg7ixe2w gyvahn9m yyq5ymt3 x2ym5zcd) and all 41 real networks. Running rail and tram lines that aren't loops:
+8,503 and 1,823. 22 lines couldn't be read (a stop not found on the path). Two saves can be copies of one another
+(S11 and ky42h7bz look it).
+
+A trap: a path lists whole pieces, so a train that turns 300 m into a 7 km tail piece looks as if it ran all of it. The lap
+length (`lapM`) doesn't count it. Without that correction New York's G and about 25 other lines look like detours and aren't.
+
+| | Old saves | Real networks |
+|---|--:|--:|
+| over 1.5 times | 23 | 3 |
+| of them over 3 times | 19 | 3 |
+
+**The 26 lines** (km out/back; the hop; its free way):
+
+| Line | Out/back | Hop | Free | Longer trip than in 0.4 |
+|---|--:|--:|--:|---|
+| S29 L29 | 256.7/641.6 | 386.7 | 1.7 | yes |
+| bi25j8up L759 | 432.2/163.3 | 231.1 | 10.6 | yes |
+| sb5dg8cm L20 | 703/703 | 269.6 | 72.7 | no |
+| ejzetvbe L35 | 75.2/684.3 | 307.7 | 2.6 (152.4 with one-way track kept) | yes |
+| S29 L25 | 199.7/60.7 | 140.9 | 1.8 | yes |
+| C03 L260, L542 | 202/202, 159/159 | 116.1 | 2.6 | no |
+| S29 L54 | 70.7/130.5 | 90.7 | 1.5 | yes |
+| C19 L19 | 21.5/85.9 | 66.3 | 1.9 | yes |
+| C06 L428 | 31.2/68.8 | 43.6 | 5.9 | yes |
+| C19 L42 | 21.3/52.5 | 32.7 | 1.5 | yes |
+| p8wmu5fz L31 | 51.4/21.3 | 31.6 | 1.5 | yes |
+| S36 L16 | 22.1/50.8 | 30.1 | 1.4 | yes |
+| ifh2gg37 L7 | 48.7/23.9 | 27.9 | 3.2 | yes |
+| C13 L26 | 37.9/24.5 | 15.0 | 1.5 | yes |
+| S36 L3 | 81.0/92.4 | 28.0 | 16.3 | about the same |
+| real-hon L35, L34, L45 | 17/17, 17/17, 8.6/13.2 | 11.5, 6.0, 5.3 | 1.2, 0.5, 0.5 | not asked |
+| S35 L62, L64 | 22.0/13.0, 24.6/17.6 | 7.8, 6.8 | 0.6, 0.1 | yes |
+| C19 L48 | 62.0/58.5 | 5.6 | 2.1 | yes |
+| ifh2gg37 L1 | 14.7/20.3 | 6.5 | 0.8 | yes |
+| C22 L61 | 17.0/14.3 | 3.8 | 0.8 | yes |
+| C16 L27 | 18.5/18.5 | 6.0 | 3.6 | no |
+| C14 L60 | 6.8/10.9 | 2.5 | 0.1 | no |
+
+17 of the 23 in old saves take longer than in 0.4. The free way finds them with no look at 0.4 at all.
+
+**The signs** (over the same lines; "outside" is flagged by the sign and not by the free way):
+
+| Sign | Of the 26 | Outside |
+|---|--:|--:|
+| a) past the stop, turn, back over the same track | 8 | 0 |
+| b) one way between two stops 1.5 times and 2 km longer than the other | 19 | 10: seven trams on one-way or separate streets, three with another stop order |
+| c) 2 km farther than 500 m from the other way's track | 12 | 1 (a tram loop on one-way streets, S23 L23) |
+| c at 50 m | 15 | 13 (a mountain railway's two separate tracks, efvqsrw8, C17) |
+| the same track twice the same way in one trip | 8 | 30: lines that go into a branch and out again, as drawn (C03, C16 L22) |
+
+So a, b and c are all partly the same thing, and none finds more than the free way does. The seven only the free way finds
+are long both ways, since the track joins facing the wrong way there: sb5dg8cm L20, C03 L260 and L542, real-hon L34 and L35, and the two
+mild ones, S36 L3 and C16 L27.
+
+Keeping one-way track to its way matters: without it S13 L2 and S23 L23 are flagged too, trams on one-way streets. Circle lines: one flag in
+432, a one-way circle (S21 L17), and wrong, so a one-way circle needs its own way round as the measure.
+
+**What it misses:** under 2 km extra (C15 L70 1.9, S18 L3, and the turns past the last stop: C22 L55, azqns4mi L15, 7f9muenw
+L20), and a stop out of order (S13 L2, S23 L15), where every hop is as short as it can be and the order is what's long. The
+T-7526 lines (C15 L12 L79 L81 L105 L122) are mended in this build and aren't flagged. By their figures then (35 out, 190
+back) they would have been; not tested. T-7554's lines stopped, so there was no route to judge.
+
+**The place.** Where the real way leaves the free one is most often the stop itself: trains set off the wrong way from it, because
+they stand on the wrong track. Against the three causes traced above it is 1.5 km (C19 L19, stop 504, junction n509), 0.1 km (C19
+L42) and 1.8 km (S29 L29) off. So it names the right two stops and not the junction. The cause also differs: no room for a
+crossover (cause A), a platform on one track (S35 L62), one-way track (ejzetvbe L35). C06 L428, S36 L16, bi25j8up L759, C13 L26 and the
+rest weren't traced.
+
+**In the code today.** Nothing works out the free way. `cycle_lenient` only relaxes a check while a save loads. The nearest: `wasm/detour.rs`
+compares the line's whole round trip with the one it would have with crossovers, and only after the player's own edit of that
+line, and only when a crossover fits. Shift+click on track finds the shortest way by length, any direction (`pathTo`,
+`game/blueprintPick.ts`). The search costs well under a millisecond a hop (JavaScript, scratch), so one edited line is a few milliseconds.
+
+**What the player is told today.** The update card, once ("# lines take a longer route"), and the crossover offer above. By search
+of the texts, no alert, line panel row or hover says that a hop is long.
