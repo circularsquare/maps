@@ -21,6 +21,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Still to question: the half share for farm and family workers (borders.json `vulnerable_at_home`). T-7709: delete the old curve code.
    **New countries, T-3764** (her 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya"): helper sahel-plan plans Libya, Senegal, Gambia,
    Guinea-Bissau, Mauritania, Mali and Guinea (mine); plan in notes/T-3764-sahel.md. **Blocked: GHSL tile server down until 4 Jan 2027**, tiles R8_C17/18 missing; build all in one go after it.
+   Realms (what players see as regions), drawn by her 12-24 ("for regions maybe we coudl do this?"), as I read it: Mauritania; Senegal, Gambia and Cape Verde;
+   Guinea-Bissau, Guinea, Sierra Leone and Liberia; Ivory Coast; Mali and Burkina Faso; Ghana, Togo and Benin; Niger; Nigeria as it is. Libya alone (mine).
    Nepal and Bhutan have every tile, so they go first: helper himalaya-plan, notes/T-3764-himalaya.md. Sri Lanka lacks tiles too, waits. No build may fetch a GHSL tile before T-7711 lands.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
