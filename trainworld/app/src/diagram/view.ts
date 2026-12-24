@@ -26,6 +26,7 @@ import { cityById, isCity } from "../game/cities";
 import { placesOfZone } from "../game/placeList";
 import { EARTH_C, makeAnchor, toLngLat, toMerc01 } from "../map/geo";
 import { placeNameInk } from "../map/basemap";
+import { encodePngRows } from "../map/canvasRead";
 import { SHADES } from "../game/shadeTable";
 import { DATA_BASE } from "../game/dataBase";
 import { tPlace } from "../i18n/places";
@@ -43,7 +44,7 @@ import { keyIsTheirs } from "../game/keys";
 import { live } from "../map/live";
 import { toLocal } from "../map/geo";
 import { afterPaint, hideBusy, showBusy } from "../game/busy";
-import { world } from "../game/world";
+import { say, world } from "../game/world";
 import { complexes } from "../game/complexView";
 import { complexTitle } from "../game/complexLead";
 import { display, purposeFilter, selection, shade, shownDayPhrase, theme as colourTheme, tool } from "../game/ui";
@@ -128,6 +129,8 @@ const PICK_SLOP_PX = 3;
 const CLICK_PX = 4;
 /** the saved picture: a pitch of at most this many px, smaller where the picture would pass these */
 const PICTURE_PITCH_PX = 10, PICTURE_MAX_SIDE = 16000, PICTURE_MAX_AREA = 120e6, PICTURE_MARGIN_PX = 24;
+/** it is drawn and encoded this many px at a time (4 bytes each) */
+const PICTURE_STRIP_AREA = 4e6;
 
 /** keys that build, so go back to the map first (TOOL_KEYS, ACTION_KEYS, the route-mode keys and the trip key) */
 const BUILD_KEYS = new Set([...Object.keys(TOOL_KEYS), ...Object.keys(ACTION_KEYS), ...ROUTE_MODE_KEYS, ...Object.keys(MAP_KEYS)]);
@@ -1376,40 +1379,41 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     diagramShown.value = !diagramShown.peek();
   });
 
-  saver = () => {
+  let saving = false;
+  saver = async () => {
     const s = shown;
-    if (!s) return;
+    if (!s || saving) return;
+    saving = true;
     const token = showBusy(t("diagramView.savingPicture"));
-    afterPaint(() => {
-      let blobbing = false;
-      try {
-        const out = picture(s, theme(), masked);
-        if (!out) return;
-        blobbing = true;
-        // for checks: the picture's size and pitch
-        (window as unknown as { twDiagramPicture: unknown }).twDiagramPicture = { w: out.canvas.width, h: out.canvas.height, pitchPx: out.pitchPx, levels: s.names.levels };
-        out.canvas.toBlob((blob) => {
-          hideBusy(token);
-          if (!blob) return;
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          const { slots, active } = saveSlotsState.peek();
-          const name = (slots.find((x) => x.key === active)?.name ?? "").replace(/[\\/:*?"<>|]/g, "").trim();
-          a.download = t("diagramView.pictureFile", { name: name || t("diagramView.unnamed") }) + ".png";
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-        }, "image/png");
-      } finally {
-        if (!blobbing) hideBusy(token);
-      }
-    });
+    // the game's name now: another may be loaded before the picture is done
+    const { slots, active } = saveSlotsState.peek();
+    const name = (slots.find((x) => x.key === active)?.name ?? "").replace(/[\\/:*?"<>|]/g, "").trim();
+    try {
+      const out = await picture(s, theme(), masked);
+      if (!out) return;
+      // for checks: the picture's size and pitch
+      (window as unknown as { twDiagramPicture: unknown }).twDiagramPicture = { w: out.w, h: out.h, pitchPx: out.pitchPx, levels: s.names.levels };
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(out.blob);
+      a.download = t("diagramView.pictureFile", { name: name || t("diagramView.unnamed") }) + ".png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } catch (err) {
+      console.warn("the diagram's picture was not made", err);
+      say(t("community.errDraw"), true);
+    } finally {
+      hideBusy(token);
+      saving = false;
+    }
   };
 }
 
-/** The whole diagram on a canvas of its own, unselected, at the largest names' level of at most
- * PICTURE_PITCH_PX a pitch that keeps it within PICTURE_MAX_SIDE and PICTURE_MAX_AREA. */
-function picture(s: Shown, t: { bg: string; ink: string; pill: string; selected: string; text: string; place: string; font: string; edge?: string; border?: string }, mask: (d: Drawing) => Drawing): { canvas: HTMLCanvasElement; pitchPx: number } | null {
-  const d = mask(widened(s.d, diagramWidth.peek())), levels = s.names.levels;
+/** The whole diagram as a PNG, unselected, at the largest names' level of at most
+ * PICTURE_PITCH_PX a pitch that keeps it within PICTURE_MAX_SIDE and PICTURE_MAX_AREA. What it draws is read
+ * before it first waits, so a change or another game loaded meanwhile is not in it. */
+async function picture(s: Shown, t: { bg: string; ink: string; pill: string; selected: string; text: string; place: string; font: string; edge?: string; border?: string }, mask: (d: Drawing) => Drawing): Promise<{ blob: Blob; w: number; h: number; pitchPx: number } | null> {
+  // copies: water, thin lines or city names that arrive between two strips would show in the later ones only
+  const d = { ...mask(widened(s.d, diagramWidth.peek())) }, names = { ...s.names }, levels = names.levels;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   // only what is drawn: lines and stations the mode buttons or hidden lines leave out do not widen the frame
   const grow = (r: Float64Array) => { for (let j = 0; j + 1 < r.length; j += 2) (x0 = Math.min(x0, r[j])), (x1 = Math.max(x1, r[j])), (y0 = Math.min(y0, r[j + 1])), (y1 = Math.max(y1, r[j + 1])); };
@@ -1427,9 +1431,9 @@ function picture(s: Shown, t: { bg: string; ink: string; pill: string; selected:
     if (levels[li] > PICTURE_PITCH_PX * (1 + 1e-9)) continue;
     const at = levels[li] / d.pitch, b = [x0, y0, x1, y1];
     // the names stick out past the lines
-    for (let i = 0; i < s.names.at[li].node.length; i++) {
-      if (d.offNode?.[s.names.at[li].node[i]]) continue;
-      const n = placedBox(s.names, li, i, at);
+    for (let i = 0; i < names.at[li].node.length; i++) {
+      if (d.offNode?.[names.at[li].node[i]]) continue;
+      const n = placedBox(names, li, i, at);
       (b[0] = Math.min(b[0], n[0])), (b[1] = Math.min(b[1], n[1])), (b[2] = Math.max(b[2], n[2])), (b[3] = Math.max(b[3], n[3]));
     }
     const [W, H] = size(at, b);
@@ -1441,17 +1445,28 @@ function picture(s: Shown, t: { bg: string; ink: string; pill: string; selected:
     sc = Math.min((PICTURE_MAX_SIDE - 2 * PICTURE_MARGIN_PX) / span, Math.sqrt(PICTURE_MAX_AREA / area) * 0.95);
   }
   const [W, H] = size(sc, box);
-  const out = document.createElement("canvas");
-  out.width = W;
-  out.height = H;
-  const ctx = out.getContext("2d");
-  if (!ctx) return null;
+  const strip = document.createElement("canvas");
+  strip.width = W;
+  strip.height = Math.min(H, Math.ceil(PICTURE_STRIP_AREA / W));
+  // read back whole, and kept out of the graphics memory the map needs
+  const ctx = strip.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("no 2D canvas");
+  // the painters place names by the whole picture, so they are given all of it and only the transform moves to the strip
+  let top = 0;
+  const transform = ctx.setTransform as (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+  ctx.setTransform = ((a: number, b: number, c: number, d: number, e: number, f: number) => transform.call(ctx, a, b, c, d, e, f - top)) as typeof ctx.setTransform;
   const mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2;
-  const cn = s.names.cities;
-  paint(ctx, d, W, H, mx, my, sc, t, undefined, cn && ((c) => paintCityNames(c, cn, d.pitch, W, H, mx, my, sc, 1, { ink: t.place, font: t.font }, { d, plan: s.names })));
-  paintNames(ctx, s.names, d, W, H, mx, my, sc, 1, { ink: t.text, halo: t.bg, font: t.font });
-  if (diagramBullets.peek()) paintTerminalBullets(ctx, s.graph, d, s.names, W, H, mx, my, sc, 1, { bg: t.bg, font: t.font }, terminalLineInfo());
-  return { canvas: out, pitchPx: sc * d.pitch };
+  const cn = names.cities, bullets = diagramBullets.peek() ? terminalLineInfo() : null;
+  const blob = await encodePngRows(W, H, async (y) => {
+    // a frame before each strip: the page goes on, and the browser can free the last strip's pixels
+    await new Promise<void>(afterPaint);
+    top = y;
+    paint(ctx, d, W, H, mx, my, sc, t, undefined, cn && ((c) => paintCityNames(c, cn, d.pitch, W, H, mx, my, sc, 1, { ink: t.place, font: t.font }, { d, plan: names })));
+    paintNames(ctx, names, d, W, H, mx, my, sc, 1, { ink: t.text, halo: t.bg, font: t.font });
+    if (bullets) paintTerminalBullets(ctx, s.graph, d, names, W, H, mx, my, sc, 1, { bg: t.bg, font: t.font }, bullets);
+    return ctx.getImageData(0, 0, W, Math.min(strip.height, H - y)).data;
+  });
+  return { blob, w: W, h: H, pitchPx: sc * d.pitch };
 }
 
 /** T-5139: lookup of a rail/tram line's bullet fields (letter, colour, shape, order) by its numeric id */

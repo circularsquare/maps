@@ -379,6 +379,8 @@ layout worker after the borders (names and anchors), chosen, sized and placed on
   no list or no place left) the block has no name.
 - The saved picture, too big for station names at any level, is the lines alone at the largest scale that fits, with
   the city names under them (the count by the picture's size, at most 40).
+- The saved picture is drawn and encoded in strips (`PICTURE_STRIP_AREA`, `encodePngRows`), outside graphics memory, so a
+  big one doesn't cost the map its graphics. One that can't be made says so and the game goes on.
 
 ## The graph
 

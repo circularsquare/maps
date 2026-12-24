@@ -26,9 +26,8 @@ export function canvasReadsTrue(): boolean {
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
-async function zlib(z: Uint8Array<ArrayBuffer>, how: "decompress" | "compress"): Promise<Uint8Array> {
-  const stream = new Blob([z]).stream().pipeThrough(how === "decompress" ? new DecompressionStream("deflate") : new CompressionStream("deflate"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+async function inflate(z: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
 }
 
 /** An 8-bit, not interlaced PNG (greyscale, RGB, palette, with or without alpha) as RGBA, read without a canvas.
@@ -52,7 +51,7 @@ export async function decodePng(bytes: ArrayBuffer): Promise<{ width: number; he
   if (!width || !height || depth !== 8 || interlace !== 0 || !channels || (type === 3 && !palette)) throw new Error(`PNG not read here: depth ${depth}, type ${type}, interlace ${interlace}`);
   const z = new Uint8Array(size);
   for (let i = 0, at = 0; i < idat.length; at += idat[i].length, i++) z.set(idat[i], at);
-  const raw = await zlib(z, "decompress");
+  const raw = await inflate(z);
   const stride = width * channels;
   if (raw.length < (stride + 1) * height) throw new Error("PNG data short");
   const out = new Uint8ClampedArray(width * height * 4);
@@ -108,13 +107,35 @@ function chunk(kind: string, body: Uint8Array): Uint8Array<ArrayBuffer> {
 }
 
 /** RGBA pixels (not premultiplied) as a PNG, made without a canvas. */
-export async function encodePng(rgba: Uint8ClampedArray, width: number, height: number): Promise<Blob> {
-  const stride = width * 4, raw = new Uint8Array((stride + 1) * height);
-  for (let y = 0; y < height; y++) raw.set(rgba.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+export const encodePng = (rgba: Uint8ClampedArray, width: number, height: number): Promise<Blob> => encodePngRows(width, height, () => rgba);
+
+/** The same a strip at a time, so a big picture's pixels are never all in memory: `rowsFrom(y)` gives the pixels of
+ * the next whole rows from row `y`, one or more, the first strip the tallest. */
+export async function encodePngRows(width: number, height: number, rowsFrom: (y: number) => Uint8ClampedArray | Promise<Uint8ClampedArray>): Promise<Blob> {
+  const stride = width * 4;
   const head = new Uint8Array(13), hv = new DataView(head.buffer);
   hv.setUint32(0, width);
   hv.setUint32(4, height);
   head.set([8, 6, 0, 0, 0], 8);
-  const z = await zlib(raw, "compress");
-  return new Blob([new Uint8Array(SIGNATURE), chunk("IHDR", head), chunk("IDAT", z), chunk("IEND", new Uint8Array(0))], { type: "image/png" });
+  const out = [new Uint8Array(SIGNATURE), chunk("IHDR", head)];
+  const deflate = new CompressionStream("deflate"), to = deflate.writable.getWriter(), z = deflate.readable.getReader();
+  const feed = async () => {
+    let raw: Uint8Array<ArrayBuffer> | null = null;
+    for (let y = 0; y < height;) {
+      const rgba = await rowsFrom(y), n = rgba.length / stride;
+      raw ??= new Uint8Array((stride + 1) * n);
+      for (let r = 0; r < n; r++) raw.set(rgba.subarray(r * stride, (r + 1) * stride), r * (stride + 1) + 1);
+      // a finished write has been compressed, so `raw` is free for the next strip
+      await to.write(raw.subarray(0, (stride + 1) * n));
+      y += n;
+    }
+    await to.close();
+  };
+  const collect = async () => {
+    for (let got = await z.read(); !got.done; got = await z.read()) out.push(chunk("IDAT", got.value));
+  };
+  // a strip that fails ends the stream, so `collect` is not left waiting
+  await Promise.all([feed().catch(async (err) => { await to.abort(err); throw err; }), collect()]);
+  out.push(chunk("IEND", new Uint8Array(0)));
+  return new Blob(out, { type: "image/png" });
 }
