@@ -447,7 +447,7 @@
       "reach": 12,
       "packs_reach": 12.0,
       "chosen": true,
-      "measured": "2026-12-23T07:49:49.071686+00:00",
+      "measured": "2026-12-24T06:33:23.600119+00:00",
       "packs": {
         "bef": [
           223154,
@@ -534,8 +534,8 @@
           1797485029020803700
         ],
         "iso": [
-          191593,
-          1798010567414247300
+          191595,
+          1798092599926135600
         ],
         "lee": [
           1355074,
@@ -694,7 +694,7 @@
             "kind": "national"
           }
         },
-        "measured": "2026-12-23T06:10:21.439632+00:00",
+        "measured": "2026-12-23T07:49:49.071686+00:00",
         "reach": 12,
         "chosen": true,
         "label": "",
@@ -1463,7 +1463,7 @@
       "reach": 9,
       "packs_reach": 9.0,
       "chosen": true,
-      "measured": "2026-12-23T12:12:16.303718+00:00",
+      "measured": "2026-12-24T06:35:12.060985+00:00",
       "packs": {
         "aez": [
           1870565,
@@ -1618,8 +1618,8 @@
           1798010603412056300
         ],
         "rgg": [
-          1432008,
-          1798010665514933900
+          1432007,
+          1798092609277831100
         ],
         "rom": [
           1590867,
@@ -1693,7 +1693,7 @@
       "live": {
         "trips": {
           "real": 1.933,
-          "model": 2.4419436750207955,
+          "model": 2.4419436756714976,
           "kind": "national",
           "cities": [],
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
@@ -1701,7 +1701,7 @@
         },
         "far": {
           "real": 0.2322814278323849,
-          "model": 0.20013175564099692,
+          "model": 0.20013175585413703,
           "kind": "national",
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019"
@@ -1725,7 +1725,7 @@
         "live": {
           "trips": {
             "real": 1.933,
-            "model": 2.4419436750839734,
+            "model": 2.4419436750207955,
             "kind": "national",
             "cities": [],
             "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
@@ -1733,7 +1733,7 @@
           },
           "far": {
             "real": 0.2322814278323849,
-            "model": 0.2001317556616911,
+            "model": 0.20013175564099692,
             "kind": "national",
             "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
             "year": "2019"
@@ -1746,7 +1746,7 @@
             "kind": "national"
           }
         },
-        "measured": "2026-12-23T09:22:01.469542+00:00",
+        "measured": "2026-12-23T12:12:16.303718+00:00",
         "reach": 9,
         "chosen": true,
         "label": "",
@@ -1755,7 +1755,7 @@
       "accepted": {
         "trips": {
           "real": 1.933,
-          "model": 2.4419436750207955,
+          "model": 2.4419436756714976,
           "kind": "national",
           "cities": [],
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
@@ -1763,7 +1763,7 @@
         },
         "far": {
           "real": 0.2322814278323849,
-          "model": 0.20013175564099692,
+          "model": 0.20013175585413703,
           "kind": "national",
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019"
@@ -6121,7 +6121,7 @@
       "reach": 10,
       "packs_reach": 10.0,
       "chosen": true,
-      "measured": "2026-12-22T06:20:09.828734+00:00",
+      "measured": "2026-12-24T06:33:14.155893+00:00",
       "packs": {
         "kid": [
           372811,
@@ -6133,7 +6133,7 @@
         ],
         "lst": [
           1264091,
-          1797918011746095500
+          1798092611949039200
         ],
         "pos": [
           753101,
@@ -6143,7 +6143,7 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.592838842521965,
+          "model": 2.5928392014806767,
           "kind": null,
           "cities": [],
           "source": null,
@@ -6151,7 +6151,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.13871676873006594,
+          "model": 0.13871688796812698,
           "kind": null,
           "source": null,
           "year": null
@@ -6175,7 +6175,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.563033164607723,
+            "model": 2.592838842521965,
             "kind": null,
             "cities": [],
             "source": null,
@@ -6183,7 +6183,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.13841656268837213,
+            "model": 0.13871676873006594,
             "kind": null,
             "source": null,
             "year": null
@@ -6196,7 +6196,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-17T12:25:51.465088+00:00",
+        "measured": "2026-12-22T06:20:09.828734+00:00",
         "reach": 10,
         "chosen": true,
         "label": "",
@@ -6205,7 +6205,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.592838842521965,
+          "model": 2.5928392014806767,
           "kind": null,
           "cities": [],
           "source": null,
@@ -6213,7 +6213,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.13871676873006594,
+          "model": 0.13871688796812698,
           "kind": null,
           "source": null,
           "year": null
@@ -7071,7 +7071,7 @@
       "reach": 5,
       "packs_reach": 5.0,
       "chosen": true,
-      "measured": "2026-12-22T01:33:11.502130+00:00",
+      "measured": "2026-12-24T06:34:18.203431+00:00",
       "packs": {
         "acb": [
           440558,
@@ -7218,8 +7218,8 @@
           1797810455600120800
         ],
         "flo": [
-          667502,
-          1797810421544752900
+          667516,
+          1798092603075498400
         ],
         "gon": [
           850124,
@@ -7238,8 +7238,8 @@
           1797810467461578100
         ],
         "hlm": [
-          715165,
-          1797810465052804900
+          715169,
+          1798092618916057400
         ],
         "hul": [
           1269473,
@@ -7382,16 +7382,16 @@
           1797901518375809000
         ],
         "ktr": [
-          1197937,
-          1797810439209939200
+          1197914,
+          1798092605466244100
         ],
         "kts": [
           606864,
           1797485053875751400
         ],
         "ktt": [
-          1821574,
-          1797901517891425600
+          1821576,
+          1798092634516105000
         ],
         "ktu": [
           892695,
@@ -7518,8 +7518,8 @@
           1797810457442552900
         ],
         "mlb": [
-          220828,
-          1797810450634131900
+          220824,
+          1798092606940673100
         ],
         "mle": [
           251142,
@@ -7905,7 +7905,7 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.4991471665037315,
+          "model": 2.497777264381069,
           "kind": null,
           "cities": [
             {
@@ -7920,7 +7920,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.13695906128332572,
+          "model": 0.1364857277996913,
           "kind": null,
           "source": null,
           "year": null
@@ -7944,7 +7944,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.4991422448231195,
+            "model": 2.4991471665037315,
             "kind": null,
             "cities": [
               {
@@ -7959,7 +7959,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.13695709238590661,
+            "model": 0.13695906128332572,
             "kind": null,
             "source": null,
             "year": null
@@ -7972,7 +7972,7 @@
             "kind": "at most"
           }
         },
-        "measured": "2026-12-21T00:07:56.721660+00:00",
+        "measured": "2026-12-22T01:33:11.502130+00:00",
         "reach": 5,
         "chosen": true,
         "label": "",
@@ -7981,7 +7981,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.4991471665037315,
+          "model": 2.497777264381069,
           "kind": null,
           "cities": [
             {
@@ -7996,7 +7996,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.13695906128332572,
+          "model": 0.1364857277996913,
           "kind": null,
           "source": null,
           "year": null
@@ -8930,7 +8930,7 @@
       "reach": 5,
       "packs_reach": 5.0,
       "chosen": true,
-      "measured": "2026-12-22T01:33:24.935186+00:00",
+      "measured": "2026-12-24T06:35:30.754497+00:00",
       "packs": {
         "ang": [
           1252186,
@@ -9165,8 +9165,8 @@
           1797520858652398800
         ],
         "lay": [
-          593911,
-          1797520828444116900
+          593902,
+          1798092613245189300
         ],
         "ler": [
           296096,
@@ -9269,8 +9269,8 @@
           1797520834834482300
         ],
         "sjt": [
-          533646,
-          1797901506050772100
+          533639,
+          1798092614523001200
         ],
         "smg": [
           1082376,
@@ -9332,7 +9332,7 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.571198637059433,
+          "model": 2.570474958379437,
           "kind": null,
           "cities": [
             {
@@ -9347,7 +9347,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.1455693408079526,
+          "model": 0.1453287886681325,
           "kind": null,
           "source": null,
           "year": null
@@ -9371,7 +9371,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.5711986042700814,
+            "model": 2.571198637059433,
             "kind": null,
             "cities": [
               {
@@ -9386,7 +9386,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.1455693299117787,
+            "model": 0.1455693408079526,
             "kind": null,
             "source": null,
             "year": null
@@ -9399,7 +9399,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-21T00:08:30.581201+00:00",
+        "measured": "2026-12-22T01:33:24.935186+00:00",
         "reach": 5,
         "chosen": true,
         "label": "",
@@ -9408,7 +9408,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.571198637059433,
+          "model": 2.570474958379437,
           "kind": null,
           "cities": [
             {
@@ -9423,7 +9423,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.1455693408079526,
+          "model": 0.1453287886681325,
           "kind": null,
           "source": null,
           "year": null
@@ -10003,7 +10003,7 @@
       "reach": 25,
       "packs_reach": 25.0,
       "chosen": true,
-      "measured": "2026-12-21T23:34:09.773847+00:00",
+      "measured": "2026-12-24T06:52:49.568199+00:00",
       "packs": {
         "abn": [
           2061098,
@@ -10318,8 +10318,8 @@
           1797694083097833500
         ],
         "hwa": [
-          672490,
-          1797693952735318400
+          672489,
+          1798092601573256300
         ],
         "ina": [
           2014735,
@@ -10989,7 +10989,7 @@
         "live": {
           "trips": {
             "real": 3.1323,
-            "model": 3.1598593334899188,
+            "model": 3.1598551006419258,
             "kind": "national",
             "cities": [],
             "source": "FHWA National Household Travel Survey",
@@ -10997,20 +10997,20 @@
           },
           "far": {
             "real": 0.2619480892634805,
-            "model": 0.2194864523032516,
+            "model": 0.2194854536625128,
             "kind": "national",
             "source": "FHWA National Household Travel Survey",
             "year": 2017
           },
           "between": {
             "real": 3.3126497271208897,
-            "model": 3.6422686129717876,
+            "model": 3.642004531557903,
             "source": "ACS 2016-2020 5-year, residence county to workplace county, workers 16+",
             "year": 2020,
             "kind": "national"
           }
         },
-        "measured": "2026-12-19T15:58:25.320918+00:00",
+        "measured": "2026-12-21T23:34:09.773847+00:00",
         "reach": 25,
         "chosen": true,
         "label": "",
@@ -14286,7 +14286,7 @@
       "reach": 5,
       "packs_reach": 5.0,
       "chosen": true,
-      "measured": "2026-12-23T18:05:37.904266+00:00",
+      "measured": "2026-12-24T06:33:09.430027+00:00",
       "packs": {
         "aap": [
           1045408,
@@ -14381,8 +14381,8 @@
           1797801771396346900
         ],
         "brs": [
-          3649996,
-          1797802045350984100
+          3650001,
+          1798092630237177000
         ],
         "buu": [
           3683616,
@@ -15004,7 +15004,7 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 1.5852782225384079,
+          "model": 1.5852782225390272,
           "kind": null,
           "cities": [],
           "source": null,
@@ -15012,7 +15012,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.14901661839516123,
+          "model": 0.14901661839549366,
           "kind": null,
           "source": null,
           "year": null
@@ -15036,7 +15036,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 1.5852782014367341,
+            "model": 1.5852782225384079,
             "kind": null,
             "cities": [],
             "source": null,
@@ -15044,7 +15044,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.14901663028059062,
+            "model": 0.14901661839516123,
             "kind": null,
             "source": null,
             "year": null
@@ -15057,7 +15057,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-22T15:50:08.844183+00:00",
+        "measured": "2026-12-23T18:05:37.904266+00:00",
         "reach": 5,
         "chosen": true,
         "label": "",
@@ -15066,7 +15066,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 1.5852782225384079,
+          "model": 1.5852782225390272,
           "kind": null,
           "cities": [],
           "source": null,
@@ -15074,7 +15074,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.14901661839516123,
+          "model": 0.14901661839549366,
           "kind": null,
           "source": null,
           "year": null
@@ -26108,7 +26108,7 @@
       "reach": 5,
       "packs_reach": 5.0,
       "chosen": true,
-      "measured": "2026-12-24T05:28:27.663399+00:00",
+      "measured": "2026-12-24T06:34:55.472963+00:00",
       "packs": {
         "ahw": [
           896716,
@@ -26319,8 +26319,8 @@
           1797923412041108500
         ],
         "qes": [
-          849510,
-          1798033299119293700
+          849508,
+          1798092617001465000
         ],
         "qom": [
           618459,
@@ -26490,7 +26490,7 @@
         "live": {
           "trips": {
             "real": null,
-            "model": 2.1996223822791583,
+            "model": 2.199619940956285,
             "kind": null,
             "cities": [],
             "source": null,
@@ -26498,7 +26498,7 @@
           },
           "far": {
             "real": null,
-            "model": 0.09545634635508189,
+            "model": 0.09545956937939579,
             "kind": null,
             "source": null,
             "year": null
@@ -26511,7 +26511,7 @@
             "kind": null
           }
         },
-        "measured": "2026-12-23T18:09:54.963872+00:00",
+        "measured": "2026-12-24T05:28:27.663399+00:00",
         "reach": 5,
         "chosen": true,
         "label": "",
