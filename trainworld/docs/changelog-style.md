@@ -1,23 +1,27 @@
 # Changelog style & review guide
 
 Rules for writing, organizing, and auditing Trainworld release notes (`trainworld/changelog/next.json`).
-General player-text vocabulary lives in `trainworld/CLAUDE.md` ("Player text") — this doc covers the changelog pipeline, voice, banned LLMisms, 3-tier bug triage, grouping, and batch ops.
+General player-text vocabulary lives in `docs/text-style.md` (section 3) — this doc covers the changelog pipeline, voice, banned LLMisms, 3-tier bug triage, grouping, and batch ops.
 
 ## Workflow
 
 1. **Dev capture (Claude or Gemini):** Log 1–3 plain factual sentences describing the player-visible change:
    `venv\Scripts\python.exe trainworld/tools/changelog.py add "<text>" --area <area> [--fix] [--note "<provenance>"] --task T-#### --by <tree>`
+   What gets an item: a change a player would notice (a new control, a changed number, a fixed bug they'd have met). When in doubt, none.
+   None for internals, tools and docs; for a change too minor or fiddly to describe to a player; or for a change that is only a tooltip, an alert's wording or diagnostic text.
+   Area: the closest one (schematic is the map and schematic, community is accounts and sharing). A fix takes its area plus `--fix`; `bug` only when no area fits.
    Use `--note` for dev-only provenance that helps the reviewer fold or hide noise later (e.g. `supersedes c042`, `fixes unreleased T-5120`, `reverts c019`). Don't agonize over prose polish here — the batch pass writes final player prose.
 2. **Batch organization & rewrite (Neon):** Dump `next.json` + `git log <last-tag>..HEAD --oneline` to `artifacts/trainworld/gemini/cl-in.json` and run a fresh stateless `gemini_audit.py` against this guide. It emits JSON ops applied on master with `changelog.py batch <ops.json>` (which skips any item where `edited != null` so Anita's board edits always win, and stamps `reviewedRev`). Log what was hidden and why in `trainworld/notes/changelog-review.md`.
-3. **Blind railfan audit:** Render the player-facing changelog with `changelog.py preview --md` and pass it to `gemini_audit.py --no-tools` (persona: a transit-sim railfan who knows zero Trainworld internals). Fix any jargon or confusing lines in a targeted reword pass, checking rewrites against `CLAUDE.md` vocabulary.
+3. **Blind railfan audit:** Render the player-facing changelog with `changelog.py preview --md` and pass it to `gemini_audit.py --no-tools` (persona: a transit-sim railfan who knows zero Trainworld internals). Fix any jargon or confusing lines in a targeted reword pass, checking rewrites against the word list in `docs/text-style.md`.
 4. **Board sign-off & publish:** Anita adjusts wording, order, stars, and collapse state on `twboard` and approves new player text; then `changelog.py publish --version vX.Y.Z` writes `updates.ts`, `en.json`, and `context.json`.
 
 ## Voice & phrasing
 
 - **Plain lowercase bullet**, aiming for **~15 words or fewer** in published prose (dev capture may be 1–3 factual sentences).
 - **Tense:** past tense for the change (`added ...`, `fixed ...`), present tense for how the game works now (`trips are calculated 2x faster`, `bus stops and BRT stations can be placed on busways`).
-- **Trainworld vocabulary** (`CLAUDE.md` "Player text"): `trips` (demand) vs `rides`/`riders` (on the player's system), `manually` (never `by hand`), `disembark` (never `get off`), `segment` (never `run`), `reverse`, `turn around` (American), `loads`, `shows up`, `calculating trips`, `uses N MB less memory`.
+- **Trainworld vocabulary** (`docs/text-style.md` section 3): `trips` (demand) vs `rides`/`riders` (on the player's system), `manually` (never `by hand`), `disembark` (never `get off`), `segment` (never `run`), `reverse`, `turn around` (American), `loads`, `shows up`, `calculating trips`, `uses N MB less memory`.
 - **Memory rule:** never include a `"uses less memory"` line if overall release memory rose against the last publish (`perf_bench`).
+- **A demand change** (more or fewer riders, a different fare or cost) may get a changelog item, never a card, notice or warning in the game: demand changes sometimes, and we do not have to foresee or explain each one.
 - **ICU safety:** never use curly braces `{}` (read as placeholders); straight apostrophes become curly at publish.
 - **No hardcoded counts in group titles:** write `"track bug fixes"`, not `"45 track bug fixes"` — hiding an item on the board would make the number stale. The game UI renders `(N)` from `sub[k].length`.
 

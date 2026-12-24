@@ -341,6 +341,14 @@ def her_word_lines(live, tid, explicit=None):
     return [f"Her words on {tid} (trainworld/notes/handoff.md, newest first):"] + out[:FILED_CAP] if out else []
 
 
+def rules_line(model):
+    """How a worker gets trainworld/CLAUDE.md: the app loads it for a tw-builder; every other worker reads it."""
+    if worker_models.is_builder(model):
+        return ("trainworld/CLAUDE.md has the rules, which this brief doesn't repeat. It loads by itself when you first open a file "
+                "under trainworld/, so read it yourself only if it hasn't appeared by then.")
+    return "Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."
+
+
 def edit_time_line(root, kind):
     if kind not in EDIT_TIME_ROWS:
         return []
@@ -348,7 +356,7 @@ def edit_time_line(root, kind):
     if not m:
         warn(f"{PLAN_CHECK_DOC} has no plan-check edit-time question; the brief goes without its edit-time line")
         return []
-    return [f"Edit time (her 12-08, the plan check's question 2 in trainworld/{PLAN_CHECK_DOC}): add none of these: {m.group(1)}."]
+    return [f"Edit time (the plan check's question 2 in trainworld/{PLAN_CHECK_DOC}): add none of these: {m.group(1)}."]
 
 
 def closing_lines(tree_dir, task):
@@ -412,7 +420,7 @@ def build(a, root):
         L += [f"Kind: {kind}. Budget: {row}.", *translation_job(a, root)]
     else:
         L += [f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
-          "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
+          "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. " + rules_line(a.model)]
     L += plan_lines(live, a.task, block) + finding_lines(live, a.task) + repeat_lines(live, a.task)
     L += edit_time_line(root, kind)
     if a.invariant:

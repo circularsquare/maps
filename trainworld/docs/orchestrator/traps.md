@@ -16,9 +16,10 @@ mistakes no tool refuses belong here: one a command already refuses with a messa
 - Staging only some hunks of a file: `checks/keep_hunks.py`. Of a JSON file: parse the staged blob (`git show :<path>`) first; a line-level
   stage can put keys after the closing brace. After `tasks.py` moved a task block (launch, finish), keep_hunks on TASKS.md can commit a
   duplicate or drop a task: count the ids in `git show HEAD:trainworld/TASKS.md` after staging.
+- `git stash` is shared by all trees: name it, apply by SHA, drop it by name, never a bare pop.
 - `git commit -- <paths>` commits the paths' whole working copy, not the staged hunks: after keep_hunks, commit with no paths.
 - Persistent processes, never kill: `serve.py` (8800, restart only with `tools/ops/restart_serve.py`) and `rebuildq.py run`.
-- Never clear the pre-T5548 world copy: Anita wants it kept indefinitely (her 12-14), on Drive only (her 12-20):
+- Never clear the pre-T5548 world copy: Anita wants it kept indefinitely, on Drive only:
   `gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz` (3.6 GB). It is the only copy. The queue's disk limit is 40 GB.
 - A leftover worktree with a data junction inside (a scratch figdiff folder): never delete recursively; a ghost entry for a gone folder is cleared by `git worktree prune`.
 - A review diff misses untracked files: append `git diff --no-index -- /dev/null <file>` for each, or name them in the brief.
@@ -37,12 +38,4 @@ mistakes no tool refuses belong here: one a command already refuses with a messa
 
 - Run `date` before writing a time in the handoff (guesses run 1-2 h ahead).
 - Two sessions can share a name: message by id.
-- Edits under .claude go through the session titled "Trainsworld settings changer" (its id from `list_sessions`; she makes a new one when it is gone); it asks her itself.
-- WebSearch is capped per session (200, subagents share it): give research helpers a search budget.
-
-## World data
-
-- Workers can't run `rebuildq.py check` or anything on main's data: run those yourself at landing, never in a brief.
-- fit_board and realauto need plain `python` (no -I).
-- `start_hidden.ps1` over a live runner starts nothing and says nothing: read the runner log's last line after a restart.
-- `world_run.py solve --dry` prints members only (about 9 minutes): check a solve's units with `intercity.solve_units` read directly.
+- WebSearch is capped at 200 a session, subagents included: give research helpers a search budget.

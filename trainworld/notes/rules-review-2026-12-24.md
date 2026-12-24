@@ -515,3 +515,77 @@ Set it only after the cut, or `check` fails from the first day and gets ignored.
 - Whether Neon and Astra workers read trainworld/CLAUDE.md whole: their logs were not counted.
 - "Keep" rows were read and compared with the other files; not every command in them was run. Every file and task they name was looked up: no file is missing.
 - Whether track runs still fail as often as on 12-06 (track.md 32-34).
+
+## Carried out 2026-12-24 (T-7698)
+
+Her answers: a speedup that shifts riders is decided and then told to her; a refused command is allowed after a second model's check, and on the fence
+she is asked; the main orchestrator goes on in one session, a fresh one about daily; the goal exception is dropped; quotes, dates and stories go to
+notes/rule-history.md; the messenger tab and the second account go.
+
+**Not applied yet: the rule files themselves.** Auto mode refused writing the new trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator/*.md and
+maps CLAUDE.md. They still hold the old text of ae994df8b. The finished versions are in
+`artifacts/trainworld/scratch/rules-draft/` and in `C:\Users\anita\AppData\Local\Temp\claude\s\706628693200\scratchpad\draft\`, one file each, the path with `/` as `_`
+(`trainworld_docs_orchestrator_agents.md`). They differ from the table above where her answers or a clause worth keeping changed them. That folder also
+holds the first drafts of the skills: use notes/rules-review-skills.md, not those. When they go in, lower `RULE_FILE_CHARS` in tools/tasks.py to
+15000, 22500, 70000 and (with the world doc) 13000.
+
+Applied: the texts moved into docs/text-style.md, docs/changelog-style.md, docs/demand.md, docs/world-run.md and the top of checks/held-saves.mjs (until the
+rule files go in, those rules stand in both places); notes/rule-history.md; the brief's and the worker prompt's wording; the size check; recurring.py without the weekly
+prune. Waiting for others: notes/rules-review-skills.md and notes/rules-review-world.md.
+
+### Every rule dropped (not moved, not shortened)
+
+| Rule | Where it stood | Why |
+|---|---|---|
+| Agents don't call the advisor; log your own advisor calls | CLAUDE.md, agents.md | No session or builder has an advisor |
+| "Decided, then acknowledged" when unsure if work is worth it: file it as an ack | CLAUDE.md Tasks | Her later rule: ask her first |
+| Without asking, when it clearly helps other goals a lot | CLAUDE.md Goals, agents.md | Her answer 4; the close check never allowed it |
+| Keeping old saves loading is a nicety, no real migration effort | CLAUDE.md principles | Her later goal Saves 1 says the opposite |
+| A shift over 1% of riders is her call | CLAUDE.md Performance | Her answer 1 |
+| Re-read shared files right before editing | CLAUDE.md Doc rules | The Edit tool refuses a file changed since it was read |
+| At most one light check every 4-5 minutes on background work | CLAUDE.md Waiting | "No sleep or polling loops" covers it |
+| Don't call something impossible by a time; aim for the next release | CLAUDE.md Estimates | Follows from real minutes and no deadlines |
+| Say in your report what you folded or removed when you add a rule | CLAUDE.md, A new rule pays its way | Workers don't add rules; the size limit forces the cut |
+| Anita's 0.5 scope in notes/track-single-unit.md; all track configuration goes in 0.5, never later | CLAUDE.md, track.md | 0.5.1 is live |
+| Tooling freeze, and its mentions | orchestrator.md, orchestrator-world.md | Ended 12-14 |
+| Neon and Astra keep only what they are building, tests and checks while Opus codes | orchestrator.md settings | Ends 12-25, and code_model decides |
+| After Helium's first five tasks compare it with Neon and tell her | orchestrator.md settings | A one-time job, in the handoff's "Owed to her" |
+| 2.5-5 hours of continuous work a session | orchestrator.md | Her answer 3 |
+| Log in handoff-log.md what a compaction lost; world data keeps its rule until the trial is judged | orchestrator.md cycling | The trial is over: her answer 3 |
+| An idle watch line whose task is blocked means: start the next track task with a plan | orchestrator.md | "Keep several tasks running at once" covers it |
+| The named chain tasks (T-5881, T-6111, T-6107, T-5537, T-5862) and target T-7301 | orchestrator.md | All done; the rules stand without them |
+| A held release cut stops landings | orchestrator.md | Her later rule: once the release has its tree, landings go on |
+| Plan the stage after each running chain task first; look over the order once a session | orchestrator.md Up next | The chain is finished; `tasks.py upnext` orders by the chain head |
+| Sessions message only sessions on their own account; `--account 1/2` | orchestrator.md, handover.md | Her answer 6: one account at a time. The tool option stays |
+| Her messenger: a claude2 tab | agents.md | Her answer 6 |
+| Review the refused calls of Astra's first three runs | agents.md | Long past |
+| The orchestrator runs close_check on a builder's report | agents.md | The landing agent does it |
+| Helpers are Agent-tool subagents for research | agents.md | Later rule: Neon digs, through gemini_audit.py |
+| An Agent-tool subagent has your permissions, so it can `git apply` or rebase | agents.md | Building in a tree is a builder's job |
+| Larger tasks have been going faster | agents.md Size | An observation |
+| At most 1 hop for P1, "a longer chain is one task with stages" | tasks.md | Against "one task is one landing"; the 1 hop stays |
+| Push maps master a couple of times a session | landing.md | Against "push at 50 unpushed commits", which the hook counts |
+| How a simulation group is tested, searched by halves and retried; how to stop the trial | landing.md | The tool does it and prints what to do. T-7324 is still to be judged |
+| How the close check picks, reuses and retries reviewers | landing.md | At the top of close_check.py |
+| Her words need no writing down as they come | handover.md | Against the her-words file, which is in use |
+| After each playtest track two numbers: confirmed fixes, new bugs | track.md | Belonged to the finished rework chain |
+| 0.5.0.3 includes features; beta exit conditions; the five must goals first | track.md | Shipped; what is still wanted is in GOALS.md |
+| No lane rule | track.md | The lane it drops is forgotten |
+| At release, pause new agents; smoke and bench on both saves | publish.md | Against "a release holds nothing else up"; the bench step has its own line |
+| Before 0.5.1: every old-saves row closed | publish.md | 0.5.1 is out; T-7506 holds the rest |
+| Flag anything more than 10% worse on CPU or solver time | publish.md bench | Seconds are judged only by the full speed test |
+| How to rebuild the player wiki's website | publish.md | On hold; notes/T-3447.md has the commands |
+| The weekly rule-file prune | player-reports.md, recurring.py | The size limit replaces it |
+| Builders are started through builder.py; the handoff's 60 lines | orchestrator-world.md | Said in agents.md; `tasks.py check` enforces it |
+
+### Decided differently from the table
+
+- The table left quotes in the rows it kept; the new versions have none.
+- Put back after the first draft cut them: report every number of a perf_bench run, screenshots from her mean the save is there, what counts as hard to
+  reverse, `bench_hold.ps1` for Astra, the figure-diff script's last line, "tell her what changed" after the changelog review, and `handoff.py status` after claiming.
+- After the second model's comparison (notes/rules-cut-check.md) every rule it missed is back, and so are conditions lost while shortening: "or overwrites", the
+  three player waits, `scale_pack` without `stem` rewriting the live pack, what an expected result is, one repeat only for a run that never reached the
+  code being tested, dropping a stash by name, the handoff's other sections staying, and a demand ask going to world data, not to her.
+- The heading "Two standbys always" stays, with "(trainworld: one)": the skill and the world doc point at it.
+- World data still hands over at 500k: question 3 was asked about the main orchestrator.
+- The size limits are a little above today's sizes, not the new ones, so the check doesn't fail for everybody before the cut is in.

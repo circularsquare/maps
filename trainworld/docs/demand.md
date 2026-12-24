@@ -2,6 +2,18 @@
 
 # 4. Demand: local trips (index)
 
+**Principles** (every demand task reads these first):
+
+- **Simple on purpose**: sensible and fun over fitting real cities. The targets are Anita's two ceiling tests (rail's share of rail plus car:
+  A at least 85%, B at least 50%; notes/T-636.md). A complicating factor gets an ack; the work doesn't wait for it.
+- **Every task has a "done when"**, stated before the first run: the numbers that end it, plus "would a player see something obviously
+  wrong?". Stop when it is met, and never relax it to declare victory. Performance tasks get a looser one.
+- **General sources**: global datasets, or a method any census can feed; a one-city source only if very easy.
+- **Local demand factors** (by country, region or city kind) are allowed where a worldwide rule misses a real gap and published figures show
+  it. A place that already looks right (the US intercity) keeps the worldwide rule.
+- **Look outward** for how other games and map makers solve it, and write what you find in notes/ or research/.
+- **A demand rule change updates** `docs/demand-worldwide.md`, and `docs/demand-plain.md` when it mentions the rule.
+
 The local demand spec was split by area on 2026-10-17 (T-335). Older notes, archive entries and code
 comments that cite "docs/demand.md" with a section number or a paragraph name find it here:
 

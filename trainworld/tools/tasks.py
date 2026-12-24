@@ -7,7 +7,7 @@
   venv\Scripts\python.exe trainworld/tools/tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "T-1 and T-2"] [--other "..."] [--section "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py check
 add: files a new task with an id the brief gave you, from anywhere (an agent's tree too): written into the main tree's TASKS.md, beside the
-line's other open tasks (or under --section; Someday takes P4 only). Builds the head line and fields in the format CLAUDE.md gives and refuses,
+line's other open tasks (or under --section; Someday takes P4 only). Builds the head line and fields in the format docs/orchestrator/tasks.md gives and refuses,
 changing nothing, over the word limits, a title that breaks the rules, an id already open or archived, or a line not in LINES.md. --need adds
 {waits:Anita}. --after takes open task ids, open ask ids and future releases in one tag. Priority defaults to P3.
 A line marked done in LINES.md loses the mark.
@@ -110,7 +110,15 @@ PIECES_WARN = 2   # launch warns once this many landings have left the task open
 PLAN_OLD_DAYS = 2   # upnext add and launch caution over a plan older than this
 HANDOFF_LINES = 70   # check flags a longer notes/handoff.md (Anita 12-16)
 HANDOFF_WORLD_LINES = 60   # check flags a longer notes/handoff-world.md (Anita 12-10)
-FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
+# The rule files agents and orchestrators load whole, and the most characters each (a pattern: its files together) may hold.
+# A full file is cut before anything is added. T-7698's cut versions fit 15000, 22500, 70000 and 13000: lower these with them.
+RULE_FILE_CHARS = (
+    ("CLAUDE.md", 15000),
+    ("docs/orchestrator.md", 22500),
+    ("docs/orchestrator/*.md", 70000),
+    ("docs/orchestrator-world.md", 20000),
+)
+FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # docs/orchestrator/tasks.md "Task fields"
 # The lines whose tasks the world-data orchestrator owns (docs/orchestrator-world.md "What you own" names them)
 WORLD_LINES = ("world-tooling", "world-rebuild", "new-countries", "borders")
 
@@ -1147,7 +1155,7 @@ def build_task(lines, bounds, ltext, atexts, a, tw=None):
 
 
 def cmd_add(r, a):
-    """File a new task in the main tree's TASKS.md under the format and word limits (CLAUDE.md Tasks)."""
+    """File a new task in the main tree's TASKS.md under the format and word limits (docs/orchestrator/tasks.md "Task fields")."""
     text, eol = read(r.tasks)
     lines = text.split("\n")
     ltext, leol = read(r.lines)
@@ -1172,7 +1180,7 @@ def cmd_add(r, a):
 
 
 def cmd_left(r, a):
-    """A landing left the task open: rewrite its title, Context and Goal to the part that is left (CLAUDE.md Tasks)."""
+    """A landing left the task open: rewrite its title, Context and Goal to the part that is left (docs/orchestrator/tasks.md "Task fields")."""
     text, eol = read(r.tasks)
     lines = text.split("\n")
     res, err = rewrite_open(lines, a.id, a.title, a.context, a.goal)
@@ -1647,6 +1655,11 @@ def cmd_check(r, a):
             n = len(read(path)[0].split("\n"))
             if n > cap:
                 problems.append(f"{name} is {n} lines (keep it to at most {cap})")
+    for pattern, cap in RULE_FILE_CHARS:
+        n = sum(len(read(p)[0].replace("\r\n", "\n")) for p in glob.glob(os.path.join(r.root, pattern)))
+        if n > cap:
+            problems.append(f"{pattern}: {n} characters, over its {cap}. Cut before adding: drop a rule a tool enforces or another "
+                            "file states, merge two, or move a story, date or quote to notes/rule-history.md")
     legacy = 0
     if os.path.exists(r.decisions):
         for n, l in enumerate(read(r.decisions)[0].split("\n"), 1):

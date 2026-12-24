@@ -3,7 +3,8 @@
 The rules themselves live in `trainworld/CLAUDE.md`, `docs/orchestrator.md` and the maps skills. This file keeps the
 dates and the incidents behind them, moved out of those files on 2026-11-20 and 2026-11-23 (T-4115) so the rules
 read shorter. Grep it;
-don't read it whole. Add a line when a rule is added for a reason worth remembering.
+don't read it whole. Add an entry, headed by the rule's words, whenever a rule is added or changed: the rule files hold no
+quotes, dates or stories.
 
 ## trainworld/CLAUDE.md
 
@@ -263,3 +264,163 @@ docs/orchestrator/publish.md:
   it". Never behind browser checks: 12-05. Trees start before the WASM rebuild: 12-07.
 - Text and translation sweep: 12-02. Release branch and publish timings: 12-13 (DECISIONS Tooling and process; deploys take longer than
   estimated). Server deploys: 11-28. Don't ask when to publish: 11-24.
+
+## The rule files, 2026-12-24 (T-7698)
+
+The quotes, dates and stories that stood in the rules when the files were cut. Each entry is headed by the rule's words. Quotes are hers;
+dates without a year are 2026.
+
+How rules are written:
+- A rule says what to do, nothing else (12-24, on moving her words to this file): "yes history file, in general i dont like having my quotes
+  everywhere". The cut itself: "yes make cuts".
+- A new rule pays its way: 12-07.
+
+trainworld/CLAUDE.md:
+- You are the owner and long-term maintainer: clean, durable code before target dates, 12-03.
+- Reports go to the orchestrator: a cap of about 4,000 characters, 12-12; the tool refuses over 40 lines or 6,000 characters.
+- Anything meant for Anita assumes she has seen nothing: 12-06.
+- A time saving as a percent: 11-23.
+- Words: "one-way track" 12-15; "reverse" 11-24; "turn back" 12-06; "v0.4 turning" 12-12. Save and reload, so players don't have to save
+  themselves: 11-28.
+- No "uses less memory" item when overall memory rose: 11-24, it isn't right from a player's side.
+- Goals: a plan that would make one less true goes to her at planning (12-17: she has to be made aware); landing it needs her yes (12-17):
+  "in general u should ask me". The gap is never written as a rule (12-17): "we shouldn't add them as rules ... and we should file tasks to
+  fix them". The close check takes her answered ask (12-16): "my manual approval can allow landing a task even if it makes one goal worse".
+  Performance goals count only a slowdown of about 2x for about 10% of players: 12-14. The exception for work that helps other goals a lot
+  was dropped 12-24: "yes drop exception".
+- Priorities P1 to P4: 12-12. Is a follow-up worth doing: 12-10. A left task states what the rest would still give a player: 11-30.
+- You may change a file your launch didn't list: 12-10.
+- A failing test: 12-14, replacing 12-10's stricter rule. Listing each changed expected result, one repeat for your own slip, and a check that
+  fails on master too: 12-21.
+- Nothing may open a window on her screen: 11-25.
+- Read before you run (11-24): agents "get a lot more mileage by thinking about actual code than by trying to test". Unify the rule instead of
+  adding a branch: 12-03. Simplest model first (12-07): "simplicity is very necessary".
+- No --help to learn a script (12-11): "stop using '--help' that generally doesn't exist"; a pipeline script without it ran its default and
+  made a freeze.
+- Testing and measuring budget: 11-24. The full Rust suite when routes or capacity move: 12-08. The figure diff at landing: 12-07. Benchmarks
+  run by a worker with the core hold: 11-28; never from the orchestrator's own session: 12-08.
+- Question what looks wrong: 12-15, after T-6665's design round patched around a rule it should have kept; odd old numbers 12-09, after
+  T-5685's 45-minute reversal charge turned out to be an old ranking trick; think for yourself 12-21.
+- Unit tests only when they save more time than they cost: 11-28.
+- A bug she reported: don't rebuild her steps when the cause is already visible, 11-24; on her save or diagnostics, and screenshots mean
+  both are downloaded, 12-10.
+- Old saves test only conversion: 12-14. Saves were first "a nicety, no real migration effort" (11-11); goal Saves 1 (12-22) replaced that.
+- Performance: no bit-exact rule, 11-24. Count work, time only before releases (12-21): "lets just time before releases ... and just try to
+  count work". Cores Auto and a picked count: 11-25. A speedup that shifts riders is the orchestrator's to decide (12-24): "decide and tell
+  me"; before, a shift over 1% was her call.
+
+docs/orchestrator.md, Current settings:
+- Agent count (12-19): "lets try to keep a good number of tasks going in parallel. especially sine we're no longer juts working on track tasks".
+- Opus until 12-25 (12-21): "lets switch a bunch more tasks to use opus. we got a free reset that expires on the 25th".
+- Opus effort is medium for everything (12-22): "lets do everything on medium since we do have fallbacks / reviews".
+- Helium (12-20): "we can use helium xhigh effort on simple routine well scoped tasks. and maybe other stuff thats very well defined"; in
+  Sonnet's place (12-21): "have helium do whatever we currently use sonnet for, unless that introduces a lot of friction".
+- Read-only investigation by Neon (12-20): "i'd like it going forward".
+- Who does the close check: 12-21.
+- No Fable (12-21): "lets not use fable for anything we can just use opus 5.6 in its place". Planning sessions are the exception: 12-23.
+- Command output cut at 8,000 characters: 12-21. Claude memory off for trainworld: 12-15.
+- The tooling freeze ran 12-07 to 12-14: a tooling change only if it deleted more than it added or closed a real data-loss risk.
+
+docs/orchestrator.md, Your own context:
+- Push at 50 unpushed commits, and a refused push holds nothing: 12-17.
+- Short final messages: no code blocks (12-18): "i dont like how you're formatting this question ... it's hard to read". Written out whole
+  (12-17): "give me the question and give me enough context for me to know what it's talking about and to make an informed decision".
+- Ping her about the open ones (12-22): "you should be periodically pinging me about open questions".
+
+docs/orchestrator.md, Choosing what to start:
+- Aim for 2-3 track tasks at once (12-16): "lets also try ot have 2-3 track task srunning at the same time rather tahn 3-4"; "keep multiple
+  ... track tasks running smoothly without many conflicts".
+- A simplification slot (12-20): "ok sure we can trial that".
+- A release holds nothing else up (12-20, a repeat): "you should still be starting work. for after the cut. i dont know why i have to tell
+  you this every time"; (12-23): "please dont hae any completely dead time. in general".
+- World data holds nothing back for more than about 30 minutes: 12-20, after T-7253 and the 0.5.0.5 cut waited 2 h on an Indonesia run: "in
+  general do not wait for world data more than like 30 minutes. i think we are able to pause all world data runs and not lose that much".
+
+docs/orchestrator.md, Her standing calls:
+- A rule is never decided alone (12-16): one of her most common answers is "you are adding something that is the only sane reading of what is
+  already there".
+- No hotfixes unless she calls one (12-15): "generally we dont do hotfixes. if something is clearly liek really bad i can tell and i will say
+  we should do a hotfix".
+- Rule wording she approves is plain (12-16): "i don't like how you omitted the rule text ... so i have to scroll back up to find it"; (12-18,
+  on R33): "i do want context. it's just that you presented it as a block when it should have been on more lines".
+- World data stays out of your messages (12-16): "dont messae me about world data stuff".
+- Diagnosis before rerun: by another model than the builder, and what it may touch, 12-15. A second PATCH finding makes a design round: 12-21.
+- Test builds and speed tests an agent asks for (12-23): "can do test builds and speed tests without asking each time".
+
+docs/orchestrator.md, Your own cycling:
+- This session keeps going through its compactions: a trial from 12-21 ("ok lets do that"), kept for good 12-24: "yes keep going in one
+  session. we can restart ~daily normally yeah". It replaced sessions of 2.5 to 5 hours (11-30) and handing over at 500k.
+- Before one (12-21): "i dont want u going crazy checking urself ... just update handoff periodically".
+
+docs/orchestrator/agents.md:
+- Anita's laptop (12-22): the orchestrator "probably shouldnt be micromanaging ssh".
+- Goals are checked at planning: 12-17, after T-6726's join refusal reached landing on an ack: "this should have been brought up to me at
+  planning stage".
+- Track rules are approved at planning: 12-15. Three Helium reads of each simulation plan: 12-20.
+- "Like it is now": 12-14, after "43% like current" became 43% and made lines thinner.
+- A fresh worker, not another resume: T-6551, 12-14, over 800 steps in one conversation.
+- Test groundwork lands first: T-6551, 12-14, 11 failures from raw fixtures (T-6583).
+- Worker permissions (12-24): "yes allow after check. if the checker thinks its on the fence u should err on the side of asking me". Before
+  that, one file said tell her after and another said ask her first.
+- UI briefs, the zoom sweep: 12-17, after T-6900's three-zoom sheet missed a 4x jump at 15.5.
+- Her messenger (a tab on a second Claude account that passed her words on) was dropped 12-24: "no i dont use messenger tab, we only se one
+  claude accoutna t a time, its simpler that way".
+
+docs/orchestrator/tasks.md:
+- On the fence about whether something is worth a task, ask her first: 12-22.
+
+docs/orchestrator/landing.md:
+- The landing agent (12-22): "land: yes". The simulation grouping trial (`--and`): 12-21 to 12-24, T-7324.
+
+docs/orchestrator/plan-check.md:
+- Question 1, no old model kept beside the new (12-20): "we should not be maintaining old models. if we are replacing a system, we need to
+  include in the plan a plan to delete the old one". Exceptions a player wouldn't miss: 12-22, after T-7496's last stop shift-click.
+- Question 2, edit time: 12-08.
+
+docs/orchestrator/planning-session.md:
+- A planning session she talks to (12-23, after T-6730, trips abroad): "i think this planning agent thing went quite nice. so i guess lets make
+  this a pattern that we can do in the future."
+- Don't relay its reports to her (12-23): "u dont have to relay stuff from trips abroad session, i message them directly".
+
+docs/orchestrator/track.md:
+- Settle track cases from the principles (12-15): "i feel like you're asking me about specific cases again. i think this is how we start
+  slipping".
+- Structural and small track tasks run together (12-15): "lets drop the lane rule ... we should be prioritizing this core track work, not
+  putting it behind everything".
+
+docs/orchestrator/traps.md:
+- Never clear the pre-T5548 world copy: kept indefinitely 12-14, on Drive only 12-20.
+
+docs/orchestrator/handover.md:
+- Standbys read the docs at once: 12-18. Never ask her to start or click one: 12-16, a repeat.
+- Worker trees are cleaned up at each handover: 12-15; every 12 hours: 12-23.
+- Close what she answered in chat before handing over: 12-14, the light fill, answered to orchestrator 15, was still open two sessions later:
+  "you've asked me this before".
+- A workaround written into the handoff files a task to remove it: 12-14, the sandbox's rebase staging, noted 12-12 and done by hand until
+  T-6584.
+- A handed-over session still answers her questions (12-15): "please stop refusing my messages"; "a handed over tab can answer questions but
+  should not start additional work". It starts no new work: 12-15, one started a track-rules trim the successor had already started.
+- The Windows watchdog task is off: 12-20, after it opened a terminal successor when she started her computer: "they started in a terminal
+  which i dont like, so could we just have disable this automatic startup / accoutn swap so that i can have control over that?"
+
+docs/orchestrator/player-reports.md:
+- Never ask her to get a save or diagnostics from a player: 12-12 and 12-23.
+
+docs/orchestrator/publish.md:
+- When to rebuild 8800 (12-14): "i dont mind if you guys break 8800 in general. lets just do this in general"; (12-23): "normal practice is to
+  rebuild 8800 once every 6 hours".
+- `?published=1` on 8800: 12-22, a false alarm on 0.5.0.6.
+- The old-saves list before 0.5.1 didn't block it (12-23): "ideally ... but it's not a must".
+- A check that fails on the release branch isn't excused: 12-22, one that stopped the game in some browsers was nearly shipped twice.
+- She reads the unpublished changelog on the board: 12-23. The start-menu line is hers (12-20): "i update it on the board every time".
+- Never say when an update will go out (12-23): "i've said many times that you shoudl not give time estimates of when update should be deployed
+  unless i ask".
+- The full speed test (12-20): "we can choose to explicitly do this full process rarely when we really need it ... mostly just for like update
+  deploys i think, or after changing something that we think probably would affect it".
+- Never judge speed on New York's real network (12-23): "it's a small save and not at all representative of what players build".
+- The first edit on a save with many cities, checked at releases (12-23): "sure, yes". Edits timed at releases, moved from goal P1: 12-23; edit
+  speed is fine as it is: 12-22.
+- Never judge against a record from another day: 0.5.0.4 read 74% more CPU on 12-20 than on 12-19.
+- Never publish with a city mid-rebuild: 12-07.
+- Changelog review before she is told (12-24): "please sort / do normal pass over changelog before bringing it to me". Light smoke only: 12-14.
+- Wiki pages on hold: 11-21, a player made a fan wiki; the last build sits in artifacts/trainworld/wikisite/site-hold.

@@ -2,6 +2,15 @@
 // node trainworld/checks/held-saves.mjs [--landing] [--new <track WASM directory>] [--root <held folder>]
 // pin --wasm <dir> --why "<answer>" (--rail | --all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
 // pin --wasm <dir> (--rail-loss <save> --why "<answer>")...
+// The reference holds the routes from before T-6551 plus the approved changes in its pin history. Approve only what Anita or a decision covers.
+// A landing takes the approvals on `agent-tree.mjs finish`, one save per flag, each with --why "<decision and reason>":
+//   --pin "<held.save>:<id,id,...>"      a changed route: only running lines whose stop count didn't change
+//   --stopped "<held.save>:<id,id,...>"  a line whose only failure is `stopped`: it leaves the reference
+//   --rail-loss "<held.save>"            a loss over 1 m: updates only that save's rail total
+// Any other failure still blocks. The landing rechecks the verdict under its lock and writes approvals after master moves.
+// By hand, `pin` takes one save a run (a repeated --lines keeps only the last), with main's or an archived WASM. A missing rail total
+// only warns: --rail with master's WASM fills the missing ones. --all replaces the whole reference: only when Anita approves that.
+// --new <main tree's app/src/wasm/track> shows whether master already fails.
 import { execFileSync, fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';

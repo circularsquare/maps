@@ -141,6 +141,14 @@ class FiledUnderTheId(unittest.TestCase):
                 self.assertNotIn("dev-nowatch.mjs", out, model)
                 self.assertNotIn("Stop your Vite", out, model)
 
+    def test_only_a_claude_builder_is_told_the_rules_load_by_themselves(self):
+        for model, builder in (("opus", True), ("gpt-6.3-astra", False), ("gemini-4-neon-medium", False)):
+            a = argparse.Namespace(task="T-100", kind="tooling", model=model, tree="t100",
+                                   decisions=None, her_words=None, invariant=False, todo=None)
+            out = brief.build(a, str(self.root))
+            self.assertEqual("It loads by itself" in out, builder, model)
+            self.assertEqual("Read trainworld/CLAUDE.md first" in out, not builder, model)
+
     def test_plan_approved_only_with_a_passing_check(self):
         plan = self.write("notes/T-100-plan.md", "plan")
         with self.assertRaisesRegex(tasks.PlanError, "Production files"):

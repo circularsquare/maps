@@ -64,7 +64,6 @@ class Recurring(unittest.TestCase):
     def test_files_once_with_next_unused_ids(self):
         out = self.run_on("2026-12-13")
         self.assertIn("code-health: filed T-42 (since 2026-11-28, due 2026-12-12)", out)
-        self.assertIn("rules-prune: not due (since 2026-12-07, due 2026-12-14)", out)
         text = self.tasks_text()
         self.assertIn("- T-42 [P3] {L:code-health} Fortnightly code health review", text)
         self.assertLess(text.index("## Code health"), text.index("- T-42 "))

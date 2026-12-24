@@ -1,4 +1,5 @@
-"""tasks.py check flags notes/handoff.md past HANDOFF_LINES and notes/handoff-world.md past HANDOFF_WORLD_LINES.
+"""tasks.py check flags notes/handoff.md past HANDOFF_LINES and notes/handoff-world.md past HANDOFF_WORLD_LINES,
+and rule files past RULE_FILE_CHARS.
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_handoff_cap.py"""
 import argparse
 import io
@@ -57,6 +58,31 @@ class HandoffCapCheckTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("notes/handoff.md is", out)
         self.assertIn("notes/handoff-world.md is", out)
+
+    def check_rules(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, _ = _make_root(tmp, [])
+            for rel, size in files.items():
+                p = Path(r.root, rel)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("x" * size, encoding="utf-8")
+            buf = io.StringIO()
+            with mock.patch.object(claude2, "project_dirs", return_value=[]), redirect_stdout(buf):
+                return tasks.cmd_check(r, argparse.Namespace(all=False)), buf.getvalue()
+
+    def test_rule_files_at_their_limits_pass(self):
+        code, out = self.check_rules({p.replace("*", "a"): cap for p, cap in tasks.RULE_FILE_CHARS})
+        self.assertEqual(code, 0, out)
+
+    def test_a_full_rule_file_says_to_cut_first(self):
+        for pattern, cap in tasks.RULE_FILE_CHARS:
+            with self.subTest(pattern=pattern):
+                files = {pattern: cap + 1}
+                if "*" in pattern:   # the folder counts together
+                    files = {pattern.replace("*", "a"): cap // 2, pattern.replace("*", "b"): cap - cap // 2 + 1}
+                code, out = self.check_rules(files)
+                self.assertEqual(code, 1)
+                self.assertIn(f"{pattern}: {cap + 1} characters, over its {cap}. Cut before adding", out)
 
 
 if __name__ == "__main__":

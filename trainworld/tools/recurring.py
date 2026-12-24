@@ -27,13 +27,6 @@ import twpaths  # noqa: E402
 SECTION = "Code health"
 TID = re.compile(r"\bT-(\d+)\b")
 JOBS = [
-    {"name": "rules-prune", "every": 7, "since": "2026-12-07", "line": "checks", "title": "Weekly rule-file prune",
-     "context": "Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator/*.md and the takeover and handoff "
-                "skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix "
-                "contradictions, list rules a check could enforce. The first: "
-                "artifacts/trainworld/review/rules-prune-2026-12-07.md.",
-     "goal": "A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks "
-             "for the rules that become checks."},
     {"name": "code-health", "every": 14, "since": "2026-11-28", "line": "code-health", "title": "Fortnightly code health review",
      "context": "The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md "
                 "(Anita 11-28: every two weeks).",
@@ -54,7 +47,8 @@ def load_state(r):
 
 
 def save_state(r, state):
-    state.pop("settings-matrix", None)
+    for gone in ("settings-matrix", "rules-prune"):
+        state.pop(gone, None)
     tmp = state_path(r) + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(state, f, indent=2)

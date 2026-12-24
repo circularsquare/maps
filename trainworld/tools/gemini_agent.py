@@ -169,13 +169,13 @@ def settings(tree=None, diagnosis=False):
     }
 
 
-WORKER_RULES = """Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki/` only on demand for what your task touches):
+WORKER_RULES = """Worker rules (your brief says how you get `trainworld/CLAUDE.md`; read `SPEC.md`, `docs/` and `wiki/` only on demand, for what your task touches):
 - Verify before claiming: only report file paths, symbols, behaviour, and test/command results you directly observed after your final edit.
 - Your working directory is your own git worktree, {tree} (branch tw/{tree_name}). Edit files only inside it and leave changes uncommitted (the orchestrator lands them). Before editing, check `git status` and leave other agents' files alone.
 - Never commit, push, stash, reset, checkout, `git clean`, or run `aws` / anything reaching an AWS account."""
 
 WORKER_STYLE = """- One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
-- If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand."""
+- Before adding or changing text a player reads, read `trainworld/docs/text-style.md`; before a changelog item, `trainworld/docs/changelog-style.md`."""
 
 WORKER_DELETE = ("- Use `git rm trainworld/<file>` for a committed file and "
                  "`node trainworld/checks/agent-tree.mjs delete {tree_name} trainworld/<file> ...` for untracked files you added.")

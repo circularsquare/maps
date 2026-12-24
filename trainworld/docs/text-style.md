@@ -1,6 +1,6 @@
-# Text style for player text passes
+# Text style for player text
 
-What a Gemini Neon text pass reads first: player strings, changelog items and other text put to Anita get one before
+Read before adding or changing anything a player reads (sections 3 to 5), and first in a Gemini Neon text pass: player strings, changelog items and other text put to Anita get one before
 she sees them (her 12-06). The rules live in the sources in section 2; this file holds the method, the word list, her
 corrections and the game's units.
 
@@ -23,7 +23,8 @@ proposed English. Rows that are Anita's own words or reused from the game are ma
 **Never change**: keys; `{placeholders}`, ICU `select`/`plural` option names and `#`; numbers and what they say (add
 no facts, drop none a player needs); line, station and place names; a glossary term's meaning. Text in Anita's own
 words stays hers: fit only glossary terms and end punctuation, and say so in Why. Changelog items she edited on the
-board (`edited` set) are never touched. A narrow place (the note says button, segmented, short) gets no longer text.
+board (`edited` set) are never touched. Text copied word for word from her message, or from a string already in the game,
+needs no review: it is still listed, marked as reused. For the rest, propose the wording; never ask her to write it. A narrow place (the note says button, segmented, short) gets no longer text.
 
 **Changelog items** follow `docs/changelog-style.md` (its own pipeline and ops); sections 3-5 here apply to them too.
 
@@ -37,7 +38,7 @@ meaning moved gets its `context.json` note rewritten. `node trainworld/checks/i1
 | Source | What it covers |
 |---|---|
 | `C:\Users\anita\.claude\CLAUDE.md` "User-facing text" | Her voice and the base checklist: plain words, no dashes, no "not X, it's Y", hovers earn their place, toggles start with a verb, periods only on full sentences |
-| `trainworld/CLAUDE.md` "Player text" | Trainworld's words, the speed and waiting phrases, save-and-reload prompts, how strings are listed for her and what she doesn't review |
+| `trainworld/CLAUDE.md` "Player text" | How strings are listed for her and what she doesn't review |
 | `research/llm-isms.md` | The evidence behind her rules; section 2 the patterns, section 6 the greps to run on a draft |
 | `research/player-voices.md` | What players of other rail and transit games praise and complain about (tutorials, opaque demand and money); background for help and hover text, no style rules |
 | `docs/changelog-style.md` | Changelog voice (lowercase, about 15 words, tense), banned words, bug tiers, grouping, v0.4.7 before/after examples |
@@ -61,6 +62,9 @@ use/avoid pairs.
 | segment | run | a stretch of track |
 | reverse | | a train or tram changing direction partway along its line (her 11-24: normal train terminology) |
 | turn around | turn round; "round" for "around" | American spelling |
+| turn back | | a train or tram changing direction at the end of its line |
+| v0.4 turning | | a turnback with no crossover, the 0.4 way ("no crossover fits, so trains use v0.4 turning") |
+| one-way track | one direction track | |
 | level | elevation | the track's seven heights ("Ground level (0)"), 11-03 |
 | construct (paying), built (the state) | build for paying; "Cost to build" | Build is the tab and tools, which draw blueprints too |
 | blueprint | plan, draft | drawn, not yet constructed or paid for |
@@ -68,7 +72,7 @@ use/avoid pairs.
 | loads | | a game or city loading |
 | shows up | appears, renders | the map catching up to an edit ("deleting a station shows up faster") |
 | uses N MB less memory | | only if the release's overall memory went down |
-| Save and reload, Save and quit | Reload, Quit alone | wherever saving makes sense (11-28) |
+| Save and reload, Save and quit | Reload, Quit alone | wherever saving makes sense; the button really saves first (11-28) |
 | minus | less | money: "fares minus running costs" (10-24); "less than" in a comparison is fine |
 | fewer | less | for counts: "Fewer tracks" (11-30) |
 | branch, carry on, end | split, narrow, narrowing; turnout, switch | what track does where its count changes (12-11); branch, never turnout or switch, for one track becoming two (12-13: one word for one thing); split is only cutting one track in two |
@@ -77,6 +81,10 @@ use/avoid pairs.
 | Sign in | Log in | 10-24 |
 | trainsworld | anitabuilder, Trainworld | the game's name, lowercase (10-27); trainworld is the folder name |
 | worked out, calculating | "the demand model" asking or deciding | a model is not a person (10-24) |
+
+- One phrase per wait, in the game and the changelog alike: "loads", "shows up" and "calculating trips", as above.
+- No object or colour as the subject ("grey fills"), and no dropped words ("from street zooms").
+- A gesture with no visible control gets its instruction in a tag ("Click to close the loop").
 
 ## 4. Her corrections
 

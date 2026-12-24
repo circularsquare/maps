@@ -14,21 +14,5 @@
     "since": "2026-12-24",
     "by": "Plan T-7681: detour notes and help",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-55",
-    "title": "Write the shorter rules files over the old ones?",
-    "text": "The auto mode check refused the agent's step that writes the 13 shorter rules files over the old ones. May they be written once a second model finds no lost rules?",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-56",
-    "title": "Text on the update card about earning less",
-    "text": "On the card a player sees when opening a v0.4 save, after the lines about track: 'Fewer people may ride in this version. Some commuters now work from home, everyday trips are shorter, and more people drive to the next city. Running costs stay about the same, so profit falls more than riders do.' OK?",
-    "since": "2026-12-24",
-    "by": "orchestrator 23",
-    "role": "main"
   }
 ]

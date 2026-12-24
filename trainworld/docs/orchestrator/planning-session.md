@@ -1,8 +1,7 @@
 # A planning session she talks to
 
 A design that needs a lot of talking with Anita gets its own session: one topic, one conversation, a checked plan at the
-end. Her 12-23, after the first one (T-6730, trips abroad): "i think this planning agent thing went quite nice. so i guess
-lets make this a pattern that we can do in the future."
+end. The first was T-6730, trips abroad.
 
 ## When
 - She asks for one, or a design needs more than a few answers from her and is crowding out an orchestrator's other work:
@@ -34,8 +33,7 @@ lets make this a pattern that we can do in the future."
   with an owner, an order and builder minutes.
 
 ## While it runs
-- She talks to it directly. **Don't relay its reports to her** (her 12-23: "u dont have to relay stuff from trips abroad
-  session, i message them directly"). Pass on to it anything she says about the topic elsewhere.
+- She talks to it directly. **Don't relay its reports to her** . Pass on to it anything she says about the topic elsewhere.
 - It keeps a table of her calls, with her words, at the top of `notes/T-x.md`, and its state in `notes/T-x-state.md`, so
   another session can pick it up.
 - Don't edit its notes or do its work beside it.
