@@ -60,7 +60,8 @@ The sections below are a log, oldest first; "Next" is current.
   session from ending a turn with work left ("it looks like you ended again"); the rule below is the answer.
 
 ## Next
-1. Her answers on A1 to A8 and the guessed rows (asked 12-24, each with my pick), then the plan's table and landings
+1. She answered A1 to A8 on 12-24 (in the plan). The first plan check failed and is folded into a second draft; five
+   things wait for her (the plan, "Waiting for her"). Then the plan's table and landings
    fixed to them.
 2. The plan check (docs/orchestrator/plan-check.md) on notes/T-7581-plan.md, by a read-only helper, once she has agreed.
 3. The message to the orchestrator: where the plan, its check and her calls are, the landings, the six lookups, the

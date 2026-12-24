@@ -1,50 +1,76 @@
 # T-7581 plan: train types and new track kinds from two tables, and how a mode is picked
 
-**Draft, 12-24. Not checked, not agreed as a whole, nothing built.** Written by the planning session from her calls
-(the table at the top of notes/T-7581.md, in her words) and the code survey
-(artifacts/trainworld/scratch/t7581/survey/findings.md, read 12-23; six of its claims checked by the planner, the rest
-its reading). Every figure is in artifacts/trainworld/scratch/t7581/modes-sheet.txt, made by `modes_sheet.py` beside
-it; the picture of it is `modes-sheet.png`. Nothing here was run in the game. New modes come after 0.5.1.
+**Second draft, 12-24, after the first plan check (CHECK: FAIL; its report is
+artifacts/trainworld/scratch/t7581/check/plan-check.md, and its findings are folded in below). Not yet re-checked.
+Nothing built.** Written by the planning session from her calls (the table at the top of notes/T-7581.md, in her
+words), the code survey (artifacts/trainworld/scratch/t7581/survey/findings.md, 12-23) and the check's reading of the
+code (12-24; I re-read five of its findings in the code and they held). Every figure is in
+artifacts/trainworld/scratch/t7581/modes-sheet.txt, made by `modes_sheet.py` beside it; the picture is
+`modes-sheet.png`. Nothing here was run in the game. New modes come after 0.5.1. Each landing is its own task with its
+own plan and check; this file is the design they share. It folds in T-2201 (maglev), T-6101 (upkeep by traffic),
+T-7595 (tram room), T-4335 M4 to M8, T-4336 and T-6597.
 
 ## Decided 12-24 (her answers to my eight picks; her words are in notes/T-7581.md)
 
 A1. Metro, train and intercity are picked on the line, as icon buttons in the line panel; the track bar holds track
     kinds only. "yeah"
 A2. Metro and intercity count as trains in statistics and in showing and hiding modes. "yeah, though might want to
-    change this in the future": so the type stays a field of its own, never folded into "train" in the data.
-A3. One pool of 20 m cars at $2.5M for metro, train and intercity; switching a line's type is free and at once.
-    "yeah". With it she asked for the Money tab's fleet list redone (landing 17).
-A4. The guessed rows hold ("seems fine to me"), with metro's acceleration at 1.2 for room to raise it later, and
-    monorail's 130 (195) kept above the tram's.
-A5. Station upkeep by riders is in ("ok sure"). The other kinds' figures are my proposal and wait for her (below).
+    change this in the future": so the type is a field of its own, never folded into "train" in the data.
+A3. One pool of 20 m cars at $2.5M for metro, train and intercity. "yeah". A switch converts nothing and costs
+    nothing itself; a line kept to a headway that switches to a slower type needs more trains and pays for those, as
+    switching to high speed does today.
+A4. The guessed rows hold ("seems fine to me"), with metro's acceleration at 1.2 and monorail's 130 (195) kept above
+    the tram's.
+A5. Station upkeep by riders is in ("ok sure").
 A6. The new train and high-speed numbers are measured on the two player saves first ("yes"), and the new modes are
     measured later for whether they are ever competitive in practice (landing 18).
 A7. The weaker train and high speed release together with the first new modes. "yes definitely"
-A8. Buses keep their rule (the street's speed and a fixed time a stop); 1.2 is only what the sheet shows. "yes sure"
+A8. Buses keep their rule; 1.2 is only what the sheet shows. "yes sure"
 
-Also hers, 12-24: a tram stop costs twice today's ($4M at ground; "a bit too cheap"); a cable car station $10M, not
-$8M ("its a new mode so we wanna err on the bad side").
+Also hers, 12-24: a tram stop costs twice today's ($4M at ground); a cable car station $10M, not $8M.
 
-**Waiting for her**: upkeep by riders at the other kinds (proposed: $10 a rider wherever there is a building, $2 at
-a platform with a shelter; the flat part a fifth of today's: underground station $40k + $10, port and cable car
-station $2k + $10, tram stop and bus station $1k + $2, street bus stops free as now); whether a bus station follows
-the tram stop to $4M (her 11-21 call priced it as a tram stop); the Vehicles sketch.
+**Waiting for her**
+1. What a load does when an old game's lines need more cars than it owns after landing 7 (below, "Old games"): the
+   cars are given free at that load (my pick), or bought at load with a notice.
+2. Upkeep by riders at the other kinds (proposed: $10 a boarding or disembarking wherever there is a building, $2 at
+   a platform with a shelter; the flat part a fifth of today's: underground station $40k, port and cable car station
+   $2k, tram stop and bus station $1k; street bus stops free as now).
+3. Whether a bus station follows the tram stop to $4M (her 11-21 call priced it as a tram stop).
+4. The Vehicles sketch.
+5. Two lines for her goals list (GOALS.md Track 4 and Track 9, the only reasons a track or station is refused):
+   monorail track below ground is refused (her 12-20 "is a refusal yeah"), and each new kind's stations go on its own
+   track. The orchestrator files it as one ask; the check does not pass without her answer.
 
 ## Simplest model and the invariant
 
-A line has a **train type**; a stretch of track has a **track kind**. A type is one row of one table (top speed,
-acceleration, stop dwell, riders a car, longest train, running cost, fare, icon, colour); a kind is one row of
-`TRACK_SPECS`, as now. Nothing about a type is stored on a line but which type it is: stop dwell stops being a
-per-line saved number (no player can set it today) and is read from the type. Metro, train and intercity share one
-fleet, so a type switch converts nothing.
+**The rule**: a line has a train type, a stretch of track has a kind, and the type sets how the train runs.
+- A **type** is one row of one table: top speed, acceleration, stop dwell, turning at the ends, riders a car, longest
+  train, fleet, running cost, fare, icon, colour. Rows: metro, train, intercity, high speed, tram, monorail,
+  rubber-tyred metro, maglev.
+- A **kind** is one row of `TRACK_SPECS`, as now: prices by level, curve, ramp, the speed the track allows, which
+  types may run on it.
+- Regular and high-speed track allow four types (the picker); tram, monorail, rubber-tyred and maglev track allow
+  one each, so their lines show no picker.
+- Buses, boats and cabins have no train type; their numbers stay in their fleet rows (`FLEET_ROWS`, the bus
+  constants, `ferry::Boat`), the third and last source.
 
-**Invariant**: every number a player sees about a mode comes from one of those two tables. The pickers, the Modes
-sheet, the hovers, the load bars and the wiki read them; no second copy by hand (today: 320 and 160 written into four
-hovers, the tram's two room numbers, three copies of the stroke flags, the clock's fleet list of 8).
+**Invariant**: every number a player sees about a mode comes from the type table, the kind table or a fleet row, and
+one function answers dwell and turning for any line (the type's, the bus constant, or the boat's by size). Nothing
+about how a train runs is stored on the line but its type.
 
-Dropped as worse: a fleet per type (a conversion on every switch and on every old save); keeping stop dwell on the
-line (every switch, `fit_kind` and the retype copy must then set it, and old high-speed lines need a load step); a
-new track kind for metro (her 12-23: they share track and switch easily).
+**Deleted with it** (in landing 4 unless named): `line_fast` and the app's `.fast` (about 45 lines), the save block
+`LHS1` except as a read for old saves; stop dwell and turnaround stored on each line, with `fit_kind`'s dwell moves,
+their hard-coded copy in `wasm/rebuild.rs` and `bump_tram_dwell` except as an old-save read; `TrackSpec.dwell_s`,
+`.turnaround_s`, `CarSpec` and `FAMILY_CAR` (landing 1); the 320 and 160 written into `LineTopSpeed.tsx` and four
+hovers (landing 5); the tram's second room number (landing 2); the app's hand-written copies of a level's height
+(landing 8); the clock's fleet list of 8 (landing 9).
+
+Dropped as worse: a fleet per type (a conversion on every switch and every old save); dwell kept on the line; a new
+track kind for metro (her 12-23: they share track and switch easily); `fast` kept beside the type (two fields to keep
+in step).
+
+The train's 140 km/h is the type's top speed only: the track's cap and `V_TOP` stay 160, since they set the curve
+limits of track already laid (her 12-23).
 
 ## The numbers (hers, or my guesses she accepted 12-24: A4)
 
@@ -53,91 +79,112 @@ new track kind for metro (her 12-23: they share track and switch easily).
 | Metro | regular track | 100 (guess) | 1.2 | 25 s | 160 / 240 (guess) | 12 cars | a stop adds 51 s; ahead of the train with stops under 2.55 km apart |
 | Train | regular track | 140 | 1.0 | 30 s | 150 / 225 | 20 | today 160 km/h, 160 / 240 |
 | Intercity | regular track | 160 | 0.9 (guess) | 60 s | 140 / 210 (guess) | 20 | |
-| High speed | high-speed track; regular at 160 | 320 | 0.8 | 60 s (a leaning) | 140 / 210 | 20 | today 1.0, 30 s, 160 / 240; turning stays 3 min |
-| Tram | streets, tram, regular | 75 | 1.0 | 30 s | 120 / 180 | 4 sections | curve 15 m (18 today), ramp 75 m |
-| Monorail | its beam, ground and up | 80 | 1.0 | 30 s | 130 / 195 (guess) | 6 | ramp 86 m (100 today) |
-| Rubber-tyred metro (all guess) | its own track | 80 | 1.4 | 25 s | 160 / 240 | 10 | ramp 60 m |
+| High speed | high-speed track; regular at 160 | 320 | 0.8 | 60 s (a leaning) | 140 / 210 | 20 | today 1.0, 30 s, 160 / 240 |
+| Tram | streets, tram, regular | 75 | 1.0 | 30 s | 120 / 180 | 4 sections | curve 15 m (18 today); stop $4M |
+| Monorail | its beam, ground and up | 80 | 1.0 | 30 s | 130 / 195 (guess) | 6 | |
+| Rubber-tyred metro (all guess) | its own track | 80 | 1.4 | 25 s | 160 / 240 | 10 | |
 | Maglev | its own guideway | 600 | 1.4 (guess) | 90 s | 100 / 150 (guess) | 16 (guess) | track 3x high speed's; curves by the speed rule |
-| Cable car | its own cable | 21.6 | 1.0 | 40 s | 6.7 / 10 a cabin | 1 cabin | the 11-27 design, notes/T-4334.md |
+| Cable car | its own cable | 21.6 | 1.0 | 40 s | 6.7 / 10 a cabin | 1 cabin | the 11-27 design, notes/T-4334.md; station $10M |
 
-A level becomes 6 m (8 today), ramps keep their lengths unless listed above, so trains read 5%, trams and busways 8%,
-monorail 7%, rubber-tyred 10%. Upkeep by use: every km of track $20k a day under today's rate plus $50 a passing train
-($25 a tram); stations with train platforms $10k + $10 a rider (A5); the other kinds' figures are not worked out.
+Turning at the ends stays as today for every type (3 minutes; trams 2).
+
+**A level is 6 m** (8 today). Heights are saved as fifths of a level, so old games keep their shapes and need no save
+step. The old default ramp, 200 m a level, is pinned as a plain 200 (today it is worked out from the 8 m and would
+shrink to 150 m, re-laying old ramps and dropping their speed limit).
+
+| Kind | Shortest ramp a level | Reads as | Speed on the shortest ramp | Today |
+|---|---|---|---|---|
+| Train, high speed, maglev | 120 m | 5% | 96 km/h | 120 m, 6.7%, 96 km/h |
+| Tram, busway | 75 m | 8% | 60 km/h | 80 m, 10%, 64 km/h |
+| Monorail | 86 m | 7% | 69 km/h | 100 m, 8%, 80 km/h |
+| Rubber-tyred metro | 60 m | 10% | 48 km/h | - |
+
+A ramp allows 0.8 km/h for each metre of its length a level, so the shortest ramps are slow ones; the length the
+tools aim for where there is room stays (100 m trams, 135 m monorail). Loosened limits and what they held: the tram
+curve of 18 m was the one every common low-floor tram takes (T-2997; the Combino takes 15, old networks 11 to 13); the
+ramp floors keep a ramp's speed from falling too far.
+
+**Upkeep by use.** Track: every km costs $20k a day under today's rate, and each line pays $50 for every train-km it
+runs ($25 a tram-km), worked out per line as running cost is and listed under upkeep (hers: shown as upkeep).
+Stations: $10k + $10 for each boarding and each disembarking, riders changing trains counted; a station's rider part
+is shared between its lines by their boardings and disembarkings there (my pick). The other kinds: "Waiting for her" 2.
 
 ## Landings, in order
 
 Minutes are one builder's, from the monorail landings (T-4483 to T-4485: about 20 each after a 6 to 11 minute plan)
 and the medians in notes/agent-tokens.jsonl (sim 24, app logic 13, text and CSS 8). Sim work that moves trip figures
-or money goes to Opus or Astra; app lists and text to Sonnet. Each landing is its own task with its own plan check.
+or money goes to Opus or Astra; app lists and text to Sonnet.
 
 | # | Landing | Needs | Minutes | Moves old games |
 |---|---|---|---|---|
-| 1 | **Train-type table** in `params.rs` with today's two rows, read for top speed, dwell, riders, longest train and running cost, exported to the app like `trackSpecs.ts`. Wiki markers follow the moved constants. | - | 45 | no |
-| 2 | **One room number for a tram section** in the trip model, boarding and the app (T-7581's sibling task); `riders_scale` used or deleted. | 1 | 30 | tram figures |
-| 3 | **The acceleration number** passed beside braking through the run code, every type at 1.0. | 1 | 45 | no |
-| 4 | **The type on a line**: save block and level, `set_line_type`, dwell from the type, running cost by type on the one pool (A3); metro and intercity exist in the sim. Old lines are Train or High speed. | 1, 3 | two runs of 40 | no |
-| 5 | **The line panel's picker** (A1): four icon buttons, the type's figures in hovers and load bars, the first-load offer to turn close-stop lines into Metro (hers, optional), strings. | 4 | 45, then a text pass | no |
-| 6 | **The measurement** (A6): the two player saves with the new train and high-speed rows in a tree; total rides and profit before and after, the lines that move most. A benchmark worker's job. | 4 | 40 | - |
-| 7 | **The new numbers**: Train 140 and 150 / 225, High speed 60 s, 0.8, 140 / 210. Alone, because old games change. | 6, her yes on its figures | 30 | yes |
-| 8 | **A level at 6 m**, the ramps and the tram curve above. First a read of how heights are saved (they are held in metres). | - | read 20, build 45 | heights shown |
-| 9 | **App lists from the tables**: the track bar draws one icon per enabled kind, monorail's tools (T-4335 M4, M5), the clock's fleet list, mode order; the Choose modes gear comes back (T-6597), since "enabled" is what the bar shows. | 1 | two runs of 40 | no |
-| 10 | **Monorail on the map** (M6) and train track no longer snapping to real monorails. First an answer for the stroke flags, which are full. | 9 | read 20, build 50 | no |
-| 11 | **Rubber-tyred metro**: one spec, fleet and save row, list rows, icon, text. | 3, 9, 10 | 40 | no |
-| 12 | **Maglev**: the same, plus speeds over 320 (design speeds, the speed view's colours, hovers). | 11 | 60 | no |
-| 13 | **Cable car**: T-4334's C1 to C8, with C7 enlarged (a cabin is not a bus by its size; no fans; its own flag). | 9 | about eight of 30 | no |
-| 14 | **Upkeep by use**: stations by riders as a sum beside upkeep (A5), then track by trains, shown as upkeep (hers). | - | two of 45 | yes |
-| 15 | **The Modes sheet**: the table in the game, from the two tables, opened from the track bar; the wiki's mode pages from the same. | 9 | 45, then a text pass | no |
-| 16 | **Real starts rebuilt once**: subway and light rail lines as Metro, the rest Train; monorails on monorail track. | 4, 10 | 60 and the rebuild's machine time | starts only |
-| 17 | **The Money tab's "Trains" becomes "Vehicles"** (hers, 12-24): one row a kind, a bar split into in use (the mode's colour), not in use (faded) and spare (tan), the counts in the hover. First a read of whether the game knows how many cars run at the demand level in force. Sketch: `vehicles-sketch.png` in the scratch folder. | 4 for the shared row | read 15, build 30, a text pass | no |
-| 18 | **Are the new modes ever worth building** (hers, 12-24): after 10 to 13, one test network a kind beside the mode it competes with (monorail and rubber-tyred metro against metro on a city line, maglev beside high speed on a 1,000 to 1,500 km corridor, as the world data session suggested), reading rides and profit. A benchmark worker's job; its figures come back to her. | 10 to 13 | 60 | - |
+| 1 | **The type table** in `params.rs` with today's values for train, high speed, tram and monorail, read for top speed, dwell, turning, riders, longest train, fleet and running cost, exported to the app like `trackSpecs.ts`. `TrackSpec`'s copies, `CarSpec` and `FAMILY_CAR` go. Wiki markers follow the moved constants. | - | 60 | no |
+| 2 | **One room number for a tram section** in the trip model, boarding and the app (T-7595). | 1 | 30 | tram figures |
+| 3 | **The acceleration number** passed beside braking through the run code and into route search (`CycleInput`), every type at 1.0; the tram's braking stays 0.9. | 1 | 45 | no |
+| 4 | **The type on a line**: save block and level; `set_line_type`; dwell and turning from one function (the type's, the bus constant, the boat's by size) and no longer stored; running cost by type on the one pool; `line_fast`, `LHS1` writing and the app's `.fast` go. A type switch or a load keeps the line's route; only a new search uses the new numbers. | 1, 3 | three runs of 40 | no |
+| 5 | **The line panel's picker** (A1): four icon buttons on regular and high-speed track, the type's figures in hovers and load bars, the first-load offer to turn close-stop lines into Metro (hers, optional), strings. | 4 | 45, then a text pass | no |
+| 6 | **The measurement** (A6): the two player saves with the new rows in a tree: total rides and profit before and after, the lines that move most, the cars each save falls short by and their price, and any high-speed trains cut at stations (a 60 s dwell holds a platform longer). A benchmark worker's job; figures to her. | 4 | 40 | - |
+| 7 | **The new numbers**: Train 140 and 150 / 225, High speed 60 s, 0.8, 140 / 210, tram stop $4M; the load rule for missing cars ("Waiting for her" 1). Alone, because old games change. | 6, her yes on its figures | 40 | yes |
+| 8 | **A level at 6 m**: the number exported once from the sim (the app has about nine hand-written 8s), the default ramp pinned at 200 m, the ramp floors and the tram curve above. | - | 60 | depths and grades shown |
+| 9 | **App lists from the tables**: the track bar draws one icon per enabled kind, the Build tab's buttons show their mode's icon, buses and boats get an icon a size, the clock's fleet list, mode order; the Choose modes gear comes back (T-6597), since "enabled" is what the bar shows. Monorail joins the bar in 10. | 1 | two runs of 40 | no |
+| 10 | **Monorail on the map** and in the bar (T-4335 M4 to M6), train track no longer snapping to real monorails. The stroke flags are full; reading the high-speed, tram and busway bits as one number would free four looks (the check's idea, not tried). | 9 | read 20, build 60 | no |
+| 11 | **Rubber-tyred metro**: one spec, type, fleet and save row, list rows, icon, text. | 3, 9, 10 | 40 | no |
+| 12 | **Maglev** (T-2201): the same, plus speeds over 320 (design speeds, the speed view's colours, hovers). Rubber-tyred and maglev take the last two track kind numbers the save field holds; a kind after them needs a wider field. | 11 | 60 | no |
+| 13 | **Cable car** (T-4336): T-4334's C1 to C8, with C7 enlarged (a cabin is not a bus by its size; no fans; its own flag) and the station at $10M. | 9 | about eight of 30 | no |
+| 14 | **Upkeep by use** (T-6101): stations by riders as a sum beside upkeep, then track by trains per line; the app's own upkeep copies (region money, the profit view, track and blueprint prices, the station and track panels). | 7 for the release | three of 45 | yes |
+| 15 | **The Modes sheet**: the table in the game, from the three sources, opened from the track bar; the wiki's mode pages from the same. | 7, 9, 14 | 45, then a text pass | no |
+| 16 | **Real starts rebuilt once**: subway and light rail lines as Metro, the rest Train; monorails on monorail track. | 4, 7, 8, 10 (11 if rubber-tyred lines are listed) | 60 and the rebuild's machine time | starts only |
+| 17 | **The Money tab's "Trains" becomes "Vehicles"** (hers, 12-24): one row a kind, a bar split into in use (the mode's colour), not in use (faded) and spare (tan), the counts in the hover. Cars in use can be summed on the page from each line's trains at the demand level in force (the check's reading, `game/lineRunning.ts`). Sketch: `vehicles-sketch.png`. | 4, 9 | 30, a text pass | no |
+| 18 | **Are the new modes ever worth building** (hers, 12-24): after 10 to 13, one test network a kind beside the mode it competes with (monorail and rubber-tyred metro against metro on a city line; maglev beside high speed on a 1,000 to 1,500 km corridor), reading rides and profit. A benchmark worker's job; figures to her. | 10 to 13 | 60 | - |
 
-About 17 hours of builder time in about 33 runs, before plan checks, reviews and translations (16 languages, through
+About 19 hours of builder time in about 36 runs, before plan checks, reviews and translations (16 languages, through
 `checks/l10n.mjs`). 7 and 14 release together with 5 and at least one new kind (A7).
 
 ## Old games
 
-- Every line loads as Train or High speed and still runs (goal Saves 1). After 7 a full train line carries 6% less a
-  train and a high-speed line is slower at stops; some will need more trains. What a load does when a line's own
-  trains no longer cover its headway was not checked: landing 7's plan has to say.
-- The first-load offer lists lines with stops under 2.75 km apart on average and 12 cars or fewer.
-- Stop dwell leaves the line record in 4; old values are dropped on load (trams' and trains' are the defaults today).
-- 8 changes every height shown in metres; whether saved heights are metres or level steps decides how much it is.
+- Every line loads as Train or High speed, by `LHS1`, and still runs (goal Saves 1). Heights and routes do not move.
+- After 7 a full train line carries 6% less a train and a high-speed line is slower at stops. Lines set by a train
+  count keep their trains and run less often. Lines set by a headway are recounted at load and need more cars than
+  the game owns; today nothing buys them at load, and the player's next edit of any sort is charged for the whole
+  network's missing cars and refused if cash is short (`world/history.rs` `commit_edit`). So 7 must set a rule
+  ("Waiting for her" 1). Simplest: a save from before 7 gets the missing cars free at that load.
+- The first-load offer lists lines with stops under 2.55 km apart on average and 12 cars or fewer.
 
 ## What the player will see
 
-A type row in the line panel (5). New numbers on trains and high speed (7). Depths and grades at 6 m a level (8). One
-icon per enabled track kind in the track bar, the modes gear back, three new track kinds over time (9 to 12). A Cable
-car button beside Bus and Ferry (13). Upkeep that follows trains and riders (14). A Modes sheet (15). Tram stops at
-twice the price. A "Vehicles" list with bars in the Money tab (17). All of it is a
-big design: one ack for the picker and sheet, one for the numbers and upkeep.
+A type row in the line panel (5). New numbers on trains and high speed, tram stops at twice the price (7). Depths and
+grades at 6 m a level, tighter tram curves (8). One icon per enabled track kind in the track bar, icons on the Build
+tab's buttons, the modes gear back, three new track kinds over time (9 to 12). A Cable car button beside Bus and
+Ferry (13). Upkeep that follows trains and riders (14). A Modes sheet (15). A "Vehicles" list with bars in the Money
+tab (17). All of it is a big design: one ack for the picker and the sheet, one for the numbers and upkeep.
 
 ## Not asked for
 
-The modes gear returning with 9 (her 12-02 call hid it for 0.5; T-6597 is hers to time). Nothing else beyond her
-calls.
+The modes gear returning with 9 (her 12-02 call hid it for 0.5; T-6597 is hers to time): that part of 9 waits for
+her yes. Nothing else beyond her calls.
 
 ## Edit time and derived state
 
-No new scan per edit. A type switch is one line's retime, as `set_line_fast` is today. Derived state added: none in
-the track model. Station upkeep by riders must not mark every station changed when riders settle (`wasm/kept.rs`
-keeps each station's figure): it is a separate sum, added as running costs are.
+No new scan per edit. A type switch is one line's retime, as `set_line_fast` is today; the type is read once per
+line outside search loops. Derived state: none. Track by trains is worked out per line when asked, as running cost
+is, never added to the kept per-stretch upkeep (`wasm/kept.rs`), so a train-count edit marks no track as changed.
+Station upkeep by riders is a separate sum, so riders settling mark no station as changed.
 
-## Looked up before building (none done)
+## Looked up before building
 
-1. How heights are saved and where `LEVEL_H` is copied (app `map/markData.ts` `LEVEL_M`), for 8.
-2. A look for a new track kind with every stroke flag used (`map/networkTypes.ts`, `strokeSlots.ts`), for 10 to 12.
-3. Whether worked-out run times are kept by speed limit alone (`timing.rs`, `net/cycle.rs`), for 3.
-4. What a load does with too few trains, for 7.
-5. Whether OSM marks rubber-tyred lines, for 16.
-6. Speeds over 320: `V_HSR`, `DESIGN_SPEEDS`, `DESIGN_MAX`, `SPEED_STOPS` (the world data session's list, not full).
+Done by the check, 12-24: how heights are saved (fifths of a level); what a load does with too few cars; that run
+times are not kept by speed limit alone; that running cost has one reader in the sim (`wasm/money.rs`
+`line_run_rates`), so the survey's point about the kept line key is wrong.
+Still to do, each in its landing's plan: the look for a new kind on the map (10); whether riders per station a day
+are at hand where money is worked out (14); whether OSM marks rubber-tyred lines (16); the full list of 320 km/h
+limits (12: `V_HSR`, `DESIGN_SPEEDS`, `DESIGN_MAX`, `SPEED_STOPS`, `LineTopSpeed.tsx`).
 
 ## Follow-ups found on the way (the orchestrator's to file; not this plan's)
 
-The monorail fleet never reaches the page (`workers/clockMoney.ts` unpacks 8 of 9); `docs/localization.md` says 9
-languages, the game has 16; high-speed track's 1.5x upkeep has no real basis (research/upkeep-france.md).
+`docs/localization.md` says 9 languages, the game has 16. High-speed track's 1.5x upkeep has no real basis
+(research/upkeep-france.md). The modes gear hides a mode even when the game holds some, against T-4334 1.1.
 
 ## Done when
 
-The design: she agreed A1 to A8 and the guessed rows on 12-24; this file has passed docs/orchestrator/plan-check.md
-(not yet); the three things under "Waiting for her" are answered.
-Each landing sets its own exit before its first run; 7's is set from 6's figures.
+The design: she agreed A1 to A8 and the guessed rows on 12-24; the five things under "Waiting for her" are answered;
+this file passes docs/orchestrator/plan-check.md on a second read. Each landing sets its own exit before its first
+run; 7's is set from 6's figures.
