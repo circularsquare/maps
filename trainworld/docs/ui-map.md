@@ -388,7 +388,8 @@ packing and S-curves (`lineBands.ts`, `ribbonSlots.ts`, `trafficBands.ts`) runs 
   run on the band of the stroke they are on, in either view and either way, at their distance along its piece (`sampleOnStroke`
   in `map/bandConstants.ts`, read into `sampleCurve` and `sampleBand` for both views; `tripAt`'s `look`). With `placesOn` trains, the
   camera following one, clicks and hovers on lines and trains, one-way arrows and what counts as on screen all take the
-  line's stored place there (`map/linePlace.ts`). Two ends of a line meet at one place where their middles are no further apart
+  line's stored place there (`map/linePlace.ts`). A run's pieces meet at one place wherever the run goes from one to the next, however
+  sharply it turns. Other ends of a line meet where they go on from each other and their middles are no further apart
   than half of each one's own width plus 0.1 m (`JOINT_SLACK_M`), so a double stays joined to the singles it parts into, and to a double it shares a rail with. All bundles open together over the near half of that fold's zoom range, as 4 m grows from 0.76 (`PLACE_OPEN_FROM`) of the fold width to all of it
   (`placesClosed`; zoom 16.3 to 16.7 in New York), and closer in every line is on its own track, lines sharing one on top of each other. A place is
   the way to the bundle's middle, which shrinks with the ground, plus the line's slot, which doesn't. So below zoom 13 every line is in its slot

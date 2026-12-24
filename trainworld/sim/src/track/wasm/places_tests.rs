@@ -6,7 +6,7 @@ use super::*;
 use crate::track::frame::merc_k;
 use crate::track::params::{PAIR_COVER_M, TRACK_PITCH_M};
 use crate::track::places::bundle::{chain_order, find_bundles, BundleParams, BundleResult, Run};
-use crate::track::places::near::{Grid, Hit, Tracks};
+use crate::track::places::near::{Grid, Hit, Stroke, Tracks};
 use crate::track::places::order::{cheapest_sides, BundleOrder};
 use crate::track::places::slots::{bundled_middles, slot_px};
 use crate::track::places::table::STRIDE;
@@ -18,12 +18,13 @@ use crate::track::wasm::bundles::LINE_LAYOUT;
 use crate::track::wasm::polylines::{LINE_BLUEPRINT, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE};
 use crate::track::wasm::test_util::{api_rich, free};
 
+/// Packed rows, each a run of its own.
 fn pack_rows(rows: &[(u32, u32, &[(f64, f64, f64)])]) -> Vec<f64> {
     let n = rows.len();
     let mut out = Vec::new();
     out.push(n as f64);
     let mut first = 0usize;
-    for &(line, flags, pts) in rows {
+    for (i, &(line, flags, pts)) in rows.iter().enumerate() {
         out.extend([
             line as f64,
             0.0,
@@ -38,7 +39,7 @@ fn pack_rows(rows: &[(u32, u32, &[(f64, f64, f64)])]) -> Vec<f64> {
             0.0,
             0.0,
             0.0,
-            -1.0,
+            i as f64,
             -1.0,
             first as f64,
             pts.len() as f64,
@@ -53,31 +54,43 @@ fn pack_rows(rows: &[(u32, u32, &[(f64, f64, f64)])]) -> Vec<f64> {
     out
 }
 
-/// Reverse the row list and turn every second row's point list in a packed `line_polylines` buffer.
+/// Turn round the order of the runs in packed rows, and every second run with its rows, points and entries. A stroke row
+/// counts as a run of its own.
 fn scramble_polylines(buf: &[f64]) -> Vec<f64> {
     let n = buf[0] as usize;
-    let pts_start = 1 + n * LINE_STRIDE;
-    let mut out = Vec::with_capacity(buf.len());
-    out.push(n as f64);
-    let mut pts_out = Vec::new();
-    for (out_idx, i) in (0..n).rev().enumerate() {
-        let r = 1 + i * LINE_STRIDE;
-        let first = buf[r + 15] as usize;
-        let count = buf[r + 16] as usize;
-        let new_first = pts_out.len() / LINE_PT_STRIDE;
-        let mut row = buf[r..r + LINE_STRIDE].to_vec();
-        row[15] = new_first as f64;
-        out.extend(row);
-        if out_idx % 2 == 1 {
-            for k in (0..count).rev() {
-                let p = pts_start + (first + k) * LINE_PT_STRIDE;
-                pts_out.extend_from_slice(&buf[p..p + LINE_PT_STRIDE]);
+    let row = |i: usize| &buf[1 + i * LINE_STRIDE..][..LINE_STRIDE];
+    let is_stroke = |i: usize| row(i)[8] as u32 & LINE_STROKE != 0;
+    let mut runs: Vec<Vec<usize>> = Vec::new();
+    let mut strokes: BTreeMap<u32, f64> = BTreeMap::new();
+    for i in 0..n {
+        if is_stroke(i) {
+            *strokes.entry(row(i)[0] as u32).or_default() += 1.0;
+        }
+        match runs.last_mut() {
+            Some(run) if !is_stroke(i) && !is_stroke(i - 1) && [0, 1, 13].iter().all(|&c| row(i)[c] == row(i - 1)[c]) => run.push(i),
+            _ => runs.push(vec![i]),
+        }
+    }
+    let mut out = vec![n as f64];
+    let mut pts_out: Vec<f64> = Vec::new();
+    for (at, run) in runs.iter_mut().rev().enumerate() {
+        let turn = at % 2 == 1;
+        if turn {
+            run.reverse();
+        }
+        for &i in run.iter() {
+            let mut r = row(i).to_vec();
+            r[15] = (pts_out.len() / LINE_PT_STRIDE) as f64;
+            if r[14] >= 0.0 {
+                r[14] = strokes[&(r[0] as u32)] - 1.0 - r[14];
             }
-        } else {
-            for k in 0..count {
-                let p = pts_start + (first + k) * LINE_PT_STRIDE;
-                pts_out.extend_from_slice(&buf[p..p + LINE_PT_STRIDE]);
+            let mut pts: Vec<&[f64]> = packed_points(buf, i).collect();
+            if turn {
+                r[2] = -r[2];
+                pts.reverse();
             }
+            out.extend(r);
+            pts_out.extend(pts.concat());
         }
     }
     out.extend(pts_out);
@@ -1594,19 +1607,163 @@ fn places_drawn_gap_none_where_a_double_meets_its_singles() {
         (1, LINE_PAIR, &double), (1, 0, &singles[0]), (1, 0, &singles[1]),
         (2, 0, &beside[0]), (3, 0, &beside[1]), (4, 0, &beside[2]), (5, 0, &beside[3]),
     ]));
+    let over = over_the_gap_limit_px(&d, d.points(0).start, &[1, 2].map(|row| d.points(row).end - 1));
+    assert!(over <= 0.0, "a single is {over:.2} px over the limit off the double");
+}
+
+/// The most that the ends `singles` are drawn off the end `double` of a double with tracks `PAIR_COVER_M` apart, past
+/// what the map's own check lets go (`drawnJoins.ts` `joinGapPx`), px, over `zooms`.
+fn over_the_gap_limit_px(d: &Drawn, double: usize, singles: &[usize]) -> f64 {
+    let mut most = f64::NEG_INFINITY;
     for zoom in zooms() {
         let (px_u, w) = (px_per_unit(zoom), widths_for(zoom));
-        let (x, y, share) = d.at(d.points(0).start, zoom);
+        let (x, y, share) = d.at(double, zoom);
         let rails_px = PAIR_COVER_M * px_u * merc_k(0.0);
         let spread_px = (rails_px * (1.0 - closed(zoom, 0.0))).max(rails_px - w.lone_px) * (1.0 - share);
-        for row in [1, 2] {
-            let single = d.at(d.points(row).end - 1, zoom);
-            // How the map's own check has it (`drawnJoins.ts` `joinGapPx`).
+        for &p in singles {
+            let single = d.at(p, zoom);
             let gap_px = (x - single.0).hypot(y - single.1) * px_u - 0.5 * spread_px;
-            let limit_px = (0.25 * w.line_px * d.width(0, share).min(d.width(row, single.2))).max(1.0);
-            assert!(gap_px <= limit_px, "single {row} is {gap_px:.2} px off the double at zoom {zoom:.1} (limit {limit_px:.2})");
+            let limit_px = (0.25 * w.line_px * d.width(0, share).min(d.width(0, single.2))).max(1.0);
+            most = most.max(gap_px - limit_px);
         }
     }
+    most
+}
+
+/// Put packed rows on a line's spines: by row, its run, its entry and the stroke row that draws it (-1 for its own).
+fn put_on_route(buf: &mut [f64], rows: &[[f64; 3]]) {
+    for (i, &[run, entry, drawn_by]) in rows.iter().enumerate() {
+        let r = &mut buf[1 + i * LINE_STRIDE..][..LINE_STRIDE];
+        (r[1], r[2], r[13], r[14]) = (run, entry, -1.0, drawn_by);
+    }
+}
+
+/// The rows with every one a run of its own, so ends meet by the distance and angle rule alone.
+fn off_route(buf: &[f64]) -> Vec<f64> {
+    let mut out = buf.to_vec();
+    for i in 0..buf[0] as usize {
+        out[1 + i * LINE_STRIDE + 13] = i as f64;
+    }
+    out
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_route_joins_a_double_and_singles_at_a_sharp_corner() {
+    // A wide station's end: line 1's singles turn 65 degrees off the double, into a bundle with other lines.
+    let (sin, cos) = 115.0_f64.to_radians().sin_cos();
+    let rail = |side: f64| -> Vec<(f64, f64, f64)> { (0..=100).map(|i| (f64::from(i) * 25.0, side * PAIR_COVER_M, 0.0)).collect() };
+    let away = |x: f64, y: f64| -> Vec<(f64, f64, f64)> {
+        (0..=60).map(|i| f64::from(i) * 25.0).map(|m| (x + cos * m, y + sin * m, 0.0)).collect()
+    };
+    let turned = |mut v: Vec<(f64, f64, f64)>| {
+        v.reverse();
+        v
+    };
+    let middle: Vec<(f64, f64, f64)> = rail(0.0).into_iter().map(|(x, y, _)| (x, y, PAIR_COVER_M / TRACK_PITCH_M)).collect();
+    let beside = [10.0, 14.0, 18.0, 22.0].map(|m| away(-sin * m, cos * m));
+    let mut buf = pack_rows(&[
+        (1, 0, &turned(away(0.0, 0.5 * PAIR_COVER_M))), (1, 0, &rail(0.5)),
+        (1, 0, &turned(rail(-0.5))), (1, 0, &away(0.0, -0.5 * PAIR_COVER_M)),
+        (1, LINE_PAIR | LINE_STROKE, &middle),
+        (2, 0, &beside[0]), (3, 0, &beside[1]), (4, 0, &beside[2]), (5, 0, &beside[3]),
+    ]);
+    put_on_route(&mut buf, &[[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, -1.0]]);
+    let over = |buf: &[f64]| {
+        let d = Drawn::of(buf);
+        assert_kept(buf, &d);
+        over_the_gap_limit_px(&d, d.points(4).start, &[d.points(0).end - 1, d.points(3).start])
+    };
+    let (by_route, by_angle) = (over(&buf), over(&off_route(&buf)));
+    assert!(by_route <= 0.0, "a single is {by_route:.2} px over the limit off the double");
+    assert!(by_angle > 0.0, "the corner is not sharp enough to test: {by_angle:.2} px");
+    assert_order_and_dir_invariant(&buf, 15.0);
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+fn places_route_joins_a_run_that_turns_back() {
+    let out: Vec<(f64, f64, f64)> = (0..=40).map(|i| (f64::from(i) * 25.0, 0.0, 0.0)).collect();
+    let back: Vec<(f64, f64, f64)> = out.iter().rev().copied().collect();
+    let beside: Vec<(f64, f64, f64)> = out.iter().map(|p| (p.0, 4.0, 0.0)).collect();
+    let mut buf = pack_rows(&[(1, 0, &out), (1, 0, &back), (2, 0, &beside)]);
+    put_on_route(&mut buf, &[[0.0, 0.0, -1.0], [0.0, 1.0, -1.0]]);
+    let (laid, d) = (lay_out(&buf), Drawn::of(&buf));
+    // The first and last end of row `i`.
+    let ends = |laid: &Laid, i: usize| {
+        let si = laid.tracks.stroke_of[i].unwrap();
+        let turned = usize::from(laid.tracks.strokes[si].turned);
+        [2 * si + turned, 2 * si + 1 - turned].map(|e| laid.tracks.meets[e])
+    };
+    let ([start, there], [here, end]) = (ends(&laid, 0), ends(&laid, 1));
+    assert!(there.is_some() && there == here, "{there:?} and {here:?} are one point");
+    assert_eq!([start, end], [None; 2], "the far ends are tied");
+    assert_eq!(d.place(d.points(0).end - 1), d.place(d.points(1).start));
+    assert_eq!(ends(&lay_out(&off_route(&buf)), 0), [None; 2], "the angle rule ties them already");
+}
+
+// docs/ui-map.md "High-speed track and lines sharing track"
+#[test]
+#[ignore]
+fn places_real_save_route_joints_against_the_angle_rule() {
+    let path = std::env::var("T6179_SAVE").expect("pass a player's save with --save");
+    let api = load_on_map_plane(&path);
+    let buf = api.line_polylines();
+    let bufs = [off_route(&buf), buf];
+    let [was, now] = [0, 1].map(|k| lay_out(&bufs[k]));
+    let [d_was, d_now] = [0, 1].map(|k| Drawn::of(&bufs[k]));
+    let strokes = &now.tracks.strokes;
+    let own_at = |e: usize| strokes[e / 2].own_at(if e % 2 == 0 { 0 } else { strokes[e / 2].x.len() - 1 });
+
+    let mut points: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (e, meet) in now.tracks.meets.iter().enumerate() {
+        match meet {
+            Some(m) => points.entry(*m).or_default().push(e),
+            None => assert_eq!(was.tracks.meets[e], None, "a point lost an end"),
+        }
+    }
+    let gains = |ends: &[usize]| ends.iter().any(|&e| was.tracks.meets[e].is_none() || was.tracks.meets[e] != was.tracks.meets[ends[0]]);
+    let (gained, kept): (Vec<_>, Vec<_>) = points.values().partition(|ends| gains(ends));
+    let lonlat = |e: usize| api.to_lonlat(own_at(e).0, own_at(e).1);
+    for ends in &gained {
+        let at = lonlat(ends[0]);
+        println!("gained: line {} at {:.5}, {:.5}, {} ends", strokes[ends[0] / 2].line, at[0], at[1], ends.len());
+    }
+    println!("points {}, gained {}", points.len(), gained.len());
+    if gained.is_empty() {
+        assert!(d_was.places == d_now.places && d_was.lines == off_route(&d_now.lines));
+        println!("the two tables are the same");
+        return;
+    }
+
+    let through: BTreeSet<u32> = gained.iter().map(|ends| strokes[ends[0] / 2].line).collect();
+    let mut near = through.clone();
+    for run in [&was, &now].into_iter().flat_map(|laid| &laid.zooms).flat_map(|z| &z.res.runs) {
+        if run.lines.iter().any(|l| through.contains(&l.line)) {
+            near.extend(run.lines.iter().map(|l| l.line));
+        }
+    }
+    let place = |d: &Drawn, s: &Stroke, e: usize| {
+        let row = d.points(s.orig_row as usize);
+        d.place(if (e % 2 == 1) != s.turned { row.end - 1 } else { row.start }).to_vec()
+    };
+    let (mut differ, mut strangers) = (0, 0);
+    for ends in &kept {
+        let (e, s) = (ends[0], &strokes[ends[0] / 2]);
+        let (a, b) = (place(&d_was, s, e), place(&d_now, s, e));
+        if a == b {
+            continue;
+        }
+        differ += 1;
+        let stranger = !near.contains(&s.line);
+        strangers += usize::from(stranger);
+        let widths = a.iter().zip(&b).map(|(p, q)| (f64::from(*p) - f64::from(*q)).abs()).fold(0.0, f64::max) / 1024.0;
+        let (at, p) = (lonlat(e), own_at(e));
+        let far = gained.iter().map(|g| (own_at(g[0]).0 - p.0).hypot(own_at(g[0]).1 - p.1) / merc_k(p.1)).fold(f64::INFINITY, f64::min);
+        println!("differs: line {} at {:.5}, {:.5}, {widths:.3} line widths, {far:.0} m from a gained point{}", s.line, at[0], at[1], if stranger { ", IN NO BUNDLE WITH ITS LINES" } else { "" });
+    }
+    println!("other points that differ {differ} of {}, {strangers} of them on lines in no bundle with a gained point's; lines through gained points {through:?}", kept.len());
+    assert_eq!(strangers, 0);
 }
 
 // docs/ui-map.md "High-speed track and lines sharing track"

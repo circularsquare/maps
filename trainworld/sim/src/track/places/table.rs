@@ -8,8 +8,6 @@
 //! (`rendererParts.ts` `placesClosed`), so nothing is stored for a line on its own track. Between two pieces of a layout
 //! a line jumps, and each jump is spread over the track either side of it (`f.mjs` `ease`). Ends that meet store one place.
 
-use std::collections::HashMap;
-
 use crate::track::frame::merc_k;
 
 use super::near::{Chain, PolylineLayout, Stroke, Tracks};
@@ -750,18 +748,6 @@ fn write_views<const V: usize>(tracks: &Tracks, widths: &[Widths; 3], places: &P
     let pts_at = (1 + n_rows * layout.row_stride).min(polylines.len());
     let col = |i: usize, c: usize| polylines[1 + i * layout.row_stride + c];
 
-    let mut stroke_of: Vec<Option<usize>> = vec![None; n_rows];
-    for (s, stroke) in tracks.strokes.iter().enumerate() {
-        stroke_of[stroke.orig_row as usize] = Some(s);
-    }
-    // By line, its stroke rows in the order `drawn_by` counts them.
-    let mut drawing: HashMap<u32, Vec<usize>> = HashMap::new();
-    for i in 0..n_rows {
-        if col(i, layout.col_flags) as u32 & layout.flag_stroke != 0 {
-            drawing.entry(col(i, layout.col_line) as u32).or_default().push(i);
-        }
-    }
-
     // With room for the points added (a quarter more on New York), so neither is moved as it grows.
     let room = polylines.len() + polylines.len() * 3 / 10;
     let mut out = Table {
@@ -774,13 +760,11 @@ fn write_views<const V: usize>(tracks: &Tracks, widths: &[Widths; 3], places: &P
         let (first, count) = (col(i, layout.col_first) as usize, col(i, layout.col_count) as usize);
         let points = &polylines[pts_at + first * layout.pt_stride..][..count * layout.pt_stride];
         let new_first = out.places.len() / (V * STRIDE);
-        if let Some(si) = stroke_of[i] {
-            write_stroke(&tracks.strokes[si], si, widths, places, points, layout.pt_stride, &mut work, &mut out);
-        } else {
-            let drawn_by = usize::try_from(col(i, layout.col_drawn_by) as i32).ok();
-            let line = col(i, layout.col_line) as u32;
-            let by = drawn_by.and_then(|n| stroke_of[*drawing.get(&line)?.get(n)?]);
-            write_drawn::<V>(by.map(|si| (si, &tracks.strokes[si])), widths, places, points, layout.pt_stride, &mut out);
+        match tracks.stroke_of[i].map(|si| (si, &tracks.strokes[si])) {
+            Some((si, s)) if s.orig_row as usize == i => {
+                write_stroke(s, si, widths, places, points, layout.pt_stride, &mut work, &mut out);
+            }
+            by => write_drawn::<V>(by, widths, places, points, layout.pt_stride, &mut out),
         }
         let r = 1 + i * layout.row_stride;
         out.polylines[r + layout.col_first] = new_first as f64;

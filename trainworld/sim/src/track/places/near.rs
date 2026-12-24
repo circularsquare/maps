@@ -13,7 +13,10 @@ pub struct PolylineLayout {
     pub row_stride: usize,
     pub pt_stride: usize,
     pub col_line: usize,
+    pub col_run: usize,
+    pub col_entry: usize,
     pub col_flags: usize,
+    pub col_branch: usize,
     pub col_drawn_by: usize,
     pub col_first: usize,
     pub col_count: usize,
@@ -64,9 +67,11 @@ pub struct Tie {
     pub b_end: u8,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Tracks {
     pub strokes: Vec<Stroke>,
+    /// By packed row: the stroke it is drawn by, its own or the one its `drawn_by` names. None for a row too short to draw.
+    pub stroke_of: Vec<Option<usize>>,
     pub chains: Vec<Chain>,
     /// By stroke end (`2 * stroke + end`): the number of the point where it meets others, if it does.
     pub meets: Vec<Option<usize>>,
@@ -299,13 +304,73 @@ pub(super) fn root(up: &mut [usize], mut a: usize) -> usize {
     a
 }
 
+/// `Tracks::stroke_of` of `strokes`, laid out from the rows of `buf`.
+fn strokes_of_rows(buf: &[f64], layout: PolylineLayout, strokes: &[Stroke]) -> Vec<Option<usize>> {
+    let n_rows = buf[0] as usize;
+    let col = |i: usize, c: usize| buf[1 + i * layout.row_stride + c];
+    let mut own: Vec<Option<usize>> = vec![None; n_rows];
+    for (s, stroke) in strokes.iter().enumerate() {
+        own[stroke.orig_row as usize] = Some(s);
+    }
+    // By line, its stroke rows in the order `drawn_by` counts them.
+    let mut drawing: HashMap<u32, Vec<usize>> = HashMap::new();
+    for i in 0..n_rows {
+        if col(i, layout.col_flags) as u32 & layout.flag_stroke != 0 {
+            drawing.entry(col(i, layout.col_line) as u32).or_default().push(i);
+        }
+    }
+    (0..n_rows)
+        .map(|i| {
+            own[i].or_else(|| {
+                let n = usize::try_from(col(i, layout.col_drawn_by) as i32).ok()?;
+                own[*drawing.get(&(col(i, layout.col_line) as u32))?.get(n)?]
+            })
+        })
+        .collect()
+}
+
+/// The two stroke ends (`2 * stroke + end`) wherever a run goes from one stroke to the next, whatever the angle.
+fn route_joints(buf: &[f64], layout: PolylineLayout, strokes: &[Stroke], stroke_of: &[Option<usize>]) -> Vec<[usize; 2]> {
+    let n_rows = buf[0] as usize;
+    let col = |i: usize, c: usize| buf[1 + i * layout.row_stride + c];
+    let run_of = |i: usize| [layout.col_line, layout.col_run, layout.col_branch].map(|c| col(i, c) as i64);
+    let mut routed: Vec<(usize, usize)> = (0..n_rows)
+        .filter(|&i| col(i, layout.col_flags) as u32 & layout.flag_stroke == 0)
+        .filter_map(|i| Some((i, stroke_of[i]?)))
+        .collect();
+    // Stable: the pieces one entry is cut into share its number and are packed in travel order.
+    routed.sort_by_key(|&(i, _)| (run_of(i), col(i, layout.col_entry) as i64));
+
+    // The end of its stroke at which the run leaves row `i`, or comes in to it.
+    let end_of = |(i, si): (usize, usize), leaves: bool| -> Option<usize> {
+        let s = &strokes[si];
+        if s.orig_row as usize == i {
+            return Some(2 * si + usize::from(leaves != s.turned));
+        }
+        let (first, count) = (col(i, layout.col_first) as usize, col(i, layout.col_count) as usize);
+        let k = if leaves { count.checked_sub(1)? } else { 0 };
+        let p = 1 + n_rows * layout.row_stride + (first + k) * layout.pt_stride;
+        let (x, y) = (*buf.get(p)?, *buf.get(p + 1)?);
+        let far_m = [0, s.x.len() - 1].map(|k| (s.x[k] - x).hypot(s.y[k] - y) / merc_k(y));
+        let end = usize::from(far_m[1] < far_m[0]);
+        // Further off, the row ends partway along the stroke.
+        (far_m[end] <= s.half_m[end] + JOINT_SLACK_M).then_some(2 * si + end)
+    };
+    routed
+        .windows(2)
+        .filter(|w| run_of(w[0].0) == run_of(w[1].0))
+        .filter_map(|w| Some([end_of(w[0], true)?, end_of(w[1], false)?]))
+        .filter(|[a, b]| a != b)
+        .collect()
+}
+
 /// By stroke end (`2 * stroke + end`): the point where it meets others, if it does. Ends at one point share a number,
 /// also where two of them meet only through a third.
-fn meeting_points(strokes: usize, joints: &[Joint]) -> Vec<Option<usize>> {
+fn meeting_points(strokes: usize, pairs: impl Iterator<Item = [usize; 2]>) -> Vec<Option<usize>> {
     let mut up: Vec<usize> = (0..2 * strokes).collect();
     let mut met = vec![false; up.len()];
-    for j in joints {
-        let [a, b] = [2 * j.a + j.ae as usize, 2 * j.b + j.be as usize].map(|e| {
+    for pair in pairs {
+        let [a, b] = pair.map(|e| {
             met[e] = true;
             root(&mut up, e)
         });
@@ -415,12 +480,12 @@ impl Tracks {
     /// canonicalized strokes, joints, chains, and loose-end ties. Order- and direction-independent.
     pub fn from_polylines(buf: &[f64], layout: PolylineLayout) -> Tracks {
         if buf.is_empty() {
-            return Tracks { strokes: vec![], chains: vec![], meets: vec![], ties: vec![] };
+            return Tracks::default();
         }
         let n_rows = buf[0] as usize;
         let pts_start = 1 + n_rows * layout.row_stride;
         if n_rows == 0 || buf.len() < pts_start {
-            return Tracks { strokes: vec![], chains: vec![], meets: vec![], ties: vec![] };
+            return Tracks { stroke_of: vec![None; n_rows], ..Tracks::default() };
         }
 
         let mut strokes = Vec::with_capacity(n_rows);
@@ -512,7 +577,10 @@ impl Tracks {
                 .then_with(|| (x.1.a, x.1.ae, x.1.b, x.1.be).cmp(&(y.1.a, y.1.ae, y.1.b, y.1.be)))
         });
 
-        let meets = meeting_points(strokes.len(), &joints);
+        let stroke_of = strokes_of_rows(buf, layout, &strokes);
+        let by_route = route_joints(buf, layout, &strokes, &stroke_of);
+        let on_ground = joints.iter().map(|j| [2 * j.a + j.ae as usize, 2 * j.b + j.be as usize]);
+        let meets = meeting_points(strokes.len(), on_ground.chain(by_route));
         ease_onto_doubles(&mut strokes, &meets);
 
         let mut mate: Vec<Option<(usize, u8)>> = vec![None; strokes.len() * 2];
@@ -572,7 +640,7 @@ impl Tracks {
             chains.push(Chain { line, parts, x, y, cum_m, tot_m });
         }
 
-        Tracks { strokes, chains, meets, ties }
+        Tracks { strokes, stroke_of, chains, meets, ties }
     }
 
     /// Total track length in kilometres.
