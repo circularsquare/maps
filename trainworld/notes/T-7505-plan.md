@@ -201,3 +201,14 @@ Questions
 - Can inactive lines keep their trains reserved, so activating is free and other lines can't use them? I'd do that.
 
 VERDICT: PASS - one stored list that changes only at a reload, each line asks it when built, and trains stay reserved
+
+## Added to landing 2 on 12-24: the account fix (T-7664)
+
+Found by the builder's account check, decided by the orchestrator, reviewed by Neon
+(artifacts/trainworld/review/t7505-T-7505-final-20261224085027180514-neon.md). "Save and reload" can reload the page before the upload's
+answer arrives; the page then took its own upload for another device's change and split the game in two. 0.5.1 has the fault too.
+
+Rule: an account copy that holds the edit this slot last sent is this slot's own, never another device's. The slot's record keeps that
+edit (`SyncRecord.sent`), and `editedThere` compares with it. A real change from another device still splits the game as before.
+
+Files: trainworld/app/src/workers/cloud.ts, trainworld/app/src/workers/saveFile.ts, trainworld/docs/architecture.md.
