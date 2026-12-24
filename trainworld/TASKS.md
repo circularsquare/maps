@@ -392,7 +392,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-6490 [P2] {L:other-modes} {goal:T6} A bus stop stays at the station clicked
+- T-6490 [P2] {L:other-modes} {goal:T6} A bus stop stays at the station clicked (taking, 2026-12-24, agent t6490)
   - Context: Landing 1 is in: a click or hover on a bus route that can't take a stop says why. Left: landing 2 of notes/T-6490-plan.md, the sim stores the station a stop was clicked onto, so another station built closer doesn't take it.
   - Goal: A bus stop clicked onto a station stays at that station when another is built closer
   - Other: notes/picks-as-hints-2026-12-14.md
