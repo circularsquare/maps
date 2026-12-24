@@ -206,9 +206,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7589 [P1] {L:edit-speed} The first edit after loading moves no other line (taking, 2026-12-23, agent t7589)
-  - Context: On the big Arab Homeland save the first edit re-times 102 lines it doesn't touch, so trips take 16 min instead of 2 to finish calculating. 0.5.0.6 re-timed 73 but escaped the slow path by luck. Found 12-23; it holds 0.5.1.
-  - Goal: The first edit after opening a save re-times only the lines it reaches, and trips finish as fast as in 0.5.0.6
+- T-7589 [P1] {L:edit-speed} Measure the first edit on Arab Homeland in the game
+  - Context: Landed: the first far edit after opening Arab Homeland re-times 3 of 336 lines, none end to end (102 before). Not measured yet: how long trips take in the game after that edit, r4 against 0.5.0.6 (the release timing does it). Adding a stop on the busiest line right after it takes 47% more work than before (edit-work).
+  - Goal: On r4, trips after the first far edit on Arab Homeland are final about as fast as in 0.5.0.6 (140 s).
   - Other: notes/T-7589.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
