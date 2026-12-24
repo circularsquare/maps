@@ -279,6 +279,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7740 [P2] {L:small-fixes} Deactivating cities saves the network first
   - Context: In a network that isn't one of the player's saves yet, the button is off with 'Save this network before deactivating cities.' Anita 12-24: 'i think we should just auto save for them instead'. Comes before the next update; the text goes.
   - Goal: The button works there: the network is saved as the player's own, then the cities are picked
+- T-7742 [P2] {L:small-fixes} Shorter track rules, and point instead of corner
+  - Context: Anita 12-24 doesn't like the word corner and said yes to dropping R110, R111 and R98 (folded into R97), to shorter wording for R44, D1, R6, R82, R97, D3 and R70, and to the new texts. Exact old and new: notes/track-rules-review-2026-12-24.md.
+  - Goal: The rules and every text a player reads say what she approved
+  - Other: Her yes: a-2026-12-24-73 and a-2026-12-24-74
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
