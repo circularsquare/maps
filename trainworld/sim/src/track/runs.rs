@@ -1350,7 +1350,8 @@ impl LineData {
             let [_, nodes] = crate::track::net::run_stop_nodes(self);
             return own_rows(&nodes, |&n| n, |&n| n);
         }
-        let own_lap = exact_closed(&self.runs[0]) && back.len() < self.stops.len();
+        // A shorter lap in another order fits no row of the list, so it keeps its own.
+        let own_lap = exact_closed(&self.runs[0]) && back.len() < self.stops.len() && shared_order_differs(&self.runs);
         if self.exact || self.path.is_empty() || self.stops.is_empty() || self.asymmetric(net) || own_lap {
             own_rows(back, |s| s.serves, |s| s.node)
         } else {

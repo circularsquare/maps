@@ -61,6 +61,49 @@ fn t7508_a_run_passes_by_a_stop_only_the_other_run_makes() {
     assert!(matches!(net.check_line(l), Err(crate::track::net::Issue::OneTrackStop { node, .. }) if node == missed), "{:?}", net.check_line(l));
 }
 
+/// D3: both laps of a loop list the same stops in the same places, and a lap passes the stop only the other lap makes.
+#[test]
+fn t7554_both_laps_of_a_loop_list_every_stop() {
+    let s = scenes::double_ring();
+    let mut a = s.a;
+    a.set_station_one(&[300.0, 1490.0]);
+    assert_eq!(a.add_station(2, scenes::piece_near(&a, 300.0, 1500.0), 300.0, 1500.0, 60, "Side".into()), 0, "{}", a.issue_text());
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let side = scenes::station_named(&a, "Side");
+    let l = a.new_line_id();
+    let stops = [s.st_a, side, s.st_b, s.st_c, s.st_d, s.st_a];
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.w.net.line_stops(l), stops);
+    let made = a.w.net.line_runs(l).each_ref().map(|run| run.iter().any(|x| x.serves == side));
+    assert_eq!(made, [true, false], "premise: only the way out stops at Side");
+
+    let every_stop_listed = |a: &TrackApi| {
+        let ls = &a.w.svc.lines[l as usize];
+        assert!(ls.running && !ls.asymmetric, "{}", a.line_issue(l));
+        for r in 0..2 {
+            let mut want = stops;
+            if r == 1 { want.reverse(); }
+            let rows: Vec<_> = (0..ls.runs[r].stop_s.len()).map(|k| ls.stop_node(r, k)).collect();
+            assert_eq!(rows, want.map(Some), "lap {r}");
+            let passed: Vec<_> = (0..want.len()).filter(|&k| ls.runs[r].passes(k)).map(|k| want[k]).collect();
+            assert_eq!(passed, if r == 1 { vec![side] } else { vec![] }, "lap {r}");
+            // riders board and leave a lap at the listed stop its row stands for
+            for k in (0..want.len()).filter(|&k| ls.runs[r].stops_at(k)) {
+                assert_eq!(ls.stop_index(r, k).map(|i| ls.stops[i]), Some(want[k]), "lap {r} row {k}");
+            }
+        }
+    };
+    every_stop_listed(&a);
+
+    // A save up to 0.5.1 lists only the stops the way back makes.
+    a.w.net.line_back[l as usize].as_mut().unwrap().stops.retain(|&n| n != side);
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    every_stop_listed(&b);
+    assert_eq!(b.w.net.line_back[l as usize].as_ref().unwrap().stops.len(), stops.len());
+}
+
 /// R18: one-sided stops staggered along a street, alternately out and back, stay in street order on the list.
 #[test]
 fn t7500_staggered_one_sided_stops_keep_street_order() {
