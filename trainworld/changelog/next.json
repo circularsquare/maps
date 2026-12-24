@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1091",
+      "text": "a line's timetable says where its trains continue to when they don't turn back at the end",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7663",
+      "by": "t7663",
+      "at": "2026-12-24T16:20:49Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c1090",
       "text": "On an Exact timetable, + and - keep the trains you moved or added",
       "edited": null,

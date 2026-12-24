@@ -779,10 +779,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
-- T-7663 [P3] {L:timetables} A loop's timetable shows all its stops (taking, 2026-12-24, agent t7663)
-  - Context: From the same player's tram: trams go out along a stem, around a loop and back without turning, but the timetable lists stops 1-7 and hides 8-16 under the other direction's button, so it looks as if the line stops halfway.
-  - Goal: Where trams carry on without turning, the timetable shows the stops that follow
-  - Other: notes/T-7661.md, fix B. About 60-100 lines, or one line of text under the table
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
