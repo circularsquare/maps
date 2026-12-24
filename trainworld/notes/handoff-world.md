@@ -22,8 +22,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Requeue a stopped job only after `rebuildq.py pause`. `world_run.py solve ... --dry` takes over 5 min a country: units2.py shows the groups in seconds.
    Then, not queued: Puerto Rico (reach from the census), Trinidad and Tobago, Guyana, Bahamas, US Virgin Islands, 29 one-zone countries, 25 lone zones
    (these need the zone built again). Nigeria isn't a priority (hers, 12-22).
-2. **Real commuting data** (helper `reach-data` running since 12-23 23:01, result in scratch/reach-data/findings.md): Bangladesh, then Argentina (she expects it higher), Iraq, Afghanistan, Ecuador,
-   Azerbaijan. No data: 7 km (her call). Also question the half share for farm and family workers. Docs of all this: T-7178.
+2. **Re-solve Argentina, Iraq and Afghanistan at 7 km** (now 5), after t5548-rest and T-7505's memory run: real data found 12-23, no-cut-plan.md "Real commuting data". Set borders.json
+   first, with no queue job running. Ecuador's 7 against 5 is asked of Anita. Still to question: the half share for farm and family workers. Docs of all this: T-7178.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
    places' trips from afar). The "Before and after" tab: http://localhost:8800/twtrips/. India to China and Bangladesh come out at 10 x real,
