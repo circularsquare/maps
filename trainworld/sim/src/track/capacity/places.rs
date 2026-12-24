@@ -170,6 +170,15 @@ impl Capacity {
         v
     }
 
+    /// Whether the section over derived edge `k` is held one way (`throat::section_directed`: a section's keys are all
+    /// alike in it); None where no section is over it.
+    pub(super) fn kept_directed(&self, net: &Network, k: u32) -> Option<bool> {
+        self.resources_at(&[net.d_piece(k)], &[]).into_iter().map(|r| r as usize).find_map(|r| match self.tag[r] {
+            Tag::Section { first, count } if self.keys[first as usize..(first + count) as usize].contains(&k) => Some(self.res[r].kind == ResKind::Section),
+            _ => None,
+        })
+    }
+
     /// Every resource any of `lines` is a user of, sorted, each once. With `with_tagged`, also the following losses
     /// and waits tagged with one of them.
     pub fn resources_of_lines(&self, lines: impl Iterator<Item = u32>, with_tagged: bool) -> Vec<u32> {
