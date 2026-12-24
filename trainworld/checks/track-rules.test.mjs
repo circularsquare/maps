@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rowIssues, brokenLinks, checkDoc, unnamedNewTests, unpointedNewTests, wordCount } from './track-rules.mjs';
+import { rowIssues, brokenLinks, checkDoc, ruleChanges, unnamedNewTests, unpointedNewTests, wordCount } from './track-rules.mjs';
 
 const row = (id, rule, kind = 'rule', code = '`a.rs`', check = 'none yet') => ({ id, rule, kind, code, check });
 const real = fs.readFileSync(fileURLToPath(new URL('../docs/track-rules.md', import.meta.url)), 'utf8');
@@ -14,6 +14,15 @@ test('the real doc parses and has 0 problems', () => {
   assert.deepEqual(checkDoc(real), []);
   assert.equal(wordCount(real), real.trim().split(/\s+/).length);
 });
+
+const one = '| R1 | one | rule | `a.rs` | none yet |', two = '| R2 | two | rule | `b.rs` | none yet |';
+for (const [shape, rows, expected] of [
+  ['an added row', [one, two, '| E1 | but | exception to R1 | | none yet |'], ['added E1: "but" (exception to R1)']],
+  ['a reworded row', [one, two.replace('two', 'new two')], ['reworded R2: "two" (rule) -> "new two" (rule)']],
+  ['a second row under an id in use', [one.replace('one', 'other'), one, two], ['reworded R1: "one" (rule) -> "other" (rule) and "one" (rule)']],
+  ['a dropped row', [two], ['dropped R1: "one" (rule)']],
+  ['a moved row with new code and tests', [two, one.replace('a.rs', 'c.rs').replace('none yet', '`t.rs` `new`')], []],
+]) test('rule changes: ' + shape, () => assert.deepEqual(ruleChanges([one, two].join('\n'), rows.join('\r\n')), expected));
 
 test('the cap counts names across files but allows whole-file citations', () => {
   const five = '`a.rs` `one`, `two`, `three`; `b.rs`; `c.rs` `four`, `five`';

@@ -502,6 +502,34 @@ function workerEnv(dir) {
   return { ...system, TW_NOPIN: '1', TW_NO_BOARD: '1', TW_PYTHON: pythonExe(), TW_WORKER_RUN: 'run-t7328', TW_WORKER_TREE: dir };
 }
 
+test('a changed track rule row lands only with her words or an answered ask, and the ledger keeps them', async t => {
+  const { main, tree, advance } = repo(t);
+  scripts(main);
+  const doc = 'trainworld/docs/track-rules.md', row = (id, rule) => `| ${id} | ${rule} | rule | | none yet |`;
+  write(main, doc, row('R1', 'one'));
+  write(main, 'trainworld/notes/asks-log.jsonl', [{ event: 'add', id: 'a-2026-12-24-1' }, { event: 'add', id: 'a-2026-12-24-2' },
+    { event: 'answer', id: 'a-2026-12-24-2', note: 'yes, keep it' }].map(e => JSON.stringify(e)).join('\n'));
+  advance();
+  const s = tree('t0');
+  fs.unlinkSync(path.join(s.dir, 'trainworld/sim/t0'));
+  write(s.dir, doc, row('R1', 'new one'));
+  write(main, doc, row('R1', 'one') + '\n' + row('R2', 'from another landing'));
+  const base = advance();
+  const env = { ...workerEnv(s.dir), TW_TEST_ROOT: main, TW_WORKER_RUN: '' };
+  const runAt = (...args) => runChild('fixture finish', process.execPath, ['trainworld/checks/finish.mjs', ...args], { cwd: main, env });
+  const finishWith = (...ok) => runAt('finish', 't0', s.message, '--no-task', ...ok);
+  for (const refused of [await finishWith(), await finishWith('--rules-ok', ' '), await finishWith('--rules-ok', ' a-2026-12-24-1'), await runAt('land', 't0', s.message)]) {
+    assert.equal(refused.code, 1, refused.out);
+    assert.match(refused.out, /reworded R1: "one" \(rule\) -> "new one" \(rule\)/);
+    assert.doesNotMatch(refused.out, /R2|landing checks/);
+  }
+  assert.equal(head(main), base);
+  const landed = await finishWith('--rules-ok', 'a-2026-12-24-2');
+  assert.equal(landed.code, 0, landed.out);
+  assert.equal(fs.readFileSync(path.join(main, doc), 'utf8'), row('R1', 'new one') + '\n' + row('R2', 'from another landing') + '\n');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(main, 'trainworld/notes/landings.jsonl'), 'utf8')).rulesOk, 'a-2026-12-24-2: yes, keep it');
+});
+
 test('rebase prints deleted-on-master diff and continue hint; plain continue keeps it', async t => {
   const { main, tree, advance } = repo(t);
   scripts(main);

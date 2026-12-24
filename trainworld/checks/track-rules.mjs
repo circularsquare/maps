@@ -19,8 +19,8 @@ export function parseDoc(text) {
   for (const line of text.split(/\r?\n/)) {
     const id = rowId(line);
     if (!id) continue;
-    const c = cells(line);
-    if (c.length === 5) rows.push({ id, rule: c[1], kind: c[2], code: c[3], check: c[4] });
+    const [, rule = '', kind = '', code = '', check = ''] = cells(line);
+    rows.push({ id, rule, kind, code, check });
   }
   return rows;
 }
@@ -77,25 +77,18 @@ export function mergeRuleRows(text, conflict, stages) {
   return out;
 }
 
-export function ruleChanges(base, tip, main, { tasks = [], left = [], notes } = {}) {
-  const count = text => ({ rows: new Map(parseDoc(text).map(row => [row.id, row])), words: wordCount(text) });
-  const before = count(base), after = count(tip);
-  const rows = `${before.rows.size} to ${after.rows.size} rule rows`;
-  const words = `${before.words} to ${after.words} words`;
-  const prompt = 'Tell Anita in this landing message that docs/track-rules.md grew from';
-  const counts = after.rows.size > before.rows.size ? `${prompt} ${rows} (${words}).`
-    : after.words > before.words ? `${prompt} ${words} (${rows}).` : `docs/track-rules.md, ${rows} (${words}).`;
-  const files = new Set([...tasks, ...left.map(l => l.id)].map(id => `notes/${id}-plan.md`));
-  if (notes?.endsWith('-plan.md')) files.add(notes);
-  const plan = [...files].map(file => path.resolve(main, 'trainworld', file))
-    .filter(file => fs.existsSync(file)).map(file => fs.readFileSync(file, 'utf8')).join('\n');
-  const unlisted = [];
-  for (const id of new Set([...before.rows.keys(), ...after.rows.keys()])) {
-    const old = before.rows.get(id), row = after.rows.get(id);
-    if (JSON.stringify(old) === JSON.stringify(row) || new RegExp(`\\b${id}\\b`).test(plan)) continue;
-    unlisted.push(`${old ? row ? 'changed' : 'removed' : 'added'} ${id} (${(row ?? old).rule})`);
-  }
-  return unlisted.length ? `${counts} Tell Anita the plan did not list ${unlisted.join(', ')}.` : counts;
+// The rows a landing adds, rewords or drops. The kind counts as wording, since it says which rule an exception is to.
+export function ruleChanges(base, tip) {
+  const wording = text => {
+    const rows = new Map();   // an id's rows together: --skip-checks skips the gate that refuses a repeated id
+    for (const { id, rule, kind } of parseDoc(text)) rows.set(id, [...(rows.get(id) ?? []), `"${rule}" (${kind})`]);
+    return new Map([...rows].map(([id, all]) => [id, all.join(' and ')]));
+  };
+  const before = wording(base), after = wording(tip);
+  return [...new Set([...before.keys(), ...after.keys()])].filter(id => before.get(id) !== after.get(id)).map(id => {
+    const old = before.get(id), row = after.get(id);
+    return !old ? `added ${id}: ${row}` : !row ? `dropped ${id}: ${old}` : `reworded ${id}: ${old} -> ${row}`;
+  });
 }
 
 // Row quality: one short plain sentence with at most one condition, and a kind that matches the id and names a real parent.

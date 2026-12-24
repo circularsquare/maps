@@ -69,9 +69,6 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   `--why "<decision and reason>"`; one save per flag). Compare with `--new <main tree's app/src/wasm/track>` to see whether master already
   fails. Approve only what Anita or a decision covers; `--all` only when she approves replacing the whole reference. Every flag: the
   script's top.
-- If `docs/track-rules.md` gains rule rows or words, tell Anita directly in the message reporting that landing.
-  Include the before and after counts for both rule rows and words for that tree, even in a round.
-  Growth alone never blocks a landing.
 - Quote the final changelog ids it prints; check each change has its item, with an area. A moved item that repeats or contradicts an
   unpublished one: merge or hide it yourself (`changelog.py reword`, `hide`), tell her in one line, no question. A `WARNING overlap` names
   another board tree that changed the same files: tell its agent.
@@ -80,6 +77,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   land with `--left T-x "<what is left>"`, or file the rest and add `--rest T-y`. Never `tasks.py close` a landed code task. A left step
   only you can run: run it, and resume the worker to check it and report `Fate: done`.
 - `--no-close-check "<why>"` only when both reviewers fail. `--goal-ok <ask id>` only for a `further away` verdict, with her answered ask.
+- `--rules-ok "<her words>"` or `--rules-ok <answered ask id>` when the tree adds, rewords or drops a `docs/track-rules.md` row: show her the rows first.
 - A `--task`'s notes with a `## Deletes` block are the `--deletes` file without the flag.
 - **Live worker guard**: `finish`, `land` and `remove` refuse while the tree's worker runs or has run since the finish began. Wait for its
   report, then finish again.

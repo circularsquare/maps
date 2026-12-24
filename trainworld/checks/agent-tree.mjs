@@ -4,6 +4,7 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>] [--no-close-check "<why>" | --goal-ok <ask id>]
+//        [--rules-ok "<Anita's words>"|<answered ask id>]   needed when the tree adds, rewords or drops a docs/track-rules.md row
 //        [--pin|--stopped "<held.save>:<id,id,...>" --why "<decision and reason>"] (repeat per save)
 //        [--rail-loss "<held.save>" --why "<decision and reason>"] (repeat per save)
 //        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
@@ -963,10 +964,19 @@ function stageLanding(dir) {
   return pre.tw;
 }
 
-export function trackRulesNotice(dir, base, tip, finish, main = maps) {
-  const read = ref => git(dir, 'ls-tree', '--name-only', ref, '--', TRACK_RULES)
-    ? gitRaw(dir, 'show', `${ref}:${TRACK_RULES}`) : '';
-  return ruleChanges(read(base), read(tip), main, finish);
+// Anita decides the track rules: throws when the tree changes rule rows without her OK, else returns her words for the ledger.
+function rulesOk(dir, given = '') {
+  const ok = given.trim();
+  const base = git(dir, 'merge-base', 'master', 'HEAD'), file = path.join(dir, TRACK_RULES);
+  const old = git(dir, 'ls-tree', '--name-only', base, '--', TRACK_RULES) ? gitRaw(dir, 'show', `${base}:${TRACK_RULES}`) : '';
+  const rows = ruleChanges(old, fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
+  if (!rows.length) return undefined;
+  const ask = /^a-\d/.test(ok);
+  const words = ask ? readLedger(path.join(maps, 'trainworld/notes/asks-log.jsonl')).find(e => e.event === 'answer' && e.id === ok && e.note?.trim())?.note
+    : ok.startsWith('--') ? '' : ok;
+  if (words) return ask ? `${ok}: ${words}` : words;
+  throw new Error(`docs/track-rules.md changes rule rows without Anita's OK${ask ? ` (${ok} has no recorded answer)` : ''}:\n  ${rows.join('\n  ')}\n`
+    + 'Show her these rows, then land with finish and --rules-ok "<her words>" or --rules-ok <id of the ask she answered>');
 }
 
 // Match pipeline/run_commit.py and tools/tasks.py so a brief concurrent index.lock does not abort a landing.
@@ -1099,17 +1109,6 @@ function landTree(s, turn) {
   if (!result) return null;
   say(`master is now ${git(maps, 'log', '-1', '--format=%h %s', result.commit)}`);
   return result;
-}
-
-function noticeRules(s, { tw, base, commit }) {
-  const { dir, name: treeName } = s;
-  if (tw.includes(TRACK_RULES)) {
-    try {
-      tell(`${treeName}: ${trackRulesNotice(dir, base, commit, s)}`);
-    } catch (e) {
-      tell(`${treeName}: Check row and word counts and compare docs/track-rules.md with the plan manually before reporting to Anita. ${e.message.split('\n')[0]}`);
-    }
-  }
 }
 
 // T-4571, T-4881: a landing holds this file ({pid, since}) from before its final rebase until its commit is on master and its changelog
@@ -1483,7 +1482,7 @@ function parseFinish(args) {
       if (i + 1 >= rest.length || !o.left.length) bad(`${a} needs a value and follows the --left it belongs to`);
       o.left[o.left.length - 1][a.slice(7)] = rest[++i];
     }
-    else if (['--task', '--outcome', '--notes', '--rest', '--log', '--no-close-check', '--goal-ok'].includes(a)) {
+    else if (['--task', '--outcome', '--notes', '--rest', '--log', '--no-close-check', '--goal-ok', '--rules-ok'].includes(a)) {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
       o[a.slice(2)] = rest[++i];
     } else if (GATE_FLAGS[a]) {
@@ -1542,7 +1541,7 @@ function finishLanding(s, res, line, failAt) {
   const rows = [];
   each(2, ({ commit, base, tw }, item) => {
     rows.push({ t: new Date().toISOString(), tree: item.name, task: item.tasks.join(','), tasks: item.tasks,
-      left: item.left.map(l => l.id), change: item.gate.change, commit: git(maps, 'rev-parse', '--short', commit), lines: grossLines(maps, base, commit) });
+      left: item.left.map(l => l.id), change: item.gate.change, commit: git(maps, 'rev-parse', '--short', commit), lines: grossLines(maps, base, commit), rulesOk: item.rulesOk });
     line(item, 2, `landed ${item.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s', commit)} (${tw.length} trainworld file(s); ${res.checks})`);
   });
   try {
@@ -1551,7 +1550,6 @@ function finishLanding(s, res, line, failAt) {
   } catch (e) { warn(`the landings ledger was not written: ${e.message.split('\n')[0]}`); }
   if (res.entries) each(2, alignBranch);
   each(1, (entry, item) => {
-    noticeRules(item, entry);
     const { moved, dup } = moveChangelog(item.dir);
     item.state.moved = moved;
     if (moved.length || dup) {
@@ -1572,6 +1570,8 @@ async function finishRound(specs, listProcesses) {
     if (inside) { console.error(`finish stopped before changing anything: ${inside}`); process.exit(1); }
     const p = inProgress(s.dir);
     if (p) { console.error(`finish stopped before changing anything: ${p}`); process.exit(1); }
+    try { s.rulesOk = rulesOk(s.dir, s['rules-ok']); }
+    catch (e) { console.error(`finish ${s.name} stopped before changing anything: ${e.message}`); process.exit(1); }
     s.sim = touchesSim(treeFiles(s.dir));
     if (s.pins.length && !s.sim) { console.error('Held save approvals require a sim change'); process.exit(2); }
     s.state = { moved: [], landed: false, removed: false, doneTasks: [], leftDone: [] };
@@ -1829,6 +1829,7 @@ if (cmd === 'delete') {
     else words.push(a);
   }
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
+  try { rulesOk(dir); } catch (e) { fail(e.message); }
   if (dry) {
     const pre = preflight(dir);
     if (pre.error) fail(pre.error);
@@ -1856,7 +1857,6 @@ if (cmd === 'delete') {
     onTree: (_n, turn) => {
       const spec = { name, dir, branch, message, skipChecks };
       const res = landTree(spec, turn);
-      noticeRules(spec, res);
       console.log(res.checks);
       return { simChanged: res.simChanged };
     },

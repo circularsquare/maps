@@ -184,5 +184,5 @@ One plain sentence per row, max 30 words, max one condition. Paths are under `tr
 ## Part C: Keeping the table
 
 - **Rows change only with behaviour.** Bug fixes match an existing row and leave this page alone.
-- **Enforcement.** `checks/gates.mjs` runs `checks/track-rules.mjs` (row shape, links, max 5 tests per row, and new `sim/src/track/` tests outside service, capacity, boarding and buses); landing reports row/word changes and unlisted rows.
+- **Enforcement.** `checks/gates.mjs` runs `checks/track-rules.mjs` (row shape, links, max 5 tests per row, and new `sim/src/track/` tests outside service, capacity, boarding and buses). A landing that adds, rewords or drops a row needs Anita's OK (`--rules-ok`).
 - **Folded:** `E1>R3`, `E3>R3`, `E12>E9`, `E27>E7`, `R15>R14`, `R20>R21`, `R23>R44`, `R29>R27`, `R30>D1`, `R31>R12`, `R79>R78`.

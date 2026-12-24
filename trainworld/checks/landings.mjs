@@ -1,6 +1,6 @@
 // T-5502: the landings ledger. agent-tree.mjs finish appends one row per landing to the main tree's notes/landings.jsonl
-// ({t, tree, task, tasks, left, change, commit, lines: {added, removed}}, the gated source lines the landed commit adds and
-// removes) and prints the UTC day's totals.
+// ({t, tree, task, tasks, left, change, commit, lines: {added, removed}, rulesOk}, the gated source lines the landed commit adds and
+// removes, and Anita's OK when it changed track rule rows) and prints the UTC day's totals.
 // Run: node trainworld/checks/landings.mjs [<YYYY-MM-DD>]   that day's totals (default today, UTC)
 
 import { execFileSync } from 'node:child_process';

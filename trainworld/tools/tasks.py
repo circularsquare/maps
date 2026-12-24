@@ -111,12 +111,12 @@ PLAN_OLD_DAYS = 2   # upnext add and launch caution over a plan older than this
 HANDOFF_LINES = 70   # check flags a longer notes/handoff.md (Anita 12-16)
 HANDOFF_WORLD_LINES = 60   # check flags a longer notes/handoff-world.md (Anita 12-10)
 # The rule files agents and orchestrators load whole, and the most characters each (a pattern: its files together) may hold.
-# A full file is cut before anything is added. T-7698's cut versions fit 15000, 22500, 70000 and 13000: lower these with them.
+# A full file is cut before anything is added.
 RULE_FILE_CHARS = (
     ("CLAUDE.md", 15000),
     ("docs/orchestrator.md", 22500),
     ("docs/orchestrator/*.md", 70000),
-    ("docs/orchestrator-world.md", 20000),
+    ("docs/orchestrator-world.md", 13000),
 )
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # docs/orchestrator/tasks.md "Task fields"
 # The lines whose tasks the world-data orchestrator owns (docs/orchestrator-world.md "What you own" names them)
