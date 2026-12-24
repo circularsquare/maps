@@ -941,7 +941,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6814 [P2] {L:borders} The US no-cut solve's clean-up
   - Context: US solved with no cut at 25 km on 12-19 (freeze 20261219-110022): between 4.21 to 3.64, far 0.234 to 0.219, trips flat; headers, airports, water and NYC riders checked, hospital pool rerun. Left: the plan's deletes (old US curve and TIGER water code), docs, notes.
   - Goal: No US-only commute curve or TIGER water code is left, and the docs and data register say the US runs with no cut at 25 km.
-  - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
+  - Other: Plan: notes/T-6814-left-plan.md; notes/T-6293-us.md
 - T-7178 [P3] {L:borders} No-cut docs for the countries solved since December
   - Context: Country docs and data register rows still say the old reach. Solved so far: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia, Egypt, Vietnam, Venezuela, Saudi Arabia, Canada (zones redrawn too); 18 more run from 12-21. Reaches and farm shares: notes/no-cut-plan.md, pipeline/borders.json. New sources: artifacts/trainworld/scratch/reach-next/findings.md.
   - Goal: Each country's doc and register row say its reach, the share where used, and the source.
