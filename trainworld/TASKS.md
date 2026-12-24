@@ -68,10 +68,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Every country now commutes by one distance setting, so the fitted and borrowed curves, the continuous-city list and the near-line fade do nothing in a build, but docs and agents keep describing them. The 34 small places left on the old curve read it from their own files. Split from T-5548.
   - Goal: One commute rule in the pipeline, with the unused curve settings, code and files gone
   - Other: notes/docs-review/world.md
+- T-7723 [P3] {L:world-tooling} Driving in the hills inside a zone is too fast
+  - Context: Driving times inside a zone follow winding roads but use flat-land speeds, so cars beat trains by more than they should in hilly places. Trips between zones already slow down on slopes. Found 12-24 planning Nepal; Switzerland and others may be affected, not measured.
+  - Goal: A drive in hilly country takes about as long as it really does
+  - Other: notes/T-3764-himalaya.md 'Terrain'
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
+- T-7721 [P3] {L:new-countries} Nepal and Bhutan are in the game
+  - Context: Hers 12-24, after West Africa; they go first because their map data is on disk. The plan is in notes/T-3764-himalaya.md: 18 zones in Nepal (28.9M people), one in Bhutan (0.8M), both on census totals.
+  - Goal: You can start in Kathmandu, Pokhara or Thimphu, with trips to the Indian cities beside them
+  - Other: notes/T-3764-himalaya.md
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
@@ -970,6 +978,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7634 [P2] {L:borders} Helsinki commutes too short, Moscow and St Petersburg probably
   - Context: Straight-line mean, 0.5.1 against real: Helsinki area 7.0 km against 9.3; Moscow 7.8 against about 12.8 (mostly drivers); St Petersburg 6.5 against about 13 (one weak source). Mexico City, Berlin match; Los Angeles runs long. Finland is at reach 10, Russia at 8; Rostov already fits 8. Sources: artifacts/trainworld/scratch/commute-check/findings.md
   - Goal: Finland's and Russia's reach set from trial fits against real figures, and re-solved with her yes
+- T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land
+  - Context: Zones in north India were drawn before Nepal and Bhutan were planned, so they hold about 208,000 people of Nepal and the Bhutanese town of Samdrup Jongkhar. Seven Indian zones, plus one needing a fix by hand.
+  - Goal: Every town in Nepal and Bhutan belongs to its own country
+  - Other: After T-7721; notes/T-3764-himalaya.md 'Land already inside shipped packs'
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
