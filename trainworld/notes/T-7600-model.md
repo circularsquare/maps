@@ -48,6 +48,18 @@ Every long trip, by any way of travelling, is one of four kinds.
 - Nearby trips: Ireland and Austria too high, the Netherlands too low, Turkey, India and Brazil about double.
 - Beijing to Shanghai falls well under real.
 
+## Inconsistencies (listed to her 12-24; none decided)
+
+1. Density boost is half strength for domestic, full for abroad.
+2. Holiday places count for faraway trips, not nearby ones.
+3. Nearby domestic grows with the people within reach; nearby abroad does not (abroad keeps today's rule).
+4. People in small countries make more long trips in all (a year: Luxembourg 59, Netherlands 53, US 37), since the
+   domestic pot is nearly full almost anywhere and trips abroad come on top. Real nearby figures for the Netherlands
+   and Switzerland don't say it is too many; Luxembourg has no figure.
+
+Fine as they are: density boost not in nearby trips; everyday trips from surveys and not income; richer places only
+abroad (one income per country, her call).
+
 ## Open
 
 1. The exact run of the whole model (running 12-24). The figures so far are a quick version.
