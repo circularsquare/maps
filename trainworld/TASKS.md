@@ -65,8 +65,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: gravity.mean_trip_km in a pack's header is written when the city is built and copied on by a country solve, so checks/pack_gate.py tests the old number against 2-25 km (St Petersburg says 7.84, today 6.58). Either the solve writes the new one or the gate works it out. Written in sim/src/demand/pack.rs; nothing in the game uses it.
   - Goal: After a country solve, pack_gate checks the commute the city has now
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
-  - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Still missing after it: the rest of Africa, Nepal, Bhutan, Sri Lanka, Yemen, Papua New Guinea and the Pacific.
-  - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali.
+  - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
+  - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.

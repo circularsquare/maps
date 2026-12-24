@@ -26,7 +26,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 2. **Argentina at 8 km (was 5), Ecuador at 5 (was 7), Iraq and Afghanistan at 7 (were 5): solved and accepted 12-24 08:20** (figures in no-cut-plan.md). Data jobs may start again (main orchestrator, 08:35). Later reach changes: set borders.json
    first, with no queue job running. Argentina and Ecuador are her 12-23 calls (she said 9, to match a mean of 9.4 km; 8 is the reach that gives it, told to her). Still to question: the half share for farm and family workers. Docs of all this: T-7178.
    **New countries, T-3764** (her 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya"): helper sahel-plan plans Libya, Senegal, Gambia,
-   Guinea-Bissau, Mauritania, Mali; plan in notes/T-3764-sahel.md, kit scratch/t3764-sahel. Build and join only after the hotfix is out of the way.
+   Guinea-Bissau, Mauritania, Mali; plan in notes/T-3764-sahel.md, kit scratch/t3764-sahel. Build and join only after the hotfix is out of the way. Then Nepal, Bhutan and Sri Lanka (hers, 12-24).
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
    places' trips from afar). The "Before and after" tab: http://localhost:8800/twtrips/. India to China and Bangladesh come out at 10 x real,
