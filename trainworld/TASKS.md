@@ -209,6 +209,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found with T-7651: a save keeps two lines spaced alike at a merge long after their trains stopped matching (Arab Homeland: line 87 runs 0.8 trains an hour, its trains could run 1.5). The first real edit then moves another line by 20 minutes and calculates everything.
   - Goal: An edit moves only lines it concerns, also in an old save
   - Other: notes/T-7651.md. Changes T-3233: a load keeps saved spacing
+- T-7654 [P2] {L:edit-speed} Adding one train rarely moves an unrelated line
+  - Context: Found counting for T-7652: on the typical player save, 7 of 50 edits that add or take one train move line 27 by 3.4 minutes, though it isn't the line edited. Over 3 minutes means everything is calculated again. With fresh spacing it is still 6 of 50, so old saves aren't the cause.
+  - Goal: Changing one line's trains calculates everything only when it should
+  - Other: notes/T-7652-plan.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
