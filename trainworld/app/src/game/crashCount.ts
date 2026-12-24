@@ -17,6 +17,8 @@ export interface CrashReport { v: string; line: string; device: "phone" | "compu
 
 /** T-7173: English line from the last recovered crowding/capacity refusal in a demand worker. */
 export const demandRecovered = signal("");
+/** T-7606: a solve's figures have a hole in them (`why`, in words), and what came of it */
+export const figuresHole = (why: string, then: string) => { demandRecovered.value = `hole in figures: ${why}, ${then}`; }; // i18n-ignore
 
 const MAX_LINE = 120;
 

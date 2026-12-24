@@ -310,6 +310,19 @@ function alignParts(list: readonly PeriodResult[]): readonly PeriodResult[] {
   });
 }
 
+/** T-7606: a result with a hole that is shown all the same (`Solve.holed`), in place: what it lacks and every number that
+ * is not one is 0, so all that is added up from it shows and pays 0 there. (The corridor book is every result's.) */
+export function holeAsZero({ corridorBook: _, ...r }: PeriodResult) {
+  const fix = (x: unknown) => {
+    if (!x || typeof x !== "object") return;
+    const o = x as Record<string, unknown>;
+    for (const k in o) if (typeof o[k] !== "number") fix(o[k]); else if (!Number.isFinite(o[k])) o[k] = 0;
+  };
+  // (a population with no solve of the period gives its zone an empty row, `summary`'s 14 numbers)
+  for (const row of Object.values(r.citySummary)) while (row.length < 14) row.push(0);
+  fix(r);
+}
+
 /** (`order`, T-3373 B: the zones' order a solving worker adds them in, the registry's, so a kind of day's totals, which
  * add the zones in their keys' order, come out the same as from one worker's result) */
 export function addParts(parts: readonly PeriodResult[], order?: ReadonlyMap<CityId, number>): PeriodResult {

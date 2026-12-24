@@ -28,6 +28,7 @@ import {
   cacheAvailable,
   canonical, withCounts,
   coarseOf,
+  finiteTotals,
   fromStored,
   holdsAhead,
   keptModes,
@@ -209,6 +210,7 @@ export class DemandClientCache {
   private applyCache(svc: Service, ids: Ids, stored: StoredDemand, hash: string, cities: CityId[], standIn = false) {
     const days = fromStored(stored, ids, INTERCITY_PLACES.length);
     if (days.length !== DEMAND_DAYS.length) throw new Error("days");
+    if (!finiteTotals(days)) throw new Error("totals"); // (T-7606: a miss, as any other)
     // T-5453: a stand-in's zones this solve no longer covers are not shown as solved
     const own = new Set(cities);
     for (const d of days) for (const id of d.cities.keys()) if (!own.has(id)) d.cities.delete(id);
@@ -269,6 +271,7 @@ export class DemandClientCache {
     if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active) return skip("off");
     const days = this.h.pub.days;
     if (days.some((d) => d.view?.version !== s.version)) return skip("days");
+    if (s.holed) return skip("holed"); // (T-7606: a missing period reads as a plain 0 once kept)
     // (held here through the waits below: a newer solve may replace `s`, and its final what `settled` holds)
     const { svc } = s;
     if (svc.standInZone) return skip("standInZone");
@@ -329,7 +332,7 @@ export class DemandClientCache {
     const v = days[0]?.view?.version;
     if (v === undefined || !days.every((d) => d.view?.final)) return;
     const s = this.h.log.find((x) => x.version === v);
-    if (!s || s.svc === svc || s.svc.standInZone) return;
+    if (!s || s.holed || s.svc === svc || s.svc.standInZone) return;
     const wait = this.standInAt + STAND_IN_GAP_MS - performance.now();
     if (wait > 0) return void (clearTimeout(this.standInTimer), this.standInTimer = window.setTimeout(() => void this.writeStandIn(), wait));
     // (not bumped: a final's write supersedes this one, never this one a final's)

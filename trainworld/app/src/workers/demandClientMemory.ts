@@ -453,10 +453,10 @@ export class DemandClientMemory {
     return held;
   }
 
-  /** a solve's rounds are still out with the solving workers */
+  /** a solve's rounds are still out with the solving workers (T-7606: a refused one's last rounds are no one's) */
   solving(): boolean {
     const s = this.h.cur;
-    return !!s && (s.published < ROUNDS || this.h.solver.doneBy.size < this.h.computeN);
+    return !!s && (s.published < ROUNDS || (!s.refused && this.h.solver.doneBy.size < this.h.computeN));
   }
 
   /** ms until nothing is in flight and the network has been still for MEM_QUIET_MS (0: now). Never
@@ -464,7 +464,7 @@ export class DemandClientMemory {
   private quietIn(): number {
     const s = this.h.cur;
     if (this.h.status !== "ready" || this.respawn.size || this.h.waiting || this.h.bars.job || this.h.hold || !this.allReady() || this.h.queries.pendingQueries.size) return MEM_RETRY_MS;
-    if (s && (s.published < ROUNDS || this.h.solver.doneBy.size < this.h.computeN || (!s.rough && s.refinedAt === undefined))) return MEM_RETRY_MS;
+    if (s && (this.solving() || (!s.rough && !s.refused && s.refinedAt === undefined))) return MEM_RETRY_MS;
     if (this.h.packs.fetchingUndecided.size || [...this.h.packs.fetching].some((x) => !this.h.packs.opened.has(x)) || [...this.h.packs.fetchingBare].some((x) => !this.h.packs.bareOpen.has(x)) || [...this.h.packs.auxFetching].some((x) => !this.h.packs.auxOpen.has(x))) return MEM_RETRY_MS;
     return Math.max(0, this.lastStir + MEM_QUIET_MS - performance.now());
   }

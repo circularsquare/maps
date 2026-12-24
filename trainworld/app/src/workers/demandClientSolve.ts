@@ -14,7 +14,7 @@ import {
   solveRestarted,
 } from "../game/demand";
 import { isMemoryFailure } from "../game/loadText";
-import { demandRecovered } from "../game/crashCount";
+import { demandRecovered, figuresHole } from "../game/crashCount";
 import { markAlive, markStep, memoryResolve } from "../game/loading";
 import { loadPace } from "../game/loadBar";
 import { PERIODS, periodsMatch } from "../game/periods";
@@ -25,7 +25,7 @@ import { DEBUG_LOD } from "./demandLodState";
 import { everyPeriodOnce, mergeSums } from "./demandQueries";
 import { SNAP_MAX_BYTES, type Snapshot } from "./demandShown";
 import { isQuery, type FromDemand, type SplitPlan, type ToDemand } from "./demandProtocol";
-import { addParts } from "./demandSums";
+import { addParts, holeAsZero } from "./demandSums";
 import { MARKET_UNIT } from "./demandPlan";
 import { MARKET } from "./demandCache";
 import type { Box } from "./demandClusters";
@@ -232,7 +232,8 @@ export class DemandClientSolve {
     return svc.lines.some((l) => had.get(l.id) !== l.stops.join(","));
   }
 
-  dispatch(svc: Service, arrivedAt: number, refresh = false) {
+  /** (T-7606 `refused`: the solve of `svc` whose figures had a hole, asked for again with nothing kept) */
+  dispatch(svc: Service, arrivedAt: number, refresh = false, refused?: Solve) {
     this.h.memCtrl.capPool();
     this.doneBy.clear();
     this.h.pub.clearRefreshTimer();
@@ -252,7 +253,7 @@ export class DemandClientSolve {
     // (`newZones`) takes the rounds' figures for itself alone, and every line keeps its final figures.
     const shown = cityDemandViews.peek();
     const unshown = cities.some((id) => !shown.has(id));
-    const showEstimates = !demandView.peek()?.final || (!!this.h.hold && !this.h.cache.cacheShown());
+    const showEstimates = !demandView.peek()?.final || (!!this.h.hold && !this.h.cache.cacheShown()) || !!refused?.showEstimates;
     const newZones = !showEstimates && unshown;
     // (T-2560: a cached result's network solved again after its card went, as under the card)
     const barrier = showEstimates || newZones || !!this.h.hold || svc === this.h.cacheSolve;
@@ -268,7 +269,7 @@ export class DemandClientSolve {
       prev.cutAfter = Math.round(performance.now() - prev.sentAt);
       solveRestarted.value++;
     }
-    this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}) };
+    this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}), ...(refused ? { fresh: true } : {}) };
     this.h.log.push(this.h.cur);
     if (this.h.log.length > 50) this.h.log.shift();
     // (T-2188: the refresh shows nothing unless an edit waits for it, `showRefresh`)
@@ -295,12 +296,45 @@ export class DemandClientSolve {
     // cluster goes ahead of it
     const focused = barrier && next.length > 0 && this.h.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.h.cur.focused = true;
-    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}), ...(refused ? { fresh: true } : {}) };
     if (!barrier && this.snapOn()) msg.snap = this.h.cur.snap = true;
     this.postSolve(msg);
     if (barrier) this.h.pub.askTurn();
     this.h.bars.progress(); // T-243: a held game's solve shows its progress even with nothing to load
     this.h.memCtrl.releaseRespawnWaits();
+  }
+
+  /** T-7606: a zone `s` covers that some of the periods `res` have and others lack (one lacking from all of them is
+   * only counted, in `receive`: a false alarm there would hold a player's figures for good) */
+  private zoneGap(s: Solve, res: readonly Result[]): boolean {
+    return s.cities.some((id) => { const n = res.filter((r) => r.citySummary[id]).length; return n > 0 && n < res.length; });
+  }
+
+  /**
+   * T-7606: `s`'s figures have a hole (`why`): true when none of what it sends from now on is taken. Its network is
+   * asked for again once with nothing kept; when that has a hole too, the last finished figures stay and nothing waits
+   * for it any more. With none of this game to keep (a first load) it goes on and shows what it has, uncached (`holed`):
+   * figures a little short beat a game that does not open. (A rough solve's whole solve follows.)
+   */
+  private refuse(s: Solve, why: string): boolean {
+    const show = !!s.fresh && s.showEstimates;
+    if (show && s.holed) return false;
+    const then = show ? "shown as they are" : s.rough ? "whole solve follows" : !s.fresh ? "asked again" : "last figures kept"; // i18n-ignore
+    figuresHole(why, then);
+    console.warn(`demand: hole in v${s.version}'s figures: ${why}, ${then}`); // i18n-ignore
+    if (show) { s.holed = true; return false; }
+    s.refused = true;
+    if (!s.rough && !s.fresh) { this.dispatch(s.svc, s.arrivedAt, !!s.refresh, s); return true; }
+    // the workers in step wait for a round it will never publish: they run to its end, since what waits for their job
+    // (a zone to open at another level, which the next solve needs) would wait for good
+    if (s.barrier !== false) for (const w of this.h.workers.slice(0, this.h.computeN)) w.postMessage({ kind: "go", version: s.version, round: ROUNDS, group: 1 } satisfies ToDemand);
+    if (s.rough) return true;
+    s.published = ROUNDS; // over, for `firm` and everything else that asks whether a solve still runs
+    s.ahead = undefined;
+    this.h.memCtrl.refreshing = false;
+    memoryResolve.value = false;
+    this.h.pub.keepLast(s);
+    return true;
   }
 
   /** A solve to every worker, each solving worker told its part of the origins (T-1543). */
@@ -532,7 +566,7 @@ export class DemandClientSolve {
       rowsCanCome(msg.corridorKey);
     }
     const s = this.h.cur;
-    if (!s || msg.version !== s.version) return; // superseded
+    if (!s || msg.version !== s.version || (s.refused && msg.kind !== "done")) return; // superseded, or refused
     if (msg.kind === "done") {
       this.h.memCtrl.noteMem(i, msg.memBytes, msg.heap, true);
       if (i < this.h.computeN) this.doneBy.add(i);
@@ -558,7 +592,8 @@ export class DemandClientSolve {
         }
         (s.localHeld ??= [])[i] = !!msg.localHeld;
         if (this.doneBy.size >= this.h.computeN) {
-          this.h.pub.solveDone(s);
+          // (T-7606: a refused solve gave no figures: nothing to count, cache or deal by)
+          if (!s.refused) this.h.pub.solveDone(s);
           this.h.queries.staleDone();
         }
       }
@@ -610,6 +645,11 @@ export class DemandClientSolve {
       }
       return;
     }
+    // T-7606: before a part is added to the others or a period goes to its round
+    if (msg.hole) {
+      if (this.refuse(s, msg.hole)) return;
+      holeAsZero(msg);
+    }
     const got = s.got;
     if (msg.part) {
       // T-1543: a part of a period's origins: the period goes on once every part is in, added up,
@@ -648,6 +688,7 @@ export class DemandClientSolve {
         return;
       }
       if (round <= e.published) return;
+      if (this.zoneGap(s, res as Result[]) && this.refuse(s, "zone missing from some periods")) return; // i18n-ignore
       e.published = round;
       (e.roundAt ??= [])[round] = performance.now();
       if (round === EARLY_ROUND) e.steps = undefined;
@@ -672,7 +713,10 @@ export class DemandClientSolve {
     // Never publish a mixture of population/period rounds: fast workers may be ahead.
     for (let round = s.published + 1; round <= ROUNDS; round++) {
       if (!got.byRound[round].every(Boolean)) break;
-      got.results = got.byRound[round];
+      const res = got.byRound[round] as Result[];
+      if (this.zoneGap(s, res) && this.refuse(s, "zone missing from some periods")) return; // i18n-ignore
+      if (round === ROUNDS && !s.holed && s.cities.some((id) => !res[0].citySummary[id])) demandRecovered.value = "zone missing from every period, shown without it"; // i18n-ignore
+      got.results = res;
       s.published = round;
       (s.roundAt ??= [])[round] = performance.now();
       // T-4433: a round shown (a load's are) covers its zones, so a bare copy of one answers nothing from now on: on a phone,

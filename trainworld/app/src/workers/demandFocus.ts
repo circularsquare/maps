@@ -6,7 +6,7 @@
 // the zones it solves, at most FOCUS_MAX_ZONES, while their figures or answers are needed.
 
 import type { CityId } from "../game/cities";
-import { demandRecovered } from "../game/crashCount";
+import { demandRecovered, figuresHole } from "../game/crashCount";
 import type { FromDemand, ToDemand } from "./demandProtocol";
 import { SUM_FLAGS } from "./exactSum";
 import { postAttractions } from "./demandAttractions";
@@ -134,6 +134,8 @@ export class FocusPool {
     const mem = (msg as { memBytes?: number }).memBytes;
     if (mem) this.mem[i] = mem;
     if (msg.kind === "failed" || msg.kind === "dead") return this.fail(`focus worker ${i}: ${msg.error}`); // i18n-ignore
+    // T-7606: the main pool's solve gives these zones their figures
+    if (msg.kind === "result" && msg.hole) { figuresHole(msg.hole, "side pool ended"); return this.fail(`focus worker ${i}: ${msg.hole}`); } // i18n-ignore
     if (msg.kind === "opened") {
       for (const r of msg.rejected ?? []) if (!r.market) return this.fail(`focus worker ${i}: ${r.id} did not open`); // i18n-ignore
       for (const id of Object.keys(msg.cityInfo) as CityId[]) {
