@@ -455,10 +455,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: new modes go out as 0.6, and before that 'we can just hide the new modes part so that people cant actually build any of this stuff'. Hiding buttons doesn't cover changed prices and speeds, so one set of rules is picked at start: today's in published builds, the new ones at their own address on 8800.
   - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
   - Other: Plan: notes/T-7581-plan.md 'Hidden until 0.6'. After T-7691; T-7595 waits for it
-- T-7699 [P3] {L:other-modes} {goal:T6} Removing a port takes it off its ferry lines (taking, 2026-12-24, agent t7699)
-  - Context: A port with a ferry line stopping there can't be removed today. Anita 12-24: the port goes and the line loses that stop, as with a train station (track rule R35, removing a station always works).
-  - Goal: Removing any port works, and its ferry lines keep running between their other stops
-  - Other: notes/docs-review/track-2.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks

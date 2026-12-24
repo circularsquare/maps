@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "a-2026-12-24-73",
+    "title": "OK to drop R110 and R111, fold R98",
+    "text": "Ask Anita: OK to drop R110 and R111, fold R98 into R97, and reword R44, D1, R6, R82, R97, D3 and R70 as above? (from r-5a2a97d9 Which track rules say nothing of their o, report)",
+    "since": "2026-12-24",
+    "by": "Which track rules say nothing of their o",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-74",
+    "title": "are the new \"point\" and \"Drag to move\"",
+    "text": "Ask Anita: are the new \"point\" and \"Drag to move\" texts OK? (from r-5a2a97d9 Which track rules say nothing of their o, report)",
+    "since": "2026-12-24",
+    "by": "Which track rules say nothing of their o",
+    "role": "main"
+  }
+]
