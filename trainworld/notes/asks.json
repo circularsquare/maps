@@ -16,19 +16,19 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-53",
-    "title": "could Baltin send the save, and say whether",
-    "text": "Ask Anita: could Baltin send the save, and say whether \"Calculate intercity trips\" is ticked? (from r-da4c68f9 T-7693, report)",
+    "id": "a-2026-12-24-55",
+    "title": "Write the shorter rules files over the old ones?",
+    "text": "The auto mode check refused the agent's step that writes the 13 shorter rules files over the old ones. May they be written once a second model finds no lost rules?",
     "since": "2026-12-24",
-    "by": "Why old networks earn less in 0.5.1",
+    "by": "orchestrator 23",
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-54",
-    "title": "add a line about riders to the update",
-    "text": "Ask Anita: add a line about riders to the update card for 0.4 saves, and the two missing lines to the notes? I'd do both. (from r-da4c68f9 T-7693, report)",
+    "id": "a-2026-12-24-56",
+    "title": "Text on the update card about earning less",
+    "text": "On the card a player sees when opening a v0.4 save, after the lines about track: 'Fewer people may ride in this version. Some commuters now work from home, everyday trips are shorter, and more people drive to the next city. Running costs stay about the same, so profit falls more than riders do.' OK?",
     "since": "2026-12-24",
-    "by": "Why old networks earn less in 0.5.1",
+    "by": "orchestrator 23",
     "role": "main"
   }
 ]
