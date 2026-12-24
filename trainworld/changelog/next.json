@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1079",
+      "text": "fixed manually placed bus stops moving to another station built nearby",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6490",
+      "by": "t6490",
+      "at": "2026-12-24T12:46:55Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1078",
       "text": "Trips are calculated faster after an edit in a big city on computers with few cores",
       "edited": null,
