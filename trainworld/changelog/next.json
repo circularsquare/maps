@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1087",
+      "text": "fixed stations not showing on some Android phones",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7670",
+      "by": "t7670",
+      "at": "2026-12-24T16:01:12Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true,
+      "note": "likely cause, not proven on such a phone: 16-bit whole numbers in the station shader (report 1798120031, PowerVR D-Series)"
+    },
+    {
       "id": "c1086",
       "text": "fixed trains waiting at passing tracks for a train that only turns back at that station",
       "edited": null,

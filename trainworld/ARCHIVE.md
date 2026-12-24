@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7670 [P2] {L:small-fixes} Stations don't draw on one Android phone (2026-12-24): One line where all shaders are compiled: a phone may otherwise use 16-bit whole numbers in fragment shaders, which breaks station boxes from station 2,520 up. Likely the cause of report 1798120031; not tried on such a phone. Close check (Neon): done.
 - T-7668 [P2] {L:checks} Tree builds count their own save level (2026-12-24): After copying the shared compiled files a tree always compiles its own crate again, so its save level and tests are its own. Release builds already did this. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7658 [P2] {L:passing-tracks} A train turning back at a station isn't passing it (2026-12-24): A line passes nothing at the station where it ends: it ranks after every line that goes on, so it moves no other line's stop and no train waits for it. Full suite and 11 held saves clean. Close check (Neon): done.
 - T-7599 [P2] {L:small-fixes} A full memory says so and reloads clean (2026-12-24): A track model that runs out of memory stops at once and the game asks for a reload, where it used to rebuild itself into the same full memory several times. A start that runs out is recorded as out of memory, and 32-bit browsers get the existing advice to use a 64-bit one. Close check (Neon): done. (on the worker's report; tree unchanged).
