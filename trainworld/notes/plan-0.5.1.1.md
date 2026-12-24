@@ -49,7 +49,7 @@ The build must say save level 110: `node artifacts/trainworld/scratch/r0511/leve
 
 ## Changelog
 
-On the board: Changelog, "v0.5.1.1" on the switch. It is tree r051's own changelog/next.json, so use that tree's tools/changelog.py. T-7554's line is r051-7, hidden:
+On the board: Changelog, "Hotfix 0.5.1.1" on the switch. It is tree r051's own changelog/next.json, so use that tree's tools/changelog.py. T-7554's line is r051-7, hidden:
 `changelog.py hide r051-7 --show` once its fix is in. After Anita's edits: translate, then `changelog.py publish --version v0.5.1.1` from r051 (it needs her start-menu line). No
 `agent-tree.mjs finish` on r051 before that. Afterwards take the entry out of serve.py's CHANGELOGS and hide the shipped copies in master's list: c1057 c1058 c1059 c1061 c1063 c1065 c1070 c1073 c1075 c1083.
 

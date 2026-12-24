@@ -4,17 +4,17 @@
 const CL_IDLE_MS = 1200;
 const CL_ALL_KEY = 'twboard.changelogAll';
 const CL_LIST_KEY = 'twboard.changelogList';
-let clPicked = null;        // the list she last clicked; null: clOpen's choice stands
+let clPicked = null;        // the list she last clicked in this tab; null: the first list opens
 try {
   CLS.next.all = localStorage.getItem(CL_ALL_KEY) === '1';
-  clPicked = localStorage.getItem(CL_LIST_KEY);
+  clPicked = sessionStorage.getItem(CL_LIST_KEY);
 } catch (e) { /* default view */ }
 if (clPicked) CL = CLS[clPicked] = CLS[clPicked] || clState(clPicked);
 
 /** Ids repeat between lists, so a request keeps the list it started from (`cl`), whatever is on screen when it answers. */
 const clUrl = (cl) => (cl.list === 'next' ? '_changelog' : `_changelog?list=${encodeURIComponent(cl.list)}`);
 const clKey = (id, cl = CL) => `cl:${cl.list}:${id}`;
-const clLabel = (list) => (list === 'next' ? 'Next update' : list);
+const clLabel = (list) => (list !== 'next' ? list : clLists.length > 1 ? 'Later update' : 'Next update');
 
 async function loadChangelog() {
   const cl = CL;
@@ -28,8 +28,8 @@ async function loadChangelog() {
     cl.data = await r.json();
     clLists = cl.data.lists || ['next'];
     cl.ok = true;
-    if (cl === CL && cl.list === 'next' && !clPicked && !cl.data.items.length && clLists[1]) {     // newest first
-      clOpen(clLists[1]);
+    if (cl === CL && !clPicked && cl.list !== clLists[0]) {     // a release's own list comes before the next update
+      clOpen(clLists[0]);
       return;
     }
   } catch (e) {
@@ -41,8 +41,8 @@ async function loadChangelog() {
 function clPick(list) {
   clPicked = list;
   try {
-    if (list) localStorage.setItem(CL_LIST_KEY, list);
-    else localStorage.removeItem(CL_LIST_KEY);
+    if (list) sessionStorage.setItem(CL_LIST_KEY, list);
+    else sessionStorage.removeItem(CL_LIST_KEY);
   } catch (e) { /* not remembered */ }
 }
 
@@ -479,7 +479,7 @@ function drawChangelog() {
   const all = q ? clWithHeadings(rows, rows.filter(matches)) : rows;
   const row = (it) => clItem(it, it.group ? rows.filter((c) => c.parent === it.id).length : 0);
   const hid = scope.filter((i) => i.hidden).length;
-  const next = CL.list === 'next';        // the roadmap and the start-menu line belong to the next update
+  const next = CL.list === 'next';        // the roadmap belongs to the next update
   const kids = [
     clSwitchRow(),
     next ? drawRoadmap() : null,
@@ -496,7 +496,7 @@ function drawChangelog() {
           title: 'Preview grouped by area as shown in the game',
           onclick: () => { CL.byArea = !CL.byArea; renderChangelog(); } }, CL.byArea ? 'File order' : 'Group by area'),
         el('button', { class: 'btn', type: 'button', onclick: clAddGroup }, 'Add group'))),
-    next ? clLineRow() : null,
+    CL.data.release === 'next' ? clLineRow() : null,     // a published list's line is in the game already
   ].filter(Boolean);
   if (!CL.ok) kids.push(el('p', { class: 'meta' }, 'Not saved: server not reachable'));
   if (!rows.length) kids.push(el('p', { class: 'meta' }, 'Nothing here yet'));

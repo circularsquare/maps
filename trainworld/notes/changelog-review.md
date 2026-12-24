@@ -248,3 +248,10 @@ the fold and how to undo it are in notes/T-7576.md. Files: artifacts/trainworld/
 - c1028 was a group with every sub-item hidden, which never reaches the game: Anita's words are now the plain item c1049.
 - c1048 is the commute highlight in Anita's final words; it replaces c940 and c853.
 - Edit speed lines against the beta (c569, c598, c629, c643, c647, c699, c861, c910) stay hidden until the timing against 0.4.7.4 shows them.
+
+## 2026-12-24, hotfix 0.5.1.1 (r051-1 to r051-16, tree r051's own list, at d8cc91819)
+
+None edited by Anita. Files: artifacts/trainworld/scratch/r0511/ (cl-pass1.md, cl-pass2.md, cl-ops2.json, cl-ops3.json).
+- Pass 1 (Neon against the code): hid r051-6 (T-7650 is a fallback, the cause isn't proven); r051-7 from fares to track; r051-5 out of the fix group; r051-11 and r051-16 into it; all lines start with "fixed".
+- Pass 2 (blind reader), pass 3: 5 rewords. Not taken: dropping r051-11 and r051-2, r051-16 at top level (about 75% likely), r051-7 before r051-12, r051-5 before r051-14.
+- Result: 9 lines and "small bug fixes" with 5; 1 hidden.
