@@ -33,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -296,27 +297,58 @@ class Field:
         departures are shared by (notes/T-376.md). With `by_country`, also each sum's terms added up
         by the field cell's country (T-5998), indexed as `wf.countries` plus a last bin for the cells
         with no country (-1, so index -1 is theirs too)."""
+        c, g, t, _ = self._terms(self.cells(lon, lat), country, inc_o, self.border_weights(country, inc_o))
+        ng, nt = float(g.sum()), float(t.sum())
+        return (ng, nt, *self._by_country(c, g, t)) if by_country else (ng, nt)
+
+    def trip_terms(self, lon, lat, country, inc_o):
+        """What a place's trips are shared by were there no border: the ground and tail sums over every cell of the
+        world with no border weight, then the terms that make trips, added up by country as `normalisers`' are. The
+        ground formula's trips fade where the tail takes over (intercity.rs `ground`), though its sum, like the ground
+        normaliser, counts them whole."""
+        c, g, t, tail = self._terms(self.cells(lon, lat, split=True), country, inc_o)
+        return (float(g.sum()), float(t.sum()), *self._by_country(c, g * (1.0 - tail), t))
+
+    @cached_property
+    def mixed(self):
+        """Whether each r4 cell, and each r3 cell, holds more than one country."""
+        lo = hi = self.wf.r5.country
+        out = []
+        for lv in (self.wf.r4, self.wf.r3):
+            lo, hi = np.minimum.reduceat(lo, lv.start), np.maximum.reduceat(hi, lv.start)
+            out.append(lo != hi)
+        return out
+
+    def cells(self, lon, lat, split=False):
+        """The field as a place sees it, every person once, as (level, cells, km): r5 within W.NEAR_KM, r4 to W.MID_KM,
+        r3 beyond. A coarse cell carries its most populous country, so Hong Kong is China's from afar; with `split` a
+        cell of more than one country is read at its finer cells instead."""
         wf = self.wf
         d3 = W.km(lon, lat, wf.r3.lon, wf.r3.lat)
-        far = np.nonzero(d3 > W.MID_KM)[0]
-        i4 = W._children(wf.r3, np.nonzero(d3 <= W.MID_KM)[0])
+        open3 = d3 <= W.MID_KM
+        if split:
+            open3 = open3 | self.mixed[1]
+        i4 = W._children(wf.r3, np.nonzero(open3)[0])
         d4 = W.km(lon, lat, wf.r4.lon[i4], wf.r4.lat[i4])
-        mid, i5 = i4[d4 > W.NEAR_KM], W._children(wf.r4, i4[d4 <= W.NEAR_KM])
+        open4 = d4 <= W.NEAR_KM
+        if split:
+            open4 = open4 | self.mixed[0][i4]
+        i5 = W._children(wf.r4, i4[open4])
         d5 = W.km(lon, lat, wf.r5.lon[i5], wf.r5.lat[i5])
-        parts = [(0, i5, d5), (1, mid, d4[d4 > W.NEAR_KM]), (2, far, d3[far])]
-        return self._sum_parts(parts, country, inc_o, by_country)
-
-    def r5_terms(self, lon, lat, country, inc_o, cells):
-        """Country terms for selected fine cells when no coarse cell represents a destination in the fit."""
-        r5 = self.wf.r5
-        d = W.km(lon, lat, r5.lon[cells], r5.lat[cells])
-        return self._sum_parts([(0, cells, d)], country, inc_o, True)[2:]
+        return [(0, i5, d5), (1, i4[~open4], d4[~open4]), (2, np.nonzero(~open3)[0], d3[~open3])]
 
     def border_weights(self, country, inc_o):
         general = self.rule["border"] * inc_o ** self.rule["border_eps"]
         return np.maximum(self.floor[country], general)
 
-    def _sum_parts(self, parts, country, inc_o, by_country):
+    def _by_country(self, c, *terms):
+        n = len(self.wf.countries)
+        k = np.where(c < 0, n, c)
+        return [np.bincount(k, x, n + 1) for x in terms]
+
+    def _terms(self, parts, country, inc_o, border=None):
+        """Per cell of `parts`: its country, its ground and tail terms, and the tail's share at its distance. `border`
+        weighs the cells of every other country (None: no border)."""
         wf = self.wf
         lv = [wf.r5, wf.r4, wf.r3]
         cat = lambda arrs: np.concatenate([arrs[l][ix] for l, ix, _ in parts])
@@ -324,22 +356,17 @@ class Field:
         c = np.concatenate([lv[l].country[ix] for l, ix, _ in parts])
         a, tb, inc = cat(self.a), cat(self.tb), cat(self.inc)
         rule = self.rule
-        b = np.where(c == country, 1.0, self.border_weights(country, inc_o)[c])
+        home = c == country
+        b = 1.0 if border is None else np.where(home, 1.0, border[c])
         if not self.off[country]:
             # T-6732: the destinations' resort factor on the far part, unfaded
-            home = c == country
             tb = tb + np.where(home, cat(self.ptb[0]), cat(self.ptb[1]))
         on0, on1 = rule["onset_km"]
         on = np.clip((d - on0) / (on1 - on0), 0, 1)
         ont = handover(d, rule)
         g_terms = b * a * on * np.maximum(d, rule["d0_km"]) ** -rule["A"]
         t_terms = b * tb * np.minimum(inc / inc_o, 1) ** rule["eps_t"] * ont * np.maximum(d, rule["D1_km"]) ** -rule["G"]
-        ng, nt = float(g_terms.sum()), float(t_terms.sum())
-        if not by_country:
-            return ng, nt
-        n = len(wf.countries)
-        k = np.where(c < 0, n, c)
-        return ng, nt, np.bincount(k, g_terms, n + 1), np.bincount(k, t_terms, n + 1)
+        return c, g_terms, t_terms, ont
 
     def cell_pop(self, lon, lat):
         """People in each place's H3 r5 cell (0 where the field has none)."""

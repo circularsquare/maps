@@ -1,16 +1,16 @@
 """T-6845 (T-6730 L1): one long-trip factor per directed country pair, fitted to trips abroad, in border_factors.json.
 
-    venv/Scripts/python.exe trainworld/pipeline/border_fit.py              fit and write border_factors.json (about 2 min)
+    venv/Scripts/python.exe trainworld/pipeline/border_fit.py              fit and write border_factors.json (about 3 min)
     venv/Scripts/python.exe trainworld/pipeline/border_fit.py --dry        fit and print, write nothing
     venv/Scripts/python.exe trainworld/pipeline/border_fit.py --unknown N  also list, for the hand table, the N pairs with
                                                                           the most trips that no figure fits (rule 5)
                                                                           and the N with a figure ODD x their origin's median
 
-A border's long trips are its factor times what the market would send across it with no border: the unit legs U[A, B],
-residents of A's places to the field's cells in B on the average day at factor 1 (ground legs Ug plus far legs Ut),
-under today's normalisers (their border weight is unchanged, so trips at home stay put). A pair's real factor is its
-target / U, the target being the first that applies (notes/T-6730-plan.md L1, notes/T-6730-level.md D), all in legs a
-day of A's residents to B:
+A border's long trips are its factor times what would cross it with no border: the unit legs U[A, B], residents of A's
+places to B on the average day at factor 1 (ground legs Ug plus far legs Ut), each place's budget shared over every cell
+of the world with no border weight. A factor so moves its own pair's trips only, and trips at home stay as they are. A
+pair's real factor is its target / U, the target being the first that applies (notes/T-6730-plan.md), all in legs a day
+of A's residents to B:
   1. her hand table (border_targets.json `guesses`): a written guess
   2. a land border (touching outlines or a fixed link, border_table.land_pairs): the smaller of GTMD and its overnight trips (border_targets.json `overnight`, then Eurostat
      tour_dem_ttw) x the origin's home ratio, the game's long trips at home over the country's surveyed overnight trips
@@ -23,15 +23,15 @@ day of A's residents to B:
 The medians are of the factors fitted to GTMD and air (rules 3 and 4), weighted by unit legs, so each is about the
 origin's (or destination's) trips over its unit legs.
 
-The level abroad (her rule A, 12-17) is applied after the fit, in `at_level`, the one place: every pair rises `lambda`
-of the way from its real factor toward no border, the origin's domestic level (kR on ground legs, kT on far ones) for
-its own mix of legs, and never falls; lambda is fitted so the world's legs abroad stay today's. A real figure above no
-border stays where it is (her 12-17: keep the jumps at the border). A closed border (borders.json commute factor 0)
-takes CLOSED of its open target and lift unless rule 1 sets the target. Its commutes and outings stay 0.
+The level abroad is applied after the fit, in `at_level`, the one place: every pair rises a share of the way from its
+real factor toward no border, the origin's level (kR on ground legs, kT on far ones) for its own mix of legs, the share
+being LIFT x the origin's income ^ LIFT_POWER; then every pair is multiplied by MULTIPLIER. A real figure above no
+border gets no lift (her 12-17: keep the jumps at the border). A closed border (borders.json commute factor 0) takes
+CLOSED of its open target and lift unless rule 1 sets the target. Its commutes and outings stay 0.
 The international survey pair floors (London-Paris and five more) are checks: the run reports each one's trips. With
 SURVEY_FLOORS on they raise both ways of their border until met, stored as the least factor the border may take.
-The fit reads the field as it is, so a change to the far weights (L2's visitors) or to the domestic levels is followed
-by running this again before the pass.
+The fit reads the field as it is, so a change to the far weights (L2's visitors) or to the domestic ground levels is
+followed by running this again before the pass.
 """
 import argparse
 import csv
@@ -55,6 +55,13 @@ TARGETS = HERE / "border_targets.json"
 GTMD = ROOT / "data/raw/gtmd2/GTMD2_trips.csv"
 EUROSTAT = ROOT / "data/raw/eurostat/tour_dem_ttw_2019.json"
 CLOSED = 0.1          # her 12-17: a closed border's long trips are "10% of what they would be otherwise"
+# her 12-23: "a mild shift" with the origin's income, 0.07527 being what makes the world's lift a flat 5% of the way
+LIFT, LIFT_POWER = 0.07527, 0.5
+MULTIPLIER = 1.2      # her 12-23, on every pair, "just a final tune"
+# No border's far level, T-6732's fitted ones. Its own numbers, not the registry rule's: holding a country's trips at home
+# back (T-7600) must not move its trips abroad.
+FAR_LEVEL = {"US": 2.001, "JP": 1.833}
+FAR_OPEN_AREA, FAR_DEFAULT = 3.899, 1.917
 SURVEY_FLOORS = False  # orchestrator 12-17, while her answer is open: city pair floors are checks and lift no border
 AIR_HIGH = 1.3      # FR24's May weekend sample against ONS (research/trips-abroad-by-border.md)
 AIR_HUB_MIN = 1000  # legs a day abroad by air before a country's connecting share is read
@@ -66,7 +73,9 @@ GTMD_FOLD = {"BES": "NLD", "CCK": "AUS", "CXR": "AUS", "GLP": "FRA", "GUF": "FRA
 SOURCES = ["hand", "closed", "survey", "eurostat", "gtmd", "gtmd-crossings", "land", "air", "default", "survey-pair"]
 FITTED = ("hand", "closed", "survey", "eurostat", "gtmd", "gtmd-crossings", "land", "air")
 SRC = {k: n for n, k in enumerate(SOURCES)}
-REPORT_PAIRS = "DE>SE FR>ES ES>FR JP>CN CN>JP DE>AT RS>DE EG>LY US>CA CA>US MX>US DK>SE SE>DK GB>FR FR>GB KP>CN IN>PK".split()
+REPORT_PAIRS = ("DE>SE FR>ES ES>FR JP>CN CN>JP DE>AT RS>DE EG>LY US>CA CA>US MX>US DK>SE SE>DK GB>FR FR>GB KP>CN IN>PK "
+                "BD>CN EG>JP").split()
+SMALL = "HK MO LU BH".split()  # places whose coarse field cell is a neighbour's, listed in the report
 
 
 def found(rel):
@@ -153,9 +162,19 @@ def rules(U, land, closed, gtmd, crossings, air, overnight, overnight_src, home,
     return f, src, T, dict(world=world, med_o=med_o, med_i=med_i, land_share=share)
 
 
+def far_levels(iso2, open_area):
+    """Each country's far level with no border (kT)."""
+    return np.array([FAR_OPEN_AREA if c in open_area else FAR_LEVEL.get(c, FAR_DEFAULT) for c in iso2])
+
+
+def lift_share(income):
+    """The share of its room each origin's pairs rise, from its income over the US's (at most 1)."""
+    return LIFT * income ** LIFT_POWER
+
+
 def lift_room(f, Ug, Ut, kR, kT):
-    """How far each pair's factor may rise toward no border: the origin's domestic level for the pair's mix of ground
-    and far unit legs (kR x Ug + kT x Ut over U) less its real factor, never below 0."""
+    """How far each pair's factor may rise toward no border: the origin's level for the pair's mix of ground and far
+    unit legs (kR x Ug + kT x Ut over U) less its real factor, never below 0."""
     U = Ug + Ut
     k_eff = np.divide(kR[:, None] * Ug + kT[:, None] * Ut, U,
                       out=np.broadcast_to(kT[:, None], U.shape).astype(float), where=U > 0)
@@ -171,41 +190,41 @@ def closed_share(f, room, closed):
     return f * k, room * k
 
 
-def at_level(f, room, lam, floors=0.0):
-    """The factors the game uses: the real ones lifted `lam` of their room, at least the survey pair floors'."""
-    return np.maximum(f + lam * room, floors)
-
-
-def fit_lambda(f, room, U, total, floors=0.0):
-    """The lift (0 to 1) whose legs abroad, at_level x U summed, come to `total`."""
-    lo, hi = 0.0, 1.0
-    for _ in range(60):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if (at_level(f, room, mid, floors) * U).sum() < total else (lo, mid)
-    return (lo + hi) / 2
+def at_level(f, room, share, floors=0.0):
+    """The factors the game uses: MULTIPLIER x the real ones lifted each origin's `share` of their room, at least the
+    survey pair floors'."""
+    return np.maximum(MULTIPLIER * (f + share[:, None] * room), floors)
 
 
 # --- the inputs ---
 
-def fill_missing_units(F, m, ci, Ug, Ut):
-    """Recover destinations lost to dominant-country coarsening without changing today's normalisers or legs."""
-    missing = (Ug + Ut == 0) & ~np.eye(len(Ug), dtype=bool)
-    country = F.wf.r5.country
-    for a in np.unique(ci):
-        cells = np.flatnonzero((country >= 0) & missing[a, country])
-        if not cells.size:
-            continue
-        for i in np.flatnonzero(ci == a):
-            gp, tp = F.r5_terms(m.lon[i], m.lat[i], a, m.inc[i], cells)
-            b = F.border_weights(a, m.inc[i])
-            Ug[a] += m.g[i] * gp[:len(Ug)] * m.day / b
-            Ut[a] += m.t[i] * tp[:len(Ut)] * m.day / b
+def unit_legs(F, m, ci, closed, kR, kT):
+    """(Ug, Ut, M0, world) at field level, from each place's centre: the ground and far unit legs by country pair,
+    today's legs by country pair (today's normalisers and border weight, 0 over a closed border, at the levels kR and
+    kT at home), and each place's two normalisers over the sums with no border, which turn its rates today into rates
+    abroad."""
+    n, t0 = len(closed), time.monotonic()
+    Ug, Ut, M0, world = np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n)), np.zeros((len(ci), 2))
+    for i, a in enumerate(ci):
+        at = m.lon[i], m.lat[i], a, m.inc[i]
+        now = F.normalisers(*at)
+        *free, gp, tp = F.trip_terms(*at)
+        world[i] = [x / y if y > 0 else 0.0 for x, y in zip(now, free)]
+        g, t = m.g[i] * gp[:n] * m.day, m.t[i] * tp[:n] * m.day   # the last bin is the cells with no country
+        Ug[a] += g * world[i, 0]
+        Ut[a] += t * world[i, 1]
+        border = np.where(closed[a], 0.0, F.border_weights(a, m.inc[i]))
+        today = border * (g + t)
+        today[a] = kR[a] * g[a] + kT[a] * t[a]
+        M0[a] += today
+        if i % 500 == 499:
+            log(f"unit legs: {i + 1} of {len(ci)} places ({time.monotonic() - t0:.0f}s)")
+    return Ug, Ut, M0, world
 
 
 class Inputs:
-    """The market's unit legs (ground and far apart) and today's legs by country pair at field level
-    (Field.normalisers by country, at today's border weight), the domestic levels, people, land borders, closed
-    borders, the home ratios and every figure, in legs a day of each origin's residents."""
+    """The market's unit legs (ground and far apart) and today's legs by country pair (`unit_legs`), the levels, income,
+    people, land borders, closed borders, the home ratios and every figure, in legs a day of each origin's residents."""
 
     def __init__(self, m=None):
         t0 = time.monotonic()
@@ -223,25 +242,11 @@ class Inputs:
         dflt = R.get("domestic", [1.0, 1.0])
         byc = R.get("domestic_by_country", {})
         self.kR = np.array([byc.get(c, dflt)[0] for c in self.iso2])
-        self.kT = np.array([byc.get(c, dflt)[1] for c in self.iso2])
+        self.kT = far_levels(self.iso2, R["open_area"])
+        self.share = lift_share(np.minimum(np.array([c["gdp"] for c in wf.countries]) / F.rule["y_us"], 1.0))
         self.ci = np.array([self.of2[m.codes[c]] for c in m.c])
-        Ug, Ut, M0 = np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n))
-        for i in range(len(m.ids)):
-            a = self.ci[i]
-            _, _, gp, tp = F.normalisers(m.lon[i], m.lat[i], a, m.inc[i], by_country=True)
-            gp, tp = gp[:n], tp[:n]   # the last bin, cells with no country, keeps today's weight
-            b = F.border_weights(a, m.inc[i])
-            b[a] = 1.0
-            g, t = m.g[i] * gp * m.day, m.t[i] * tp * m.day
-            Ug[a] += g / b
-            Ut[a] += t / b
-            today = np.where(self.closed[a], 0.0, g + t)
-            today[a] = g[a] * self.kR[a] + t[a] * self.kT[a]
-            M0[a] += today
-            if i % 1000 == 999:
-                log(f"unit legs: {i + 1} of {len(m.ids)} places ({time.monotonic() - t0:.0f}s)")
-        fill_missing_units(F, m, self.ci, Ug, Ut)
-        self.Ug, self.Ut, self.U, self.M0 = Ug, Ut, Ug + Ut, M0
+        self.Ug, self.Ut, self.M0, self.world = unit_legs(F, m, self.ci, self.closed, self.kR, self.kT)
+        self.U = self.Ug + self.Ut
         self.pp = np.bincount(self.ci, weights=m.pop, minlength=n)
         fieldpop = np.bincount(wf.r5.country[wf.r5.country >= 0], weights=wf.r5.pop[wf.r5.country >= 0], minlength=n)
         wb = np.array([c.get("wb_pop") or 0.0 for c in wf.countries])
@@ -263,10 +268,6 @@ class Inputs:
     def legs(self, visits):
         """Visits a year by A's residents to B as legs a day of the market's people."""
         return visits * 2 / 365 * self.scale[:, None]
-
-    def today_abroad(self):
-        """Today's legs abroad a day, the world's (every game origin's)."""
-        return float((self.M0 * ~np.eye(self.n, dtype=bool)).sum())
 
     def read_gtmd(self):
         """GTMD 2.0's 2019 vflow (residents of A visiting B a year), a missing direction filled from its crossings:
@@ -372,33 +373,33 @@ class Inputs:
 
 
 def fit_all(inp):
-    """The game's factors and the real ones (rules 1-5 on the inputs), with the lift that keeps today's legs abroad,
-    the survey pair floors (zero unless SURVEY_FLOORS) and each survey pair's trips at both."""
-    f, src, T, info = rules(inp.U, inp.land, inp.closed, inp.gtmd, inp.crossings, inp.air, inp.overnight,
-                            inp.overnight_src, inp.home, inp.hand)
-    f, room = closed_share(f, lift_room(f, inp.Ug, inp.Ut, inp.kR, inp.kT), src == SRC["closed"])
+    """The game's factors and the real ones (rules 1-5 on the inputs), with the survey pair floors (zero unless
+    SURVEY_FLOORS), each survey pair's trips at both, and the factors with every border open."""
+    f0, src, T, info = rules(inp.U, inp.land, inp.closed, inp.gtmd, inp.crossings, inp.air, inp.overnight,
+                             inp.overnight_src, inp.home, inp.hand)
+    room0 = lift_room(f0, inp.Ug, inp.Ut, inp.kR, inp.kT)
+    f, room = closed_share(f0, room0, src == SRC["closed"])
     real = survey_trips(inp, f)
     floors = survey_floors(real, f) if SURVEY_FLOORS else np.zeros_like(f)
-    lam = fit_lambda(f, room, inp.U * (inp.pp > 0)[:, None], inp.today_abroad(), floors)
-    g = at_level(f, room, lam, floors)
-    src = np.where(f + lam * room < floors, SRC["survey-pair"], src)
-    info.update(room=room, lam=lam, floors=floors,
+    g = at_level(f, room, inp.share, floors)
+    src = np.where(at_level(f, room, inp.share) < floors, SRC["survey-pair"], src)
+    info.update(room=room, floors=floors, opened=at_level(f0, room0, inp.share),
                 survey=[(r[0], r[1], r[2], s[2]) for r, s in zip(real, survey_trips(inp, g))])
     return g, f, src, T, info
 
 
 def pair_legs(inp, f, i, j):
-    """Places i and j's trips both ways on the average day with the factors f: each direction today's times the
-    factor over today's border weight; a near pair its rows' near total times the same change."""
+    """Places i and j's trips both ways on the average day with the factors f: each direction today's at the place's
+    rates abroad, times the factor over today's border weight; a near pair its rows' near total times the same change."""
     m, R = inp.m, inp.m.rule
     d = m.km(i, np.array([j]))
     was, now = 0.0, 0.0
     for x, y in ((i, j), (j, i)):
         a, b = inp.ci[x], inp.ci[y]
-        legs = fit.whole(m.directed(R, x, np.array([y]), d, m.g[x], m.t[x]))[0]
+        legs = lambda g, t: fit.whole(m.directed(R, x, np.array([y]), d, g, t))[0]
         old = borders.long_factor(R, inp.iso2[a], m.inc[x], inp.iso2[b])
-        was += legs
-        now += legs * f[a, b] / old
+        was += legs(m.g[x], m.t[x])
+        now += legs(m.g[x] * inp.world[x, 0], m.t[x] * inp.world[x, 1]) * f[a, b] / old
     if d[0] < R["near_km"]:
         v = m.near[i].get(int(m.rows[m.ids[j]]["place"]))
         if v is None:
@@ -434,7 +435,8 @@ def g3(x):
 
 def table(inp, g, f, src, T, info):
     """border_factors.json: every game origin's factor to every field country as the game uses it, its real factor
-    (level 1), its source, its target in legs a day per million residents where a figure set it, and the lift."""
+    (level 1), its source, its target in legs a day per million residents where a figure set it, and the level's
+    numbers."""
     game = np.nonzero(inp.pp > 0)[0]
     factors, fitted, sources, targets, floors = {}, {}, {}, {}, {}
     for a in game:
@@ -449,12 +451,26 @@ def table(inp, g, f, src, T, info):
                 floors[k] = g3(info["floors"][a, b])
     return {"note": "T-6845: one long-trip factor per directed country pair (residents of A to B), written by "
                     "border_fit.py (its doc has the rules). `factors` are the game's; `fitted` the real ones (a "
-                    "target over the market's unit legs); each factor is its real one lifted `lambda` of the way "
-                    "toward no border, never down, a closed border a tenth of that (its real one a tenth of open "
-                    "too, unless set by hand), then at least `floors` (survey pair "
-                    "floors, when on). Targets are legs a day per million residents of A, for pairs a figure set.",
-            "lambda": g3(info["lam"]), "land_share": g3(info["land_share"]), "factors": factors, "fitted": fitted,
-            "floors": floors, "sources": sources, "targets": targets}
+                    "target over the market's unit legs with no border); each factor is `multiplier` x its real one "
+                    "lifted `lift` x A's income (over the US's, at most 1) ^ `lift_power` of the way toward no border, "
+                    "a closed border a tenth of that (its real one a tenth of open too, unless set by hand), then at "
+                    "least `floors` (survey pair floors, when on). Targets are legs a day per million residents of A, "
+                    "for pairs a figure set.",
+            "lift": LIFT, "lift_power": LIFT_POWER, "multiplier": MULTIPLIER, "land_share": g3(info["land_share"]),
+            "factors": factors, "fitted": fitted, "floors": floors, "sources": sources, "targets": targets}
+
+
+def place_legs(inp):
+    """Today's legs abroad a day by country pair as the game makes them, place to place from the market rows: what the
+    fit's own today (`M0`, on the field) is checked against."""
+    m, P = inp.m, np.zeros((inp.n, inp.n))
+    base, t0 = m.scenario(), time.monotonic()
+    for i, a in enumerate(inp.ci):
+        js, _, home, legs, _ = base.legs(i)
+        P[a] += np.bincount(inp.ci[js], np.where(home, 0.0, fit.whole(legs)), inp.n) * m.day
+        if i % 500 == 499:
+            log(f"place to place: {i + 1} of {len(inp.ci)} places ({time.monotonic() - t0:.0f}s)")
+    return P
 
 
 def report(inp, g, f, src, T, info, unknown=0):
@@ -464,7 +480,10 @@ def report(inp, g, f, src, T, info, unknown=0):
     game = pp > 0
     G = off & game[:, None]
     after, real1 = g * U, f * U
-    log(f"lambda {info['lam']:.4f}; land share {info['land_share']:.3f} (overnight x home ratio, capped at GTMD, over "
+    shares = sorted((inp.share[a], inp.iso2[a]) for a in np.nonzero(game)[0])
+    log(f"lift {shares[0][0]:.2%} to {shares[-1][0]:.2%} of the way to no border, by origin: "
+        + " ".join(f"{c} {s:.2%}" for s, c in shares))
+    log(f"multiplier {MULTIPLIER}; land share {info['land_share']:.3f} (overnight x home ratio, capped at GTMD, over "
         f"GTMD); world median factor {info['world']:.3g}")
     log("home ratios: " + " ".join(f"{inp.iso2[a]} {inp.home[a]:.1f}" for a in np.nonzero(np.isfinite(inp.home))[0]))
     log("source: pairs, legs a day today, real (level 1), after")
@@ -472,11 +491,13 @@ def report(inp, g, f, src, T, info, unknown=0):
         sel = (src == SRC[name]) & G
         log(f"  {name:15s} {sel.sum():6d} {M0[sel].sum():12,.0f} {real1[sel].sum():12,.0f} {after[sel].sum():12,.0f}")
     fitted = np.isin(src, [SRC[k] for k in FITTED]) & G & (U > 0) & np.isfinite(T) & (T > 0)
-    err = np.abs(real1[fitted] / T[fitted] - 1)
-    log(f"fitted pairs {fitted.sum()}: real at their target within 1%: {(err <= 0.01).sum()}, worst {err.max():.2%}")
-    lifted = np.abs(g - (f + info["lam"] * info["room"])) <= 1e-9 * np.maximum(1, g)
-    log(f"every pair at real + lambda x its room: {bool(lifted[G & (info['floors'] == 0)].all())}; "
-        f"never below real: {bool((g >= f - 1e-12)[G].all())}")
+    want = MULTIPLIER * (T + inp.share[:, None] * info["room"] * U)
+    err = np.abs(after[fitted] / want[fitted] - 1)
+    log(f"pairs with a target {fitted.sum()}: after at {MULTIPLIER} x (target + lift) within 1%: {(err <= 0.01).sum()}, "
+        f"worst {err.max():.2%}")
+    shut = (src == SRC["closed"]) & G
+    log(f"closed borders {shut.sum()}: {after[shut].sum():,.0f} legs a day after, {(info['opened'] * U)[shut].sum():,.0f} "
+        "were they open")
     above = G & ~inp.closed & (U > 0) & (info["room"] == 0)
     log(f"pairs at or above no border (no lift; jumps at the border): {above.sum()}, {after[above].sum():,.0f} legs a "
         f"day, of them land {(above & inp.land).sum()}, {after[above & inp.land].sum():,.0f}")
@@ -485,14 +506,26 @@ def report(inp, g, f, src, T, info, unknown=0):
             + ("" if SURVEY_FLOORS else ", a check only"))
     tot = lambda X: (X * G).sum()
     log(f"world legs abroad a day: today {tot(M0):,.0f}, real {tot(real1):,.0f}, after {tot(after):,.0f}")
+    P = place_legs(inp)
+    log(f"today's place to place, from the rows: {tot(P):,.0f} (the field's is {tot(M0) / tot(P) - 1:+.1%})")
+    lost = G & (P > 0) & (U <= 0)
+    log(f"pairs the game sends trips over that have no unit legs: {lost.sum()}, {P[lost].sum():,.0f} legs a day "
+        + " ".join(f"{inp.iso2[a]}>{inp.iso2[b]}" for a, b in np.argwhere(lost)[:40]))
+    nb = inp.kR[:, None] * inp.Ug + inp.kT[:, None] * inp.Ut
+    log("small places' biggest pairs, legs a day: today from the rows, today on the field, no border, after")
+    for c in SMALL:
+        k = inp.of2[c]
+        log(f"  {c}: the rows' over the field's, into it {P[:, k].sum() / max((M0 * G)[:, k].sum(), 1e-9):.2f}, from it "
+            f"{P[k].sum() / max((M0 * G)[k].sum(), 1e-9):.2f}")
+        for a, b in [(a, k) for a in np.argsort(-P[:, k])[:6]] + [(k, b) for b in np.argsort(-P[k])[:6]]:
+            log(f"    {inp.iso2[a]}>{inp.iso2[b]}  {P[a, b]:9,.0f}  {M0[a, b]:9,.0f}  {nb[a, b]:9,.0f}  {after[a, b]:9,.0f}")
     per_m = lambda X, a: X / pp[a] * 1e6
     log("pairs, legs a day per million residents of the origin: today, GTMD, target, no border, after (source); legs a "
         "day after")
     for p in REPORT_PAIRS:
         a, b = (inp.of2[c] for c in p.split(">"))
         gt = inp.gtmd_visits[a, b] * 2 / 365 / inp.popA[a] * 1e6
-        nb = (inp.kR[a] * inp.Ug[a, b] + inp.kT[a] * inp.Ut[a, b])
-        log(f"  {p}  {per_m(M0[a, b], a):9,.0f}  {gt:9,.0f}  {per_m(real1[a, b], a):9,.0f}  {per_m(nb, a):9,.0f}  "
+        log(f"  {p}  {per_m(M0[a, b], a):9,.0f}  {gt:9,.0f}  {per_m(real1[a, b], a):9,.0f}  {per_m(nb[a, b], a):9,.0f}  "
             f"{per_m(after[a, b], a):9,.0f}  ({SOURCES[src[a, b]]}); {after[a, b]:,.0f}")
     log("origin: legs abroad a day per million today, after, real (GTMD); top destinations after")
     for c in "US JP GB FR DE ES IT NL PL RS ME AL CN IN BR MX CA KR RU TR EG IR SG MY NG ZA".split():
