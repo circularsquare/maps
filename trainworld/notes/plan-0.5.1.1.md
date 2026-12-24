@@ -25,8 +25,14 @@ track rule beyond T-7641's, no new data, no curve fix.
 | T-7605 | Satellite pictures in Korea and southern Canada | 733c9f4a0 |
 | T-7602 | Line groups don't nest | db64c7ab9 |
 | T-7604 | New lines don't skip a number | 9105a7162 |
+| T-7554 | Loops whose second lap skips a stop earn money again (0.5.1: running cost, no income) | in work, tree t7554; not chosen yet between two fixes, not built on r051 |
 
 Not in: T-7617 (curves), T-7631, T-7552, T-5907, T-7460, T-7646. T-7642's text only if she acknowledges it in time.
+
+## Where it stands, 12-24 10:20
+
+The twelve fixes are on tw/r051 (44b681e59 to 76df44b79) with two review fixes (9e1bd751a). Both reviews done (artifacts/trainworld/review/r0511-neon-start.md and
+r0511-neon-play.md). Full suite and held saves run; both run again once T-7554's fix is in. Translations and the build wait for her OK on the texts.
 
 ## Before publishing
 
