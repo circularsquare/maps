@@ -531,7 +531,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7505 [P2] {L:memory} Make cities inactive or active from the Cities panel
+- T-7505 [P2] {L:memory} Make cities inactive or active from the Cities panel (taking, 2026-12-24, agent t7505)
   - Context: An inactive city's lines stop, its trips aren't calculated and its upkeep is free, but nothing in the game sets it yet. Her design: a button in the Cities panel, map bubbles to pick cities in bulk, then confirm and reload. Also left: memory text, wiki upkeep page, changelog, and a passing line's upkeep share (notes/T-7505.md).
   - Goal: Players can switch off cities they aren't working on, so a big game uses less memory and calculates trips faster, and switch them back on as they were.
   - Other: Her yes 12-22, with her own way in: a button in the Cities panel, bubbles on the map to deactivate or activate in bulk, then confirm and reload. After 0.5.1. Plan: notes/T-7505-plan.md, being redone. notes/T-7459.md
