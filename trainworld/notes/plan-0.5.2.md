@@ -1,0 +1,36 @@
+# Plan: 0.5.2, the next update (name not settled)
+
+Kept by the trainworld orchestrator, rewritten in place. No date: Anita hasn't named one. Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
+
+## The aim
+
+What 0.5.1 broke or left rough for players, and stop edits that don't stop a line. The new modes stay hidden until 0.6 (T-7581).
+
+## In already (34 changelog items for players)
+
+Cities can be made inactive (T-7505), curves near stations (T-7617), stops added by quick clicks (T-7575), Expand all names the stations with no room
+(T-7675), the Vehicles list (T-7679), passing tracks next to a crossover or branch (T-7631), ferries around land (T-7622, T-5909), timetable fixes
+(T-7544, T-7586), long backups removed after 30 days (T-7596), reports that say what the map showed (T-7665), first click after Make line (T-7680).
+
+## Still wanted in it
+
+| Task | For players | State 12-24 14:50 |
+|---|---|---|
+| T-7618, T-7639 | Editing stops doesn't stop a line | built; six lines on one save change route, being traced |
+| T-7654 | Lines at a junction keep their own headway | built, in review |
+| T-7671 | A clearer alert where a line ends on bare track | built, in review |
+| T-7677 | No false "figures stopped" notice | in work |
+| T-6368 | Advanced track settings on an upright phone | in work |
+| T-7681 | A long detour is named, with help | planned, after T-7618 |
+| T-7693 (P1) | Why some 0.4 networks earn far less | being diagnosed; a bug found here goes in |
+| T-7640 (P1) | Bus lines that suddenly lose money | needs a player's answer, or T-7693's finding |
+| T-7628 | Lost map graphics | count on 12-25 UTC says whether more is needed |
+
+## Before publishing
+
+- The privacy page: the wording for reports (T-7649, a-2026-12-24-45) and the two checks in release-findings.md.
+- New translations for every string since 0.5.1.1; Anita's OK on new player text.
+- World data since the live freeze: newest 20261224-142150. 126 zones moved more than 20% (moved.md in the freeze folder); Afghanistan's trips to
+  other zones are up 20-30%. Say so in the notes to players if the final freeze still shows it.
+- The server deploy (T-7293, T-7296, T-5868, T-7596's server part) waits for her word.
+- `release-findings.md`, the loading benchmark against 0.5.1.1, held saves in full.
