@@ -97,3 +97,8 @@ Changelog: one fix, "fixed the end of a bus line moving to another station built
 - trainworld/sim/src/track/save/blocks/mid.rs
 - trainworld/sim/save-levels/T-7544.level (new)
 - trainworld/docs/track-and-service.md
+
+## Settled while built (orchestrator, 12-24)
+- On a loop only the passes at the closing point are held to the stored station. A Manual loop that passes the station again farther on keeps its street stops there as they are, on load too.
+- Two stations past the end of the road that land on the route's last point: the stored one is outermost, the other stays a stop just before it.
+- Left out: a constructed route redrawn to a blueprint station isn't held there once that station is built. T6 isn't marked achieved while that is open.
