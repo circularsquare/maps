@@ -468,5 +468,9 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   Switzerland a third under at 100-300 km, Ireland over; the US and Japan levels were fitted to a mismeasured band);
   (b) density strength or cap; (c) the far kind's base inside the game (today it is shared over the world: this is
   game code and a data rebuild, find the cost in landings); (d) the trips abroad session; then the plan.
+- 17:40: running, the same helper tests the shorter kind with no number per country, square to square: one world
+  level, and "by reach" (budget x R/(R+K), shared among the country's own places), against real 100-300 km in 25
+  countries and with the small places listed (s2/short/reach.json, reach.txt; up to 40 minutes). When back: show her
+  the shorter kind's side of the design the way the far kind's was shown, with Singapore and the Netherlands.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
