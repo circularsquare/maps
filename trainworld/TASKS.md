@@ -727,7 +727,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that is already broken the hover can't tell a reachable station from an unreachable one, since every click there gives the same answer; platform circles don't say it either. Needs click_path to say whether the station can be reached from any stop of the line and back.
   - Goal: Hovering an unreachable station says so on a broken line and on platform circles too
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7558 [P1] {L:track-rework} {goal:S1} Thirteen old lines take unnamed long detours
+- T-7558 [P3] {L:track-rework} {goal:S1} Thirteen old lines take unnamed long detours
   - Context: The card names 30 of the 43 lines in 157 v0.4 saves that run over 5% longer than in 0.4. Of the other 13, twelve had a way back of their own in 0.4, and ejzetvbe L35 (9.4 times the round trip) ran against one-way track. A broader rule named 14 wrong lines.
   - Goal: The 13 lines run within 5% of their 0.4 distance, or the card names them, and no wrong line is named
   - Other: Plan: notes/T-7558-plan.md; seen by a player in 0.5.1 (HWTra, notes/player-bugs-2026-12-24.md); notes/T-7558.md, notes/T-7558-check.md, notes/T-7526.md, notes/old-saves-0.5.md. Reading: scratch/t7506/longer2.mjs
