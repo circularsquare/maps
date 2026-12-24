@@ -358,3 +358,22 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   is open in order, the first table to show her, how to talk with her, the figures, the limits.
 - This first session (local_778f28aa-bde0-44cb-a3df-61a877d41f79) does no more work on T-7600; the second session owns
   notes/T-7600*.md from here and writes its state below this line.
+
+## Second planning session (session id 0772c201-7ab1-42d8-9788-3ae4572b95de), 12-24 14:40
+
+- **Design not settled; nothing to be built; no orchestrator told anything.** No new call from her yet today.
+- Research pass started 14:30 as three background helpers (Opus), each with its own folder and a report.md under
+  artifacts/trainworld/scratch/t7600/s2/: research-a (Canada, Russia, Turkey, Korea, both bands; 45 searches),
+  research-b (China's rail and car parts, Spain, Germany, Australia, both bands; 45), research-c (new countries, both
+  bands: India, Brazil, Mexico, Indonesia, Italy, Poland, the Nordics and others; 50). Briefs forbid her name, email
+  and the project's name in any request, and any data-file download (they list what would be worth asking her for).
+  Web searches used by me: 0 of 200.
+- First table built and shown to her (T-7600.md "Both bands side by side"): scripts s2/bands2.py (the game's side,
+  about 4 minutes, one core, read-only) and s2/table1.py. s2/bands.py is the rough first version; keep only its
+  shares of fellow residents by band.
+- Found on the way: at 100-300 km the game is over real in all five big countries with a real figure, and the shorter
+  kind carries that into the over-300 band. A first look at both knobs solved together is in the same section.
+- Next: when the helpers report, put their figures in the table with trust grades; then test rules for the 100-300 km
+  total (it must have her small-country property) against all the real figures, and show her the two-knob fit with
+  the cap looked at in each country's own units. Ask her for a floor only if one is still needed.
+- Asked of her: nothing.
