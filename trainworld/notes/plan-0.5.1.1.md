@@ -62,3 +62,5 @@ On the board: Changelog, "Hotfix 0.5.1.1" on the switch. It is tree r051's own c
 
 r051 at d8cc91819 has everything. Full suite 1,365 passed, level 110, held saves (landing set, 10 saves) 0 failures; all 41 were clean before the loop fix. ad71140bcb914d42f makes the test build
 (artifacts/trainworld/publish/20261223-183010-v0.5.1.1-t1) with smoke, perf_bench, the phone game and an address on 8800 for Anita. The final build comes after her changelog edits, their translation and `changelog.py publish`.
+
+Anita playtested the test build t1 on 12-24 about 11:45: "playtested. everything esems fine far as i can tell". Not a yes to publish. Left: her changelog edits and start-menu line, their translation, `changelog.py publish`, the final build with its checks, her yes.
