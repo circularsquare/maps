@@ -3255,7 +3255,13 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   route (two within 100 m of each other along it: the nearer to the route), both ends (an end within
   200 m of a station is that station), each kept stop near it (below), a stop where it crosses another bus route, and a stop about
   every 400 m of road between (each gap between those cut evenly, `STREET_STOP_M`; a route over 400 km
-  long spaces them its length / 1,000, so its stop ids fit). Demand sees every one (T-3924). Each stop's `cover` runs half way to the stops
+  long spaces them its length / 1,000, so its stop ids fit). **An end drawn to a station stays at it** (`BusRoute::ends`,
+  T-7544; a loop has one end), under every stop rule, wherever the route can serve it (within 200 m of the end; a
+  constructed route: constructed stations only), whatever is built nearer; a train station within 100 m of it along the
+  road, and any station past it, then gets no stop by itself. Deleting the station makes the end a street one in the same edit; an end
+  drawn to the street takes the station near it, one built later too. A redraw keeps an end left at its point and
+  stores one drawn somewhere new afresh (`redrawn_ends`, `end_stations`). The Save keeps them (`LBY1`); a save from
+  before it has each end stored at the station it is at once on load, none moving. Demand sees every stop (T-3924). Each stop's `cover` runs half way to the stops
   either side. A constructed route stops at constructed stations and crosses constructed routes; a
   planned one previews all.
 - **Crossings** (T-2952) are decided alike from both lines, so two crossing lines always have one place
@@ -3290,7 +3296,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   (`bus::spaced_profile`). The Save keeps it (`LBP1`); a redraw keeps it. Free, on a constructed line
   too: a stop costs nothing by itself.
 - **Stops by hand** (T-2891; `BusRoute::hand`, each a point on the route and what it is at, `HandAt`; the spacing is then 0). The route's ends
-  stay stops; between them the bus stops only where the player placed a stop (at most 1,000), taken along
+  stay stops, at their stations as above; between them the bus stops only where the player placed a stop (at most 1,000), taken along
   the road. **A stop placed at a station stays at it** (`HandAt::Station`, T-6490) wherever the route can serve it (within
   200 m, between the line's two end stops; a constructed route: constructed stations only), whatever is built nearer: on
   the station's pass within 120 m along the road, or its nearest pass once the station or the route has moved. Where the
@@ -3319,7 +3325,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   with no name and no connection goes in that edit; a connection to a removed station no longer counts, as passages.
   Making, moving or removing a kept stop places again the stops of the lines passing within 50 m of it; a name or a
   connection alone moves no stop. One no stop takes waits for the session (an undo finds it again, and a line drawn past
-  it stops there) and is forgotten at the next load. Saved in a trailing `LBK1` block after `LBA1` (level 40). The
+  it stops there) and is forgotten at the next load. Saved in a trailing `LBK1` block after `LBY1` (level 40). The
   panels name and connect them (docs/ui-inspectors.md "A bus stop's panel"); a named stop's map label is one for each kept stop some bus stop takes its name from, at the spot named (`StationLabels.setBusNames`).
 - **Run** (T-2904, `streets.rs`, `bus::Pace`): a hop between two stops takes the car's time over its road
   at the bus's moving speed, plus 28 s for the stop (`BUS_STOP_S`: 20 standing, 8 speeding up and slowing
@@ -3450,7 +3456,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   longer lap, demand riding on through the first stop (`set_runs_on`) and the boarding account carrying who
   stays aboard. Run 1 is the same ring the other way. Its stops are placed as an open route's with these
   changes: the first and the closing stop are one stop (the same id, at road metres 0 and the full length),
-  the station nearest the closing point within `STATION_REACH_M` if there is one (else a plain stop, kind
+  the station the end is stored at, else the nearest, within `STATION_REACH_M` of the closing point (none: a plain stop, kind
   end), no other stop merges into the ends, and a ring with no stop between gets one at half its length. The
   stop's `cover` is two stretches, the first and last of the ring. A drawn route out and back along one road
   and closed is a loop all the same.

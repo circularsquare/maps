@@ -198,7 +198,7 @@ pub struct HandStop {
     pub at: HandAt,
 }
 
-/// What a placed stop is at.
+/// What a placed stop, or a route's end, is at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HandAt {
     /// The street: a station near it takes it, one built later too.
@@ -223,6 +223,9 @@ pub struct BusRoute {
     /// T-2939: the hand-placed stops of the last time this line was by hand, given back when it is chosen
     /// again. Not saved: it lasts as long as the session.
     pub hand_kept: Vec<HandStop>,
+    /// T-7544: what the route's start and end were at when drawn there (`Near` or `Station`), under every stop rule; a
+    /// loop has the first only. Saved, in its own block.
+    pub ends: [HandAt; 2],
     /// T-4380: on a by-hand line the route's start is no stop (the player took it out); the line still runs from it and
     /// its first stop is the first of `hand`. Saved, in its own block; never for a loop.
     pub first_off: bool,
@@ -244,15 +247,19 @@ impl BusRoute {
     /// A route with `kinds` cut or padded (with plain corners) to its points.
     pub fn new(points: Vec<[f64; 2]>, mut kinds: Vec<u8>, built: bool) -> BusRoute {
         kinds.resize(points.len(), K_CORNER);
-        BusRoute { points, kinds, built, spacing: 0, hand: None, hand_kept: vec![], first_off: false, brt: false, brt_bp: false, only: vec![], size: BusSize::Standard }
+        BusRoute { points, kinds, built, spacing: 0, hand: None, hand_kept: vec![], ends: STREET_ENDS, first_off: false, brt: false, brt_bp: false, only: vec![], size: BusSize::Standard }
     }
     /// The stops the player placed, kept ones included.
     pub fn placed_mut(&mut self) -> impl Iterator<Item = &mut HandStop> {
         self.hand.iter_mut().flatten().chain(&mut self.hand_kept)
     }
-    /// Whether a placed stop is stored as `node`'s.
+    /// What each placed stop and end is at: everywhere the route stores a station.
+    pub fn stations_mut(&mut self) -> impl Iterator<Item = &mut HandAt> {
+        self.hand.iter_mut().flatten().chain(&mut self.hand_kept).map(|h| &mut h.at).chain(&mut self.ends)
+    }
+    /// Whether a placed stop or an end is stored as `node`'s.
     pub fn placed_at(&self, node: u32) -> bool {
-        self.hand.iter().flatten().chain(&self.hand_kept).any(|h| h.at == HandAt::Station(node))
+        self.hand.iter().flatten().chain(&self.hand_kept).map(|h| &h.at).chain(&self.ends).any(|&at| at == HandAt::Station(node))
     }
     /// T-3944: BRT asked for, built or in the blueprint: the lanes `Network::brt_order(false)` counts.
     pub fn brt_any(&self) -> bool {
@@ -280,6 +287,16 @@ pub enum StopRule<'a> {
     /// At these places between the route's ends (T-2891); the flag: the route's start is no stop (T-4380).
     Hand(&'a [HandStop], bool),
 }
+
+impl StopRule<'_> {
+    /// `passes`'s `sep`.
+    fn sep(&self) -> f64 {
+        if matches!(self, StopRule::Hand(..)) { REPASS_M } else { f64::INFINITY }
+    }
+}
+
+/// The ends of a route drawn to no station (`BusRoute::ends`).
+pub const STREET_ENDS: [HandAt; 2] = [HandAt::Near; 2];
 
 /// `m` as a line's stop spacing: the least spacing, `SPACING_MIN_M`, is the automatic rule and stored
 /// as 0 (T-2947); anything wider stays inside the limits.
@@ -752,11 +769,49 @@ fn spaced_stops(fixed: &[(f64, u8, Option<u32>)], sp: f64) -> Vec<(f64, u8, Opti
     out
 }
 
-/// The station a loop's closing stop is at.
-fn anchor_of(net: &Network, poly: &Poly, kept: &[Pass]) -> Option<u32> {
+/// The distance off the route `line_passes` gives a stored end's pass: under any real one, so `merged` keeps it.
+const HELD: f64 = -1.0;
+
+/// Ground metres from a station to a loop's closing point.
+fn off_closing(net: &Network, poly: &Poly, n: u32) -> f64 {
     let (x0, y0) = (poly.pts[0][0], poly.pts[0][1]);
-    let at_start = |n: u32| crate::track::frame::wrap_dx(net.node_x[n as usize] - x0).hypot(net.node_y[n as usize] - y0) / net.k_at(y0);
-    kept.iter().map(|k| k.1).map(|n| (n, at_start(n))).filter(|c| c.1 <= STATION_REACH_M).min_by(|a, b| a.1.total_cmp(&b.1)).map(|c| c.0)
+    crate::track::frame::wrap_dx(net.node_x[n as usize] - x0).hypot(net.node_y[n as usize] - y0) / net.k_at(y0)
+}
+
+/// The station a loop's closing stop is at, of `line_passes`: its stored one, else the nearest.
+fn anchor_of(net: &Network, poly: &Poly, kept: &[Pass]) -> Option<u32> {
+    let nearest = || kept.iter().map(|k| (k.1, off_closing(net, poly, k.1))).filter(|c| c.1 <= STATION_REACH_M).min_by(|a, b| a.1.total_cmp(&b.1)).map(|c| c.0);
+    kept.iter().find(|k| k.2 == HELD).map(|k| k.1).or_else(nearest)
+}
+
+/// Of a route's `passes` (`sep`: theirs), those its line stops at by itself (unbuilt ones stay, for the skip notes). An
+/// end stored at a station (`ends`, `BusRoute::ends`) is there wherever the route can serve it, whatever is nearer.
+fn line_passes(net: &Network, poly: &Poly, mut all: Vec<Pass>, sep: f64, ends: &[HandAt; 2]) -> Vec<Pass> {
+    let at = |k: &Pass, end: HandAt| !k.3 && end == HandAt::Station(k.1);
+    let len = poly.road_len();
+    if is_closed(poly.pts) {
+        // (a pass `sep` or more from the closing point is a stop of its own, not the loop's end)
+        let closing = |k: &Pass| off_closing(net, poly, k.1) <= STATION_REACH_M && road_gap(k.0, 0.0, len, true) < sep;
+        for k in all.iter_mut().filter(|k| at(k, ends[0]) && closing(k)) {
+            k.2 = HELD;
+        }
+        return merged(net, &all, true);
+    }
+    let first = all.iter().copied().find(|k| at(k, ends[0]) && k.0 <= STATION_REACH_M);
+    let last = all.iter().copied().rfind(|k| at(k, ends[1]) && k.0 >= len - STATION_REACH_M);
+    if matches!((first, last), (Some(a), Some(b)) if a.0 >= b.0) {
+        return merged(net, &all, true);
+    }
+    let (lo, hi) = (first.map_or(f64::NEG_INFINITY, |k| k.0), last.map_or(f64::INFINITY, |k| k.0));
+    all.retain(|k| k.3 || ((lo..=hi).contains(&k.0) && Some(*k) != first && Some(*k) != last));
+    // put back outside any station at the same place, since the line's first and last passes are its ends
+    if let Some((s, n, ..)) = first {
+        all.insert(all.partition_point(|k| k.0 < s), (s, n, HELD, false));
+    }
+    if let Some((s, n, ..)) = last {
+        all.insert(all.partition_point(|k| k.0 <= s), (s, n, HELD, false));
+    }
+    merged(net, &all, true)
 }
 
 /// The stations a line can stop at, and the stops they and its route's ends fix.
@@ -771,18 +826,19 @@ struct ServedStations {
     fixed: Vec<Place>,
 }
 
-/// `sep`: `passes`'s; finite on a Manual line only.
-fn served_stations(net: &Network, poly: &Poly, built_only: bool, sep: f64) -> ServedStations {
+/// `sep`: `passes`'s; finite on a Manual line only. `ends`: as `line_passes`.
+fn served_stations(net: &Network, poly: &Poly, built_only: bool, sep: f64, ends: &[HandAt; 2]) -> ServedStations {
     let len = poly.road_len();
     let all = passes(net, poly, built_only, sep);
-    let one_each = merged(net, &all, true);
-    let mut kept: Vec<Pass> = one_each.iter().copied().filter(|k| !k.3).collect();
-    let every = if sep.is_finite() { merged(net, &all, false) } else { one_each };
+    let any = sep.is_finite().then(|| merged(net, &all, false));
+    let own = line_passes(net, poly, all, sep, ends);
+    let mut kept: Vec<Pass> = own.iter().copied().filter(|k| !k.3).collect();
+    let every = any.unwrap_or(own);
     let mut reach = every.clone();
     let mut fixed: Vec<Place> = vec![];
     if is_closed(poly.pts) {
-        // T-2899: a loop starts and ends at one stop at its closing point: the station within reach of
-        // it (the nearest), else a plain stop
+        // T-2899: a loop starts and ends at one stop at its closing point: a station within reach of
+        // it (`anchor_of`), else a plain stop
         let anchor = anchor_of(net, poly, &kept);
         let elsewhere = |k: &Pass| k.3 || Some(k.1) != anchor || road_gap(k.0, 0.0, len, true) >= sep;
         kept.retain(elsewhere);
@@ -803,6 +859,34 @@ fn served_stations(net: &Network, poly: &Poly, built_only: bool, sep: f64) -> Se
         }
     }
     ServedStations { every, reach, kept, fixed }
+}
+
+/// What a route's ends are at now (`BusRoute::ends`); a loop's second is the street's.
+pub fn end_stations(net: &Network, r: &BusRoute) -> [HandAt; 2] {
+    let poly = Poly::new(net, &r.points, &r.kinds);
+    let fixed = served_stations(net, &poly, r.built, r.rule().sep(), &r.ends).fixed;
+    let at = |p: Option<&Place>| p.and_then(|p| p.2).map_or(HandAt::Near, HandAt::Station);
+    [at(fixed.first()), if is_closed(&r.points) { HandAt::Near } else { at(fixed.last()) }]
+}
+
+/// The ends of `old` redrawn over `pts`: each what the old route's end at that same point was at, either way around;
+/// None for one drawn somewhere new.
+pub fn redrawn_ends(old: &BusRoute, pts: &[[f64; 2]]) -> [Option<HandAt>; 2] {
+    let was = |k: usize| if is_closed(&old.points) { old.ends[0] } else { old.ends[k] };
+    let here = |p: Option<&[f64; 2]>, k: usize| {
+        let ends = [old.points.first(), old.points.last()];
+        [k, 1 - k].into_iter().find(|&j| p.is_some() && ends[j] == p).map(was)
+    };
+    [here(pts.first(), 0), if is_closed(pts) { Some(HandAt::Near) } else { here(pts.last(), 1) }]
+}
+
+/// Saves from before a route's ends were stored: each is stored at the station it is at, which moves no stop.
+pub fn store_end_stations(net: &mut Network) {
+    for l in net.bus_lines() {
+        if let Some(ends) = net.line_bus[l as usize].as_ref().map(|r| end_stations(net, r)) {
+            net.line_bus[l as usize].as_mut().unwrap().ends = ends;
+        }
+    }
 }
 
 /// A Manual line's route as its placed stops read it (`places`): the one answer to which station a placed stop is at.
@@ -859,7 +943,7 @@ fn same_pass(a: &Place, b: &Place, len: f64, closed: bool) -> bool {
 pub fn placed_as(net: &Network, r: &BusRoute, plan: &Plan) -> Vec<Vec<usize>> {
     let poly = Poly::new(net, &r.points, &r.kinds);
     let (len, closed) = (poly.road_len(), is_closed(&r.points));
-    let at = served_stations(net, &poly, r.built, REPASS_M);
+    let at = served_stations(net, &poly, r.built, REPASS_M, &r.ends);
     let on = HandRoute::new(net, &poly, &at.every, &at.kept, &at.fixed, r.first_off && !closed);
     let made = |c: Place| {
         let nearest = |own: bool| {
@@ -880,7 +964,7 @@ pub fn store_hand_stations(net: &mut Network, before_brt: bool) {
         let Some(r) = net.line_bus[l as usize].as_ref() else { continue };
         let Some(mut hand) = r.hand.clone() else { continue };
         let poly = Poly::new(net, &r.points, &r.kinds);
-        let at = served_stations(net, &poly, r.built, REPASS_M);
+        let at = served_stations(net, &poly, r.built, REPASS_M, &r.ends);
         let first_off = r.first_off && !is_closed(&r.points);
         let on = HandRoute::new(net, &poly, &at.every, &at.kept, &at.fixed, first_off);
         let no_brt: Vec<Pass> = at.kept.iter().copied().filter(|k| !(before_brt && !r.brt && net.is_brt_station(k.1))).collect();
@@ -932,30 +1016,29 @@ pub fn first_off_ok(net: &Network, l: u32, r: &BusRoute) -> bool {
 /// Line `l`'s stops over route `pts`, placed by themselves. `built_only`: a constructed route stops
 /// only at constructed stations and crosses only constructed routes; a planned one previews them all.
 pub fn plan(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only: bool) -> Plan {
-    plan_by(net, l, pts, kinds, built_only, StopRule::Auto)
+    plan_by(net, l, pts, kinds, built_only, StopRule::Auto, &STREET_ENDS)
 }
 
-/// A route's stops by its own rule (`BusRoute::rule`).
+/// A route's stops by its own rule (`BusRoute::rule`), its ends where they are stored.
 pub fn plan_route(net: &Network, l: u32, r: &BusRoute, built_only: bool) -> Plan {
-    plan_by(net, l, &r.points, &r.kinds, built_only, r.rule())
+    plan_by(net, l, &r.points, &r.kinds, built_only, r.rule(), &r.ends)
 }
 
 /// As `plan`, the stops `spacing` metres or so apart unless that is 0.
 pub fn plan_spaced(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only: bool, spacing: u32) -> Plan {
-    plan_by(net, l, pts, kinds, built_only, if spacing > 0 { StopRule::Spaced(spacing) } else { StopRule::Auto })
+    plan_by(net, l, pts, kinds, built_only, if spacing > 0 { StopRule::Spaced(spacing) } else { StopRule::Auto }, &STREET_ENDS)
 }
 
-/// The stops by `rule`. Under any rule but `Auto` (T-2885) every stop is one demand sees, there are no
-/// street stops, and each stop serves `SPACED_COVER_M` of the route each way.
-pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only: bool, rule: StopRule) -> Plan {
+/// The stops by `rule`, the route's ends at `ends`. Under any rule but `Auto` (T-2885) every stop is one demand sees,
+/// there are no street stops, and each stop serves `SPACED_COVER_M` of the route each way.
+pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only: bool, rule: StopRule, ends: &[HandAt; 2]) -> Plan {
     if !route_ok(net, pts, kinds) {
         return Plan::default();
     }
     let poly = Poly::new(net, pts, kinds);
     let len = poly.road_len();
-    let sep = if matches!(rule, StopRule::Hand(..)) { REPASS_M } else { f64::INFINITY };
     let closed = is_closed(pts);
-    let ServedStations { every, reach, kept, mut fixed } = served_stations(net, &poly, built_only, sep);
+    let ServedStations { every, reach, kept, mut fixed } = served_stations(net, &poly, built_only, rule.sep(), ends);
     // T-4080: a kept stop within KEEP_M of the route holds a stop at the route's point nearest it, as a station does,
     // between the line's first and last stops and where no end, station's stop or other held stop is within KEEP_M
     // (a crossing near it folds in below); by hand, the player's stops hold
@@ -1007,7 +1090,8 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
         }
         let near_station = |s: f64| every.iter().any(|k| !k.3 && (k.0 - s).abs() < STATION_REACH_M);
         let theirs: Vec<Pass> = if rule == StopRule::Auto && r.rule() == StopRule::Auto && xs.iter().any(|x| near_station(x.0)) {
-            merged(net, &passes(net, &other, r.built, f64::INFINITY), true).into_iter().filter(|k| !k.3).collect()
+            let sep = rule.sep();
+            line_passes(net, &other, passes(net, &other, r.built, sep), sep, &r.ends).into_iter().filter(|k| !k.3).collect()
         } else {
             vec![]
         };

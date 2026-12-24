@@ -37,9 +37,11 @@ impl TrackApi {
         if !bus::route_ok(&self.w.net, &pts, &kinds) {
             return self.refuse(Issue::LinePath { line: id });
         }
+        let mut route = BusRoute::new(pts, kinds, false);
+        route.ends = bus::end_stations(&self.w.net, &route);
         let mut data = LineData {
             name, symbol: String::new(), colour, stops: vec![], path: vec![], tph: [0.0; 3], trains: Some([0; 3]), auto: Some([high, medium, low]),
-            dwell_s, turnaround_s, cars: 1, fast: false, bus: Some(BusRoute::new(pts, kinds, false)), ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], rows: 0, x: Default::default(), fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None,
+            dwell_s, turnaround_s, cars: 1, fast: false, bus: Some(route), ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], rows: 0, x: Default::default(), fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None,
         };
         // T-3767: in a game of four or five rows its high headway runs at midday and in the afternoon too
         data.x = crate::track::net::Extra::of_high(&data);
@@ -57,7 +59,9 @@ impl TrackApi {
         let (built, spacing, brt, brt_bp, size, hand, kept, only) = (r.built, r.spacing, r.brt, r.brt_bp, r.size, r.hand.take(), std::mem::take(&mut r.hand_kept), std::mem::take(&mut r.only));
         // T-4380: a start taken out stays out while the route still starts where it did
         let first_off = r.first_off && r.points.first() == pts.first();
+        let ends = bus::redrawn_ends(r, &pts);
         *r = BusRoute::new(pts, kinds, built);
+        r.ends = ends.map(|at| at.unwrap_or(HandAt::Near));
         r.first_off = first_off;
         r.spacing = spacing;
         (r.brt, r.brt_bp, r.size) = (brt, brt_bp, size);
@@ -80,6 +84,8 @@ impl TrackApi {
         r.hand_kept = kept.iter().filter_map(placed).collect();
         // T-4333: street-stop boarding/disembarking restrictions follow their stop onto the new route
         r.only = only.into_iter().filter_map(|(p, k)| onto(&p).map(|q| (q, k))).collect();
+        let now = bus::end_stations(net, r);
+        r.ends = [0, 1].map(|k| ends[k].unwrap_or(now[k]));
         if built { self.commit(Op::Line { id, data: Some(d) }, EditMode::charged()) } else { self.run(Op::Line { id, data: Some(d) }) }
     }
     /// Set how far apart a bus line's stops are, m (T-2885); 0 leaves them to place themselves. Free,
@@ -359,7 +365,8 @@ impl TrackApi {
         let road = if pts.len() >= 2 { poly.road_len() } else { 0.0 };
         let route = net.line_bus.get(line as usize).and_then(|b| b.as_ref());
         let rule = route.map_or(bus::StopRule::Auto, |r| r.rule());
-        let plan = bus::plan_by(net, line, &pts, &kinds, false, rule);
+        let ends = route.map_or(bus::STREET_ENDS, |r| bus::redrawn_ends(r, &pts).map(|at| at.unwrap_or(HandAt::Near)));
+        let plan = bus::plan_by(net, line, &pts, &kinds, false, rule, &ends);
         // T-3907: a BRT line's route pays its lanes in town too; T-3378: not where another BRT line has them
         let town = if net.is_brt(line) { net.brt_new_m(line, &pts, &kinds) } else { 0.0 };
         let ways = net.busways();

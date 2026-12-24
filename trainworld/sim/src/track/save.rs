@@ -135,8 +135,10 @@ use decode::decode_read_at;
 /// `LBH1` has them; without it every stop near a station is that station's.
 /// A trailing `LBA1` block (T-6490, after `LBE1`) gives the by-hand bus stops placed at a station (`HandAt::Station`):
 /// count, then per line its index, its count and per stop its place in the line's `LBH1` list and the station's node
-/// index. It comes before every block whose reading plans a bus line's stops (`LAF1`, `LBO2`).
-/// A trailing `LBK1` block (T-4080, level 40, after `LBA1`) gives the kept bus stops (`bus::keep`): count, then per
+/// index. A trailing `LBY1` block (T-7544, after `LBA1`) gives the bus routes with an end at a station (`BusRoute::ends`):
+/// count, then per line its index and per end the station's node index plus one, 0 for none. Both come before every
+/// block whose reading plans a bus line's stops (`LAF1`, `LBO2`).
+/// A trailing `LBK1` block (T-4080, level 40, after `LBY1`) gives the kept bus stops (`bus::keep`): count, then per
 /// kept stop with a name or a connection that holds its place (mm, from the last one's), its name and those connections
 /// (count, then per connection 0 and a node index for a station, 1 and a kept stop's index here for a kept stop);
 /// without it there are none.
@@ -341,7 +343,7 @@ const fn ro(
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [Block; 75] = [
+pub const BLOCKS: [Block; 76] = [
     rw(b"LUI1", blocks::early::write_lui1, blocks::early::read_lui1),
     rw(b"LNK1", blocks::early::write_lnk1, blocks::early::read_lnk1),
     rw(b"LAU1", blocks::early::write_lau1, blocks::early::read_lau1),
@@ -385,6 +387,7 @@ pub const BLOCKS: [Block; 75] = [
     ro(b"LBO1", blocks::mid::read_lbo1),
     rw(b"LBE1", blocks::mid::write_lbe1, blocks::mid::read_lbe1),
     rw(b"LBA1", blocks::mid::write_lba1, blocks::mid::read_lba1),
+    rw(b"LBY1", blocks::mid::write_lby1, blocks::mid::read_lby1),
     rw(b"LBK1", blocks::mid::write_lbk1, blocks::mid::read_lbk1),
     rw(b"LAP1", blocks::mid::write_lap1, blocks::mid::read_lap1),
     rw(b"LAF1", blocks::mid::write_laf1, blocks::mid::read_laf1),
@@ -497,6 +500,10 @@ const _: () = assert!(LEVEL >= BUS_STATIONS_LEVEL);
 /// (`bus::store_hand_stations`).
 pub const HAND_STATIONS_LEVEL: u32 = 112;
 const _: () = assert!(LEVEL >= HAND_STATIONS_LEVEL);
+/// First level whose bus routes store the stations their ends are at (`LBY1`); saves below it store them once on load
+/// (`bus::store_end_stations`).
+pub const END_STATIONS_LEVEL: u32 = 114;
+const _: () = assert!(LEVEL >= END_STATIONS_LEVEL);
 /// First level where unpicked stops moved onto passing tracks built after their lines; saves below it move them once on
 /// load (`move_off_through_tracks`, no new bytes).
 pub const LOCALS_OUT_LEVEL: u32 = 110;

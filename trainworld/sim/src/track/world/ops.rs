@@ -741,7 +741,7 @@ impl TrackWorld {
                 } else {
                     vec![]
                 };
-                // and the bus stops placed at it are street stops from here on, for the same reason
+                // and the bus stops and route ends stored at it are the street's from here on, for the same reason
                 let placed: Vec<u32> = if gone {
                     n.bus_lines().into_iter().filter(|&l| n.line_bus[l as usize].as_ref().is_some_and(|r| r.placed_at(node))).collect()
                 } else {
@@ -764,8 +764,8 @@ impl TrackWorld {
                     }
                     for l in placed {
                         let mut d = n.line_data(l).unwrap();
-                        for h in d.bus.iter_mut().flat_map(|r| r.placed_mut()).filter(|h| h.at == super::bus::HandAt::Station(node)) {
-                            h.at = super::bus::HandAt::Near;
+                        for at in d.bus.iter_mut().flat_map(|r| r.stations_mut()).filter(|at| **at == super::bus::HandAt::Station(node)) {
+                            *at = super::bus::HandAt::Near;
                         }
                         let running = self.svc.lines.get(l as usize).is_some_and(|s| s.running);
                         back.push(Op::RestoreLine { id: l, data: n.put_line_with_service(l, Some(d), running)? });

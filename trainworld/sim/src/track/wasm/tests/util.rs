@@ -682,7 +682,9 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
             }
             for h in br.placed_mut() {
                 h.p[0] += dx;
-                if let HandAt::Station(n) = &mut h.at {
+            }
+            for at in br.stations_mut() {
+                if let HandAt::Station(n) = at {
                     *n += n_off;
                 }
             }

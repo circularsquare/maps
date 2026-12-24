@@ -413,6 +413,49 @@ pub(crate) fn read_lba1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     Ok(())
 }
 
+// --- LBY1 ---
+
+pub(crate) fn write_lby1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let node = |at: HandAt| match at {
+        HandAt::Station(n) if c.net.is_station(n) => c.node_id[n as usize] as u64 + 1,
+        _ => 0,
+    };
+    let ends: Vec<(usize, [u64; 2])> = c
+        .lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &l)| Some((i, c.net.line_bus[l as usize].as_ref()?.ends.map(node))))
+        .filter(|(_, ends)| *ends != [0; 2])
+        .collect();
+    if ends.is_empty() {
+        return;
+    }
+    w.tag(tag);
+    w.u(ends.len() as u64);
+    for (i, ends) in ends {
+        w.u(i as u64);
+        for n in ends {
+            w.u(n);
+        }
+    }
+}
+
+pub(crate) fn read_lby1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
+    if !r.take_tag(tag) {
+        return Ok(());
+    }
+    for _ in 0..r.u()? {
+        let i = r.ux()?;
+        for k in 0..2 {
+            let Some(n) = r.u32()?.checked_sub(1).filter(|&n| c.net.is_station(n)) else { continue };
+            if let Some(Some(b)) = c.net.line_bus.get_mut(i) {
+                b.ends[k] = HandAt::Station(n);
+            }
+        }
+    }
+    Ok(())
+}
+
 // --- LBK1 ---
 
 pub(crate) fn write_lbk1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {

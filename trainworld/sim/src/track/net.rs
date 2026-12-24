@@ -693,9 +693,9 @@ impl LineData {
             let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None, ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
-                // (a placed bus stop losing its station's name, as its deletion leaves it, sets no rates either)
-                for h in r.placed_mut().filter(|h| matches!(h.at, HandAt::Station(_))) {
-                    h.at = HandAt::Near;
+                // (a bus stop losing its station's name, as its deletion leaves it, sets no rates either)
+                for at in r.stations_mut().filter(|at| matches!(at, HandAt::Station(_))) {
+                    *at = HandAt::Near;
                 }
             }
             b

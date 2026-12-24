@@ -1,0 +1,2 @@
+LBY1 stores which stations a bus route's ends are at; saves below it store them once on load.
+blocks: LBY1
