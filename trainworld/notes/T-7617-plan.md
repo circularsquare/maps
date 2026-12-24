@@ -6,6 +6,8 @@ Anita, 12-23: "can we drop the correction and do this the right way? and make ce
 
 **Split 12-23 (orchestrator 23):** T-7617 is landing 1 only. Landing 2 (station edits re-lay the joining track) is T-7619: it adds a refusal goal T9 doesn't list, so it starts only on Anita's answer, asked with the count from landing 1's last step. Text about landing 2 below is there for context.
 
+**From the last check (12-23):** a worker can't run `bin/edit_fuzz`. Keep its new cases compiling (`agent_cargo.py check`), and run the random off-centre strokes with split, join, drag, flip, undo, save and reopen inside one of the five named tests in `wasm/stroke_direct_tests.rs`. For `held-saves.mjs`, run it on the tree only; a failure you think master shares goes in the report, and the landing agent compares.
+
 ## 1. What the player sees
 
 - Draw track from a station that spreads its tracks, or from any side of a wide bundle: it goes straight from the track you clicked to where you point, in one smooth curve. No dip or wobble.
