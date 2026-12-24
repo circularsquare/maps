@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-23 23:05
+Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
+Updated: 2026-12-23 23:00
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator: handing over
 itself about 23:00 on 12-23 (was local_d859d0b8-c1ae-4a91-aa95-832ec00fac37; its successor is on notes/handoff.md's Orchestrator line).
