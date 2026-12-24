@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1095",
+      "text": "when longer trains need longer platforms, the line panel names and links to the stations with no room to expand, before you pay for the others",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7675",
+      "by": "t7675",
+      "at": "2026-12-24T18:27:38Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c1094",
       "text": "fixed the end of a bus line moving to another station built nearby",
       "edited": null,
