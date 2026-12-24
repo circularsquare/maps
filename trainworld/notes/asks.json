@@ -6,5 +6,13 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-81",
+    "title": "Track goal 4: add passing tracks with no room to join",
+    "text": "Add one line to goal Track 4's list of when track is refused: 'passing tracks have no room to join the line, because a branch or another station is too close'. You already said yes to the refusal itself; the list just doesn't have it yet.",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
   }
 ]
