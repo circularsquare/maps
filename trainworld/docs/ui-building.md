@@ -707,8 +707,8 @@ them the route is found over the basemap's water (track-and-service.md 6.8), nev
   whichever end is active. The other end's tag adds "Shift click to extend the route from here". Waypoints waiting
   after the last port are dropped by the switch. Mouse only; a finger has no Shift.
 - **Waypoints** (T-3809, T-3845, T-3837): a shift click on water puts a point the route passes through without stopping, so a
-  player steers it through an archipelago, around a peninsula the search's box misses, or splits a leg over the 400
-  km limit. On touch (no Shift key), once a port is placed, tapping open water (outside shore reach) or holding a
+  player steers it through an archipelago, or around a peninsula the search's box
+  misses. On touch (no Shift key), once a port is placed, tapping open water (outside shore reach) or holding a
   finger 500 ms on water near shore places a waypoint, tapping a waypoint removes it, and dragging a waypoint moves it
   (dropped on land it goes back; a second finger cancels the drag). While a new route is drawn it goes after the last point placed, and that leg alone is searched at once
   (port A, shift click, shift click, click port B: a long A to B is never searched whole; several in a row work); a

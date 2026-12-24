@@ -19,7 +19,8 @@ mkdirSync(CACHE, { recursive: true });
 const UA = { 'User-Agent': 'trainworld-check' };
 
 // ports as a player would click them, on land by the water; `via` waypoints on water; real trips by boat
-// (minutes, from notes/T-2177.md 3.4 and timetables; "stops" where the real boat stops on the way)
+// (minutes, from notes/T-2177.md 3.4 and timetables; "stops" where the real boat stops on the way);
+// `reach` how far from the shore a click counts (a wide zoom's), `maxMs` the time a leg may take where not 2.5 s
 const CASES = {
   nyc: { pts: [[-74.0130, 40.7012], [-74.0715, 40.6437]], name: 'Staten Island, Whitehall to St George', real: '25' },
   bosphorus: { pts: [[28.9745, 41.0175], [29.0225, 40.9925]], name: 'Eminonu to Kadikoy', real: '20' },
@@ -33,6 +34,7 @@ const CASES = {
   rockaway: { pts: [[-74.0060, 40.7040], [-73.8215, 40.5805]], name: 'Wall Street to Rockaway Beach (a port on the ocean side)', real: '55-60 (NYC Ferry, by Jamaica Bay, stops)' },
   helsinki: { pts: [[24.9620, 60.1660], [24.7745, 59.4445]], name: 'Helsinki, Katajanokka to Tallinn', real: '120 (fast ships, 2 h)' },
   venice_wp: { pts: [[12.3205, 45.4392], [12.3400, 45.4334]], via: [[1, [12.3358, 45.4380]]], name: 'Venice with a waypoint at the Rialto', real: '' },
+  hurghada: { pts: [[33.8270, 27.2620], [39.1500, 21.4800]], reach: 1500, maxMs: 5000, name: 'Hurghada to Jeddah, along the Red Sea (T-7603)', real: '' },
   apart: { pts: [[-73.9668, 40.7852], [-73.9972, 40.7642]], name: 'Central Park reservoir to the Hudson (waters apart)', real: '', expect: 'no-water-path' },
 };
 const NINE = ['nyc', 'bosphorus', 'sydney', 'hk', 'sumida', 'paris', 'venice', 'amsterdam', 'bosphorus_long'];
@@ -84,7 +86,7 @@ async function node() {
   for (const [name, c] of Object.entries(CASES)) {
     if (only && !only.includes(name)) continue;
     const snaps = [];
-    for (const p of c.pts) snaps.push(await R.snapPort(load, p));
+    for (const p of c.pts) snaps.push(await R.snapPort(load, p, c.reach));
     const bad = snaps.findIndex((s) => !s.ok);
     if (bad >= 0) { fail(`${name}: port ${bad} does not snap (${snaps[bad].reason})`); continue; }
     const points = snaps.map((s) => ({ at: s.berth, kind: R.KIND_PORT }));
@@ -123,12 +125,12 @@ async function node() {
     // the search keeps HALF_M from a cell's centre to land's; a 2 m raster of its own sees piers and
     // channel edges the search's coarser cells do not, so a little under HALF_M here is the rasters
     // disagreeing; under 1 m, or much of the route under HALF_M, is the route's fault
-    const squeezed = parts.some((p) => p.ok && p.pieces.some((pc) => pc.box.narrow));
+    const squeezed = parts.some((p) => p.ok && p.pieces.some((pc) => pc.box?.narrow));
     if (check.min < 1 && !squeezed) problems.push(`a point ${check.min.toFixed(1)} m off land at ${check.at}`);
     if (name === 'amsterdam' && route.m > 3600) problems.push(`${Math.round(route.m)} m: round by the Amstel, not through the grachten`);
     if (check.under5 > (squeezed ? 0.15 : 0.05) * route.m) problems.push(`${check.under5} m under ${R.HALF_M} m off land`);
     if ((name === 'venice' || name === 'amsterdam') && check.bridges <= 0) problems.push('passes under no bridge');
-    if (ms > 2500) problems.push(`${Math.round(ms)} ms`);
+    if (ms > (c.maxMs ?? 2500)) problems.push(`${Math.round(ms)} ms`);
     if (problems.length) fail(`${name}: ${problems.join(', ')}`);
     else console.log(`PASS ${name}: ${row.km} km in ${row.minutes} min (real ${c.real}), ${row.ms} ms, clear >= ${row.clear_min_m} m`);
     picture(name, parts, route, snaps, c);
@@ -208,7 +210,7 @@ function picture(name, parts, route, snaps, c) {
   const leg = parts.find((p) => p.ok);
   if (!leg) return;
   // the piece with the widest view: the coarse middle of a leg planned coarse
-  const r = leg.pieces.map((p) => p.raster).sort((p, q) => q.W * q.cell - p.W * p.cell)[0], sc = Math.max(1, Math.ceil(Math.max(r.W, r.H) / 1400)), PW = Math.floor(r.W / sc), PH = Math.floor(r.H / sc);
+  const r = leg.pieces.map((p) => p.raster).filter(Boolean).sort((p, q) => q.W * q.cell - p.W * p.cell)[0], sc = Math.max(1, Math.ceil(Math.max(r.W, r.H) / 1400)), PW = Math.floor(r.W / sc), PH = Math.floor(r.H / sc);
   const img = Buffer.alloc(PW * PH * 3);
   for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
     const i = (r.H - 1 - y * sc) * r.W + x * sc, o = (y * PW + x) * 3;

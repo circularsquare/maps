@@ -3459,7 +3459,7 @@ searches water.
   cells across, 2.5 m each at the least. No shore within the reach: refused (`far-from-water` on land, `on-water` on the water).
 - **A leg** between two berths is searched on a raster of its box (the two ends plus 35% of their distance,
   at least 800 m round; then 3 km or their distance round; then 15 km or three times their distance round,
-  capped at 400 km, if the waters still do not meet, T-3837), its cell the finest
+  capped at 400 km for a leg up to that long, if the waters still do not meet, T-3837), its cell the finest
   of 2.5 m or more that keeps the raster under 1.5M cells. A cell is sailable if its centre is 5 m or more
   from land's (a channel of 10 m and a cell passes all along). Where that leaves no path, or one at least 1.15
   times the path through cells 3 m or more from land's (canals 6 to 10 m wide: Amsterdam's grachten, which save
@@ -3469,14 +3469,18 @@ searches water.
   the 400 m preference: 3 (1 - room / 400 m)² times a weight, fading out within 300 m of either end. First
   the plain path (weight 0), then weights 3, 1 and 0.3, the first whose path is at most 1.3 times the plain
   one's taken, else the plain one.
-- **Long legs**: where that cell would be over 5 m, the leg is planned on the coarse raster (its tiles at
-  the finest zoom from 12 down to 8 that takes 80 or fewer) and each end's first 700 m or so searched on a 2.5 m
+- **Straight legs** (T-4808): before any search, a leg of 2 km or more whose straight line keeps 400 m off land, ends
+  and all, takes it; over 400 km, 5 m off land is enough.
+- **Coarse legs**: where that cell would be over 5 m, the leg is planned on the coarse raster (its tiles at
+  the finest zoom from 12 down to 4 that takes 80 or fewer) and each end's first 700 m or so searched on a 2.5 m
   raster of its own, the coarse plan starting and ending where those reach, at their distance by water. Where
   the coarse raster has no sailable cell near an end, or no path, the ends are searched wider and coarser
-  (3 km at 5 m, then 9 km at 12.5 m) and the plan tried again (T-3186). Legs over 400 km are refused
-  (`too-long`); waters that do not meet, `no-water-path`. The tool says "No water path found" for any refusal.
-  A water path that leaves even the third box is `no-water-path` too; the player's waypoints (T-3809,
-  ui-building.md "Drawing a ferry line") split a line into legs searched one by one, which covers both.
+  (3 km at 5 m, then 9 km at 12.5 m) and the plan tried again (T-3186). Waters that do not meet, or
+  meet only outside the third box, are `no-water-path`. The tool says "No water path found" for any refusal.
+  The player's waypoints (T-3809, ui-building.md "Drawing a ferry line") split a line into legs searched one by one.
+- **Legs over 400 km** (T-7603): the same search, its cells too coarse to see spits and small islands, only says which way
+  around land to go. Its path is cut into stretches of 300 km or less, each cut moved up to 50 km along it to where the
+  room is widest, and every stretch is routed as a leg of its own. Where one has no path the leg is refused.
 - **Shape**: the cells are simplified (Douglas-Peucker at 25 m, or a quarter of the room, never off sailable
   water), with the piece's two ends (T-3809: a first or last cell a metre off its end made a kink no bend fit,
   and the boat all but stopped there), then every corner but a port's gets the widest arc that fits its two sides
@@ -3485,8 +3489,10 @@ searches water.
 - **Speeds**, one a point: 45 km/h 200 m or more from land (T-2450, T-3435), 10 km/h at 20 m or less, straight between, at
   most √(0.3 m/s² x radius) on a bend; points every 25 m or so where the speed changes. Acceleration (0.15
   m/s²) and stops are the sim's.
-- **Cost**: 0.2 to 1 s a leg in the browser once its tiles are in (`checks/t2192-ferry-routes.mjs`). Tiles,
-  each leg's search and its rasters are kept, so moving one port searches only its two legs.
+- **Cost**: 0.2 to 1 s a leg in the browser once its tiles are in (`checks/t2192-ferry-routes.mjs`), about 1 s for
+  each 300 km of coast on a leg over 400 km. Tiles,
+  each leg's search and its rasters are kept, so moving one port searches only its two legs. A search stops partway
+  once a newer request for the same line no longer has its leg.
 
 ### 6.9 Ferry lines
 
