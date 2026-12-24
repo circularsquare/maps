@@ -64,9 +64,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7636 [P3] {L:world-tooling} City check tests an old commute length after country solves
   - Context: gravity.mean_trip_km in a pack's header is written when the city is built and copied on by a country solve, so checks/pack_gate.py tests the old number against 2-25 km (St Petersburg says 7.84, today 6.58). Either the solve writes the new one or the gate works it out. Written in sim/src/demand/pack.rs; nothing in the game uses it.
   - Goal: After a country solve, pack_gate checks the commute the city has now
-- T-7660 [P3] {L:world-tooling} World run says when outlines or place names fail (taking, 2026-12-24, agent t7660)
-  - Context: After a join, world_run.py publish() only prints a warning when realms, zone_outlines, zone_aliases or place_index fails, so the run ends done and freezes the old files (T-7657 would have gone unseen). Routed drives and corridors beside them use self.problem, which ends the run not done. About 20 minutes.
-  - Goal: A failed step after the join ends the run not done, naming the step and how to run it again
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), Yemen (29M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
@@ -254,6 +251,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Built and reviewed with T-7628, kept out because the privacy page doesn't name it yet: a line about the last loss goes with the player's next report, and the count tells losses while calculating apart. notes/T-7628-line.patch (not test-applied yet).
   - Goal: A report after a loss says what the game was doing, and the privacy page names it
   - Other: notes/T-7628.md
+- T-7661 [P2] {L:small-fixes} A racket-shaped tram line serves only some stops
+  - Context: One player on 0.5.1 (in-game report 1798113797, Fukuoka tram): a stem with a loop at its end, 16 stops, but the stops chosen work only partway and the timetable ends at the seventh. It may be only how the timetable splits the two ways. Being looked at.
+  - Goal: Such a line runs to all its stops, or the game says why not
+  - Other: notes/player-bugs-2026-12-24.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
