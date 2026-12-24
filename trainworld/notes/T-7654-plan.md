@@ -1,6 +1,6 @@
 # T-7654 plan: a line set by number of trains runs its own headway at a junction too
 
-Cause: notes/T-7654.md. Nothing was built for this plan. It was counted on a prototype in a tree of its own, on master 98fd4c9dc or later (T-7631 included). **It removes a rule Anita made (T-2973, 2026-11-10), so it waits for her yes.** Scripts and results: `artifacts/trainworld/scratch/t7654/`.
+Cause: notes/T-7654.md. Nothing was built for this plan. It was counted on a prototype in a tree of its own, on master 98fd4c9dc or later (T-7631 included). **It removes a rule Anita made (T-2973, 2026-11-10), and she agreed on 12-24: "yes fine to drop one headway".** Scripts and results: `artifacts/trainworld/scratch/t7654/`.
 
 ## Rule
 
