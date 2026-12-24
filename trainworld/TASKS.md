@@ -221,6 +221,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at track to add a waypoint takes 15 to 74 s on the longest lines of the big player save: the route search's estimate ignores waypoints, so it tries every hop in full. Landing A of notes/T-7727-plan.md, section 2; T-7727's other landings build on it.
   - Goal: The search takes far fewer steps for the same routes on the big save
   - Other: notes/T-7727-plan.md
+- T-7737 [P2] {L:edit-speed} Arriving terrain only prices the ground it covers
+  - Context: Each batch of terrain that arrives makes the game price all planned track twice (ensureBlocks calls blueprint_cost, each walking every track). A player with about 573 lines timed 16 s for 9 batches. Also on master, by reading.
+  - Goal: A batch prices only the track on its own ground
+  - Other: report 1798149558, notes/player-bugs-2026-12-24.md
+- T-7738 [P3] {L:edit-speed} Small edits on a huge save answer in a second
+  - Context: One player with about 573 lines timed small edits on 0.5.1.1: platform sides 2.3 to 3.6 s, line color 1.9 s, blueprint level 3.4 to 5 s. Master may already be faster in part (3737fc986, cc993f3ce), not measured. Few saves are this big.
+  - Goal: Each of these takes under 1 s on the big player save
+  - Other: notes/player-bugs-2026-12-24.md, Third look
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -787,6 +795,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Rare, by reading (T-7487): four tracks, automatic crossovers off, a hand-drawn crossover between two tracks going the same way. Constructing the station builds and charges for the crossover, and then the line can't run. An older form is live.
   - Goal: Constructing a station never stops a line that was running
   - Other: notes/T-7487.md
+- T-7736 [P2] {L:track-rework} Lines run on four tracks set two up, two down
+  - Context: Two live 0.5.1.1 reports on 12-24: a new line on planned four-track (two up, two down) says 'No route near X', and 'Unreachable stop' where one-way tracks meet two-way track at Coney Island. Stops go in, so T-7726 doesn't fix it. Cause unknown, maybe one for both.
+  - Goal: Such a line runs, or the game says which joint is missing
+  - Other: notes/player-bugs-2026-12-24.md, Third look
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

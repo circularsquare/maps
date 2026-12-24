@@ -181,3 +181,53 @@ Looked at 15:31 on 12-24.
 | screenshots | 1585741636313288816 | 12-24 14:31 |
 | suggestions | 1585744170805362840 | 12-24 14:41 |
 | In the game | 1798142854 | 12-24 15:07 |
+
+## Third look, 17:23 (15:31 to 17:23)
+
+7 in-game reports, all from 0.5.1.1, by 3 players (5 are one player's). Discord: 23 messages; one player's 7 in bug-reports hold 5 faults.
+Causes were read from the code and pictures; nothing was run. No names here; ids only. Discord gives no version.
+
+None in this window: lines vanishing (T-7650), lost graphics, out of memory, a line suddenly losing money (T-7640), a refused waypoint (T-7727).
+Lost graphics from 0.5.1.1 so far: 1 of 10 in-game reports, 1798137745 (saving the line map as a picture; T-7716, on master).
+
+### In the game, 0.5.1.1
+
+| Id | What | Verdict |
+|---|---|---|
+| 1798150300 | Four tracks as blueprints, laid as two up then two down (New York style): a new local line says "No route near Changzhong Road", then "near W Yanchang Rd", so it can't run (4 pictures, Shanghai, 86 lines). The player says building four tracks gives up, down, up, down | Not settled, no task fits for sure. The stops do go in (13, 22 and 23 of them) and the line is broken, so it isn't the refusal T-7726 took out, and T-7726 wouldn't make it run. Whether the drawn track really joins there can't be told from the pictures |
+| 1798146556 | Changing which platform side boards or alights takes 2.3 to 3.6 s a click (their own profile) | Edit speed, no task. Same complaint as 1798137901, which had a like-sized save (563 lines) and is no longer in the inbox; probably the same player |
+| 1798147307 | New line about 3 s, Construct 3.7 to 5 s, a line's color about 1.9 s | Edit speed, no task. Master has two landings 0.5.1.1 lacks that may help part (3737fc986, cc993f3ce); not measured |
+| 1798148803 | Changing a blueprint's level takes 3.4 to 5 s; cost quotes queue in the same worker | Edit speed, no task |
+| 1798149558 | Moving the map while laying track: each batch of terrain that arrives prices the whole network twice; 9 batches took 16 s | Edit speed, no task. True by reading, on master too: `ensureBlocks` (`workers/clockGround.ts`) calls `blueprint_cost` before and after, and each call walks every track and station (`net/costs.rs` `tally`) |
+| 1798148399 | Zoomed out, moving the mouse stutters: 11 moves over 0.5 s in a 9.5 s recording, worst 0.85 s | T-6946 is the nearest, but it is about panning, on a smaller save. Finding what is under the pointer is the cost, by their profile; not checked |
+| 1798149245 | "Do the developers think a terminal has only one platform?" (in Japanese; picture of Omiya, 173 lines, 3 broken lines in the alert) | Not a bug: 0.5's change, as 1798141644. Second player in the game to complain; the 3 broken lines aren't mentioned |
+
+The five speed reports are one save: a China network of 572 to 574 lines, 17 workers, Firefox 163, an old AMD card. The timings are the player's own,
+from the Firefox profiler. The names of functions in them exist; only the terrain one was followed through the code.
+
+### Discord
+
+| What | Ids | Verdict |
+|---|---|---|
+| A station with two-way track can't be reached: "Unreachable stop" at Coney Island, where 3 + 3 one-way tracks from West 8th Street meet two-way track at the platforms (picture; the player attached the save) | 1585781106605564137, 1585784217147539597 | Not settled. T-7134 (a platform on a two-way track serves one way) is near, not the same. May share a cause with 1798150300: both are wide track with chosen directions. The save was not downloaded |
+| A line ending at a station other lines run through goes on past it, here two stations further, to turn (picture, Coney Island) | 1585778466278604830, 1585778511476433107 | Probably T-7497 or T-7506, as HWTra's S2: no room for a crossover at the last station. Not checked on the save |
+| Trains and headways stay at 0 after the player clears what stopped the line; they must be set again (picture) | 1585778745485037669 | By the rule: a line gets the room there is and the panel holds what runs (wiki, line capacity), so the old numbers aren't kept. No task. A design question |
+| "Junction near Coney Island-Stillwell Avenue is full" doesn't say where (picture) | 1585778367364468818 | No task. The hover names the station only; a broken line's alert has a go-to button |
+| The schematic's choice of regions is gone (picture: the button is missing) | 1585784642299236432 | Probably not a bug: the button only shows with stations in two zones or more, and it is still in the code. Not checked how many zones the save has |
+| An island station can't be placed over a station: "No room to spread out tracks here." (picture, San Francisco) | 1585759850246438952, 1585761523698245695, 1585761717584003286 | Not settled. Anita asked back in the channel; the player thinks there is enough track at the ends |
+| Rural Swiss lines earn less, intercity more | 1585768624776286310 | As 1585735366399229994. T-7693, no bug |
+| "Why did my money multiply by 100x" | 1585763327529848872, 1585763431997509663 | Settled by the player: the game was left running |
+| Does an express lose riders because its wait is counted on its own trains only? | 1585759689608794236 | A question, unanswered |
+| Bring back double click to split track, now P | 1585760338723479683 | Design wish. T-5541 took it out on purpose |
+
+### Where this look stopped
+
+Looked at 17:23 on 12-24.
+
+| Source | Last id | Time |
+|---|---|---|
+| bug-reports | 1585784642299236432 | 12-24 17:22 |
+| general | 1585773740187451464 | 12-24 16:38 |
+| screenshots | 1585741636313288816 | 12-24 14:31 |
+| suggestions | 1585760338723479683 | 12-24 15:45 |
+| In the game | 1798150300 | 12-24 17:13 |
