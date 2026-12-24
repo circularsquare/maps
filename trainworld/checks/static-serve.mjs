@@ -1,14 +1,15 @@
 // Static server with HTTP Range, as the site serves a production build: /assets/ cached for 4 h (T-4768: the preload's
 // copy of a worker script or WASM is the one the workers start from), everything else no-store. Used by
-// tools/perf_bench.mjs and checks/load-invariants.mjs, and alone to serve a scratch production build:
+// tools/perf_bench.mjs, checks/load-invariants.mjs and checks/smoke.mjs, and alone to serve a scratch production build:
 // node trainworld/checks/static-serve.mjs <dir> <port>
 // REQLOG=<file>: each request's status and path appended to it (tools/aws/bench.py lists the packs a machine lacked).
 import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { appendFileSync, createReadStream, existsSync, statSync } from 'node:fs';
 import { pipeline } from 'node:stream';
-import { extname, resolve, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { maps } from './twpaths.mjs';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.geojson': 'application/geo+json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.pbf': 'application/x-protobuf', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
 
@@ -42,12 +43,12 @@ export async function assertPortFree(port) {
   await probeHost(port, '::1');
 }
 
-/** Serve `dir` on 127.0.0.1:`port` (0: any free port), optionally falling back to `fallbackDir`.
+/** Serve `dir` on 127.0.0.1:`port` (0: any free port). `mounts` maps a path prefix ('/', '/noritetsu/') to the folder
+ * that answers under it for what `dir` lacks.
  * `onRequest({ path, range, status, bytes }, res)` is called as each request arrives, before anything is sent
  * (`bytes` the body's length, 0 for a 404 or HEAD). Resolves to `{ url, port, close }`. */
-export async function serveStatic(dir, { port = 0, onRequest = null, reqlog = process.env.REQLOG, fallbackDir = null } = {}) {
+export async function serveStatic(dir, { port = 0, onRequest = null, reqlog = process.env.REQLOG, mounts = {} } = {}) {
   const root = resolve(dir);
-  const fallbackRoot = fallbackDir ? resolve(fallbackDir) : null;
   if (port) await assertPortFree(port);
   const server = createServer((req, res) => {
     let p;
@@ -55,7 +56,8 @@ export async function serveStatic(dir, { port = 0, onRequest = null, reqlog = pr
     catch { res.statusCode = 400; return res.end(); }
     if (p.endsWith('/')) p += 'index.html';
     if (reqlog) res.on('finish', () => { try { appendFileSync(reqlog, res.statusCode + ' ' + p + '\n'); } catch { /* best effort */ } });
-    const file = safePath(root, p) ?? (fallbackRoot ? safePath(fallbackRoot, p) : null);
+    const mount = Object.keys(mounts).find((prefix) => p.startsWith(prefix));
+    const file = safePath(root, p) ?? (mount ? safePath(mounts[mount], p.slice(mount.length)) : null);
     const range = req.headers.range ?? null;
     if (!file) {
       onRequest?.({ path: p, range, status: 404, bytes: 0 }, res);
@@ -85,6 +87,37 @@ export async function serveStatic(dir, { port = 0, onRequest = null, reqlog = pr
       });
     });
   });
+}
+
+/** Serve a finished build with the main tree's noritetsu/dist beside it, as the website has it. The base that answers
+ * regions.json is the one the game asks for every other noritetsu file (app/src/map/regionsJson.ts), so it needs all of
+ * them: realNetwork.ts' and realStations.ts' files are requested here first, and a missing one throws with its name. */
+export async function serveRelease(dist) {
+  const beside = join(maps(), 'noritetsu', 'dist');
+  const srv = await serveStatic(dist, { mounts: { '/noritetsu/': beside } });
+  const missing = [];
+  const ask = async (path, file, method = 'HEAD') => {
+    const r = await fetch(srv.url + path, { method });
+    if (!r.ok) missing.push(file);
+    return r.ok && method === 'GET' ? r.json() : {};
+  };
+  const noritetsu = (path, method) => ask('noritetsu/' + path, join(beside, path), method);
+  try {
+    await ask('index.html', join(resolve(dist), 'index.html'));
+    const { regions = {} } = await noritetsu('regions.json', 'GET');
+    const { _stations = {}, ...extra } = await noritetsu('data/extra.json', 'GET');
+    for (const f of [
+      ...Object.keys(regions).flatMap((cc) => [`${cc}.pmtiles`, `${cc}/stations.json`, `${cc}/lines.json`]),
+      ...Object.keys(extra).map((cc) => `${cc}_extra.pmtiles`),
+      ...Object.keys(_stations).map((cc) => `${cc}_extra_stations.json`),
+    ]) await noritetsu('data/' + f);
+    if (missing.length) throw new Error('missing, and the game asks for it: '
+      + missing.slice(0, 5).join(', ') + (missing.length > 5 ? `, and ${missing.length - 5} more` : ''));
+    return srv;
+  } catch (e) {
+    await srv.close();
+    throw e;
+  }
 }
 
 const samePath = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();  // Windows: the drive letter's case varies

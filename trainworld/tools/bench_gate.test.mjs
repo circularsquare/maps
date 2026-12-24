@@ -177,13 +177,13 @@ describe('1. serveStatic / serveBenchDist port checks', () => {
   });
 });
 
-describe('2. serveStatic fallbackDir and traversal guard', () => {
-  it('serves missing files from fallbackDir and blocks ../ and sibling-prefix (dist2) traversal', async () => {
+describe('2. serveStatic mounts and traversal guard', () => {
+  it('serves missing files from a mounted folder and blocks ../ and sibling-prefix (dist2) traversal', async () => {
     assert.equal(safePath(distDir, '../dist2/secret.txt'), null);
     assert.equal(safePath(distDir, '..\\dist2\\secret.txt'), null);
     assert.equal(safePath(distDir, 'assets/index-AbC12345.js'), join(distDir, 'assets', 'index-AbC12345.js'));
 
-    const srv = await serveStatic(distDir, { fallbackDir });
+    const srv = await serveStatic(distDir, { mounts: { '/': fallbackDir } });
     try {
       const okRes = await fetch(srv.url + 'packs/nyc.bin');
       assert.equal(okRes.status, 200);

@@ -26,11 +26,13 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
 
 **Only on master**: after a batch lands (fix or revert a commit that breaks master), with 1 NYC `perf_bench` run if it touched
 loading or memory, judged on bytes and memory; and before a publish. At release, pause new agents; smoke and `perf_bench` on all three saves, 1 run each.
-`node trainworld/checks/smoke.mjs [url]` from the maps root, about 3 minutes; `$env:TW_CORES='4'` for a light run on your own Vite.
+`node trainworld/checks/smoke.mjs [url | build folder]` from the maps root, about 3 minutes; `$env:TW_CORES='4'` for a light run.
+**A release build** goes by its folder, run from the release tree (the Node checks read the tree they are in): `node trainworld/checks/smoke.mjs <maps root>/artifacts/trainworld/publish/<stamp>/dist`.
+It serves the build itself with the main tree's `noritetsu/dist` beside it, and stops before the first check, naming the file, if one the game asks for is missing. Never smoke a release on 8800 (the New York start drops the query below), and never write a server for it.
 **Before 0.5.1**: every row of `notes/old-saves-0.5.md` (what 0.4 saves lose) is closed by a survey rerun or by Anita (T-7506); an open row doesn't block it (her 12-23: "ideally ... but it's not a must"), and she is told how many are left.
 Before a publish, `node trainworld/tools/perf_bench.mjs run <release dist> --leaks` (about 65 s): a failure blocks the publish.
 A release build served on port 8800, for her or for a check, is opened with `?published=1` (add `&beta=1` for a beta): without it 8800 turns on
-unfinished features players don't get (12-22: a false alarm on 0.5.0.6). The smoke's New York start drops the query, so smoke a release build with `artifacts/trainworld/scratch/orchestrator/smoke-dist.mjs <dist> <maps root>`, not on 8800.
+unfinished features players don't get (12-22: a false alarm on 0.5.0.6).
 
 ## Release prep (the `publish` skill)
 

@@ -330,7 +330,7 @@ async function main() {
     process.env.TW_CORES = process.env.TW_CORE_HOLD;
   }
 
-  const srv = await serveBenchDist(cfg.distDir, { fallbackDir: DATA_DIR });
+  const srv = await serveBenchDist(cfg.distDir, { mounts: { '/': DATA_DIR } });
   let chrome = null;
   const errors = [];
 

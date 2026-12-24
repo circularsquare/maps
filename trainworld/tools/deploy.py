@@ -786,7 +786,7 @@ def main():
     ap.add_argument("--data-prefix", help="R2 prefix under trainworld/ to reuse or upload packs to (defaults to --version)")
     ap.add_argument("--dist", default=DIST, help="the build to publish (default the 8800 snapshot's)")
     ap.add_argument("--app", help="the app folder the build came from, for its commit and registry (default the dist's parent)")
-    ap.add_argument("--smoked", action="store_true", help="smoke passed on this build (checks/smoke.mjs against 8800)")
+    ap.add_argument("--smoked", action="store_true", help="smoke passed on this build (checks/smoke.mjs on its folder)")
     ap.add_argument("--allow-dirty", action="store_true")
     ap.add_argument("--resume", action="store_true", help="upload into a version already on R2 (an interrupted upload)")
     ap.add_argument("--skip-data", action="store_true", help="only the website half (the data at --version / --data-prefix is already up)")
@@ -839,7 +839,7 @@ def main():
         return
 
     if not a.dry_run and not a.smoked:
-        print("Run smoke on this build first (node trainworld/checks/smoke.mjs http://localhost:8800/trainworld/), then pass --smoked.")
+        print(f"Run smoke on this build first, from its release tree (node trainworld/checks/smoke.mjs {a.dist}), then pass --smoked.")
         sys.exit(1)
     if not shutil.which("rclone"):
         print("rclone is not on PATH")
