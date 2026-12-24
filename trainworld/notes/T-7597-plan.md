@@ -1,5 +1,10 @@
 # T-7597 plan: delete the WASM prebuild, and a build ends with the process that started it
 
+**From the check (passed with fixes, T-7597-check.md); these win over the text below:**
+- `tools/agy_session.py` stays untouched, and `win_pin.py` keeps its own small job code: that file is stdlib only, and four worker tools load it.
+- `tie()` after `untie()` ties again (or `untie()` drops the handle). The unit test gets a second case: after `tie()` and `untie()`, a child
+  outlives its parent, since `snap8800.py` starts children after its release.
+
 Read only, 2026-12-24. Cause: notes/T-7597.md. Tooling only: no game, app or sim code, no track rule, no edit path.
 ## Does anything need the prebuild? No.
 The store of full builds has readers: the 8800 rebuild, `freeze.py build` (releases, riders check), `snaptrack.py`,
@@ -35,7 +40,6 @@ every prebuild at the landing's end, so it would never finish. (a) removes code 
 trainworld/tools/snap_wasm.py
 trainworld/checks/agent-tree.mjs
 trainworld/tools/win_pin.py
-trainworld/tools/agy_session.py
 
 ## Checks
 - One new test in `tools/test_win_pin.py`: a hidden Python calls `tie()`, starts a sleeper and is killed; the sleeper is gone in 2 s.
