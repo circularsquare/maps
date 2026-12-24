@@ -166,7 +166,7 @@ Discord: 56 messages (13 the day before), 1 of them a new bug report.
 
 | Id | Verdict |
 |---|---|
-| 1798101613 (iPhone, out of memory opening a shared or backup file, 500 stations, 76 lines, Osaka) | Not fixed in 0.5.1.1 or master. It dies 36 s in, in the trips calculation on 1 worker, so fewer workers can't help. The "big for a phone" warning starts at 1,600 stations. `oomRetry` reopens a game in a slot; a file that isn't one may get nothing lighter (by reading, unsure) |
+| 1798101613 (iPhone, out of memory while playing; the save had opened (notes/T-7717.md), 500 stations, 76 lines, Osaka) | Not fixed in 0.5.1.1 or master. It dies 36 s in, in the trips calculation on 1 worker, so fewer workers can't help. The "big for a phone" warning starts at 1,600 stations. `oomRetry` reopens a game in a slot; a file that isn't one may get nothing lighter (by reading, unsure) |
 | 1798127386 (train waits on the main track; 4 tracks, Shizuoka) | No task for sure. The pictures show both lines on the two outer tracks and none on the middle two. T-7193 covers only two lines that both stop. `outer_plat_ops` (`track/passing.rs`) sets this when passing tracks enter service; whether it failed here can't be told without the save |
 | 1798128301 (map lags on pan and zoom with blueprints placed; 116 lines) | Not found. T-6946 is the nearest, but it was traced without blueprints. T-6936 to T-6938 (tool panning) are done |
 
