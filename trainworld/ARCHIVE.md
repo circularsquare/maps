@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7652 [P2] {L:edit-speed} Opening a save drops train spacing lines no longer need (2026-12-24): closed without code: Not needed: T-7654 deleted the spacing records this would have dropped.
+- T-7713 [P3] {L:small-fixes} Startup notes on a phone stay off the bottom toolbar (2026-12-24): The four startup notes joined the stack of notes at the map's bottom left, which already sits above the phone's bars, so they cover no tool and stack when two show at once. On a very small screen (320 by 640) the view buttons can still cover part of a note's words. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7677 [P3] {L:small-fixes} No false notice that figures stopped while clicking (2026-12-24): The notice counts the time since the clock worker's last step, as the demand side already did, and a long edit says it is still working once a second. In a run of quick clicks with a 10 second limit it stayed away, and it showed when the worker was cut off. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-6459 [P3] {L:checks} Weekly rule-file prune (2026-12-24): closed without code: The weekly prune is replaced by the size limits in tasks.py check (T-7698).
 - T-7698 [P2] {L:cleanup} The agents' rules files are cut by a quarter (2026-12-24): The file every agent reads is 13,900 characters (was 27,200), the orchestrator's 21,700 (28,600), its ten smaller ones 66,600 (79,200). A second model found no lost rule. tasks.py check refuses growth past a limit.

@@ -201,15 +201,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On Connor's line 245 one click tries about 290 crossover places, laying and routing each: 33 s today, 284 once T-7618 lets the search finish. The plan stops at the first place that fits on each side: 12 s.
   - Goal: Adding or hovering a stop at a line's end takes no longer than today, with T-7618 in
   - Other: notes/T-7639-plan.md. Built with T-7618 in one tree
-- T-7652 [P2] {L:edit-speed} Opening a save drops train spacing lines no longer need
-  - Context: Held for T-7654, which may make it unnecessary: once lines are kept in step by headways without waits, opening a save can work the spacing out afresh. As planned now it would also drop spacing the game has just set. Arab Homeland: a stale spacing makes the first real edit move another line by 20 minutes.
-  - Goal: An edit moves only lines it concerns, also in an old save
-  - Other: notes/T-7651.md. Changes T-3233: a load keeps saved spacing
 - T-7654 [P2] {L:edit-speed} Adding one train can slow an unrelated line by minutes (taking, 2026-12-24, agent t7654)
   - Context: Counted (notes/T-7654.md): 7 of 50 one-train edits on the typical save flip whether line 27 runs in step with the rapid that passes it, 3.4 minutes a trip, and set off a whole calculation. The 3% test for running in step reads headways that include the waits it changes itself. Plan being written.
   - Goal: Taking a train out again puts every line back, and unrelated lines stay put
   - Other: notes/T-7652-plan.md
-- T-7656 [P3] {L:edit-speed} Calculating cities ahead on spare cores never runs
+- T-7656 [P3] {L:edit-speed} Calculating cities ahead on spare cores never runs (taking, 2026-12-24, agent t7656)
   - Context: Found reading the code for T-7651: T-4220 built a pool that calculates some cities ahead on spare cores, but for ordinary players the later splitting of periods between cores switches it off, so the code is there and does nothing. Either it is deleted or it gets a case where it helps.
   - Goal: No calculating code that never runs for a player
   - Other: notes/T-7651-plan.md. After T-7651
@@ -269,10 +265,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
   - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
-- T-7713 [P3] {L:small-fixes} Startup notes on a phone stay off the bottom toolbar (taking, 2026-12-24, agent t7713)
-  - Context: On a phone, notes shown at the start (saving basemap pictures, a slow device, retry, install) sit over the bottom tool bar and hide part of it until they are closed. Seen 12-24 while testing the track bar.
-  - Goal: Every tool can be tapped while a startup note is open
-  - Other: The no-market-note style; found by T-6368
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.

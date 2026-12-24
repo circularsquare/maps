@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1100",
+      "text": "Lines set by number of trains keep their own headway at a junction. Give two lines the same headway to keep them taking even turns.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7654",
+      "by": "t7654",
+      "at": "2026-12-24T20:09:02Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
+      "id": "c1099",
+      "text": "fixed notes at the start of a game covering the track and station options on phones",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7713",
+      "by": "t7713",
+      "at": "2026-12-24T20:07:43Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
       "id": "c1098",
       "text": "the track tool on phones has an Advanced button (a gear) for flyover speed, track count, directions and spacing, and the speed button only sets the speed",
       "edited": null,

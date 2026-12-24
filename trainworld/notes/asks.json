@@ -14,5 +14,13 @@
     "since": "2026-12-24",
     "by": "Plan T-7681: detour notes and help",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-57",
+    "title": "Text: trains reversing on bare track",
+    "text": "When trains reverse on bare track with no station and that spot is full, the hover says: 'Each train reversing here holds the track for its turnaround.' and 'Change the route so trains don't reverse here.' (before: 'holds a platform for its turnaround' and 'A terminal lets trains turn here twice as often.'); the short hint is 'Try: change the route so trains don't reverse here' (before: 'Try: build a terminal'). OK? Picture: artifacts/trainworld/review/t7671-track-end.png",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
