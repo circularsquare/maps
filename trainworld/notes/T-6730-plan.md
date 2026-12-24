@@ -92,37 +92,23 @@ it never moves to another country. Trips at home and every other border's trips 
   at home, so trips at home don't move.
 - Nothing simpler works: one normaliser for both sides moves trips at home (above); today's normaliser leaves "no
   border" meaningless (Bangladesh to China 22M a day, more than its whole budget), so a flat 5% of it was 388,705.
-- **The tie to T-7600** (her 12-23 there: trips at home and abroad become separate, "yes lets go separate"; no plan
-  yet). T-7600 would replace the home line: a home-only normaliser, each country's level solved to its own total, today's
-  border weight gone. Nothing abroad needs `N_home` once C is in. The one tie is "A's domestic level": longhaul.json's
-  [kR, kT] for the origin, mixed for the pair's ground and far legs, read when `border_fit.py` runs. It sets "no border",
-  so the lift (about 2.7M of the 13.24M legs before the multiplier) and the limits in rule 2 and the similar pair. After
-  T-7600 the fit needs each origin's level without the country's size in it (the rate with everything in reach): a level
-  solved to a small country's home total would put Switzerland's far "no border" at 0. A real correction (China's far
-  level about halving) should carry over. A refit on changed levels moves the
-  figures she approved, so it goes to her with the table. Not agreed with her; told to the T-7600 session 12-23
-  (notes/T-7600.md point 5). Until then the fit keeps today's four blends.
-  Her words since, relayed by the T-7600 session (T-6730.md, row "Landing with T-7600"): the domestic fit first, then
-  the abroad fit, "and land it all at once in some future update"; the 0.5.1 dampening of eight countries' far level
-  should not move trips abroad. Read here as: F goes out with T-7600's home change, after a fit rerun on its levels;
-  A1 holds today's four blends as the fit's own stored numbers (not read from longhaul.json) until then.
-  A first try at T-7600's rough levels, every origin 0.899 near and 1.1 far (scratch r11_compare.txt, 12-23): 14.55M
-  at x1.2 against 15.89M (-8.4%; far 0.5 gives 13.95M, far 2.2 15.68M). Targets hardly move (10.54M to 10.49M); the
-  lift falls from 2.70M to 1.64M, a fifth of the plan to an eighth. x1.31 would give back 15.89M. China 0.91 of the
-  approved plan (its rise is its targets, 814,853 against today's 342,445, not the lift), India 0.85, Japan 0.84,
-  Germany 0.91, France 0.85. Targets above "no border" go from 27% of target legs to 36% (Britain: no border 698,196
-  against 614,736 counted). Unpinned, tonight's registry would give 15.67M. Rough figures, shown to her as such.
-  Withdrawn by the T-7600 session the same evening: its 1.1 for every country came from a slip in its script (rich
-  Europe would be about 0.35-0.4, the others 1.0-1.3) and it is reworking how the far level is defined. So this try
-  shows only the size of the effect (a lower "no border" shrinks the lift, targets hardly move); firm levels to come.
-  **Open, hers (12-23 late): which yardstick "no border" uses once T-7600 lands.** T-7600's home design (her "ok"
-  there) sets a country's trips over 300 km from its own income and far share, with no level per unit of reach, so it
-  cannot supply a far level; the four blends go on the home side. Agreed with that session: the fit keeps its own
-  yardstick. Two options. A (recommended here): one world pair for every origin, near = the home near level (about
-  0.90), far 2.4 as the fit's own number; 2.4 gives 15.89M at x1.2, the approved total, with France 0.90 of the
-  approved plan, Italy 0.88, Spain 0.89, Greece 0.86, Germany 0.94, Britain 0.95, Japan 1.12, India 1.10, China 1.06,
-  US 1.03 (middle of 119 origins 1.02; scratch r11_compare.txt, run f24). B: today's four blends kept as the fit's own
-  numbers, nothing approved moves. Not decided; the T-7600 session puts it to her with both views.
+- **The tie to T-7600** (domestic long trips; its design was still moving on the evening of 12-23, so this states only
+  what holds either way; the day's back and forth is in T-6730-state.md).
+  - The tie is "A's domestic level": longhaul.json's [kR, kT] for the origin, mixed for the pair's ground and far legs.
+    It sets "no border", so the lift (2.70M of the 13.24M legs before the multiplier) and the limits in rule 2 and the
+    similar pair. Targets from counts do not use it.
+  - Her words, relayed by the T-7600 session (T-6730.md, row "Landing with T-7600"): the domestic fit first, then the
+    abroad fit, "and land it all at once in some future update"; the 0.5.1 dampening should not move trips abroad. So F
+    goes out in the same update as T-7600's change, each its own landing.
+  - **A1 holds today's four far numbers (1.917 default, 2.001 US, 1.833 Japan, 3.899 open Europe) as the fit's own
+    stored numbers, never read from longhaul.json.** T-7600 sets a country's domestic trips over 300 km from its income
+    and size, so any far level it computes has the country's size in it (0.4 to 630 in level units, by its own figures)
+    and cannot stand for "no border". Read unpinned, tonight's dampened levels alone would give 15.67M. The near
+    levels stay read from the home rule while T-7600 leaves the near kind as today (its recommendation, not decided).
+  - Kept for later, hers if ever raised: one world far number in place of the four. About 2.25 holds 15.89M at x1.2
+    (2.2 gives 15.84M, 2.3 15.95M) with Spain and Italy about 0.91 of the approved plan, France 0.93, Germany 0.96,
+    Japan 1.09, India 1.06, China 1.03 (scratch r11_compare.txt, runs n22, n23). Default: the four stay, nothing moves.
+  - China's rise (3.69x today's game) is its targets, 814,853 legs a day against today's 342,445, not the lift.
 
 ## How a pair's target is set
 
