@@ -29,15 +29,18 @@ A8. Buses keep their rule; 1.2 is only what the sheet shows. "yes sure"
 
 Also hers, 12-24: a tram stop costs twice today's ($4M at ground); a cable car station $10M, not $8M.
 
-**Waiting for her**
-1. What a load does when an old game's lines need more cars than it owns after landing 7 (below, "Old games"): the
-   cars are given free at that load (my pick), or bought at load with a notice.
-2. Whether a bus station follows the tram stop to $4M (her 11-21 call priced it as a tram stop). Asked 12-24, not
-   answered.
-3. How the rider and train parts of upkeep are shown (below, "Upkeep by use"): my proposal, put to her 12-24.
-4. Two lines for her goals list (GOALS.md Track 4 and Track 9, the only reasons a track or station is refused):
-   monorail track below ground is refused (her 12-20 "is a refusal yeah"), and each new kind's stations go on its own
-   track. The orchestrator files it as one ask; the check does not pass without her answer.
+**Waiting for her**: whether a bus station follows the tram stop to $4M (her 11-21 call priced it as a tram stop;
+asked 12-24, not answered). Nothing else.
+
+**Hers, later on 12-24**
+- An old game short of cars after landing 7 is out of this plan's scope ("thats otuof scope just let main orch
+  know"): the orchestrator settles what a load does (see "Old games"); told 12-24.
+- Shorter ramps being slower is known and meant.
+- Monorail below ground is a refusal, and each new kind's stations go on its own track ("monorail below ground is a
+  refusal yeah. and each new kinds go on its own track i guess."): the two lines for GOALS.md Track 4 and Track 9. Her
+  answer is given; recording it against the goals is the orchestrator's (`asks.py`), told 12-24.
+- The rider and train parts of upkeep are shown in fare money, with a slash before the icon: "$10k + $0.10 /" and a
+  person, "$15k + $0.50 /" and a train.
 
 ## Simplest model and the invariant
 
@@ -113,8 +116,8 @@ $2k + $5 ("they are quite fast and good overall"), bus station $1k + $2, street 
 game already shows prices per ride and per km in one money (a $2.50 fare, running a train $4 a km plus $2 a car) and
 day totals in another, 100 times larger. So the rider and train parts are shown the way fares and running costs are:
 $0.10 a boarding or disembarking, $0.05 at a tram stop, $0.50 a train-km, beside the flat part per day as upkeep is
-shown now ("$10k + $0.10" in the sheet). The figures above in this section are day money. My proposal; hers to
-confirm.
+shown now ("$10k + $0.10" in the sheet). The figures above in this section are day money. My proposal; her yes,
+12-24, with a slash before the icon.
 
 ## Landings, in order
 
@@ -130,7 +133,7 @@ or money goes to Opus or Astra; app lists and text to Sonnet.
 | 4 | **The type on a line**: save block and level; `set_line_type`; dwell and turning from one function (the type's, the bus constant, the boat's by size) and no longer stored; running cost by type on the one pool; `line_fast`, `LHS1` writing and the app's `.fast` go. A type switch or a load keeps the line's route; only a new search uses the new numbers. | 1, 3 | three runs of 40 | no |
 | 5 | **The line panel's picker** (A1): four icon buttons on regular and high-speed track, the type's figures in hovers and load bars, the first-load offer to turn close-stop lines into Metro (hers, optional), strings. | 4 | 45, then a text pass | no |
 | 6 | **The measurement** (A6): the two player saves with the new rows in a tree: total rides and profit before and after, the lines that move most, the cars each save falls short by and their price, and any high-speed trains cut at stations (a 60 s dwell holds a platform longer). A benchmark worker's job; figures to her. | 4 | 40 | - |
-| 7 | **The new numbers**: Train 140 and 150 / 225, High speed 60 s, 0.8, 140 / 210, tram stop $4M; the load rule for missing cars ("Waiting for her" 1). Alone, because old games change. | 6, her yes on its figures | 40 | yes |
+| 7 | **The new numbers**: Train 140 and 150 / 225, High speed 60 s, 0.8, 140 / 210, tram stop $4M; the load rule for missing cars (the orchestrator's, see "Old games"). Alone, because old games change. | 6, her yes on its figures | 40 | yes |
 | 8 | **A level at 6 m**: the number exported once from the sim (the app has about nine hand-written 8s), the default ramp pinned at 200 m, the ramp floors and the tram curve above. | - | 60 | depths and grades shown |
 | 9 | **App lists from the tables**: the track bar draws one icon per enabled kind, the Build tab's buttons show their mode's icon, buses and boats get an icon a size, the clock's fleet list, mode order; the Choose modes gear comes back (T-6597), since "enabled" is what the bar shows. Monorail joins the bar in 10. | 1 | two runs of 40 | no |
 | 10 | **Monorail on the map** and in the bar (T-4335 M4 to M6), train track no longer snapping to real monorails. The stroke flags are full; reading the high-speed, tram and busway bits as one number would free four looks (the check's idea, not tried). | 9 | read 20, build 60 | no |
@@ -152,8 +155,9 @@ About 18 hours of builder time in about 35 runs, before plan checks, reviews and
 - After 7 a full train line carries 6% less a train and a high-speed line is slower at stops. Lines set by a train
   count keep their trains and run less often. Lines set by a headway are recounted at load and need more cars than
   the game owns; today nothing buys them at load, and the player's next edit of any sort is charged for the whole
-  network's missing cars and refused if cash is short (`world/history.rs` `commit_edit`). So 7 must set a rule
-  ("Waiting for her" 1). Simplest: a save from before 7 gets the missing cars free at that load.
+  network's missing cars and refused if cash is short (`world/history.rs` `commit_edit`). So 7 needs a rule.
+  Her 12-24: not this plan's to settle; the orchestrator has it. The simplest I can see: a save from before 7 gets
+  the missing cars free at that load.
 - The first-load offer lists lines with stops under 2.55 km apart on average and 12 cars or fewer.
 
 ## What the player will see
@@ -191,6 +195,6 @@ limits (12: `V_HSR`, `DESIGN_SPEEDS`, `DESIGN_MAX`, `SPEED_STOPS`, `LineTopSpeed
 
 ## Done when
 
-The design: she agreed A1 to A8 and the guessed rows on 12-24; the four things under "Waiting for her" are answered;
+The design: she agreed A1 to A8 and the guessed rows on 12-24; the one thing under "Waiting for her" is answered;
 this file passes docs/orchestrator/plan-check.md on a second read. Each landing sets its own exit before its first
 run; 7's is set from 6's figures.
