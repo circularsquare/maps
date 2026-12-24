@@ -88,7 +88,7 @@ function Ask() {
             <Glyph />
             <div>
               <strong>{text}</strong>
-              <ConfirmationLines lines={lines} stations={stations} />
+              {lines.length || stations?.length ? <ConfirmationLines lines={lines} stations={stations} /> : null}
             </div>
           </div>;
         })}
@@ -251,7 +251,7 @@ function Notice() {
 
 const legacyCount = () => world.peek()?.save.stations.filter((s) => s.legacy).length ?? 0;
 
-/** T-6239: the load question's Redraw all and Settings' Redraw legacy stations: every legacy station with room, free,
+/** T-6239: the load question's Redraw all and Settings' Redraw v0.4 stations: every legacy station with room, free,
  * one undo step. Marks the save asked, so a game redrawn from Settings is not asked again on its next load. */
 export function redrawLegacyStations() {
   const before = legacyCount();
@@ -281,7 +281,7 @@ function changeRows(changes: number[]): AskRow[] {
       case 1: rows.push({ icon: "train", text: t("toolNotes.changesTrains", { count }), lines: ids }); break;
       case 2: rows.push({ icon: "route", text: t("toolNotes.changesRoute", { count }), lines: ids }); break;
       case 3: rows.push({ icon: "chevron", text: t("toolNotes.changesOneWay", { count }), lines: ids }); break;
-      case 4: rows.push({ icon: "crossover", text: t("toolNotes.changesCrossovers", { count }), lines: ids }); break;
+      case 4: rows.push({ icon: "crossover", text: t("toolNotes.changesCrossovers", { count }), lines: [] }); break;
       case 5: rows.push({ icon: "station", text: t("toolNotes.changesPassing", { count }), stations: ids, lines: [] }); break;
     }
   }
