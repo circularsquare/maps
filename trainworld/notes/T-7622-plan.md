@@ -89,6 +89,11 @@ Changelog, raw: `tools/changelog.py add --area other --fix --task T-7622 "Long f
 Order: nothing waits. t5900 changes route.ts but is the kept 0.4.7.4 release. track-and-service.md 6.8: "Coarse legs" and "Cost" are rewritten.
 Leaves out: islets, long rivers, straight legs over 400 km, a cut of a long leg landing on an islet (`planCuts`; never seen).
 
+## From the second check (12-24)
+
+- `sailAround` keeps the planned stretch only when the fine search says there is no water path. A failed or superseded tile load returns at once, as `routeLeg` and `twoLevel` do.
+- `sailPlan` passes `depth` on to `routeLeg`, so it never starts from 0 again.
+
 ## Production files
 - trainworld/app/src/ferry/route.ts#routeLeg#twoLevel#landOn#sailAround (landOn, sailAround new)
 - trainworld/checks/t2192-ferry-routes.mjs#CASES
