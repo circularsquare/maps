@@ -425,6 +425,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found reading for T-7581: when riders choose a route a tram section holds 120 (180 at crush), but the full-train count and the load bars use 160 (240). So a tram can look less full than riders treat it.
   - Goal: One number of riders per tram section for route choice, full trains and load bars
   - Other: notes/T-7581.md; artifacts/trainworld/scratch/t7581/survey/findings.md, fault 1. Moves tram trip figures: decide the number with her answers in T-7581
+- T-7676 [P3] {L:other-modes} Bus preview links to the station the stop belongs to
+  - Context: Found reviewing T-7544: while redrawing a bus route held to a station, the preview highlights the nearest station and draws the dashed link to it, even when the stop belongs to another. The route saves right; only the picture while drawing is wrong. No player report.
+  - Goal: While drawing a bus route, the highlight and link show the station each stop will belong to
+  - Other: wasm/bus.rs bus_quote, app busLinks.ts
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -589,7 +593,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left by T-7590: checks/edit-size.mjs, the AWS timing runs, and four checks (t1174, t2935, t3395, t988) still open New York's real network. So do the Rust tests that only run on request: delete those nobody needs. Anita 12-23: get rid of any tests that only look at it.
   - Goal: Nothing judges the game on New York's real network alone, so slowdowns on big saves are seen
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
-- T-7666 [P1] {L:releases} Hotfix 0.5.1.1 (taking, 2026-12-24, agent r0511-changelog-tr)
+- T-7666 [P1] {L:releases} Hotfix 0.5.1.1
   - Context: Anita agreed to the cut on 12-24. Twelve small fixes from master go onto 0.5.1's own code, mainly for lost map graphics and for intercity trips that switch off by themselves. Publishing waits for her yes.
   - Goal: 0.5.1.1 is built and tested, ready for her yes
   - Other: notes/plan-0.5.1.1.md
@@ -735,7 +739,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
   - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
   - Other: Save and diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi. Planned (notes/T-7570-plan.md): only a card, for very few games; build it if players report it after 0.5.1
-- T-7575 [P1] {L:track-rework} A stop click during quick clicking can take 6 seconds
+- T-7575 [P1] {L:track-rework} A stop click during quick clicking can take 6 seconds (taking, 2026-12-24, agent t7575)
   - Context: Train work held for 5 seconds is run whole before the next click: in six quick stop clicks on Asahikawa one took 6.1 s, the others 0.1 to 1.0 s. Anita 12-24: 'yes slow work can wait until you stop clicking'. Landing 2 removes the 5 second limit.
   - Goal: Every stop click in a quick row on Asahikawa answers in about a second
   - Other: Plan: notes/T-7575-plan.md (checked, pass with fixes), after T-7505. Her diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi/diag46.json
