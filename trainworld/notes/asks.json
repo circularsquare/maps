@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-24-44",
+    "title": "Tell players when trains take a very long detour between two stops?",
+    "text": "When trains go more than 1.5 times and 2 km farther between two stops than the track between them allows, the line's panel says so and shows the route: 'Trains go 66 km between Goromaru and Inuyama, 1.9 km apart by track' (T-7681). 26 of 10,326 lines in old saves and real networks would get it. No track is added by itself. I'd say yes.",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
+  }
+]

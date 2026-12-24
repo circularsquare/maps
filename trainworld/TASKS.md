@@ -763,6 +763,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Connor on Discord, 12-23, Boston save day 1287: the Vermonter breaks when Montreal is added without Saint-Lambert, or when Windsor VT is added, though the track is the same. New York to Quebec City via New Haven is refused too.
   - Goal: A stop added on track the line already uses never stops the line, or the refusal names the place that blocks it
   - Other: Save: artifacts/trainworld/feedback/discord/bug-reports/1585459668912832625-1-trainsworld-boston-day-1287.save
+- T-7681 [P2] {L:track-rework} {goal:S1} A line says where trains take a long detour
+  - Context: Anita 12-24 on judging detours by the result: 'ok i think that detour idea makes sense'. 26 of 10,326 lines in old saves and real networks have trains going over 1.5 times and 2 km farther between two stops than the built track allows, most over 3 times. Only the update card says so, once.
+  - Goal: A player sees which two stops trains take a very long way between, and the way they take
+  - Other: notes/T-7558-trace.md section 7
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -789,6 +793,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
+- T-7682 [P2] {L:real-networks} Three Hong Kong light rail lines take long detours
+  - Context: Found counting detours (T-7558): in our real network, lines 751, 751P and 761P go 5 to 11 km between stops about 1 km apart, around Hang Mei Tsuen and Tin Shui Wai. Probably a missing join in the track.
+  - Goal: The three lines go straight between those stops when a Hong Kong game starts with the real network
+  - Other: notes/T-7558-trace.md section 7
 
 ## Held features
 
