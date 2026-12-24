@@ -223,10 +223,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-7632 [P2] {L:small-fixes} The privacy page names everything the game sends (taking, 2026-12-24, agent t7632)
-  - Context: Found while reading for T-7628: privacy.html doesn't seem to mention that failures are counted by version and device kind, or that feedback sends the graphics card's name. Check it against everything the page sends.
-  - Goal: Each thing the game sends to our server is named on the privacy page, in Anita's wording
-  - Other: notes/T-7628.md; the text goes to Anita before it ships
 - T-7640 [P1] {L:small-fixes} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -243,7 +239,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
-- T-7649 [P2] {L:small-fixes} {after:T-7632} Reports say when the map's graphics were lost
+- T-7649 [P2] {L:small-fixes} Reports say when the map's graphics were lost
   - Context: Built and reviewed with T-7628, kept out because the privacy page doesn't name it yet: a line about the last loss goes with the player's next report, and the count tells losses while calculating apart. notes/T-7628-line.patch (not test-applied yet).
   - Goal: A report after a loss says what the game was doing, and the privacy page names it
   - Other: notes/T-7628.md
@@ -593,7 +589,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left by T-7590: checks/edit-size.mjs, the AWS timing runs, and four checks (t1174, t2935, t3395, t988) still open New York's real network. So do the Rust tests that only run on request: delete those nobody needs. Anita 12-23: get rid of any tests that only look at it.
   - Goal: Nothing judges the game on New York's real network alone, so slowdowns on big saves are seen
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
-- T-7666 [P1] {L:releases} Hotfix 0.5.1.1
+- T-7666 [P1] {L:releases} Hotfix 0.5.1.1 (taking, 2026-12-24, agent r0511-changelog-tr)
   - Context: Anita agreed to the cut on 12-24. Twelve small fixes from master go onto 0.5.1's own code, mainly for lost map graphics and for intercity trips that switch off by themselves. Publishing waits for her yes.
   - Goal: 0.5.1.1 is built and tested, ready for her yes
   - Other: notes/plan-0.5.1.1.md
