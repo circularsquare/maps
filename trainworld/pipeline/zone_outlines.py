@@ -326,11 +326,11 @@ def realm_shapes(rings, realm):
     return shapes
 
 
-def build(tol=TOL_M, out=OUT, root=None, water=True, within=None, jobs=1, cache=CACHE):
+def build(tol=TOL_M, out=OUT, water=True, box=None, jobs=1, cache=CACHE):
     reg = json.loads(REG.read_text(encoding="utf-8"))
     cities = reg["cities"]
-    if within:  # a trial over the zones whose boxes meet (w, s, e, n)
-        cities = [c for c in cities if c["box"][0] < within[2] and c["box"][2] > within[0] and c["box"][1] < within[3] and c["box"][3] > within[1]]
+    if box:  # a trial over the zones whose boxes meet (w, s, e, n)
+        cities = [c for c in cities if c["box"][0] < box[2] and c["box"][2] > box[0] and c["box"][1] < box[3] and c["box"][3] > box[1]]
     ids = [c["id"] for c in cities]
     t0 = time.time()
     zones = load(ids, jobs)
@@ -341,7 +341,7 @@ def build(tol=TOL_M, out=OUT, root=None, water=True, within=None, jobs=1, cache=
         # T-1145: each zone's sea, then the shared runs simplified again over the new rings
         import zone_water
         grown, sea = zone_water.add_water(rings, {c["id"]: c["center"][1] for c in cities}, jobs=jobs, cache=cache,
-                                          prune=within is None)
+                                          prune=box is None)
         if grown:
             rings = outline_rings({cid: grown.get(cid, rs) for cid, rs in rings.items()}, tol, jobs)
     doc = {"tol": tol, "q": Q, "zones": {}, "water": {}, "shapes": {}}
@@ -364,7 +364,7 @@ def build(tol=TOL_M, out=OUT, root=None, water=True, within=None, jobs=1, cache=
     spts = sum(len(e) // 2 for z in doc["shapes"].values() for e in z)
     print(f"{out.name}: {len(doc['zones'])} of {len(ids)} zones, {pts:,} points, {len(doc['water'])} with sea "
           f"({wpts:,} points), {sum(map(len, doc['shapes'].values()))} clear shapes ({spts:,} points), {len(text) / 1e6:.2f} MB, {time.time() - t0:.0f} s", flush=True)
-    if within is None and Path(out).resolve() == OUT.resolve():
+    if box is None and Path(out).resolve() == OUT.resolve():
         write_realms(doc, cities)
     return doc
 
@@ -409,12 +409,16 @@ def write_realms(doc, cities, out_dir=OUT_DIR):
     print(f"{out_dir.name}/: {len(grouped)} realms, {total / 1e6:.2f} MB", flush=True)
 
 
-if __name__ == "__main__":
+def main():
     sys.stdout.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
     out = Path(a[a.index("--out") + 1]) if "--out" in a else OUT
     tol = float(a[a.index("--tol") + 1]) if "--tol" in a else TOL_M
-    within = [float(v) for v in a[a.index("--box") + 1].split(",")] if "--box" in a else None
+    box = [float(v) for v in a[a.index("--box") + 1].split(",")] if "--box" in a else None
     jobs = int(a[a.index("--jobs") + 1]) if "--jobs" in a else 1
     cache = None if "--no-cache" in a else Path(a[a.index("--cache") + 1]) if "--cache" in a else CACHE
-    build(tol, out, water="--no-water" not in a, within=within, jobs=jobs, cache=cache)
+    build(tol, out, water="--no-water" not in a, box=box, jobs=jobs, cache=cache)
+
+
+if __name__ == "__main__":
+    main()
