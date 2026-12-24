@@ -244,8 +244,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The live game and a reloaded one have the same level crossings after such an edit
   - Other: notes/T-7641.md
 - T-7645 [P1] {L:small-fixes} Two held lines take longer routes again
-  - Context: World Sandbox day 73's Line 2 is 33.8 km again instead of 32.1 (T-7404's better route), and a second line is longer too, since a landing between 12-23 15:31 and 12-24 04:30. Being diagnosed.
-  - Goal: Both lines take the pinned routes again, or the change is pinned with its reason, before any hotfix takes that landing
+  - Context: T-7460 (1f6450dac, only on master) prices a stop with new crossovers that the conversion of a 0.4 save then doesn't lay, so World Sandbox day 73's Lines 1 and 4 by id take longer routes and Line 10 loses most night trains.
+  - Goal: 0.4 saves convert to the routes 0.5.1 gives, and lines drawn now keep T-7460's crossovers
   - Other: notes/T-7645.md
 - T-7646 [P3] {L:small-fixes} The trip explorer's distance line hides under its heading
   - Context: With the panel at its usual height in a 1500 x 1000 window, 'km apart' is half covered by the heading Trip, though everything would fit. Screenshot: artifacts/trainworld/review/t3838_cos_rgg.png.
