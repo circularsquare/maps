@@ -169,7 +169,7 @@ Tests:
 - trainworld/checks/t1826-saves.mjs
 - trainworld/checks/t988-cloud.mjs
 
-Server landing, with its own brief: `trainworld_games.go` (`sweepDeleted`), `trainworld_games_test.go` and `docs/trainworld-api.md` in shonei-server.
+The server part is a landing of its own in shonei-server, with its own brief (the hourly sweep of deleted games, its test and the API page).
 
 Ask Anita: when someone comes back to a game after more than 30 days, should its old backups stay until a day after they play again? I'd say yes: otherwise the backup from before that session goes within minutes of opening it.
 
