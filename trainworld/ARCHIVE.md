@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits (2026-12-23): Trip figures with a part missing are asked for again once; if that fails too, the last whole figures stay. A first load shows what it has and doesn't cache it. Close check (Neon): done.
 - T-7551 [P2] {L:checks} Core reservations nobody uses are dropped (2026-12-23): A core claim whose processes do nothing for 10 minutes stops counting against the cap, and counts again once they work. serve.py lists only the next update's changelog.
 - T-7584 [P1] {L:releases} The 0.5.1 update reads right in every language (2026-12-23): 0.5.1 is published with its text in all 15 languages, and the release branch's changes are on master. Close check (Neon): done.
 - T-7578 [P2] {L:track-rework} A new line can start with a deleted line's figures (2026-12-23): A new line no longer starts with a deleted line's riders, money or width. Close check (Neon): done.

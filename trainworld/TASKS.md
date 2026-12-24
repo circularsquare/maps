@@ -420,7 +420,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-3838 [P3] {L:islands} Reggio Calabria counts as part of Sicily
+- T-3838 [P3] {L:islands} Reggio Calabria counts as part of Sicily (taking, 2026-12-23, agent t3838)
   - Context: Cosenza to Reggio (10,000 trips each way) can't go by car, the Isle of Wight can drive to London, and Naval (Biliran) has no road to Leyte. Still so 12-21, and no rebuild fixes it: market_zones.py looks the landmass up from one world-map point. Fix: read it from the pack's own land part. notes/T-2216.md
   - Goal: The three are on the right landmass after their countries' next market step
   - Other: notes/T-2216.md
@@ -812,10 +812,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7606 [P2] {L:code-health} Trips never go missing when figures are kept through edits
-  - Context: Her 12-23: "i feel like we've run into a lot of these 'profit going to 0' bugs. is our code in this area messy / tangled? does it need to be reorganized?" The plan says no: one false note and no final check, one landing.
-  - Goal: One place decides what is kept, and figures with a hole in them never reach the page or the money
-  - Other: notes/T-7606-plan.md with the check's two fixes; after T-7598, for the update after 0.5.1
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
