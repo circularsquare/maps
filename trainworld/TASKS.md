@@ -267,6 +267,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Dale X on Discord, 12-24: after building a turnback track past the terminal the alert still says to build one, and since then riders 'won't get off after arriving'. Not checked in the code or on a save; version not said.
   - Goal: Known whether the alert or the riders are wrong, and fixed if so
   - Other: notes/player-bugs-2026-12-24.md
+- T-7672 [P3] {L:small-fixes} Gaps between drawn track pieces on a big network
+  - Context: The game's own check names 15 places on the big player save where a line's drawn pieces end apart, at worst 19 pixels on line 24 (T3B Mashtul El-Suq); lines 42 and 89 too. Nobody has looked at the spots yet.
+  - Goal: No visible breaks in lines at those places, or the check corrected if they aren't real
+  - Other: notes/T-7670.md
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
