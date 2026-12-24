@@ -424,3 +424,44 @@ docs/orchestrator/publish.md:
 - Never publish with a city mid-rebuild: 12-07.
 - Changelog review before she is told (12-24): "please sort / do normal pass over changelog before bringing it to me". Light smoke only: 12-14.
 - Wiki pages on hold: 11-21, a player made a fan wiki; the last build sits in artifacts/trainworld/wikisite/site-hold.
+
+docs/orchestrator-world.md:
+- Its own orchestrator (12-07): "ok yeah we can split off world data into its own orchestrator".
+- A sync alone owes no 8800 rebuild: 12-10. Write to the trainworld orchestrator only when blocked: 12-08, it is busy; "if you're just gated on the
+  trainsworld orchestrator please juts ping the trainsworld orchestrator and say like im blocked on this".
+- Never edit code yourself (12-21): "yes lets bolck world data from editing code and leave scratch unblocked".
+- Demand discussions are yours: 12-09. Player priority (12-08): "like 70% of players just play in japan". Priorities are yours (12-13):
+  "theyre mostly just to help you keep track".
+- 6 cores, a ceiling (12-09): "your limit is that you are allowed to use 6 cores, i don't care how you use them. if japan takes more you should
+  be using 6"; (12-10): "if ur stuk with a 6 core run and u need 2 more, just wait, its fine".
+- A new country's docs are their own task (12-18): "sure final docs can be their own small task".
+- A country with no survey (12-13): the range "shouldn't move from where we have it now unless u confirm with me". Commute reach: 12-15.
+- Farm and family workers (12-18): "only for countries moving forward"; (12-20): Canada off, "7% fine" (table:
+  artifacts/trainworld/scratch/vul1220/table.csv).
+- A country whose fit can't get near its census goes to her: 12-07. Fit levers weigh a commute by distance only: 12-08.
+- No piecemeal rebuilds (12-13, for airports): "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so
+  we should be doing them together with no cut procedure"; (12-15, for all): "in general *all rebuilds* should be no cut". A held job is work to
+  prepare (12-18): "we should actually prepare the 'no cut' fit for each of these so that when we do the small fixes we also do the 'no cut'
+  conversion ... we should have these prepared"; the next country isn't held up (12-18): "why is the queue idle?"
+- One task per country: 12-10, splitting T-3033. Before asking about a design, read her answers: 12-23, after T-6730's 5% and border jumps, both
+  answered 12-17, were asked again.
+- Test small before hours (12-08): "please try to fix things before starting runs that go for hours. test small."
+- Look at every run at 5 minutes and 2 hours (12-08): "if you see something weird u should act"; (12-10): "just in case"; "lets just diagnose any
+  step that takes over an hour". A shipped job leaves the queue file: 12-10.
+- Queue failures reach you (12-09): "a failure *at any point* inside the runner should alert who staretd it. please."; "if unclear, just alert
+  some orchestrator who can figure it out". A big flow shift is told to her: 12-08.
+- No strict order between countries (12-12): "we do europe if we're ready to, we do whatever else is already ready to go if europe is not ready
+  to go and we have free cores". Plan ahead (12-17): "lets try to always have stuff planned ahead of time".
+- Pausing for a landing (12-20): "ok in general do not wait for world data more than like 30 minutes. i think we are able to pause all world data
+  runs and not lose that much"; the main orchestrator "should be able to pause these basically whenever to land higher prio stuff".
+- Stalled asks: 12-07, after Spain sat blocked two weeks. A rebuild is named by country and city: 12-07.
+- Before a region's run: 12-15, after Indonesia's solve swept in Mexico and two zones parked mid-group. Never against "10 km" (12-16): "i dont care
+  about 10km because we are not using that in any actual game version". Expected results ship (12-15): "please dont wait for my approval if
+  something is as expected. you can just keep going"; "theres no reason for run results to block future work in other places". A low share over
+  10 km, down to 0.09 (12-21): "accepting coutnries urself with these conditions is fine yes. in general, not jsut for today".
+- A major world change gets a changelog item (12-19, after the no-cut switch shipped in 0.5.0.4 without one): "in general we should be adding
+  changelog items for major things like this"; "dont want to hold up release juts for the future"; (12-22): "if a major change was leftout of
+  changelog we can reotroactively put it in where it should be".
+- Start your own successor (12-09): "its extremely important that you do that on your own without me telling you. sometimes i will not be here and
+  you absolutely need to ensure that that happens without me here"; in the app (12-09): "everything in app".
+- One job per country (12-24, her yes to the wording): replaced "No piecemeal rebuilds" when she called the no-cut rebuild "completely done". The shorter file: "yes can replace world data ruels with shorter".

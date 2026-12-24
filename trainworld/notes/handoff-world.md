@@ -24,8 +24,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    Realms (what players see as regions), drawn by her 12-24 ("for regions maybe we coudl do this?"), as I read it: Mauritania; Senegal, Gambia and Cape Verde;
    Guinea-Bissau, Guinea, Sierra Leone and Liberia; Ivory Coast; Mali and Burkina Faso; Ghana, Togo and Benin; Niger; Nigeria as it is. Libya alone (mine).
    **Nepal and Bhutan, T-7721, go first** (every tile is on disk): plan and decisions in notes/T-3764-himalaya.md. Borders, farm share and realm are set in the main
-   checkout. Builder t7721 does country_rules.py and himalaya_units.py. Then: land, live zones step, the plan's hand edits and names, preflight, a one-row job (`thp`), the
-   build, the solve. Tell the main orchestrator before each job. Sri Lanka joins with Africa. T-7722: Indian zones give the land back. T-7723: hill driving.
+   checkout. Code, live rows, edits and names are in; Bhutan built (drive factor relaxed: hills). Running: t7721-np-build (NP, BT again). Look at each parked hill zone's picture before relaxing. Then the
+   solve (T-7634 below). Sri Lanka joins with Africa. T-7722: Indian zones give the land back. T-7723: hill driving.
 2. **Swiss check for T-7693, done**: both rules stay. Cross-line outings by rail 9% (0.4: 20%) against about 8% real (est., 5-12%); reach 10 fits (9-14).
    notes/T-7693-swiss-check.md. Nothing to change unless she wants cars dearer anyway.
 3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
@@ -68,5 +68,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 - 12-18 18:20 (17): every built dist logs a 404 for city pack "nig" at load (artifacts/trainworld/scratch/bmaster/b2/runs). A pack
   listed but not shipped? Yours if it is in the freeze or registry.
   (12-21: Niigata; its files and registry row are there, and the cited runs folder doesn't mention it. Look again on a fresh dist.)
-- **Waits for Anita's OK (asked 12-24)**: the shorter docs/orchestrator-world.md, in notes/rules-review-world.md between the ===== lines. On her yes: the steps at its top (put it in, history entry, `RULE_FILE_CHARS` to 13000).
+- **T-7634, her yes 12-24** ("yes, raise commutes to 18 km in Finland and 10 km in Russia"). When t7721-np-build has ended and its parks are settled: set `commute_reach_km` FI 18, RU 10 in
+  borders.json (never while a job runs), then `rebuildq.py add artifacts/trainworld/scratch/t3764-himalaya/job3.json`: one solve for NP, BT, FI and RU, one freeze. Dry-check its solve units first.
+  Then show_fit.py, tell her the change. Russia's two small zone fixes (Lesosibirsk, Sakhalin) need a rebuild and stay in zone-fixes-by-country.md.
 - **Car cost question** (hers, 12-24): answered by hand estimate (share goes as cost ratio cubed: +5-8% on cars everywhere gives back all riders lost since 0.4), then by the Swiss check: not needed.
