@@ -507,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
-- T-7617 [P1] {L:track-drawing} Track drawn from a spread station takes the smoothest way
+- T-7617 [P1] {L:track-drawing} Track drawn from a spread station takes the smoothest way (taking, 2026-12-23, agent t7617)
   - Context: Anita 12-23, a Discord report: 'track can still sometimes be weirdly curved !! in cases where we're drawing from a bundle where a station spreads out track. this is cleraly not the most direct / smoothest route between these two endpoints'. She wants a general fix, and why earlier ones weren't.
   - Goal: Drawn track between two ends never bends more than it must, wherever it starts, by one rule
   - Other: Her save, diagnostics and picture: scratch/orchestrator/orch15/curve7617; Tokyo sharp corner: feedback/1798028691-c788e485-1.jpg
