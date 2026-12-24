@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-24-45",
+    "title": "is this privacy page wording for feedback reports",
+    "text": "Ask Anita: is this privacy page wording for feedback reports OK? Add \"what the map was showing\" to the list of what a report carries, and at the end \"If the map's graphics stopped working, it also says when and what the game was doing then.\" (from r-62d9e579 T-7665, report)",
+    "since": "2026-12-24",
+    "by": "t7665",
+    "role": "main"
+  }
+]
