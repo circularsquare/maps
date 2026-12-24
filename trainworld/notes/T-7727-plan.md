@@ -1,7 +1,11 @@
 # T-7727 plan: waypoints build crossovers the way stops do
 
 **At the top**
-- Two landings, A then B, each one worker run. B alone would make waypoint hovers slower, so A comes first.
+- Three landings, A, B, then C, each one worker run. B alone would make waypoint hovers slower, so A comes first. C makes the player
+  see a time-saving crossover and its price before paying. It also covers what T-7618 already put on master, so **C lands before the next release**.
+- Differs from her words in one place: "every edit of a line follows D1" holds while a line's stops are being edited. An edit made from a panel, with Edit
+  stops closed, adds only the crossovers the line needs, because the game charges for those at once (section 3b).
+- She was told adding a stop "is the only click that shows you the cost first". The code shows no price before any click. Section 3b has the list.
 - Rule rows: 0 added, 0 reworded, R111 removed. (T-7726 removes R112.) D1's wording already says what is wanted.
 - Goals: no refusal, rollback or undo is added. Track 8 gets one rule closer. No goal gets further away.
 - The brief says waypoint drags hover often. They don't: a drag asks the simulation nothing until release (`pressMove`). Only
@@ -11,7 +15,7 @@
 ## 1. The model
 
 **Invariant: an edit of a line is one or more whole candidate lines, priced by the one loop `price_slots` (existing track, or new
-crossovers at D1's price) and committed by the one `commit_order`. No line edit chooses which crossovers may be laid.**
+crossovers at D1's price) and committed by the one `commit_order`. No kind of edit chooses which crossovers may be laid** (C: only whether the line's stops are being edited does).
 
 - Today a waypoint has its own loop, `via_slot`. It prices crossovers only where no hop works on existing track, so a crossover
   that saves time is never seen. That is why T-7618 kept them out of its commit.
@@ -71,9 +75,49 @@ crossovers at D1's price) and committed by the one `commit_order`. No line edit 
 - **Off**: still asks, as today: when the line can't reach the track without one, or when the way is 1.5 times longer or 2 minutes slower
   than with one. A waypoint click that goes in today still goes in (step 1, last point).
 
+**A waypoint no train can reach** (Anita is being asked). Both are one branch at the end of step 2, in `put_line_via`:
+- Refuse, as live now: with no way on any hop the click is refused and nothing changes. This is what B builds until she answers.
+- Accept, as a stop: the waypoint goes in on the hop that adds least distance, `commit_unrouted` saves it, and the line shows why it isn't running. It fits the
+  rules' own opening ("any other edit that leaves the line with no route applies"). Two results then change, `t6022_unreachable_waypoint_breaks_line`
+  and the docs' "a click is refused". A misplaced click then stops a running line until undone.
+
+**The wrong refusal near a short dead end (T-7447): B does not fix it.** The refusal happens at 420 and 600 m past the last stop, 20 to 60 m from the
+end, with one crossover beside the stop. Today's click already searches every hop with new crossovers when existing track fails, and finds none. B uses
+the same search, so it should find none either (from reading, not run). The cause is unknown. A new crossover is only tried at the ends of a stretch
+between two switches, which may leave none that serves the spot. The fix belongs in where the search tries crossovers (`build_cands`, `far_cand`), so it stays T-7447's.
+B runs T-7447's two short scenes once and reports the answer. If she picks "accept", these spots would stop the line, so T-7447 should land first.
+
 **What the player will see.** With Auto-build crossovers on, adding, moving or removing a waypoint, or turning a line's end around a loop, now
 builds a crossover partway along the line when it saves more than 20 seconds on the round trip. Before, the line took the long way and at
 most asked. The Shift hover draws the way the click builds. The crossovers show as planned track and are paid for on leaving Edit stops.
+
+## 3b. Landing C: the crossover and its price are seen before it is paid for
+
+Everything through `commit_order` builds time-saving crossovers on master since T-7618. What a player sees today with Auto-build on, from the code:
+
+| Edit | Before the click | After it, in Edit stops | From a panel, Edit stops closed |
+|---|---|---|---|
+| Add or remove a stop on the map, or click a platform | The new route, over the new crossover. No price | Planned crossover on the map, removable by a click. No price. Paid on leaving, then "Built 1 crossover for $X" | - |
+| Add a waypoint (Shift hover) | The same, once B is in | The same | - |
+| Shift click a stop | Words only | The same | - |
+| Make a loop, open it, turn an end (right click) | Words only | The same | Opening a loop from the line panel: charged at once |
+| Move or remove a waypoint, remove a planned crossover | Nothing | The same | Removing one from the line panel: charged at once |
+| Remove or reorder stops, add passed stations in the line panel | Nothing | The same | Charged at once, told after |
+| Add or remove a stop, or end the line here, in the group panel | Nothing | - | Charged at once, told after |
+| A loop's one-way switch in the line panel | Nothing | The same | Left planned and unpaid, and nothing is said |
+
+So no edit shows a price first, and panel edits charge before the player has seen anything. C has two parts:
+1. **A panel edit adds only what the line needs** (as before T-7618). `edit` in `world.ts` already works out whether the line's stops are being edited. It sends
+   that with the edit, `apply` sets it on `TrackApi`, and one function there answers "may crossovers that only save time be laid". `lay_edit` (`Lay` or
+   `UntilClosed`) and the `auto_xo` of the pricing loop both ask that function, so price and build agree. It is part of `CommitKey`. Default yes, so
+   existing tests stand. Needed crossovers are still built and charged as today.
+2. **In Edit stops, the price shows as soon as a crossover is planned.** `finalize_line_crossovers` already works out what is owed. That part becomes a read it shares. After
+   an edit in Edit stops that changes what is owed, the notice says so. New string, for her review: `crossovers.planned`,
+   "{count} crossovers planned, {price} when you finish" (one: "1 crossover planned, {price} when you finish").
+3. `lineOneWay` gets `lineStops`, so a needed crossover it plans is paid for and named like the others.
+
+**What the player will see.** While editing stops, a planned crossover comes with its price before it is paid for, and a click removes it. Edits from panels never add a
+crossover just to save time. No price in the hover itself: that waits for her answer under "Not asked for".
 
 ## 4. Edit time
 
@@ -129,6 +173,7 @@ Lines are master's on 12-24. The worker greps again after the rebase.
   Should it stop asking about those?
 - Ask Anita: with Auto-build crossovers off, adding a stop can ask for a crossover even when another place on the line works without one. A
   waypoint takes the place that works. Should stops do the same?
+- Ask Anita: C names a crossover's price right after the click, before it is paid. Should the hover before the click name it too?
 
 ## 6. Where a waypoint and a stop differ today (for Anita to decide; only row 2 and row 3 are built here)
 
@@ -146,7 +191,9 @@ Lines are master's on 12-24. The worker greps again after the rebase.
 | 10. Where it goes | One place, served both ways | One direction only, at most 4 between two stops | Meant |
 | 11. Equal choices | The end clicked last | The outbound way | Meant |
 | 12. Fast clicking | Clicks are sent together | Each waits for the one before | Meant |
-| 13. Price, undo, removing | Free; crossovers are paid for on leaving Edit stops; one undo; removing is never refused | The same | No difference |
+| 13. Shift click | Makes a stop one way. Its route is picked without new crossovers at a track end partway (T-7460), though a plain click may use one. The click can still add one that saves over 20 s | Shift is how a waypoint is placed, and it may use one | Meant, but she was told drawing has one rule: a detour turning at both track ends would run through any stop, for good |
+| 14. Near a short dead end | The line turns there if it can | Wrongly refused about 420 to 600 m past the last stop, though it works once you build a crossover by hand | No: a fault, T-7447 |
+| 15. Price, undo, removing | Free; crossovers are paid for on leaving Edit stops; one undo; removing is never refused | The same | No difference |
 
 ## Production files
 
@@ -168,6 +215,22 @@ Landing B:
 - `trainworld/docs/track-rules.md` (R111 out; code and check cells of R53)
 - `trainworld/docs/track-and-service.md` ("Crossover offers" and "Waypoints")
 
+Landing C:
+- `trainworld/sim/src/track/wasm/platforms.rs#CommitKey#commit_order`
+- `trainworld/sim/src/track/wasm/stop_places.rs#best_runs`
+- `trainworld/sim/src/track/wasm/lines.rs#one_way_slot`
+- `trainworld/sim/src/track/wasm/order_table.rs#quickest_runs`
+- `trainworld/sim/src/track/wasm/turns.rs#lay_edit`
+- `trainworld/sim/src/track/wasm/crossovers.rs#finalize_line_crossovers` (and a new read of what is owed)
+- `trainworld/app/src/game/world.ts#edit`
+- `trainworld/app/src/workers/clockEdits.ts#apply`
+- `trainworld/app/src/workers/protocolEdits.ts` (the edit message)
+- `trainworld/app/src/workers/protocolState.ts` (the answer)
+- `trainworld/app/src/workers/clock.worker.ts` (the answer)
+- `trainworld/app/src/workers/editTraits.ts#TRAITS`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/docs/track-and-service.md` ("Crossover offers")
+
 ## Tests and done
 
 Fixtures come from tests that exist, named here. If a shape doesn't reproduce in 2 runs, stop and report the shape you need.
@@ -188,18 +251,23 @@ B, new:
   `waypoint_row_insertion`, `a_waypoint_on_double_track_stores_a_joined_return`, the `t6040_` and `t6488_` tests, and all of `turn_tests.rs`, `balloon_tests.rs` and `mend_tests.rs`.
   A `turn_tests.rs` result that changes because a crossover saves over 20 s: stop and ask.
 
+C, new:
+- On the `trunk_with_detour_loop` scene, comment citing docs/track-and-service.md "Routes beside track, crossovers and junctions": the same edit lays the
+  crossover while stops are edited, and none otherwise. One that needs a crossover to run gets it both ways.
+- One game run: in Edit stops, an edit that plans a crossover shows the notice with the price that leaving then charges; the same edit from the group panel charges nothing.
+
 Done command, each landing (all allowed for a worker):
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`
 - `node trainworld/checks/track-rules.mjs`
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `node trainworld/checks/edit-work.mjs <tree>` on the big save
-- B also: the app typecheck
+- B and C also: the app typecheck
 
-Changelog for B: one item, waypoints and turned ends now build crossovers that save time. No in-game string changes.
+Changelog: B one item (waypoints and turned ends now build crossovers that save time), C one item (the price shows while editing stops). In-game strings: C's one.
 
 ## Estimate and builder
 
-- A about 60 min, B about 90 min. Wall time from launch to landing of similar track edits on 12-24: T-7544 53 min (182 lines added), T-7599 98 min (115), T-7671 109 min
+- A about 60 min, B about 90 min, C about 75 min. Wall time from launch to landing of similar track edits on 12-24: T-7544 53 min (182 lines added), T-7599 98 min (115), T-7671 109 min
   (143). T-7618, the change before this one, took 7 hours for 915 lines, so B stops after step 4 and hands back if it is past 90 min.
-- Builder: Claude Opus for both. An estimate that is too high loses routes silently, as T-7618's plan said. Gemini Neon can check.
+- Builder: Claude Opus for A and B, Gemini Neon for C. An estimate that is too high loses routes silently, as T-7618's plan said. Gemini Neon can check.
 
 VERDICT: simplest
