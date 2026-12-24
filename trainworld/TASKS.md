@@ -474,7 +474,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
   - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
   - Goal: Those 3 places draw the line meeting its pair stroke at one point.
-- T-7628 [P1] {L:map-look} The map's graphics don't die in 0.5.1
+- T-7628 [P1] {L:map-look} The map's graphics don't die in 0.5.1 (taking, 2026-12-24, agent t7628)
   - Context: Three in-game reports in the first two hours of 0.5.1, and probably one on Discord: the map goes white or the game won't start, because the browser took its graphics away. Before 0.5.1 it was 1 report in 67. Cause unknown.
   - Goal: The game keeps its graphics on these players' devices, or gets them back by itself
   - Other: notes/player-bugs-2026-12-24.md
