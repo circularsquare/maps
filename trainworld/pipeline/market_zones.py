@@ -301,13 +301,15 @@ class Field:
         ng, nt = float(g.sum()), float(t.sum())
         return (ng, nt, *self._by_country(c, g, t)) if by_country else (ng, nt)
 
-    def trip_terms(self, lon, lat, country, inc_o):
+    def trip_terms(self, lon, lat, country, inc_o, weigh):
         """What a place's trips are shared by were there no border: the ground and tail sums over every cell of the
-        world with no border weight, then the terms that make trips, added up by country as `normalisers`' are. The
-        ground formula's trips fade where the tail takes over (intercity.rs `ground`), though its sum, like the ground
-        normaliser, counts them whole."""
-        c, g, t, tail = self._terms(self.cells(lon, lat, split=True), country, inc_o)
-        return (float(g.sum()), float(t.sum()), *self._by_country(c, g * (1.0 - tail), t))
+        world with no border weight, then the terms that make trips, added up by country as `normalisers`' are, then
+        those again with each cell's times `weigh` of its km. The ground formula's trips fade where the tail takes over
+        (intercity.rs `ground`), though its sum, like the ground normaliser, counts them whole."""
+        parts = self.cells(lon, lat, split=True)
+        c, g, t, tail = self._terms(parts, country, inc_o)
+        made, w = g * (1.0 - tail), weigh(np.concatenate([km for _, _, km in parts]))
+        return (float(g.sum()), float(t.sum()), *self._by_country(c, made, t, made * w, t * w))
 
     @cached_property
     def mixed(self):

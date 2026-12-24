@@ -49,25 +49,25 @@ def col(xs, f=g3):
 
 def countries(m, log):
     """Origin x destination country cells from border_fit's table (pipeline/border_factors.json) and its unit and
-    today's legs: today, after (the game's factors), GTMD, source, factor, real factor and, where a figure other than
-    GTMD set it, the target. The page's dial moves each pair along the line from real to after (the lift is linear in
-    lambda). Trips at home do not move (the factors apply after the normalisers)."""
+    today's legs: today, after (the game's factors), GTMD's own figure, source, factor and, where a figure other than
+    GTMD set it, the target; each origin's people in millions and totals, and the world's. Domestic trips do not move (the factors apply after
+    the normalisers)."""
     table = json.loads(border_fit.OUT.read_text(encoding="utf8"))
     inp = border_fit.Inputs(m)
     n, code, iso3, pp = inp.n, inp.iso2, inp.iso3, inp.pp
-    level, f = np.zeros((n, n)), np.zeros((n, n))
-    src = np.full((n, n), border_fit.SRC["default"])
+    level = np.zeros((n, n))
+    src = np.full((n, n), border_fit.SRC["none"])
     target = np.full((n, n), np.nan)
     at = {c: k for k, c in enumerate(code)}
     for key, x in table["factors"].items():
         a, b = (at[c] for c in key.split(">"))
-        level[a, b], f[a, b], src[a, b] = x, table["fitted"][key], border_fit.SRC[table["sources"][key]]
+        level[a, b], src[a, b] = x, border_fit.SRC[table["sources"][key]]
         target[a, b] = table["targets"].get(key, np.nan)
-    after, real1 = level * inp.U, f * inp.U
+    after = level * inp.U
+    abroad = lambda X: float(X.sum() - np.trace(X))
     real = inp.gtmd_visits * 2 / 365
     per_m = lambda x, p: x / p * 1e6 if p > 0 else 0.0
-    shown_target = ~np.isin(src, [border_fit.SRC["gtmd"], border_fit.SRC["gtmd-crossings"]])
-    out, totals = {}, {}
+    out, totals, millions = {}, {}, {}
     for a in np.nonzero(pp > 0)[0]:
         cells = {}
         for k in range(n):
@@ -77,20 +77,22 @@ def countries(m, log):
             gt = per_m(real[a, k], inp.popA[a]) if np.isfinite(real[a, k]) else None
             if max(today, aft, gt or 0) < 0.01:
                 continue
-            row = [g3(today), g3(aft), None if gt is None else g3(gt), int(src[a, k]), g3(level[a, k]), g3(f[a, k])]
-            if shown_target[a, k] and np.isfinite(target[a, k]):
+            row = [g3(today), g3(aft), None if gt is None else g3(gt), int(src[a, k]), g3(level[a, k])]
+            if src[a, k] != border_fit.SRC["gtmd"] and np.isfinite(target[a, k]):
                 row.append(g3(target[a, k]))
             cells[iso3[k]] = row
-        out[iso3[a]] = cells
-        # four digits, as the plan's table; trips at home stay as they are
+        out[iso3[a]], millions[iso3[a]] = cells, round(pp[a] / 1e6, 4)
+        # four digits, as the plan's table
         totals[iso3[a]] = [float(f"{x:.4g}") for x in (
             per_m(inp.M0[a].sum() - inp.M0[a, a], pp[a]), per_m(after[a].sum() - after[a, a], pp[a]),
-            per_m(np.nansum(real[a]), inp.popA[a]), per_m(real1[a].sum() - real1[a, a], pp[a]))]
+            per_m(np.nansum(real[a]), inp.popA[a]))]
     names = {c: inp.wf.countries[k].get("name") or c for k, c in enumerate(iso3)}
     for c in ("JPN", "USA", "FRA", "GBR", "SRB", "POL"):
         log(f"{c}: abroad a resident a day today {totals[c][0] / 1e6:.5f}, after {totals[c][1] / 1e6:.5f}, "
             f"GTMD {totals[c][2] / 1e6:.5f}")
-    return dict(lam=table["lambda"], sources=border_fit.SOURCES, cells=out, totals=totals, names=names)
+    world = [round(abroad(X)) for X in (inp.M0, after)]
+    log(f"world: abroad a day today {world[0]:,}, after {world[1]:,}")
+    return dict(world=world, sources=border_fit.SOURCES, cells=out, totals=totals, millions=millions, names=names)
 
 
 def place_pairs(m, R, ci, iso2, log):
