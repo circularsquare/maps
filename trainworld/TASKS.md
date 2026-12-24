@@ -234,7 +234,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On routes of a few hundred km the search misses land a few hundred meters wide. Marseille to Genoa crosses 710 m of land, Marseille to Venice 1.2 km. Found building T-7603.
   - Goal: Both routes cross no land
   - Other: Untested idea: check the found route against the detailed tiles, and search finely again only where it touches land. The Italy case is left out of T-7603's standing check
-- T-7629 [P1] {L:small-fixes} Tall cards fit the window at any UI size
+- T-7629 [P1] {L:small-fixes} Tall cards fit the window at any UI size (taking, 2026-12-24, agent t7629)
   - Context: tengen on Discord, 12-24: at 120% UI size the save update card runs off the screen, with its buttons. Escape doesn't close that card, so the game can't be reached. The card is limited to the window's height and then scaled up.
   - Goal: Every card's buttons can be reached at every UI size
   - Other: notes/player-bugs-2026-12-24.md
@@ -420,6 +420,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
+- T-7631 [P2] {L:passing-tracks} A new passing track joins at both ends
+  - Context: In-game report 1798091740, 0.5.1 on an iPad: a passing track is joined at one end only, and joining the other makes the station count as four tracks. T-7434 and T-6195 are near it. Cause unknown.
+  - Goal: A passing track built at a station is joined at both ends and counts as a passing track
+  - Other: notes/player-bugs-2026-12-24.md
 - T-3838 [P3] {L:islands} Reggio, Isle of Wight and 11 more get their landmass
   - Context: The rule is on master: a zone's landmass is the one most of its people live on. 13 zones change (Reggio Calabria, Isle of Wight and 11 more). Left: their market step, the drives and the corridor file, one small queue job just before t5548-rest. Plan: notes/T-3838-plan.md
   - Goal: Cosenza to Reggio offers a car, Isle of Wight to London has none
