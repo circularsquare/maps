@@ -48,6 +48,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
   due to go after 0.5.1, but its retired/ holds 147 files of retired Canadian zones: check they are in a kept freeze first.
 - **Open with her**: flagship-park pull (an ack); the retry limit for review-fix relaunches. **Uncommitted on purpose:** pipeline/world_plan.json, files runs write in app/src/game/. Stale: notes/T-2106/plan_edit_IDN_*.waves.json.
 - T-3838 landed (e1f95fac1); its 13 zones' market packs are right (road checked 12-24 01:12, against freeze 20261224-003355). Still to check once t5548-rest ends: drives, Cosenza - Reggio, Isle of Wight - London. pre-T6995/pre (1 GB) may go; keep its retired/ (in no freeze).
+- When t5548-rest ends, message the main orchestrator (local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7) and start no job until it answers: T-6637 (pipeline/freeze.py), T-7552, T-7561 and T-7505's memory run wait for it.
 - T-7627: 1,342 zones' direct flights name redrawn places. Add the `--air` job beside the AR/EC/IQ/AF solve.
 - registry.json's `legacyFrame` has no reader left (T-7289): drop it with the next registry change. indonesia.ps1 and brazil.ps1 end a failed build with exit 4, which the queue reads as "stopped"; backup.py leaves out .places.json. A job resumed after a sim landing gets its solve stage dropped first.
 

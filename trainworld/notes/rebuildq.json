@@ -2,41 +2,6 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t3838-lands",
-      "task": "T-3838",
-      "what": "Reggio Calabria, the Isle of Wight and 11 more coastal zones on their own landmass: market step only, no pack build or solve",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/market_zones.py",
-        "iso",
-        "hwa",
-        "flo",
-        "ktr",
-        "mlb",
-        "rgg",
-        "lst",
-        "lay",
-        "sjt",
-        "qes",
-        "hlm",
-        "brs",
-        "ktt"
-      ],
-      "cores": 2,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "packs",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 25,
-      "note": "Goes just before t5548-rest, whose market step then routes the drives, makes the corridor file and freezes. Don't publish this job's own freeze: its new pairs have no routed drives yet. After: notes/T-3838-plan.md 'After the job'."
-    },
-    {
       "id": "t5548-rest",
       "task": "T-5548",
       "what": "The last 11 countries at 5 km (Nicaragua, El Salvador, Costa Rica, Panama, Jamaica, Paraguay, Uruguay, Georgia, Armenia, Lesotho, Timor-Leste): solved with no cut on the zones as they are, then a freeze",
