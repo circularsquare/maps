@@ -21,6 +21,10 @@ way HSR5 runs. The stored fact both sides can use is the first and last stop in 
 ## Steps
 
 1. `ends_at` in platgoal.rs, beside what reads `line_runs` there.
+   **Changed after the code review of 12-24 (orchestrator 23; it replaces step 2's ranking below):** a line that ends at the station ranks after every line that
+   goes on, so it is never the reason another line's stop moves out, and its own stop may move out for an express. It stays in the list. `ends_at` compares
+   the stop node, not the station; on separate pieces the faster run's end is looked for among its own nodes in that station. Both runs' ends count.
+
 2. `outer_plat_ops` (passing.rs) ranks a line that ends at the station as one that stops there. Dropping it from the list instead could
    move HSR5 as "the only line there".
 3. `plan` (overtake.rs): no passing point at a station where the faster line ends. Three places there set `passing`; the test goes
