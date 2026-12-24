@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c1059",
+      "text": "dropping a line on the only other line in its group no longer puts another group around them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7602",
+      "by": "t7602",
+      "at": "2026-12-24T03:49:37Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
+      "id": "c1058",
+      "text": "New lines no longer skip a number right after a new line is deleted or renamed",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7604",
+      "by": "agent",
+      "at": "2026-12-24T03:47:34Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
+      "id": "c1057",
+      "text": "the blueprint cost and the prices on Construct buttons no longer disappear while a game loads or after an edit",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7616",
+      "by": "t7616",
+      "at": "2026-12-24T03:45:20Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1056",
       "text": "games converted from v0.4 list the original under other versions. open it to convert it again as a new version",
       "edited": null,
