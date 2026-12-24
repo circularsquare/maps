@@ -3480,6 +3480,10 @@ searches water.
   the coarse raster has no sailable cell near an end, or no path, the ends are searched wider and coarser
   (3 km at 5 m, then 9 km at 12.5 m) and the plan tried again (T-3186). Waters that do not meet, or
   meet only outside the third box, are `no-water-path`. The tool says "No water path found" for any refusal.
+  Land thinner than a coarse cell is missed by the plan, so the plan's path is then tested against the shapes in the same
+  tiles (T-7622): each stretch within 25 m of land, with 1.5 km either side, is searched again as a leg of its own, and that
+  one's coarse path once more. A stretch with no other way (a dam) keeps its path. An islet those tiles leave out is
+  still crossed.
   The player's waypoints (T-3809, ui-building.md "Drawing a ferry line") split a line into legs searched one by one.
 - **Legs over 400 km** (T-7603): the same search, its cells too coarse to see spits and small islands, only says which way
   around land to go. Its path is cut into stretches of 300 km or less, each cut moved up to 50 km along it to where the
@@ -3493,7 +3497,8 @@ searches water.
   most √(0.3 m/s² x radius) on a bend; points every 25 m or so where the speed changes. Acceleration (0.15
   m/s²) and stops are the sim's.
 - **Cost**: 0.2 to 1 s a leg in the browser once its tiles are in (`checks/t2192-ferry-routes.mjs`), about 1 s for
-  each 300 km of coast on a leg over 400 km. Tiles,
+  each 300 km of coast on a leg over 400 km, and 1 to 2 s for each stretch searched again around land, up to about 8 s where the
+  way round is far. Tiles,
   each leg's search and its rasters are kept, so moving one port searches only its two legs. A search stops partway
   once a newer request for the same line no longer has its leg.
 

@@ -87,16 +87,17 @@ const load: TileLoad = async (want) => {
 type Leg = Exclude<LegRoute, { ok: true }> | { ok: true; pieces: { ll: number[]; box: Box | null }[] };
 type AssembledLeg = { ll: number[]; kinds: number[]; speeds: number[]; m: number; reason?: Refusal };
 const legs = new Map<string, Leg>();
-const rasters = new Map<string, Raster>();
+/** by the box itself: the coarse parts of one leg share theirs */
+const rasters = new Map<Box, Raster>();
 /** T-4808: each assembled leg keyed by its own ends and any waypoint-adjacent neighbour leg, so adding a
  * waypoint never rebuilds rasters or re-assembles earlier legs */
 const assembled = new Map<string, AssembledLeg>();
 const legKey = (a: LonLat, b: LonLat) => `${a[0]},${a[1]}|${b[0]},${b[1]}`;
 const ptKey = (p: LinePoint) => `${p.kind}:${p.at[0]},${p.at[1]}`;
 
-function keepRaster(key: string, r: Raster) {
-  rasters.delete(key);
-  rasters.set(key, r);
+function keepRaster(box: Box, r: Raster) {
+  rasters.delete(box);
+  rasters.set(box, r);
   while (rasters.size > KEEP_RASTERS) rasters.delete(rasters.keys().next().value!);
 }
 
@@ -107,21 +108,21 @@ function keepAssembled(key: string, a: AssembledLeg) {
 }
 
 /** Load or rebuild rasters for leg `k` (only called for legs in an uncached assembly window). */
-async function legPart(key: string, leg: Leg): Promise<LegPart> {
+async function legPart(leg: Leg): Promise<LegPart> {
   if (!leg.ok) return { ok: false, reason: leg.reason };
   const pieces: { ll: number[]; raster: Raster | null }[] = [];
-  for (const [j, p] of leg.pieces.entries()) {
+  for (const p of leg.pieces) {
     if (!p.box) {
       pieces.push({ ll: p.ll, raster: null });
       continue;
     }
-    let raster = rasters.get(`${key}#${j}`);
+    let raster = rasters.get(p.box);
     if (!raster) {
       const get = await load(tilesOf(p.box));
       if (!get) break;
       raster = buildRaster(get, p.box);
     }
-    keepRaster(`${key}#${j}`, raster);
+    keepRaster(p.box, raster);
     pieces.push({ ll: p.ll, raster });
   }
   return pieces.length === leg.pieces.length ? { ok: true, pieces } : { ok: false, reason: "tiles" };
@@ -157,7 +158,7 @@ async function line(points: LinePoint[], lineKey?: string): Promise<{ route: Lin
       if (r.ok) {
         fresh.set(key, r);
         leg = { ok: true, pieces: r.pieces.map((p) => ({ ll: p.ll, box: p.box })) };
-        r.pieces.forEach((p, j) => { if (p.raster) keepRaster(`${key}#${j}`, p.raster); });
+        for (const p of r.pieces) if (p.box && p.raster) keepRaster(p.box, p.raster);
       } else leg = r;
       // a leg whose tiles failed is searched again next time
       if (leg.ok || leg.reason !== "tiles") {
@@ -194,7 +195,7 @@ async function line(points: LinePoint[], lineKey?: string): Promise<{ route: Lin
     const parts: LegPart[] = [];
     let anyTileFail = false;
     for (let j = lo; j <= hi; j++) {
-      const part = fresh.get(legKeys[j]) ?? (await legPart(legKeys[j], legData[j]));
+      const part = fresh.get(legKeys[j]) ?? (await legPart(legData[j]));
       if (!part.ok && part.reason === "tiles") anyTileFail = true;
       parts.push(part);
     }

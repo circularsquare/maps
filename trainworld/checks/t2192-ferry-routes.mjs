@@ -20,7 +20,8 @@ const UA = { 'User-Agent': 'trainworld-check' };
 
 // ports as a player would click them, on land by the water; `via` waypoints on water; real trips by boat
 // (minutes, from notes/T-2177.md 3.4 and timetables; "stops" where the real boat stops on the way);
-// `reach` how far from the shore a click counts (a wide zoom's), `maxMs` the time a leg may take where not 2.5 s
+// `reach` how far from the shore a click counts (a wide zoom's), `maxMs` the time a leg may take where not 2.5 s,
+// `landM` the metres it may be on land: Genoa's passes an islet the zoom 9 tiles it is searched on all but leave out (T-7622)
 const CASES = {
   nyc: { pts: [[-74.0130, 40.7012], [-74.0715, 40.6437]], name: 'Staten Island, Whitehall to St George', real: '25' },
   bosphorus: { pts: [[28.9745, 41.0175], [29.0225, 40.9925]], name: 'Eminonu to Kadikoy', real: '20' },
@@ -35,6 +36,8 @@ const CASES = {
   helsinki: { pts: [[24.9620, 60.1660], [24.7745, 59.4445]], name: 'Helsinki, Katajanokka to Tallinn', real: '120 (fast ships, 2 h)' },
   venice_wp: { pts: [[12.3205, 45.4392], [12.3400, 45.4334]], via: [[1, [12.3358, 45.4380]]], name: 'Venice with a waypoint at the Rialto', real: '' },
   hurghada: { pts: [[33.8270, 27.2620], [39.1500, 21.4800]], reach: 1500, maxMs: 5000, name: 'Hurghada to Jeddah, along the Red Sea (T-7603)', real: '' },
+  genoa: { pts: [[5.3650, 43.2950], [8.9150, 44.4070]], maxMs: 15000, landM: 100, name: 'Marseille to Genoa, thin headlands (T-7622)', real: '' },
+  marseille_venice: { pts: [[5.3650, 43.2950], [12.3400, 45.4334]], maxMs: 30000, name: 'Marseille to Venice, Messina and the Lido (T-7622)', real: '' },
   apart: { pts: [[-73.9668, 40.7852], [-73.9972, 40.7642]], name: 'Central Park reservoir to the Hudson (waters apart)', real: '', expect: 'no-water-path' },
 };
 const NINE = ['nyc', 'bosphorus', 'sydney', 'hk', 'sumida', 'paris', 'venice', 'amsterdam', 'bosphorus_long'];
@@ -117,7 +120,7 @@ async function node() {
       ms: Math.round(ms), cell: stats.map((x) => (x.coarseZ ? `${x.cell}/${x.coarseCell.toFixed(0)}z${x.coarseZ}` : x.cell.toFixed(1))).join('+'), cells_M: +(stats.reduce((s, x) => s + x.cells, 0) / 1e6).toFixed(2), searches: stats.map((x) => x.searches).join('+'),
       k: stats.map((x) => +x.k.toFixed(2)).join('+'), plain_km: +(stats.reduce((s, x) => s + x.plainM, 0) / 1000).toFixed(2),
       fill_ms: Math.round(stats.reduce((s, x) => s + x.fill, 0)), edt_ms: Math.round(stats.reduce((s, x) => s + x.edt, 0)), search_ms: Math.round(stats.reduce((s, x) => s + x.search, 0)), assemble_ms: Math.round(assembleMs),
-      points: route.kinds.length, kmh: `${vmin.toFixed(0)}-${vmax.toFixed(0)}`, clear_min_m: +check.min.toFixed(1), clear_mean_m: Math.round(check.mean), under5_m: check.under5, bridges: check.bridges, bridge_filled_m: Math.round(check.bridgeM), min_at: check.at,
+      points: route.kinds.length, kmh: `${vmin.toFixed(0)}-${vmax.toFixed(0)}`, clear_min_m: +check.min.toFixed(1), clear_mean_m: Math.round(check.mean), under5_m: check.under5, land_m: check.land, bridges: check.bridges, bridge_filled_m: Math.round(check.bridgeM), min_at: check.at,
       ends_m: snaps.map((s) => Math.round(R.metres(s.landing, s.berth))).join(','),
     };
     rows.push(row);
@@ -126,7 +129,7 @@ async function node() {
     // channel edges the search's coarser cells do not, so a little under HALF_M here is the rasters
     // disagreeing; under 1 m, or much of the route under HALF_M, is the route's fault
     const squeezed = parts.some((p) => p.ok && p.pieces.some((pc) => pc.box?.narrow));
-    if (check.min < 1 && !squeezed) problems.push(`a point ${check.min.toFixed(1)} m off land at ${check.at}`);
+    if (check.min < 1 && !squeezed && !(c.landM && check.land <= c.landM)) problems.push(`a point ${check.min.toFixed(1)} m off land at ${check.at}, ${check.land} m on land`);
     if (name === 'amsterdam' && route.m > 3600) problems.push(`${Math.round(route.m)} m: round by the Amstel, not through the grachten`);
     if (check.under5 > (squeezed ? 0.15 : 0.05) * route.m) problems.push(`${check.under5} m under ${R.HALF_M} m off land`);
     if ((name === 'venice' || name === 'amsterdam') && check.bridges <= 0) problems.push('passes under no bridge');
@@ -159,7 +162,7 @@ async function verify(R, load, noBridges, route) {
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push([x, y]);
   }
-  let min = Infinity, sum = 0, bridgeM = 0, at = null, under5 = 0;
+  let min = Infinity, sum = 0, bridgeM = 0, at = null, under5 = 0, land = 0;
   for (const [k, pts] of groups) {
     const [gx, gy] = k.split(',').map(Number);
     const cx = (gx + 0.5) * WIN, cy = (gy + 0.5) * WIN;
@@ -175,6 +178,7 @@ async function verify(R, load, noBridges, route) {
       const room = r.water[i] ? r.dist[i] - CELL / 2 : 0;
       if (room < min) { min = room; at = [+lon.toFixed(5), +lat.toFixed(5)]; }
       if (room < R.HALF_M) under5++;
+      if (!r.water[i]) land++;
       sum += Math.min(room, 1000);
       if (r.water[i] && !r0.water[i]) bridgeM++;
     }
@@ -202,7 +206,7 @@ async function verify(R, load, noBridges, route) {
       if (cross(a, b, [s[0], s[1]], [s[2], s[3]])) bridges++;
     }
   }
-  return { min, at, mean: sum / samples.length, bridgeM, bridges, under5 };
+  return { min, at, mean: sum / samples.length, bridgeM, bridges, under5, land };
 }
 
 /** The first leg's raster shaded by room, the route in red (darker where slow), the clicks and berths. */
