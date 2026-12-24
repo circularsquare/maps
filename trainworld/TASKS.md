@@ -238,6 +238,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: natteru: line numbers went 1, 3, 4, 5. A cancelled line's number stays taken for 5 seconds; that they did this is a guess.
   - Goal: The next line gets the lowest free number
   - Other: orch15/reports/findings.md; lineActions.ts 44-55
+- T-7616 [P2] {L:small-fixes} The blueprint cost stays put while a game loads (taking, 2026-12-23, agent t7616)
+  - Context: Anita 12-23, on the 0.5.1 build, waiting for the first load: 'the displayed blueprint cost keeps like disappearing for a second and then reappearing for a second with a slightly higher cost. kinda annoying.'
+  - Goal: The cost never blinks out while a game loads: the last figure stays, marked as an estimate, until the next one is ready
+  - Other: ui/Blueprint.tsx ConstructTotal, game/quotes.ts useBlueprintQuote; T-6792 blanks it on purpose
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -554,7 +558,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The release copy (tree r051, from the locked c220d8030) has Anita's changelog edits. Texts added or reworded since beta 0.5.0.6 are still English or out of date in the other languages.
   - Goal: i18n.mjs --stale lists nothing in the release copy
   - Other: docs/localization.md
-- T-7590 [P1] {L:releases} Speed and figure checks run on players' own saves (taking, 2026-12-23, agent t7590)
+- T-7590 [P1] {L:releases} Speed and figure checks run on players' own saves
   - Context: Anita 12-23: New York's real network is 'a small save and not at all representative of what players build. please get rid of any tests that only look at real network nyc.' Its 4 cities hid a 7 times longer wait in 0.5.1 (T-7589).
   - Goal: No speed, memory, edit or trip figure check uses New York's real network alone; each runs on a typical and a big save by players
   - Other: notes/T-7590.md
@@ -917,7 +921,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-23: a WASM build for master (snap_wasm.py prebuild, from 20:36) ran on after its claim had left the core list, so the 0.5.1 timing got the same four cores and one side loaded about 2.5 minutes slower.
   - Goal: A timing never shares its cores with a build the core list doesn't show
   - Other: tools/snap_wasm.py, cores.py: why the claim ended at about 20:38 while wasm-pack ran on
-- T-7608 [P2] {L:checks} The smoke check runs a release build by its folder (taking, 2026-12-23, agent t7608)
+- T-7608 [P2] {L:checks} The smoke check runs a release build by its folder
   - Context: Each release someone writes a small server for the smoke check. On 0.5.1 it lacked noritetsu's files, so 2 of 32 checks failed and the whole run was repeated. Anita 12-23: 'this check stuff is fixed going forward?'
   - Goal: smoke.mjs takes a build's folder, serves it with every file the game asks the website for, and says before it starts if one is missing
   - Other: scratch/orchestrator/smoke-dist.mjs; tools/bench_gate.mjs serveBenchDist
@@ -1038,7 +1042,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
   - Context: Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
-- T-7609 [P2] {L:world-rebuild} {goal:D6} Trips abroad A2, new targets and the preview
+- T-7609 [P2] {L:world-rebuild} {goal:D6} Trips abroad A2, new targets and the preview (taking, 2026-12-23, agent t7609)
   - Context: Second landing of notes/T-6730-plan.md, after A1 (T-7577, landed 12-23). Pipeline and tools, about 150 min, Opus. Changes no trips: the switch is F. Then Anita looks at the Before and after tab.
   - Goal: The Before and after tab shows trips abroad on the agreed targets, with the real world total
   - Other: Plan: notes/T-7609-plan.md, from notes/T-6730-plan.md
