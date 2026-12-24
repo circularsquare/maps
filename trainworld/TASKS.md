@@ -731,7 +731,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7447 [P3] {L:track-rework} Waypoints near the end of a short dead end
   - Context: Two spots are still refused: near the end of a dead end 420 to 600 m past the stop, with one crossover beside the stop (cause not known; notes/T-7447.md, Known edges), and the exact 10 cm where a shunting train reverses, since a waypoint at a cut counts on the part before. Clicks don't snap to that spot.
   - Goal: A waypoint near the end of a dead end 420 to 600 m past the stop is taken, or the message says why not.
-  - Other: Plan: notes/T-7447-plan.md
+  - Other: Plan: notes/T-7447-plan-2.md
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
