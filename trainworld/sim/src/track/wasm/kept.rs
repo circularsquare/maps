@@ -7,6 +7,8 @@
 //!    spread on any edge or node edit because their curves can reach beyond the stored pushes;
 //!  - a line: noted by the service (`Service::take_kept`: rebuilt, rescheduled, re-timed, a weekend setting), or whose
 //!    price factor the app moved (`set_line_run_factors`, `note_lines`). Fleet needs and running costs follow noted lines and changed line money;
+//!    A line made, deleted or brought back is named by its row (`LineK::ok`): an answered edit's service work, which
+//!    notes it, comes only after the figures are read;
 //!  - the passages and station buildings, set outside the undo history (`ModelChange::Extras`);
 //!  - everything: a new model, a load or reload (`Service` noting every line), the water mask changed.
 //! The edge and node totals are exact sums (`Fx`), so taking a record's old part off and adding its new one gives
@@ -18,6 +20,7 @@
 
 use super::*;
 use crate::track::net::{app_entry, with_part, PathEntry, Spreads};
+use crate::track::service::LineSvc;
 use crate::track::timing::PROFILE_VARS;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
@@ -101,9 +104,11 @@ struct LineMoney {
     weight: f64,
 }
 
-/// A line's share units, as last worked out: the edges of its plan and the stations it is counted at.
+/// A line's share units, as last worked out: the edges of its plan and the stations it is counted at. Every live line of
+/// the network has its row, its service made or still owed.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct LineK {
+    ok: bool,
     bus: bool,
     edges: Vec<u32>,
     stops: Vec<u32>,
@@ -317,8 +322,7 @@ impl Ways {
     }
 }
 
-fn line_units(w: &TrackWorld, l: usize, weight: f64, key: u64, ways: &Ways) -> LineK {
-    let (n, svc) = (&w.net, &w.svc.lines);
+fn line_units(n: &Network, s: &LineSvc, l: usize, weight: f64, key: u64, ways: &Ways) -> LineK {
     let ok = l < n.line_count() && n.line_ok(l as u32);
     let bus = ok && n.is_bus(l as u32);
     let (edges, busway_m) = if bus {
@@ -333,16 +337,15 @@ fn line_units(w: &TrackWorld, l: usize, weight: f64, key: u64, ways: &Ways) -> L
     let mut stops = vec![];
     if weight > 0.0 && ok {
         stops = n.line_stops(l as u32).to_vec();
-        if !svc[l].is_bus() {
+        if !s.is_bus() {
             for r in 0..2 {
-                stops.extend((0..svc[l].runs[r].stop_idx.len()).filter_map(|k| svc[l].stop_node(r, k)));
+                stops.extend((0..s.runs[r].stop_idx.len()).filter_map(|k| s.stop_node(r, k)));
             }
         }
         stops.sort_unstable();
         stops.dedup();
     }
     let road = if bus { n.bus_road_m(l as u32) } else { f64::NAN };
-    let s = &svc[l];
     let active = crate::track::capacity::line_active_rail(n, l, s);
     let mut used: Vec<u32> = if active { s.runs.iter().take(s.live_runs()).flat_map(|r| r.segs.iter().filter(|p| n.d_live(p.edge())).map(|&p| n.d_piece(p.edge()))).collect() } else { vec![] };
     used.sort_unstable();
@@ -361,7 +364,7 @@ fn line_units(w: &TrackWorld, l: usize, weight: f64, key: u64, ways: &Ways) -> L
     }
     moves.sort_unstable();
     moves.dedup();
-    LineK { bus, edges, stops, road, busway_m, used, moves, key }
+    LineK { ok, bus, edges, stops, road, busway_m, used, moves, key }
 }
 
 /// T-5801: a line's platform spans per run (`[run 0, run 1]`), empty when not an active running rail line.
@@ -443,8 +446,7 @@ fn symdiff<T: Ord + Copy>(a: &[T], b: &[T], out: &mut Vec<T>) {
 }
 
 /// what line `l`'s share units are made from, as one number: they are worked out again only when it moves
-fn units_key(w: &TrackWorld, l: usize, weight: f64, ways: &Ways) -> u64 {
-    let (n, s) = (&w.net, &w.svc.lines[l]);
+fn units_key(n: &Network, s: &LineSvc, l: usize, weight: f64, ways: &Ways) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     let mut add = |x: u64| h = (h.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
     let active = crate::track::capacity::line_active_rail(n, l, s);
@@ -608,6 +610,7 @@ impl Kept {
         let mut edges = std::mem::take(&mut self.edges);
         let mut nodes = std::mem::take(&mut self.nodes);
         let mut noted = noted.unwrap_or_default();
+        noted.extend((0..n.line_count() as u32).filter(|&l| n.line_ok(l) != self.l.get(l as usize).is_some_and(|k| k.ok)));
         noted.append(&mut self.lines);
         noted.sort_unstable();
         noted.dedup();
@@ -822,10 +825,10 @@ impl Kept {
 
     /// every line's share units and the stations' stopping lines from nothing
     fn lines_all(&mut self, w: &TrackWorld) {
-        let ways = Ways::default();
-        self.l = (0..w.svc.lines.len()).map(|l| {
-            let weight = self.weight(l as u32);
-            line_units(w, l, weight, units_key(w, l, weight, &ways), &ways)
+        let (n, ways, none) = (&w.net, Ways::default(), LineSvc::default());
+        self.l = (0..n.line_count()).map(|l| {
+            let (s, weight) = (w.svc.lines.get(l).unwrap_or(&none), self.weight(l as u32));
+            line_units(n, s, l, weight, units_key(n, s, l, weight, &ways), &ways)
         }).collect();
         self.bus_at.clear();
         self.stop_at.clear();
@@ -1133,13 +1136,14 @@ impl Kept {
 
     /// the share units of the noted lines: their edges and stops before and after go in `edges` and `nodes`
     fn lines_noted(&mut self, w: &TrackWorld, noted: &[u32], edges: &mut Vec<u32>, nodes: &mut Vec<u32>) {
-        if self.l.len() < w.svc.lines.len() {
-            self.l.resize(w.svc.lines.len(), LineK::default());
+        let n = &w.net;
+        if self.l.len() < n.line_count() {
+            self.l.resize(n.line_count(), LineK::default());
         }
         if self.in_use.len() < w.net.edge_alive.len() {
             self.in_use.resize(w.net.edge_alive.len(), 0);
         }
-        let ways = Ways::default();
+        let (ways, none) = (Ways::default(), LineSvc::default());
         for &l in noted {
             let i = l as usize;
             if i >= self.l.len() {
@@ -1147,11 +1151,12 @@ impl Kept {
             }
             let weight = self.money.get(i).map_or(0.0, |m| m.weight);
             // (what the units are made from as one number first: a noted line whose path, stops and runs stand is passed by)
-            let key = (i < w.svc.lines.len()).then(|| units_key(w, i, weight, &ways));
+            let s = w.svc.lines.get(i).unwrap_or(&none);
+            let key = (i < n.line_count()).then(|| units_key(n, s, i, weight, &ways));
             if key == Some(self.l[i].key) && self.l[i].key != 0 {
                 continue;
             }
-            let now = key.map(|k| line_units(w, i, weight, k, &ways)).unwrap_or_default();
+            let now = key.map(|k| line_units(n, s, i, weight, k, &ways)).unwrap_or_default();
             if now == self.l[i] {
                 continue;
             }
