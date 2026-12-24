@@ -42,7 +42,7 @@ One Rust codebase, about 93,000 lines, of which about 29,000 are in test files. 
 
 **The track model** (`sim/src/track`, about 54,000 lines). Everything about the player's network: the shape of track (curves, ramps, bridges, tunnels, crossings), what it costs, stations and buildings, lines and their stops, timetables, how fast trains run along each line, how many trains fit on shared track and how much junctions delay them, buses and ferries, how full each train and platform is through the day, and the save format. Edits go through it with undo. It runs inside the **clock worker** in the browser.
 
-**The demand model** (`sim/src/demand`, about 35,000 lines). Who travels where, and how. It reads the packs, works out commutes and everyday trips (shopping, school, visits, airports), the long trips between cities, and then for each trip whether it goes by train, car or on foot, which lines it rides, and what happens when trains are full. It runs inside the **demand workers**. The rules in plain words: `docs/demand-plain.md`.
+**The demand model** (`sim/src/demand`, about 35,000 lines). Who travels where, and how. It reads the packs, works out commutes and everyday trips (shopping, school, visits, airports), the long trips between cities, and then for each trip whether it goes by train, car or on foot, which lines it rides, and what happens when trains are full. It runs inside the **demand workers**. The rules in plain words: `wiki/index.md`, "People and their trips".
 
 **Native tools** (`sim/src/bin`, about 4,000 lines). Small programs built from the same code and run on the maintainer's machine: the pipeline's commute and market sums, calibration against real cities, timing benches.
 

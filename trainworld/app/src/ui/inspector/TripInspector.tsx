@@ -94,7 +94,7 @@ const schoolExtra = (t: TripPeriod) => t.roadPerceived - t.drivePerceived - t.pa
  * minutes, or whatever it takes when walking has a share. */
 const WALK_ROW_MIN = 30;
 
-/** T-1148: what the model's walking and driving stand for (demand-plain.md). */
+/** T-1148: what the model's walking and driving stand for (wiki/driving.md). */
 const STANDS_FOR: Partial<Record<ModeId, "tripInspector.standsWalk" | "tripInspector.standsDrive" | "tripInspector.standsNone">> = {
   walk: "tripInspector.standsWalk",
   drive: "tripInspector.standsDrive",

@@ -13,7 +13,7 @@ A drive is built in layers: the first and last stretch at each end's street spee
 
 So a short trip in the city crawls and a long one is quick. Each minute behind the wheel counts {{sim/src/demand/kernel.rs:Params.w_drive}} ([[perceived-minutes]]).
 
-**Owning the car** costs too: ${{sim/src/demand/kernel.rs:Params.car_own_usd_trip}} a trip plus ${{sim/src/demand/kernel.rs:Params.car_own_usd_km}} a km, turned into minutes. Long trips between cities pay for fuel and tolls instead.
+**Owning the car** costs too: US${{sim/src/demand/kernel.rs:Params.car_own_usd_trip|2}} a trip plus US${{sim/src/demand/kernel.rs:Params.car_own_usd_km|4}} a km, turned into minutes. Ten km of road comes to about US${{sim/src/demand/kernel.rs:Params.car_own_usd_trip+10*Params.car_own_usd_km|2}}. Long trips between cities pay for fuel and tolls instead.
 
 **School trips** weigh the car {{sim/src/demand/purpose.rs:SCHOOL_ROW.car_mul|0}} times as heavily. Pupils don't drive. A parent drives them and makes the trip too, so more school trips walk or take the train.
 

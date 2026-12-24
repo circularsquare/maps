@@ -14,7 +14,8 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 - [full trains](full-trains.md): When do crowds put people off, and what happens when a train is full?
 - [driving](driving.md): How fast are the roads, and what does owning a car cost?
 - [parking](parking.md): What does a space cost at each end of a drive?
-- [rush hours](rush-hours.md): Which hours are busy, and how do weekends differ?
+- [rush hours](rush-hours.md): Which hours are busy?
+- [weekends and holidays](weekends-and-holidays.md): How do weekends and long holidays change who travels?
 
 ## What track costs
 
@@ -34,6 +35,7 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 - [slower trains](slower-trains.md): What happens when a fast line shares track with a slow one?
 - [train length and cars](train-length-and-cars.md): How long are trains, what do cars cost to buy and to run?
 - [ferries](ferries.md): What do the three boat sizes carry, cost and charge?
+- [buses](buses.md): Who takes a bus, how fast is it, and how many fit?
 - [brt](brt.md): What do bus lanes and busways do and cost, and how do BRT lines share them?
 - [station upgrades](station-upgrades.md): What do terminals, passing tracks, park and ride and waiting rooms do and cost?
 - [fares](fares.md): How is a fare worked out, and who gets it?

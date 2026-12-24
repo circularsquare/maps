@@ -10,7 +10,11 @@ So a km from the station at both ends is {{sim/src/demand/kernel.rs:2*(Params.wa
 
 Stations more than about {{sim/src/demand/kernel.rs:Params.walk_cutoff_m/1000|0}} km away don't count as walkable. A train isn't offered at all if the two ends of the trip together cost more than {{sim/src/demand/kernel.rs:Params.pair_walk_max|0}} perceived minutes to reach.
 
+**Which station.** With more than one near each end, people lean towards the pair of stations that makes the whole trip cheapest. Of two choices one minute apart, the better one gets {{sim/src/demand/kernel.rs:100/(1+2.718281828**(-1*Params.rel_gamma/(Params.rel_t0+Params.rel_tkm*1.5)))|0}}% of the riders on a trip of a km or two, and {{sim/src/demand/kernel.rs:100/(1+2.718281828**(-1*Params.rel_gamma/Params.rel_tmax))|0}}% on a trip of an hour. Five minutes apart, it's {{sim/src/demand/kernel.rs:100/(1+2.718281828**(-5*Params.rel_gamma/(Params.rel_t0+Params.rel_tkm*1.5)))|0}}% and {{sim/src/demand/kernel.rs:100/(1+2.718281828**(-5*Params.rel_gamma/Params.rel_tmax))|0}}%. On trips longer than that a minute matters less still.
+
+**Riding a bus to the station** beats a long walk: see [[buses]].
+
 **Driving to the station** is another way. It starts at {{sim/src/demand/kernel.rs:Params.p_ride|0}} minutes for the hassle, the drive counts extra, and it's for trips of {{sim/src/demand/kernel.rs:Params.ride_min_km|0}} km or more. A park and ride takes {{sim/src/shared/mod.rs:PARK_RIDE_MIN|0}} minutes off that. Then there's [[parking]] at the station, or a drop-off counted as {{sim/src/demand/kernel.rs:Params.d_drop|0}} minutes if that's cheaper.
 
 Exact rule: `docs/demand-mode.md` "Route choice and getting to the station", `docs/demand-kernel.md` "Access and station-to-station times". Driving to the station happens at the home end. The far end of a trip is a drop-off only. Trips between cities have their own version: `docs/regional.md` "Park-and-ride".
-In the code: **main** `sim/src/demand/kernel.rs` `access_cost_min`, also `walk_min` `sim/src/demand/kernel/access.rs` `build_access` `sim/src/demand/kernel/subzones.rs` `access_options`, `ride_fixed`
+In the code: **main** `sim/src/demand/kernel.rs` `access_cost_min`, also `walk_min`, `rel_gamma` `sim/src/demand/kernel/access.rs` `build_access` `sim/src/demand/kernel/subzones.rs` `access_options`, `ride_fixed`

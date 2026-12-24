@@ -13,7 +13,7 @@ A drive is built in layers: the first and last stretch at each end's street spee
 
 So a short trip in the city crawls and a long one is quick. Each minute behind the wheel counts 1.33 ([perceived minutes](perceived-minutes.md)).
 
-**Owning the car** costs too: $2.1 a trip plus $0.14 a km, turned into minutes. Long trips between cities pay for fuel and tolls instead.
+**Owning the car** costs too: US$2.10 a trip plus US$0.1365 a km, turned into minutes. Ten km of road comes to about US$3.47. Long trips between cities pay for fuel and tolls instead.
 
 **School trips** weigh the car 2 times as heavily. Pupils don't drive. A parent drives them and makes the trip too, so more school trips walk or take the train.
 
