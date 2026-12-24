@@ -53,6 +53,11 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
   acceleration 0.8. Shown what that gives (section "Her pick" in T-7581.md): a high-speed stop costs 254 s against 162
   today; high speed is ahead of the train from 11.65 km between stops. Next from me: upkeep by use.
 
+- Ninth round, 12-23: upkeep by use put to her (section "Upkeep by use" in T-7581.md): track $15k a km + $50 a train,
+  station $10k + $10 a rider, two made-up lines. My leaning: stations by riders yes, track as a number change. Asked:
+  stations by riders or not, and whether track gets a rule or only lower numbers. She also asked how to keep this
+  session from ending a turn with work left ("it looks like you ended again"); the rule below is the answer.
+
 ## Next
 1. Her answers, then a second table with the three new rows firmed up and sourced (car prices, running and upkeep costs
    not looked up yet).
@@ -64,6 +69,11 @@ yet (notes/T-7581-plan.md comes once the design is agreed). This file is only th
 
 ## Files
 - artifacts/trainworld/scratch/t7581/stops.py and stops.txt: what a stop costs and average speeds, from the rules.
+
+## When a turn ends (her 12-23)
+Never end on "next from me is X": do X. After answering her, go on in the same turn to the first item under "Open, in
+order" in T-7581.md that does not wait on her. Questions she can answer meanwhile go to her in a message as soon as
+they are ready, and the closing message repeats them with everything else. A turn ends when what is left waits on her.
 
 ## Limits this session works under
 Edits and commits only trainworld/notes/T-7581*.md, by explicit path; no push. Scripts on one core in the scratch
