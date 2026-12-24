@@ -101,5 +101,13 @@
     "since": "2026-12-24",
     "by": "orchestrator 23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-19",
+    "title": "Text: when the map's graphics stop working",
+    "text": "Text acknowledged for a browser that loses the map's graphics (T-7628), or which lines would you change?\n(1) Screen when the map can't come back. Old: \"The map's graphics stopped working in this browser, and reloading won't fix it. Close every browser window, then open the browser again. If that still doesn't help, check that hardware acceleration is on in the browser's settings.\" New: \"The map's graphics stopped working in this browser. Reload the page from the browser's menu. If that doesn't help, close every browser window, then open the browser again. If that still doesn't help, check that hardware acceleration is on in the browser's settings.\" (Chrome lets the map work again after the player's own reload.)\n(2) Notice over a game opened without trips, beside its button Calculate trips. Old: \"Trips aren't calculated for this game.\" New: \"Trips aren't calculated for this game. Money stands still.\"",
+    "since": "2026-12-24",
+    "by": "orchestrator 23",
+    "role": "main"
   }
 ]
