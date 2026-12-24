@@ -534,13 +534,20 @@ impl Network {
     }
 
     /// T-5121 / T-5261: true when `(e, f)` is a crossover or tail-merge single against one of its host pieces,
-    /// or two such singles sharing a host piece, so centreline overlaps between them are skipped.
+    /// or two such singles sharing a host piece, so centreline overlaps between them are skipped. T-7641: also when both
+    /// lie on imported track (`edge_sep`), read from the hosts.
     fn crossover_pair_exempt(&self, e: u32, f: u32) -> bool {
         let ce = self.host_run(e);
         if ce.as_ref().is_some_and(|r| r.chain.iter().any(|h| h.piece == f)) {
             return true;
         }
         let cf = self.host_run(f);
+        // A crossover lies between its host's tracks, so what passes over an imported host passes over it too.
+        let apart = |p: u32, run: &Option<crate::track::compile::HostRun>| self.edge_sep[p as usize]
+            || run.as_ref().is_some_and(|r| !r.chain.is_empty() && r.chain.iter().all(|h| self.edge_sep[h.piece as usize]));
+        if apart(e, &ce) && apart(f, &cf) {
+            return true;
+        }
         if cf.as_ref().is_some_and(|r| r.chain.iter().any(|h| h.piece == e)) {
             return true;
         }

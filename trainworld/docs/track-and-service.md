@@ -1147,7 +1147,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 
 **The graph.** Nodes (end, junction, station; the kind follows from how many edge ends meet
 there) and edges (one alignment between two nodes: its PIs with radius and level, and its track
-count). **Flat crossings are not nodes**: where two edges cross at the same level (two edges of an imported real network, `EdgeData.sep`, never make one, T-1751), the crossing is
+count). **Flat crossings are not nodes**: where two edges cross at the same level (two edges of an imported real network, `EdgeData.sep`, or crossovers on them, never make one, T-1751), the crossing is
 kept only where their drawn rails meet. Each rail intersection confirms the nearest eligible
 centre-line intersection along the lower-numbered edge. Both must be at least 25 m from a
 shared node and less than a full level apart. A flat crossing within 1 m of a platform is refused whichever is laid second (`PlatformCrossing` for a platform, `TrackPlatformBlock` for track); an older save's stays and does not block other edits. A flat crossing costs money and loads capacity,

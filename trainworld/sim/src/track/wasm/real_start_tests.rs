@@ -1,4 +1,5 @@
 use super::{mend::mend_tests::load_real_at, Issue, TrackApi};
+use crate::track::net::CrossKind;
 use std::hash::{Hash, Hasher};
 use std::time::Instant;
 
@@ -22,12 +23,12 @@ fn measure_starts(level: Option<u32>) {
         .filter(|p| p.extension().is_some_and(|s| s == "save")).collect();
     packs.sort();
     TrackApi::disable_reuse_check_for_timing();
-    let mut totals = [0usize; 6];
+    let mut totals = [0usize; 8];
     let mut stopped = Vec::new();
     let mut seconds = 0.0;
     let mut mending = 0.0;
     eprintln!("T6335 level {level:?} (build {})", TrackApi::save_level());
-    eprintln!("start rail running NoWayBack NoLapBack LinePath stations load_s mend_s pinned forward_stops");
+    eprintln!("start rail running NoWayBack NoLapBack LinePath stations flat_crossings used_by_lines load_s mend_s pinned stops_and_paths");
     for path in packs {
         let id = path.file_stem().unwrap().to_str().unwrap();
         let start = Instant::now();
@@ -41,12 +42,19 @@ fn measure_starts(level: Option<u32>) {
         seconds += elapsed;
         mending += mend;
 
+        let shown = a.crossings_info();
         let net = &a.w.net;
         let stations = net.stations.iter().flatten().count();
-        let mut counts = [0, 0, 0, 0, 0, stations];
-        let mut stops = std::collections::hash_map::DefaultHasher::new();
+        let flat: Vec<_> = net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_))).collect();
+        let used = flat.iter().filter(|c| shown.chunks(6).any(|s| s[..3] == [c.x, c.y, 0.0])).count();
+        for c in &flat {
+            eprintln!("{id} crossing {} {} at {:.0} {:.0}", c.e1, c.e2, c.x, c.y);
+        }
+        let flat = flat.len();
+        let mut counts = [0, 0, 0, 0, 0, stations, flat, used];
+        let mut routes = std::collections::hash_map::DefaultHasher::new();
         for l in a.rail_lines() {
-            (l, &net.line_data(l).unwrap().stops).hash(&mut stops);
+            (l, &net.line_data(l).unwrap().stops, net.line_path(l)).hash(&mut routes);
             counts[0] += 1;
             if a.w.svc.lines[l as usize].running {
                 counts[1] += 1;
@@ -63,8 +71,8 @@ fn measure_starts(level: Option<u32>) {
         for (total, count) in totals.iter_mut().zip(counts) {
             *total += count;
         }
-        let [rail, running, back, lap, path, _] = counts;
-        eprintln!("{id} {rail} {running} {back} {lap} {path} {stations} {elapsed:.3} {mend:.3} {pinned} {:016x}", stops.finish());
+        let [rail, running, back, lap, path, ..] = counts;
+        eprintln!("{id} {rail} {running} {back} {lap} {path} {stations} {flat} {used} {elapsed:.3} {mend:.3} {pinned} {:016x}", routes.finish());
         if id == "cai" && level.is_none() {
             a.flip_right_hand();
             let flipped = a.rail_lines().filter(|&l| a.w.svc.lines[l as usize].running).count();
