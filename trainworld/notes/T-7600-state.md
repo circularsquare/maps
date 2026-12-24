@@ -207,3 +207,17 @@ Nothing. 12-23 ~17:40: "yes lets go separate"; Jeju probably needs a resort boos
   the domestic total over 300 km still depends on trips abroad (told 21:05 in my message).
 - Deleted: scratch t7600/fetched_mlit/jp2015_pref_annual_rep.csv (the MLIT table she let me download).
 - This session stays open for her questions until L1 is in. Nothing is running.
+
+## 12-23 21:20
+
+- The world data orchestrator took the plan: the landing is T-7601, after T-7577 (being built; lands after 0.5.1,
+  which is held tonight for speed). It runs the rows, corridor and freeze. Keep the PC quiet until about 22:00, then
+  one core.
+- Her 21:15 "why do we want to lower so badly?" reopens the world number (calls table). Asked: fun factor 1.2, about
+  1.5, or between. By my arithmetic from the levels (not a run), per 1,000 a day and thousand trips a day:
+  factor 1.2: China 6.1, Beijing-Shanghai 21, Japan 6.1, Tokyo-Osaka 222, India 3.1; 1.4: 7.1, 29, 7.1, 272, 3.6;
+  1.55: 7.9, 35, 7.9, 308, 4.0; tonight's game: 8.0, 37, 6.2, 229, 4.4; real: 5.3, about 50, 4.8, 138, about 2.2.
+- When she answers: change `world` in the plan (14.4 = 12 x factor), rerun farlevel.py and cap.py with it (one core,
+  after 22:00) for the two tables and the counts of countries on the rule and capped, update the player list and
+  done-when 3, tell the orchestrator her words.
+- Told the orchestrator 21:20 that 14.4 is not settled; ack 3 was told to her 21:05; ack 2 settles with the factor.
