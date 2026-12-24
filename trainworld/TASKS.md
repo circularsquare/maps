@@ -209,6 +209,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: demandView.ts 57 divides by old 3 and 6 numbers a line, now 5 and 10, so it can skip the wrong line. After an edit in one city, the next in another city of its cluster can recalculate 5 periods, not 1: setOn holds the cluster's signature (T-7598). Narrower: compare the city's own view per period. More: T-7598.md.
   - Goal: An edit recalculates the cities it touches, and no others
   - Other: notes/T-7607-plan.md. After T-7552 and T-7561, same files
+- T-7651 [P2] {L:edit-speed} One edit on the biggest save calculates for 17 minutes
+  - Context: Arab Homeland, 336 lines, 2 workers on a full machine, master before T-7561: removing the middle stop of the line with the most stops took 703 s per worker for the edit's own part, where the game expected 44 and 121 s, then a whole calculation began. Being diagnosed.
+  - Goal: Known why, compared with 0.5.1, and fixed if the game does needless work
+  - Other: artifacts/trainworld/scratch/t7561/big-edit-0600/, notes/T-7589.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
