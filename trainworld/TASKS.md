@@ -1011,7 +1011,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7217 [P3] {L:world-rebuild} No country far outside every other on a demand factor
   - Context: Her 12-19: everyday outings held to 0.4-1.2 a resident a weekday (landed cab458301). Brazil's 178 rows (rebuilt 12-20) and Korea's 24 packs (patched 12-20, freeze 20261220-192931; trips 1.86 to 1.98) now carry it; all BR, KR and ID rows checked. Left: a check listing any other country factor far outside the rest.
   - Goal: Each country's demand factors stay inside a band of the others', and a check lists any that fall outside.
-- T-7577 [P2] {L:world-rebuild} {after:v0.5.1} {goal:D6} Trips abroad A1, border fit counts the game's trips
+- T-7577 [P2] {L:world-rebuild} {after:v0.5.1} {goal:D6} Trips abroad A1, border fit counts the game's trips (taking, 2026-12-23, agent t7577)
   - Context: First landing in notes/T-6730-plan.md, in the pipeline, about 70 min, Opus. Then A2 (new targets, preview), C (numbers into the data, 2.5-3 h run), F (the switch), G. Trips change only at F. Check passed 12-23.
   - Other: Plan: notes/T-7577-plan.md, from notes/T-6730-plan.md
 - T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
@@ -1019,7 +1019,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
 - T-7601 [P2] {L:world-rebuild} {after:T-7577} {goal:D6} Domestic trips over 300 km from one rule
   - Context: The one landing of notes/T-7600-plan.md, agreed with Anita 12-23, plan check passed with fixes. far_rule.py sets each country's far level, at most 2; the four fitted and eight interim levels go. Data only, Opus, about 150 min. Rows, corridors and freeze are the orchestrator's runs.
-  - Goal: Domestic trips over 300 km follow income and country size: China 6.1 per 1,000 people a day, India 3.1, and no country rises
+  - Goal: Domestic trips over 300 km follow income and country size, at the size Anita picks (world number 14.4 not settled), and no country rises
   - Other: Plan: notes/T-7600-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
