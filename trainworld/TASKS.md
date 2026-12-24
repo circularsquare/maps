@@ -243,7 +243,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found from one player's racket-shaped tram (in-game report 1798113797). Right-clicking a stop to make a line with exact stops turn into a loop drops every stop made only on the way back, with no message: 7 of 16 in the scene. In 0.5.1 and on master.
   - Goal: A line turned into a loop keeps every stop it made in either direction
   - Other: notes/player-bugs-2026-12-24.md
-- T-7665 [P2] {L:small-fixes} Reports say what the map was showing
+- T-7665 [P2] {L:small-fixes} Reports say what the map was showing (taking, 2026-12-24, agent t7665)
   - Context: Two players on 0.5.1 saw track and lines vanish with the graphics still working, and their reports can't say why. The report gets the view, selection, what is hidden, how much was drawn and graphics errors; T-7649's line gets the time since the last network change. Two small fixes for a map that comes back after a loss.
   - Goal: The next report of vanished lines shows whether they were faded, hidden, never drawn or lost by the graphics card
   - Other: Plan: notes/T-7650-plan.md (Landing 2). Together with T-7649
@@ -251,7 +251,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading.
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
-- T-7671 [P2] {L:small-fixes} Riders said to stay aboard after a new turnback
+- T-7671 [P2] {L:small-fixes} Riders said to stay aboard after a new turnback (taking, 2026-12-24, agent t7671)
   - Context: Dale X on Discord, 12-24: after building a turnback track past the terminal the alert still says to build one, and since then riders 'won't get off after arriving'. Not checked in the code or on a save; version not said.
   - Goal: Known whether the alert or the riders are wrong, and fixed if so
   - Other: notes/player-bugs-2026-12-24.md
@@ -271,7 +271,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-7575, by reading: three minutes of unbroken quick clicks keep the first click's questions unanswered, so the notice that figures stopped shows although every click is answered. No player report. Counting from the worker's last answer of any kind fixes it in a few lines.
   - Goal: The notice shows only when the game's worker really stopped answering
   - Other: clockClient.ts unansweredSince, figuresStopped.ts; notes/T-7575.md
-- T-7679 [P2] {L:small-fixes} Vehicles list with bars in the Money tab
+- T-7679 [P2] {L:small-fixes} Vehicles list with bars in the Money tab (taking, 2026-12-24, agent t7679)
   - Context: Anita 12-24: 'right now we have just like 3 rows of text per type of vehicle which is hard to parse'. One row a kind with a bar: in use in the mode's color, not in use faded, spare tan, the bar longer for more vehicles. Trains becomes Vehicles.
   - Goal: One glance shows how many vehicles of each kind run, wait and are spare
   - Other: notes/T-7679.md; app/src/ui/MoneyTab.tsx
@@ -544,6 +544,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
+- T-7690 [P3] {L:fares} No country counts as poorer than 0.02 of the US
+  - Context: You, 12-24: "we should probably floor income (used in all purposes) to liek 0.02". Nine countries in the game are under it at market rates, Nigeria, Pakistan and Afghanistan among them. It raises their default fares; no trip counts change.
+  - Goal: Every use of national income has the same floor, and the nine countries' fares, costs and rail share look sensible
+  - Other: notes/T-7690.md
 - T-4248 [P4] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
