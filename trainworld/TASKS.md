@@ -267,6 +267,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
   - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
+- T-7675 [P1] {L:small-fixes} Expand all names the stations without room (taking, 2026-12-24, agent t7675)
+  - Context: Anita 12-24: 'it should say like what station it failed at and let me click something to pop over to that station'. Today it lengthens stations one by one, stops at the first without room, says only 'No room to spread out tracks here.', and keeps what it already charged. The price check skips failing stations silently.
+  - Goal: Every station without room is named and one click away, and nothing is bought until all of them fit
+  - Other: app/src/ui/inspector/LineInspector.tsx LongerPlatforms; wasm/stations.rs platform_cost
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
