@@ -1,5 +1,7 @@
 # T-7736 plan, step 1: mark the joint that stops a line
 
+**Calls made mid-build, 12-25 (orchestrator):** (1) The joint search has a cap, `OPPOSED_JOINT_MAX` = 100,000 states: without it the slowest ask on the big save takes 1.11 s, with it 0.13 s. Past the cap no joint is named and the line keeps the message it has today (1 of 18 breaks counted). (2) The search lives in its own file, `net/opposed.rs`, since cycle.rs had passed its size limit. (3) A line stopped only by a waypoint keeps the answer it has today.
+
 Read-only plan, 2026-12-24, by reading master; nothing was run. Cause and shapes: trainworld/notes/T-7736.md. No goal gets less true: no new
 refusal, no track or direction changes. Sim paths in the text are under trainworld/sim/src/track/.
 
