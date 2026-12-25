@@ -45,8 +45,11 @@ use std::rc::Rc;
 mod propose;
 #[path = "aims.rs"]
 mod aims;
+#[path = "opposed.rs"]
+mod opposed;
 pub use aims::{HopBounds, NewStop};
 use aims::{distance_to, end_turns, HopAim, Trip, AIM_SLACK};
+pub use opposed::OpposedJoint;
 pub use propose::{Candidate, Candidates, Place, Proposal};
 use propose::{CandStep, MidPieces};
 
@@ -755,6 +758,9 @@ struct Successors {
 /// asked, never the answer.
 const NO_WAY_AT: usize = 20_000;
 
+/// An entry, whether a shunt was just run to it, and whether the train stands at the stop there.
+type At = (PathEntry, bool, bool);
+
 /// One route_cycle call's fixed inputs.
 struct Pass<'a> {
     net: &'a Network,
@@ -1053,15 +1059,28 @@ impl<'a> Pass<'a> {
         out
     }
 
+    fn stop_layers(&self) -> Vec<usize> {
+        (0..self.layers.len()).filter(|&k| matches!(self.layers[k], Layer::Stop { .. })).collect()
+    }
+
+    /// The steps of a train on its way to the stop of layer `k`, with every turn a run's end could lend.
+    fn hop_steps(&self, parts: &mut Successors, (p, from_shunt, stands): At, k: usize, with: Option<(bool, &Candidates)>) -> Vec<At> {
+        let locked = self.circle && (k <= self.first_stop || k >= self.last_stretch);
+        let turns = stands || (!locked && (self.net.turn_end(self.net.path_nodes(p).1) || (self.lends[k] != 0 && self.net.turn_point(p))));
+        let shunt = (!stands && !locked).then_some((self.run(k), 0.0));
+        self.next(parts, p, turns.then_some(0.0), with, shunt, from_shunt)
+            .into_iter()
+            .map(|x| (x.q, matches!(x.leaves, Leaves::Beyond(..)) && x.cand.is_none(), false))
+            .collect()
+    }
+
     /// Proof that no round trip closes: the first layer trains can't be brought to in a way they can go on from, or None
     /// where there may be a way. Works back from the end of the trip, asking which arrivals at each stop can reach an
     /// arrival at the next that can itself go on. Costs, waypoints and the track the trip began on are left out, and every
     /// turn a run's end could lend is allowed, so it can only err towards "may be".
     fn broken_hop(&self, with: Option<&Candidates>) -> Option<usize> {
-        /// An entry, whether a shunt was just run to it, and whether the train stands at the stop there.
-        type At = (PathEntry, bool, bool);
         let net = self.net;
-        let stops: Vec<usize> = (0..self.layers.len()).filter(|&k| matches!(self.layers[k], Layer::Stop { .. })).collect();
+        let stops = self.stop_layers();
         let last = stops.len() - 1;
         let mut good: Option<HashSet<PathEntry>> = None;
         // (the trip closes on its first stop, so the hop into its last layer is looked at again knowing what leads on)
@@ -1069,9 +1088,6 @@ impl<'a> Pass<'a> {
             let (k, j) = (stops[i], stops[(i + last) % (last + 1)]);
             let (layer, from_layer) = (self.layers[k], self.layers[j]);
             let (Layer::Stop { stand: to, .. }, Layer::Stop { stand, .. }) = (layer, from_layer) else { unreachable!() };
-            let run = self.run(k);
-            let locked = self.circle && (k <= self.first_stop || k >= self.last_stretch);
-            let lends = self.lends[k] != 0;
             let ends = end_turns((i > 0).then_some(j), self.k0, self.circle, self.lends[k]);
             let far = |p: PathEntry| distance_to(net, net.path_nodes(p).1, [to.node, to.serves]).to_bits();
             let mut nodes = vec![stand.node, stand.serves];
@@ -1087,7 +1103,7 @@ impl<'a> Pass<'a> {
                 let mut open = BinaryHeap::from([std::cmp::Reverse((far(a), start))]);
                 let mut hit = None;
                 while let Some(std::cmp::Reverse((_, at))) = open.pop() {
-                    let (p, from_shunt, stands) = at;
+                    let (p, _, stands) = at;
                     if leads.contains(&at) {
                         hit = Some(at);
                         break;
@@ -1099,21 +1115,15 @@ impl<'a> Pass<'a> {
                         hit = Some(at);
                         break;
                     }
-                    let n = net.path_nodes(p).1;
-                    let turns = stands || (!locked && (net.turn_end(n) || (lends && net.turn_point(p))));
                     let turn_with = with.filter(|o| stands || ends || !o.not_partway).map(|o| (true, o));
-                    let shunt = (!stands && !locked).then_some((run, 0.0));
                     let mut successors = self.successors.borrow_mut();
                     let parts = successors.entry(p).or_default();
-                    let mut next: Vec<(PathEntry, bool)> = self.next(parts, p, turns.then_some(0.0), turn_with, shunt, from_shunt)
-                        .into_iter()
-                        .map(|x| (x.q, matches!(x.leaves, Leaves::Beyond(..)) && x.cand.is_none()))
-                        .collect();
+                    let mut next = self.hop_steps(parts, at, k, turn_with);
                     if let Some(off) = with {
                         if off.mid.allows(path_edge(p)) && net.track_of(p).is_some() {
-                            next.extend(self.cands(parts, p, false, off).map(|x| (x.q, false)));
+                            next.extend(self.cands(parts, p, false, off).map(|x| (x.q, false, false)));
                             if matches!(off.mid, MidPieces::Anywhere) {
-                                next.extend(self.join_cands(parts, p, off).map(|(q, ..)| (q, false)));
+                                next.extend(self.join_cands(parts, p, off).map(|(q, ..)| (q, false, false)));
                             }
                         }
                         if !stands && !self.circle && !self.into_cands(parts, p, k, off).is_empty() {
@@ -1122,11 +1132,10 @@ impl<'a> Pass<'a> {
                         }
                     }
                     drop(successors);
-                    for (q, shunted) in next {
-                        let to: At = (q, shunted, false);
+                    for to in next {
                         if let std::collections::hash_map::Entry::Vacant(e) = from.entry(to) {
                             e.insert(Some(at));
-                            open.push(std::cmp::Reverse((far(q), to)));
+                            open.push(std::cmp::Reverse((far(to.0), to)));
                         }
                     }
                 }

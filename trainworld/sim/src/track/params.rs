@@ -748,6 +748,9 @@ pub const MID_XO_S: f64 = XO_TIE_S;
 /// The most labels one route search holds, so that it can't use up the browser's 4 GB: about 1 GB of them, four times the
 /// largest search seen on a save. A search that gets here answers "no way".
 pub const CYCLE_SETTLE_MAX: usize = 3_600_000;
+/// The most states the search for the joint that stops a line looks at: with the Issues list open, every broken line asks
+/// again after each edit. A search that gets here names no joint.
+pub const OPPOSED_JOINT_MAX: usize = 100_000;
 /// The most places a stop click tries to build in, since each costs a whole pick and commit.
 pub const STOP_PLACES_MAX: usize = 8;
 /// How far short of a bare track end a reversing train's tail stops, m (T-797 B3).

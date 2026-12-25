@@ -9,7 +9,7 @@ use super::lines::HopWay;
 use super::*;
 use crate::track::compile::TrackId;
 use crate::track::complexes::ComplexesOnce;
-use crate::track::net::{path_dir, CycleInput, Reach};
+use crate::track::net::{path_dir, path_edge, path_key, CycleInput, Reach, View};
 use crate::track::params::LEVEL_H;
 use crate::track::runs::{autofill_in, departing, exact_closed, PathHint, Runs};
 
@@ -541,6 +541,22 @@ impl TrackApi {
         Some((runs, net.stops_tram(first)))
     }
 
+    /// The stops of the hop an opposed joint alone keeps `line` from running over `runs` (`line_runs_for`), and where the
+    /// rails meet. For a refused `station`, only a hop that touches it: any other the line already has.
+    fn opposed_place(&self, line: u32, station: u32, runs: &Runs) -> Option<(u32, u32, [f64; 2])> {
+        let net = &self.w.net;
+        let from = net.edit_from(line);
+        let view = if station == u32::MAX { View::of_built(net.line_constructed(line)).into() } else { from.see_stops(net, runs, &[], net.line_vias(line)) };
+        let joint = CycleInput::opposed_joint(net, line, runs, view)?;
+        let (a, b) = (runs[joint.run][joint.stop].serves, runs[joint.run][joint.stop + 1].serves);
+        if station != u32::MAX && a != station && b != station {
+            return None;
+        }
+        let (lo, hi) = net.path_window(joint.into)?;
+        let pt = net.rail(path_edge(joint.into), path_key(joint.into)).point(if path_dir(joint.into) == 0 { hi } else { lo });
+        Some((a, b, [pt[0], pt[1]]))
+    }
+
     /// Walk straight on from track `start` out of end `start_w` along joined non-crossover tracks until reaching a loose
     /// end, stopping at `ASIDE_WALK_M` or `limit_stop`.
     fn walk_on(
@@ -863,6 +879,8 @@ impl TrackApi {
     /// - `stations[k]` is the refused station node id for `lines[k]`, or `u32::MAX` for the line as it stands.
     /// - `reason`: `1` = missing track (gap), `2` = one-way track running the wrong way, `3` = can't turn back,
     ///   `4` = gap bypassed by an automatic crossover, `5` = gap bypassed by a reversal, `6` = no route.
+    /// - Reason 2 marks the joint where opposite directions meet when that alone stops the line (`CycleInput::opposed_joint`),
+    ///   with the hop it stops; else the middle of the first track of a hop that runs the wrong way.
     /// - `from`, `to`: station node ids (`RunStop::serves`) in travel order (swapped on the return run; equal for reason 3).
     /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap); `0` for reasons 2, 3 and 6.
     /// - `lon a, lat a` is on `from`'s side (or the loose end for reasons 4-5, or `from` for reason 6);
@@ -908,10 +926,12 @@ impl TrackApi {
                         PairGap::Joined => {
                             let end_xo = open && i == 0 && self.turnbacks_enabled();
                             if let HopWay::Against(tk) = self.hop_way(runs[r][i].node, runs[r][i + 1].node, tram, end_xo) {
-                                let tr = net.track(tk);
-                                let pt = net.rail(tr.piece, tr.key).point(0.5 * net.edge_len[tr.piece as usize]);
-                                let pt = [pt[0], pt[1]];
-                                push(line, REASON_ONE_WAY, runs[r][i].serves, runs[r][i + 1].serves, 0.0, pt, pt);
+                                let (from, to, pt) = self.opposed_place(line, station, &runs).unwrap_or_else(|| {
+                                    let tr = net.track(tk);
+                                    let pt = net.rail(tr.piece, tr.key).point(0.5 * net.edge_len[tr.piece as usize]);
+                                    (runs[r][i].serves, runs[r][i + 1].serves, [pt[0], pt[1]])
+                                });
+                                push(line, REASON_ONE_WAY, from, to, 0.0, pt, pt);
                                 found = true;
                                 break 'line;
                             }
@@ -920,10 +940,15 @@ impl TrackApi {
                     }
                 }
             }
-            if !found && station == u32::MAX {
+            if found {
+                continue;
+            }
+            if let Some((from, to, pt)) = self.opposed_place(line, station, &runs) {
+                push(line, REASON_ONE_WAY, from, to, 0.0, pt, pt);
+            } else if station == u32::MAX {
                 if let Some((stop, pt)) = self.turn_place(line, &runs) {
                     push(line, REASON_NO_TURN, stop, stop, 0.0, pt, pt);
-                } else if let Some(Reach::Fails { run, stop, next, turn }) = CycleInput::reach(net, line, crate::track::net::View::of_built(net.line_constructed(line))) {
+                } else if let Some(Reach::Fails { run, stop, next, turn }) = CycleInput::reach(net, line, View::of_built(net.line_constructed(line))) {
                     let a = runs[run][stop];
                     let b = runs[run][next];
                     if net.node_ok(a.node) && net.node_ok(b.node) {

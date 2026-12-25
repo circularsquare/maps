@@ -104,38 +104,6 @@ fn one_way_marks_against_track() {
 }
 
 #[test]
-fn one_way_picks_fewest_against() {
-    let mut a = api();
-    // Stem A -> J1, two branches J1 -> J2 (north: 1 piece, south: 2 pieces), stem J2 -> B.
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-    let j1 = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, j1), free(6000.0, 0.0)), &[4000.0, 800.0], 1, false), 0, "{}", a.issues());
-    let j2 = node_near(&a, 6000.0, 0.0);
-    let north = piece(&a, j1, j2);
-    assert_eq!(a.add_route(&ends(at_node(&a, j1), free(4000.0, -800.0)), &[], 1, false), 0, "{}", a.issues());
-    let mid_s = node_near(&a, 4000.0, -800.0);
-    let south1 = piece(&a, j1, mid_s);
-    assert_eq!(a.add_route(&ends(at_node(&a, mid_s), at_node(&a, j2)), &[], 1, false), 0, "{}", a.issues());
-    let south2 = piece(&a, mid_s, j2);
-    assert_eq!(a.add_route(&ends(at_node(&a, j2), free(8000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-
-    let sa = station(&mut a, 1000.0, 0.0, "A");
-    let sb = station(&mut a, 7000.0, 0.0, "B");
-    let id = line(&mut a, &[sa, sb]);
-    // Turn all three branch pieces westbound (against A -> B).
-    for e in [north, south1, south2] {
-        let dir = if a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] { 2 } else { 1 };
-        assert_eq!(a.set_edge_oneway(e, dir), 0, "{}", a.issues());
-    }
-    assert!(a.line_broken(id));
-
-    let fs = faults(&a, &[id], &[u32::MAX]);
-    assert_eq!(fs.len(), 1, "{fs:?}");
-    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 2, sa, sb));
-    assert!(near(fs[0].a, [4000.0, 0.0], 15.0), "ring should be on the 1-piece north branch at (4000, 0), got {:?}", fs[0].a);
-}
-
-#[test]
 fn t6139_one_way_single_refusal_marks_track() {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
@@ -167,6 +135,18 @@ fn t6139_one_way_single_refusal_marks_track() {
     assert_eq!(fs[0].reason, 2, "{:?}", fs[0]);
     assert!(fs[0].from == s2 || fs[0].to == s2, "{:?}", fs[0]);
     assert!(near(fs[0].a, [2000.0, 0.0], 15.0), "{:?}", fs[0]);
+
+    // T-7736: past a joint where opposite directions meet, the ring is on the joint.
+    let mut a = tracks(&[(3000.0, &[W, E]), (6000.0, &[E, W])]);
+    end_xos(&mut a, 800.0, 2200.0);
+    let [sa, sb, sc] = [(800.0, "A"), (2200.0, "B"), (5000.0, "C")].map(|(x, name)| station(&mut a, x, 0.0, name));
+    let id = line(&mut a, &[sa, sb]);
+    assert_ne!(a.add_stop(id, sc), 0, "one-way track still refuses the stop");
+    assert!(a.issue_kinds().contains("OneWayReach"), "{}", a.issue_kinds());
+    let fs = faults(&a, &[id], &[sc]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (2, sb, sc));
+    assert!(near(fs[0].a, [3000.0, 0.0], 15.0), "{:?}", fs[0]);
 }
 
 #[test]
@@ -493,4 +473,232 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 6, sw, se));
     assert_eq!(fs[0].metres, 0.0);
     assert!(near(fs[0].a, [800.0, 0.0], 10.0) && near(fs[0].b, [3200.0, 0.0], 10.0), "{:?}", fs[0]);
+}
+
+// Joints where opposite directions meet (T-7736), with automatic crossovers off. Ways run west to east and are listed from
+// the north.
+const E: u8 = crate::track::compile::WAY_AB;
+const W: u8 = crate::track::compile::WAY_BA;
+const BOTH: u8 = E | W;
+
+/// A broken line and its stops.
+type Shape = (TrackApi, u32, Vec<u32>);
+
+/// Track along y = 0 west to east, from x = 0: each piece's far end and its ways.
+fn tracks(pieces: &[(f64, &[u8])]) -> TrackApi {
+    use crate::track::wasm::test_util::{auto_off, scenes};
+
+    let scenes::Straight { mut a, .. } = scenes::straight(pieces[0].1.len() as u8, pieces[0].0, &[]);
+    auto_off(&mut a);
+    let ways = pieces[0].1;
+    let e = scenes::piece_near(&a, 10.0, 0.0);
+    if a.w.net.slot_ways(e) != ways {
+        let slots: Vec<u8> = (0..ways.len() as u8).collect();
+        assert_eq!(a.set_tracks_way(&vec![e; ways.len()], &slots, ways), 0, "{}", a.issues());
+    }
+    for i in 1..pieces.len() {
+        lay(&mut a, [pieces[i - 1].0, 0.0], [pieces[i].0, 0.0], pieces[i].1);
+    }
+    a
+}
+
+/// A piece drawn on from the track that ends at `from`, with its ways set.
+fn lay(a: &mut TrackApi, from: [f64; 2], to: [f64; 2], ways: &[u8]) {
+    let start = at_node(a, node_near(a, from[0], from[1]));
+    a.set_route_ways(ways);
+    assert_eq!(a.add_route(&ends(start, free(to[0], to[1])), &[], ways.len() as u8, false), 0, "{}", a.issues());
+    a.set_route_ways(&[]);
+}
+
+/// Crossovers for trains to turn at, just east of a stop at `west` and just west of one at `east`: their singles.
+fn end_xos(a: &mut TrackApi, west: f64, east: f64) -> [u32; 2] {
+    use crate::track::wasm::test_util::draw_xo;
+
+    [draw_xo(a, west + 280.0, 2.0, west + 400.0, -2.0), draw_xo(a, east - 400.0, 2.0, east - 280.0, -2.0)]
+}
+
+/// An island between the middle two tracks of `count`, or across them all.
+fn island(a: &mut TrackApi, x: f64, count: u8, name: &str) -> u32 {
+    use crate::track::wasm::test_util::scenes;
+
+    let e = scenes::piece_near(a, x, 0.0);
+    assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), scenes::TEMPLATE_ISLAND, count, x, 0.0), 0, "{name}: {}", a.issues());
+    a.last_stations()[0]
+}
+
+/// Track from x = 0 to 3000 and from 4000 to 7000, with a crossover to turn at just east of a stop at 1000.
+fn apart(west: &[u8], east: &[u8]) -> TrackApi {
+    let mut a = tracks(&[(3000.0, west)]);
+    a.set_route_ways(east);
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(7000.0, 0.0)), &[], east.len() as u8, false), 0, "{}", a.issues());
+    a.set_route_ways(&[]);
+    crate::track::wasm::test_util::draw_xo(&mut a, 1280.0, 2.0, 1400.0, -2.0);
+    a
+}
+
+/// A line over the hole of `apart`, which is then filled. Each stop goes in without a route: on joined track one a
+/// crossover would mend is refused.
+fn filled(mut a: TrackApi, stops: Vec<u32>, ways: &[u8]) -> Shape {
+    let id = line(&mut a, &stops[..1]);
+    for &s in &stops[1..] {
+        assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
+    }
+    let e = ends(at_node(&a, node_near(&a, 3000.0, 0.0)), at_node(&a, node_near(&a, 4000.0, 0.0)));
+    a.set_route_ways(ways);
+    assert_eq!(a.add_route(&e, &[], ways.len() as u8, false), 0, "{}", a.issues());
+    a.set_route_ways(&[]);
+    (a, id, stops)
+}
+
+fn two_up_two_down() -> Shape {
+    let mut a = apart(&[W, W, E, E], &[W, E, W, E]);
+    let stops = vec![island(&mut a, 1000.0, 2, "W"), island(&mut a, 6000.0, 2, "E")];
+    filled(a, stops, &[W, W, E, E])
+}
+
+fn in_but_not_back() -> Shape {
+    // Trains turning back run against the arrows to the crossover (R73), unless a station comes first.
+    let ways = [W, W, W, E, E, E];
+    let mut a = apart(&ways, &[BOTH; 6]);
+    let stops = vec![island(&mut a, 1000.0, 6, "W"), island(&mut a, 2200.0, 6, "M"), island(&mut a, 6000.0, 6, "E")];
+    filled(a, stops, &ways)
+}
+
+fn joint_at_a_station() -> Shape {
+    let mut a = apart(&[W, E], &[E, W]);
+    let n = node_near(&a, 3000.0, 0.0);
+    let sm = crate::track::wasm::test_util::tool_station(&mut a, n, 120, "M");
+    let stops = vec![station(&mut a, 1000.0, 0.0, "W"), sm, station(&mut a, 6000.0, 0.0, "E")];
+    filled(a, stops, &[E, W])
+}
+
+fn one_joint_or_two() -> Shape {
+    let mut a = tracks(&[(2000.0, &[BOTH])]);
+    let north = [[2000.0, 0.0], [3000.0, 400.0], [4000.0, 600.0], [5000.0, 400.0], [6000.0, 0.0]];
+    for (leg, way) in north.windows(2).zip([E, W, E]) {
+        lay(&mut a, leg[0], leg[1], &[way]);
+    }
+    let join = |a: &mut TrackApi, from: [f64; 2], to: [f64; 2], way: u8| {
+        let e = ends(at_node(a, node_near(a, from[0], from[1])), at_node(a, node_near(a, to[0], to[1])));
+        a.set_route_ways(&[way]);
+        assert_eq!(a.add_route(&e, &[], 1, false), 0, "{}", a.issues());
+        a.set_route_ways(&[]);
+    };
+    assert_eq!(a.add_route(&ends(free(6000.0, 0.0), free(8000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    join(&mut a, north[3], north[4], W);
+    lay(&mut a, [2000.0, 0.0], [4000.0, -800.0], &[E]);
+    join(&mut a, [4000.0, -800.0], [6000.0, 0.0], W);
+    // The straight way, two-way, carries the line until it is deleted.
+    join(&mut a, [2000.0, 0.0], [6000.0, 0.0], BOTH);
+    let [sw, se] = [station(&mut a, 1000.0, 0.0, "W"), station(&mut a, 7000.0, 0.0, "E")];
+    let id = line(&mut a, &[sw, se]);
+    assert!(!a.line_broken(id));
+    let straight = piece(&a, node_near(&a, 2000.0, 0.0), node_near(&a, 6000.0, 0.0));
+    assert_eq!(a.delete_edge(straight), 0, "{}", a.issues());
+    (a, id, vec![sw, se])
+}
+
+fn both_branches_turned() -> Shape {
+    let mut a = api();
+    // Stem A -> J1, two branches J1 -> J2 (north: 1 piece, south: 2 pieces), stem J2 -> B.
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let j1 = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j1), free(6000.0, 0.0)), &[4000.0, 800.0], 1, false), 0, "{}", a.issues());
+    let j2 = node_near(&a, 6000.0, 0.0);
+    let north = piece(&a, j1, j2);
+    assert_eq!(a.add_route(&ends(at_node(&a, j1), free(4000.0, -800.0)), &[], 1, false), 0, "{}", a.issues());
+    let mid_s = node_near(&a, 4000.0, -800.0);
+    let south1 = piece(&a, j1, mid_s);
+    assert_eq!(a.add_route(&ends(at_node(&a, mid_s), at_node(&a, j2)), &[], 1, false), 0, "{}", a.issues());
+    let south2 = piece(&a, mid_s, j2);
+    assert_eq!(a.add_route(&ends(at_node(&a, j2), free(8000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+
+    let sa = station(&mut a, 1000.0, 0.0, "A");
+    let sb = station(&mut a, 7000.0, 0.0, "B");
+    let id = line(&mut a, &[sa, sb]);
+    // Turn all three branch pieces westbound (against A -> B).
+    for e in [north, south1, south2] {
+        let dir = if a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] { 2 } else { 1 };
+        assert_eq!(a.set_edge_oneway(e, dir), 0, "{}", a.issues());
+    }
+    (a, id, vec![sa, sb])
+}
+
+fn joint_past_the_stops() -> Shape {
+    let mut a = tracks(&[(2000.0, &[W, W, E, E])]);
+    for (y, way) in [(1.0, W), (-1.0, E)] {
+        a.set_route_join(&[2000.0, 4.0 * y, f64::NAN, f64::NAN]);
+        lay(&mut a, [2000.0, 0.0], [5000.0, 300.0 * y], &[way; 2]);
+    }
+    lay(&mut a, [5000.0, -300.0], [7000.0, -500.0], &[W; 2]);
+    let [sw, se] = [station(&mut a, 3500.0, 150.0, "N"), station(&mut a, 4000.0, -200.0, "S")];
+    let id = line(&mut a, &[sw, se]);
+    (a, id, vec![sw, se])
+}
+
+/// A two-way single opening into a double, the last stop on the track trains don't come in on.
+fn stops_on_two_tracks() -> Shape {
+    // The 15 m past the last platform holds no crossover.
+    let mut a = tracks(&[(2000.0, &[BOTH]), (5115.0, &[W, E])]);
+    let [sw, se] = [station(&mut a, 1000.0, 0.0, "W"), station(&mut a, 5000.0, 0.0, "E")];
+    let id = line(&mut a, &[]);
+    assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+    let plats = |a: &TrackApi, st: u32| -> Vec<(u32, u32)> {
+        a.line_platforms(id).chunks_exact(7).filter(|r| r[0] as u32 == st).map(|r| (r[1] as u32, r[4] as u32)).collect()
+    };
+    let east = crate::track::wasm::test_util::edge_at(&a, 5000.0);
+    let north = a.w.net.edge_recs[east as usize].recs()[0].key as u32;
+    let (w_side, w_place) = plats(&a, sw)[0];
+    let (e_side, e_place) = plats(&a, se).into_iter().find(|p| p.1 == north).expect("a platform on the north track");
+    assert_eq!(a.platform_stop(id, sw, w_side, w_place), 0, "{}", a.issues());
+    assert_eq!(a.add_exact_stop_after(id, 0, 0, se, e_side, e_place, None), 0, "{}", a.issues());
+    (a, id, vec![sw, se])
+}
+
+/// The same junction with a crossover partway, and none at the last stop.
+fn no_crossover_at_the_end() -> Shape {
+    use crate::track::wasm::test_util::draw_xo;
+
+    let mut a = tracks(&[(2000.0, &[BOTH]), (6000.0, &[W, E])]);
+    draw_xo(&mut a, 3000.0, 2.0, 3120.0, -2.0);
+    let xo_e = draw_xo(&mut a, 4600.0, 2.0, 4720.0, -2.0);
+    // (M keeps trains turning at E from running back to the first crossover)
+    let [sw, sm, se] = [(1000.0, "W"), (3800.0, "M"), (5000.0, "E")].map(|(x, name)| station(&mut a, x, 0.0, name));
+    let id = line(&mut a, &[sw, sm, se]);
+    assert!(!a.line_broken(id));
+    assert_eq!(a.delete_edge(xo_e), 0, "{}", a.issues());
+    (a, id, vec![sw, sm, se])
+}
+
+/// Each row: the hop named (which stops) and the ring's place, or none for the hop's own stops.
+#[test]
+fn t7736_the_joint_that_stops_a_line_is_marked() {
+    type Row = (&'static str, fn() -> Shape, u32, [usize; 2], Option<[f64; 2]>);
+    let rows: [Row; 8] = [
+        ("two up two down meet up down up down", two_up_two_down, 2, [0, 1], Some([4000.0, 0.0])),
+        ("one-way tracks meet two-way ones, found on the way back", in_but_not_back, 2, [2, 1], Some([4000.0, 0.0])),
+        ("joint at a station", joint_at_a_station, 2, [1, 2], Some([3000.0, 0.0])),
+        ("two joints on one way, one on the other", one_joint_or_two, 2, [0, 1], Some([4000.0, -800.0])),
+        ("both branches turned: where they begin", both_branches_turned, 2, [0, 1], Some([2000.0, 0.0])),
+        ("joint past the last stop is not the cause", joint_past_the_stops, 6, [0, 1], None),
+        ("healthy junction, stops on two tracks", stops_on_two_tracks, 6, [0, 1], None),
+        ("healthy junction, no crossover at the end", no_crossover_at_the_end, 3, [2, 2], None),
+    ];
+    let mut wrong = String::new();
+    for (name, shape, reason, hop, at) in rows {
+        let (a, id, stops) = shape();
+        if !a.line_broken(id) {
+            wrong += &format!("{name}: the line runs\n");
+            continue;
+        }
+        let net = &a.w.net;
+        let hop = hop.map(|i| stops[i]);
+        let want = at.map_or(hop.map(|n| [net.node_x[n as usize], net.node_y[n as usize]]), |p| [p; 2]);
+        let fs = faults(&a, &[id], &[u32::MAX]);
+        let ok = matches!(&fs[..], [f] if (f.line, f.reason, [f.from, f.to]) == (id, reason, hop) && near(f.a, want[0], 15.0) && near(f.b, want[1], 15.0));
+        if !ok {
+            wrong += &format!("{name}: want reason {reason} on {hop:?} at {want:?}, got {fs:?}\n");
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong}");
 }

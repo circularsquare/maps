@@ -48,6 +48,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `names.rs`: station/line name tidying for real networks
 - `net.rs`: network types (nodes, edges, stations, lines)
 - `net/aims.rs`: the least time left to the end of a round trip, which aims and bounds the cycle search
+- `net/opposed.rs`: the joint where tracks of opposite directions meet and stop a line
 - `net/conns.rs`: explicit per-node track-end connections
 - `net/split_pairs.rs`: one-time pairing of a 0.4 save's double that splits into two singles
 - `net/costs.rs`: blueprint and built construction/upkeep costs

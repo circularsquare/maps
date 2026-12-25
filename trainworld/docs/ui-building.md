@@ -1400,10 +1400,17 @@ running line's trains stop at then wins over one they do; then the nearest.
   another line is chosen or Select has no line. Another stop click clears the refused addition.
   Clicking a ring in Select or Edit stops dismisses that place across lines for this game until
   its ends move or the player locates it again. Stations take priority. Track drawing ignores rings.
-- **One-way and turn-back marks** (T-6517, `map/routeMarks.ts`, `TrackApi::route_faults`). A joined pair
-  that only reaches against a track's way (reason 2) puts one red ring at the middle of the first
-  such track on the way with the fewest of them (hover: "One-way track runs the wrong way"), including
-  on a refused stop click. When every pair reaches on a broken line with a stored path
+- **One-way and turn-back marks** (T-6517, `map/routeMarks.ts`, `TrackApi::route_faults`). One red ring
+  (reason 2, hover: "One-way track runs the wrong way") sits on the joint where tracks of opposite
+  directions meet, when that joint is all that keeps the line's trains from their next stop
+  (T-7736, `CycleInput::opposed_joint`). It may be at a station, where one-way track meets two-way, or
+  before an earlier stop. Of several it is the first on the way with the fewest, then with the least
+  track run against its arrows. Crossovers are no such joint, and where trains can't leave the stop they
+  turn back at, only joints on the way out count, so a missing crossover there keeps its own mark. On
+  a very large network the search may stop early and name none (`OPPOSED_JOINT_MAX`). With
+  no such joint, a joined pair that only reaches against a track's way puts the ring at the middle of
+  the first such track on the way with the fewest of them. A refused stop click gets either ring, the
+  joint's only for a hop to or from that stop. When every pair reaches on a broken line with a stored path
   and `line_gap` finds a broken step (other than a loop's return lap, reason 3), one red ring sits at
   that entry's end node (hover: "Trains can't turn back here"). Otherwise, when the line's cycle search
   finishes under its cap without closing (T-7199, `CycleInput::reach`), the last stop it reaches gives

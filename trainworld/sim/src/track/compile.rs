@@ -1621,6 +1621,21 @@ impl Network {
         ix != 0 && iy != 0 && pairs.binary_search(&(ix.min(iy), ix.max(iy))).is_ok()
     }
 
+    /// The entries over the joins (`ends_paired`) at the end of path entry `p`, or past the cut there, whichever way
+    /// `p`'s track and theirs run.
+    pub(super) fn joined_ahead(&self, p: PathEntry) -> Vec<PathEntry> {
+        if self.at_cut(p) {
+            let k = path_part(p);
+            return self.windows_ahead(with_part(p, if path_dir(p) == 0 { k + 1 } else { k - 1 })).collect();
+        }
+        let (n, port) = self.arrive_at(p);
+        let nt = self.node_compiled(n);
+        let Some(x) = nt.ends.iter().find(|x| port == Some(x.port.0 as usize) && self.track(x.track).key == path_key(p)) else {
+            return vec![];
+        };
+        nt.ends.iter().filter(|y| self.ends_paired(n, x, y)).flat_map(|y| self.windows_ahead(self.end_entry(n, y, true))).collect()
+    }
+
     /// Path entry arriving at (`leave_dir = false`) or leaving (`leave_dir = true`) node `n` on compiled end `y`.
     pub(crate) fn end_entry(&self, n: u32, y: &TrackEnd, leave_dir: bool) -> PathEntry {
         let (ce, host) = self.port_end(n, y.port);
