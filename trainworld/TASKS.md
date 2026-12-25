@@ -171,7 +171,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7724 [P2] {L:edit-speed} Hovering a stop on a one-way-stop line is quick
+- T-7724 [P2] {L:edit-speed} Hovering a stop on a one-way-stop line is quick (taking, 2026-12-24, agent t7724)
   - Context: Hovering station 4991 for line 50 of a player save takes about 43 s. The station serves one direction only, so the estimate for how short a trip can be leaves it out both ways, and all 44 places along the line are fully priced, the best one last. Planned: notes/T-7724-plan.md.
   - Goal: The hover answers within a few seconds on the big player save
   - Other: notes/T-7618.md
@@ -589,6 +589,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
   - Goal: One function repairs old track for a save and for a paste
   - Other: notes/T-7746-saves.md family 2
+- T-7760 [P2] {L:track-simplify} One mark says what is a crossover
+  - Context: From the bug fix review (T-7746): the game decides whether a short link is a crossover in five ways and follows a line past one in five more, though it stores a mark when it lays one. Eight fixes stand on this. First count on the players' saves how often the answers differ. After T-7667.
+  - Goal: The mark is written when track is laid or an old save loads, everything reads it, and a plain link a player draws still counts
+  - Other: notes/T-7746-stations.md family 1; makes T-7388 small
+- T-7761 [P3] {L:track-simplify} One list of crossovers a planned station will remove
+  - Context: From the bug fix review (T-7746): that fact is handed through a dozen functions in two forms. About 55 to 85 lines fewer. An out-of-date list would fail quietly, so it is worked out where it is read or checked by a test.
+  - Goal: One shared list replaces the two forms, with nothing changed for players
+  - Other: notes/T-7746-stations.md family 2
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
