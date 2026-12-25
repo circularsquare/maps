@@ -2,7 +2,7 @@
 //! Coarse destination gravity is integrated by deterministic stratified cell samples. Endpoint
 //! distances, the exclusion under `MIN_TRIP_KM`, walking and regional overlap use the actual sampled cells.
 use super::{
-    api::{fare_extra_usd, fare_x_usd, put_fares, scale_triples, DemandApi, PEAK_HOUR_FACTOR},
+    api::{fare_extra_usd, fare_x_usd, scale_triples, DemandApi, PEAK_HOUR_FACTOR},
     clock::now_ms,
     days::{day_rate, load_factor, share_out, share_ret, SATURDAY, SUNDAY, WEEKDAY},
     kernel::*,
@@ -2052,7 +2052,7 @@ impl EverydayApi {
         };
         let net = DemandApi::period_net(svc, q);
         let mut g = build_graph(&net, &p);
-        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, &self.engine.base_at, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w, self.engine.fare_limit);
+        self.engine.fares.put(&mut g, &self.engine.base);
         let fac = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &fac);
         let xi = xfer_index(&g);
@@ -2107,7 +2107,7 @@ impl EverydayApi {
         if g.rn_ride.len() != src.g.rn_ride.len() || g.n != src.g.n {
             return false;
         }
-        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, &self.engine.base_at, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w, self.engine.fare_limit);
+        self.engine.fares.put(&mut g, &self.engine.base);
         let fac = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &fac);
         let xi = xfer_index(&g);

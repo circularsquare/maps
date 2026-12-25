@@ -415,19 +415,7 @@ pub struct IntercityApi {
     pub(super) want: Vec<bool>,
     pub(super) per: Vec<Option<Period>>,
     pub(super) shown: Option<selection::Shown>,
-    pub(super) fare_km: Vec<f32>,
-    /// T-1626: `DemandApi::set_fare_mul`'s multipliers
-    pub(super) fare_mul: Vec<f32>,
-    /// T-3578: DemandApi::set_base_mul's multipliers
-    pub(super) base_mul: Vec<f32>,
-    /// `DemandApi::set_base_at`'s per-station base multipliers
-    pub(super) base_at: Vec<f32>,
-    /// T-3740: `DemandApi::set_fare_zones`'s zones, on the market's own stations
-    pub(super) fare_zones: crate::demand::kernel::FareZones,
-    pub(super) fare_per_km: f32,
-    /// `DemandApi::set_fare_curve`'s knots (T-883)
-    pub(super) fare_curve: Vec<f32>,
-    pub(super) fare_limit: Option<(f32, f32)>,
+    pub(super) fares: FareInputs,
     /// T-1286: per zone, its country's fare factor less 1 (`set_fare_factors`); empty while every
     /// factor is 1.
     pub(super) zone_fx: Vec<f32>,

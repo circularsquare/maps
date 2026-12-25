@@ -158,7 +158,7 @@ impl IntercityApi {
         };
         let net = DemandApi::period_net(svc, q);
         let mut g = build_graph(&net, &p);
-        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w, self.fare_limit);
+        self.fares.put(&mut g, &self.base);
         let no_crowding = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &no_crowding);
         let (mut fac, mut uniform) = (no_crowding, true);
@@ -286,94 +286,44 @@ impl IntercityApi {
         };
         self.set_network_in(&xy, line_n, stops, times, tph, cars, part)
     }
-    pub fn set_fares(&mut self, base: f32, per_km: f32, km: &[f32]) -> Result<(), String> {
-        if !base.is_finite() || base < 0. || !per_km.is_finite() || per_km < 0. || km.iter().any(|x| !x.is_finite() || *x < 0.) || km.len() != self.svc.as_ref().map_or(0, |s| s.real_rn()) {
-            return Err("invalid intercity fare".into());
-        }
-        let km = &self.svc.as_ref().map_or(km.to_vec(), |s| s.in_hop(km))[..];
-        let w = self.base.fare_w;
-        let (fare_min, per_km) = (base * w, per_km * w);
-        if fare_min.to_bits() != self.base.fare_min.to_bits() || per_km.to_bits() != self.fare_per_km.to_bits() || !same_bits(km, &self.fare_km) {
-            self.base.fare_min = fare_min;
-            self.fare_per_km = per_km;
-            self.fare_km = km.to_vec();
+    /// Drops the periods, solved at other fares, when `changed` (`FareInputs`' setters).
+    fn refare(&mut self, changed: bool) {
+        if changed {
             self.per.iter_mut().for_each(|p| *p = None);
         }
-        Ok(())
+    }
+    pub fn set_fares(&mut self, base: f32, per_km: f32, km: &[f32]) -> Result<(), String> {
+        self.fares.set_fares(&mut self.base, self.svc.as_ref(), base, per_km, km).map(|c| self.refare(c)).map_err(|_| "invalid intercity fare".into())
     }
     /// T-1626: `DemandApi::set_fare_mul`.
     pub fn set_fare_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        check_fare_mul(mul, self.svc.as_ref().map_or(0, |s| s.real_rn()))?;
-        let mul = self.svc.as_ref().map_or(mul.to_vec(), |s| s.in_first(mul));
-        let mul = if mul.iter().all(|&v| v == 1.) { &[][..] } else { &mul[..] };
-        if !same_bits(mul, &self.fare_mul) {
-            self.fare_mul = mul.to_vec();
-            self.per.iter_mut().for_each(|p| *p = None);
-        }
-        Ok(())
+        self.fares.set_mul(self.svc.as_ref(), mul).map(|c| self.refare(c))
     }
     /// T-3578: `DemandApi::set_base_mul`.
     pub fn set_base_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        check_fare_mul(mul, self.svc.as_ref().map_or(0, |s| s.real_rn()))?;
-        let mul = self.svc.as_ref().map_or(mul.to_vec(), |s| s.in_first(mul));
-        let mul = if mul.iter().all(|&v| v == 1.) { &[][..] } else { &mul[..] };
-        if !same_bits(mul, &self.base_mul) {
-            self.base_mul = mul.to_vec();
-            self.per.iter_mut().for_each(|p| *p = None);
-        }
-        Ok(())
+        self.fares.set_base_mul(self.svc.as_ref(), mul).map(|c| self.refare(c))
     }
     /// `DemandApi::set_base_at`.
     pub fn set_base_at(&mut self, mul: &[f32]) -> Result<(), String> {
-        check_fare_mul(mul, self.svc.as_ref().map_or(0, |s| s.st_map.len()))?;
-        let base_at = self.svc.as_ref().map_or_else(Vec::new, |s| crate::demand::api::demand_base_at(&s.st_map, s.st_x.len(), mul));
-        if !same_bits(&base_at, &self.base_at) {
-            self.base_at = base_at;
-            self.per.iter_mut().for_each(|p| *p = None);
-        }
-        Ok(())
+        self.fares.set_base_at(self.svc.as_ref(), mul).map(|c| self.refare(c))
     }
     /// T-3740: `DemandApi::set_fare_zones`, at the curve's fares as set (as the market's curve).
     #[allow(clippy::too_many_arguments)]
     pub fn set_fare_zones(&mut self, st: &[u32], off: &[u32], usd: &[f32], dist: &[u8], pass_off: &[u32], pass: &[u32]) -> Result<(), String> {
-        crate::demand::api::check_fare_zones(st, off, usd, dist, pass_off, pass, self.svc.as_ref().map_or(0, |s| s.real_rn()))?;
-        let z = self.svc.as_ref().map_or_else(Default::default, |s| {
-            let (pass_off, pass) = s.in_pass(pass_off, pass);
-            crate::demand::api::demand_fare_zones(&s.st_map, s.st_x.len(), st, off, usd, &s.in_any(dist), &pass_off, &pass)
-        });
-        if z != self.fare_zones {
-            self.fare_zones = z;
-            self.per.iter_mut().for_each(|p| *p = None);
-        }
-        Ok(())
+        self.fares.set_zones(self.svc.as_ref(), st, off, usd, dist, pass_off, pass).map(|c| self.refare(c))
     }
     /// T-1277: perceived minutes a dollar of the fares the market is given (`DemandApi::
     /// set_fare_weight`); before `set_fares`. The plane's fare weighs each departing country's
     /// own (`WorldIn::fare_w`).
     pub fn set_fare_weight(&mut self, w: f32) -> Result<(), String> {
-        if !(w.is_finite() && w > 0.) {
-            return Err("invalid fare weight".into());
-        }
-        if w.to_bits() != self.base.fare_w.to_bits() {
-            self.base.fare_w = w;
-            self.per.iter_mut().for_each(|p| *p = None);
-        }
-        Ok(())
+        FareInputs::set_weight(&mut self.base, w).map(|c| self.refare(c))
     }
     pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
-        let limit = Some((usd, usd_per_km));
-        if self.fare_limit != limit {
-            self.fare_limit = limit;
-            self.per.iter_mut().for_each(|p| *p = None);
-        }
+        let changed = self.fares.set_limit(usd, usd_per_km);
+        self.refare(changed);
     }
     pub fn set_fare_curve(&mut self, knots: &[f32]) -> Result<(), String> {
-        check_fare_curve(knots)?;
-        if !same_bits(knots, &self.fare_curve) {
-            self.fare_curve = knots.to_vec();
-            self.per.iter_mut().for_each(|p| *p = None);
-        }
-        Ok(())
+        self.fares.set_curve(knots).map(|c| self.refare(c))
     }
     /// T-1286: the factor each country's riders weigh the market's fares at, as JSON
     /// `{"US": 1.25, ...}` (countries left out: 1): their country's minutes a dollar over the

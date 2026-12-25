@@ -562,7 +562,7 @@ fn a_change_inside_a_zone_run_pays_no_transfer_fare() {
     }
 }
 
-/// T-3740: a population's fare zones reach the graph through `put_fare_curve` on a straight curve
+/// T-3740: a population's fare zones reach the graph through `FareInputs::put` on a straight curve
 /// too: its base and rate set, the fare km filled, every price in minutes and held to the base; the
 /// merge gives a demand station the first zone among the stations merged into it.
 #[test]
@@ -574,7 +574,8 @@ fn fare_zones_reach_the_graph_on_a_straight_curve() {
     let z = crate::demand::api::demand_fare_zones(&[0, 1, 1, 2, 3], 4, &[0, 0, 1 << 8 | 3, 1 << 8 | 1, 1 << 8 | 2], &[0, 2], &[1.0, 3.0], &[0; 8], &[], &[]);
     assert!(z.dist.is_empty() && z.pass.is_empty());
     assert_eq!(z.st, vec![0, 1 << 8 | 3, 1 << 8 | 1, 1 << 8 | 2]);
-    crate::demand::api::put_fare_curve(&mut g, &[], &z, &hop, 6.0, 0.6, 3.0);
+    crate::demand::api::FareInputs { per_km: 0.6, km: hop, zones: z, ..Default::default() }
+        .put(&mut g, &Params { fare_min: 6.0, fare_w: 3.0, ..p.clone() });
     assert!(g.fare_curve.is_line() && !g.fare_curve.flat());
     assert_eq!((g.fare_curve.base, g.fare_curve.rate), (6.0, 0.6));
     assert_eq!(g.fare_curve.zones.min, vec![6.0, 9.0]);
@@ -3049,8 +3050,8 @@ fn trip_limit_agrees_in_choice_income_and_routes() {
             let zones = if zoned {
                 FareZones { st: vec![257, 258, 257, 258], off: vec![0, 2], min: vec![base + 1., base + 3.], ..Default::default() }
             } else { FareZones::default() };
-            crate::demand::api::put_fares(&mut g, &[0., base, 5., base + 1., 45., base + 4.], &zones,
-                &km, &mul, &mul, &[1., 2., 2., 1.], base * w, 0.2 * w, w, None);
+            crate::demand::api::FareInputs { per_km: 0.2 * w, km: km.to_vec(), mul: mul.clone(), base_mul: mul, base_at: vec![1., 2., 2., 1.], zones, curve: vec![0., base, 5., base + 1., 45., base + 4.], limit: None }
+                .put(&mut g, &Params { fare_min: base * w, ..p.clone() });
             set_crowding(&mut g, &[1.; 10]);
             let off = skims(&g, &p);
             g.fare_curve.limit = Some((500. * w, 5. * w));
@@ -3091,7 +3092,8 @@ fn trip_limit_agrees_in_choice_income_and_routes() {
     }
     let mut g = build_graph(&net, &p);
     let mul: Vec<f32> = g.rn_line.iter().map(|&l| l as f32).collect();
-    crate::demand::api::put_fares(&mut g, &[], &FareZones::default(), &km, &mul, &mul, &[], 800. * w, w, w, Some((500., 5.)));
+    crate::demand::api::FareInputs { per_km: w, km: km.to_vec(), mul: mul.clone(), base_mul: mul, limit: Some((500., 5.)), ..Default::default() }
+        .put(&mut g, &Params { fare_min: 800. * w, ..p.clone() });
     set_crowding(&mut g, &[1.; 10]);
     let l = assign(&g, &skims(&g, &p), &[1.; 16]);
     assert!(l.rn_fare_x.iter().all(|x| x.is_finite()));

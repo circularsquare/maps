@@ -71,7 +71,7 @@ impl IntercityApi {
     /// base, perceived minutes: its fare km at the rate plus the curve's extra, times the trip's
     /// km-weighted multiplier (T-1626). `kw`: scratch.
     pub(super) fn fare_col(&self, g: &Graph, st: Strategy, dst: usize, col: &mut Vec<f32>, kw: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
-        trip_km_on(g, st, dst, &self.fare_km, col, dep);
+        trip_km_on(g, st, dst, &self.fares.km, col, dep);
         let weighed = !g.rn_kmw.is_empty();
         if weighed {
             trip_km_on(g, st, dst, &g.rn_kmw, kw, dep);
@@ -82,16 +82,16 @@ impl IntercityApi {
         if g.fare_curve.zones.is_empty() {
             for (i, v) in col.iter_mut().enumerate() {
                 let k = *v;
-                *v = (self.fare_per_km * k + g.fare_curve.extra(k)) * if weighed { fare_mul_of(k, kw[i]) } else { 1. };
+                *v = (self.fares.per_km * k + g.fare_curve.extra(k)) * if weighed { fare_mul_of(k, kw[i]) } else { 1. };
             }
         } else {
             // T-3758: under fare zones each trip's fare follows its rides
             ZONE_WORK.with(|zw| {
                 let mut zw = zw.borrow_mut();
-                zw.run(g, st, dst, &self.fare_km, &g.rn_kmw, dep);
+                zw.run(g, st, dst, &self.fares.km, &g.rn_kmw, dep);
                 for (i, v) in col.iter_mut().enumerate() {
                     let k = *v;
-                    *v = self.fare_per_km * k * if weighed { fare_mul_of(k, kw[i]) } else { 1. } + zw.extra(i);
+                    *v = self.fares.per_km * k * if weighed { fare_mul_of(k, kw[i]) } else { 1. } + zw.extra(i);
                 }
             });
         }
@@ -621,6 +621,7 @@ impl IntercityApi {
         let old = self.svc.as_ref();
         let same = old.map_or(0, |o| svc.same_periods(o));
         if !old.is_some_and(|o| svc.same_layout(o)) {
+            self.fares.clear_layout();
             self.set_access(&svc, part);
         } else if self.refresh_window(&svc) {
             self.set_served(self.served.clone(), self.served_comp.clone());
