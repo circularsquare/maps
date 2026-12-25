@@ -633,13 +633,16 @@ enum Layer {
     Via(HopVia),
 }
 
-/// Different starts at the same entry still need different closing moves.
+/// Different starts at the same entry still need different closing moves. `bare` is the way back out of the last turn on
+/// the same track after a waypoint of its hop, which may be stored as a shunt that turns short of the waypoint: only the
+/// finished route tells (`passes_vias`), so until then it never pushes out a dearer way that does pass it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct State {
     start: usize,
     p: PathEntry,
     k: u16,
     lend: TurnState,
+    bare: Option<PathEntry>,
 }
 
 /// What a train has run since it last stood, m and s at line speed; `turned` where it stood there to reverse away from
@@ -1186,7 +1189,7 @@ impl<'a> Pass<'a> {
         let stands_again = !self.circle && !self.c.is_exact;
         for (start, &p) in starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)) {
             let lend = TurnState::open(net, self.c.runs[0][0], !self.circle && net.track_of(p).is_some());
-            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend };
+            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend, bare: None };
             let cost = net.entry_time(p);
             let past = net.waits_on(self.c.line_view(), p);
             met_blueprint |= past;
@@ -1372,7 +1375,8 @@ impl<'a> Pass<'a> {
                 } else {
                     self.past_vias(&[q], 0, k2)
                 };
-                let st2 = State { start: st.start, p: q, k: k as u16, lend };
+                let turned_bare = leaves == Leaves::Back && k2 == ku && !at_stop && cand.is_none() && hop0 < k;
+                let st2 = State { start: st.start, p: q, k: k as u16, lend, bare: if turned_bare { Some(q) } else { st.bare } };
                 let rest = self.rest(&st2);
                 #[cfg(test)]
                 if let Some(here) = rest_here {

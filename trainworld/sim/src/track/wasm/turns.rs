@@ -13,6 +13,7 @@
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
 use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, RouteCost, TurnNeed, View};
+use crate::track::shunt::WalkAction;
 use crate::track::throat::BRANCH_CLEAR;
 
 /// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
@@ -590,7 +591,9 @@ impl TrackApi {
 
     /// Lay a turnback for `need` walking out from `start` (`arrival_start`, or `far_start` past the platform; the facing
     /// leg of a scissors where `facing`), nearest the platform within the terminal throat; false where none fits. T-5462:
-    /// where the other leg is there already, on its two nodes as an X scissors when it takes one.
+    /// where the other leg is there already, on its two nodes as an X scissors when it takes one. At a bare track end a leg
+    /// further in than the nearest free spot is no mate: trains would turn short of the end. A load repair still takes it,
+    /// so that lines come out of a save as they always did.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn lay_turn(
         &mut self, need: &TurnNeed, start: Option<(u32, f64, bool, [usize; 2])>, facing: bool,
@@ -600,8 +603,19 @@ impl TrackApi {
         let Some((e, s, fwd, slots)) = start else { return false };
         let net = &self.w.net;
         let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing), line, View::Planned);
+        // Even a tight fit beside the platform takes precedence over a normal fit beyond a merge.
+        let nearest = |api: &Self| walks.iter().find_map(|&walk| {
+            Fit::ORDER.into_iter().find_map(|fit| api.spot_on_side(need.station, e, s, fwd, slots, cap, turn, fit, walk))
+        });
+        let out_to = |edge: u32, span: [f64; 2]| net.walk_turnback_side(e, s, fwd, slots, Walk::Throat, |x| {
+            if x.edge == edge { WalkAction::Take(x.dist + (span[usize::from(!x.fwd)] - x.start_s).abs()) } else { WalkAction::Continue }
+        });
         let x_host = mate.and_then(|(x, mid_e, w, pair)| {
             net.crossover_stretch(x).filter(|st| st.edge == mid_e && net.host_room(st, w, pair, turn)).map(|st| (st, w, pair))
+        }).filter(|(st, ..)| {
+            out.load_repair || !net.bare_end(need.station) || !nearest(self).is_some_and(|free| {
+                free.alongside.is_none() && out_to(free.edge, free.span).zip(out_to(st.edge, st.span)).is_some_and(|(a, b)| a < b)
+            })
         });
         if let Some((st, far_w, pair)) = x_host {
             // (as tight as its mate, which may have been fitted down to `min_radius`)
@@ -609,10 +623,7 @@ impl TrackApi {
                 return true;
             }
         }
-        // Even a tight fit beside the platform takes precedence over a normal fit beyond a merge.
-        let Some(spot) = walks.iter().find_map(|&walk| {
-            Fit::ORDER.into_iter().find_map(|fit| self.spot_on_side(need.station, e, s, fwd, slots, cap, turn, fit, walk))
-        }) else {
+        let Some(spot) = nearest(self) else {
             return !facing && turn.is_none() && !need.is_terminal && self.lay_past_split(need.station, e, s, fwd, slots, built, out);
         };
         if let Some(st) = spot.alongside {

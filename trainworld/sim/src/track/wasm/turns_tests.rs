@@ -1613,30 +1613,53 @@ fn t7443_a_train_turns_past_a_switch_before_a_dead_end() {
         assert!((secs[0] - secs[1]).abs() < 0.1, "tail {tail} m: {secs:?} s");
     }
     t7443_a_track_end_is_a_turn_of_its_own();
+    t7447_a_load_repair_lays_no_crossover_at_a_dead_end();
     t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover();
+    t7447_a_crossover_at_a_dead_end_gets_its_x();
     t7447_a_waypoint_counts_only_where_trains_reach_it();
 }
 
-/// A waypoint near a dead end is taken where trains can turn past it by another crossover: one already built (`far`,
-/// where it ends), or one the game may lay. Where it may not, the refusal asks for crossovers.
+/// A double through `xs` (`jointed_double`), its dead end at the lowest, with a line between stops at 2,500 and 3,500 m
+/// that turns past each on a crossover, and one more crossover `extra` (x, y, x, y).
+fn dead_end_line(xs: &[f64], extra: Option<[f64; 4]>) -> (TrackApi, [u32; 2]) {
+    let mut a = jointed_double(xs, &[]);
+    let stops = [2500.0, 3500.0].map(|x| stand(&mut a, x, false));
+    draw_xo(&mut a, 2440.0, 2.0, 2330.0, -2.0);
+    draw_xo(&mut a, 3560.0, -2.0, 3670.0, 2.0);
+    if let Some([x0, y0, x1, y1]) = extra {
+        draw_xo(&mut a, x0, y0, x1, y1);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, stops[0], stops[1]);
+    (a, stops)
+}
+
+/// The piece at `x` of `dead_end_line`, the key of the track its run 0 turns on, and the m along it there.
+fn dead_end_spot(a: &TrackApi, x: f64) -> (u32, u8, f64) {
+    let (net, e) = (&a.w.net, edge_at(a, x));
+    (e, crate::track::net::path_key(net.line_path(0)[net.path_reversals(net.line_path(0))[0]]), net.project(e, x, -2.0).0)
+}
+
+/// A waypoint near a dead end is taken where trains can turn past it by another crossover: one already built, or one the
+/// game may lay (`asks`). Where it may not, the refusal asks for crossovers.
 fn t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover() {
-    for (end, far, x) in [(0.0, None, 60.0), (2080.0, Some(2120.0), 2100.0), (1900.0, Some(1940.0), 1920.0)] {
-        let what = format!("dead end {end}, crossover {far:?}, waypoint {x}");
-        let mut a = jointed_double(&[end, 4000.0], &[]);
-        let stops = [2500.0, 3500.0].map(|x| stand(&mut a, x, false));
-        draw_xo(&mut a, 2440.0, 2.0, 2330.0, -2.0);
-        draw_xo(&mut a, 3560.0, -2.0, 3670.0, 2.0);
-        if let Some(x) = far {
-            draw_xo(&mut a, x + 110.0, 2.0, x, -2.0);
-        }
-        assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        add_line(&mut a, 0, stops[0], stops[1]);
-        let net = &a.w.net;
-        let key = crate::track::net::path_key(net.line_path(0)[net.path_reversals(net.line_path(0))[0]]);
-        let e = edge_at(&a, x);
-        let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as u32;
-        let at = net.project(e, x, -2.0).0 / net.edge_len[e as usize];
-        if far.is_none() {
+    let past = |x: f64| Some([x + 110.0, 2.0, x, -2.0]);
+    for (end, joint, extra, x, asks) in [
+        (0.0, None, None, 60.0, true),
+        (2080.0, None, past(2120.0), 2100.0, false),
+        (1900.0, None, past(1940.0), 1920.0, false),
+        (1500.0, None, None, 1560.0, true),
+        (1900.0, None, None, 1960.0, true),
+        (2080.0, None, None, 2140.0, true),
+        (1500.0, Some(2270.0), None, 1560.0, true),
+        (1500.0, None, past(1840.0), 1700.0, true),
+    ] {
+        let what = format!("dead end {end}, joint {joint:?}, crossover {extra:?}, waypoint {x}");
+        let xs: Vec<f64> = [Some(end), joint, Some(4000.0)].into_iter().flatten().collect();
+        let (mut a, _) = dead_end_line(&xs, extra);
+        let (e, key, m) = dead_end_spot(&a, x);
+        let (slot, at) = (a.w.net.edge_recs[e as usize].slot_of(key).unwrap() as u32, m / a.w.net.edge_len[e as usize]);
+        if asks {
             assert_ne!(a.add_line_via(0, e, slot, at), 0, "{what}");
             assert!(a.issues().to_string().contains("NeedCrossovers"), "{what}: {}", a.issues());
             a.set_auto_crossovers(true);
@@ -1647,6 +1670,38 @@ fn t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover() {
         let turn = a.w.svc.position(net, 0, 0, run.node_s[net.path_reversals(net.line_path(0))[0]]).0;
         assert!(!a.line_broken(0) && turn < x, "{what}: turns at {turn:.0} m");
     }
+}
+
+/// A crossover 20 to 130 m from the dead end serves a train turning there whichever way it leans, so only the placer is
+/// asked for the other leg here: it goes on the nodes of the first, as there is no room nearer the end.
+fn t7447_a_crossover_at_a_dead_end_gets_its_x() {
+    let (mut a, _) = dead_end_line(&[1500.0, 4000.0], Some([1520.0, 2.0, 1630.0, -2.0]));
+    let (net, end) = (&a.w.net, node_near(&a, 1500.0));
+    let need = TurnNeed::at(net, end, edge_at(&a, 1510.0), 1, 1, 0);
+    let mate = |facing| net.throat_crossover(&need, Some(facing), None, View::Planned);
+    assert_ne!(mate(false).is_some(), mate(true).is_some(), "one leg stands there");
+    let (facing, start) = (mate(false).is_some(), net.arrival_start(&need));
+    let mut out = Laid::default();
+    assert!(a.lay_turn(&need, start, facing, false, None, None, &[Walk::Throat], None, &mut out));
+    let nodes: Vec<_> = singles_in(&a, 1500.0, 2300.0).iter().map(|&x| a.w.net.crossover_stretch(x).map(|st| st.nodes)).collect();
+    assert!(matches!(nodes[..], [Some(p), Some(q)] if p == q), "{nodes:?}");
+}
+
+/// A load lays crossovers where it always did, so a waypoint near the dead end leaves the line broken as it was. The track
+/// is drawn towards the dead end: a crossover laid there then leaves the waypoint on the piece the save names.
+fn t7447_a_load_repair_lays_no_crossover_at_a_dead_end() {
+    let (mut a, stops) = dead_end_line(&[4000.0, 1900.0], None);
+    let (piece, key, m) = dead_end_spot(&a, 1990.0);
+    let mut d = a.w.net.line_data(0).unwrap();
+    d.vias = vec![crate::track::vias::Via { piece, key, s: m as f32, hop: (stops[0], stops[1]), hop_idx: 0, run: 0 }];
+    assert_eq!(a.commit_unrouted(0, &d, vec![], crate::track::wasm::crossovers::EditKind::Add), 0, "{}", a.issues());
+    assert!(a.line_broken(0) && a.w.net.line_vias(0).len() == 1);
+    let mut old = api();
+    old.set_auto_crossovers(true);
+    old.set_load_level(crate::track::save::OLD_CYCLES);
+    assert!(old.load(&a.save()));
+    let xs: Vec<f64> = singles(&old).iter().map(|&s| mid_x(&old, s).round()).collect();
+    assert_eq!((old.line_broken(0), xs, old.load_changes(&[])), (true, vec![2385.0, 3615.0], vec![]));
 }
 
 /// The scene above with the long tail, its track joined at `joint`, a station the line never stops at at `beyond`, and
