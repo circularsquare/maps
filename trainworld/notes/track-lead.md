@@ -54,6 +54,11 @@ Why it matters: I'm one long session, so everything I read pushes out what I kno
 - **Which**: Sonnet to find or list; Opus for a cause nobody knows yet. The same helper for follow-ups. Two at most at a time, reading only. Plan checks go to Gemini, as `docs/orchestrator/plan-check.md` says.
 - What 12-25 showed: the Platforms picture lookup took a helper one minute. I did the Manila replay myself, and its output filled most of a context.
 
+## How I put a rule to her (her 12-25: "please stop using undefined terms in rules", "give me the wording of the rule", "please improve how u present rules to me for the future")
+
+The full new wording, the full old wording beside it, and one plain sentence on what changes for a player. No word she'd have to look up, even one Part A defines (hop, run, slot, pass, node, paired, stand-in, free click). Cases only old
+saves have stay out of the row. The new wording goes into `docs/track-rules.md` as she read it.
+
 ## Her decisions on track
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)

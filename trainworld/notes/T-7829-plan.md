@@ -22,7 +22,8 @@ diverging one way track" alerts. somehow they iddn't cover this case. this feels
 3. `node_unusable` keeps `one_sided` as its cheap first question, and builds `connector` once per node.
 
 **Rule row R58**, old: "A paired track end or one-way single that no train move uses, either way, at a two-sided non-station node shows the converging or diverging badge."
-New: "A track end joined to one across a non-station node shows the converging or diverging badge when no train move uses it, either way."
+New, in plain words (she asked for rules without terms, 12-25): "Away from stations, a red warning shows where a track joins others but no train can go between them. Track ends that aren't joined show none."
+**Waits for her yes** (`notes/asks.json`, "One-way warning rule").
 
 ## Done
 
