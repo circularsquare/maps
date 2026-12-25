@@ -5,6 +5,8 @@ Her last word: "i think domestic rule as it is times one number per country pair
 (PASS WITH FIXES, all in). Landings: D (sandbox values above 1), B (`near_open`), A3 (the fit), F (the switch), G (leftovers); no world-sum data pass. The holiday list for visitors from abroad is drafted and put to her:
 `artifacts/trainworld/review/holiday-places-abroad.md` (r14/abroad18.py, write18.py). Told: T-7600, world data, the trainworld orchestrator. **Open:** her look at that list; look up the four figures marked weak; her multiplier (1.2) may go up at the end.
 
+**After that:** a factor of 0.3 for nearby trips over a border was put to her and dropped ("why are you just introducing new factors?"). The model stays as agreed: the domestic rule x one number per pair, no new factors. A3 is free to build. Pairs that drop most: `r14/drop21.txt`.
+
 ## Hand-over (12-24, 22:00): she moves to her other account; start here
 The session that wrote this is the trips abroad planning session (she talks to it directly about the design; it builds nothing,
 edits only `notes/T-6730*.md` and `T-7559.md`, commits them by explicit path, never pushes). Its last design question to her

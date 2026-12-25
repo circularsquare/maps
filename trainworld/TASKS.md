@@ -1039,7 +1039,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
 - T-6730 [P2] {L:world-rebuild} {after:T-7790} Too many far trips abroad from some countries
-  - Context: Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design agreed with her 12-24: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7796, T-7797 and T-7798 come first. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). Don't brief F: the rule is being changed, see T-7798. notes/T-6730-plan.md
+  - Context: Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design agreed with her 12-24: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7796, T-7797 and T-7798 come first. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). Anita 12-24 night: no new factors; big cities of neighboring countries come out low, a known weak point. notes/T-6730-plan.md
   - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
@@ -1077,7 +1077,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: Every zone file and row has near_open, and every trip figure is equal
   - Other: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze
 - T-7798 [P3] {L:world-rebuild} {after:T-7797} The border fit uses the agreed rule for trips abroad
-  - Context: HELD 12-24 night until Anita answers one question: whether nearby trips over a border get 0.3 of the pair's number, one constant for the world, since big cities of neighboring countries get too few (Paris - Barcelona). The rest fits real flights. Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
+  - Context: Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
   - Goal: The fit gives the numbers per country pair that the switch will read
   - Other: notes/T-6730-plan.md section A3
 Also T-1114's pipeline G (the nocar layer), in Code health.
