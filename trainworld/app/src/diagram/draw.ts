@@ -131,7 +131,7 @@ function offsetKeep(v: Float64Array, o: number): Float64Array {
 
 /** Local stops (T-2272), drawn small: stations one line stops at, or passed by a line that does not stop
  * while the lines stopping are all of one colour. A line's end never is one. */
-export function localStops(g: DiagramGraph): Uint8Array {
+function localStops(g: DiagramGraph): Uint8Array {
   const n = g.key.length, stops = new Uint16Array(n), passed = new Uint8Array(n), end = new Uint8Array(n), many = new Uint8Array(n);
   const colour: (string | null)[] = new Array(n).fill(null), seen = new Int32Array(n).fill(-1);
   g.lines.forEach((ln, li) => {

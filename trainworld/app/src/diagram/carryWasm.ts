@@ -20,7 +20,6 @@ type SepClass = new (
   n2: Float64Array,
   sq: Float64Array,
   mu: Float64Array,
-  cap: Float64Array,
   hildCap: number,
   nv: number,
 ) => WasmSepSolver;
@@ -43,13 +42,13 @@ export const wasmLsqrSolver = (solve: typeof WasmLsqr): LsqrSolver => (start, co
   solve(start, col, val, b, n, x0, iters, atol, btol);
 
 export const wasmSepSolver = (Sep: SepClass): SepSolverMaker => (fixed, hildCap, nv) => {
-  const s = new Sep(fixed.start, fixed.idx, fixed.c, fixed.t, fixed.eq, fixed.n2, fixed.sq, fixed.mu, fixed.cap, hildCap, nv);
+  const s = new Sep(fixed.start, fixed.idx, fixed.c, fixed.t, fixed.eq, fixed.n2, fixed.sq, fixed.mu, hildCap, nv);
   return {
     applyFixedMu: (x) => s.apply_fixed_mu(x),
     settleHild: (x, live, sweeps, fixRepeat, tol) =>
       s.settle_hild(x, live.start, live.idx, live.c, live.t, live.eq, live.n2, live.sq, live.mu, sweeps, fixRepeat, tol),
     settleProject: (x, live, sweeps, fixRepeat, tol) =>
-      s.settle_project(x, live.start, live.idx, live.c, live.t, live.eq, live.n2, live.sq, live.mu, live.cap, sweeps, fixRepeat, tol),
+      s.settle_project(x, live.start, live.idx, live.c, live.t, live.eq, live.n2, live.sq, live.mu, sweeps, fixRepeat, tol),
     free: () => s.free(),
   };
 };

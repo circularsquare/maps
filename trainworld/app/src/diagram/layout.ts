@@ -1,10 +1,8 @@
 // The network diagram's layout (T-2160, notes/T-2146.md section 3 steps 2 to 6), run in its own
-// worker (workers/diagram.worker.ts):
-//   A: real directions with each hop's length evened, by least squares;
-//   the blocks (blocks.ts, T-2407): each city moved as one, and the stations between cities placed;
-//   B: rounds of octilinear least squares from A (each edge toward the nearest free 45 degree
-//      direction, straight through two-edge stations, near the last round, kept apart), with room
-//      for each edge's bundle of strokes;
+// worker (workers/diagram.worker.ts), from the stations' places on the rubber sheet (sheetLines.ts):
+//   B: rounds of octilinear least squares (each edge toward the nearest free 45 degree direction,
+//      straight through two-edge stations, near the last round and the sheet's places, kept apart),
+//      with room for each edge's bundle of strokes;
 //   segments between key nodes, split where their stations fit neither a straight run nor one bend;
 //   the snap: one small solve that makes every segment near a 45 degree direction exact;
 //   routing: each segment straight, or an orthogonal leg and a diagonal leg (or the reverse), its
@@ -13,60 +11,37 @@
 //   spacing from each other and from other pieces;
 //   the order of the strokes (one per line, lines of a colour on the same track sharing one) on each
 //   piece, by lineBands.ts' pairwise rule.
-// Units: metres-like layout units, x east, y north. A rebuild starts from the last B positions.
+// Units: metres-like layout units, x east, y north.
 
 import type { DiagramGraph } from "./graph";
 import { Terms } from "./lsqr";
 import { atan2, DIRS8 as DIRS, hyp, pow } from "./fmath";
-import { localStops } from "./draw";
-import { BLOCK_GAP, blockHops, crowded, findBlocks, finishBlocks, heldPairs, placeBlocks, samePairs, tiedBlocks, tieTerms, type Blocks } from "./blocks";
+import { findBlocks, type Blocks } from "./blocks";
 
 export interface LayoutOptions {
-  /** a hop's target length is L0 * (real length / L0) ^ alpha: the centre opens, the suburbs close in */
-  L0: number;
-  alpha: number;
   /** a stroke pitch is the median hop over this */
   puDiv: number;
-  /** every edge at least this many times its two ends' bundle half widths */
-  room: number;
-  /** unconnected stations kept apart by their half widths plus this share of the median hop */
-  apart: number;
-  /** a lonely hop's target, as a share of its evened length (T-2289; 1 for none) */
-  lonely: number;
-  /** a hop's target between two local stops (draw.ts `localStops`), as a share of its evened length (T-2491; 1 or
-   * left out for none) */
-  local?: number;
-  /** T-2550: regions drawn smaller than this (targets over real lengths) are drawn at it; none where left out */
-  floor?: number;
-  roundsA: number;
-  roundsB: number;
-  /** LSQR iterations a round */
-  iters: number;
-  /** T-2567: a layout of the rubber sheet's places (sheetLines.ts): no blocks' stage; a rebuild's B holds each station
-   * to its start with `wGeo`; `pairs` (a, b, ux, uy, gap) are the stations with water between them, kept their gap
-   * apart along (ux, uy) in B and in the separation; `keep` stations (T-3358: those a routed river finds on the wrong
-   * bank, and their neighbours on the lines) end the lines' pieces, so each hop at them is straightened on its own */
-  sheet?: { pairs: Float64Array; wGeo: number; keep?: ArrayLike<number> };
+  /** B holds each station to its place on the sheet with this weight */
+  wGeo: number;
+  /** the stations with water between them (a, b, ux, uy, gap), kept their gap apart along (ux, uy) in B and in the
+   * separation */
+  pairs: Float64Array;
+  /** these stations (T-3358: those a routed river finds on the wrong bank, and their neighbours on the lines) end the
+   * lines' pieces, so each hop at them is straightened on its own */
+  keep?: ArrayLike<number>;
 }
 
-/** round 2's mockups (artifacts/trainworld/t2146/r2-*.png), for comparison */
-export const LAYOUT_R2: LayoutOptions = { L0: 1000, alpha: 0.35, puDiv: 12, room: 1.6, apart: 0.5, lonely: 1, floor: 0.25, roundsA: 10, roundsB: 30, iters: 400 };
-/** "a little more compact" (Anita on round 2): shorter long hops, thicker strokes against the hops,
- * bundles a little closer (notes/T-2146.md, stage 2) */
-const TUNED: LayoutOptions = { L0: 1000, alpha: 0.3, puDiv: 9, room: 1.4, apart: 0.5, lonely: 0.4, local: 0.4, floor: 0.25, roundsA: 10, roundsB: 30, iters: 400 };
-
-/** T-2556: the distortion dial, 0 to 1. Each of the tuned options' scale factors (a hop's evened length over its real
- * one, the lonely and local hops' shares, the sparse regions' floor) is drawn at its d-th power, so 1 is the drawing as
- * tuned and 0 draws every hop at its real length, the room for bundles, pills and the water's and blocks' gaps aside.
- * `?distort=` on the page's address sets it for that page. */
-export const DISTORT = 0.5;
-export function dialled(d: number): LayoutOptions {
-  d = Math.min(1, Math.max(0, d));
-  const f = (x: number) => (d === 1 ? x : pow(x, d));
-  return { ...TUNED, alpha: TUNED.alpha + (1 - TUNED.alpha) * (1 - d), lonely: f(TUNED.lonely), local: f(TUNED.local!), floor: f(TUNED.floor!) };
-}
-export const LAYOUT: LayoutOptions = dialled(DISTORT);
-
+/** a hop's target is its length on the sheet, as L0 * (length / L0) ^ ALPHA: rounding in the power, and in
+ * `liftSparse`'s FLOOR, reaches the drawing's last digits, so neither is written out */
+const L0 = 1000, ALPHA = 1;
+/** T-2550: regions drawn smaller than this (targets over lengths) are drawn at it */
+const FLOOR = 1;
+/** every edge at least this many times its two ends' bundle half widths */
+const ROOM = 1.4;
+/** unconnected stations kept apart by their half widths plus this share of the median hop */
+const APART = 0.5;
+/** B's LSQR iterations a round */
+const B_ITERS = 400;
 /** a segment this near a 45 degree direction is snapped onto it */
 const SNAP_DEG = 11;
 /** a segment this near is drawn straight; others get two legs */
@@ -87,33 +62,27 @@ const SNAP_PASSES = 1, SNAP_ROUNDS = 4, SNAP_ITERS = 600, W_SNAP_PUSH = 2, PUSH_
 const W_HOLD = 30, HOLD_MIN = 0.5, W_SNAP_TURN = 20;
 /** B: a line through a junction keeps its real turn there with this weight (T-2243) */
 const W_TURN = 1;
-/** A and B (T-2290): two stations that share no edge and are nearer in reality than this many of their own mean
+/** B (T-2290): two stations that share no edge and are nearer in reality than this many of their own mean
  * hop (the longer reach of the two) stay their spacing apart along their real bearing, with this weight */
 const SIDE_HOPS = 1.5, W_SIDE = 3;
-/** the separation (T-2293): a first layout's side term gives in total at most this many median hops, since terms that
- * cannot all be met (two lines crossing on the ground) otherwise push each other apart for as many sweeps as there are */
-const SIDE_CAP = 100;
-/** A's last ACROSS_ROUNDS rounds (T-2520): such a pair's offset across its real bearing is held at nothing with this
- * weight, so lines running side by side are not sheared against each other */
-const W_SIDE_ACROSS = 1, ACROSS_ROUNDS = 3;
 /** T-2520: two hops are parallel on the ground when they share no station and no line, their bearings are within
  * 15 degrees of each other (PAR_COS its cosine, written out so every engine agrees), each one's middle lies within
  * PAR_M of the other's line, and they overlap along it by at least half the shorter; their drawn lengths per real
  * metre are averaged with their partners' PAR_ROUNDS times */
 const PAR_COS = 0.9659258262890683, PAR_M = 1000, PAR_ROUNDS = 3;
-/** T-2534 (`crossTies`): crossings on the ground held in the drawing, and each one's weight in A and B */
+/** T-2534 (`crossTies`): crossings on the ground held in the drawing, and each one's weight in B and the snap */
 const CROSS_COS = 0.9396926207859084, CROSS_END_M = 100, CROSS_DENSE_N = 12, CROSS_DENSE_M = 2500, CROSS_CELL_M = 3000;
-const W_CROSS_A = 3, W_CROSS_B = 10, W_CROSS_SNAP = 30, W_CROSS_PT_B = 3, W_CROSS_PT_SNAP = 10;
+const W_CROSS_B = 10, W_CROSS_SNAP = 30, W_CROSS_PT_B = 3, W_CROSS_PT_SNAP = 10;
 /** stations within CROSS_SIDE_M of a crossing's longer hop kept on their side of it, at least their half width and
  * CROSS_SIDE_PU pitches off, with weight W_SIDE */
 const CROSS_SIDE_M = 1500, CROSS_SIDE_PU = 2;
-/** pairs of stations with the sea between them (the sheet's `pairs`) are kept apart: W_SEA in A and B, and in the blocks'
- * stage each pair of units held so with W_SEA_STAGE in all */
-const W_SEA = 3, W_SEA_STAGE = 1;
+/** a hop crossing others at two places or more has this many pitches past the span between them, each side */
+const CROSS_PAD_PU = 4;
+/** pairs of stations with water between them (LayoutOptions.pairs) are kept apart in B with this weight */
+const W_SEA = 3;
 /** T-2550 (`liftSparse`): a region's scale is taken within LIFT_M of each LIFT_CELL square, metres */
 const LIFT_M = 60000, LIFT_CELL = 10000;
-/** a rebuild's B rounds, and its pull to the last layout */
-const WARM_ROUNDS = 10, W_GEO_WARM = 0.05;
+const B_ROUNDS = 10;
 /** the spread after drawing: passes, and how far past the spacing a move aims */
 const SPREAD_PASSES = 4, SPREAD_OVER = 1.02;
 /** a bent piece leaving a node the way another piece does costs this share of its length, and each
@@ -133,24 +102,14 @@ const SEP_NEAR = 1.25, SEP_OVER = 1.15, NL_GAP = 1;
 const SEP_GAP = 0.5, ADJ_GAP = 1.25;
 /** a bent piece's leg with no stations keeps this many pitches where at none the piece would fold a line */
 const LEG_MIN = 2;
-/** a first layout's loading bar: where A ends and B ends, as shares of the layout's time */
-const PROGRESS_A = 0.2, PROGRESS_B = 0.7;
-/** a rebuild's spacing terms each move the drawing at most this many hops from the last drawing; on the rubber sheet
- * (T-2246) allow a wider cap so busy hubs can clear overlapping pills and reserve label space while staying near the sheet */
-const SEP_CAP = 0.3, SEP_CAP_SHEET = 2;
-/** a rebuild keeps to the last drawing when at least this share of its nodes were in it */
-const PREV_SHARE = 0.9;
+/** the loading bar: where B ends, as a share of the layout's time */
+const PROGRESS_B = 0.7;
+/** the separation's terms each move the drawing at most this many hops from the sheet's places: wide enough that busy
+ * hubs can clear overlapping pills and reserve label space (T-2246) */
+const SEP_CAP = 2;
 /** T-2289: a station is in a city when at least URBAN_N others lie within URBAN_M of it in reality; a
- * city is such stations within URBAN_M of each other. A lonely hop's target is LayoutOptions.lonely of its
- * evened length, at least LONELY_MIN pitches. */
-export const URBAN_M = 2500, URBAN_N = 3, ALONE_M = 4000;
-/** A's rounds: the options' up to A_ROUNDS_FROM complexes, rising to A_ROUNDS_MAX at A_ROUNDS_AT (T-2289) */
-const A_ROUNDS_FROM = 2000, A_ROUNDS_AT = 8000, A_ROUNDS_MAX = 40;
-const LONELY_MIN = 4;
-/** a local hop's target is at least this many pitches (or its evened length, where shorter) (T-2491) */
-const LOCAL_MIN = 3;
-/** T-2407: a hop between blocks this many median hops long or more is a segment of its own */
-const LONG_HOP = 4;
+ * city is such stations within URBAN_M of each other. */
+const URBAN_M = 2500, URBAN_N = 3;
 
 export interface Piece {
   /** the graph nodes along it, first to last */
@@ -174,10 +133,7 @@ export interface DiagramLayout {
   hop: number;
   /** per node, its bundle half width */
   hw: Float64Array;
-  /** per node, its place after B, which a rebuild starts from */
-  bx: Float64Array;
-  by: Float64Array;
-  ms: { a: number; b: number; route: number; order: number; total: number; blocks: number };
+  ms: { b: number; route: number; order: number; total: number };
   straight: number;
   bent: number;
   /** the city blocks (blocks.ts) */
@@ -205,7 +161,7 @@ const nearestDir = (dx: number, dy: number): [number, number] => {
   return [d[0], d[1]];
 };
 
-/** what both layout stages share: each edge's target length and direction, the stations' half widths */
+/** what the layout's stages share: each edge's target length and direction, the stations' half widths */
 interface Prep {
   n: number;
   ea: Int32Array;
@@ -224,19 +180,15 @@ interface Prep {
   /** pairs of stations near each other in reality that share no edge, and the unit real bearing from
    * the first to the second: a, b, ux, uy per pair */
   side: Float64Array;
-  /** per node, its city (`cityParts`) */
-  city: Int32Array;
-  /** per node, 1 where a segment must end though the lines go on (a station between blocks on a long hop) */
+  /** per node, 1 where a segment must end though the lines go on (LayoutOptions.keep) */
   keyNodes?: Uint8Array;
   /** hops parallel on the ground (`parallelHops`): e1, e2, and 1 where they run the same way, -1 where opposite */
   par: Int32Array;
   /** crossings on the ground held (`crossTies`): e1, e2, t1, t2; and the stations near e1 kept on their side: e, v, share, side */
   cross: Float64Array;
   crossSides: Float64Array;
-  /** stations with the sea between them kept apart (the sheet's pairs): a, b, ux, uy (the real bearing), the length wanted */
+  /** LayoutOptions.pairs */
   seaPairs: Float64Array;
-  /** T-2567: pairs (as seaPairs) the separation keeps apart too */
-  sepPairs?: Float64Array;
 }
 
 function sharesLine(g: DiagramGraph, e1: number, e2: number): boolean {
@@ -286,7 +238,7 @@ function parallelHops(g: DiagramGraph): Int32Array {
  * the share of each one's track from its first node to the crossing. `sides`: per such longer hop, each station
  * within CROSS_SIDE_M of its track outside dense places, the share of the track at its nearest point and the side
  * it lies on (1 left, -1 right, going from the hop's first node): e, v, share, side. */
-export function crossTies(g: DiagramGraph): { ties: Float64Array; sides: Float64Array } {
+function crossTies(g: DiagramGraph): { ties: Float64Array; sides: Float64Array } {
   const n = g.key.length, m = g.ea.length;
   const pts: number[] = [], at = new Int32Array(m + 1);
   for (let e = 0; e < m; e++) {
@@ -381,6 +333,19 @@ export function crossTies(g: DiagramGraph): { ties: Float64Array; sides: Float64
   return { ties: Float64Array.from(out), sides: Float64Array.from(sides) };
 }
 
+/** A crossing held (`crossTies`, T-2534; k its index in P.cross, e1 the longer hop): the point at its share along e2 on
+ * e1's line, (nx, ny) that line's normal, with weight `wLine`; and the points at their shares along each the same, with
+ * `wPoint`. So a long hop drawn short keeps the network it crosses at that network's own scale, sliding along it, the
+ * point term only keeping it near its place. */
+function tieTerms(T: Terms, P: Prep, k: number, nx: number, ny: number, wLine: number, wPoint: number): void {
+  const e1 = P.cross[k], e2 = P.cross[k + 1], t1 = P.cross[k + 2], t2 = P.cross[k + 3];
+  const v = [P.ea[e1], P.eb[e1], P.ea[e2], P.eb[e2]], w = [1 - t1, t1, t2 - 1, -t2];
+  for (let c = 0; c < 2; c++) T.add(v.map((u) => u * 2 + c), w, 0, wPoint);
+  // n . ((1 - t2) a2 + t2 b2 - a1) = 0
+  const idx: number[] = [], cf: number[] = [];
+  for (const [u, f] of [[v[2], 1 - t2], [v[3], t2], [v[0], -1]] as const) idx.push(u * 2, u * 2 + 1), cf.push(f * nx, f * ny);
+  T.add(idx, cf, 0, wLine);
+}
 
 /** each station near a crossing's longer hop (`crossTies`' sides) that `pos` (x, y pairs) has nearer it than its half width
  * and CROSS_SIDE_PU pitches, or on its other side, pushed out to that on its own side; `dir(e)` the hop's way now */
@@ -396,9 +361,8 @@ function crossSideTerms(T: Terms, P: Prep, pos: Float64Array, dir: (e: number) =
 
 /** T-2550: big sparse regions drawn by their area more than their stations. A region's scale round each LIFT_CELL
  * square is its hops' targets over their real lengths, weighted by (1 - d^2 / LIFT_M^2)^2 for a hop's middle d from the
- * square's; each hop in a square below the floor (LayoutOptions.floor) has its target raised by the shortfall. (A hop of
- * L0 has its own length as its target, so the floor is a share of the scale of a core of kilometre hops.) */
-function liftSparse(g: DiagramGraph, L: Float64Array, floor: number): void {
+ * square's; each hop in a square below FLOOR has its target raised by the shortfall. */
+function liftSparse(g: DiagramGraph, L: Float64Array): void {
   const m = g.ea.length, RM = LIFT_M;
   const key = (cx: number, cy: number) => (cx + 32768) * 65536 + (cy + 32768);
   const gl = new Float64Array(m), mx = new Float64Array(m), my = new Float64Array(m), grid = new Map<number, number[]>();
@@ -425,7 +389,7 @@ function liftSparse(g: DiagramGraph, L: Float64Array, floor: number): void {
     }
     s[e] = v;
   }
-  for (let e = 0; e < m; e++) if (s[e] > 0 && s[e] < floor) L[e] *= floor / s[e];
+  for (let e = 0; e < m; e++) if (s[e] > 0 && s[e] < FLOOR) L[e] *= FLOOR / s[e];
 }
 
 function prep(g: DiagramGraph, o: LayoutOptions): Prep {
@@ -433,7 +397,7 @@ function prep(g: DiagramGraph, o: LayoutOptions): Prep {
   const L = new Float64Array(m), gdx = new Float64Array(m), gdy = new Float64Array(m);
   for (let e = 0; e < m; e++) {
     const a = g.ea[e], b = g.eb[e], dx = g.x[b] - g.x[a], dy = g.y[b] - g.y[a], gl = Math.max(1, hyp(dx, dy));
-    L[e] = o.L0 * pow(gl / o.L0, o.alpha);
+    L[e] = L0 * pow(gl / L0, ALPHA);
     gdx[e] = dx / gl;
     gdy[e] = dy / gl;
   }
@@ -451,15 +415,6 @@ function prep(g: DiagramGraph, o: LayoutOptions): Prep {
     for (let i = 0; i < ln.chain.length; i++) if (ln.stop[i]) stopCols[ln.chain[i]].add(ln.colour);
   }
   for (let i = 0; i < n; i++) if (stopCols[i].size >= 2) hw[i] += Math.min(2.5, 0.6 * (stopCols[i].size - 1)) * pu;
-  // the lonely stretches between cities drawn shorter, after the pitch is set from every hop (T-2289)
-  const parts = cityParts(g);
-  const lonely = parts.lonely;
-  if (o.lonely < 1) for (let e = 0; e < m; e++) if (lonely[e]) L[e] = Math.max(Math.min(L[e], LONELY_MIN * pu), L[e] * o.lonely);
-  // runs of plain stops (drawn small) closer together, so a long local branch is not drawn longer than the core (T-2491)
-  if ((o.local ?? 1) < 1) {
-    const small = localStops(g);
-    for (let e = 0; e < m; e++) if (!lonely[e] && small[g.ea[e]] && small[g.eb[e]]) L[e] = Math.max(Math.min(L[e], LOCAL_MIN * pu), L[e] * o.local!);
-  }
   // hops parallel on the ground drawn at one scale, so runs beside each other with stops at different spacings need
   // not bend to fit each other (T-2520)
   const par = parallelHops(g);
@@ -489,13 +444,12 @@ function prep(g: DiagramGraph, o: LayoutOptions): Prep {
     }
     for (let e = 0; e < m; e++) if (cnt[e] >= 2) {
       const gl = hyp(g.x[g.eb[e]] - g.x[g.ea[e]], g.y[g.eb[e]] - g.y[g.ea[e]]);
-      L[e] = Math.max(L[e], (hi[e] - lo[e]) * gl * (sc[e] / cnt[e]) + 2 * LONELY_MIN * pu);
+      L[e] = Math.max(L[e], (hi[e] - lo[e]) * gl * (sc[e] / cnt[e]) + 2 * CROSS_PAD_PU * pu);
     }
   }
   // big sparse regions given room by their area (T-2550)
-  liftSparse(g, L, o.floor ?? 0);
-  const seaPairs = new Float64Array(0);
-  for (let e = 0; e < m; e++) L[e] = Math.max(L[e], (hw[g.ea[e]] + hw[g.eb[e]]) * o.room);
+  liftSparse(g, L);
+  for (let e = 0; e < m; e++) L[e] = Math.max(L[e], (hw[g.ea[e]] + hw[g.eb[e]]) * ROOM);
   const nbr: number[][] = Array.from({ length: n }, () => []);
   const adj = new Set<number>();
   for (let e = 0; e < m; e++) {
@@ -516,41 +470,31 @@ function prep(g: DiagramGraph, o: LayoutOptions): Prep {
       through[v].add(e1 * m + e2).add(e2 * m + e1);
     }
   }
-  return { n, ea: g.ea, eb: g.eb, L, gdx, gdy, hw, pu, dmin: o.apart * mid, nbr, adj, through, side: sidePairs(g, adj), city: parts.city, par, cross, crossSides, seaPairs };
+  return { n, ea: g.ea, eb: g.eb, L, gdx, gdy, hw, pu, dmin: APART * mid, nbr, adj, through, side: sidePairs(g, adj), par, cross, crossSides, seaPairs: o.pairs };
 }
 
-/** The cities and the lonely hops between them (T-2289): `city` per node, its city (-1 for a station in
- * none), and `lonely` per edge, 1 for a hop whose lines are all of one colour and that leaves a city or
- * joins two: the long thin single-line stretches of the countryside, drawn shorter. */
-export function cityParts(g: DiagramGraph): { city: Int32Array; lonely: Uint8Array } {
-  const n = g.key.length, m = g.ea.length;
-  const key = (cx: number, cy: number) => (cx + 32768) * 65536 + (cy + 32768);
-  /** f on each other station within R of station i, from a grid of cell R */
-  const within = (R: number) => {
-    const grid = new Map<number, number[]>();
-    for (let i = 0; i < n; i++) {
-      const k = key(Math.floor(g.x[i] / R), Math.floor(g.y[i] / R)), v = grid.get(k);
-      if (v) v.push(i);
-      else grid.set(k, [i]);
-    }
-    return (i: number, f: (j: number) => void) => {
-      const cx = Math.floor(g.x[i] / R), cy = Math.floor(g.y[i] / R);
-      for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++)
-        for (const j of grid.get(key(gx, gy)) ?? []) if (j !== i && (g.x[j] - g.x[i]) * (g.x[j] - g.x[i]) + (g.y[j] - g.y[i]) * (g.y[j] - g.y[i]) < R * R) f(j);
-    };
+/** per node, its city (T-2289; -1 for a station in none) */
+function cityParts(g: DiagramGraph): Int32Array {
+  const n = g.key.length;
+  const key = (cx: number, cy: number) => (cx + 32768) * 65536 + (cy + 32768), R = URBAN_M;
+  const grid = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) {
+    const k = key(Math.floor(g.x[i] / R), Math.floor(g.y[i] / R)), v = grid.get(k);
+    if (v) v.push(i);
+    else grid.set(k, [i]);
+  }
+  /** f on each other station within R of station i */
+  const near = (i: number, f: (j: number) => void) => {
+    const cx = Math.floor(g.x[i] / R), cy = Math.floor(g.y[i] / R);
+    for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++)
+      for (const j of grid.get(key(gx, gy)) ?? []) if (j !== i && (g.x[j] - g.x[i]) * (g.x[j] - g.x[i]) + (g.y[j] - g.y[i]) * (g.y[j] - g.y[i]) < R * R) f(j);
   };
-  const near = within(URBAN_M);
   const urban = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     let c = 0;
     near(i, () => c++);
     urban[i] = c >= URBAN_N ? 1 : 0;
   }
-  // alone: no station within ALONE_M whose lines share no colour with this one's
-  const cols: Set<string>[] = Array.from({ length: n }, () => new Set());
-  for (const l of g.lines) for (const k of l.chain) cols[k].add(l.colour);
-  const alone = new Uint8Array(n).fill(1), far = within(ALONE_M);
-  for (let i = 0; i < n; i++) far(i, (j) => { if (alone[i] && ![...cols[j]].some((c) => cols[i].has(c))) alone[i] = 0; });
   // a city: urban stations within reach of each other, joined (union-find)
   const up = Int32Array.from({ length: n }, (_, i) => i);
   const root = (i: number): number => {
@@ -560,17 +504,7 @@ export function cityParts(g: DiagramGraph): { city: Int32Array; lonely: Uint8Arr
   for (let i = 0; i < n; i++) if (urban[i]) near(i, (j) => { if (urban[j]) up[root(i)] = root(j); });
   const city = new Int32Array(n).fill(-1);
   for (let i = 0; i < n; i++) if (urban[i]) city[i] = root(i);
-  const deg = new Uint16Array(n);
-  for (let e = 0; e < m; e++) deg[g.ea[e]]++, deg[g.eb[e]]++;
-  const lonely = new Uint8Array(m);
-  for (let e = 0; e < m; e++) {
-    const c0 = g.lines[g.on[g.first[e]]]?.colour;
-    let one = true;
-    for (let k = g.first[e] + 1; k < g.first[e + 1]; k++) if (g.lines[g.on[k]].colour !== c0) one = false;
-    const a = city[g.ea[e]], b = city[g.eb[e]];
-    lonely[e] = one && deg[g.ea[e]] <= 2 && deg[g.eb[e]] <= 2 && (a < 0 || b < 0 || a !== b) && (alone[g.ea[e]] || alone[g.eb[e]]) ? 1 : 0;
-  }
-  return { city, lonely };
+  return city;
 }
 
 /** Stations that share no edge and lie within SIDE_HOPS of either one's mean real hop of each other. Hops
@@ -698,44 +632,37 @@ function turnTerm(T: Terms, P: Prep, v: number, e1: number, e2: number, wt: numb
   T.add([2 * w + 1, 2 * v + 1, 2 * v, 2 * v + 1, 2 * u, 2 * u + 1], [f / L2, -f / L2, (-s * f) / L1, (-c * f) / L1, (s * f) / L1, (c * f) / L1], 0, wt);
 }
 
-/** rounds of least squares from `start`: option A (real directions) or B (octilinear); edges marked in `skip`
- * left out */
-function lsq(P: Prep, octi: boolean, rounds: number, start: Float64Array, wProx: number, wGeo: number, wOct: number, iters: number, tick?: (done: number) => void, skip?: Uint8Array): Float64Array {
+/** B: rounds of octilinear least squares from `start` */
+function lsq(P: Prep, rounds: number, start: Float64Array, wProx: number, wGeo: number, wOct: number, iters: number): Float64Array {
   let pos: Float64Array = Float64Array.from(start);
   const pairs: number[] = [];
   const I4 = [0, 0, 0, 0], C4 = [0, 0, 0, 0];
   for (let r = 0; r < rounds; r++) {
-    tick?.(r / rounds);
     const T = new Terms(2 * P.n);
-    const K = octi ? chooseDirs(P, pos) : null;
+    const K = chooseDirs(P, pos);
     for (let e = 0; e < P.ea.length; e++) {
-      if (skip?.[e]) continue;
       const a = P.ea[e], b = P.eb[e];
-      const dx = K ? DIRS[K[e]][0] : P.gdx[e], dy = K ? DIRS[K[e]][1] : P.gdy[e];
+      const [dx, dy] = DIRS[K[e]];
       I4[0] = 2 * b, I4[1] = 2 * b + 1, I4[2] = 2 * a, I4[3] = 2 * a + 1;
       C4[0] = dx, C4[1] = dy, C4[2] = -dx, C4[3] = -dy;
       T.add(I4, C4, P.L[e], W_LEN);
       C4[0] = -dy, C4[1] = dx, C4[2] = dy, C4[3] = -dx;
-      T.add(I4, C4, 0, octi ? wOct : 1);
+      T.add(I4, C4, 0, wOct);
     }
-    if (octi) {
-      // a line through a junction keeps its real turn there, so no direction chosen at either end folds it back (T-2243)
-      const m = P.ea.length;
-      for (let v = 0; v < P.n; v++) {
-        if (P.nbr[v].length === 2) continue;
-        for (const k of P.through[v]) {
-          const e1 = Math.floor(k / m), e2 = k % m;
-          if (e1 < e2) turnTerm(T, P, v, e1, e2, W_TURN);
-        }
+    // a line through a junction keeps its real turn there, so no direction chosen at either end folds it back (T-2243)
+    const m = P.ea.length;
+    for (let v = 0; v < P.n; v++) {
+      if (P.nbr[v].length === 2) continue;
+      for (const k of P.through[v]) {
+        const e1 = Math.floor(k / m), e2 = k % m;
+        if (e1 < e2) turnTerm(T, P, v, e1, e2, W_TURN);
       }
     }
-    if (octi) {
-      for (let v = 0; v < P.n; v++) {
-        if (P.nbr[v].length !== 2) continue;
-        const [e0, e1] = P.nbr[v];
-        const u = P.ea[e0] === v ? P.eb[e0] : P.ea[e0], w = P.ea[e1] === v ? P.eb[e1] : P.ea[e1];
-        for (let c = 0; c < 2; c++) T.add([2 * u + c, 2 * v + c, 2 * w + c], [1, -2, 1], 0, W_STR);
-      }
+    for (let v = 0; v < P.n; v++) {
+      if (P.nbr[v].length !== 2) continue;
+      const [e0, e1] = P.nbr[v];
+      const u = P.ea[e0] === v ? P.eb[e0] : P.ea[e0], w = P.ea[e1] === v ? P.eb[e1] : P.ea[e1];
+      for (let c = 0; c < 2; c++) T.add([2 * u + c, 2 * v + c, 2 * w + c], [1, -2, 1], 0, W_STR);
     }
     for (let v = 0; v < P.n; v++) for (let c = 0; c < 2; c++) {
       T.add([2 * v + c], [1], pos[2 * v + c], wProx);
@@ -746,7 +673,6 @@ function lsq(P: Prep, octi: boolean, rounds: number, start: Float64Array, wProx:
     for (let k = 0; k < S.length; k += 4) {
       const a = S[k], b = S[k + 1], ux = S[k + 2], uy = S[k + 3], want = P.dmin + P.hw[a] + P.hw[b];
       if ((pos[b * 2] - pos[a * 2]) * ux + (pos[b * 2 + 1] - pos[a * 2 + 1]) * uy < want) T.add([2 * b, 2 * b + 1, 2 * a, 2 * a + 1], [ux, uy, -ux, -uy], want, W_SIDE);
-      if (!octi && r >= rounds - ACROSS_ROUNDS) T.add([2 * b, 2 * b + 1, 2 * a, 2 * a + 1], [-uy, ux, uy, -ux], 0, W_SIDE_ACROSS);
     }
     // stations with the sea between them kept apart
     const Q = P.seaPairs;
@@ -754,13 +680,13 @@ function lsq(P: Prep, octi: boolean, rounds: number, start: Float64Array, wProx:
       const a = Q[k], b = Q[k + 1], ux = Q[k + 2], uy = Q[k + 3];
       if ((pos[b * 2] - pos[a * 2]) * ux + (pos[b * 2 + 1] - pos[a * 2 + 1]) * uy < Q[k + 4]) T.add([2 * b, 2 * b + 1, 2 * a, 2 * a + 1], [ux, uy, -ux, -uy], Q[k + 4], W_SEA);
     }
-    // crossings on the ground held (T-2534): in A on the longer hop's real way, in B on its direction and near the
-    // place, with the stations near it on their side
+    // crossings on the ground held (T-2534) on the longer hop's direction and near the place, with the stations near it
+    // on their side
     for (let k = 0; k < P.cross.length; k += 4) {
-      const e = P.cross[k], dx = K ? DIRS[K[e]][0] : P.gdx[e], dy = K ? DIRS[K[e]][1] : P.gdy[e];
-      tieTerms(T, P.ea, P.eb, P.cross, k, -dy, dx, K ? W_CROSS_B : W_CROSS_A, K ? W_CROSS_PT_B : 0, (v) => v);
+      const [dx, dy] = DIRS[K[P.cross[k]]];
+      tieTerms(T, P, k, -dy, dx, W_CROSS_B, W_CROSS_PT_B);
     }
-    if (K) crossSideTerms(T, P, pos, (e) => [DIRS[K[e]][0], DIRS[K[e]][1]], W_SIDE);
+    crossSideTerms(T, P, pos, (e) => [DIRS[K[e]][0], DIRS[K[e]][1]], W_SIDE);
     closePairs(P, pos, pairs, B_NEAR);
     for (let k = 0; k < pairs.length; k += 2) {
       const a = pairs[k], b = pairs[k + 1];
@@ -844,7 +770,7 @@ function segments(g: DiagramGraph, extra?: Uint8Array): number[][] {
 
 interface Routed { pieces: Piece[]; x: Float64Array; y: Float64Array; straight: number; bent: number; bases: Base[] }
 
-function route(g: DiagramGraph, P: Prep, bx: Float64Array, by: Float64Array, prev: Float64Array | null, tick?: (done: number) => void): Routed {
+function route(g: DiagramGraph, P: Prep, bx: Float64Array, by: Float64Array, prev: Float64Array, tick?: (done: number) => void): Routed {
   const n = g.key.length;
   const hops: number[] = [];
   for (let e = 0; e < g.ea.length; e++) hops.push(hyp(bx[g.eb[e]] - bx[g.ea[e]], by[g.eb[e]] - by[g.ea[e]]));
@@ -963,7 +889,7 @@ function route(g: DiagramGraph, P: Prep, bx: Float64Array, by: Float64Array, pre
       };
       for (let k = 0; k < P.cross.length; k += 4) {
         const [dx, dy] = wayB(P.cross[k]);
-        tieTerms(T, P.ea, P.eb, P.cross, k, -dy, dx, W_CROSS_SNAP, W_CROSS_PT_SNAP, (v) => v);
+        tieTerms(T, P, k, -dy, dx, W_CROSS_SNAP, W_CROSS_PT_SNAP);
       }
       crossSideTerms(T, P, q, wayB, W_SIDE);
       closePairs(P, q, pairs);
@@ -1037,13 +963,12 @@ function portOfLine(l: number[], end: number, tiny: number): number {
  * piece's leg from that leg's end, a bent piece's legs meeting where their directions say. Linear terms:
  * straight pieces stay straight, stations keep their order and gaps along their legs, and stations keep
  * their spacing from each other and from other pieces' legs (linearised about the current drawing, redone
- * each round). A first layout meets them by sweeps of projections; a rebuild (`prev`, the last drawing's
- * places) by Hildreth's method from the last drawing, which finds the drawing nearest it, each term's
- * pull capped, so an edit moves little. Returns the places to draw from, and each bent piece's bend. */
+ * each round). They are met by Hildreth's method from `prev` (the sheet's places), which finds the drawing
+ * nearest it, each term's pull capped. Returns the places to draw from, and each bent piece's bend. */
 /** a term of the separation: its variables and coefficients, target, equality or least value, |c|^2, correction */
-interface SepRow { idx: Int32Array; c: Float64Array; t: number; eq: boolean; n2: number; mu: number; key: number; cap?: number }
+interface SepRow { idx: Int32Array; c: Float64Array; t: number; eq: boolean; n2: number; mu: number; key: number }
 /** terms packed into flat arrays for the sweeps (row r's entries from start[r] to start[r + 1]; sq the root of n2) */
-export interface SepRowsPacked { n: number; start: Int32Array; idx: Int32Array; c: Float64Array; t: Float64Array; eq: Uint8Array; n2: Float64Array; sq: Float64Array; mu: Float64Array; cap: Float64Array }
+export interface SepRowsPacked { n: number; start: Int32Array; idx: Int32Array; c: Float64Array; t: Float64Array; eq: Uint8Array; n2: Float64Array; sq: Float64Array; mu: Float64Array }
 interface Rows extends SepRowsPacked { rows: SepRow[] }
 export interface SepWasm {
   applyFixedMu(x: Float64Array): void;
@@ -1060,15 +985,15 @@ export function setSepSolver(m: SepSolverMaker | null): void {
 function packRows(rows: SepRow[]): Rows {
   const n = rows.length, start = new Int32Array(n + 1);
   for (let r = 0; r < n; r++) start[r + 1] = start[r] + rows[r].idx.length;
-  const idx = new Int32Array(start[n]), c = new Float64Array(start[n]), t = new Float64Array(n), eq = new Uint8Array(n), n2 = new Float64Array(n), sq = new Float64Array(n), mu = new Float64Array(n), cap = new Float64Array(n);
+  const idx = new Int32Array(start[n]), c = new Float64Array(start[n]), t = new Float64Array(n), eq = new Uint8Array(n), n2 = new Float64Array(n), sq = new Float64Array(n), mu = new Float64Array(n);
   rows.forEach((row, r) => {
     idx.set(row.idx, start[r]), c.set(row.c, start[r]);
-    (t[r] = row.t), (eq[r] = +row.eq), (n2[r] = row.n2), (sq[r] = Math.sqrt(row.n2)), (mu[r] = row.mu), (cap[r] = row.cap ?? Infinity);
+    (t[r] = row.t), (eq[r] = +row.eq), (n2[r] = row.n2), (sq[r] = Math.sqrt(row.n2)), (mu[r] = row.mu);
   });
-  return { n, start, idx, c, t, eq, n2, sq, mu, cap, rows };
+  return { n, start, idx, c, t, eq, n2, sq, mu, rows };
 }
 
-function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Float64Array, by: Float64Array, prev: Float64Array | null, links?: Links, keepLegs?: Set<number>): { q: Float64Array; bends: Map<number, [number, number]> } {
+function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Float64Array, by: Float64Array, prev: Float64Array, links?: Links, keepLegs?: Set<number>): { q: Float64Array; bends: Map<number, [number, number]> } {
   const n = P.n;
   // the variables: x, y of each piece end (and of stations on a piece with no length), then one
   // distance per station along its leg
@@ -1092,7 +1017,6 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
   interface PieceSep { k: number; a: number; z: number; d0: [number, number]; d1: [number, number] | null; leg0: number[]; leg1: number[]; hw: number; held: [number, number] }
   const ps: PieceSep[] = [];
   const pieceOf = new Int32Array(n).fill(-1);
-  const x0: number[] = [];
   // Two pieces leaving a node the same way are drawn over each other and no push along their legs
   // parts them: all but one straight piece among them gets a short first leg 45 degrees off, toward the
   // side its stations lay on after B (or the other, or none, where that would fold a line back), which
@@ -1158,7 +1082,6 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
       if (tn[0] === 0) (d1 = d0), (d0 = [dd[0], dd[1]]), (onFirst = () => false);
       else (d1 = [-dd[0], -dd[1]]), (onFirst = () => true);
     }
-    const total = b.Ls[b.Ls.length - 1];
     const leg0: number[] = [], leg1: number[] = [];
     for (let i = 1; i < p.length - 1; i++) {
       const v = p[i];
@@ -1166,11 +1089,9 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
       sVar[v] = nv++;
       if (onFirst(i)) {
         leg0.push(v);
-        x0[sVar[v]] = b.s[i];
         lin[v] = { vars: [xyVar[a], xyVar[a] + 1, sVar[v]], cx: [1, 0, d0[0]], cy: [0, 1, d0[1]] };
       } else {
         leg1.push(v);
-        x0[sVar[v]] = total - b.s[i];
         lin[v] = { vars: [xyVar[z], xyVar[z] + 1, sVar[v]], cx: [1, 0, -d1![0]], cy: [0, 1, -d1![1]] };
       }
     }
@@ -1186,24 +1107,11 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
     ps.push({ k, a, z, d0, d1, leg0, leg1, hw, held });
   });
   const X0 = new Float64Array(nv);
-  for (let v = 0; v < n; v++) if (xyVar[v] >= 0) (X0[xyVar[v]] = r.x[v]), (X0[xyVar[v] + 1] = r.y[v]);
-  for (let v = 0; v < n; v++) if (sVar[v] >= 0) X0[sVar[v]] = x0[sVar[v]];
-  // a rebuild: the drawing nearest the last one, where it had the place
-  if (prev) {
-    for (let v = 0; v < n; v++) if (xyVar[v] >= 0 && !isNaN(prev[v * 2])) (X0[xyVar[v]] = prev[v * 2]), (X0[xyVar[v] + 1] = prev[v * 2 + 1]);
-    // a new end (a line extended, T-2556) starts its routed offset from a neighbour the last drawing placed, not where
-    // the routing put it among places the drawing has since moved from
-    for (let v = 0; v < n; v++) if (xyVar[v] >= 0 && isNaN(prev[v * 2])) for (const e of P.nbr[v]) {
-      const o = P.ea[e] === v ? P.eb[e] : P.ea[e];
-      if (isNaN(prev[o * 2])) continue;
-      (X0[xyVar[v]] = prev[o * 2] + r.x[v] - r.x[o]), (X0[xyVar[v] + 1] = prev[o * 2 + 1] + r.y[v] - r.y[o]);
-      break;
-    }
-    for (const pc of ps) {
-      const legsOf: [number[], number, number, number][] = [[pc.leg0, pc.a, pc.d0[0], pc.d0[1]]];
-      if (pc.d1) legsOf.push([pc.leg1, pc.z, -pc.d1[0], -pc.d1[1]]);
-      for (const [st, o, dx, dy] of legsOf) for (const v of st) if (!isNaN(prev[v * 2]) && !isNaN(prev[o * 2])) X0[sVar[v]] = dx * (prev[v * 2] - prev[o * 2]) + dy * (prev[v * 2 + 1] - prev[o * 2 + 1]);
-    }
+  for (let v = 0; v < n; v++) if (xyVar[v] >= 0) (X0[xyVar[v]] = prev[v * 2]), (X0[xyVar[v] + 1] = prev[v * 2 + 1]);
+  for (const pc of ps) {
+    const legsOf: [number[], number, number, number][] = [[pc.leg0, pc.a, pc.d0[0], pc.d0[1]]];
+    if (pc.d1) legsOf.push([pc.leg1, pc.z, -pc.d1[0], -pc.d1[1]]);
+    for (const [st, o, dx, dy] of legsOf) for (const v of st) X0[sVar[v]] = dx * (prev[v * 2] - prev[o * 2]) + dy * (prev[v * 2 + 1] - prev[o * 2 + 1]);
   }
   // a row is built as a map from variable to coefficient
   const row = new Map<number, number>();
@@ -1284,17 +1192,17 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
   const pairs: number[] = [];
   // each term a row of the variables, its target, and whether it is an equality or a least value
   type Row = SepRow;
-  const emit = (to: Row[], t: number, eq: boolean, key = -1, cap?: number) => {
+  const emit = (to: Row[], t: number, eq: boolean, key = -1) => {
     const idx = Int32Array.from(row.keys()), c = Float64Array.from(row.values());
     row.clear();
     let n2 = 0;
     for (let i = 0; i < c.length; i++) n2 += c[i] * c[i];
-    if (n2 > 1e-12) to.push({ idx, c, t, eq, n2, mu: 0, key, cap });
+    if (n2 > 1e-12) to.push({ idx, c, t, eq, n2, mu: 0, key });
   };
   /** Hildreth's row-action method (dual coordinate ascent): each term's own correction taken back,
    * the term met the least way, its correction kept; the sweeps converge to the drawing nearest X0
    * that meets every term, which moves little when X0 moves little */
-  const cap = prev ? (P.sepPairs ? SEP_CAP_SHEET : SEP_CAP) * median(P.L) : Infinity;
+  const cap = SEP_CAP * median(P.L);
   const hild = (X: Float64Array, F: Rows) => {
     let worst = 0;
     const { start, idx, c, t, eq, n2, sq, mu } = F;
@@ -1317,20 +1225,13 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
   /** sweeps of projections: each term not met moves its variables the least way that meets it */
   const project = (X: Float64Array, F: Rows) => {
     let worst = 0;
-    const { start, idx, c, t, eq, n2, sq, mu, cap } = F;
+    const { start, idx, c, t, eq, n2 } = F;
     for (let r = 0; r < F.n; r++) {
       const a = start[r], b = start[r + 1];
       let v = -t[r];
       for (let k = a; k < b; k++) v += c[k] * X[idx[k]];
       if (eq[r] ? Math.abs(v) < 1e-12 : v >= 0) continue;
-      let l = v / n2[r];
-      // a term with a cap (mu its correction so far, negative): terms that cannot all be met would otherwise push
-      // each other apart for as many sweeps as there are
-      if (cap[r] < Infinity) {
-        l = Math.max(l, -cap[r] / sq[r] - mu[r]);
-        if (l >= 0) continue;
-        mu[r] += l;
-      }
+      const l = v / n2[r];
       worst = Math.max(worst, Math.abs(l));
       for (let k = a; k < b; k++) X[idx[k]] -= l * c[k];
     }
@@ -1394,8 +1295,8 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
       emit(fixed, gapOf(u0, u1), false);
     }
   }
-  const SP = P.sepPairs;
-  if (SP) for (let k = 0; k < SP.length; k += 5) {
+  const SP = P.seaPairs;
+  for (let k = 0; k < SP.length; k += 5) {
     const a = SP[k], b = SP[k + 1];
     if ((!lin[a].vars.length && !straightOf[a]) || (!lin[b].vars.length && !straightOf[b])) continue;
     put(b, SP[k + 2], SP[k + 3], 1);
@@ -1404,11 +1305,10 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
   }
   const X = Float64Array.from(X0);
   // the spacing terms by key: a pair of stations (below n * n), or a station and another piece's leg.
-  // A rebuild keeps a term once taken in, since its correction, dropped, would spring back.
+  // A term once taken in is kept, since its correction, dropped, would spring back.
   const taken = new Map<number, Row>();
   const nlKey = (v: number, li: number) => n * n + v * legs.length + li;
   const sideBase = n * n + n * legs.length;
-  const sideMu = new Map<number, number>();
   if (sepSolverMaker) {
     fixedRows = packRows(fixed);
     sepWasm = sepSolverMaker(fixedRows, cap, nv);
@@ -1435,7 +1335,7 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
           const k = (key - sideBase) * 4, a = P.side[k], b = P.side[k + 1];
           put(b, P.side[k + 2], P.side[k + 3], 1);
           put(a, P.side[k + 2], P.side[k + 3], -1);
-          emit(live, want(a, b), false, key, prev ? undefined : SIDE_CAP * median(P.L));
+          emit(live, want(a, b), false, key);
         } else if (key < n * n) {
           const a = Math.floor(key / n), b = key % n;
           let ux = q[b * 2] - q[a * 2], uy = q[b * 2 + 1] - q[a * 2 + 1];
@@ -1459,13 +1359,6 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
         }
         const r = live[live.length - 1];
         if (r && r.key === key && old) r.mu = old.mu;
-        else if (r && r.key === key && key >= sideBase && !prev) r.mu = sideMu.get(key) ?? 0;
-      }
-      if (!prev) {
-        if (!live.length && round) break;
-        settle(X, live, project);
-        for (const r of live) if (r.key >= sideBase) sideMu.set(r.key, r.mu);
-        continue;
       }
       taken.clear();
       for (const r of live) taken.set(r.key, r);
@@ -1922,193 +1815,31 @@ function order(g: DiagramGraph, pieces: Piece[], x: Float64Array, y: Float64Arra
   }
 }
 
-/** a layout's places by node key, for a rebuild: after B, and drawn (`lastPlaces`); and its hops between blocks */
-export type LastPlaces = Map<number, [number, number] | [number, number, number, number]> & { blocks?: Set<string> };
-
-export function lastPlaces(g: DiagramGraph, lay: DiagramLayout): LastPlaces {
-  const m: LastPlaces = new Map();
-  for (let i = 0; i < g.key.length; i++) m.set(g.key[i], [lay.bx[i], lay.by[i], lay.x[i], lay.y[i]]);
-  if (lay.blocks.active) m.blocks = heldPairs(lay.blocks);
-  return m;
-}
-
-/** The layout of a graph; `last` the last layout's places: a rebuild starts from its B positions,
- * and its separation keeps to the drawing nearest the last one. */
-export function layoutDiagram(g: DiagramGraph, o: LayoutOptions = LAYOUT, last?: LastPlaces | null, progress?: (share: number) => void): DiagramLayout {
+/** The layout of a graph whose places are the rubber sheet's (sheetLines.ts), which it keeps near. */
+export function layoutDiagram(g: DiagramGraph, o: LayoutOptions, progress?: (share: number) => void): DiagramLayout {
   const t0 = performance.now();
   const n = g.key.length;
   const P = prep(g, o);
-  if (o.sheet) (P.seaPairs = o.sheet.pairs), (P.sepPairs = o.sheet.pairs);
-  if (o.sheet?.keep?.length) {
-    P.keyNodes ??= new Uint8Array(n);
-    for (let q = 0; q < o.sheet.keep.length; q++) if (o.sheet.keep[q] < n) P.keyNodes[o.sheet.keep[q]] = 1;
+  if (o.keep?.length) {
+    P.keyNodes = new Uint8Array(n);
+    for (let q = 0; q < o.keep.length; q++) if (o.keep[q] < n) P.keyNodes[o.keep[q]] = 1;
   }
   const hop = median(P.L);
-  const blocks = findBlocks(g, P.city, P.cross);
-  const tied = tiedBlocks(g, blocks, P.cross);
-  // with two blocks or more, A lays out each city as if alone, the hops between them left to the blocks' stage (the
-  // sheet has placed the cities already)
-  const skip = blocks.active && !o.sheet ? blockHops(g, blocks) : undefined;
-  let nA = n;
-  if (skip) {
-    const size = new Int32Array(blocks.list.length);
-    for (let i = 0; i < n; i++) if (blocks.of[i] >= 0) size[blocks.of[i]]++;
-    nA = 0;
-    for (const s of size) nA = Math.max(nA, s);
-  }
-  // a big network's A needs more rounds to draw its long stretches as short as their targets (T-2289), a
-  // network of blocks as many as its biggest block; the loading bar keeps A's and B's shares of the time in step
-  const roundsA = Math.round(Math.min(A_ROUNDS_MAX, Math.max(o.roundsA, o.roundsA + ((A_ROUNDS_MAX - o.roundsA) * (nA - A_ROUNDS_FROM)) / (A_ROUNDS_AT - A_ROUNDS_FROM))));
-  const progA = (PROGRESS_B * PROGRESS_A * roundsA) / (PROGRESS_A * roundsA + (PROGRESS_B - PROGRESS_A) * o.roundsA);
-  const geo = new Float64Array(n * 2);
-  for (let i = 0; i < n; i++) geo[i * 2] = g.x[i], (geo[i * 2 + 1] = g.y[i]);
-  const step = (from: number, to: number) => progress && ((d: number) => progress(from + (to - from) * d));
-  let start: Float64Array;
-  let warm = false;
-  if (last && last.size) {
-    start = warmStart(g, P, last);
-    warm = true;
-  } else {
-    let PA = P;
-    if (skip) {
-      const s: number[] = [];
-      for (let k = 0; k < P.side.length; k += 4) if (blocks.of[P.side[k]] >= 0 && blocks.of[P.side[k]] === blocks.of[P.side[k + 1]]) s.push(P.side[k], P.side[k + 1], P.side[k + 2], P.side[k + 3]);
-      // crossings within one block; those between blocks are the blocks' stage's
-      const c: number[] = [];
-      for (let k = 0; k < P.cross.length; k += 4) {
-        const e1 = P.cross[k], e2 = P.cross[k + 1], b = blocks.of[P.ea[e1]];
-        if (b >= 0 && !skip[e1] && !skip[e2] && blocks.of[P.ea[e2]] === b) c.push(e1, e2, P.cross[k + 2], P.cross[k + 3]);
-      }
-      const q: number[] = [];
-      for (let k = 0; k < P.seaPairs.length; k += 5) if (blocks.of[P.seaPairs[k]] >= 0 && blocks.of[P.seaPairs[k]] === blocks.of[P.seaPairs[k + 1]]) for (let z = 0; z < 5; z++) q.push(P.seaPairs[k + z]);
-      PA = { ...P, side: Float64Array.from(s), cross: Float64Array.from(c), seaPairs: Float64Array.from(q) };
-    }
-    start = lsq(PA, false, roundsA, geo, 0.02, 0.001, 1, o.iters, step(0, progA), skip);
-  }
+  const blocks = findBlocks(g, cityParts(g));
+  const start = interleave(g.x, g.y);
   const t1 = performance.now();
-  // the blocks' stage; a rebuild holds the hops between blocks it had as they are, and with no other places
-  // blocks only where boxes crowd
-  let mv: Float64Array | null = null;
-  if (skip) {
-    const held = warm ? last!.blocks ?? null : null;
-    if (!held || !samePairs(blocks, held) || crowded(blocks, start, 0, tied)) {
-      const linkTarget = (d: number) => {
-        const l = o.L0 * pow(d / o.L0, o.alpha);
-        return o.lonely < 1 ? Math.max(Math.min(l, LONELY_MIN * P.pu), l * o.lonely) : l;
-      };
-      mv = placeBlocks(g, blocks, start, P.L, P.gdx, P.gdy, P.pu, linkTarget, held, false, P.cross, held ? undefined : P.seaPairs, W_SEA_STAGE);
-      for (let i = 0; i < n * 2; i++) start[i] += mv[i];
-    }
-    // the hops between blocks keep the length placed, so B and the drawing do not pull the cities together again;
-    // a station between blocks on a long hop ends a segment, so the routing draws each long hop on its own and
-    // cannot slide the stops along one long piece into a block
-    P.keyNodes ??= new Uint8Array(n);
-    for (let e = 0; e < P.ea.length; e++) if (skip[e]) {
-      const a = P.ea[e], b = P.eb[e];
-      P.L[e] = Math.max(P.L[e], hyp(start[b * 2] - start[a * 2], start[b * 2 + 1] - start[a * 2 + 1]));
-      if (P.L[e] > LONG_HOP * hop) for (const v of [a, b]) if (blocks.of[v] < 0) P.keyNodes[v] = 1;
-    }
-  }
-  const t1b = performance.now();
-  // a rebuild starts near where B ended: fewer rounds, held closer to the last layout
-  const B = warm ? lsq(P, true, WARM_ROUNDS, start, 0.1, o.sheet ? o.sheet.wGeo : W_GEO_WARM, 3, o.iters) : lsq(P, true, o.roundsB, start, 0.1, 0.01, 3, o.iters, step(progA, PROGRESS_B));
-  // B and the drawing widen blocks (their bundles' room): boxes B brought within 3/4 of the gap are moved apart
-  // to the gap again, each block and the hops between blocks as B left them
-  if (skip && crowded(blocks, B, 0.75 * BLOCK_GAP * P.pu, tied)) {
-    const apart = placeBlocks(g, blocks, B, P.L, P.gdx, P.gdy, P.pu, () => 0, heldPairs(blocks), true, P.cross);
-    for (let i = 0; i < n * 2; i++) B[i] += apart[i];
-    if (mv) for (let i = 0; i < n * 2; i++) mv[i] += apart[i];
-    else mv = apart;
-    for (let e = 0; e < P.ea.length; e++) if (skip[e]) {
-      const a = P.ea[e], b = P.eb[e];
-      P.L[e] = Math.max(P.L[e], hyp(B[b * 2] - B[a * 2], B[b * 2 + 1] - B[a * 2 + 1]));
-    }
-  }
+  const B = lsq(P, B_ROUNDS, start, 0.1, o.wGeo, 3, B_ITERS);
   const t2 = performance.now();
   const bx = new Float64Array(n), by = new Float64Array(n);
   for (let i = 0; i < n; i++) bx[i] = B[i * 2], (by[i] = B[i * 2 + 1]);
-  // the separation keeps near the last drawing only when most of this graph was in it: after a big
-  // change (a whole network loaded) it separates afresh
-  let prev: Float64Array | null = null;
-  if (warm) {
-    prev = new Float64Array(n * 2).fill(NaN);
-    let known = 0;
-    for (let i = 0; i < n; i++) {
-      const p = last!.get(g.key[i]);
-      if (p && p.length === 4) (prev[i * 2] = p[2] + (mv ? mv[i * 2] : 0)), (prev[i * 2 + 1] = p[3] + (mv ? mv[i * 2 + 1] : 0)), known++;
-    }
-    if (known < PREV_SHARE * n) prev = null;
-  }
-  const r = route(g, P, bx, by, prev, step(PROGRESS_B, 1));
+  const r = route(g, P, bx, by, start, progress && ((d) => progress(PROGRESS_B + (1 - PROGRESS_B) * d)));
   spread(P, r);
   const t3 = performance.now();
   order(g, r.pieces, r.x, r.y);
-  finishBlocks(g, blocks, r.x, r.y);
   const t4 = performance.now();
   return {
-    x: r.x, y: r.y, pieces: r.pieces, pu: P.pu, hop, hw: P.hw, bx, by,
-    ms: { a: warm ? 0 : t1 - t0, blocks: t1b - t1, b: t2 - t1b, route: t3 - t2, order: t4 - t3, total: t4 - t0 },
+    x: r.x, y: r.y, pieces: r.pieces, pu: P.pu, hop, hw: P.hw,
+    ms: { b: t2 - t1, route: t3 - t2, order: t4 - t3, total: t4 - t0 },
     straight: r.straight, bent: r.bent, blocks,
-  };
-}
-
-/** A rebuild's start: each node where the last layout had it; a new one at its placed neighbours'
- * places plus its real offset from each, at the layout's scale there, or failing any, its real
- * place at the old layout's overall scale */
-function warmStart(g: DiagramGraph, P: Prep, last: LastPlaces): Float64Array {
-  const n = g.key.length, pos = new Float64Array(n * 2), known = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const p = last.get(g.key[i]);
-    if (p) (pos[i * 2] = p[0]), (pos[i * 2 + 1] = p[1]), (known[i] = 1);
-  }
-  // the old layout against the real places, for nodes with nothing placed near: one scale, one shift
-  let sx = 0, sy = 0, gx = 0, gy = 0, c = 0;
-  for (let i = 0; i < n; i++) if (known[i]) (sx += pos[i * 2]), (sy += pos[i * 2 + 1]), (gx += g.x[i]), (gy += g.y[i]), c++;
-  let num = 0, den = 0;
-  for (let i = 0; i < n; i++) if (known[i]) {
-    num += hyp(pos[i * 2] - sx / c, pos[i * 2 + 1] - sy / c);
-    den += hyp(g.x[i] - gx / c, g.y[i] - gy / c);
-  }
-  const scale = den > 0 ? num / den : 1;
-  for (let pass = 0; pass < n && known.includes(0); pass++) {
-    let grew = false;
-    for (let i = 0; i < n; i++) {
-      if (known[i]) continue;
-      let ax = 0, ay = 0, k = 0;
-      for (const e of P.nbr[i]) {
-        const o = P.ea[e] === i ? P.eb[e] : P.ea[e];
-        if (known[o] !== 1) continue;
-        const dx = g.x[i] - g.x[o], dy = g.y[i] - g.y[o], gl = Math.max(1, hyp(dx, dy)), s = P.L[e] / gl;
-        ax += pos[o * 2] + dx * s;
-        ay += pos[o * 2 + 1] + dy * s;
-        k++;
-      }
-      if (k) (pos[i * 2] = ax / k), (pos[i * 2 + 1] = ay / k), (known[i] = 2), (grew = true);
-    }
-    for (let i = 0; i < n; i++) if (known[i] === 2) known[i] = 1;
-    if (!grew) break;
-  }
-  // the rest: off the nearest placed node in reality, not off the middle of all of them, which in a network of
-  // several cities lies between them (T-2417)
-  const near = c ? nearestKnown(g, known) : null;
-  for (let i = 0; i < n; i++) if (!known[i]) {
-    const o = near ? near(i) : -1;
-    pos[i * 2] = o >= 0 ? pos[o * 2] + (g.x[i] - g.x[o]) * scale : g.x[i];
-    pos[i * 2 + 1] = o >= 0 ? pos[o * 2 + 1] + (g.y[i] - g.y[o]) * scale : g.y[i];
-  }
-  return pos;
-}
-
-/** per node, the nearest node in reality with `known` 1 (by every one: few nodes are placed this way) */
-function nearestKnown(g: DiagramGraph, known: Uint8Array): (i: number) => number {
-  const ids: number[] = [];
-  for (let i = 0; i < g.key.length; i++) if (known[i] === 1) ids.push(i);
-  return (i: number) => {
-    let best = -1, bd = Infinity;
-    for (const j of ids) {
-      const d = (g.x[j] - g.x[i]) * (g.x[j] - g.x[i]) + (g.y[j] - g.y[i]) * (g.y[j] - g.y[i]);
-      if (d < bd) (bd = d), (best = j);
-    }
-    return best;
   };
 }

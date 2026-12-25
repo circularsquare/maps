@@ -369,14 +369,14 @@ graph at a time, the newest waiting one next; the last drawing stays up meanwhil
 and names use no maths beyond `+ - * /` and square roots (`diagram/fmath.ts` has atan2 and powers from
 those), so every browser, and the Node checks, lay a graph out to the same bits.
 
-- **The distortion dial** (T-2556, `dial` in `diagram/sheet.ts`, set at 0.5) stretches the sheet. The layout's own is 0
-  (`dialled(0)`), so each hop's target is its length on the sheet.
+- **The distortion dial** (T-2556, `dial` in `diagram/sheet.ts`, set at 0.5) stretches the sheet. The layout
+  adds none of its own: each hop's target is its length on the sheet.
 - **Blocks** (T-2407, `diagram/blocks.ts`), found only for the city names: cities (3 other stations within 2.5 km, `cityParts`), joined where their stations lie
   within 15 km of each other, are blocks when they have 10 stations or more. Other stations, joined by their
   hops into groups: a group whose hops reach one block is taken into it (a branch out of a city), one reaching
   none is taken into the block with a station nearest it within 15 km (a piece of the city with no track to the
   rest, such as Staten Island's railway), else it is a block of its own (a small network alone); a group
-  reaching two blocks or more stays between blocks. A block's box is its stations' bounding box.
+  reaching two blocks or more stays between blocks.
 - **Crossings** (T-2534): two hops cross on the ground when they share no station and no line and their tracks
   cross an odd number of times, at 20 degrees or more, at least 100 m from every end of either. Outside dense
   places, where fewer than 12 stations lie within 2.5 km of the crossing, each crossing is held in the drawing:
@@ -438,13 +438,10 @@ those), so every browser, and the Node checks, lay a graph out to the same bits.
   pass whose drawing folds a line its start did not is done again with both legs of those bent pieces
   kept so); unconnected stations within 1.25 times their spacing are pushed to 1.15
   times it, a pair of the Sides drawn nearer than their spacing along their real bearing (and not on one piece)
-  pushed to it (a first layout gives a pair at most 100 median hops in all, so pairs that cannot both be met, such
-  as two lines crossing on the ground, do not push the drawing apart), and stations within their half width, the
-  leg's and a pitch of another piece's leg are pushed off it. These are linearised about the drawing, 10 rounds a pass. A first layout meets them by
-  sweeps of projections (each term not met moves its variables the least way); a rebuild by Hildreth's
-  method from the last drawing (a new piece end, such as a line extended, starting at a neighbour's last place plus
-  its routed offset from it, T-2556), which finds the drawing nearest it, each term's correction at most 0.3
-  of a hop, so an edit moves little. Drawn after it, a station keeps only its order (a tenth of an even
+  pushed to it, and stations within their half width, the
+  leg's and a pitch of another piece's leg are pushed off it. These are linearised about the drawing, 10 rounds a pass,
+  and met by Hildreth's method from the sheet's places, which finds the drawing nearest them, each term's correction at
+  most 2 median hops. Drawn after it, a station keeps only its order (a tenth of an even
   share of its piece).
 - **The spread**: stations still nearer than their spacing slide along their pieces, each the least
   that clears the pair, between its neighbours, only where it leaves fewer close pairs; failing that
@@ -453,9 +450,9 @@ those), so every browser, and the Node checks, lay a graph out to the same bits.
   left to right by `lineBands.ts`' pairwise rule on
   the diagram's own places (follow two lines ahead to where they part, the one turning left goes left;
   else look back), with a fixed order where three or more go around in a circle.
-- **Every layout runs as a rebuild**, from the stations' sheet places by node key (The rubber sheet).
-- **Exposed** (`layout.blocks`, for the city names): per node its block (or none), per
-  block its drawn box, its move, and an affine fit from real places to drawn ones over its stations.
+- **Every layout starts afresh** from the stations' sheet places (The rubber sheet), not from the last drawing.
+- **Exposed** (`layout.blocks`, for the city names): per node its block (or none) and whether it is of the block's
+  city, per block its lowest node key.
 
 ## The rubber sheet
 
@@ -507,12 +504,12 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
   ground one vote) rather than from every station's place. Without it the squeeze between far-apart cities turned
   whole cities by 10 to 57 degrees (Beijing 20) and the octilinear stages snapped their grids onto the diagonals. A
   city map is unchanged.
-- **The lines on the sheet**: the layout's octilinear stages (B, the snap, the routing, the separation, the order) run as a
-  rebuild from the stations' sheet places, on the graph with those places (a pitch the sheet's pitch): each hop's target
-  its length on the sheet (the dial at 0), B holding each station to its sheet place at 2 (a
-  rebuild's 0.05), multi-colour interchanges carrying extra half-width (`0.6` pitches per extra colour, up to `2.5`) and
-  the separation keeping near the sheet's places with a 2-hop cap (T-2246; an edit rebuild's is 0.3) so busy hubs clear
-  overlapping pills and leave pockets for their names. None of the layout's own water terms; instead
+- **The lines on the sheet**: the layout's octilinear stages (B, the snap, the routing, the separation, the order) run
+  from the stations' sheet places, on the graph with those places (a pitch the sheet's pitch): each hop's target
+  its length on the sheet, B holding each station to its sheet place at 2, multi-colour interchanges carrying extra
+  half-width (`0.6` pitches per extra colour, up to `2.5`) and
+  the separation keeping near the sheet's places with a 2-hop cap (T-2246) so busy hubs clear
+  overlapping pills and leave pockets for their names. Water is kept open by
   **water-gap pairs**: each station (on land: its real place's, or the nearest land within 1 km) with its 6 nearest
   stations within 40 pitches on the sheet with water on the straight way between them on the ground keeps at least 0.8
   of their sheet gap along the sheet's direction between them, in B (weight 3) and as a term of the separation. So

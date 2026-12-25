@@ -1,8 +1,7 @@
 // The network diagram's lines on the rubber sheet (T-2567; docs/ui-diagram.md "The rubber sheet"; notes/T-2567.md).
-// The stations start at their places on the sheet (sheet.ts), and today's octilinear stages (layout.ts: B, the snap,
-// the routing, the separation) run as a rebuild from there: every hop's target its length on the sheet, no A and no
-// blocks' stage, B holding each station to its sheet place, and stations of two land masses with water between them
-// keeping most of their sheet gap. Then the carry: a field of moves over the sheet's finest lattice, stiff on land and
+// The stations start at their places on the sheet (sheet.ts), and the octilinear stages (layout.ts: B, the snap,
+// the routing, the separation) run from there: every hop's target its length on the sheet, B holding each station to
+// its sheet place, and stations of two land masses with water between them keeping most of their sheet gap. Then the carry: a field of moves over the sheet's finest lattice, stiff on land and
 // nearly free on water, met at each station's drawn place, so the water and the zones' borders follow the stations;
 // a station whose drawn place is not on its own land in the carried map is met harder until every one is. Last, the
 // ground carried through that map onto a grid over the drawing, its thin pieces and narrow rivers drawn as bands
@@ -10,7 +9,7 @@
 // DOM, no fetch.
 
 import type { DiagramGraph } from "./graph";
-import { dialled, layoutDiagram, type DiagramLayout, type LastPlaces } from "./layout";
+import { layoutDiagram, type DiagramLayout } from "./layout";
 import { latticeFit, massAt, massCoasts, pastEdge, sheetFinest, sheetWarp, type Sheet, type SheetRaster } from "./sheet";
 import { filleted, fitOcti, rounded, segD, stationZones, type DiagramBorders, type ZoneShape } from "./borders";
 import { bandFillets, cleanRing } from "./coastRound";
@@ -22,7 +21,7 @@ import { routeRivers, type RiverRoutes, type RoutedRiver } from "./riverRoute";
 export interface SheetLinesOptions {
   /** the sheet's dial (sheet.ts SHEET.dial): sets the pitch, metres of a median target */
   dial: number;
-  /** B's pull of each station to its sheet place (a rebuild's is 0.05) */
+  /** B's pull of each station to its sheet place */
   wGeo: number;
   /** stations of two land masses within seaR pitches on the sheet, with water between them on the ground, keep at
    * least seaKeep of their sheet gap (their 6 nearest such) */
@@ -183,10 +182,8 @@ export function sheetLines(g: DiagramGraph, sheet: Sheet, o: SheetLinesOptions =
     }
   }
   tick("prep");
-  const last: LastPlaces = new Map();
-  for (let i = 0; i < n; i++) last.set(g.key[i], [WX[i] * K, WY[i] * K, WX[i] * K, WY[i] * K]);
   // the layout about 0.6 of the time, the carry the rest
-  const layout = layoutDiagram(g2, { ...dialled(0), puDiv: medH, sheet: { pairs: Float64Array.from(sp), wGeo: o.wGeo, keep } }, last, progress && ((s) => progress((layoutOnly ? 1 : 0.6) * s)));
+  const layout = layoutDiagram(g2, { puDiv: medH, pairs: Float64Array.from(sp), wGeo: o.wGeo, keep }, progress && ((s) => progress((layoutOnly ? 1 : 0.6) * s)));
   tick("layout");
   if (layoutOnly) {
     ms.total = Math.round(performance.now() - t0);

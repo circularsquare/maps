@@ -1104,7 +1104,6 @@ pub struct SepSolver {
     f_n2: Vec<f64>,
     f_sq: Vec<f64>,
     f_mu: Vec<f64>,
-    f_cap: Vec<f64>,
     f_hm: Vec<f64>,
     hild_cap: f64,
     live_hm: Vec<f64>,
@@ -1179,9 +1178,6 @@ unsafe fn project_sweep_raw(
     t: *const f64,
     eq: *const u8,
     n2: *const f64,
-    sq: *const f64,
-    mu: *mut f64,
-    cap: *const f64,
 ) -> f64 {
     let mut worst = 0.0f64;
     for r in 0..n {
@@ -1194,18 +1190,7 @@ unsafe fn project_sweep_raw(
         if if *eq.add(r) != 0 { v.abs() < 1e-12 } else { v >= 0.0 } {
             continue;
         }
-        let mut l = v / *n2.add(r);
-        let cr = *cap.add(r);
-        if cr < f64::INFINITY {
-            let bound = -cr / *sq.add(r) - *mu.add(r);
-            if bound > l {
-                l = bound;
-            }
-            if l >= 0.0 {
-                continue;
-            }
-            *mu.add(r) += l;
-        }
+        let l = v / *n2.add(r);
         let w = l.abs();
         if w > worst {
             worst = w;
@@ -1230,13 +1215,11 @@ impl SepSolver {
         n2: Vec<f64>,
         sq: Vec<f64>,
         mu: Vec<f64>,
-        cap: Vec<f64>,
         hild_cap: f64,
         nv: u32,
     ) -> SepSolver {
         let n = t.len();
         check_sep_rows(n, &start, &idx, &c, &t, &eq, &n2, &sq, &mu, nv as usize);
-        assert!(cap.len() >= n);
         let f_hm = sq.iter().map(|&s| hild_cap / s).collect();
         SepSolver {
             fn_rows: n,
@@ -1248,7 +1231,6 @@ impl SepSolver {
             f_n2: n2,
             f_sq: sq,
             f_mu: mu,
-            f_cap: cap,
             f_hm,
             hild_cap,
             live_hm: Vec::new(),
@@ -1337,27 +1319,24 @@ impl SepSolver {
         l_eq: &[u8],
         l_n2: &[f64],
         l_sq: &[f64],
-        l_mu: &mut [f64],
-        l_cap: &[f64],
+        l_mu: &[f64],
         sweeps: u32,
         fix_repeat: u32,
         tol: f64,
     ) {
         let ln = l_t.len();
         check_sep_rows(ln, l_start, l_idx, l_c, l_t, l_eq, l_n2, l_sq, l_mu, x.len());
-        assert!(l_cap.len() >= ln);
         let xp = x.as_mut_ptr();
         unsafe {
             for _ in 0..sweeps {
                 let mut w = project_sweep_raw(
                     xp, ln, l_start.as_ptr(), l_idx.as_ptr(), l_c.as_ptr(), l_t.as_ptr(),
-                    l_eq.as_ptr(), l_n2.as_ptr(), l_sq.as_ptr(), l_mu.as_mut_ptr(), l_cap.as_ptr(),
+                    l_eq.as_ptr(), l_n2.as_ptr(),
                 );
                 for _ in 0..fix_repeat {
                     let wf = project_sweep_raw(
                         xp, self.fn_rows, self.f_start.as_ptr(), self.f_idx.as_ptr(), self.f_c.as_ptr(),
-                        self.f_t.as_ptr(), self.f_eq.as_ptr(), self.f_n2.as_ptr(), self.f_sq.as_ptr(),
-                        self.f_mu.as_mut_ptr(), self.f_cap.as_ptr(),
+                        self.f_t.as_ptr(), self.f_eq.as_ptr(), self.f_n2.as_ptr(),
                     );
                     if wf > w {
                         w = wf;
@@ -4859,8 +4838,7 @@ mod tests {
         let f_n2 = vec![1.0, 2.0];
         let f_sq = vec![1.0, 2.0f64.sqrt()];
         let f_mu = vec![0.0, 0.0];
-        let f_cap = vec![f64::INFINITY, f64::INFINITY];
-        let mut sep = SepSolver::new(f_start, f_idx, f_c, f_t, f_eq, f_n2, f_sq, f_mu, f_cap, 10.0, 2);
+        let mut sep = SepSolver::new(f_start, f_idx, f_c, f_t, f_eq, f_n2, f_sq, f_mu, 10.0, 2);
         let mut x = vec![0.5, 1.0];
         let mut l_mu = vec![0.0];
         sep.settle_hild(&mut x, &[0, 2], &[1, 0], &[1.0, -1.0], &[3.0], &[0], &[2.0], &[2.0f64.sqrt()], &mut l_mu, 60, 5, 1e-6);
@@ -4871,7 +4849,7 @@ mod tests {
         sep.apply_fixed_mu(&mut x2);
         // project with empty live meets fixed
         let mut x3 = vec![0.5, 1.0];
-        sep.settle_project(&mut x3, &[0], &[], &[], &[], &[], &[], &[], &mut [], &[], 10, 5, 1e-6);
+        sep.settle_project(&mut x3, &[0], &[], &[], &[], &[], &[], &[], &[], 10, 5, 1e-6);
         assert!(x3[0].abs() < 1e-5 && x3[1] - x3[0] >= 2.0 - 1e-5, "{x3:?}");
     }
 

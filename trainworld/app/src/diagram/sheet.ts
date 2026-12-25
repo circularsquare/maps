@@ -43,7 +43,7 @@ let sheetWasm: SheetWasm | null = null;
 export const setSheetWasm = (w: SheetWasm | null) => void (sheetWasm = w);
 
 export interface SheetOptions {
-  /** the distortion dial, as the layout's (T-2556) */
+  /** the distortion dial, 0 to 1 (T-2556): 0 asks every hop its real length */
   dial: number;
   /** the scale doubles at most every D drawn pitches; and at most maxStep times across one finest cell */
   D: number;
