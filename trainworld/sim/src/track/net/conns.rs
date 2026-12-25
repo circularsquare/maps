@@ -83,17 +83,13 @@ pub struct NodeEnd {
     pub w: usize,
 }
 
-/// T-4913: a track end at a node as the drawing tool pairs it (`nearest_pairs`): its id, its side of the node, where it
-/// lies across that side (`TrackEnd::pos`, m, only comparable within one side), the ways it carries trains through
-/// the node, and whether the edit lays it.
+/// Compiled position orders ends on one side only. Their actual rails can coincide.
 #[derive(Clone, Copy, Debug)]
 pub struct MeetEnd {
     pub id: u32,
     pub port: u16,
     pub side: u8,
     pub pos: f64,
-    pub arrive: bool,
-    pub leave: bool,
     pub loose: bool,
     pub drawn: bool,
     /// A single linked onto a track of a wider piece across (a crossover's end, `linked_onto`): it lies on that track,
@@ -1291,11 +1287,11 @@ impl Network {
         Some(make_pick(cand))
     }
 
-    /// T-4993, T-6080: when a piece of `k` tracks (3 or more, end `drawn_w` at `n`) is drawn out of node `n` along
+    /// T-4993, T-6080: when a piece of `k` tracks (3 or more) is drawn out of node `n` along
     /// heading `th` and the one piece across has fewer tracks, its active tracks carry on into the drawn tracks nearest
     /// them (centred on theirs, left to right, ties toward `lean`, else running side), and each outer drawn track pairs
     /// with the nearest track across by place alone (ways follow joins, never the reverse).
-    pub fn bundle_widen(&self, n: u32, th: f64, k: usize, _drawn_w: usize, lean: f64) -> Option<BundleWiden> {
+    pub fn bundle_widen(&self, n: u32, th: f64, k: usize, lean: f64) -> Option<BundleWiden> {
         if !self.node_ok(n) || k < 3 {
             return None;
         }
@@ -1379,7 +1375,7 @@ impl Network {
                 let tr = self.track(x.track);
                 let slot = self.edge_recs[e as usize].slot_of(tr.key).map_or(0, |s| s as usize);
                 let onto = self.linked_onto(n, p, j).is_some();
-                let at = MeetEnd { id: end.id, port: end.port, side: p.side[j], pos: x.pos as f64, arrive: x.arrive, leave: x.leave, loose: end.loose, drawn: drawn.contains(&e), onto };
+                let at = MeetEnd { id: end.id, port: end.port, side: p.side[j], pos: x.pos as f64, loose: end.loose, drawn: drawn.contains(&e), onto };
                 (at, e, slot, w)
             })
             .collect()
@@ -1780,91 +1776,24 @@ impl SkipXo<'_> {
     }
 }
 
-/// T-4913 / T-6111 / T-6150 (R13, R66): the pairs from each drawn track end at a node to the tracks across it joins,
-/// every end with an id. Where the drawn ends on a side and a port group across have the same count of 2 or more, they
-/// pair 1-to-1 in lateral `pos` order (track for track, R13). For different counts onto a 2+ group across, each drawn
-/// track pairs with the single nearest track across by position, ways aside (Edit stops places crossovers). Onto a
-/// single track across, each drawn track pairs with it if it carries a train either way. When two or more piece ends
-/// (ports) lie across the node (e.g. a 4-port tangent X junction, T-4860), each drawn track pairs per port across
-/// (unless merging equal total counts of 3+ across multiple ports, T-5186). Places across a port are read from its
-/// middle, the drawn tracks moved toward `lean` (+1 left, -1 right, looking out along them; 0 none) as far as that
-/// port's tracks reach, so a double leaving 4 tracks to the left takes the two left ones. Of two equally near, the one
-/// toward `lean`, else nearer the running side. Loose ends, and a crossover's single (`MeetEnd::onto`), take no pair.
-pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32, u32)> {
-    let mut out = vec![];
-    let pair_by_pos = |out: &mut Vec<(u32, u32)>, a: &[&MeetEnd], b: &[&MeetEnd]| {
-        let oa = order_by_pos(a, |x| x.pos);
-        let ob = order_by_pos(b, |x| x.pos);
-        for (i, j) in oa.into_iter().zip(ob) {
-            out.push(pair(a[i].id, b[j].id));
-        }
-    };
-    for side in 0..2u8 {
-        let mine: Vec<&MeetEnd> = ends.iter().filter(|x| x.drawn && x.side == side).collect();
-        let across: Vec<&MeetEnd> = ends.iter().filter(|y| !y.drawn && y.side != side && !y.loose && !y.onto).collect();
-        if mine.is_empty() || across.is_empty() {
-            continue;
-        }
-        let span = |v: &[&MeetEnd]| v.iter().fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x.pos), hi.max(x.pos)));
-        // (`pos` grows to the left of the node's heading, along which side 1 leaves)
-        let out_sign = if side == 1 { 1.0 } else { -1.0 };
-        let prefer = out_sign * preferred_side(lean, right_hand);
-        let mut ports: Vec<u16> = across.iter().map(|y| y.port).collect();
-        ports.sort_unstable();
-        ports.dedup();
-        // T-5186: merging multiple pieces side by side into a bundle of equal total tracks (e.g. two doubles into a
-        // 4-track bundle) pairs them 1-to-1 in lateral order so incoming directions are preserved without crossings.
-        if mine.len() >= 3 && ports.len() >= 2 && across.len() == mine.len() {
-            pair_by_pos(&mut out, &mine, &across);
-            continue;
-        }
-        let mut mine_ports: Vec<u16> = mine.iter().map(|x| x.port).collect();
-        mine_ports.sort_unstable();
-        mine_ports.dedup();
-        for mport in mine_ports {
-            let mgroup: Vec<&MeetEnd> = mine.iter().copied().filter(|x| x.port == mport).collect();
-            let (ml, mh) = span(&mgroup);
-            for &port in &ports {
-                let port_all: Vec<&MeetEnd> = ends.iter().filter(|y| !y.drawn && y.side != side && !y.onto && y.port == port).collect();
-                if mgroup.len() >= 2 && port_all.len() == mgroup.len() {
-                    let oa = order_by_pos(&mgroup, |x| x.pos);
-                    let ob = order_by_pos(&port_all, |x| x.pos);
-                    for (i, j) in oa.into_iter().zip(ob) {
-                        if !mgroup[i].loose && !port_all[j].loose {
-                            out.push(pair(mgroup[i].id, port_all[j].id));
-                        }
-                    }
-                    continue;
-                }
-                let group: Vec<&MeetEnd> = across.iter().copied().filter(|y| y.port == port).collect();
-                if group.is_empty() {
-                    continue;
-                }
-                let (al, ah) = span(&group);
-                let room = ((ah - al) - (mh - ml)).max(0.0) / 2.0;
-                let shift = (al + ah) / 2.0 - (ml + mh) / 2.0 + out_sign * lean * room;
-                for x in &mgroup {
-                    let at = x.pos + shift;
-                    let nearest = |fits: &dyn Fn(&MeetEnd) -> bool| {
-                        group.iter().filter(|y| fits(y)).min_by(|a, b| {
-                            let (da, db) = ((a.pos - at).abs(), (b.pos - at).abs());
-                            if (da - db).abs() < 1e-3 { (b.pos * prefer).total_cmp(&(a.pos * prefer)) } else { da.total_cmp(&db) }
-                        })
-                    };
-                    // T-5121 / T-6150 (R13, R66): a track drawn onto a piece of 2+ tracks joins only the single nearest
-                    // track by position, ways aside (Edit stops places crossovers).
-                    if group.len() >= 2 {
-                        if let Some(y) = nearest(&|_| true) {
-                            out.push(pair(x.id, y.id));
-                        }
-                    } else {
-                        out.extend([nearest(&|y| y.leave), nearest(&|y| y.arrive)].into_iter().flatten().map(|y| pair(x.id, y.id)));
-                    }
-                }
-            }
-        }
+/// Left to right looking out along the stroke. Loose rails keep their place in
+/// equal-width rows but cannot take a pair.
+pub fn nearest_pairs(mine: &[f64], across: &[(f64, bool)], lean: f64, right_hand: bool) -> Vec<(usize, usize)> {
+    if mine.len() >= 2 && mine.len() == across.len() {
+        return (0..mine.len()).filter(|&i| !across[i].1).map(|i| (i, i)).collect();
     }
-    out.sort_unstable();
-    out.dedup();
-    out
+    let mut active = across.iter().enumerate().filter(|(_, x)| !x.1);
+    let Some((_, &(hi, _))) = active.next() else { return vec![] };
+    let lo = active.next_back().map_or(hi, |(_, x)| x.0);
+    let (mh, ml) = (mine[0], mine[mine.len() - 1]);
+    let room = ((hi - lo) - (mh - ml)).max(0.0) / 2.0;
+    let shift = (hi + lo) / 2.0 - (ml + mh) / 2.0 + lean * room;
+    let prefer = preferred_side(lean, right_hand);
+    mine.iter().enumerate().filter_map(|(i, x)| {
+        let at = x + shift;
+        across.iter().enumerate().filter(|(_, y)| !y.1).min_by(|(_, a), (_, b)| {
+            let (da, db) = ((a.0 - at).abs(), (b.0 - at).abs());
+            if (da - db).abs() < 1e-3 { (b.0 * prefer).total_cmp(&(a.0 * prefer)) } else { da.total_cmp(&db) }
+        }).map(|(j, _)| (i, j))
+    }).collect()
 }

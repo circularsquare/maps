@@ -55,6 +55,24 @@ fn t6476_nisu() {
 
 #[test]
 fn t6476_separate_pieces() {
+    for picked in [true, false] {
+        let (mut a, stem, j) = host(2);
+        let start = at_node(&a, j);
+        click(&mut a, stem, 0, 2000.0, false);
+        let left = lay(&mut a, start, free(3400.0, 500.0), 1);
+        click(&mut a, stem, 1, 2000.0, false);
+        let right = lay(&mut a, start, free(3400.0, -500.0), 1);
+        if picked {
+            click(&mut a, left, 0, 0.0, false);
+        }
+        let new = lay(&mut a, start, free(500.0, 500.0), 2);
+        let net = &a.w.net;
+        let y = |e: u32, slot: usize| net.rail(e, net.edge_recs[e as usize].recs()[slot].key).point(0.0)[1];
+        let delta = (y(new, 0) + y(new, 1) - y(left, 0) - y(right, 0)) / 2.0;
+        let mates = [0, 1].map(|slot| net.joined_ends(new, 0, slot));
+        assert!(delta.abs() < 1e-3 && mates.iter().all(|m| m.len() == 1), "picked {picked}, delta {delta}, mates {mates:?}");
+        assert_eq!(mates.map(|m| m[0].0), [right, left]);
+    }
     for (other, k) in [(2, 1), (1, 1), (1, 4)] {
         let (mut a, stem, j) = host(1 + other);
         let start = at_node(&a, j);

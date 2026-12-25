@@ -1173,22 +1173,27 @@ saved from body level 8, `net/conns.rs`): where both ends across a node have ids
 the node holds the pair; an end with no id meets the ends across by the rule below, so a node nobody has edited since
 the ids came loads as it always did. The first edit at a junction gives every end there an id and pairs what that rule
 connects (ways aside, so a later Reverse does not cut it), and a pasted piece takes fresh ids with its node's pairs.
-**Drawing** (T-4913, T-6150, `pair_route_ends`, `nearest_pairs`) saves the pairs where a route meets track: at a split (its
+**Drawing** (`end_join`, R66) chooses the rails at each end from the clicked points before fitting the curve.
+The curve aims halfway between the outermost joined rails in the chosen row. The preview rings and saved
+pairs use that same choice. `pair_route_ends` resolves the track ids after a trial cut, so it can find both
+halves even when the route cuts the same piece twice. The game saves pairs at a split (its
 halves carry on slot to slot), at a node of two piece ends or more, and where a single picks one track of a double's
 end. Onto a 2+ piece across, each drawn track pairs with the single nearest track across by position, ways aside (Edit
 stops places crossovers); onto a single track across, each drawn track pairs with it if it carries a train either way. The drawn tracks sit toward the
 side the route leaves to (a single's join side), as far as the tracks across reach, so a double leaving 4 tracks
 to the left joins the two left ones; of two equally
 near, the one toward that side, else nearer the running side. When a 2+ track route splits a wider piece with a picked
-adjacent window (R66, T-6189, `pick_window`), `pair_route_ends` hands `nearest_pairs` only that window's ends across so
-they pair one to one in lateral order for any spacing, and `end_target_offs` starts the route on those rails.
+adjacent window (R66, T-6189, `pick_window`), `nearest_pairs` pairs those rails one to one in lateral order for any spacing.
 **At a picked end** (`Network::clicked_ends`, `end_pick`), clearance, the preview and the connections use the same
 left-to-right selection. At a joined track, the selection stays on its piece if it fits and extends to neighbouring
 pieces across the node if it needs more ends. A loose track takes only adjacent loose ends, including those on
 other pieces. The second slot breaks ties, then the direction of the bend, then the running side.
 Extra tracks fan onto the nearest selected end.
 A plain extension using every track of the only piece keeps its ordinary joins.
-**Without a pick**, at a tangent X each drawn track pairs per piece across. Into a single wider piece,
+**Without a pick**, at a tangent X each drawn track pairs per piece across. When the tracks across several
+pieces add up to the drawn count, they pair as one row if there are at least three tracks or the two rails
+lie at least half a track spacing apart (2 m). Two singles sharing a point still each take both tracks of a double.
+Into a single wider piece,
 `Network::bundle_pick` prefers adjacent free tracks near the middle, breaking ties toward the stroke or the running side.
 For explicit pairs, `bundle_ends` links each drawn track (`Join::Link`) in order so they never cross, and
 a picked loose end stops being loose. Picked tracks are always side by side and keep the route one piece, one curve from the middle of its start tracks to the middle of its end tracks ("On the track's line", T-7617).

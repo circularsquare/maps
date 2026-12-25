@@ -515,6 +515,7 @@ mod stroke_fit;
 mod money;
 mod edits;
 mod draw;
+mod end_join;
 mod route;
 mod bridges;
 mod stations;

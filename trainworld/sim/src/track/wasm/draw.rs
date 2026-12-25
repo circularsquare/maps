@@ -928,26 +928,11 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
     (pts, speeds, lanes, member)
 }
 
-/// T-5121: the track of a 2+ track piece that a single-track route picks at route end `r`.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct SingleTarget {
-    /// Piece across `r.node` (or the original piece being split when `split` is true).
-    pub edge: u32,
-    /// Piece end at `r.node` (0 a, 1 b); for a split, 1 when the route leaves along a->b (across is the a-half's b end), else 0.
-    pub w: usize,
-    /// Slot on `edge` (in `edge`'s a->b slot order).
-    pub slot: usize,
-    /// Track's lateral offset looking out from `r.node` along the route (ground m, left positive).
-    pub offset_m: f64,
-    /// True for a junction in the middle of the piece, planned or real.
-    pub split: bool,
-}
-
 pub(super) fn stroke_lean(mine: f64) -> f64 {
     if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 }
 }
 
-pub(super) fn carry_on(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>) -> Option<crate::track::net::conns::BundlePick> {
+pub(super) fn carry_on(net: &Network, r: &Resolved, th: f64, pick: Option<TrackPick>) -> Option<crate::track::net::conns::BundlePick> {
     if pick.is_some() || !r.ops.is_empty() || !net.node_ok(r.node) || net.port_count(r.node) != 1 {
         return None;
     }
@@ -956,7 +941,6 @@ pub(super) fn carry_on(net: &Network, r: &Resolved, out: &[Pi], pick: Option<Tra
     if bundle_end_beside(net, r.node).is_some() || net.end_places(r.node).len() >= n {
         return None;
     }
-    let th = stroke_view(out[1].x - r.x, out[1].y - r.y, &r.dirs).0;
     let mut all = net.bundle_pick(r.node, th, n, 0.0, true)?;
     all.slots.sort_by(|a, b| b.place.total_cmp(&a.place));
     Some(all)
@@ -1044,15 +1028,6 @@ pub(super) fn end_pick(net: &Network, node: u32, (th, mine): (f64, f64), pick: O
     net.bundle_pick(node, th, k, lean, include_whole)
 }
 
-/// T-4993: `Network::bundle_widen` for a route of `k` tracks leaving its end `r` (`out` its corners from there, `drawn_w`
-/// its piece end at `r.node`), reading the narrower piece across `at_node` (differs from `r.node` when `end_station_shift`
-/// moved a dead-end station's end onto a stub).
-pub(super) fn end_widen(net: &Network, r: &Resolved, out: &[Pi], k: usize, drawn_w: usize, at_node: u32) -> Option<crate::track::net::conns::BundleWiden> {
-    let (th, mine) = leaving(net, r, out);
-    let lean = stroke_lean(mine);
-    net.bundle_widen(at_node, th, k, drawn_w, lean)
-}
-
 /// Track `slot` of `piece` in its last `Op::Edge` in `ops`, else in a fresh one put first
 /// so a piece the route splits keeps its ids on its halves' outer ends.
 pub(super) fn end_rec<'a>(ops: &'a mut Vec<Op>, net: &Network, piece: u32, slot: usize) -> Option<&'a mut crate::track::tracks::TrackRec> {
@@ -1126,14 +1101,11 @@ pub(super) fn resolve_plain_ends(net: &Network, ends: &[f64], picks: [Option<Tra
     Some(([ea, eb], [a, b]))
 }
 
-/// T-4067 / T-5172: the picked track end across the node at route end `r` (an existing node; `out` the route's corners
-/// from there), where it connects to nothing (`Join::Loose`) or is linked by hand (`Join::Link`): as (piece end code, slot).
-pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>) -> Option<(u32, usize)> {
+pub(super) fn link_pick(net: &Network, r: &Resolved, th: f64, pick: Option<TrackPick>) -> Option<(u32, usize)> {
     let pk = pick?;
-    if r.dirs.is_empty() || out.len() < 2 || !r.ops.is_empty() || !net.node_ok(r.node) || !net.edge_ok(pk.piece) {
+    if !r.ops.is_empty() || !net.node_ok(r.node) || !net.edge_ok(pk.piece) {
         return None;
     }
-    let th = stroke_view(out[1].x - r.x, out[1].y - r.y, &r.dirs).0;
     let (edge, which, slot) = net.clicked_end(r.node, th, pk)?;
     if edge != pk.piece {
         return None;

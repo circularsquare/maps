@@ -382,6 +382,25 @@ fn t6150_a_wider_end_meets_a_narrower_one_in_a_fan() {
 /// pairing unchanged, and pairs in lateral order even when the drawn double is wider spaced than the quad.
 #[test]
 fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
+    // The click points west, but after sliding west past the platform the target
+    // lies east of the junction. Clearance still forces the branch to leave west.
+    let mut a = api_rich_side(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0);
+    let host = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, host, 3000.0, 0.0, 200, "S".into(), draw::TEMPLATE_ISLAND, 4, 3000.0, 0.0), 0, "{}", a.issues());
+    let stroke = ends([2.0, host as f64, 3000.0, 0.0, 0.0], free(2950.0, -2000.0));
+    a.set_route_pick(&[host as f64, 1.0, 3000.0, -1.0, -1.0, f64::NAN]);
+    assert_eq!(a.add_route(&stroke, &[], 2, false), 0, "{}", a.issues());
+    let branch = a.route_pieces[0];
+    let net = &a.w.net;
+    assert!(net.node_x[net.edge_a[branch as usize] as usize] < 2950.0);
+    let pairs = [0, 1].map(|i| {
+        let joined = net.joined_ends(branch, 0, i);
+        assert_eq!(joined.len(), 1);
+        (i, joined[0].2)
+    });
+    assert_eq!(pairs, [(0, 2), (1, 1)]);
+
     let rail_pt = |a: &TrackApi, e: u32, slot: usize, node: u32| -> [f64; 2] {
         let net = &a.w.net;
         let s = if net.edge_a[e as usize] == node { 0.0 } else { net.edge_len[e as usize] };
@@ -395,15 +414,17 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
         let q_ways = [left_w, left_w, right_w, right_w];
 
         // Picked windows (0,1), (1,2), (2,3)
-        for (s0, s1) in [(0usize, 1usize), (1, 2), (2, 3)] {
+        let inner = if side > 0.0 { 0 } else { 1 };
+        for (s0, s1, only_inner) in [(0usize, 1usize, false), (1, 2, false), (2, 3, false), (inner, inner + 1, true)] {
             let mut a = api_rich_side(rh);
             assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
             let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
             let stroke = ends([2.0, q as f64, 1000.0, 0.0, 0.0], free(3500.0, side * 1500.0));
-            let pick = [q as f64, s0 as f64, 1000.0, s1 as f64, -1.0, -1.0, f64::NAN, -1.0];
+            let (first, second) = if only_inner { (1.0, -1.0) } else { (s0 as f64, s1 as f64) };
+            let pick = [q as f64, first, 1000.0, second, -1.0, -1.0, f64::NAN, -1.0];
 
             // Preview ways match laid ways (checked on one window per (rh, side))
-            let preview_ways = if (s0, s1) == (0, 1) {
+            let preview_ways = if only_inner || (s0, s1) == (0, 1) {
                 a.set_route_pick(&pick);
                 let pv = a.preview_route(&stroke, &[], 2, false);
                 assert_eq!(pv[0], 1.0, "rh {rh}, side {side}, ({s0},{s1}) preview: {}", a.issues());
@@ -412,6 +433,7 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
                 None
             };
 
+            let dots = a.preview_dots();
             a.set_route_pick(&pick);
             assert_eq!(a.add_route(&stroke, &[], 2, false), 0, "rh {rh}, side {side}, ({s0},{s1}): {}", a.issues());
             let j = node_near(&a, 1000.0, 0.0);
@@ -468,6 +490,12 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
             for (bi, qi) in [(0, s0), (1, s1)] {
                 let p_br = rail_pt(&a, br, bi, j);
                 let p_q = rail_pt(&a, q_behind, qi, j);
+                if only_inner {
+                    assert_eq!(dots.len(), 6);
+                    let dot = &dots[3 * bi..];
+                    assert_eq!(dot[2], 0.0);
+                    assert!((dot[0] - p_q[0]).hypot(dot[1] - p_q[1]) <= 1e-3);
+                }
                 let d = (p_br[0] - p_q[0]).hypot(p_br[1] - p_q[1]);
                 assert!(d <= 1e-3, "rh {rh}, side {side}, ({s0},{s1}): track {bi} starts on rail {qi}, gap {d:.4} m");
             }
