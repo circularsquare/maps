@@ -1,6 +1,6 @@
 # T-7751 landing 1: a broken line runs again once its missing track is built
 
-Written 2026-12-25 by the track lead from the code and replays on master's build (af9cf1bb1); the change itself is not tried. Starts after T-7727 landing 1 (`wasm/turns.rs`). The rest of T-7751 (one answer for where a crossover goes) stays in `T-7751.md`. Paths are under `sim/src/track/`. About 80 min, Claude Opus.
+Written 2026-12-25 by the track lead from the code and replays on master's build (af9cf1bb1); the change itself is not tried. Starts after T-7727 landing 1 (`wasm/turns.rs`). By the plans' file lists it shares no code file with T-7764 or T-7727 landing 2, only the two docs, so it can run beside either; whichever lands second rebases and runs the full tests again. Not beside T-7847 landing 2 (`wasm/turns.rs`). The rest of T-7751 (one answer for where a crossover goes) stays in `T-7751.md`. Paths are under `sim/src/track/`. About 80 min, Claude Opus.
 
 ## What is wrong
 

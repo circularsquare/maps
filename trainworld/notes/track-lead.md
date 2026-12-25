@@ -56,15 +56,15 @@ The update's whole list is `notes/plan-0.5.2.md` (orchestrator's), closed: only 
 2. **T-7847, opening an old save makes no detours.** Done: no held save opens with a line longer than the way it was saved with, where that way still exists. Planned and checked 12-25 (`notes/T-7847.md`, three landings: 1 after T-7851, 2 after T-7727 landing 1). Tarnow - Kielce keeps its detour: no room for its crossover.
 3. **T-7845, a broken line says what's wrong and where.** Done: she has seen the icons and texts on 8800. On master 12-25 (0cb2a6cce); she has not looked yet.
 4. **T-7851, the grey detour text is true** (60 of 99 were false; a fault in what is already in). Done: every grey length equals what trains run (`line_stop_s`).
+5. **T-7764, a click on a one-way station adds only that station** (back in, Anita 12-25 18:35: "please try doing one way stations."). Done: its plan's tests, and she has tried it. Order: T-7727 landing 1, then T-7764, then T-7727 landing 2; T-7751 landing 1 can run beside either.
 
-Still to look at before she tests: T-7830, T-6172, T-7844. Looked at: T-7828 (new track is 10 m off the platform track at Pasig River Ferry, as at Comandante St; the outline is drawn wider than the platform, so it touches the track), T-7387 landing 2, T-7845's panel.
-In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7764, then T-7782.
+Still to look at before she tests: T-7830, T-6172, T-7844. Looked at: T-7828 (new track is 10 m off the platform track at Pasig River Ferry, as at Comandante St; the outline is drawn wider than the platform, so it touches the track), T-7387 landing 2, T-7845's panel. In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7782.
 
 How I keep to it:
-- A new find goes on the list for after, unless it breaks one of the four or she says otherwise. Tell her in one line, with what a player sees.
+- A new find goes on the list for after, unless it breaks one of the five or she says otherwise. Tell her in one line, with what a player sees.
 - What she has answered is not asked again: grep `asks-log.jsonl` and `DECISIONS.md` for the topic first. A new case under an answered topic is mine to decide by that answer.
 - A plan being built changes only for her word or a count or test that fails. A second rewrite of the same plan: tell her why in two lines before writing it.
-- Every report to her on this uses these four in this order, with done or what is left. An item leaves the list by being done, or by her yes to a stated reason it doesn't matter.
+- Every report to her on this uses these five in this order, with done or what is left. An item leaves the list by being done, or by her yes to a stated reason it doesn't matter.
 
 ## Design questions passed to me
 
