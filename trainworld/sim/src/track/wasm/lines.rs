@@ -835,7 +835,10 @@ impl TrackApi {
                     return self.refuse(Issue::LinePath { line: id });
                 }
             } else if d.runs[1].is_empty() {
-                d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
+                d.runs[1] = crate::track::runs::return_lap(&self.w.net, &d.runs[0], &[], &d.path);
+                if d.runs[1].is_empty() {
+                    return self.refuse(Issue::NoLapBack { line: id });
+                }
             }
             d.back = None;
             if !d.path.is_empty() {

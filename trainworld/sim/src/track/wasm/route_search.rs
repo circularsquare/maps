@@ -113,13 +113,17 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
     let mut d = net.line_data(line)?;
     let closing = !closed(&d.stops);
     // Both of the open line's runs supply platform choices for the first lap.
-    d.runs = crate::track::runs::autofill(net, &d.runs, &t.stops, true, crate::track::runs::PathHint::Stops(&t.lap));
+    let old = std::mem::take(&mut d.runs);
+    d.runs = crate::track::runs::autofill(net, &old, &t.stops, true, crate::track::runs::PathHint::Stops(&t.lap));
     if !d.one_way {
-        d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
+        d.runs[1] = crate::track::runs::return_lap(net, &d.runs[0], &old.concat(), &t.lap);
     }
     d.path = t.lap.clone();
     d.loop_kind = kind;
     d.back = None;
+    if !d.one_way && d.runs[1].is_empty() && !super::lines::single_lap(net, &mut d) {
+        return None;
+    }
     if closing {
         super::lines::close_way(net, line, &mut d);
     }
@@ -140,12 +144,15 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
     let Some(old_cost) = line_real_cycle_cost(net, line, &cur) else { return vec![] };
     let old_rev = line_partway_reversals(net, &cur);
     let tram = net.line_tram(line);
+    let own = net.line_run_stops(line);
 
     let accept = |stops: Vec<u32>, lap: Vec<PathEntry>, branch: u32| -> Option<Turn> {
         if !closed(&stops) || stops.windows(2).any(|w| w[0] == w[1]) {
             return None;
         }
-        let t = Turn { stops: every_pass(net, &stops, &lap), lap, branch };
+        let listed = |n: u32| [&stops, &own[0], &own[1]].iter().any(|l| l.contains(&n)).then_some(n);
+        let made = crate::track::runs::lap_stops(net, &lap, listed).into_iter().map(|(s, _)| s.node).collect();
+        let t = Turn { stops: made, lap, branch };
         let d = turn_data(net, line, &t)?;
         let ld = super::platforms::route_existing(net, line, &d, false, from.see(net, &d))?;
         if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
@@ -164,7 +171,6 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
 
     let stops = &cur.stops;
     let path = &cur.path;
-    let own = net.line_run_stops(line);
     if closed(stops) {
         if !cur.balloon() {
             return vec![];

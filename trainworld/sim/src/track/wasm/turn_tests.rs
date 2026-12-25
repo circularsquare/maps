@@ -172,6 +172,267 @@ fn t7554_a_loop_whose_laps_order_their_stops_differently_keeps_both() {
     own_lists(&a);
 }
 
+/// T-7661: an exact line out to K and back around the rest of the loop, where only the way back stops at one station,
+/// keeps that stop and its pin when it is turned into a loop.
+#[test]
+fn t7661_a_turn_keeps_the_stops_of_the_way_back_only() {
+    let (mut s, b) = teardrop();
+    for (name, y) in [("North", 140.0), ("South", -140.0)] {
+        let e = scenes::piece_near(&s.a, 3250.0, y);
+        assert_eq!(s.a.add_station_as(3, e, 3250.0, y, 60, name.into(), TEMPLATE_SIDE, 2, 3250.0, y), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    let legs = ["North", "South"].map(|n| scenes::station_named(&s.a, n));
+    let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+    let out = nodes_of(&a.w.net, a.w.net.line_path(id));
+    let p = legs.into_iter().find(|n| !out.contains(n)).expect("the way out takes one leg of the loop");
+
+    // Clicked at the platform on the way on from K.
+    let snap = a.save();
+    let sides: Vec<(u32, u32)> = a.line_platforms(id).chunks_exact(7).filter(|c| c[0] == p as f64 && c[4] < 254.0).map(|c| (c[1] as u32, c[4] as u32)).collect();
+    let found = sides.into_iter().find(|&(side, place)| {
+        assert!(a.load(&snap));
+        a.set_cash(1e9);
+        a.platform_stop(id, p, side, place) == 0 && {
+            let runs = a.w.net.line_runs(id);
+            let at = |r: usize| runs[r].iter().any(|x| x.node == p);
+            at(1) && !at(0) && !a.w.net.line_stops(id).contains(&p) && tier_of(&a, id, m) == 7
+        }
+    });
+    assert!(found.is_some(), "a way-back-only stop at {p} with the turn offered at Mid: {:?}", a.w.net.line_runs(id));
+    let pin = *a.w.net.line_runs(id)[1].iter().find(|x| x.node == p).unwrap();
+
+    let offer = turn_offers(&a.w.net, id).into_iter().find(|t| t.branch == m).expect("the turn at Mid");
+    assert_eq!(offer.stops, [a0, b, m, k, p, m, b, a0]);
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(id), offer.stops, "the turn made is the turn offered");
+    let r0 = &a.w.net.line_runs(id)[0];
+    assert_eq!((r0[4].node, r0[4].side, r0[4].place), (p, pin.side, pin.place), "the way back's platform is kept");
+    assert!(!a.w.net.line_path(id).is_empty());
+}
+
+/// T-7661: a stop of the way back with a platform on that track only stays one stop on the way back: the way out passes
+/// it, and the turn is still offered. Each lap keeps it on its own way back through One way and a save.
+#[test]
+fn t7661_a_turn_adds_no_stop_on_a_track_without_a_platform() {
+    for exact in [true, false] {
+        turn_with_a_one_sided_stop(exact);
+    }
+}
+
+fn turn_with_a_one_sided_stop(exact: bool) {
+    let (s, b) = teardrop();
+    let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
+    a.set_station_one(&[1950.0, 10.0]);
+    let e = scenes::piece_near(&a, 1950.0, 0.0);
+    assert_eq!(a.add_station(2, e, 1950.0, 0.0, 60, "Side".into()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let p = scenes::station_named(&a, "Side");
+    let id = a.new_line_id();
+    let drawn = if exact { vec![a0, b, m, k] } else { vec![a0, b, p, m, k] };
+    assert_eq!(a.set_line_with_trains(id, &drawn, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    if exact {
+        assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+        let rows = a.line_platforms(id);
+        let row = rows.chunks_exact(7).find(|c| c[0] == p as f64 && c[4] < 254.0).expect("Side's one platform");
+        assert_eq!(a.platform_stop(id, p, row[1] as u32, row[4] as u32), 0, "{}", a.issues());
+    }
+    let made = a.w.net.line_run_stops(id).map(|run| run.contains(&p));
+    assert_eq!(made, [false, true], "only the way back stops at Side");
+
+    assert_eq!(tier_of(&a, id, m), 7, "the turn is offered");
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    let lap = [a0, b, m, k, m, p, b, a0];
+    let laps = [lap; 2].map(|l| l.to_vec());
+    assert_eq!(a.w.net.line_stops(id), lap);
+    assert_eq!(a.w.net.line_run_stops(id), laps, "the other lap stops at Side on its own way back");
+
+    assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(id, false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_run_stops(id), laps, "One way on and off again");
+    let mut again = crate::track::wasm::test_util::api_rich();
+    assert!(again.load(&a.save()));
+    assert_eq!(again.w.net.line_run_stops(id), laps, "loaded");
+}
+
+/// T-7661: a stop on the loop whose one platform only the other lap reaches stays that lap's stop, on the platform picked.
+#[test]
+fn t7661_a_turn_keeps_a_stop_only_the_other_lap_can_make() {
+    for exact in [true, false] {
+        // (far enough off to be on either side of the leg, which isn't exactly at 140 there)
+        let (mut a, id, side, t) = [200.0, -200.0].into_iter().find_map(|off| {
+            let (s, b) = teardrop();
+            let mut a = s.a;
+            a.set_station_one(&[3250.0, 140.0 + off]);
+            let e = scenes::piece_near(&a, 3250.0, 140.0);
+            assert_eq!(a.add_station(2, e, 3250.0, 140.0, 60, "Side".into()), 0, "{}", a.issues());
+            a.set_station_one(&[]);
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            let side = scenes::station_named(&a, "Side");
+            let id = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(id, &[s.first, b, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            if a.blueprint_cost() > 0.0 {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            assert!(a.w.svc.lines[id as usize].running, "the open line runs: {}", a.line_issue(id));
+            if exact {
+                assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+            }
+            let t =turn_offers(&a.w.net, id).into_iter().find(|t| t.branch == s.mid).expect("the turn at Mid");
+            let made = crate::track::runs::lap_stops(&a.w.net, &t.lap, |n| (n == side).then_some(n));
+            assert!(nodes_of(&a.w.net, &t.lap).contains(&side));
+            (!made.iter().any(|(s, _)| s.node == side)).then_some((a, id, side, t))
+        }).expect("one of the two sides faces the other lap");
+
+        // The way back stops at Side, on a platform the player picked.
+        let net = &a.w.net;
+        let back: Vec<PathEntry> = t.lap.iter().rev().map(|&p| net.reverse_entry(p)).collect();
+        let at = back.iter().find(|&&p| net.path_nodes(p).1 == side).and_then(|&p| net.arrive_side(p)).unwrap();
+        let pick = crate::track::runs::RunStop { side: at, pin: crate::track::runs::Pin::Pinned, ..crate::track::runs::RunStop::auto(side) };
+        let open = net.line_data(id).unwrap();
+        let mut d = open.clone();
+        d.runs[1].insert(1, pick);
+        a.allow_invariant_breaks();
+        a.w.net.set_line(id, Some(d)).unwrap();
+        let d = turn_data(&a.w.net, id, &t).unwrap();
+        a.w.net.set_line(id, Some(open)).unwrap();
+        assert!(!d.one_way && d.runs[0].iter().all(|s| s.node != side), "exact {exact}: {:?}", d.runs);
+        let kept: Vec<_> = d.runs[1].iter().filter(|s| s.node == side).collect();
+        assert_eq!((kept.len(), kept[0].side, kept[0].is_pinned()), (1, at, true), "exact {exact}: {:?}", d.runs);
+        assert_eq!(a.commit_line_edit(id, d, crossovers::EditKind::Add, true), 0, "{}", a.issues());
+        assert!(a.w.svc.lines[id as usize].running, "exact {exact}: {} left to build, {}", a.blueprint_cost(), a.line_issue(id));
+        assert_eq!(a.w.net.line_run_stops(id).map(|r| r.contains(&side)), [false, true], "exact {exact}");
+        assert_eq!(a.w.net.line_stops(id).contains(&side), !exact, "an exact line lists it on that lap only");
+    }
+}
+
+/// T-7661 (R62): a loop whose only stop has a platform for one way around has one lap, and the other isn't made a trip
+/// on the stem: the turn sets One way, One way off is refused, and an old save without the second lap loads One way. A
+/// loop with no stop of its own keeps both laps.
+#[test]
+fn t7661_a_lap_that_misses_the_loops_only_stop_is_no_lap() {
+    let (s, b) = teardrop();
+    let (mut a, a0, m) = (s.a, s.first, s.mid);
+    // (on the outbound track of the leg trains leave by)
+    a.set_station_one(&[3250.0, -60.0]);
+    let e = scenes::piece_near(&a, 3250.0, 140.0);
+    assert_eq!(a.add_station(2, e, 3250.0, 140.0, 60, "Side".into()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let side = scenes::station_named(&a, "Side");
+    a.set_auto_crossovers(true);
+    let mut turned = |stops: &[u32]| {
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        if a.blueprint_cost() > 0.0 {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        assert_eq!(tier_of(&a, id, m), 7, "the turn at Mid: {:?}, out over {:?}", a.w.net.line_run_stops(id), nodes_of(&a.w.net, a.w.net.line_path(id)));
+        assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(a.w.svc.lines[id as usize].running, "{}", a.line_issue(id));
+        id
+    };
+    let bare = turned(&[a0, b, m]);
+    let id = turned(&[a0, b, m, side]);
+
+    assert!(!a.line_one_way(bare), "a loop with no stop of its own runs both ways");
+    let stem = [a0, b, m, b, a0];
+    assert_eq!(a.w.net.line_run_stops(bare), [stem; 2].map(|l| l.to_vec()));
+
+    let lap = [a0, b, m, side, m, b, a0];
+    assert!(a.line_one_way(id));
+    assert_eq!(a.w.net.line_run_stops(id), [lap.to_vec(), vec![]]);
+    assert_ne!(a.set_line_one_way(id, false), 0);
+    assert_eq!(a.issue_kinds(), "NoLapBack");
+    assert!(a.line_one_way(id));
+
+    a.w.net.line_one_way[id as usize] = false;
+    let mut old = crate::track::wasm::test_util::api_no_auto();
+    old.set_load_level(crate::track::save::LEGACY_04_LEVEL);
+    assert!(old.load(&a.save()));
+    assert!(old.line_one_way(id) && !old.line_broken(id), "{}", old.line_issue(id));
+    assert_eq!(old.w.net.line_run_stops(id), [lap.to_vec(), vec![]]);
+}
+
+/// T-7661 (R24, R62): the first lap's track run the other way at a three-track station is one without a platform, but
+/// another track that way has one, so the other lap stops there: the turn keeps both laps, and so does an old save.
+#[test]
+fn t7661_the_other_lap_stops_at_any_platform_facing_its_way() {
+    let (s, b) = teardrop_with(TeardropShape { loop_tracks: 3, ..compact() });
+    let (mut a, a0, m) = (s.a, s.first, s.mid);
+    // (the middle track runs against the first lap all round the loop, as it already does on the leg laid the other way
+    // round, so the other lap has two tracks)
+    for e in crate::track::wasm::test_util::live(&a) {
+        if a.w.net.edge_recs[e as usize].recs().len() == 3 && e != s.loop_back {
+            assert_eq!(a.set_tracks_way(&[e], &[1], &[crate::track::compile::WAY_BA]), 0, "{}", a.issues());
+        }
+    }
+    let e = scenes::piece_near(&a, 3250.0, 140.0);
+    assert_eq!(a.add_station_as(3, e, 3250.0, 140.0, 60, "Side".into(), super::stations::TEMPLATE_OUTER, 3, 3250.0, 140.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let side = scenes::station_named(&a, "Side");
+    a.set_auto_crossovers(true);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, side], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    let net = &a.w.net;
+    let t = turn_offers(net, id).into_iter().find(|t| t.branch == m).expect("the turn at Mid");
+    let back = t.lap.iter().map(|&p| net.reverse_entry(p)).find(|&p| net.path_nodes(p).1 == side).expect("the lap passes Side");
+    let at = net.arrive_side(back).unwrap();
+    assert!(net.arrive_place(side, at, net.entry_track(back).unwrap()).is_none(), "premise: no platform on the track `reverse_entry` gives");
+    assert!(!net.side_places(side, at).is_empty(), "premise: a platform on another track that way");
+
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    a.settle_owed();
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    let laps = [[a0, b, m, side, m, b, a0]; 2].map(|l| l.to_vec());
+    assert!(!a.line_one_way(id) && a.w.svc.lines[id as usize].running, "{}", a.line_issue(id));
+    assert_eq!(a.w.net.line_run_stops(id), laps);
+
+    assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+    a.w.net.line_one_way[id as usize] = false;
+    let mut old = crate::track::wasm::test_util::api_no_auto();
+    old.set_load_level(crate::track::save::LEGACY_04_LEVEL);
+    assert!(old.load(&a.save()));
+    assert!(!old.line_one_way(id) && !old.line_broken(id), "{}", old.line_issue(id));
+    assert_eq!(old.w.net.line_run_stops(id), laps);
+}
+
+/// T-7661: where the first lap starts at a platform of the station that faces only its way, the other lap starts and
+/// closes at the station's own platform.
+#[test]
+fn t7661_the_other_lap_closes_at_a_platform_it_can_stop_at() {
+    let s = scenes::double_ring();
+    let mut a = s.a;
+    for (name, x, y) in [("Out", 300.0, 1400.0), ("Back", 400.0, 1600.0)] {
+        a.set_station_one(&[x, y]);
+        assert_eq!(a.add_station(2, scenes::piece_near(&a, x, 1500.0), x, 1500.0, 60, name.into()), 0, "{}", a.issues());
+    }
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let [out, back] = ["Out", "Back"].map(|n| scenes::station_named(&a, n));
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[out, s.st_b, s.st_c, s.st_d, out], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let mut lap0 = net.line_runs(id)[0].clone();
+    assert_eq!(lap0.iter().map(|s| s.node).collect::<Vec<_>>(), [out, s.st_b, s.st_c, s.st_d, out]);
+    let ends = [0, lap0.len() - 1];
+    for i in ends {
+        lap0[i].serves = back;
+    }
+    let lap1 = crate::track::runs::return_lap(net, &lap0, &[], net.line_path(id));
+    assert_eq!(lap1.iter().map(|s| (s.node, s.serves)).collect::<Vec<_>>(), [back, s.st_d, s.st_c, s.st_b, back].map(|n| (n, n)));
+}
+
 /// T-6030 (R48): opening a turned exact loop keeps the way back's pinned stops (node, side, place, Pinned).
 #[test]
 fn t6030_open_loop_keeps_return_pins() {

@@ -127,9 +127,9 @@ impl TrackApi {
             let mut d = saved.clone();
             // The load leaves a loop it can't route without stops on its second lap.
             if d.runs[1].is_empty() {
-                d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
+                d.runs[1] = crate::track::runs::return_lap(net, &d.runs[0], &[], &d.path);
             }
-            if !CycleInput::on_track(net, l, &mut d, view) {
+            if d.runs[1].is_empty() || !CycleInput::on_track(net, l, &mut d, view) {
                 d = saved;
                 if !super::lines::single_lap(net, &mut d) {
                     continue;
@@ -314,7 +314,7 @@ impl TrackApi {
     }
 
     /// Each line's data and strict standing before the load's repairs (`reroute_against_ways`,
-    /// `stop_every_pass`, `reroute_off_passing_sides`, `move_off_through_tracks`), for `undo_worse`.
+    /// `reroute_off_passing_sides`, `move_off_through_tracks`), for `undo_worse`.
     pub(super) fn lines_before_repairs(&self) -> Vec<Option<LineWas>> {
         let net = &self.w.net;
         (0..net.line_count() as u32).map(|l| net.line_data(l).map(|d| (d, !net.line_broken[l as usize]))).collect()

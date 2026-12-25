@@ -1426,7 +1426,7 @@ fn t7334_built_route_first_through_construct_and_delete() {
     t7339_single_track_bypass_is_no_crossover();
     t7422_load_repair_keeps_running_line_on_built_route();
     t7429_load_without_a_stored_return();
-    t7429_load_clears_the_return_of_an_end_loop();
+    t7429_load_keeps_the_stops_of_an_end_loop();
     t7429_load_leaves_waiting_lines_waiting();
 }
 
@@ -1459,8 +1459,8 @@ fn t7429_load_without_a_stored_return() {
     t7429_loads_running(&a, l);
 }
 
-/// An end loop line saved stopping at Mid on the way out only: `stop_every_pass` adds the stop and clears its way back.
-fn t7429_load_clears_the_return_of_an_end_loop() {
+/// An end loop line saved stopping at Mid on the way out only loads with the stops it was saved with.
+fn t7429_load_keeps_the_stops_of_an_end_loop() {
     use crate::track::wasm::test_util::{at_node, ends, node_near, scenes::piece_near};
     let (s, l) = crate::track::wasm::balloon_tests::end_loop();
     let mut a = s.a;
@@ -1481,7 +1481,7 @@ fn t7429_load_clears_the_return_of_an_end_loop() {
     a.w.net.set_line(l, Some(d)).unwrap();
     assert_eq!(a.w.net.line_stops(l).len(), 4, "First, Mid, K, First");
     let b = t7429_loads_running(&a, l);
-    assert_eq!(b.w.net.line_stops(l).len(), 5, "stops at Mid on the way back too");
+    assert_eq!(b.w.net.line_stops(l), a.w.net.line_stops(l), "a load adds no stop");
 }
 
 /// Lines that wait for Construct when saved keep their planned route through a load, their way back stored or not.

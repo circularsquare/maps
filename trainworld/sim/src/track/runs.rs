@@ -551,8 +551,66 @@ pub enum PathHint<'a> {
     Search(LineView<'a>),
 }
 
-pub(crate) fn return_lap(outward: &[RunStop]) -> Vec<RunStop> {
-    return_stops(outward).map(|s| RunStop::auto(s.serves)).collect()
+/// The stops of a loop's lap over `path`, each with the side it arrives by: every pass of a station `listed` names (by
+/// the node passed) where a track running the lap's way there has a platform, once where two would be in a row, from its
+/// first node back to it. A pass on track that doesn't run this way stays a stop, so one-way track still refuses the lap
+/// (R62); where a stand-in has no platform for the pass, the station itself is the stop.
+pub(crate) fn lap_stops(net: &Network, path: &[PathEntry], listed: impl Fn(u32) -> Option<u32>) -> Vec<(RunStop, Option<u8>)> {
+    let Some(&p0) = path.first() else { return vec![] };
+    let start = net.path_nodes(p0).0;
+    let first = RunStop { serves: listed(start).unwrap_or(start), ..RunStop::auto(start) };
+    let mut out = vec![(first, None)];
+    for &p in path {
+        let n = net.path_nodes(p).1;
+        let Some(serves) = listed(n).filter(|&s| out.last().unwrap().0.serves != s) else { continue };
+        let side = net.arrive_side(p);
+        // The router moves the lap to a track with a platform (`platform_misses`), so any track running its way will do.
+        let stands = side.zip(net.entry_track(p)).map(|(w, t)| match net.by_track(n) {
+            true => !net.side_places(n, w).is_empty(),
+            false => net.stop_point(n, w, t).is_some() && net.one_side(n).is_none_or(|one| one == w),
+        });
+        let node = match stands {
+            Some(true) => n,
+            Some(false) if serves == n => continue,
+            _ => serves,
+        };
+        out.push((RunStop { serves, ..RunStop::auto(node) }, side));
+    }
+    // Both ends are the stop the lap closes at: its first node may be a stand-in only the other lap stops at.
+    if out[out.len() - 1].0.serves != first.serves {
+        out.push((RunStop::auto(first.serves), None));
+    }
+    out[0].0.node = out[out.len() - 1].0.node;
+    out
+}
+
+/// Lap 1 of a loop whose lap 0 stops at `outward` along `path`: the stations of `outward` and `more` by `lap_stops` along
+/// that path the other way, with the platforms picked in `more` where it arrives as they do. With no path, or none of
+/// them on it, `outward` reversed. Empty where the loop has only lap 0 (R62): lap 0 stops on the loop itself, the track
+/// it passes once, and lap 1 would stop only on the stem.
+pub(crate) fn return_lap(net: &Network, outward: &[RunStop], more: &[RunStop], path: &[PathEntry]) -> Vec<RunStop> {
+    let back: Vec<PathEntry> = path.iter().rev().map(|&p| net.reverse_entry(p)).collect();
+    let at = |s: &&RunStop, n: u32| s.node == n || s.serves == n;
+    let listed = |n: u32| return_stops(outward).chain(more).find(|s| at(s, n)).map(|s| s.serves);
+    let lap = lap_stops(net, &back, listed);
+    let mut passed: Vec<u32> = path.first().map(|&p| net.path_nodes(p).0).into_iter()
+        .chain(path.iter().map(|&p| net.path_nodes(p).1))
+        .filter_map(|n| outward.iter().chain(more).find(|s| at(s, n)).map(|s| s.serves))
+        .collect();
+    passed.dedup();
+    let on_loop = |s: &RunStop| passed.iter().filter(|&&x| x == s.serves).count() == 1;
+    if outward.iter().any(on_loop) && !lap.iter().any(|(s, _)| on_loop(s)) {
+        return vec![];
+    }
+    if lap.len() < 3 {
+        return return_stops(outward).map(|s| RunStop::auto(s.serves)).collect();
+    }
+    lap.into_iter()
+        .map(|(s, side)| {
+            let pick = more.iter().find(|x| x.is_pinned() && x.node == s.node && side == Some(x.side));
+            pick.map_or(s, |x| RunStop { serves: s.serves, one: false, ..*x })
+        })
+        .collect()
 }
 
 fn return_stops(outward: &[RunStop]) -> impl Iterator<Item = &RunStop> {
@@ -561,10 +619,11 @@ fn return_stops(outward: &[RunStop]) -> impl Iterator<Item = &RunStop> {
     })
 }
 
-/// Fill an empty run 1 on a two-way line before writing a non-empty return lap (simple: `autofill_in`,
+/// Fill an empty run 1 on a two-way line before its return is routed (a loop: `return_lap`, else simple: `autofill_in`,
 /// exact: reversed run 0 as Auto stops).
 pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path: &[PathEntry], cx: &ComplexesOnce) {
-    if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, PathHint::Run0(path), cx); }
+    if exact_closed(&d.runs[0]) { d.runs[1] = return_lap(net, &d.runs[0], &[], path); }
+    else if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, PathHint::Run0(path), cx); }
     else { d.runs[1] = return_stops(&d.runs[0]).map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..*s }).collect(); }
 }
 

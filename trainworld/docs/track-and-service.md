@@ -2000,9 +2000,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   balloon.
   **Turning around a loop at an end** (T-3021, T-5233, notes/T-2988.md): where track leads on from an end
   stop, never turning back, round and onto the line's own path headed back toward the other end, the
-  line can be turned around it (`TrackApi::turn_end`, one edit): its stops become the way out, then
-  the stops at or before the point it rejoins again in reverse (the end stop not repeated), closing
-  at the first stop, set one way. So the loop runs one way and the stem both ways. From an open line
+  line can be turned around it (`TrackApi::turn_end`, one edit) into a loop closing at its first stop, both ways
+  unless the track allows only one lap (R62). Each lap keeps the stations either run stopped at: it stops there on every
+  pass where a track running its way has a platform (`runs::lap_stops`), so one only one lap reaches is that lap's stop. A second lap that would miss every stop on the
+  loop itself is no lap, and the line is One way (`runs::return_lap`); a loop with no stop of its own has both.
+  The laps keep the platforms picked on the open line. From an open line
   either end may be turned (the line is reversed for its first end); a balloon's first stop's end can
   be turned later the same way, its stops from the first after the rejoin. Offered only when the
   turned line, routed on existing track by the same router and writer as the click, is at least as quick
@@ -2023,12 +2025,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (a branch off the loop, run out and back), is started at that stop: the same stops round the lap and
   the same path, now a balloon, so trains turn there with the turnaround as at an end of the line, not
   a reversal partway. A circle run both ways, or with two such turns, is left as it is.
-  **A loop stops at every pass** (T-3122, `every_pass`): after every stop edit of a loop line (and for
-  every loop line of a save as it loads), each pass of its path over a station it stops at is a stop,
+  **A loop stops at every pass** (T-3122, `every_pass`): after every stop edit of a loop line (a load
+  leaves a saved loop's stops as they are), each pass of its path over a station it stops at is a stop,
   except one that would come straight before or after a stop at the same station (a turn around a loop
   with no stop of its own: one stop there). The path is kept. So a turned line's stem is served both
   ways, a circle whose way back runs down the stem stops there, and taking a station out takes every
-  visit. `open_loop` takes a loop back to the stops up to where
+  visit. Switching One way off gives the other lap its stops by `lap_stops` too. `open_loop` takes a loop back to the stops up to where
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
   stored (`runs::opened`, T-6030). On a loop set both ways, run 0 goes around one way and run 1 the other.
   As on an open line, a stop only one lap makes has an empty row in the other's list (`return_rows`), and laps that make

@@ -38,25 +38,6 @@ pub(super) fn split_eras(bytes: &[u8]) -> (&[u8], Option<(&[u8], bool, bool, boo
     }
 }
 
-/// T-3122: every loop line of a loaded save (derived) stopping at every pass (`every_pass`); a save
-/// made before the rule can have a station a turned line stops at only one way. Adds the lines changed to `changed`.
-fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
-    for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_exact[l as usize] {
-            continue;
-        }
-        let stops = every_pass(net, net.line_stops(l), net.line_path(l));
-        let mut d = net.line_data(l).unwrap();
-        if stops.len() != d.stops.len() {
-            d.stops = stops;
-            d.back = None;
-            if net.set_line(l, Some(d)).is_ok() {
-                changed.push(l);
-            }
-        }
-    }
-}
-
 /// T-3672: every rail line of a loaded save whose path runs against the way its track now takes (a
 /// save made before a way rule changed: legs that split and join again now run one way) through its
 /// same stops by a way that runs, as the single affected-line pass moves broken lines. A line
@@ -332,7 +313,6 @@ impl TrackApi {
                 let was = self.lines_before_repairs();
                 let mut changed = vec![];
                 reroute_against_ways(&mut self.w, &mut changed);
-                stop_every_pass(&mut self.w.net, &mut changed);
                 if !changed.is_empty() {
                     self.w.settle_net();
                     changed.sort_unstable();

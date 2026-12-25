@@ -153,18 +153,18 @@ impl TrackWorld {
             let forward = self.net.check_route_with(l, stops, path, true, None, rules, runs).is_ok();
             let view = super::net::View::of_built(self.was_built(l));
             let Some(mut d) = self.net.line_data(l) else { continue };
-            if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
+            if forward && crate::track::runs::exact_closed(&d.runs[0]) && d.runs[1].is_empty() {
+                d.runs[1] = crate::track::runs::return_lap(&self.net, &d.runs[0], &[], path);
+                // (a loop with only one lap: `one_way_old_loops` sets it One way)
+                if d.runs[1].is_empty() { continue; }
+                if !d.exact { crate::track::runs::serve_unserved(&mut d.runs, &d.stops); }
+            } else if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
                 let keep_outward = forward && !d.runs[0].is_empty();
-                // Splitting stops by track direction can turn a missing lap into a trip on the stem alone.
-                if keep_outward && crate::track::runs::exact_closed(&d.runs[0]) {
-                    d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
-                } else {
-                    let hint = if forward { crate::track::runs::PathHint::Run0(path) } else { crate::track::runs::PathHint::Search(view.into()) };
-                    let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
-                    d.runs[1] = back;
-                    if !keep_outward {
-                        d.runs[0] = outward;
-                    }
+                let hint = if forward { crate::track::runs::PathHint::Run0(path) } else { crate::track::runs::PathHint::Search(view.into()) };
+                let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
+                d.runs[1] = back;
+                if !keep_outward {
+                    d.runs[0] = outward;
                 }
                 // A stop missing from the saved outward run may belong only to the return.
                 if keep_outward {

@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::net::{path_key, with_part, CycleInput, RouteCost, View};
 use crate::track::complexes::ComplexesOnce;
-use crate::track::runs::{autofill_in, resplit, resplit_routed, seed_empty_lap1, settle_auto, stops_moved, PathHint, Runs};
+use crate::track::runs::{autofill_in, exact_closed, resplit, resplit_routed, seed_empty_lap1, settle_auto, stops_moved, PathHint, Runs};
 
 /// Wire discriminant returned by `TrackApi::edit_impact` (`to_triples`).
 #[repr(u8)]
@@ -358,6 +358,12 @@ impl TrackWorld {
                 "edited two-way rail line {l} has no stored return"
             );
             let Some(mut d) = net.line_data(l) else { continue };
+            // Both laps are routed for the stops they get, so a missing one gets its stops first.
+            if exact_closed(&d.runs[0]) && !d.one_way && d.runs[1].is_empty() {
+                let path = if net.gone_entry([&d.path, &[]]).is_none() { d.path.clone() } else { vec![] };
+                seed_empty_lap1(net, &mut d, &path, cx);
+                if d.runs[1].is_empty() { continue; }
+            }
             // (the return it ran: kept, else its partner run back)
             let old_back = was.backs.get(l as usize).cloned().flatten().unwrap_or_else(|| net.back_path(l).unwrap_or_default());
             let was_built = was.built.get(l as usize).copied().unwrap_or(false);
@@ -386,9 +392,6 @@ impl TrackWorld {
                 if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), view, cx, route_once) {
                     let path_changed = runs[0] != d.path || runs[1] != old_back;
                     d.runs = cand;
-                    if d.runs[1].is_empty() && !runs[1].is_empty() {
-                        seed_empty_lap1(net, &mut d, &runs[0], cx);
-                    }
                     d.back = CycleInput::apply_runs(net, l, &mut d, runs);
                     ops.push(Op::Line { id: l, data: Some(d) });
                     if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) {
@@ -432,9 +435,6 @@ impl TrackWorld {
                 runs = runs2;
             }
             let path_changed = runs[0] != d.path || runs[1] != old_back;
-            if d.runs[1].is_empty() && !runs[1].is_empty() {
-                seed_empty_lap1(net, &mut d, &runs[0], cx);
-            }
             d.back = CycleInput::apply_runs(net, l, &mut d, runs);
             ops.push(Op::Line { id: l, data: Some(d) });
             if why == Why::Bridged { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }
