@@ -39,7 +39,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | plan ready, two landings (80 and 60 min); landing 1 starts when T-7851 is in; the price notice is dropped, Anita 12-25: "crossover cost is small. i dont really care about communicating it strictly. consistency is a higher priority" |
 | T-7764 | Clicking a one-way station adds only that station; trains the other way go past | in again (Anita, 12-25 18:35: "please try doing one way stations."); planner readies it now, builder starts when T-7727 landing 1 is in; 3 to 4 hours. E25 approved 18:37 |
 | T-7848 | Any city with track can be deactivated, and a line on track there goes inactive | plan written, being checked; 60 to 75 min after T-7852. **Must be in 0.5.2**: live has no deactivated cities, so no player's line changes; later it would stop running lines |
-| T-7751 | A broken line runs again once its missing track is drawn | plan ready, last reads running; about 60 min; lands only with Anita's yes to R33 (a-2026-12-25-39) |
+| T-7751 | A broken line runs again once its missing track is drawn | plan ready, last reads running; being built since 18:58, about 60 min; R33 approved ("yyes thanks") |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
 **Must be answered first:** which of the 95 detours in the held player saves (T-7835) our own load makes; the track lead has it. One of ours holds the update.
