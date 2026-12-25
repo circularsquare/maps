@@ -910,6 +910,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
+- T-7784 [P1] {L:checks} The number of track tests stops growing
+  - Context: Anita 12-24: 'how do we have 1450 track tests again?'. The cut to 1,058 on 12-17 grew back since nothing takes a test out: a rule row with five tests just drops an old one's name. One test, t3651, alone takes 384 s of a core.
+  - Goal: A landing can't raise the number of track tests no rule names, the 8 listed tests are gone, and no single test takes over a minute
+  - Other: notes/test-growth-2026-12-24.md; waits for her answer
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1029,7 +1033,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
-- T-7772 [P3] {L:world-rebuild} Mettmann is back in Düsseldorf's region (taking, 2026-12-24, agent t7772)
+- T-7772 [P3] {L:world-rebuild} Mettmann is back in Düsseldorf's region
   - Context: About 0.5M people between Düsseldorf and Wuppertal (Velbert, Hilden, Langenfeld, Monheim, Mettmann, Ratingen) are in no region since 0.5, so stations there never get riders. A player reported it. T-4364 merged the district in, but Düsseldorf was built from an outline saved before.
   - Goal: Düsseldorf's region holds Mettmann and its 2.1M people, in a freeze ready for the next update
   - Other: notes/diag-players-2026-12-24.md part 3
