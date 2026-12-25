@@ -22,13 +22,5 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-92",
-    "title": "Texts for when the map's graphics stop working",
-    "text": "Three notes, one shown at a time after a game loads again. (1) The map's graphics stopped working, so the map is now drawn in lower quality. (2) The map's graphics stopped working in this game, so it now loads with fewer cores and a lower quality map. (3) The map's graphics stopped working in this game, so it now loads without intercity trips and with a lower quality map. Button on each: Reload with my settings. Removed: This game ran out of memory, so it loaded again in less detail. OK?",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
   }
 ]
