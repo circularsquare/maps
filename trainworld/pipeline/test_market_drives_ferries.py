@@ -1,5 +1,5 @@
 """T-2426: which OSM ferries the routed drives take as car ferries, read from QLever's TSV as it comes."""
-import json
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,15 +48,10 @@ class FerryLines(unittest.TestCase):
             row("node/7", mv="yes", geom="POINT(6 0)"),  # no line
         ]
         with tempfile.TemporaryDirectory() as d:
-            src, extra = Path(d) / "f.tsv", Path(d) / "x.json"
+            src = Path(d) / "f.tsv"
             src.write_text(HEAD + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
-            extra.write_text(json.dumps({"ids": [], "lines": []}), encoding="utf-8")
-            old = M.FERRIES_SRC, M.FERRIES_EXTRA
-            M.FERRIES_SRC, M.FERRIES_EXTRA = src, extra
-            try:
+            with patch.object(M, "FERRIES_SRC", src):
                 lines = M.ferry_lines()
-            finally:
-                M.FERRIES_SRC, M.FERRIES_EXTRA = old
         self.assertEqual(sorted({round(ln[0][0]) for ln in lines}), [0, 2, 4, 5])
         self.assertEqual(sum(1 for ln in lines if round(ln[0][0]) == 5), 2)
 

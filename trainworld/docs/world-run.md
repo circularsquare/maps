@@ -582,11 +582,11 @@ root, overnight (its gate's rates program builds from sim/ once at its start; no
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py step light_pass run --jobs 10
 
 Detached, as any data run. It holds the `packs` lock throughout (no world_run gate or solve starts), claims
-its cores in cores.py, and runs in order: a hard-link backup of data/packs and data/built/res9 into
-`data/work/pre-T3244/`; `campus_outlines.py split` (each pack's universities and colleges with outlines,
-from the world bands `campus_outlines.py fetch` fetched beforehand, so a cache made before T-3214 gets
-outlines with no extract read); `wikidata_prefill.py` (200 ids a query, the bands' ids too, then
-`campus_pools.py build`, the world table each institution's count is shared over, T-3273); `merge_cells --through` with
+its cores in cores.py, and makes a hard-link backup of data/packs and data/built/res9 into
+`data/work/pre-T3244/`. Then `wikidata_prefill.py` reads registered packs' education caches and airport
+audits, queries Wikidata 200 ids at a time and builds the world table for sharing student counts
+(`campus_pools.py build`, T-3273). It lists packs missing education caches and skips them in the table.
+Every build with an extract fills its cache, including hand packs. Next comes `merge_cells --through` with
 `--keep-going`, "tier0 {id} --education --airports" on the packs whose airport audit names an airport and
 "--education" on the rest (`--airports-only`: "tier0 {id} --airports" on the first alone; `--with lon,seo,sha` adds
 hand-made tier 0 packs; `--through "tier0 {id} --everyday"` runs that step on every pack instead, the everyday destinations

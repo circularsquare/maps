@@ -1182,7 +1182,7 @@ def finish(city, kids=None):
     import enrich_parks
     print("everyday:", everyday_pack(city), flush=True)  # needs the gravity's 2 km zones
     boundary = build_boundary(city, cfg)
-    education_osm(city, boundary, kids)
+    education_osm(city, boundary, kids, cfg["extract"])
     airports(city, boundary)
     enrich_medical.main(city)
     enrich_parks.main(city)
@@ -1190,30 +1190,32 @@ def finish(city, kids=None):
 
 # ---------------------------------------------------------------- schools and universities
 
-def osm_education(city, boundary, extract):
-    """OSM schools, universities and colleges: (kind, name, lat, lon, site m2 or 0, wikidata, wkt),
-    wkt a university's or college's outline (T-3214), "" for points and schools. A cache made before
-    it keeps its schools and takes its universities and colleges from Overpass's answer in
-    data/raw/tier0/campus (campus_outlines.py, T-3244) when there is one, else stays at their points."""
+CAMPUS_KINDS = ("university", "college")
+
+
+def pack_outline(city):
+    import market_pull
+    geoms, _, _ = market_pull.outlines([city])
+    if not geoms:
+        raise FileNotFoundError(f"{city}: missing pack outline")
+    return unite(geoms)
+
+
+def osm_education(city, boundary=None, extract=None):
+    """Schools and campuses with outlines. Only a build supplying an extract may fill a missing cache."""
     cache = raw(row_caches.OSM_EDUCATION.format(city))
     if os.path.exists(cache):
-        out = pd.read_csv(cache, keep_default_na=False)
-        if "wkt" not in out.columns:
-            out["wkt"] = ""
-            import campus_outlines
-            staged = campus_outlines.rows(city)
-            if staged is not None:
-                out = pd.concat([out[out.kind == "school"], staged], ignore_index=True)
-                print(f"  OSM education: schools from the cache, {len(staged):,} universities and colleges from "
-                      f"Overpass ({(staged.wkt != '').sum():,} outlines)", flush=True)
-        return out
+        return pd.read_csv(cache, keep_default_na=False)
+    if extract is None:
+        return None
     import osm_features
     import overpass
     t0 = time.time()
     bb = boundary.bounds
-    kinds = ("school", "university", "college")
+    kinds = ("school", *CAMPUS_KINDS)
+    # A campus way can carry the institution's only Wikidata link (Chiba University).
     mp = osm_features.read(extract, "multipolygons", columns=["name", "amenity", "other_tags"], bbox=bb,
-                           where="amenity IN ('school','university','college')")
+                           where=f"amenity IN {kinds}", keep_member_amenities=CAMPUS_KINDS)
     pts = osm_features.read(extract, "points", columns=["name", "other_tags"], bbox=bb,
                             where=" OR ".join(f"other_tags LIKE '%\"amenity\"=>\"{k}\"%'" for k in kinds))
     import routes as rt
@@ -1240,7 +1242,8 @@ def osm_education(city, boundary, extract):
             continue
         rows.append((k, r.name or "", r.geometry.y, r.geometry.x, 0.0, rt.tag(r.other_tags, "wikidata"), ""))
     out = pd.DataFrame(rows, columns=["kind", "name", "lat", "lon", "m2", "wikidata", "wkt"])
-    out.to_csv(cache, index=False)
+    with shared_lock.staged(cache, suffix=".gz") as part:
+        out.to_csv(part, index=False)
     print(f"  OSM education: {len(mp):,} sites, {len(pts):,} points ({n_dup} inside a site); {time.time() - t0:.0f} s", flush=True)
     return out
 
@@ -1411,7 +1414,7 @@ def not_campus(name):
     return pd.Series(name).fillna("").astype(str).str.contains(NOT_CAMPUS).to_numpy()
 
 
-def institution_of(q, counts, parents):
+def institution_of(q, counts, parents, pools=None):
     """(institution, its count, how) of a site's Wikidata id: the id when it has a count, else its
     smallest counted parent (T-3216), else ("", nan, "area")."""
     own = (counts.get(q) or (None,))[0] if q else None
@@ -1419,8 +1422,10 @@ def institution_of(q, counts, parents):
         return q, float(own), "count"
     ps = (parents.get(q) or {}) if q else {}
     if ps:
-        p = min(ps, key=ps.get)
-        return p, float(ps[p]), f"parent {p}"
+        def size(p):
+            return pools[p]["raw"] if pools and p in pools else ps[p]
+        p = min(ps, key=lambda k: (size(k), k))
+        return p, float(size(p)), f"parent {p}"
     return "", np.nan, "area"
 
 
@@ -1552,10 +1557,12 @@ def campus_fill(total, weight, cap):
     return out, max(left, 0.0)
 
 
-def education_osm(city, boundary, kids):
+def education_osm(city, boundary, kids, extract=None):
     import canada
     cfg = b.CITIES[city]
-    ed = osm_education(city, boundary, cfg["extract"])
+    ed = osm_education(city, boundary, extract)
+    if ed is None:
+        raise SystemExit(f"{city}: missing education cache, rebuild the pack first")
     stem, header, buf, cells = canada.pack_cells(city)
     arr = {a["name"]: a for a in header["arrays"]}
     pop = np.frombuffer(buf, "<f4", arr["pop"]["count"], arr["pop"]["offset"]).astype(np.float64)
@@ -1599,7 +1606,7 @@ def education_osm(city, boundary, kids):
             enr = (enr + children * (near_home / max(children.sum(), 1e-9))).astype("<f4")
             coverage += f"; the {near_home / pupils:.1%} of pupils the sites cannot hold by children, at school where they live"
     # universities and colleges: Wikidata students by institution (or its parent's), other sites by area
-    uni = ed[ed.kind.isin(["university", "college"]).to_numpy() & inb].copy()
+    uni = ed[ed.kind.isin(CAMPUS_KINDS).to_numpy() & inb].copy()
     ids = uni.wikidata[uni.wikidata != ""].tolist()
     wd = wikidata_students(ids)
     parents = wikidata_parents([q for q in set(ids) if not wd.get(q, (None,))[0]])

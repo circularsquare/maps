@@ -1,20 +1,20 @@
-"""OSM element caches and polygon geometry. Campus outlines and extra car ferry ways
-also use the Overpass request helpers. Data (c) OpenStreetMap contributors, ODbL."""
+"""OSM element caches, polygon geometry and realnet's rate-limited queries.
+Data (c) OpenStreetMap contributors, ODbL."""
 import gzip
 import json
 import os
+import re
 import time
 
 import requests
+
+import shared_lock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 # Overpass answers a bare client with 406 or a false 429; a descriptive agent, no personal details.
 UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
-# tried in turn; 2026-10-12 the main instance answered 504 to every park tile while private.coffee
-# answered in seconds (T-196), so it goes first
-OVERPASS = ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter",
-            "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+OVERPASS = "https://overpass-api.de/api/interpreter"
 STATUS = "https://overpass-api.de/api/status"
 
 
@@ -53,38 +53,44 @@ def write_cache(name, data):
         os.remove(plain)
 
 
-def post_query(url, q, timeout):
-    # Requests raises RequestException for invalid JSON too, so decoding belongs inside the attempt.
-    r = requests.post(url, data={"data": q}, headers=UA, timeout=timeout)
-    return r, r.json() if r.status_code == 200 else None
-
-
 def query(name, q):
-    """The answer to one Overpass query, from the first server in OVERPASS that gives one (up to 6 tries, each
-    server in turn); `name` labels the messages."""
-    for attempt in range(6):
-        url = OVERPASS[attempt % len(OVERPASS)]
-        try:
-            r, data = post_query(url, q, timeout=600)
-        except requests.RequestException as ex:
-            print(f"  {name}: {url} failed ({ex}); retrying", flush=True)
-            time.sleep(10)
-            continue
-        if r.status_code == 200:
-            if data.get("remark", "").lower().startswith("runtime error"):
-                print(f"  {name}: {data['remark']}", flush=True)
-                time.sleep(30)
-                continue
-            return data
-        print(f"  {name}: {url} said {r.status_code}", flush=True)
-        if r.status_code == 429:
+    """Wait up to ten minutes across all attempts for the server to offer a slot."""
+    with shared_lock.held("overpass", name):
+        remaining = 600
+        last = "no status"
+        for attempt in range(6):
+            deadline = time.monotonic() + remaining
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise SystemExit(f"{name}: Overpass failed waiting for a slot: {last}")
+                try:
+                    r = requests.get(STATUS, headers=UA, timeout=min(30, left))
+                    last = f"HTTP {r.status_code} {r.text.strip()}"
+                    if r.status_code == 200 and re.search(r"(?m)^[1-9]\d* slots? available now\.?\s*$", r.text):
+                        remaining = deadline - time.monotonic()
+                        break
+                except requests.RequestException as ex:
+                    last = str(ex)
+                print(f"  {name}: waiting for Overpass: {last}", flush=True)
+                time.sleep(max(0, min(10, deadline - time.monotonic())))
             try:
-                print("  status: " + requests.get(STATUS, headers=UA, timeout=30).text.replace("\n", " | "), flush=True)
-            except requests.RequestException:
-                pass
-        # a 504 is the server's gateway giving up, not a rate limit: try the next server soon
-        time.sleep(30 if r.status_code == 429 else 10)
-    raise SystemExit(f"{name}: Overpass failed")
+                r = requests.post(OVERPASS, data={"data": q}, headers=UA, timeout=600)
+                last = f"HTTP {r.status_code}"
+                if r.status_code == 200:
+                    data = r.json()
+                    if isinstance(data, dict) and str(data.get("remark", "")).lower().startswith("runtime error"):
+                        last = data["remark"]
+                    elif isinstance(data, dict) and isinstance(data.get("elements"), list):
+                        return data
+                    else:
+                        last = "unreadable answer"
+            except requests.RequestException as ex:
+                last = str(ex)
+            print(f"  {name}: Overpass: {last}", flush=True)
+            if attempt < 5:
+                time.sleep(10)
+        raise SystemExit(f"{name}: Overpass failed after 6 tries: {last}")
 
 
 def polygon(el):

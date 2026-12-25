@@ -365,16 +365,19 @@ def label(extract):
     return extract if isinstance(extract, str) else " + ".join(extract)
 
 
-def read(extract, layer, columns=None, bbox=None, mask=None, where=None):
+def read(extract, layer, columns=None, bbox=None, mask=None, where=None, *, keep_member_amenities=()):
     """Rows of the cached `layer` ("points" or "multipolygons", as GDAL names the .pbf's) as
     pyogrio.read_dataframe would give them from the .pbf: same filters, same order. `extract`
     may be a list of extracts: Geofabrik's regions overlap along their borders, so an object in
-    two of them is kept once (by `seq`, its OSM id; T-431)."""
+    two of them is kept once (by `seq`, its OSM id; T-431). A member way with an amenity in
+    `keep_member_amenities` has its own identity even when its relation is returned."""
     import pandas as pd
     import pyogrio
     exs = [extract] if isinstance(extract, str) else list(extract)
     areas = layer != "points"
     helpers = ["seq"] + (["osm_id", "member_of"] if areas else [])
+    if areas and keep_member_amenities and columns is not None and "amenity" not in columns:
+        helpers.append("amenity")
     cols = None if columns is None else list(dict.fromkeys(list(columns) + helpers))
     parts = []
     for e in exs:
@@ -386,7 +389,10 @@ def read(extract, layer, columns=None, bbox=None, mask=None, where=None):
         rels = set(df["osm_id"].dropna())
         member = [any(r in rels for r in s.strip(",").split(",")) if isinstance(s, str) else False
                   for s in df["member_of"]]
-        df = df[~np.array(member, bool)]
+        keep = ~np.array(member, bool)
+        if keep_member_amenities:
+            keep |= df["amenity"].isin(keep_member_amenities).to_numpy()
+        df = df[keep]
     drop = [c for c in helpers if columns is None or c not in columns]
     return df.sort_values("seq", kind="stable").drop(columns=drop).reset_index(drop=True)
 

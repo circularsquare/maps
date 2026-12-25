@@ -16,9 +16,8 @@ Sources (put them in data/raw/):
   gedtm30/gedtm_rf_m_240m_v1.2.tif  as zone_terrain.py
   world_field/wikidata_links.json   as world_field.py (T-375)
   market_drives/car_ferries.tsv   OSM's ferries (every route=ferry with its access tags; `carries_cars` picks
-      the car ferries), fetched from QLever's OSM planet on the first build ((c) OpenStreetMap contributors, ODbL), and
-  market_drives/car_ferries_extra.json   the ferries in EXTRA_WAYS, from Overpass; the work folder's
-      car_ferries.npy is made from both whenever either is newer
+      the car ferries), fetched from QLever's OSM planet on the first build ((c) OpenStreetMap contributors, ODbL).
+      The work folder's car_ferries.npy is made again whenever the TSV is newer.
   data/ne_10m_lakes/ne_10m_ocean.shp  Natural Earth's 1:10m ocean (public domain)
   and data/terrain/world.water      pipeline/world_water.py (T-1285); data/packs/<id>.market.json the zones
 
@@ -119,11 +118,6 @@ FERRIES_HEAD = "?osm\t?mc\t?mv\t?vh\t?acc\t?geometry"  # a cached file with anot
 # Niigata - Akita); the passenger boats among them mostly cost more than the road round (notes/T-2426.md)
 UNTAGGED_CAR_FERRY_KM = 50.0
 ACCESS_YES = ("yes", "designated", "permissive", "destination", "customers")
-# QLever's planet is a snapshot, so a ferry tagged since is missing from it: the OSM ways listed here
-# are fetched from Overpass as they are now. Drop an id once QLever's list holds it (T-4710's
-# Yawatahama - Usuki ways, 412851835 and 1580480203, were dropped 2026-12-06).
-EXTRA_WAYS = ()
-FERRIES_EXTRA = TW / "data" / "raw" / "market_drives" / "car_ferries_extra.json"
 
 
 def log(*a):
@@ -233,10 +227,8 @@ def burn_links(water):
 
 
 def fetch_ferries():
-    """FERRIES_SRC from QLever (TSV: id, motorcar, motor_vehicle, vehicle, access, WKT) and FERRIES_EXTRA
-    from Overpass, each when missing or from another query."""
+    """Fetch QLever's ferry TSV when missing or from another query."""
     import requests
-    import overpass
     ua = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
     if not FERRIES_SRC.exists() or FERRIES_SRC.open(encoding="utf-8").readline().rstrip("\n") != FERRIES_HEAD:
         for attempt in range(3):  # a gateway error (502, 504) is the server's, and passes
@@ -247,13 +239,6 @@ def fetch_ferries():
             time.sleep(30)
         r.raise_for_status()
         shared_lock.write_atomic(FERRIES_SRC, r.content)  # UTF-8; r.text would guess Latin-1 from the bare content type
-    ids = list(EXTRA_WAYS)
-    if not FERRIES_EXTRA.exists() or json.loads(FERRIES_EXTRA.read_text(encoding="utf-8"))["ids"] != ids:
-        q = "[out:json][timeout:120];way(id:" + ",".join(map(str, ids)) + ");out geom;"
-        lines = [[[p["lon"], p["lat"]] for p in e["geometry"]] for e in overpass.query("car ferry ways", q)["elements"]] if ids else []
-        if len(lines) != len(ids):
-            raise RuntimeError(f"Overpass returned {len(lines)} of the {len(ids)} extra car ferry ways")
-        shared_lock.write_atomic(FERRIES_EXTRA, json.dumps({"ids": ids, "lines": lines}))
 
 
 def carries_cars(motorcar, motor_vehicle, vehicle, access, km):
@@ -293,9 +278,8 @@ def wkt_lines(g):
 
 
 def ferry_lines():
-    """OSM's car ferries (`carries_cars`) as lon/lat polylines: the ways, the lines of route relations,
-    and the EXTRA_WAYS."""
-    out = [[tuple(p) for p in ln] for ln in json.loads(FERRIES_EXTRA.read_text(encoding="utf-8"))["lines"]]
+    """OSM's car ferry ways and route relations as lon/lat polylines."""
+    out = []
     unq = lambda v: v[1:v.rindex('"')] if v.startswith('"') else v
     for ln in FERRIES_SRC.read_text(encoding="utf-8").splitlines()[1:]:
         f = ln.split("\t")
@@ -307,10 +291,10 @@ def ferry_lines():
 
 def ferry_cells(work: Path):
     """The lattice cells (flat indices, ascending) under OSM's car ferries, cached in the work folder
-    (made again when FERRIES_SRC or FERRIES_EXTRA is newer; delete them to fetch the ferries again)."""
+    (made again when FERRIES_SRC is newer)."""
     path = work / "car_ferries.npy"
     fetch_ferries()
-    if path.exists() and path.stat().st_mtime >= max(p.stat().st_mtime for p in (FERRIES_SRC, FERRIES_EXTRA) if p.exists()):
+    if path.exists() and path.stat().st_mtime >= FERRIES_SRC.stat().st_mtime:
         return path
     cells = []
     lines = ferry_lines()

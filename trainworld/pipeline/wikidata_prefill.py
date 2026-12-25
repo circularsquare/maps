@@ -3,8 +3,7 @@ workers find every answer on disk instead of asking one pack at a time (429s at 
 
     python pipeline/wikidata_prefill.py [--into DIR] [--no-airports]
 
-- University and college ids of every OSM education cache in data/raw/tier0, of every staged
-  campus answer and of the world's campus bands (campus_outlines.py): their student counts
+- University and college ids from registered packs' education caches: their student counts
   (tier0.wikidata_students), then their parents (tier0.wikidata_parents), as tier0.education_osm
   asks, and the counted institutions' labels (tier0.wikidata_labels); then the world table of
   institutions (campus_pools.py build, T-3273).
@@ -21,35 +20,16 @@ import shutil
 import sys
 import time
 
-import pandas as pd
-
 import build_city as b
-import campus_outlines
+import campus_pools
 import enrich_airports as air
 import tier0
 
 CHUNK = 2000  # ids a call, so a failure keeps what came before (each call writes the cache once)
 
 
-def campus_ids():
-    ids = set()
-    import overpass
-    for w, e in campus_outlines.BANDS:  # the world's, for campus_pools (T-3273)
-        for k in campus_outlines.KINDS:
-            n = campus_outlines.band_name(k, w, e)
-            if overpass.cache_path(n):
-                ids |= {e_["tags"]["wikidata"] for e_ in overpass.read_cache(n).get("elements", [])
-                        if e_.get("tags", {}).get("wikidata")}
-    for p in glob.glob(tier0.raw("osm_education_*.csv.gz")):
-        ed = pd.read_csv(p, keep_default_na=False, usecols=["kind", "wikidata"])
-        ids |= set(ed.wikidata[ed.kind.isin(["university", "college"]) & (ed.wikidata != "")])
-    staged = 0
-    for p in glob.glob(os.path.join(campus_outlines.TIER0, "campus", "*.json.gz")):
-        # every tagged id of the answer: a few more than campus_outlines.rows keeps, which costs nothing
-        data = overpass.read_cache(campus_outlines.name(os.path.basename(p)[:-8]))
-        ids |= {e["tags"]["wikidata"] for e in data.get("elements", []) if e.get("tags", {}).get("wikidata")}
-        staged += 1
-    return sorted(ids), staged
+def campus_ids(sites):
+    return sorted(set(sites.wikidata) - {""})
 
 
 def airport_codes():
@@ -74,8 +54,9 @@ def main(args):
         tier0.raw = lambda *p: os.path.join(d, *p) if p and p[0].startswith("wikidata_") else real_raw(*p)
         air._cache_path = lambda: os.path.join(d, air.BOARDINGS_CACHE)
     t0 = time.time()
-    ids, staged = campus_ids()
-    print(f"{len(ids):,} university and college ids ({staged} staged campus answers), {time.time() - t0:.0f} s to list", flush=True)
+    sites = campus_pools.world_sites()
+    ids = campus_ids(sites)
+    print(f"{len(ids):,} university and college ids, {time.time() - t0:.0f} s to list", flush=True)
     counts = {}
     for i in range(0, len(ids), CHUNK):
         counts.update(tier0.wikidata_students(ids[i:i + CHUNK]))
@@ -90,8 +71,7 @@ def main(args):
     for i in range(0, len(inst), CHUNK):
         tier0.wikidata_labels(inst[i:i + CHUNK])
         print(f"  labels: {min(i + CHUNK, len(inst)):,}/{len(inst):,}, {time.time() - t0:.0f} s", flush=True)
-    import campus_pools
-    campus_pools.main(["build"] + (["--into", d] if "--into" in args else []))
+    campus_pools.main(["build"] + (["--into", d] if "--into" in args else []), sites=sites)
     if "--no-airports" not in args:
         codes = airport_codes()
         got = air.fill_wikidata_boardings(codes)

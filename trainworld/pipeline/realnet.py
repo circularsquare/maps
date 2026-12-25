@@ -1577,13 +1577,10 @@ def cmd_resave():
         print("\n  ".join([f"{len(stopped)} lines stop, as they do when this tree opens the original:", *stopped]))
 
 
-OVERPASS = "https://overpass-api.de/api/interpreter"
-
-
 def cmd_fetch_osm():
     """Rail route relations (train, subway, light rail, tram, monorail) in the pack's boundary box,
     with their stops, platforms (as centres), route masters and stop areas -> data/raw/t509/osm_<pack>.json."""
-    import requests
+    import overpass
     city = sys.argv[2]
     pack = CITIES[city]["pack"] if city in CITIES else city
     w, s, e, n = boundary(pack).bounds
@@ -1600,12 +1597,11 @@ rel(bn.n)["public_transport"="stop_area"];
 out body;
 rel(bw.w)["public_transport"="stop_area"];
 out body;"""
-    r = requests.post(OVERPASS, data={"data": q}, headers={"User-Agent": "trainworld-pipeline/1.0 (rail network test sets)"}, timeout=400)
-    r.raise_for_status()
+    d = overpass.query(f"rail routes for {pack}", q)
     p = os.path.join(RAW, "t509", f"osm_{pack}.json")
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    open(p, "wb").write(r.content)
-    d = r.json()
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(d, f)
     print(f"{len(d['elements'])} elements ({sum(1 for x in d['elements'] if x.get('tags', {}).get('type') == 'route')} routes) -> {p}")
 
 

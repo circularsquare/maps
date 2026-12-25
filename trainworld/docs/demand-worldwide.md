@@ -133,13 +133,16 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   hook) matter little for commuting. **District totals matter in old dense centres**: GHSL put
   12-19% too many people in London's central boroughs before scaling (T-288).
 - **Universities** are OSM campuses with Wikidata student counts, which few OSM campuses carry,
-  so most are sized by area. A campus item with no count takes its institution's (part of, parent
+  so most are sized by area. The education cache keeps university and college ways even when
+  they form part of a larger relation, since a member may hold the only Wikidata link.
+  A campus item with no count takes its institution's (part of, parent
   organisation, occupant or operator: UBC Vancouver's is UBC's 71,201; T-3216), and a campus with
   no count whose name holds a counted institution's Wikidata label takes that one's (two words or
   four CJK characters at least, a label no sister institution's name also holds, within 500 km of
-  one of its tagged sites: Ming Chuan's untagged Taipei campus); of several, the smallest count. An
-  institution's count is shared over all its campuses in the world (`campus_pools.py`, from the
-  worldwide campus bands; T-3273), by area, every campus but the main one (its own tagged site,
+  one of its tagged sites: Ming Chuan's untagged Taipei campus); of several, the smallest count.
+  Use the largest of the institution's own cached figure and all figures reported for it as a
+  parent across its sites. Share that count over its campuses inside registered pack outlines (`campus_pools.py`,
+  from each pack's education cache, T-3273), by area, every campus but the main one (its own tagged site,
   else its biggest) at most 1,872 x hectares^0.31 and the rest on the main, so no count is placed
   twice and a branch takes a branch's share (UBC Okanagan 8,625, Vancouver 62,342). A counted
   member's count comes off its parents' (a system's count holds its universities': the Texas A&M

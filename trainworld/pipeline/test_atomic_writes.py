@@ -166,9 +166,8 @@ class MarketDrivesAtomic(unittest.TestCase):
     def test_ferry_cells_staged_and_survives_mid_write_crash(self):
         with tempfile.TemporaryDirectory() as d:
             work = Path(d)
-            src, extra = work / "f.tsv", work / "x.json"
-            src.write_text(MD.FERRIES_HEAD + "\n", encoding="utf-8")
-            extra.write_text(json.dumps({"ids": [], "lines": [[[0.0, 0.0], [0.0, 0.1]]]}), encoding="utf-8")
+            src = work / "f.tsv"
+            src.write_text(MD.FERRIES_HEAD + '\nway/1\t"yes"\t\t\t\tLINESTRING(0 0,0 0.1)\n', encoding="utf-8")
             out_path = work / "car_ferries.npy"
             # Seed an older valid file and bump source mtime so ferry_cells rebuilds it.
             old_arr = np.array([10, 20, 30], dtype=np.int64)
@@ -179,8 +178,7 @@ class MarketDrivesAtomic(unittest.TestCase):
                 f.write(b"TRUNCATED")
                 raise RuntimeError("killed mid-save")
 
-            with mock.patch.object(MD, "FERRIES_SRC", src), mock.patch.object(MD, "FERRIES_EXTRA", extra), \
-                    mock.patch.object(MD, "fetch_ferries"):
+            with mock.patch.object(MD, "FERRIES_SRC", src), mock.patch.object(MD, "fetch_ferries"):
                 with mock.patch.object(MD.np, "save", side_effect=crash_save):
                     with self.assertRaises(RuntimeError):
                         MD.ferry_cells(work)

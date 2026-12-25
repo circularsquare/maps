@@ -1152,3 +1152,7 @@ if __name__ == "__main__":
     else:
         for i in ids or ["nyc"]:
             main(i)
+            cfg = CITIES[i]
+            if cfg.get("extract") and not cfg.get("tier0"):
+                import tier0
+                tier0.osm_education(i, tier0.pack_outline(i), cfg["extract"])

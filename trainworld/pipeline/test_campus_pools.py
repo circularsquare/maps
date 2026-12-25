@@ -1,11 +1,15 @@
 """T-3273: an institution's count is shared over its campuses in the world, members' counts come off
 a system's, untagged campuses join by name, open universities are left out."""
+import os
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
-from shapely.geometry import box
+from shapely.geometry import MultiPolygon, box
 
 import campus_pools as cp
+import osm_features
 import tier0
 
 
@@ -21,6 +25,39 @@ LABELS = {"Q1": ["Ming Chuan University", "銘傳大學"], "Q2": ["Kennesaw Stat
 
 
 class CampusPools(unittest.TestCase):
+    def test_counted_campus_way_inside_relation(self):
+        # Chiba's Wikidata id belongs to one outer way of an untagged university relation.
+        way = box(0, 0, 0.005, 0.005)
+        second = box(0.01, 0, 0.02, 0.005)
+        areas = pd.DataFrame({
+            "osm_id": ["12", None, None], "seq": [12, osm_features.WAY + 1, osm_features.WAY + 2],
+            "name": ["University", "West campus", "School"], "amenity": ["university", "university", "school"],
+            "other_tags": ["", '"wikidata"=>"Q1"', ""], "geometry": [MultiPolygon([way, second]), way, second],
+        })
+        areas["member_of"] = [None, *osm_features._members(areas.iloc[1:], [True, True], areas.iloc[:1])]
+        with tempfile.TemporaryDirectory() as folder, patch.object(tier0, "raw", side_effect=lambda p: os.path.join(folder, p)), \
+                patch.object(osm_features, "build"), patch("pyogrio.read_dataframe", side_effect=[areas, areas, areas.iloc[:0]]):
+            self.assertEqual(list(osm_features.read("test", "multipolygons").name), ["University"])
+            tier0.osm_education("test", box(-1, -1, 1, 1), "test")
+            ed = tier0.osm_education("test")
+        self.assertEqual(list(ed.name), ["University", "West campus"])
+        rows, _ = tier0.university_sizes(ed, COUNTS, PARENTS)
+        self.assertEqual(list(rows.inst), ["Q1", "Q1"])
+        self.assertAlmostEqual(rows.weight.sum(), COUNTS["Q1"][0])
+
+    def test_registered_sites(self):
+        # docs/demand-worldwide.md "Universities": overlapping extract boxes must not double a site's share.
+        rows = sites([("university", "Ming Chuan Kinmen", 24.5, 118.4, 5e4, "Q3"),
+                      ("college", "National Open University Kinmen", 24.4, 118.3, 1e4, "Q6"),
+                      ("university", "Kennesaw State University", 34.0, -84.6, 8e5, "Q2"),
+                      ("school", "School", 24.4, 118.3, 1e4, "")])
+        with patch.object(tier0, "osm_education", side_effect=[rows, rows, None]) as read, \
+                patch.object(cp.market_pull, "outlines", side_effect=[
+                    ([box(118, 24, 119, 25)], ["west"], None), ([box(119, 24, 120, 25)], ["east"], None)]):
+            result = cp.world_sites(["west", "east", "missing"])
+        read.assert_called_with("missing")
+        pd.testing.assert_frame_equal(result, rows.iloc[:2])
+
     def table(self, extra=()):
         w = sites([("university", "Ming Chuan Kinmen", 24.5, 118.4, 5e4, "Q3"),     # Q1's branch, far away
                    ("university", "銘傳大學 桃園校區", 25.0, 121.3, 15e4, ""),       # untagged, joins Q1 by name
@@ -53,6 +90,26 @@ class CampusPools(unittest.TestCase):
         t, _ = self.table([("university", "System office", 33.7, -84.4, 1e4, "Q9")])
         self.assertEqual(t["pools"]["Q9"]["less"], 3000.0)
         self.assertEqual(t["pools"]["Q9"]["count"], 47000.0)
+
+    def test_site_order_does_not_choose_the_student_count(self):
+        # The largest parent figure puts the name match above Q9's count.
+        w = sites([("university", "East", 24.5, 118.4, 5e4, "Q3"),
+                   ("university", "West", 24.6, 118.4, 5e4, "Q4"),
+                   ("university", "Main", 24.7, 118.4, 5e4, "Q1"),
+                   ("college", "North", 25.0, 118.5, 5e4, "Q5"),
+                   ("college", "South", 24.8, 118.5, 5e4, "Q6"),
+                   ("college", "Ming Chuan University", 24.9, 118.4, 5e4, "Q6")])
+        parents = {"Q3": {"Q1": 15000}, "Q4": {"Q1": 6000}, "Q5": {"Q9": 12000}, "Q6": {"Q9": 8000}}
+        counts = {"Q1": COUNTS["Q1"]}
+        with patch.object(cp, "ANCHORS_MAX", 2):
+            table, named = cp.build(w, counts, parents, LABELS)
+            self.assertEqual(cp.build(w.iloc[::-1], counts, parents, LABELS), (table, named))
+        self.assertEqual(named, 0)
+        for q, expected in (("Q1", 15000), ("Q9", 12000)):
+            pool = table["pools"][q]
+            self.assertEqual(pool["raw"], expected)
+            self.assertEqual(pool["count"], expected)
+            self.assertAlmostEqual(sum(site[3] for site in pool["sites"]), expected, delta=0.2)
 
     def test_word_boundaries_and_cjk(self):
         n = cp._Names({"kennesaw state university": "Q2", "銘傳大學": "Q1"})

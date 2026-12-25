@@ -7,8 +7,6 @@ shipped tier 0 pack (docs/world-run.md "The light pass").
 Steps, in order (each its own process and log in ../artifacts/trainworld/light_pass/<batch>/):
   backup     data/packs and data/built/res9 into data/work/pre-T3244/ (`--backup NAME`: data/work/NAME/) as hard links (every writer replaces its
              file atomically, so a link keeps the old file at no space)
-  campus     campus_outlines.py split: each pack's universities and colleges with outlines (the bands must
-             be fetched: `campus_outlines.py fetch`)
   wikidata   wikidata_prefill.py: student counts, parents, labels and airport figures, 200 ids a query,
              then campus_pools.py build (each institution's count shared over its campuses in the world)
   through    merge_cells --through, --keep-going, N workers: "tier0 {id} --education --airports" for the
@@ -48,7 +46,7 @@ PACKS = TW / "data/packs"
 WORK = TW / "data/work"
 REG = TW / "app/src/game/registry.json"
 PLAN = HERE / "world_plan.json"
-STEPS = ["backup", "campus", "wikidata", "through", "cross", "market", "trips", "gate", "load", "freeze"]
+STEPS = ["backup", "wikidata", "through", "cross", "market", "trips", "gate", "load", "freeze"]
 BASELINE = MAPS / "artifacts/trainworld/t3244/baseline/packs_load_before.json"
 BASELINE_GATE = MAPS / "artifacts/trainworld/light_pass/baseline-head/gate"  # the gate on the packs before the pass
 PY = sys.executable
@@ -134,9 +132,6 @@ class Run:
             if not (dst / f).exists():
                 shutil.copy2(TW / "app/src/game" / f, dst / f)
         print(f"  backup: {n} files into {dst}", flush=True)
-
-    def campus(self):
-        self.step("campus", self.tw("campus_outlines", "split", *self.air, *self.rest))
 
     def wikidata(self):
         self.step("wikidata", self.tw("wikidata_prefill"))

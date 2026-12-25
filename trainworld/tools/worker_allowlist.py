@@ -50,7 +50,6 @@ PIPELINE_READS = {
     "world_plan.py": ("airports",),
     "admin_totals.py": ("check",),
     "brazil.py": ("check",),
-    "campus_outlines.py": ("status",),
     "everyday_rates.py": ("show",),
     "parts_run.py": ("--status",),
     "realauto.py": ("report",),
