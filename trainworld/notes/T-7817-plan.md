@@ -1,5 +1,7 @@
 # T-7817 plan: a camera move costs little, with all cities on too
 
+**Call made mid-build, 12-25 13:50 (orchestrator, answering t7817's question 1):** Don't fight this game: the reload ran past its limit and left the page half replaced. I can't restart it inside your run, but a resume opens a save from the start with a much longer wait. So write the code and typecheck now, then report 'Code written' with Fate: left: the before and after run, and name the save and scene you want open first (asia-A.save?). I resume you with that save already loaded. After that load use no reload to another big save; if you need the second scene (Tel Aviv), say so in the report and it gets its own resume. For the before figure, landing 1's numbers in the plan's notes count if the scene is the same. Question: "Hosted :6169 timed out on reload asia-A.save at 60s. Status says nyc ready but do state.counts() gives null reading page and reload with --timeout 170 gives null reading close. Could you restart the hosted game with a longer ready timeout for my landing 2 before and after checks, or advise? I would keep the same hosted setup."
+
 Written 2026-12-25 against master 395f6cd8c, from notes/T-7817-measure.md, the measurer's CPU profiles and the code. No game was run for
 it. Two landings, each on its own; landing 2 waits for t7788. Neon's check (notes/T-7817-check.md) is folded in. No track rule rows added or removed.
 
