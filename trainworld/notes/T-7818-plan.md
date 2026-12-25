@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-25 14:36 (orchestrator, to t7818):** Good notes: row 7 found a real fault and it is fixed, the rest was scenes. The rerun limit now refuses the test, which is right: don't look for another way to run it. Move the scene as you described (row 8b's crossover at 1610..1690; if that needs anything more, drop row 8b and name it), run agent_cargo.py check, and report 'Code written' with Fate: left: this test, then the full run. I resume you for exactly that, and the resume may run it again.
 
+**Call made mid-build, 12-25 14:40 (orchestrator, to t7818):** Run the t7818 test once now. If row 8b's scene still doesn't build, drop that row; if another row fails, stop and report the numbers. When it passes: the full Rust run (agent_cargo.py test --full), WASM, edit-work.mjs --saves typical, then --saves big, held-saves, gates. List each changed expectation in the older tests (edit_table_tests branch_off_a_station, answer_tests t7227) old and new with why. Report Fate: done if all hold.
+
 Anita, 12-25: "i think we should improve station length expansion. i think it currently only attempts to extend like equally in both directions? but often
 theres a barrier on one end and no barrier on the other. so we could try extending in either direction as well?"
 
