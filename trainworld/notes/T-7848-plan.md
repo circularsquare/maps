@@ -1,5 +1,11 @@
 # T-7848 plan: any city with track can be deactivated, with the lines that run there
 
+**Checked 12-25**: `T-7848-check.md` (VERDICT: simplest, pass with fixes) and three reads (`T-7848-read-*.md`). What that adds, and it wins over the text below:
+1. `trackCities(w)` is worked out again when `zonesIn()` changes as well as `w`, as `midZone` does: zone outlines load late.
+2. `time.ts` is not the builder's: the orchestrator runs it. The builder's own check on load is the count of asks in `inactive_tests.rs`.
+3. Opening the Deactivate mode must frame cities with only track too: `locateAllCities` (locate.ts, called by cityPicks.ts) fits stations only today. Add those two files to the change.
+4. Left out on purpose: a spreading terminal whose spare platform's crossover lies over the border in a deactivated city, while the station and the line's own track don't. Rare, and it costs only that crossover's upkeep.
+
 Written 12-25 from the code on master and counts over 48 saves (the last section). Nothing is built. Paths are under `trainworld/`.
 
 Anita, 12-25: "for city deactivation, we currently only show bubbles for zones that have stops. some zones dont have stops but do have track. theyre not disableable. so u just have to pay upkeep for their track. so i guess we should allow deactivating any zone with track?" Asked whether track that running trains use there keeps its upkeep: "if a line runs on track in a deactivated city, it should deactiate the line."
