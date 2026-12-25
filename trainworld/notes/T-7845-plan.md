@@ -64,9 +64,13 @@ track missing"), then T-7767 in the same files. Checked 12-25, `notes/T-7845-che
 
 ## Production files
 
-- trainworld/app/src/game/routeFaults.ts, trainworld/app/src/game/routeFaults.test.ts (new), trainworld/app/src/map/routeMarks.ts, trainworld/app/src/map/stopMarkers.ts#words, #unreachable
+- trainworld/app/src/game/routeFaults.ts, trainworld/app/src/game/routeFaults.test.ts (new), trainworld/app/src/map/routeMarks.ts
 - trainworld/app/src/ui/TroubleList.tsx#itemsOf, trainworld/app/src/ui/inspector/LineInspector.tsx, trainworld/app/src/i18n/messages/en.json
 - trainworld/docs/ui-building.md, trainworld/docs/ui-inspectors.md, trainworld/changelog/next.json
+
+## Last, once T-7832 is on master
+
+The stop's hover text: `words` and `unreachable` in the stop marker file (`app/src/map/`). T-7832 holds that file until it lands, so it is not in the list above.
 
 ## Not here
 
