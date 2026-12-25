@@ -24,9 +24,17 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-94",
-    "title": "Rule: no second round for rare leftovers",
-    "text": "docs/orchestrator/tasks.md. Now: 'Rewrite a field, never append. A task that stays open becomes the part that's left (finish --left), with a Goal that says what the rest would still give a player. If that isn't worth doing, with a second opinion when unsure, close it.' New last sentence: 'If no player has hit what's left, close it and note it as a known edge.' OK?",
+    "id": "a-2026-12-24-97",
+    "title": "When a small leftover may be closed",
+    "text": "docs/orchestrator/tasks.md. Now: 'If that isn't worth doing, with a second opinion when unsure, close it.' New: 'A task closes only when its goal is met for players. If all that's left is a rare case no player has reported, close it, list that case in its note and in the report, and reopen it if a player reports it.' OK?",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-98",
+    "title": "Lines getting their trains back by themselves (T-7739)",
+    "text": "Rule: a line runs the number you set, or as many as fit right now. If full track cuts a line from every 6 min to every 64, it goes back to 6 once there is room, always, and the box says so. She said yes earlier; after her 'nothing reverts by itself' it is asked again. I'd keep it. The other way: it stays at 64 with a button to go back to 6.",
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
