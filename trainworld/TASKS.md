@@ -125,6 +125,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
+- T-7794 [P3] {L:loading} The browser tab's memory stops growing between versions
+  - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
+  - Goal: The cause of the growth is known, and it is gone or worth what it costs
+  - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -190,6 +194,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7724 made pointing at such a station quick, but its platform button still prices 51 places on the big save's line 50 at station 4991: about 60 s for two clicks. One side can't reach its platform at the best place, so every place is tried, and no estimate holds for those tries.
   - Goal: A click on the platform button of a one-way station takes under about 2 seconds on either side
   - Other: notes/T-7724.md; after T-7724 and T-7744
+- T-7792 [P3] {L:edit-speed} One-way platform lines are rebuilt only by edits near them
+  - Context: From T-7589's review (r-9a59ccf6), by reading: every edit anywhere on the map rebuilds each line that stops at a one-way platform (Network::back_watch), though the rule says only edits nearby. Not measured.
+  - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
+  - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -786,6 +794,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that isn't running, adding or removing a stop beside a waypoint leaves the waypoint's stored pair of stops no longer side by side. Its row disappears and the next save, autosave included, leaves the waypoint out. Found by reading and confirmed by a second reader, not reproduced.
   - Goal: The waypoint keeps its row and is still there after saving and loading
   - Other: notes/T-7782-check.md section 6: about 10 lines in write_lrw1, write_lrw2 and line_vias, no load change; after T-7777 frees wasm/vias.rs
+- T-7793 [P3] {L:track-rework} Shift over a one-way stop no longer says Unreachable stop
+  - Context: From T-7548's landing (r-20a68174): holding Shift over a station that trains reach only one way shows 'Unreachable stop' above 'Shift click to add a one way stop', which says two opposite things (stopMarkers.ts).
+  - Goal: The hover says only what Shift click will do
+  - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
