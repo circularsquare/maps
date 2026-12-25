@@ -46,7 +46,7 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 - New translations for every string since 0.5.1.1; Anita's OK on new player text.
 - World data since the live freeze: newest 20261224-142150. 126 zones moved more than 20% (moved.md in the freeze folder); Afghanistan's trips to
   other zones are up 20-30%. Say so in the notes to players if the final freeze still shows it.
-- The server deploy (T-7293, T-7296, T-5868, T-7596's server part) waits for her word.
+- The server deploy (T-7293, T-7296, T-5868, T-7596's server part) waits for her word. With it: the country, region and continent tables (53 ids added 12-24, uncommitted in shonei-server): 33 Canadian regions and Anse a Galets are missing live, so their points probably miss those boards.
 - `release-findings.md`, the loading benchmark against 0.5.1.1, held saves in full.
 - Held saves in full: `trainsworld-game-day-324.save` lines 16, 32, 33, 36, 55, 125 load on other routes since T-7618. Accepted 12-24 (L16 runs its saved 50 km where the old search limit gave 105; the others change by 10 s or less; notes/T-7618.md): approve with `--pin "trainsworld-game-day-324.save:16,32,33,36,55,125"`.
 
