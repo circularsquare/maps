@@ -1,0 +1,11 @@
+Checked Landing 1 of [T-7801-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7801-plan.md#L34-L82) against master (`git grep` across `trainworld/` and reading the target code).
+
+No missed external readers:
+- `set_end_id` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L1058-L1065)) and `set_end_join` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L1068-L1075)) are `pub(super)` and called only at the exact sites listed in [T-7801-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7801-plan.md#L65-L66).
+- `link_end` ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1566)) is called only by `link_ends` ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1632)) and `add_track` ([crossings.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossings.rs#L649)), both named.
+- `link_ends`, `bundle_ends`, and `pair_route_ends` are private and called only in `route_op_as` ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1304-L1312)).
+- `convert_node` callers outside `route.rs` are [conns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/conns.rs#L977) and [decode.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/decode.rs#L688) (both listed), plus test helpers [conns_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/conns_tests.rs#L23) and [passloop_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/passloop_tests.rs#L259); `convert_node` itself is unchanged.
+- `end_id_now` with a dead-end station stub (`dest != pe` at [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1847-L1852)) always hits `ops`, because `end_station_shift` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L259)) inserts the stub `Op::Edge` into `r.ops` carried through `Resolved::route_ops` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L27-L37)).
+- No `app/`, `checks/`, or `tools/` code references any of the moved helpers; Landing 1 changes no emitted `Op`s, `preview_dots`, pricing, UI, or WASM exports.
+
+MISSED: none
