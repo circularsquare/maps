@@ -32,8 +32,8 @@ On her yes: make the changes with `tools/tasks.py`, tell the orchestrator (who c
 
 ## Design questions passed to me
 
-- T-7727 B2, offers for a crossover that makes the way 1.5 times shorter but saves 20 s or less, with Auto-build on. Settled by the lead 12-25 from her 12-23 rule ("it doesnt save much time then we shouldn't"): the game stops offering them.
-- A waypoint clicked past the last stop: is it listed before that stop? Open. To settle with T-7782: first read what trains do there, then compare with a stop clicked in the same place. Ask her only if the goals don't settle it.
+- (At the top of T-7727's plan.) T-7727 B2, offers for a crossover that makes the way 1.5 times shorter but saves 20 s or less, with Auto-build on. Settled by the lead 12-25 from her 12-23 rule ("it doesnt save much time then we shouldn't"): the game stops offering them.
+- A waypoint clicked past the last stop: is it listed before that stop? Open. From the orchestrator, no words of hers: since T-7447 (on 8800), Shift and a click near the end of a dead end past the last station adds a waypoint that the stop list puts before the last stop. She was asked on 12-25 and hasn't answered; don't ask again before T-7782. To settle with T-7782: first read what trains do there, then compare with a stop clicked in the same place. Ask her only if the goals don't settle it.
 
 ## Her decisions on track
 
