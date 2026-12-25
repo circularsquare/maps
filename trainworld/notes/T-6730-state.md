@@ -48,6 +48,11 @@ Dry, nothing written to the pipeline. Whole output: `artifacts/trainworld/scratc
 staying wrong. No answer yet. After her yes: rewrite T-6730-plan.md (yardstick, density, distance, regional income, landings A3, B, C, D, F, G as in
 T-7600-joint.md; E and everything for "elsewhere" gone), have it checked, send T-7600 what changed (draw by people x income: joint file section 6).
 
+**She asked where 2.5 comes from (12-24 night).** It was a hand pick: only 2, 2.5 and 3 had been tried. Seven sizes since (r14/nb9.py, nb9.txt, with
+the candidate's other two rules): Norway's real trips fit under no border from about 1.6 x W, New Zealand's and Britain's from 1.25; Iceland needs about
+3, Macau more than 3. Totals at x1.2: 14.78M at 1.5, 15.10M at 2, 15.43M at 2.5, 15.77M at 3. No count of no-border trips exists to fit it to. My
+recommendation is now **2 x W**: the smallest round size that works for all but Iceland and Macau, and nearest domestic. Awaiting her answer.
+
 **For the rewrite, from the T-7600 session (12-24 night, after its plan check; details T-7600-joint.md section 4, T-7600-plan.md landing B and "Order
 around the switch"):** its landing B gives all four numbers of a place (leaving and arriving, nearby and faraway) for a domestic or an abroad pair, so F
 changes only the answers abroad and visitors need no pass of their own (85 min). The four switches (domestic, income by region, visitors, F) are ONE
