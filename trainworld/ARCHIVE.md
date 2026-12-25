@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture (2026-12-25): planned platforms and track in the station panel's picture have the built ones' shapes in a pale blueprint blue (--bp-fill), light and dark. Close check (Neon): done.
 - T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release (2026-12-25): held-saves.mjs --detours lists every detour in the held player saves and, against an earlier list, which are new, gone, longer or shorter; run by hand before a release. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7841 [P2] {L:demand-ideas} Long trips back in the purpose dropdown, dark green (2026-12-25): Long trips is a purpose like the others in the dropdown, Settings, One Rider and the breakdowns, in dark green, with figures that match the All purposes slice. Close check (Neon): done.
 - T-6172 [P2] {L:track-drawing} Construct button for the selected blueprints (2026-12-25): with blueprints selected, the bar's Construct button shows their price and builds exactly those pieces and stations, and C does the same; with none selected, C builds every enabled blueprint. Close check (Neon): done.

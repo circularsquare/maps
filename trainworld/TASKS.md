@@ -697,9 +697,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve (taking, 2026-12-25, agent t7828)
   - Context: Her 12-25, Manila: extended past Pasig River Ferry, the new track clips through the platform. It climbs to the bridge 490 m too early, so the station never pushes it aside. Plan: notes/T-7828-plan.md
   - Goal: Track drawn beside a curve follows it smoothly, climbs only before the water, and bends around platforms.
-- T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture
-  - Context: Her 12-25: 'itd be nice if like blueprinted platforms and track showed up kinda blueprint looking (blueish) in the platforms view'. Plan: notes/T-7830-plan.md
-  - Goal: The station panel's picture draws planned platforms and track in the map's blueprint look.
 - T-7833 [P3] {L:track-rework} A line broken by one-way track keeps its waypoints
   - Context: From T-7785's review, by reading, no player report: when making track one way breaks a line, its old route stays stored, so turning Exact stops off or a loop one way or both ways then can lose a waypoint or the way back's stops. set_line_exact and set_line_one_way ask for an empty path instead of a broken line.
   - Goal: Both switches treat every broken line the same and nothing the player placed is lost

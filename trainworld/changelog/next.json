@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1143",
+      "text": "blueprint platforms and track show up in blue in the station panel",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7830",
+      "by": "t7830",
+      "at": "2026-12-25T21:21:10Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c1142",
       "text": "added Long trips to the purpose dropdown and changed its color to dark green",
       "edited": null,
