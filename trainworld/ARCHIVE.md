@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6523 [P3] {L:accounts-server} An impossible score tops the profit leaderboard (2026-12-24): closed without code: Done as she asked 12-14: fares have a limit in the code. She turned down a limit on the server, so an edited page can still send any figure.
+- T-6911 [P4] {L:track-rework} A line may stay incomplete while it is being edited (2026-12-24): closed without code: Done: a stop always goes in, and a line with no route shows as broken (T-7162, T-7198, 49641a67c).
+- T-5653 [P3] {L:memory} Lighter memory setting for phones (2026-12-24): closed without code: Done: a phone player can deactivate cities, and a phone that runs out of memory opens without trips (T-7505, T-7717).
+- T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory (2026-12-24): closed without code: Done: deactivating cities takes their memory away; her North America save with 3 cities open takes 4.5 GB, was 7.7 (T-7505).
 - T-6598 [P2] {L:board} A new ask is checked against her answered ones (2026-12-24): closed without code: Done by 70b96e3cd: filing a question shows earlier matches first. Not all her old board answers are in the docs.
 - T-6312 [P3] {L:board} The board rebuilds faster (2026-12-24): closed without code: Done by d9d871cab: the board rebuilds only what changed.
 - T-5804 [P2] {L:checks} One approved cleanup command for freeing disk (2026-12-24): closed without code: Done: disk.py clears throwaway kinds daily, idle trees are parked, old trees are named every 12 hours.

@@ -504,12 +504,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
-  - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
-  - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
-  - Other: notes/T-5382-plan.md. Pausing a city, her 12-22 idea: notes/T-5382-pause-design.md, measured first.
-- T-5653 [P3] {L:memory} Lighter memory setting for phones
-  - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -743,10 +737,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: pack rather than drop, once closer to the limit. The games store has since moved to its own 50 GB volume (T-4159): cap 40 GiB, alert at 32 GiB. A backup stored as a difference is 6-16% of its size. Not urgent until the alert fires.
   - Goal: Packing deployed before the games store reaches its 32 GiB alert
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-6523 [P3] {L:accounts-server} An impossible score tops the profit leaderboard
-  - Context: Her 12-14: 'someone has an unrealistic score on profit leaderboard. maybe worth looking into and patching as an exploit of some sort', not high priority. Tokyo board: $1.19T a weekday, second place $5.83B. The page sends its own profit figure (T-3879).
-  - Goal: The cause is known, and a score like it can't be posted again
-  - Other: artifacts/trainworld/review/profit-leaderboard-tokyo-2026-12-14.png
 - T-7596 [P2] {L:accounts-server} The account's old backups are deleted on the server
   - Context: In the browser, backups sit under their version and automatic ones over 30 days old are deleted. The copies kept in a player's account are not cleaned yet; that is a server deploy of its own.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
@@ -966,9 +956,6 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ## Someday
 Short fields; the full context is in each task's notes file.
-- T-6911 [P4] {L:track-rework} A line may stay incomplete while it is being edited
-  - Context: Discord (gloomilktea, Manual Path Configuration): today a line must route after every click; allow a route with gaps or no turnback while editing and check it when the player finishes. Her 12-17: 'a good idea for after 0.5. we can file it as a idea.'
-  - Goal: A player can lay out a line's stops in any order and gets the route checked once they finish.
 - T-7248 [P4] {L:small-fixes} Street and real-route ghosts don't wait on trip calculating
   - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
   - Goal: Ghosts keep up with the pointer while trips are calculating
