@@ -793,7 +793,7 @@ pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: b
 /// Whether candidate `(c_new, r_new, ld_new)` beats `(c_old, r_old, ld_old)` under `choose_runs`'s single ranking:
 /// lower cycle cost wins, ties within `0.001` s broken by click order (appended after `d0`'s last stop), then smaller
 /// `stop_spread` (cached in `old_spread`, when both have routed lines), then earlier candidate.
-pub(super) fn beats_choice(
+fn beats_choice(
     net: &Network,
     id: u32,
     d0: &LineData,

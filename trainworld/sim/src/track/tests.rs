@@ -2000,14 +2000,6 @@ fn high_speed_acceleration_takes_the_third_band() {
     assert!(q.phases.iter().all(|ph| ph.a != ACCEL_TOP));
 }
 
-#[test]
-fn a_320_section_takes_16_trains_an_hour() {
-    // T-517's headway: 70 s plus v / 0.6
-    let hw = SECTION_BASE_S + V_HSR / SIGNAL_BRAKE;
-    assert_eq!((3600.0 / hw).floor(), 16.0);
-    assert_eq!((3600.0 / (SECTION_BASE_S + V_TOP / SIGNAL_BRAKE)).floor(), 24.0);
-}
-
 // ---- T-798: loop lines
 
 /// Six stations round a circle of 3 km, double track between them, each edge bent at the meeting

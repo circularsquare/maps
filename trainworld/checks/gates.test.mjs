@@ -70,9 +70,9 @@ test('the gates refuse what a change adds to docs and process starts, not what m
   assert.doesNotThrow(() => gates(css));
   const track = 'sim/src/track/x_tests.rs';
   put(track, '#[test] fn keeps_rails() {}');
-  assert.throws(() => gates(track), /New track tests no rule row names: trainworld\/sim\/src\/track\/x_tests.rs keeps_rails/);
+  assert.throws(() => gates(track), /no rule row names went from 0 to 1[\s\S]*keeps_rails\.\n/);
   put('docs/track-rules.md', '| R1 | x | rule | | `x_tests.rs` `keeps_rails` |');
-  assert.doesNotThrow(() => gates(track));
+  assert.doesNotThrow(() => gates(track, 'docs/track-rules.md'));
   const demand = 'sim/src/demand/x.rs';
   const added = '#[test] fn checks_fares() {}';
   put(demand, added);

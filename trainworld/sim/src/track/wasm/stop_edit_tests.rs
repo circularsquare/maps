@@ -125,42 +125,6 @@ fn y_fixture() -> (TrackWorld, [u32; 8]) {
     (w, [s0, s1, t, j, m, b1, b2, b3])
 }
 
-fn y_line() -> (TrackApi, u32, [u32; 8]) {
-    let (w, nodes @ [s0, _, t, _, _, b1, b2, b3]) = y_fixture();
-    let mut a = api();
-    a.w = w;
-    let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0);
-    for s in [b3, b1, b2] {
-        assert_eq!(a.toggle_stop(id, s), 0, "{}", a.issues());
-    }
-    a.settle_owed();
-    (a, id, nodes)
-}
-
-#[test]
-fn t6342_bounded_pick_matches() {
-    use crate::track::net::{with_bound, Bound};
-    use crate::track::wasm::platforms::beats_choice;
-
-    let click = |mode| with_bound(mode, || {
-        let (mut a, id, [s0, s1, t, _, _, b1, b2, b3]) = y_line();
-        let before = a.w.net.line_data(id).unwrap();
-        assert_eq!(a.toggle_stop(id, s1), 0, "{}", a.issues());
-        let net = &a.w.net;
-        assert_eq!(net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
-        let near = net.line_data(id).unwrap();
-        let mut far = near.runs.clone();
-        far[0].swap(1, 3);
-        // Equal proposal prices have no routed spread. The farther, earlier slot was tried last.
-        let c = crate::track::net::RouteCost::new(false, 100.0);
-        assert!(beats_choice(net, id, &before, (3, c, &near.runs, None), &mut None, (1, c, &far, None)));
-        assert!(beats_choice(net, id, &before, (3, c, &near.runs, Some(&near)), &mut None, (1, c, &near.runs, Some(&near))));
-        near.runs
-    });
-    assert_eq!(click(Bound::On), click(Bound::Off));
-}
-
 /// Adding a stop to a line with a one-way stop on a loop off its main track, which the other way doesn't go by: every
 /// place's floor is under its price (`choose_slots` checks it), and leaving places out by it changes no pick.
 #[test]

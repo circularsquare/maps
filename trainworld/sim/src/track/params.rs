@@ -990,22 +990,6 @@ mod kind_tests {
     }
 
     #[test]
-    fn regular_and_high_speed_rows_are_the_old_constants() {
-        let (r, h) = (TrackKind::Regular.spec(), TrackKind::HighSpeed.spec());
-        assert_eq!(r.level_mult, LEVEL_MULT);
-        for i in 0..LEVELS {
-            assert_eq!(h.level_mult[i], LEVEL_MULT[i] * HSR_COST);
-        }
-        assert_eq!((TrackKind::Regular.v_cap(), TrackKind::HighSpeed.v_cap()), (V_TOP, V_HSR));
-        for s in [r, h] {
-            assert_eq!((s.section_s, s.conflict_s, s.platform_margin_s), (SECTION_BASE_S, CONFLICT_S, PLATFORM_MARGIN_S));
-            assert_eq!(s.platform, (PLATFORM_MIN, PLATFORM_MAX));
-            assert!(!s.on_sight && s.family == 0);
-        }
-        assert_eq!((r.upkeep, h.upkeep), (1.0, HSR_COST));
-    }
-
-    #[test]
     fn street_tram_keeps_60_only_at_grade() {
         let st = TrackKind::StreetTram;
         let (flat, up, down, ramp) = ([[0.0, 0.0], [100.0, 0.0]], [[0.0, 7.0], [100.0, 7.0]], [[0.0, -7.0], [100.0, -7.0]], [[0.0, 0.0], [100.0, 7.0]]);

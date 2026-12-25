@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rowIssues, brokenLinks, checkDoc, ruleChanges, unnamedNewTests, unpointedNewTests, wordCount } from './track-rules.mjs';
+import { rowIssues, brokenLinks, checkDoc, ruleChanges, unnamedTrackTests, unpointedNewTests, wordCount } from './track-rules.mjs';
 
 const row = (id, rule, kind = 'rule', code = '`a.rs`', check = 'none yet') => ({ id, rule, kind, code, check });
 const real = fs.readFileSync(fileURLToPath(new URL('../docs/track-rules.md', import.meta.url)), 'utf8');
@@ -31,25 +31,30 @@ test('the cap counts names across files but allows whole-file citations', () => 
   assert.match(issues(five + ', `six`')[0], /R1: Check names 6 tests \(max 5\)/);
 });
 
-test('only newly added track tests outside exempt modules need a name', () => {
-  const pair = (file, after, before = '') => ({ file: 'trainworld/sim/src/track/' + file, before, after });
+test('every track test no row names counts, in changed files and the rest, before and after', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pair = (file, before, after) => {
+    const p = { file: 'trainworld/sim/src/track/' + file, before, after };
+    fs.mkdirSync(path.dirname(path.join(dir, p.file)), { recursive: true });
+    if (after) fs.writeFileSync(path.join(dir, p.file), after);
+    return p;
+  };
+  pair('kept.rs', '', '#[test] fn swapped_out() {}\n#[test] fn never_named() {}');
   const moved = '#[test] fn moved() {}';
-  const added = pair('x.rs', moved + `
-    // #[test] fn commented() {}
-    /* #[test] fn blocked() {} */
-    let example = r#"#[test] fn example() {}"#;
-    #[test] fn named() {}
-    #[test] #[ignore = "later"] fn missing() {}
-  `);
-  assert.deepEqual(unnamedNewTests([
-    added, pair('old.rs', '', moved), pair('service/tests.rs', '#[test] fn service() {}'),
-    pair('capacity/tests.rs', '#[test] fn capacity() {}'), pair('gap_pass_tests.rs', '#[test] fn gap() {}'),
-    pair('places/table.rs', '#[test] fn drawn() {}'), pair('net/places.rs', '#[test] fn track_places() {}'),
-    pair('places.rs', '#[test] fn track_file() {}'),
-  ], [{ check: '`x.rs` `named`' }]), [
-    { file: added.file, name: 'missing' }, { file: 'trainworld/sim/src/track/net/places.rs', name: 'track_places' },
-    { file: 'trainworld/sim/src/track/places.rs', name: 'track_file' },
-  ]);
+  const pairs = [
+    pair('x.rs', '', moved + `
+      // #[test] fn commented() {}
+      /* #[test] fn blocked() {} */
+      let example = r#"#[test] fn example() {}"#;
+      #[test] fn swapped_in() {}
+    `),
+    pair('old.rs', moved, ''),
+    pair('service/tests.rs', '#[test] fn gone() {}', '#[test] #[ignore = "later"] fn service() {}'),
+  ];
+  const { before, after } = unnamedTrackTests(dir, pairs, [{ check: '`kept.rs` `swapped_out`' }], [{ check: '`x.rs` `swapped_in`' }]);
+  assert.deepEqual(before.sort(), ['gone', 'moved', 'never_named']);
+  assert.deepEqual(after.sort(), ['moved', 'never_named', 'service', 'swapped_out']);
 });
 
 test('new Rust tests outside track and bin cite a whole heading directly above their attributes', t => {

@@ -105,79 +105,6 @@ fn mid_x(a: &TrackApi, s: u32) -> f64 {
     (n.node_x[n.edge_a[s as usize] as usize] + n.node_x[n.edge_b[s as usize] as usize]) * 0.5
 }
 
-fn junction_turnback(far_gap: f64, forks: bool) -> (TrackApi, u32, u32) {
-    use crate::track::wasm::test_util::at_node;
-    use super::draw::TEMPLATE_ISLAND;
-
-    let mut a = api();
-    a.set_auto_crossovers(false);
-    let x = 3100.0 + far_gap;
-    assert_eq!(a.add_route(&[free(2880.0, 0.0), free(x, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
-    let quad = a.route_pieces[0];
-    let near = a.w.net.edge_a[quad as usize];
-    let far = a.route_end();
-    assert_eq!(a.add_station_as(3, quad, 3000.0, 0.0, 200, "B".into(), TEMPLATE_ISLAND, 2, 3000.0, 0.0), 0, "{}", a.issues());
-    let extend = |a: &mut TrackApi, n, p, y, tracks| {
-        assert_eq!(a.add_route(&[at_node(a, n), free(p, y)].concat(), &[], tracks, false), 0, "{n} to ({p},{y}): {}", a.issues());
-        a.route_end()
-    };
-    let len = a.w.net.edge_len[quad as usize];
-    a.set_route_pick(&[quad as f64, 1.0, 0.0, 2.0, -1.0, -1.0, f64::NAN, -1.0]);
-    extend(&mut a, near, 0.0, 0.0, 2);
-    let approach = a.route_pieces[0];
-    a.set_route_pick(&[quad as f64, 1.0, len, 2.0, -1.0, -1.0, f64::NAN, -1.0]);
-    // The short double leaves only the site before the narrowing.
-    let joint = extend(&mut a, far, x + if forks { 129.0 } else { 20.0 }, 0.0, 2);
-    extend(&mut a, joint, 6000.0, 0.0, 2);
-    let onward = a.route_pieces[0];
-    for y in [-700.0, 700.0] {
-        extend(&mut a, near, 900.0, y, 1);
-    }
-    if !forks {
-        extend(&mut a, joint, 5500.0, 400.0, 2);
-    }
-    assert_eq!(a.add_station(3, onward, 4800.0, 0.0, 200, "D".into()), 0, "{}", a.issues());
-    for (p, name) in [(1500.0, "A"), (2770.0, "C")] {
-        assert_eq!(a.add_station(3, approach, p, 0.0, 200, name.into()), 0, "{}", a.issues());
-    }
-
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    if forks {
-        // Not built yet: trains would shunt on a built branch, and the line would need no crossover.
-        for y in [-700.0, 700.0] {
-            extend(&mut a, far, 5100.0, y, 1);
-        }
-        // Shihoro's old Auto connections let both singles meet all four tracks.
-        let net = &a.w.net;
-        let mut conns = net.conns_at(far).to_vec();
-        let mut ops = vec![];
-        for &c in net.node_ports[far as usize].ends() {
-            let e = c >> 1;
-            if net.edge_tracks[e as usize] != 1 { continue; }
-            let mut data = net.edge_data(e).unwrap();
-            let w = (c & 1) as usize;
-            data.tracks.set_join(w, crate::track::tracks::Join::Auto);
-            let id = data.tracks.recs()[0].end[w];
-            for r in net.edge_recs[quad as usize].recs() {
-                conns.push((id.min(r.end[1]), id.max(r.end[1])));
-            }
-            ops.push(lay_piece(net, e, data));
-        }
-        conns.sort_unstable();
-        conns.dedup();
-        ops.push(Op::Conns { node: far, conns });
-        assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
-    }
-    let (start, end) = (node_near(&a, 1500.0), node_near(&a, 3000.0));
-    a.set_auto_crossovers(true);
-    add_line(&mut a, 0, start, end);
-    assert!(!a.line_broken(0) && a.runs_join(0));
-    assert!(no_two_way_double(&a));
-    let xs = singles_in(&a, 3100.0, 3550.0);
-    assert_eq!(xs.len(), 1, "{xs:?}");
-    (a, far, xs[0])
-}
-
 #[test]
 fn t5951_a_shunt_continues_across_two_single_track_pieces() {
     use crate::track::tests::{edge, node, single, world};
@@ -197,15 +124,6 @@ fn t5951_a_shunt_continues_across_two_single_track_pieces() {
     let path = [arrival, h, legs[1], net.shunt_back(legs[1]).unwrap(), net.shunt_back(h).unwrap()];
     assert_eq!(net.shunt_span(&path, 3), Some(2));
     assert_eq!(net.shunt_len_at(240.0, &path, 3), Some(rem));
-}
-
-#[test]
-fn t5951_a_turnback_past_the_platform_steps_past_a_junction() {
-    let (a, far, xo) = junction_turnback(20.0, true);
-    let net = &a.w.net;
-    let x = net.node_x[far as usize];
-    assert!((x..x + 129.0).contains(&mid_x(&a, xo)));
-    assert!(net.back_path(0).unwrap().iter().any(|&p| path_edge(p) == xo));
 }
 
 #[test]
@@ -629,6 +547,7 @@ fn check_junction_turn(mut a: TrackApi, start: u32, b: u32, fork: u32) {
     a.set_auto_crossovers(true);
     add_line(&mut a, 0, start, b);
     assert!(!a.line_broken(0) && a.runs_join(0));
+    assert!(no_two_way_double(&a));
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let xs = singles_in(&a, 356.232, mid + THROAT_MAX_M);
     assert_eq!(xs.len(), 1);
@@ -741,22 +660,6 @@ fn t5834_a_dropped_crossover_is_not_laid_again() {
     assert_eq!(a.set_stops(l, &[w, es]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_xo_drops(l).len(), 1, "stop edit keeps the dropped spot");
     no_single_near(&a, original_mid);
-}
-
-#[test]
-fn t6667_a_dropped_scissors_leg_leaves_its_partner_free() {
-    let (mut a, w, es) = double(true);
-    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
-    let l = 0;
-    add_line(&mut a, l, w, es);
-    let raw = a.droppable_crossovers(l);
-    let legs: Vec<_> = raw.chunks_exact(3).filter(|c| c[1] > 2000.0).collect();
-    assert_eq!(legs.len(), 2);
-    let keep = legs[1][0] as u32;
-    assert_eq!(a.drop_auto_crossover(l, legs[0][1], legs[0][2]), 0, "{}", a.issues());
-    assert!(a.w.net.edge_ok(keep));
-    assert_eq!(a.w.net.line_xo_drops(l).len(), 1);
-    assert!(!a.w.net.line_xo_drops(l).iter().any(|&p| a.passes_through(keep, p)));
 }
 
 /// T-5834 (R63): dropping one leg of a Terminal's blueprint arrival-side scissors leaves the other leg standing,

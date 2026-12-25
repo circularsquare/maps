@@ -12,7 +12,7 @@ Give one verdict line per question and at most a few lines of evidence with file
 6. Answer "gaps: none" or "gaps: ..." after checking all of the following.
    - Search for every reader of each thing moved, shared or deleted and compare with the plan's readers and single owner. Check what breaks in tests and callers.
    - Verify every claim about master, including existing files, scripts, changelog areas and commands. Check that the worker can run each command, including the done command, with `tools/worker_allowlist.py "<command>" --tree <name>`. Check each game run and measurement against the task's budget row.
-   - For every new track test, find its rule row with fewer than five tests, a file exempt under `UNKEYED` in checks/track-rules.mjs, or the docs heading its comment will cite.
+   - For every new track test, find the test it extends, its rule row with fewer than five tests, or the test the plan merges or deletes to make room: a landing can't raise the number of track tests no row names. For a new test outside track, find the docs heading its comment will cite.
    - Find the result on master in the plan for each existing game check the worker will run.
    - Find the scene library fixture to copy or the instruction "if it doesn't reproduce in 2 runs, stop and report the shape you need".
    - For a mode, option or setting that starts off, check how the worker will run the full existing suite once with it on before reporting.

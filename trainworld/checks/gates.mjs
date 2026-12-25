@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedFiles, isTest, lineLimitIn, lineLimitMessage, sourcePairs } from './line-limit.mjs';
 import { deletesIn } from './deletes.mjs';
-import { checkDoc, checksTrackRules, MAX_TESTS, parseDoc, pointerFile, RUST_QUOTED, TRACK_RULES, unnamedNewTests, unpointedNewTests, wordCount } from './track-rules.mjs';
+import { checkDoc, checksTrackRules, MAX_TESTS, parseDoc, pointerFile, RUST_QUOTED, trackFile, TRACK_RULES, unnamedTrackTests, unpointedNewTests, wordCount } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
 import { owners, unplanned } from './overlap.mjs';
 import { maps } from './twpaths.mjs';
@@ -180,13 +180,18 @@ function trackRulesGate(dir, files, into) {
     throw new Error(`the track rules check failed, so nothing was landed or changed:\n${bad.map((m) => `  ${m}`).join('\n')}\n`
       + 'A row is one sentence of at most 30 words with at most one condition, and its Code and Check name files and symbols that exist.');
   }
-  const track = f => /^trainworld\/sim\/src\/track\/.*\.rs$/.test(f);
   const rows = parseDoc(text);
-  if (files.some(track)) {
-    const missing = unnamedNewTests(sourcePairs(dir, files, into, track), rows);
-    if (missing.length) throw new Error(`New track tests no rule row names: ${missing.map(t => t.file + ' ' + t.name).join(', ')}. `
-      + `Name each in the Check cell of the docs/track-rules.md row it proves (at most ${MAX_TESTS} per row), or fold its claim into a test that row already names. `
-      + 'Service, capacity, boarding and bus tests are exempt for now.');
+  if (files.some(f => f === TRACK_RULES || trackFile(f))) {
+    const [doc] = sourcePairs(dir, files, into, f => f === TRACK_RULES);
+    const { before, after } = unnamedTrackTests(dir, sourcePairs(dir, files, into, trackFile), doc ? parseDoc(doc.before) : rows, rows);
+    if (after.length > before.length) {
+      const old = new Set(before);
+      throw new Error(`Track tests that no rule row names went from ${before.length} to ${after.length}, and that number may only go down. `
+        + `New or taken off their row: ${after.filter(name => !old.has(name)).join(', ')}.\n`
+        + 'Add each one\'s case to a test already there, or delete a test it replaces. Or name it in the Check cell of the docs/track-rules.md row it proves: '
+        + `a row names at most ${MAX_TESTS}, so for one more, merge one of them into another or delete it. Taking a test off its row doesn't help, `
+        + 'and service, capacity, boarding and bus tests count too.');
+    }
   }
   if (files.some(pointerFile)) {
     const missing = unpointedNewTests(sourcePairs(dir, files, into, pointerFile), rows, root);

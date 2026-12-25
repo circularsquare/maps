@@ -1,4 +1,4 @@
-// Part B caps named tests per rule. New tests need a track row or, outside track, a rule pointer.
+// Part B caps named tests per rule. The track tests no row names may only go down; new tests outside track need a rule pointer.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,7 +103,7 @@ export function rowIssues(rows) {
     const bad = (why) => out.push(`${r.id}: ${why}`);
     const words = wordCount(r.rule);
     const count = checkNames(r.check).length;
-    if (count > MAX_TESTS) bad(`Check names ${count} tests (max ${MAX_TESTS}). Keep the ${MAX_TESTS} that best prove the rule and leave the rest unnamed.`);
+    if (count > MAX_TESTS) bad(`Check names ${count} tests (max ${MAX_TESTS}). Merge one into another or delete it: a test only taken off the row still counts.`);
     if (words > MAX_WORDS) bad(`rule has ${words} words (max ${MAX_WORDS})`);
     // R1 uses one ';' to join two halves of a single statement, so a second ';' is what counts as stuffing.
     if (/\.\s+[A-Z]/.test(r.rule) || (r.rule.match(/;/g) ?? []).length > 1) bad('rule is more than one sentence');
@@ -142,10 +142,6 @@ export function checkNames(cell) {
 // A lifetime has no closing quote. Only consume a single character or escape between apostrophes.
 export const RUST_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\(?:x\w\w|u\{[\da-f_]+\}|.)|[^'\\\n])'/giu;
 
-// These modules await rules for service, capacity, boarding and buses. The folder track/places/ is drawing: its rules are
-// in docs/ui-map.md.
-const UNKEYED = /(?:^|\/)(?:track\/places(?=\/)|service|timing|capacity|boarding|bus|ferry|streets|overtake|nudge|move_train|gap_pass(?:_tests)?|span|daily|spacing|profile|hours_tests|slot_tests|moves_tests|transition_tests|world_tests|wasm\/(?:bus_tests|gap_tests|keeps_tests|places_tests|scope_tests|streets_rework_tests|t1071_tests|move_tests|ferry_tests|crowding|demand|tests\/(?:fleet_tests|save_size_tests)))(?:\/|\.rs$)/;
-
 function testNames(text) {
   // Preserve offsets so the original comment can be read above the attributes.
   const code = text.replace(RUST_QUOTED, s => ' '.repeat(s.length));
@@ -153,17 +149,20 @@ function testNames(text) {
     m => ({ name: m[1], index: m.index }));
 }
 
-function newRustTests(pairs, rows, needsRule) {
-  // Compare across files so moving a test doesn't make it new.
-  const known = new Set(pairs.flatMap(p => testNames(p.before).map(t => t.name)));
-  for (const row of rows) for (const { name } of checkNames(row.check)) known.add(name);
-  return pairs.flatMap(({ file, after }) => testNames(after)
-    .filter(({ name, index }) => !known.has(name) && needsRule(file, after, index))
-    .map(({ name }) => ({ file, name })));
-}
+export const trackFile = file => /^trainworld\/sim\/src\/track\/.*\.rs$/.test(file);
 
-export function unnamedNewTests(pairs, rows) {
-  return newRustTests(pairs, rows, file => !UNKEYED.test(file));
+// The track tests no row names, before and after: `pairs` holds the changed files, `dir` the tree as it stands. Names
+// alone are compared, so a moved test stays the same one.
+export function unnamedTrackTests(dir, pairs, rowsBefore, rowsAfter) {
+  const root = path.join(dir, 'trainworld', 'sim', 'src', 'track');
+  const changed = new Set(pairs.map(p => path.resolve(dir, p.file)));
+  const kept = fs.readdirSync(root, { recursive: true }).filter(f => f.endsWith('.rs')).map(f => path.join(root, f))
+    .filter(f => !changed.has(f)).flatMap(f => testNames(fs.readFileSync(f, 'utf8')));
+  const unnamed = (texts, rows) => {
+    const named = new Set(rows.flatMap(row => checkNames(row.check).map(c => c.name)));
+    return [...kept, ...texts.flatMap(testNames)].map(t => t.name).filter(name => !named.has(name));
+  };
+  return { before: unnamed(pairs.map(p => p.before), rowsBefore), after: unnamed(pairs.map(p => p.after), rowsAfter) };
 }
 
 function rulePointer(text) {
@@ -185,10 +184,16 @@ export const pointerFile = file => /^trainworld\/(sim\/src\/(?!track\/|bin\/).*\
 export function unpointedNewTests(pairs, rows, root = TW) {
   const files = pairs.filter(p => pointerFile(p.file));
   const rust = files.filter(p => p.file.endsWith('.rs'));
-  const missing = newRustTests(rust, rows, (_, text, index) => {
+  // Compare across files so moving a test doesn't make it new.
+  const known = new Set(rust.flatMap(p => testNames(p.before).map(t => t.name)));
+  for (const row of rows) for (const { name } of checkNames(row.check)) known.add(name);
+  const pointed = (text, index) => {
     const comment = /(?:^|\n)((?:[ \t]*\/\/.*\r?\n)+)(?:[ \t]*#\[[^\]]*\][ \t]*\r?\n)*[ \t]*$/.exec(text.slice(0, index));
-    return !pointsToHeading(root, comment?.[1] ?? '');
-  });
+    return pointsToHeading(root, comment?.[1] ?? '');
+  };
+  const missing = rust.flatMap(({ file, after }) => testNames(after)
+    .filter(({ name, index }) => !known.has(name) && !pointed(after, index))
+    .map(({ name }) => ({ file, name })));
   const app = files.filter(p => !p.before && !p.file.endsWith('.rs'));
   if (app.length) {
     const named = referencedFiles(rows, root, 'check');

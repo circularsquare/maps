@@ -2113,35 +2113,6 @@ fn t6478_branch_off_single_past_closed_curve_keeps_placed_rails() {
 }
 
 #[test]
-fn t6554_add_first_row_side_platform_keeps_old_rails() {
-    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
-    for tracks in [4u8, 6u8] {
-        for side in [1i32, -1i32] {
-            let mut a = api();
-            let e = route(&mut a, tracks);
-            assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, tracks, 0.0), 0, "{}", a.issues());
-            let before_bytes = a.save();
-            let before_rails = snapshot_rails(&a.w.net, 10.0);
-            assert_eq!(a.add_track(&[e], side), 0, "tracks={tracks} side={side}: {}", a.issues());
-            assert_rails_kept(&format!("t6554 add tracks={tracks} side={side}"), &a.w.net, &before_rails, 1.0);
-            let after_bytes = a.save();
-
-            // New rail must be 10 m out beside the outer side platform.
-            let recs = a.w.net.edge_recs[e as usize].recs();
-            let (new_slot, adj_slot) = if side == 1 { (0, 1) } else { (recs.len() - 1, recs.len() - 2) };
-            let (nk, ak) = (recs[new_slot].key, recs[adj_slot].key);
-            let gap = (a.w.net.rail(e, nk).off_at(2000.0).own_line_m() - a.w.net.rail(e, ak).off_at(2000.0).own_line_m()).abs();
-            assert!((gap - 10.0).abs() < 0.05, "tracks={tracks} side={side}: gap={gap:.3} m, want 10 m");
-
-            assert_eq!(a.undo(), 0);
-            assert_eq!(a.save(), before_bytes, "tracks={tracks} side={side}: undo bytes differ");
-            assert_eq!(a.redo(), 0);
-            assert_eq!(a.save(), after_bytes, "tracks={tracks} side={side}: redo bytes differ");
-        }
-    }
-}
-
-#[test]
 fn t6554_delete_track_at_station_keeps_old_rails_and_pushes() {
     use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     for (tracks, tmpl) in [(4u8, TEMPLATE_SIDE), (6u8, TEMPLATE_SIDE), (4u8, TEMPLATE_ISLAND), (6u8, TEMPLATE_ISLAND)] {

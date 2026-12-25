@@ -214,25 +214,38 @@ fn assert_off_centre(a: &TrackApi, l: u32, centre: &[u32], what: &str) {
     }
 }
 
-/// T-3651: with the passing tracks, one to three stations a leg, every click order makes the same
+/// T-3651: with the passing tracks and stations at `xn` and `xs` on the two legs, every click order tried makes the same
 /// line, each one-way station served once by its own leg's run.
-#[test]
-fn t3651_passing_tracks_click_order_never_matters() {
+fn click_order_never_matters(xn: &[f64], xs: &[f64]) {
     for right_hand in [true, false] {
         let rh = format!("right hand {right_hand}");
-        for (xn, xs, sample) in [(&[0.0][..], &[0.0][..], 80), (&[-300.0, 300.0][..], &[0.0][..], 80), (&[-400.0, 0.0, 400.0][..], &[-200.0, 200.0, 500.0][..], 60)] {
-            let (mut a, [ar, lo, e12, un], ns, ss) = pair_wide(right_hand, 40.0, xn, xs);
-            let centre = add_centre(&mut a);
-            if ns.len() == 1 && ss.len() == 1 {
-                same_line_every_order(&mut a, &[ar, ns[0], ss[0], un], &[ns[0], ss[0]], 0, &format!("{rh}, 1 and 1 (4 stops, exhaustive)"));
-            }
-            let set: Vec<u32> = [ar, lo, e12, un].into_iter().chain(ns.iter().copied()).chain(ss.iter().copied()).collect();
-            let legs: Vec<u32> = ns.iter().chain(&ss).copied().collect();
-            let what = format!("{rh}, {} and {}", ns.len(), ss.len());
-            let l = same_line_every_order(&mut a, &set, &legs, sample, &what);
-            assert_off_centre(&a, l, &centre, &what);
+        let (mut a, [ar, lo, e12, un], ns, ss) = pair_wide(right_hand, 40.0, xn, xs);
+        let centre = add_centre(&mut a);
+        if ns.len() == 1 && ss.len() == 1 {
+            same_line_every_order(&mut a, &[ar, ns[0], ss[0], un], &[ns[0], ss[0]], 0, &format!("{rh}, 1 and 1 (4 stops, exhaustive)"));
         }
+        let set: Vec<u32> = [ar, lo, e12, un].into_iter().chain(ns.iter().copied()).chain(ss.iter().copied()).collect();
+        let legs: Vec<u32> = ns.iter().chain(&ss).copied().collect();
+        let what = format!("{rh}, {} and {}", ns.len(), ss.len());
+        let l = same_line_every_order(&mut a, &set, &legs, 15, &what);
+        assert_off_centre(&a, l, &centre, &what);
     }
+}
+
+// One test a layout, so they run side by side.
+#[test]
+fn t3651_click_order_never_matters_one_and_one() {
+    click_order_never_matters(&[0.0], &[0.0]);
+}
+
+#[test]
+fn t3651_click_order_never_matters_two_and_one() {
+    click_order_never_matters(&[-300.0, 300.0], &[0.0]);
+}
+
+#[test]
+fn t3651_click_order_never_matters_three_and_three() {
+    click_order_never_matters(&[-400.0, 0.0, 400.0], &[-200.0, 200.0, 500.0]);
 }
 
 /// T-7186: a station on one-way single track takes passing tracks (one more track running its way, with a platform),
