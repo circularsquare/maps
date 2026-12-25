@@ -1,5 +1,7 @@
 # One update: domestic trips, trips abroad, holiday places
 
+**Partly lifted.** 12-25 00:04, her words (trips abroad session, read in its transcript): "we can resume any work for stuff that doesnt have to do with abroad ig. i think everythign else is settled yeah". So T-7787 (A) and T-7788 (0) may go; everything that touches trips abroad, B (T-7789) and holiday places included, stays held.
+
 **ON HOLD, hers (12-24, about midnight).** "none of the new long trips stuff is finalized"; to the trips abroad session: "i dont think anything is decided. i dont think the orcchestrator should be doing anything." **Start no landing in this file until she says so**, also where it says "any time" or "lands now".
 "Settled" below means what she had agreed to on 12-24 before that, not a go. T-7787 (landing A, moves no trip) was already built and reviewed; whether it lands is the orchestrators' to square with her words.
 

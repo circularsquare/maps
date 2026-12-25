@@ -310,11 +310,11 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
 - T-7788 [P3] {L:demand-ideas} {after:T-7787} Trips to elsewhere are gone from the code
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Domestic long trips (T-7600), landing 0, moves no trip. The rule for trips that go nowhere on the map is dropped with its pipeline readers. Trainworld's landing.
+  - Context: Not held any more (Anita 12-25: domestic work can resume). Domestic long trips (T-7600), landing 0, moves no trip. The rule for trips that go nowhere on the map is dropped with its pipeline readers. Trainworld's landing.
   - Goal: No code or data names elsewhere trips, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing 0; notes/T-7600-joint.md
 - T-7789 [P3] {L:demand-ideas} {after:T-7788} Each side of a pair asks for its own rates
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
+  - Context: HELD: it covers trips abroad too, still open with Anita (12-25). Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
   - Goal: Each side of a pair reads its own nearby and faraway rate, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing B; notes/T-7600-joint.md
 - T-7790 [P3] {L:demand-ideas} {after:T-7789,T-7798,T-6846} Domestic long trips switch to the two new rules
@@ -564,7 +564,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the route search guesses where a crossover fits and the builder works it out again, so quoted times can differ from what is built. Three patches stand on it (T-6934, T-7404, T-6705). Few lines saved, large, and could slow stop clicks on big saves.
   - Goal: A design says whether one shared function is worth it, with its cost on Seoul's save; built only if so
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
-- T-7752 [P2] {L:track-simplify} Fare rules are written once for local and intercity trips (taking, 2026-12-24, agent t7752)
+- T-7752 [P2] {L:track-simplify} Fare rules are written once for local and intercity trips
   - Context: From the bug fix review (T-7746): the two demand models each have a near copy of eight functions that take in fares, so every fare rule is written twice. About 60 lines fewer, low risk.
   - Goal: One shared piece takes in fares for both models, with every figure unchanged
   - Other: notes/T-7746-app-state.md family 1
@@ -1065,7 +1065,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
 - T-7787 [P3] {L:world-rebuild} The border fit keeps its near level by itself
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Domestic long trips (T-7600), landing A, moves no trip. The border fit reads how many nearby trips each country makes from the rule that landing C takes away; without its own copy it would silently read 1.0 then.
+  - Context: Not held any more (Anita 12-25: domestic work can resume). Domestic long trips (T-7600), landing A, moves no trip. The border fit reads how many nearby trips each country makes from the rule that landing C takes away; without its own copy it would silently read 1.0 then.
   - Goal: The border fit has its own near levels and prints the same tables before and after
   - Other: notes/T-7600-plan.md landing A; order in notes/T-7600-joint.md
 - T-7797 [P3] {L:world-rebuild} {after:T-7789} Zone files carry the nearby share of trips abroad
