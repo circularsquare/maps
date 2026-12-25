@@ -125,6 +125,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
+- T-7759 [P1] {L:loading} A computer that loses its graphics opens lighter next time
+  - Context: Laptops with big saves lose the graphics each time they open: a computer does the same work again, while a phone drops to one core, then opens without trips. 0.5.1.1 loses them in 8.5 of 1,000 computer plays; T-7628's goal is 4. Up to 15 players reported it; one can't open older saves at all.
+  - Goal: After a lost map, every device takes the same steps down as after running out of memory, and says which one it is on
+  - Other: notes/T-7628-plan2.md 'Next update'; notes/player-bugs-2026-12-24.md 'Fourth look'; the failure counts should also say when trips were calculating
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
