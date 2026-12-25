@@ -46,7 +46,8 @@ All in `add_route` (`wasm/draw.rs`). No worker or page change.
 
 R33, for Anita's yes before landing (asked 12-25 by the track lead). The build can start without it.
 - Old: "A touched line is routed again; a new station or platform lays the crossovers lines then need, but a built line keeps its route until they are constructed."
-- New: "Lines an edit touches are routed again; a new station or platform, or track reconnecting a broken line, adds crossovers they need, but running lines keep their route until Construct."
+- New: "A touched line is routed again; a new station, platform or track lays the crossovers lines then need, but a built line keeps its route until they are constructed."
+  Only "or platform" becomes ", platform or track". Her 12-25, on a version that reworded the rest too: "can u please not touch the wording of anything in a way that doesn't change the meaning?"
 
 ## Production files
 

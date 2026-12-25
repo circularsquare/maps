@@ -32,7 +32,6 @@ Settled, don't ask again: opening a save never makes a line's way longer. It mat
 Red strips from the orchestrator's detour tour (12-25), replayed in Node on the 14:16 build, scripts in `artifacts/trainworld/scratch/redstrips/`: Boston line 126 "routed rows apart" is real, one joint (node 8427), where two one-way
 singles meet a two-way single that starts halfway between them, about 3 m from each on the ground (3.96 in map units, which that check doesn't convert). The line runs. 4 other saves have none (7 more ran out of time), so no task unless a newer save shows it.
 Poland's "parted rails" and Boston line 233's "drawn gap" are checks on the page's drawing: the sim's rows for Poland agree with their strokes to 0.5 m. To be looked at again on the next 8800, a task only if they're still there.
-
 `anchor_cut` in `wasm/stations.rs` breaks ties on distance alone when a new station lands level with another on the same piece: rare, no task.
 
 T-7387 landing 1 (d09601be0) looked at 12-25: fine, tried in the game on a quad of 4 pieces with a station. Landing 2, the minus, is next. The T-7681 indent goes in with T-6172.
@@ -41,7 +40,7 @@ landing of T-7751: after a drawing the line gets its crossover, one undo with it
 
 ## Waiting on her
 
-R33's new wording (a-2026-12-25-39), for T-7751 landing 1.
+R33's new wording, for T-7751 landing 1 (her first answer: keep the old words; asked again with only "or track" added).
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 
@@ -94,6 +93,7 @@ Why it matters: I'm one long session, so everything I read pushes out what I kno
 
 The full new wording, the full old wording beside it, and one plain sentence on what changes for a player. No word she'd have to look up, even one Part A defines (hop, run, slot, pass, node, paired, stand-in, free click). Cases only old
 saves have stay out of the row. The new wording goes into `docs/track-rules.md` as she read it.
+**Start from the old wording and change only the words whose meaning changes** (12-25: "can u please not touch the wording of anything in a way that doesn't change the meaning? in general i like the wordings we have"). Holds for all wording, not only rules.
 
 ## Her decisions on track
 
