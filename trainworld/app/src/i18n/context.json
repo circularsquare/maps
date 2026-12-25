@@ -183,6 +183,7 @@
   "allCitiesView.tripsTip": "Hover on the Transit trips row of the all cities view. count: trips per day, \"12,430\"; where: a trailing phrase starting with a space or empty, such as \" in the cities you serve\".",
   "attractionMarks.visits": "Hover tag over an attraction on the map, second row under its name. visits: a rounded count, \"12k\"; when: a day phrase, \"on a weekday\" or \"per day\".",
   "attractionMarks.byTrain": "Hover tag over an attraction, third row above a mode bar: the share of visits made by transit. share: a whole number, \"23\".",
+  "attractionMarks.openWikipedia": "Last line of the map hover for an attraction whose Wikipedia article can be opened with a mouse double click.",
   "blueprint.kindTrack": "Heading of a group of rows in the blueprint's cost breakdown.",
   "blueprint.kindStations": "Heading of a group of rows in the blueprint's cost breakdown.",
   "blueprint.kindJunctions": "Heading of a group of rows in the blueprint's cost breakdown.",

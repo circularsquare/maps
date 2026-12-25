@@ -175,6 +175,7 @@
   "allCitiesView.tripsTip": "{count} transit trips per day{where}",
   "attractionMarks.visits": "About {visits} visits {when}",
   "attractionMarks.byTrain": "{share}% by transit",
+  "attractionMarks.openWikipedia": "Double click to open Wikipedia",
   "blueprint.kindTrack": "Track",
   "blueprint.kindStations": "Stations",
   "blueprint.kindJunctions": "Junctions",

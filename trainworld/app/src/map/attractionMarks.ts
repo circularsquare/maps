@@ -108,9 +108,9 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     place();
     // Register after main's train and track handlers so their preventDefault takes priority.
     map.on("dblclick", (e) => {
-      if (e.defaultPrevented || touchInput.peek() || tool.peek() !== "select" || linking.peek() !== null) return;
-      const i = markAt(e.point);
-      if (i === undefined || !all.qid[i]) return;
+      if (e.defaultPrevented) return;
+      const i = wikipediaMark(e.point);
+      if (i === undefined) return;
       const sites = new Set([language.peek().split("-")[0], "en", all.editions[all.fallback[i]]]);
       const wikis = Array.from(sites, (s) => s + "wiki").join(",");
       window.open(`https://www.wikidata.org/wiki/Special:GoToLinkedPage/${wikis}/Q${all.qid[i]}`, "_blank", "noopener,noreferrer");
@@ -265,6 +265,11 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
       const m = map.project([alng, alat]);
       return Math.hypot(m.x - at.x, m.y - at.y) <= HOVER_PX && !hiddenOnGlobe(alng, alat);
     });
+  const wikipediaMark = (target: number | { x: number; y: number }) => {
+    if (touchInput.peek() || tool.peek() !== "select" || linking.peek() !== null) return;
+    const i = typeof target === "number" ? target : markAt(target);
+    return i !== undefined && all.qid[i] ? i : undefined;
+  };
   const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   // the hover tag, above the bubbles' (10) and the airports' (11)
   addFinder(12, (p) => {
@@ -274,6 +279,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     const lines = [escape(attractionName(all, i)), t("attractionMarks.visits", { visits: count(visitsOn(all.visitors[i], shownDay.peek())), when: shownDayPhrase.peek() })];
     const modes = modesAt(i), legs = modes ? modes.train + modes.walk + modes.drive + modes.none : 0;
     if (modes && legs > 0) lines.push(t("attractionMarks.byTrain", { share: tNumber(Math.round((100 * modes.train) / legs)) }), modeBar(modes.train, modes.walk, modes.drive, modes.none));
+    if (wikipediaMark(i) !== undefined) lines.push(t("attractionMarks.openWikipedia"));
     return lines;
   });
 }

@@ -273,7 +273,8 @@ hover and clicks. They do not enlarge the station's click target.
   17,700 visits per weekday" (the year's visitors on the day shown, the weekend's at social's
   factors), and with a result "34% by train" with the mode bar, from the attractions purpose's legs
   at the attraction's cell (the nearest within 2 km, as the demand layer places it; attractions
-  sharing a cell share it), read again with each demand result.
+  sharing a cell share it), read again with each demand result. When the mouse double click is
+  available, the last line reads "Double click to open Wikipedia" [T-7834].
 
 **The bubbles show a new result as soon as it lands** [T-906]: the local bubbles, nearby zones'
 and the zoomed-out overview, like the inspectors, selections and the top bar. Money and the
