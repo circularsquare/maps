@@ -547,6 +547,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: review the bug fixes and mark each as a patch that should be redone more generally, or as simple as it gets. 647 fixes since 12-06 changed game code, 25,000 lines net; 317 of them added 20 or more. Batches of 30, biggest first; list and verdicts in notes/fix-review.jsonl.
   - Goal: Every fix that added 20 or more lines has a verdict, and each family of patches is a task or dropped
   - Other: Brief: artifacts/trainworld/scratch/fix-review/brief.md
+- T-7747 [P2] {L:track-simplify} Delete the old slide where a single meets a double
+  - Context: From the bug fix review (T-7746): five fixes send a number with every line point saying how far a single track slides to meet a double. Only the old drawing reads it. With or after T-7302; first the new drawing's tests get a crossover between doubles and joints of three and four tracks.
+  - Goal: The shared_mid column and its tests are gone (about 900 lines) with nothing changed on the map
+  - Other: notes/T-7746-drawing.md family 1; family 2 lists what T-7302's delete list misses
+- T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
+  - Context: From the bug fix review (T-7746): the app and the sim each decide where a bus stop may go. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can promise a stop the click refuses.
+  - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
+  - Other: notes/T-7746-drawing.md family 4
+- T-7749 [P3] {L:track-simplify} The sim says which drawn line a train runs on
+  - Context: From the bug fix review (T-7746): the app guesses in about 110 lines how trains' paths pair with drawn lines (matchRunRows). First check whether the sim holds both just after a stop is removed; if not, the guess is needed and this closes.
+  - Goal: matchRunRows is gone and trains stay on their line just after an edit, or the check says why it can't go
+  - Other: notes/T-7746-drawing.md family 3
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
