@@ -74,3 +74,4 @@ spread is not solved for a station whose platforms only moved outward, since not
 Left alone: an old save's quad made of two pieces shows its arrows at one place, not along a stretch. New quads are one piece.
 Stops and waypoints: not touched.
 Checked 12-25, `notes/T-7387-check.md`: pass with fixes, all in above.
+Her answer, 12-25: "ok i guess minus buttons would work. text fine. plan seems fine." The strings are settled. She is lukewarm on the buttons, so she judges them from the screenshot.
