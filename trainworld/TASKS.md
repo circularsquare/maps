@@ -567,6 +567,26 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the route search guesses where a crossover fits and the builder works it out again, so quoted times can differ from what is built. Three patches stand on it (T-6934, T-7404, T-6705). Few lines saved, large, and could slow stop clicks on big saves.
   - Goal: A design says whether one shared function is worth it, with its cost on Seoul's save; built only if so
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
+- T-7752 [P2] {L:track-simplify} Fare rules are written once for local and intercity trips
+  - Context: From the bug fix review (T-7746): the two demand models each have a near copy of eight functions that take in fares, so every fare rule is written twice. About 60 lines fewer, low risk.
+  - Goal: One shared piece takes in fares for both models, with every figure unchanged
+  - Other: notes/T-7746-app-state.md family 1
+- T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop
+  - Context: From the bug fix review (T-7746): the app has a hand-made copy of the sim's rule for what share of riders leaves at each stop, for its panels. They agree today, but no test compares them.
+  - Goal: The app's copy is gone and panels show the same shares
+  - Other: notes/T-7746-app-state.md family 2
+- T-7754 [P3] {L:track-simplify} The sim says which region a charge belongs to
+  - Context: From the bug fix review (T-7746): after a paid edit the page compares the map before and after to guess where the money went. First check the sim can list costs by place for every kind of edit. With or after T-7236.
+  - Goal: The page's before and after comparison is gone (about 100 lines fewer) with the same money per region
+  - Other: notes/T-7746-app-state.md family 3
+- T-7755 [P3] {L:track-simplify} One list of which station can take which upgrade
+  - Context: From the bug fix review (T-7746): the same list stands in the app and in the sim. Small gain, low risk; goes with another task on the station panel.
+  - Goal: Only the sim holds the list
+  - Other: notes/T-7746-app-state.md family 4
+- T-7756 [P3] {L:track-simplify} A line's boardings are stored one way
+  - Context: From the bug fix review (T-7746): both directions are added together or listed one after the other, and some 30 places must know which. Medium risk, medium to large, so last of the five.
+  - Goal: One layout for boardings, with no reader asking which it has
+  - Other: notes/T-7746-app-state.md family 5
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
