@@ -729,6 +729,22 @@ impl TrackApi {
                 }
             }
         }
+        fn op_station_pieces(op: &Op, nodes: &[u32], net: &Network, out: &mut Vec<u32>) {
+            match op {
+                Op::Station { node, data: Some(d) }
+                    if nodes.contains(node) && net.station(*node).is_some_and(|s| !s.built) =>
+                {
+                    for crate::track::net::PlatformAt::On { piece, .. } in d.at.all() {
+                        if net.edge_ok(*piece) && net.edge_built[*piece as usize] {
+                            out.push(*piece);
+                        }
+                    }
+                }
+                Op::Batch(v) => v.iter().for_each(|o| op_station_pieces(o, nodes, net, out)),
+                _ => {}
+            }
+        }
+        op_station_pieces(&op, nodes, &self.w.net, &mut touched);
         if touched.is_empty() {
             return self.run(op);
         }

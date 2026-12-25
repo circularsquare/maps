@@ -1756,6 +1756,7 @@ pub(crate) use rail_end::{parts_across, RailEnd, StraightJoint};
 mod beside;
 mod stations;
 pub use stations::HomePick;
+pub(crate) use stations::{END_PAD, PlatformChain, PlatformHop, PlatformStop};
 mod edit;
 mod derive;
 pub(crate) use derive::{end_side, LineChecks, RANK_D};

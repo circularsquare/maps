@@ -1555,6 +1555,8 @@ fn t7227_longer_platform_drops_blueprint_crossover() {
         let em = edge_under(&m, 1000.0, 0.0);
         assert_eq!(m.add_station_as(3, em, 1000.0, 0.0, 120, "Mid".into(), TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", m.issues());
         let stm = node_near(&m, 1000.0, 0.0);
+        // Block the west side at equal clearance to the east crossover so lengthening stays put and hits the crossover.
+        assert_eq!(m.add_station_as(3, em, 841.0, 0.0, 120, "West".into(), TEMPLATE_SIDE, 2, 841.0, 0.0), 0, "{}", m.issues());
         assert_eq!(m.construct_all(), 0, "{}", m.issues());
         m.settle_owed();
         let em = edge_under(&m, 1000.0, 0.0);

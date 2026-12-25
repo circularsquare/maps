@@ -3,12 +3,10 @@
 use super::*;
 use super::crossovers::{Laid, MovedCrossovers, Relay};
 use crate::track::lateral::LineOff;
-use crate::track::net::{Meets, PlatformAt, PlatformsAt};
+use crate::track::net::{END_PAD, Meets, PlatformAt, PlatformChain, PlatformHop, PlatformStop, PlatformsAt};
 use crate::track::world::{carry_lines, TrackRemap};
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
-
-const END_PAD: f64 = 3.0;
 
 fn anchor_mid(s: f64, len: f64) -> f64 {
     (s.clamp(0.0, len) * 1000.0).round() / 1000.0
@@ -43,18 +41,68 @@ fn carry_platforms<'a>(keys: &[u8], hop_piece: u32, hop_keys: &[u8], hop_flip: b
 
 pub(super) struct EndSlide { pub home: u32, pub s: f64, pub hop: Option<(u32, Vec<u8>, bool)>, pub away_stop: Option<(u32, u32, f64, crate::track::net::Meets)> }
 
-// Cut splits through paths. A terminus moving into the run leaves the old tail beyond its new cut.
-fn trim_terminus(line: &mut LineData, node: u32, edge: u32, k: u32) {
+/// Turn a signed shift along `walk` from `(e, s)` into `(piece, chainage)` and the entered hop (if off `e`).
+fn slide_along(net: &Network, e: u32, s: f64, shift: f64, walk: PlatformChain) -> Result<(u32, f64, Option<PlatformHop>), PlatformStop> {
+    let target = s + shift;
+    if (0.0..=net.edge_len[e as usize]).contains(&target) {
+        return Ok((e, target, None));
+    }
+    let dist = shift.abs();
+    if let Some(st) = walk.stop.filter(|st| st.covered < dist) {
+        return Err(st);
+    }
+    let hop = walk.hops.into_iter().rev().find(|h| h.covered <= dist).expect("walk past piece end has a hop");
+    let home_s = from_end(net.edge_len[hop.piece as usize], hop.end == 1, dist - hop.covered);
+    Ok((hop.piece, home_s, Some(hop)))
+}
+
+// Cut splits through paths. Moving into a run leaves a walked tail at a run end or a mid-run reversal beyond the new cut.
+fn trim_terminus(line: &mut LineData, old_line: Option<&LineData>, node: u32, old_edge: u32, old_k: u32, edge: u32, k: u32, walked: &[u32]) {
     use crate::track::net::{path_dir, path_part};
-    for (run, path) in line.runs.iter().zip(std::iter::once(&mut line.path).chain(line.back.iter_mut().map(|b| &mut b.path))) {
+    let reversed_at_old = |old_path: &[PathEntry]| {
+        old_path.windows(2).any(|w| {
+            let (a, b) = (w[0], w[1]);
+            path_edge(a) == old_edge
+                && path_edge(b) == old_edge
+                && path_part(a) == old_k + path_dir(a)
+                && path_part(b) == old_k + 1 - path_dir(b)
+                && path_dir(b) == 1 - path_dir(a)
+        })
+    };
+    let old_paths: Vec<&[PathEntry]> = old_line.map_or_else(Vec::new, |ol| {
+        std::iter::once(ol.path.as_slice()).chain(ol.back.iter().map(|b| b.path.as_slice())).collect()
+    });
+    for (idx, (run, path)) in line.runs.iter().zip(std::iter::once(&mut line.path).chain(line.back.iter_mut().map(|b| &mut b.path))).enumerate() {
         if run.first().is_some_and(|s| s.node == node) {
             if let Some(i) = path.iter().position(|&p| path_edge(p) == edge && path_part(p) == k + 1 - path_dir(p)) {
-                path.drain(..i);
+                if path[..i].iter().all(|&p| walked.contains(&path_edge(p))) {
+                    path.drain(..i);
+                }
             }
         }
         if run.last().is_some_and(|s| s.node == node) {
             if let Some(i) = path.iter().rposition(|&p| path_edge(p) == edge && path_part(p) == k + path_dir(p)) {
-                path.truncate(i + 1);
+                if path[i + 1..].iter().all(|&p| walked.contains(&path_edge(p))) {
+                    path.truncate(i + 1);
+                }
+            }
+        }
+        if old_paths.get(idx).is_some_and(|op| reversed_at_old(op)) {
+            let mut i = 0;
+            while i + 2 < path.len() {
+                let p = path[i];
+                if path_edge(p) == edge && path_part(p) == k + path_dir(p) {
+                    let rev = 1 - path_dir(p);
+                    if let Some(off) = path[i + 1..].iter().position(|&q| {
+                        path_edge(q) == edge && path_part(q) == k + 1 - rev && path_dir(q) == rev
+                    }) {
+                        let j = i + 1 + off;
+                        if j > i + 1 && path[i + 1..j].iter().all(|&q| walked.contains(&path_edge(q))) {
+                            path.drain(i + 1..j);
+                        }
+                    }
+                }
+                i += 1;
             }
         }
     }
@@ -945,17 +993,13 @@ impl TrackApi {
         let delta = end_mid(stop.map_or(reach, |st| dist + st.covered), platform) - dist;
         let (dir_b, walk) = if delta >= 0.0 { (!at_b, away) } else { (at_b, toward) };
         let shift = delta.abs();
-        let in_piece = if dir_b { s + shift } else { s - shift };
-        if (0.0..=net.edge_len[e as usize]).contains(&in_piece) {
-            return Some(EndSlide { home: e, s: in_piece, hop: None, away_stop });
+        let signed = if dir_b { shift } else { -shift };
+        match slide_along(net, e, s, signed, walk.together(keys.len())) {
+            Ok((home, home_s, hop)) => {
+                Some(EndSlide { home, s: home_s, hop: hop.map(|h| (h.piece, h.keys, h.flip)), away_stop })
+            }
+            Err(st) => Some(EndSlide { home: e, s, hop: None, away_stop: Some((st.piece, st.end, st.covered, st.meets)) }),
         }
-        let walk = walk.together(keys.len());
-        if let Some(st) = walk.stop.filter(|st| st.covered < shift) {
-            return Some(EndSlide { home: e, s, hop: None, away_stop: Some((st.piece, st.end, st.covered, st.meets)) });
-        }
-        let hop = walk.hops.iter().rev().find(|h| h.covered <= shift)?;
-        let home_s = from_end(net.edge_len[hop.piece as usize], hop.end == 1, shift - hop.covered);
-        Some(EndSlide { home: hop.piece, s: home_s, hop: Some((hop.piece, hop.keys.clone(), hop.flip)), away_stop })
     }
 
     /// Check pending move and room on a loose-end slide and place the anchor at `(e, mid)`.
@@ -1307,58 +1351,48 @@ impl TrackApi {
         self.commit(Op::Batch(ops), EditMode::off_history(false))
     }
 
-    fn end_kept_op(&self, node: u32, mut d: StationData, e: u32, mid: f64, shift: f64) -> Result<Op, Issue> {
-        use crate::track::net::Meets;
+    fn slide_op(&self, node: u32, mut d: StationData, e: u32, mid: f64, shift: f64) -> Result<Op, Issue> {
         let net = &self.w.net;
         let distance = shift.abs();
         let room = |gap: f64| (net.platform_len(node) as f64 + 2.0 * gap) as f32;
-        // The walk stops at station nodes, but an anchor can also lie inside any piece crossed.
-        let check = |piece, start: f64, backwards, covered: f64| {
-            let blocked = net.cuts_of(piece).iter().filter(|c| c.2 != node)
-                .map(|&(_, m, n)| (n, if backwards { start - m } else { m - start }))
-                .filter(|&(_, gap)| (0.0..=distance - covered).contains(&gap))
-                .min_by(|a, b| a.1.total_cmp(&b.1));
-            if let Some((n, gap)) = blocked {
-                return Err(Issue::PlatformRoom { node, meets: Meets::Station, at: n, room: room(covered + gap) });
-            }
-            Ok(())
-        };
-        check(e, mid, shift < 0.0, 0.0)?;
-        let mut line_ops = vec![];
-        let (home, s) = if (0.0..=net.edge_len[e as usize]).contains(&(mid + shift)) {
-            (e, mid + shift)
+        let mut walked = vec![e];
+        let (home, s, home_remap) = if (0.0..=net.edge_len[e as usize]).contains(&(mid + shift)) {
+            (e, mid + shift, None)
         } else {
             let keys = net.anchor_keys(node, e);
             let [a, b] = net.platform_walk_from(e, mid, &keys, distance, net.over_crossovers(node)).ok_or(Issue::NoSuchEdge { edge: e })?;
             let walk = (if shift < 0.0 { a } else { b }).together(keys.len());
-            for h in &walk.hops {
-                let start = from_end(net.edge_len[h.piece as usize], h.end == 1, 0.0);
-                check(h.piece, start, h.end == 1, h.covered)?;
-            }
-            if let Some(stop) = walk.stop {
+            walked.extend(walk.hops.iter().map(|h| h.piece));
+            let (home, s, hop) = slide_along(net, e, mid, shift, walk).map_err(|stop| {
                 let at = net.end_node(stop.piece, stop.end);
-                return Err(Issue::PlatformRoom { node, meets: stop.meets, at, room: room(stop.covered) });
-            }
-            let hop = walk.hops.last().expect("a walk beyond the home piece crossed a joint");
+                Issue::PlatformRoom { node, meets: stop.meets, at, room: room(stop.covered) }
+            })?;
+            let hop = hop.expect("a slide beyond the home piece crossed a joint");
             let mapped = carry_platforms(&hop.own, hop.piece, &hop.keys, hop.flip, d.at.all_mut());
-            let s = from_end(net.edge_len[hop.piece as usize], hop.end == 1, distance - hop.covered);
-            let (edge, old) = net.cut_at(node).expect("an anchor cuts its home piece");
-            let k = anchor_cut(net, hop.piece, s);
-            // Crossover replacement also routes the price trial using these picks.
-            carry_lines(net, &mut line_ops, &[], &[
-                TrackRemap::Uncut { edge, k: old },
-                TrackRemap::anchor(net, hop.piece, k, s),
-                TrackRemap::Home { node, flip: hop.flip, keys: mapped },
-            ]);
-            if d.platform > net.platform_len(node) {
+            (home, s, Some(TrackRemap::Home { node, flip: hop.flip, keys: mapped }))
+        };
+        let s = anchor_mid(s, net.edge_len[home as usize]);
+        let mut line_ops = vec![];
+        if let Some((edge, old)) = net.cut_at(node) {
+            let k = net.cuts_of(home).iter()
+                .filter(|c| c.2 != node && c.1.total_cmp(&s).then(c.2.cmp(&node)).is_lt())
+                .count() as u32;
+            let old_before = net.edge_recs[edge as usize].blueprint_nodes().partition_point(|b| b.chainage() < mid) as u32;
+            let new_before = net.edge_recs[home as usize].blueprint_nodes().partition_point(|b| b.chainage() < s) as u32;
+            // Carry lines only when the middle crosses a joint, another anchor's cut, or a blueprint node.
+            if home != edge || k != old || old_before != new_before {
+                let mut remaps = vec![TrackRemap::Uncut { edge, k: old }, TrackRemap::anchor(net, home, k, s)];
+                remaps.extend(home_remap);
+                // Crossover replacement also routes the price trial using these picks.
+                carry_lines(net, &mut line_ops, &[], &remaps);
                 for op in &mut line_ops {
-                    if let Op::CarryLine { data: Some(line), .. } = op {
-                        trim_terminus(line, node, hop.piece, k);
+                    if let Op::CarryLine { id, data: Some(line) } = op {
+                        let old_line = net.line_data(*id);
+                        trim_terminus(line, old_line.as_ref(), node, edge, old, home, k, &walked);
                     }
                 }
             }
-            (hop.piece, s)
-        };
+        }
         let nd = net.node_data(node).ok_or(Issue::NoSuchNode { node })?;
         let moved = Self::anchor_moved_op(node, nd, d, s, net.edge_pieces(home), net.edge_vert(home));
         if line_ops.is_empty() {
@@ -1368,17 +1402,7 @@ impl TrackApi {
         Ok(Op::Batch(line_ops))
     }
 
-    fn end_shift(&self, node: u32, platform: u16) -> Option<(u32, f64, f64)> {
-        let net = &self.w.net;
-        let (e, mid) = net.anchor_of(node)?;
-        let old = net.platform_len(node);
-        let reach = Network::platform_clear(old) + END_PAD;
-        let (at_b, _, _) = net.loose_end_reached(e, mid, &net.anchor_keys(node, e), reach, net.over_crossovers(node))?;
-        let change = (platform as f64 - old as f64) / 2.0;
-        Some((e, mid, if at_b { -change } else { change }))
-    }
-
-    pub(super) fn reached_crossovers(&self, node: u32, platform: u16, over: bool) -> Vec<u32> {
+    pub(super) fn reached_crossovers(&self, node: u32, platform: u16, over: bool, remove_xos: bool) -> Vec<u32> {
         let net = &self.w.net;
         let mut found = vec![];
         let mut walk = |e: u32, mid: f64, keys: &[u8], reach: f64, shift: f64| {
@@ -1413,7 +1437,7 @@ impl TrackApi {
             }
         };
         if let Some((e, mid)) = net.anchor_of(node) {
-            let shift = self.end_shift(node, platform).map_or(0.0, |x| x.2);
+            let shift = net.platform_shift(node, platform, remove_xos).map_or(0.0, |x| x.2);
             let keys = net.anchor_keys(node, e);
             walk(e, mid, &keys, Network::platform_clear(platform), shift);
             if !over {
@@ -1447,7 +1471,7 @@ impl TrackApi {
         let over = self.w.net.over_crossovers(node);
         let mut moved = MovedCrossovers::default();
         loop {
-            let mut reached = self.reached_crossovers(node, platform, over);
+            let mut reached = self.reached_crossovers(node, platform, over, true);
             if reached.is_empty() {
                 break;
             }
@@ -1515,7 +1539,7 @@ impl TrackApi {
                 if let Some(now) = self.w.net.station_data(node) {
                     d.at = now.at;
                 }
-            } else if over && self.reached_crossovers(node, d.platform, false).iter().any(|&xo| self.w.net.edge_built[xo as usize]) {
+            } else if over && self.reached_crossovers(node, d.platform, false, false).iter().any(|&xo| self.w.net.edge_built[xo as usize]) {
                 return Err(Issue::room(node, Meets::Junction));
             }
         }
@@ -1550,17 +1574,25 @@ impl TrackApi {
         let none = (vec![], vec![]);
         let net = &self.w.net;
         let old = net.platform_len(node);
-        if old != d.platform {
-            if let Some((e, mid, shift)) = self.end_shift(node, d.platform) {
-                return Ok((self.end_kept_op(node, d, e, mid, shift)?, none));
-            }
-        }
         if d.platform > old && crate::track::loops::on_loop(net, node, false) {
-            if let Some(extended) = self.extend_loop_op(node, d.clone()) {
-                return Ok(extended);
+            let at_end = net.anchor_of(node).is_some_and(|(e, mid)| {
+                net.loose_end_reached(e, mid, &net.anchor_keys(node, e), Network::platform_clear(old) + END_PAD, net.over_crossovers(node)).is_some()
+            });
+            if !at_end {
+                if let Some(extended) = self.extend_loop_op(node, d.clone()) {
+                    return Ok(extended);
+                }
             }
         }
         let net = &self.w.net;
+        if old != d.platform {
+            let remove_xos = self.turnbacks_enabled();
+            if let Some((e, mid, shift)) = self.w.net.platform_shift(node, d.platform, remove_xos) {
+                if shift.abs() > 1e-6 {
+                    return Ok((self.slide_op(node, d, e, mid, shift)?, none));
+                }
+            }
+        }
         if d.platform <= old || net.anchor_of(node).is_some() {
             return Ok((Op::Station { node, data: Some(d) }, none));
         }

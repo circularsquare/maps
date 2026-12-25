@@ -439,6 +439,10 @@ impl Network {
         self.derive(&t);
     }
 
+    pub(crate) fn least_curve(&self, piece: u32, d: f64, full: f64) -> f64 {
+        crate::track::throat::min_radius_s_len(d.abs(), self.edge_kind[piece as usize].spec().min_radius).min(full)
+    }
+
     /// T-5170: raw stored spread pushes of station `n` (any of its stop nodes).
     pub fn stored_spread(&self, n: u32) -> &[Push] {
         self.station(n).map_or(&[], |s| s.spread.as_slice())
@@ -1236,7 +1240,7 @@ impl Network {
             let dp = if l.turned { -d } else { d };
             let station_reach = (full + geom::s_len(d.abs(), self.v_cap(p))).max(full + SPREAD_CLEAR_M);
             let room = move |side: usize, way: &Way| self.room_out(&way.legs, way.ended, nodes, beside, k, ask, (dp, side == 1));
-            let least = crate::track::throat::min_radius_s_len(d.abs(), self.edge_kind[p as usize].spec().min_radius).min(full);
+            let least = self.least_curve(p, d, full);
             let choice = move |side, way: &Way, stop| self.seam_choice(way, stop, dp, side == 1, ask, full, least);
             let initial = [0, 1].map(|side| {
                 let way = self.way_out(p, l.slot, span[side], side == 1, station_reach, ask.beside);

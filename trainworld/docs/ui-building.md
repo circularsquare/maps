@@ -856,8 +856,8 @@ switch on, the track tool follows the real network the layer draws.
   short by more. It can be a track end, another station, a junction or tram track
   meeting train track. A red dot marks the node. Where no nearby spot fits, the tag says how long a
   platform fits there. A platform on a ramp is refused too (`PlatformNotLevel`). A click whose platform would reach a loose end,
-  or up to 30 m past it, puts the station against that end (E14). Resizing keeps the platform tip there and
-  moves the other end along the track (E31). A click over an existing platform adds platforms to its
+  or up to 30 m past it, puts the station against that end (E14).
+  A longer platform takes the place nearest to today's that fits while still covering all of today's, growing toward the side with room; shortening at a loose end keeps that end (E31). A click over an existing platform adds platforms to its
   station (E15). Holding Ctrl (Cmd on a Mac) only turns off the snap past a loose end.
 - **Placement help** [T-312, T-412]: with the pointer snapped to track the tag says how far the
   spot is, in a straight line, from the station placed last in this session ("1.2 km from W 46th

@@ -6,6 +6,9 @@
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 
+mod shift;
+pub(crate) use shift::END_PAD;
+
 /// Picked home piece, end, heading-flip flag and laid `Where::End` platforms for a by-axis node station.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HomePick {
@@ -1175,35 +1178,21 @@ impl Network {
         // another anchor's platform on the same tracks of a piece this one stands on
         let overlap = |other: u32| Issue::PlatformRoom { node: n, meets: Meets::Station, at: other, room: -1.0 };
         for span in covers {
-            if geom::on_ramp(self.edge_vert(span.piece), span.from, span.to) {
+            let (mut ramp, mut bp_xo) = (false, false);
+            for obs in self.span_obstacles(n, span.piece, span.from, span.to, &span.keys, idx) {
+                match obs.kind {
+                    shift::ObstacleKind::Ramp => ramp = true,
+                    shift::ObstacleKind::Crossing => out.push(Issue::PlatformCrossing { node: n }),
+                    shift::ObstacleKind::BpCrossover => bp_xo = true,
+                    shift::ObstacleKind::BpBranch => {}
+                    shift::ObstacleKind::Station(other) => out.push(overlap(other)),
+                }
+            }
+            if ramp {
                 out.push(Issue::PlatformNotLevel { node: n });
             }
-            for x in &self.crossings {
-                let s = if x.e1 == span.piece { x.s1 } else if x.e2 == span.piece { x.s2 } else { continue };
-                if crossing_hits_span(s, span.from, span.to) {
-                    out.push(Issue::PlatformCrossing { node: n });
-                }
-            }
-            if self.bp_crossover_hits_span(span.piece, span.from, span.to, &span.keys) {
+            if bp_xo {
                 out.push(Issue::PlatformCrossing { node: n });
-            }
-            // T-5067: single track is the only real unit; anchors on disjoint tracks of the same piece may overlap lengthwise
-            if let Some(idx) = idx {
-                for &(other, ofrom, oto, ref okeys) in idx.on_piece(span.piece) {
-                    if other != n && okeys.iter().any(|k| span.keys.contains(k)) && span.from < oto && ofrom < span.to {
-                        out.push(overlap(other));
-                    }
-                }
-            } else {
-                for other in self.platforms_on(span.piece, 0.0) {
-                    if other.node == n || !other.keys.iter().any(|k| span.keys.contains(k)) {
-                        continue;
-                    }
-                    let oh = self.platform_len(other.node) as f64 / 2.0;
-                    if span.from < other.mid + oh && other.mid - oh < span.to {
-                        out.push(overlap(other.node));
-                    }
-                }
             }
         }
         // T-5294: refuse an anchor platform on a crossover host piece if a crossover spanning

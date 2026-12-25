@@ -1899,7 +1899,7 @@ fn longer_stations(net: &Network, op: &Op, out: &mut Vec<u32>) {
 fn has_other_cost_op(net: &Network, op: &Op) -> bool {
     match op {
         Op::Station { node, data: Some(d) } => !only_longer(net, *node, d),
-        Op::Node { data: Some(_), .. } | Op::Edge { data: Some(_), .. } | Op::Split { .. } | Op::Conns { .. } | Op::Laid(_) | Op::Outer { .. } => false,
+        Op::Node { data: Some(_), .. } | Op::Edge { data: Some(_), .. } | Op::Split { .. } | Op::Conns { .. } | Op::Laid(_) | Op::Outer { .. } | Op::CarryLine { .. } => false,
         Op::Batch(v) => v.iter().any(|o| has_other_cost_op(net, o)),
         _ => true,
     }

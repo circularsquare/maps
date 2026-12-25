@@ -347,14 +347,7 @@ fn branch_off_a_station() {
     let mut rows = vec![];
     for shape in shapes(&[2, 4], &[Past::Joint(30), Past::Joint(50), Past::Joint(100)]) {
         rows.push(shape.row("branch".into(), vec![Branch]));
-        let mut longer = shape.row("branch and lengthen".into(), vec![Branch, Lengthen(280)]);
-        // The fixed middle puts the longer platform 10 m past the turnout.
-        if matches!(shape.past, Past::Joint(30)) {
-            let spread = shape.template == TEMPLATE_ISLAND || shape.template == TEMPLATE_SIDE && shape.n == 4;
-            let extra = if spread { "\nNoRoomToSpread" } else { "" };
-            longer.steps[1].1 = Outcome::Refused(format!("PlatformRoom:Junction:1:-1.0{extra}"));
-        }
-        rows.push(longer);
+        rows.push(shape.row("branch and lengthen".into(), vec![Branch, Lengthen(280)]));
         rows.push(shape.row("branch and remove".into(), vec![Branch, RemoveStation]));
     }
     for n in [2, 4] {

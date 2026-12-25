@@ -861,8 +861,18 @@ fn t7329_blueprint_lengthen_leaves_built_crossover_until_construct() {
     assert_no_xo_in(&a, 350.0, 690.0);
     assert!(a.w.svc.lines[l as usize].running && !a.line_broken(l));
 
-    // Kept refusals: placing a new station over a built crossover, and lengthening with auto crossovers off.
+    // With auto crossovers off and open track east, lengthening shifts clear of the built crossover (E31).
+    let (mut b_open, mid_open, xo_open, _) = t7329_scene_at(360.0, 440.0, 520.0);
+    auto_off(&mut b_open);
+    assert_eq!(b_open.set_station_props(mid_open, 340, "Mid".into()), 0, "{}", b_open.issues());
+    assert!(b_open.w.net.edge_ok(xo_open) && b_open.w.net.edge_built[xo_open as usize], "built crossover stays untouched");
+
+    // Kept refusals: lengthening with auto crossovers off when both sides are blocked, and placing over a built crossover.
     let (mut b, mid_b, _, _) = t7329_scene_at(360.0, 440.0, 520.0);
+    let e_east = edge_under(&b, 615.0, 0.0);
+    assert_eq!(b.add_station_as(3, e_east, 615.0, 0.0, 80, "East".into(), scenes::TEMPLATE_SIDE, 2, 615.0, 0.0), 0, "{}", b.issues());
+    let east_st = b.last_stations()[0];
+    assert_eq!(b.construct(&[], &[east_st]), 0, "{}", b.issues());
     auto_off(&mut b);
     assert_ne!(b.set_station_props(mid_b, 340, "Mid".into()), 0);
     assert_eq!(meets_of(&b.issue_kinds()), "Junction");
@@ -1344,4 +1354,500 @@ fn t7329_beside_station_lengthened_past_neighbor_crossover() {
             }
         }
     }
+}
+
+#[test]
+fn t7818_a_longer_platform_takes_the_side_with_room() {
+    use crate::track::save::encode;
+    use crate::track::scans::{self, Scan};
+
+    let mut fails: Vec<String> = vec![];
+    fn run_row(fails: &mut Vec<String>, name: &str, f: impl FnOnce(&mut Vec<String>)) {
+        let mut row_fails = vec![];
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut row_fails))) {
+            Ok(()) => fails.extend(row_fails),
+            Err(p) => {
+                let msg = p.downcast_ref::<String>().map(String::as_str)
+                    .or_else(|| p.downcast_ref::<&str>().copied())
+                    .unwrap_or("panic");
+                fails.push(format!("{name}: PANIC: {msg}"));
+            }
+        }
+    }
+    let check_row = |fails: &mut Vec<String>, label: &str, a: &mut TrackApi, node: u32, new_len: u16, built: bool, max_shift: f64| {
+        let old_x = a.w.net.node_x[node as usize];
+        let old_half = a.w.net.platform_len(node) as f64 / 2.0;
+        let (old_lo, old_hi) = (old_x - old_half, old_x + old_half);
+        let before = (!built).then(|| encode(&a.w.net));
+        let cash = a.cash();
+        let price = a.platform_cost(&[node], new_len);
+        if price.len() != 1 {
+            let sh = a.w.net.platform_shift(node, new_len, true);
+            let _ = a.set_station_props(node, new_len, "S".into());
+            fails.push(format!("{label}: quote refused {price:?} shift={sh:?} issues={}", a.issue_kinds()));
+            return;
+        }
+        if a.set_station_props(node, new_len, "S".into()) != 0 {
+            fails.push(format!("{label}: lengthen refused: {}", a.issues()));
+            return;
+        }
+        if (cash - a.cash() - price[0]).abs() >= 1e-6 {
+            fails.push(format!("{label}: charged {} quoted {}", cash - a.cash(), price[0]));
+        }
+        let new_x = a.w.net.node_x[node as usize];
+        let new_half = new_len as f64 / 2.0;
+        let (new_lo, new_hi) = (new_x - new_half, new_x + new_half);
+        if !(new_lo <= old_lo + 0.01 && new_hi >= old_hi - 0.01) {
+            fails.push(format!("{label}: [{new_lo}, {new_hi}] misses [{old_lo}, {old_hi}]"));
+        }
+        if (new_x - old_x).abs() > max_shift + 0.05 {
+            fails.push(format!("{label}: shifted {} > {max_shift}", (new_x - old_x).abs()));
+        }
+        if let Some(saved) = before {
+            if a.undo() != 0 {
+                fails.push(format!("{label}: undo failed"));
+            } else if encode(&a.w.net) != saved {
+                fails.push(format!("{label}: undo did not restore save"));
+            }
+        }
+    };
+
+    // 1. Another station on one side (built and blueprint).
+    for built in [false, true] {
+        run_row(&mut fails, &format!("station built={built}"), |fails| {
+            let (mut a, drawn) = terminus_track(3000.0);
+            assert_eq!(a.add_station_as(3, drawn[0], 850.0, 0.0, 100, "Obs".into(), scenes::TEMPLATE_SIDE, 2, 850.0, 0.0), 0, "{}", a.issues());
+            assert_eq!(a.add_station_as(3, drawn[0], 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+            let st = a.last_stations()[0];
+            if built {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            check_row(fails, &format!("station built={built}"), &mut a, st, 260, built, 30.0);
+        });
+    }
+
+    // 2. A branch on one side.
+    run_row(&mut fails, "branch", |fails| {
+        let (mut a, drawn) = terminus_track(900.0);
+        let joint = a.w.net.edge_b[drawn[0] as usize];
+        let mut br = vec![1.0, joint as f64, 900.0, 0.0, 0.0];
+        br.extend(free_at(600.0, 300.0, 0));
+        assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, drawn[1], 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_row(fails, "branch", &mut a, st, 260, true, 31.0);
+    });
+
+    // 3. A ramp on one side.
+    run_row(&mut fails, "ramp", |fails| {
+        let mut a = api_rich();
+        let mut r1 = free_at(0.0, 0.0, 1);
+        r1.extend(free_at(900.0, 0.0, 0));
+        assert_eq!(a.add_route(&r1, &[], 2, false), 0, "{}", a.issues());
+        let mut r2 = vec![1.0, a.route_end() as f64, 900.0, 0.0, 0.0];
+        r2.extend(free_at(3000.0, 0.0, 0));
+        assert_eq!(a.add_route(&r2, &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e, 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_row(fails, "ramp", &mut a, st, 260, true, 30.0);
+    });
+
+    // 4. A flat crossing on one side.
+    run_row(&mut fails, "flat crossing", |fails| {
+        let (mut a, drawn) = terminus_track(3000.0);
+        let mut cross = free_at(900.0, -300.0, 0);
+        cross.extend(free_at(900.0, 300.0, 0));
+        assert_eq!(a.add_route(&cross, &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, drawn[0], 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_row(fails, "flat crossing", &mut a, st, 260, true, 31.0);
+    });
+
+    // 5. A track end 10 m away on one side (shifts only to keep END_PAD = 3 m, not full h = 80 m).
+    run_row(&mut fails, "track end 10m", |fails| {
+        let (mut a, drawn) = terminus_track(3000.0);
+        assert_eq!(a.add_station_as(3, drawn[0], 60.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 60.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_row(fails, "track end 10m", &mut a, st, 260, true, 73.0);
+    });
+
+    // 6. A crossover with automatic crossovers off on one side.
+    run_row(&mut fails, "crossover auto off", |fails| {
+        let (mut a, _) = terminus_track(3000.0);
+        let k = a.w.net.k_at(0.0);
+        draw_xo(&mut a, 820.0, -2.0 * k, 900.0, 2.0 * k);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let e = edge_under(&a, 1000.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        auto_off(&mut a);
+        check_row(fails, "crossover auto off", &mut a, st, 260, true, 31.0);
+    });
+
+    // 7. An island by a 2-track Y-branch: no narrowing ease, and the spread curve closes before the branch.
+    run_row(&mut fails, "island by branch", |fails| {
+        let mut a = api_rich();
+        let mut r2 = free_at(900.0, 0.0, 0);
+        r2.extend(free_at(3000.0, 0.0, 0));
+        assert_eq!(a.add_route(&r2, &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        let joint = a.w.net.edge_a[e as usize];
+        let mut b1 = vec![1.0, joint as f64, 900.0, 0.0, 0.0];
+        b1.extend(free_at(600.0, 300.0, 0));
+        assert_eq!(a.add_route(&b1, &[], 2, false), 0, "{}", a.issues());
+        let mut b2 = vec![1.0, joint as f64, 900.0, 0.0, 0.0];
+        b2.extend(free_at(600.0, -300.0, 0));
+        assert_eq!(a.add_route(&b2, &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, e, 1060.0, 0.0, 100, "S".into(), scenes::TEMPLATE_ISLAND, 2, 1060.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_row(fails, "island by branch", &mut a, st, 260, true, 7.1);
+    });
+
+    // 8a. Middle crosses a joint under a running line, toward the line, with no Scan::TotalCost.
+    run_row(&mut fails, "8a toward line", |fails| {
+        let (mut a, drawn) = terminus_track(1880.0);
+        let k = a.w.net.k_at(0.0);
+        draw_xo(&mut a, 1550.0, -2.0 * k, 1630.0, 2.0 * k);
+        let end = a.w.net.edge_a[drawn[0] as usize];
+        assert_eq!(a.add_station_as(1, end, 0.0, 0.0, 100, "End".into(), scenes::TEMPLATE_SIDE, 2, 0.0, 0.0), 0, "{}", a.issues());
+        let st_end = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, drawn[1], 1900.0, 0.0, 100, "Other".into(), scenes::TEMPLATE_SIDE, 2, 1900.0, 0.0), 0, "{}", a.issues());
+        let other = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, drawn[1], 2010.0, 0.0, 100, "Obs".into(), scenes::TEMPLATE_SIDE, 2, 2010.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[st_end, other], 4, 2, 1, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let _ = scans::take();
+        let price = a.platform_cost(&[other], 220);
+        let total_scans = scans::take()[Scan::TotalCost as usize];
+        if price.len() != 1 {
+            fails.push(format!("8a toward line: quote refused {price:?}"));
+        } else if total_scans != 0 {
+            fails.push(format!("8a toward line: quote did {total_scans} TotalCost scans"));
+        } else if a.set_station_props(other, 220, "Other".into()) != 0 {
+            fails.push(format!("8a toward line: lengthen refused: {}", a.issues()));
+        } else {
+            if a.w.net.node_x[other as usize] >= 1880.0 {
+                fails.push(format!("8a toward line: did not cross joint 1880 (x={})", a.w.net.node_x[other as usize]));
+            }
+            if !a.line_running(l) {
+                fails.push("8a toward line: line stopped running".into());
+            }
+        }
+    });
+
+    // 10. Blocked on both sides: refused, naming the far obstacle, nothing moved.
+    run_row(&mut fails, "10 blocked both sides", |fails| {
+        let (mut a, drawn) = terminus_track(1120.0);
+        let joint = a.w.net.edge_b[drawn[0] as usize];
+        let mut br = vec![1.0, joint as f64, 1120.0, 0.0, 0.0];
+        br.extend(free_at(1400.0, 300.0, 0));
+        assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, drawn[0], 850.0, 0.0, 100, "Obs".into(), scenes::TEMPLATE_SIDE, 2, 850.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, drawn[0], 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let before_x = a.w.net.node_x[st as usize];
+        if a.set_station_props(st, 300, "S".into()) == 0 {
+            fails.push("10 blocked both sides: unexpectedly accepted".into());
+        } else {
+            if meets_of(&a.issue_kinds()) != "Junction" {
+                fails.push(format!("10 blocked both sides: expected Junction, got {}", a.issue_kinds()));
+            }
+            if a.w.net.node_x[st as usize] != before_x || a.w.net.platform_len(st) != 100 {
+                fails.push(format!("10 blocked both sides: station moved ({} -> {})", before_x, a.w.net.node_x[st as usize]));
+            }
+        }
+    });
+
+    t7818_past_other_track_rows(&mut fails);
+    assert!(fails.is_empty(), "t7818 failures:\n{}", fails.join("\n"));
+}
+
+fn t7818_past_other_track_rows(fails: &mut Vec<String>) {
+    use crate::track::save::encode;
+    fn run_row(fails: &mut Vec<String>, name: &str, f: impl FnOnce(&mut Vec<String>)) {
+        let mut row_fails = vec![];
+        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut row_fails)));
+        match res {
+            Ok(()) => fails.extend(row_fails),
+            Err(p) => {
+                let msg = p.downcast_ref::<String>().map(String::as_str)
+                    .or_else(|| p.downcast_ref::<&str>().copied())
+                    .unwrap_or("panic");
+                fails.push(format!("{name}: PANIC: {msg}"));
+            }
+        }
+    }
+    let check_row = |fails: &mut Vec<String>, label: &str, a: &mut TrackApi, node: u32, new_len: u16, built: bool, max_shift: f64| {
+        let old_x = a.w.net.node_x[node as usize];
+        let old_half = a.w.net.platform_len(node) as f64 / 2.0;
+        let (old_lo, old_hi) = (old_x - old_half, old_x + old_half);
+        let before = (!built).then(|| encode(&a.w.net));
+        let cash = a.cash();
+        let price = a.platform_cost(&[node], new_len);
+        if price.len() != 1 {
+            let sh = a.w.net.platform_shift(node, new_len, true);
+            let _ = a.set_station_props(node, new_len, "S".into());
+            fails.push(format!("{label}: quote refused {price:?} shift={sh:?} issues={}", a.issue_kinds()));
+            return;
+        }
+        if a.set_station_props(node, new_len, "S".into()) != 0 {
+            fails.push(format!("{label}: lengthen refused: {}", a.issues()));
+            return;
+        }
+        if (cash - a.cash() - price[0]).abs() >= 1e-6 {
+            fails.push(format!("{label}: charged {} quoted {}", cash - a.cash(), price[0]));
+        }
+        let new_x = a.w.net.node_x[node as usize];
+        let new_half = new_len as f64 / 2.0;
+        let (new_lo, new_hi) = (new_x - new_half, new_x + new_half);
+        if !(new_lo <= old_lo + 0.01 && new_hi >= old_hi - 0.01) {
+            fails.push(format!("{label}: [{new_lo}, {new_hi}] misses [{old_lo}, {old_hi}]"));
+        }
+        if (new_x - old_x).abs() > max_shift + 0.05 {
+            fails.push(format!("{label}: shifted {} > {max_shift}", (new_x - old_x).abs()));
+        }
+        if let Some(saved) = before {
+            if a.undo() != 0 {
+                fails.push(format!("{label}: undo failed"));
+            } else if encode(&a.w.net) != saved {
+                fails.push(format!("{label}: undo did not restore save"));
+            }
+        }
+    };
+
+    // 11a. Four-track piece: S on track 0 slides past B's middle on track 3, keeping a running line.
+    run_row(fails, "11a four-track past B", |fails| {
+        let mut a = api_rich();
+        let mut r = free_at(0.0, 0.0, 0);
+        r.extend(free_at(3000.0, 0.0, 0));
+        assert_eq!(a.add_route(&r, &[], 4, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 3], &[3, 3]), 0, "{}", a.issues());
+        let k = a.w.net.k_at(0.0);
+        assert_eq!(a.add_station_as(3, e, 890.0, 0.0, 100, "C".into(), scenes::TEMPLATE_SINGLE, 1, 890.0, 8.0 * k), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, e, 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SINGLE, 1, 1000.0, 8.0 * k), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, e, 1030.0, 0.0, 100, "B".into(), scenes::TEMPLATE_SINGLE, 1, 1030.0, -8.0 * k), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, e, 2500.0, 0.0, 100, "Far".into(), scenes::TEMPLATE_SINGLE, 1, 2500.0, 8.0 * k), 0, "{}", a.issues());
+        let far = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[st, far], 4, 2, 1, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
+        if a.blueprint_cost() > 0.0 {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        check_row(fails, "11a four-track past B", &mut a, st, 180, true, 30.1);
+        if a.w.net.node_x[st as usize] <= 1030.0 {
+            fails.push(format!("11a four-track past B: S did not pass B at 1030 (x={})", a.w.net.node_x[st as usize]));
+        }
+        if !a.line_running(l) {
+            fails.push("11a four-track past B: running line stopped".into());
+        }
+    });
+
+    // 13. Planned branch on a built piece at 1100 with open track west: platform shifts clear and branch constructs.
+    run_row(fails, "13 planned branch", |fails| {
+        let (mut a, drawn) = terminus_track(3000.0);
+        assert_eq!(a.add_station_as(3, drawn[0], 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let e = edge_under(&a, 1000.0, 0.0);
+        let mut br = vec![2.0, e as f64, 1100.0, 0.0, 0.0];
+        br.extend(free_at(1400.0, 300.0, 0));
+        assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
+        check_row(fails, "13 planned branch", &mut a, st, 260, true, 32.0);
+        if a.w.net.node_x[st as usize] + 130.0 > 1099.01 {
+            fails.push(format!("13 planned branch: did not clear 1100 (east end={})", a.w.net.node_x[st as usize] + 130.0));
+        }
+        if a.construct_all() != 0 {
+            fails.push(format!("13 planned branch: construct_all failed: {}", a.issues()));
+        }
+    });
+
+    // 14. Planned branch at 1100 with station ending at 850 (100 -> 260 m): south single platform clears branch strip, accepted with shift 0.
+    run_row(fails, "14 850/1100/260 master parity", |fails| {
+        let (mut a, drawn) = terminus_track(3000.0);
+        let k = a.w.net.k_at(0.0);
+        assert_eq!(a.add_station_as(3, drawn[0], 800.0, 0.0, 100, "W".into(), scenes::TEMPLATE_SINGLE, 1, 800.0, -6.0 * k), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, drawn[0], 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SINGLE, 1, 1000.0, -6.0 * k), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let e = edge_under(&a, 1000.0, 0.0);
+        let mut br = vec![2.0, e as f64, 1100.0, 0.0, 0.0];
+        br.extend(free_at(1400.0, 300.0, 0));
+        assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
+        check_row(fails, "14 850/1100/260 master parity", &mut a, st, 260, true, 0.01);
+    });
+
+    // 15a & 15b. Line reversing partway at a loose-end station: on-piece keeps exact path; across a joint turns at S.
+    for (tag, split_at) in [("15a partway reverse on-piece", None), ("15b partway reverse across joint", Some(120.0))] {
+        run_row(fails, tag, |fails| {
+            let mut a = api_rich();
+            let (first_e, tail_e) = if let Some(jx) = split_at {
+                let mut r0 = free_at(0.0, 0.0, 0);
+                r0.extend(free_at(jx, 0.0, 0));
+                assert_eq!(a.add_route(&r0, &[], 1, false), 0, "{tag}: {}", a.issues());
+                let e0 = a.route_pieces[0];
+                let mut r1 = vec![1.0, a.route_end() as f64, jx, 0.0, 0.0];
+                r1.extend(free_at(1000.0, 0.0, 0));
+                assert_eq!(a.add_route(&r1, &[], 1, false), 0, "{tag}: {}", a.issues());
+                (e0, a.route_pieces[0])
+            } else {
+                let mut r0 = free_at(0.0, 0.0, 0);
+                r0.extend(free_at(1000.0, 0.0, 0));
+                assert_eq!(a.add_route(&r0, &[], 1, false), 0, "{tag}: {}", a.issues());
+                (a.route_pieces[0], a.route_pieces[0])
+            };
+            let end_n = a.w.net.edge_a[first_e as usize];
+            let junc_n = a.w.net.edge_b[tail_e as usize];
+            let mut ra = vec![1.0, junc_n as f64, 1000.0, 0.0, 0.0];
+            ra.extend(free_at(1600.0, 300.0, 0));
+            assert_eq!(a.add_route(&ra, &[], 1, false), 0, "{tag}: {}", a.issues());
+            let ea = a.route_pieces[0];
+            let mut rb = vec![1.0, junc_n as f64, 1000.0, 0.0, 0.0];
+            rb.extend(free_at(1600.0, -300.0, 0));
+            assert_eq!(a.add_route(&rb, &[], 1, false), 0, "{tag}: {}", a.issues());
+            let eb = a.route_pieces[0];
+            assert_eq!(a.add_station_as(1, end_n, 0.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SINGLE, 1, 0.0, 0.0), 0, "{tag}: {}", a.issues());
+            let s = a.last_stations()[0];
+            assert_eq!(a.add_station_as(3, ea, 1400.0, 200.0, 100, "A".into(), scenes::TEMPLATE_SINGLE, 1, 1400.0, 200.0), 0, "{tag}: {}", a.issues());
+            let sa = a.last_stations()[0];
+            assert_eq!(a.add_station_as(3, eb, 1400.0, -200.0, 100, "B".into(), scenes::TEMPLATE_SINGLE, 1, 1400.0, -200.0), 0, "{tag}: {}", a.issues());
+            let sb = a.last_stations()[0];
+            assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[sa, s, sb], 4, 2, 1, 30.0, 180.0, 0, 0, "Rev".into()), 0, "{tag}: {}", a.issues());
+            if a.blueprint_cost() > 0.0 {
+                assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+            }
+            if split_at.is_none() {
+                let path0 = a.w.net.line_data(l).unwrap().path.clone();
+                if a.set_station_props(s, 120, "S".into()) != 0 {
+                    fails.push(format!("{tag}: lengthen failed: {}", a.issues()));
+                } else if a.w.net.line_data(l).unwrap().path != path0 {
+                    fails.push(format!("{tag}: lengthen changed path"));
+                }
+                if a.set_station_props(s, 100, "S".into()) != 0 {
+                    fails.push(format!("{tag}: shorten failed: {}", a.issues()));
+                } else if a.w.net.line_data(l).unwrap().path != path0 {
+                    fails.push(format!("{tag}: shorten changed path"));
+                }
+            } else {
+                if a.set_station_props(s, 260, "S".into()) != 0 {
+                    fails.push(format!("{tag}: lengthen across joint failed: {}", a.issues()));
+                } else {
+                    let path = &a.w.net.line_data(l).unwrap().path;
+                    if path.iter().any(|&p| crate::track::net::path_edge(p) == first_e) {
+                        fails.push(format!("{tag}: path still runs onto buffer piece {first_e}"));
+                    }
+                    if !a.line_running(l) {
+                        fails.push(format!("{tag}: line stopped running"));
+                    }
+                }
+            }
+        });
+    }
+
+    // 16. Four-track terminus tie-break on (chainage, node): S lands level with B at 123 m, both lines keep running.
+    run_row(fails, "16 tie-break", |fails| {
+        let mut a = api_rich();
+        let mut r = free_at(0.0, 0.0, 0);
+        r.extend(free_at(3000.0, 0.0, 0));
+        assert_eq!(a.add_route(&r, &[], 4, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 3], &[3, 3]), 0, "{}", a.issues());
+        let k = a.w.net.k_at(0.0);
+        assert_eq!(a.add_station_as(3, e, 123.0, 0.0, 240, "B".into(), scenes::TEMPLATE_SINGLE, 1, 123.0, -8.0 * k), 0, "{}", a.issues());
+        let sb = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, e, 103.0, 0.0, 200, "S".into(), scenes::TEMPLATE_SINGLE, 1, 103.0, 8.0 * k), 0, "{}", a.issues());
+        let ss = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, e, 2500.0, 0.0, 100, "FB".into(), scenes::TEMPLATE_SINGLE, 1, 2500.0, -8.0 * k), 0, "{}", a.issues());
+        let fb = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, e, 2500.0, 0.0, 100, "FS".into(), scenes::TEMPLATE_SINGLE, 1, 2500.0, 8.0 * k), 0, "{}", a.issues());
+        let fs = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let lb = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(lb, &[sb, fb], 4, 2, 1, 30.0, 180.0, 0, 0, "LB".into()), 0, "{}", a.issues());
+        let ls = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(ls, &[ss, fs], 4, 2, 1, 30.0, 180.0, 0, 0, "LS".into()), 0, "{}", a.issues());
+        if a.blueprint_cost() > 0.0 {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        if a.set_station_props(ss, 240, "S".into()) != 0 {
+            fails.push(format!("16 tie-break: lengthen failed: {}", a.issues()));
+        } else {
+            if (a.w.net.node_x[ss as usize] - 123.0).abs() > 0.01 {
+                fails.push(format!("16 tie-break: S at {}, expected 123.0", a.w.net.node_x[ss as usize]));
+            }
+            if !a.line_running(lb) || !a.line_running(ls) {
+                fails.push(format!("16 tie-break: lines running lb={} ls={}", a.line_running(lb), a.line_running(ls)));
+            }
+        }
+    });
+
+    // 17. Line A - S - T - B: passes S, turns at T, returns through S; lengthening S across joint keeps T and path.
+    run_row(fails, "17 A-S-T-B keeps T across joint", |fails| {
+        let mut a = api_rich();
+        let mut r0 = free_at(0.0, 0.0, 0);
+        r0.extend(free_at(300.0, 0.0, 0));
+        assert_eq!(a.add_route(&r0, &[], 1, false), 0, "{}", a.issues());
+        let west_e = a.route_pieces[0];
+        let mut r1 = vec![1.0, a.route_end() as f64, 300.0, 0.0, 0.0];
+        r1.extend(free_at(1000.0, 0.0, 0));
+        assert_eq!(a.add_route(&r1, &[], 1, false), 0, "{}", a.issues());
+        let east_e = a.route_pieces[0];
+        let end_n = a.w.net.edge_a[west_e as usize];
+        let junc_n = a.w.net.edge_b[east_e as usize];
+        let mut ra = vec![1.0, junc_n as f64, 1000.0, 0.0, 0.0];
+        ra.extend(free_at(1600.0, 300.0, 0));
+        assert_eq!(a.add_route(&ra, &[], 1, false), 0, "{}", a.issues());
+        let ea = a.route_pieces[0];
+        let mut rb = vec![1.0, junc_n as f64, 1000.0, 0.0, 0.0];
+        rb.extend(free_at(1600.0, -300.0, 0));
+        assert_eq!(a.add_route(&rb, &[], 1, false), 0, "{}", a.issues());
+        let eb = a.route_pieces[0];
+        assert_eq!(a.add_station_as(1, end_n, 0.0, 0.0, 100, "T".into(), scenes::TEMPLATE_SINGLE, 1, 0.0, 0.0), 0, "{}", a.issues());
+        let st_t = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, east_e, 340.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SINGLE, 1, 340.0, 0.0), 0, "{}", a.issues());
+        let st_s = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, east_e, 441.0, 0.0, 100, "Obs".into(), scenes::TEMPLATE_SINGLE, 1, 441.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, ea, 1400.0, 200.0, 100, "A".into(), scenes::TEMPLATE_SINGLE, 1, 1400.0, 200.0), 0, "{}", a.issues());
+        let sa = a.last_stations()[0];
+        assert_eq!(a.add_station_as(3, eb, 1400.0, -200.0, 100, "B".into(), scenes::TEMPLATE_SINGLE, 1, 1400.0, -200.0), 0, "{}", a.issues());
+        let sb = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[sa, st_s, st_t, sb], 4, 2, 1, 30.0, 180.0, 0, 0, "ASTB".into()), 0, "{}", a.issues());
+        if a.blueprint_cost() > 0.0 {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        if a.set_station_props(st_s, 200, "S".into()) != 0 {
+            fails.push(format!("17 A-S-T-B: lengthen refused: {}", a.issues()));
+        } else {
+            if a.w.net.node_x[st_s as usize] >= 300.0 {
+                fails.push(format!("17 A-S-T-B: S did not cross joint 300 (x={})", a.w.net.node_x[st_s as usize]));
+            }
+            let path = &a.w.net.line_data(l).unwrap().path;
+            let west_parts: Vec<u32> = path.iter()
+                .filter(|&&p| crate::track::net::path_edge(p) == west_e)
+                .map(|&p| crate::track::net::path_part(p))
+                .collect();
+            if west_parts != vec![2, 1, 1, 2] {
+                fails.push(format!("17 A-S-T-B: expected west parts [2, 1, 1, 2], got {west_parts:?}"));
+            }
+            if !a.line_running(l) {
+                fails.push("17 A-S-T-B: line stopped running".into());
+            }
+        }
+    });
 }
