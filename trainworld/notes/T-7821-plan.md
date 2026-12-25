@@ -1,0 +1,4 @@
+# T-7821 plan
+
+**Call made mid-build, 12-25 14:54 (orchestrator, answering t7821's question 1):** Yes, if that lock is per tree and a full run in one tree never makes another tree's run, or a diagnosis, wait for it. If it is one lock for all trees, don't hold it: use a small per-tree marker beside it with the pid, written before hashing and removed after the result is recorded, a dead pid ignored. Readers only look, never wait. Question: "agent_cargo.py only takes the runs_log lock for diagnosis, and logs full runs after completion. I propose reusing that same lock for full tests from before sim hashing through result recording, reading its action and live pid at worker launch and finish. Alternative is the cores ledger, which misses compile and wait windows. May I extend the existing lock as proposed?"
+
