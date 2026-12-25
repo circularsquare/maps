@@ -86,6 +86,13 @@ Every long trip, by any way of travelling, is one of four kinds.
   Las Vegas and Orlando low, holiday homes missing (Croatia's coast). **Licence:** the country totals come from UN Tourism's 2019 tables, which the
   trips abroad session holds to be off limits for a public project: fine to look at, another source needed to ship.
 
+- **Coverage of the hotel sweep (her questions on Brazil and St Louis, 12-24):** half of Brazil (97 places, 100M people: Fortaleza, Porto Alegre, Recife,
+  Brasilia, Salvador) has no hotels at all, a hole in our sweep and not in the map, and its guests are piled onto Sao Paulo and Rio. Also none for Syria, Jordan,
+  Lebanon. Thin in OSM: India (1.6 hotels per 100,000), Pakistan, Bangladesh, Nigeria, China, Egypt. Rooms found against official: Brazil 19%, Peru 34%,
+  Colombia 37%, Mexico 40%; Germany, France, the US, Spain 94-107%; China 3.2x (untagged inns get 180 rooms).
+- Country totals are uneven too: hotel guests per resident per year, US 3.5 (a fit, not official), Mexico 0.7 (official, partly counted). St Louis 20,000 a
+  day against Mexico City 23,000 comes from that. The US needs a real figure, Mexico a full one.
+
 ## For income by region (a later step)
 
 - What it does: richer regions make more faraway trips (income to the power 0.7), poorer ones fewer, averaged inside each country, so country
