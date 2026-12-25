@@ -763,7 +763,7 @@ fn t7326_line_planned_first_then_blueprint_scissors() {
     a.settle_owed();
     twin.settle_owed();
     assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 1);
-    assert!(a.w.svc.lines[l as usize].ends[0].missing_crossover);
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].why, Some(crate::track::net::EndWhy::MissingCrossover));
     assert!(!a.w.svc.lines[l as usize].running && !twin.w.svc.lines[l as usize].running, "the line is planned");
 
     add_bp_and_twin_xo(&mut a, &mut twin, e_a, [len_e - 400.0, len_e - 250.0], [1, 0]);
@@ -1050,7 +1050,7 @@ fn t7326_running_terminal_x_keeps_second_platform_past_blueprint_station() {
     assert_eq!(a.add_station_as(3, e, 250.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 250.0, 0.0), 0, "{}", a.issues());
     a.settle_owed();
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize), ep0, "running Terminal X must keep second platform past blueprint station");
-    assert!(!a.w.svc.lines[l as usize].ends[0].missing_crossover, "missing_crossover stays false");
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None, "no crossover is missing");
     assert!((alt_m(&a) - alt0).abs() <= 0.5, "alt rows must not shorten at blueprint station cut: {} vs {alt0}", alt_m(&a));
 }
 

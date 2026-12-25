@@ -116,7 +116,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     // the tags are in the draw anchor's local units, the stations in the pack's
     const [lng, lat] = toLngLat(m.x, m.y), p = lngLatToPack(lng, lat);
     const near = nearestStation(p.x, p.y);
-    const k = capacityKind(m.kind, vehicle, atStation(m.kind) && !!near && hasTerminal(w, near.id));
+    const k = capacityKind(m.kind, vehicle, atStation(m.kind) && !!near && hasTerminal(w, near.id), false, m.why);
     const place = atStation(m.kind) ? near?.name ?? "" : stationNameNear(p.x, p.y);
     // (by its words: turning is several kinds, which one station can have together)
     const key = `c${k.name},${k.prep},${place || m.x + "," + m.y}`;

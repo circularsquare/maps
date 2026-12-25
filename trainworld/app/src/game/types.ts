@@ -520,7 +520,7 @@ export interface WorldView {
   /** the clock worker's state version */
   version: number;
   /** busy resources per demand period (SPEC 6.2; T-3542: five, `PERIODS`), local units */
-  capacity: { x: number; y: number; rho: number; delayS: number; kind: number; tph: number; held: boolean }[][];
+  capacity: { x: number; y: number; rho: number; delayS: number; kind: number; tph: number; held: boolean; why: number }[][];
   /** T-4794: per demand period, every flat junction and crossing with trains through it, as `capacity` has them, at any
    * utilisation */
   flatLoads: WorldView["capacity"];

@@ -193,7 +193,7 @@ fn a_part_train_is_not_marked_as_held() {
     let (mut a, id) = four_minute_line();
     let trip = a.w.svc.lines[id as usize].round_trip[0];
     let up = auto_trains(trip, 240);
-    let marked = |a: &TrackApi| a.markers(0).chunks(7).any(|m| m[6] > 0.0);
+    let marked = |a: &TrackApi| a.markers(0).chunks(service::MARKER_STRIDE).any(|m| m[6] > 0.0);
     assert_eq!(a.set_train_counts(id, up, 1, 1), 0, "{}", a.issues());
     assert!(a.line_held(id)[0] > 0.0 && a.line_held(id)[0] < 0.99, "part of a train past the limit: {}", a.line_held(id)[0]);
     assert!(!marked(&a));

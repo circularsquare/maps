@@ -28,7 +28,7 @@ import { patchOutside } from "./clockPatch";
 import { checkRows, DiagramIn, localLoads, netForPost, NO_META, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
 import { anchorSpec, cs, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncHolidays, wallNow, worldXY } from "./clockState";
-import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { EDGE_INFO_STRIDE, MARKER_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 import { ranInV04 } from "./ranInV04";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
@@ -309,9 +309,9 @@ function checkSamples(a: TrackApi, lines: readonly Pick<ClockLine, "id" | "ok" |
 /** `TrackApi.markers_in`'s rows (`flat_loads_in`'s too), their places in local units. */
 export function markerRows(m: Float64Array): CapacityMarker[] {
   const out: CapacityMarker[] = [];
-  for (let k = 0; k < m.length; k += 7) {
+  for (let k = 0; k < m.length; k += MARKER_STRIDE) {
     const [x, y] = packLocal(m[k], m[k + 1]);
-    out.push({ x, y, rho: m[k + 2], delayS: m[k + 3], kind: m[k + 4], tph: m[k + 5], held: m[k + 6] > 0 });
+    out.push({ x, y, rho: m[k + 2], delayS: m[k + 3], kind: m[k + 4], tph: m[k + 5], held: m[k + 6] > 0, why: m[k + 7] });
   }
   return out;
 }

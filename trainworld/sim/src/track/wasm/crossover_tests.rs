@@ -769,18 +769,31 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
 
 /// T-7000 (L1, L2): deleting one scissors leg of a Terminal leaves the turning end on one platform across map, station
 /// picture, waiting trains (`end_places`), bays (`SPREADS_0`), and capacity (`Terminus` occupancy), and undo restores
-/// both platforms.
+/// both platforms. T-7766: the line and the map's dot give the same reason for one platform, no Terminal first.
 #[test]
 fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     use crate::track::capacity::ResKind;
+    use crate::track::net::EndWhy;
     use crate::track::params::TERMINUS_MARGIN_S;
     use crate::track::upgrades;
-    use crate::track::wasm::runrows::{MISSING_CROSSOVER_0, SPREADS_0};
+    use crate::track::wasm::runrows::{SPREADS_0, WHY_0};
+    use crate::track::wasm::service::MARKER_STRIDE;
     let (mut a, _, es, l) = w_e_line(false);
-    let missing = |a: &TrackApi| (a.line_run_rows(l)[0] as u32) & (MISSING_CROSSOVER_0 as u32) != 0;
-    assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let assert_why = |a: &TrackApi, want: Option<EndWhy>| {
+        assert_eq!(a.w.svc.lines[l as usize].ends[0].why, want);
+        assert_eq!((a.line_run_rows(l)[0] as u32) / (WHY_0 as u32) % 8, EndWhy::code(want) as u32);
+        let dots: Vec<f64> = a.markers(0).chunks(MARKER_STRIDE)
+            .filter(|m| m[4] == 3.0 && (m[0] - a.w.net.node_x[es as usize]).abs() < 1.0)
+            .map(|m| m[7]).collect();
+        assert!(!dots.is_empty() && dots.iter().all(|&d| d == EndWhy::code(want)), "{want:?}: {dots:?}");
+    };
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.set_train_counts(l, 30, 30, 30), 0, "{}", a.issues());
     a.w.settle_owed();
+    assert_why(&a, Some(EndWhy::NoTerminal));
+    assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None);
 
     let turn_s = a.w.net.line_turn[l as usize] as f64;
     let occ_1 = upgrades::pooled_turn_s(turn_s, TERMINUS_MARGIN_S, 1.0);
@@ -819,15 +832,15 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
     assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
     assert!((max_term_occ(&a) - occ_1).abs() < 1e-9, "after delete: got {}, want {occ_1}", max_term_occ(&a));
-    assert!(missing(&a));
+    assert_why(&a, Some(EndWhy::MissingCrossover));
 
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     a.w.settle_owed();
-    assert!(!missing(&a));
+    assert_why(&a, Some(EndWhy::Set));
     assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
     assert_eq!(a.undo(), 0, "{}", a.issues());
     a.w.settle_owed();
-    assert!(missing(&a));
+    assert_why(&a, Some(EndWhy::MissingCrossover));
 
     assert_eq!(a.undo(), 0, "{}", a.issues());
     a.w.settle_owed();
@@ -836,7 +849,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
     assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
     assert!((max_term_occ(&a) - occ_2).abs() < 1e-9, "after undo: got {}, want {occ_2}", max_term_occ(&a));
-    assert!(!missing(&a));
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None);
 }
 
 /// A double from (0, 0) to (4000, 0) through `corner` (as `add_route` takes corners), constructed where `built`.

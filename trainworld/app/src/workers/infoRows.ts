@@ -76,8 +76,8 @@ export const PICK_COL = {
 /** `TrackApi::line_rows`: 7 numbers per row of a line, read by `rowFigsOf` (`clockSnapshot.ts`). */
 export const ROW_FIGS_STRIDE = 7;
 
-/** `TrackApi::line_held` / `line_row_held` / `line_row_limits_rest`: 13 numbers per row; columns in `HELD_COL`. */
-export const HELD_STRIDE = 13;
+/** `TrackApi::line_held` / `line_row_held` / `line_row_limits_rest`: 14 numbers per row; columns in `HELD_COL`. */
+export const HELD_STRIDE = 14;
 export const HELD_COL = {
   wait: 0,
   kind: 1,
@@ -86,10 +86,14 @@ export const HELD_COL = {
   y: 4,
   most: 5,
   cross: 6,
-  limitS: 7, // the shortest headway the row's box takes, Infinity on full track, 0 for no limit
-  limitKind: 8,
-  limitNode: 9,
-  limitX: 10,
-  limitY: 11,
-  cap: 12, // whole trains, where there is a limit
+  why: 7, // `END_WHY`
+  limitS: 8, // the shortest headway the row's box takes, Infinity on full track, 0 for no limit
+  limitKind: 9,
+  limitNode: 10,
+  limitX: 11,
+  limitY: 12,
+  cap: 13, // whole trains, where there is a limit
 } as const;
+
+/** `TrackApi::markers_in` / `flat_loads_in`: numbers per row, read by `markerRows` (`clockMain.ts`). */
+export const MARKER_STRIDE = 8;

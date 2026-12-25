@@ -2,6 +2,7 @@
 // the line panel's alert (T-627). The kind numbers are `Capacity::wire_kind` in sim/src/track/capacity.rs.
 
 import { t, type MessageKey } from "../i18n";
+import { endWhyAdvice } from "./endWhy";
 import type { Vehicle } from "./vehicle";
 
 export interface CapacityKindText {
@@ -26,9 +27,9 @@ type KindBase = "track" | "single" | "platform" | "terminus" | "junction" | "fla
 // the texts read their messages when read, so the list follows the language
 // and say tram for a tram's track (T-3067): every message takes the vehicle
 // and, for turning, the advice for a station that already has a terminal (T-3107: one doubles the
-// turns, so the advice there is to turn some elsewhere); `named`: the kind whose names it goes by;
-// `advice`: whether it has any
-const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "", named = base, advice = true) => (vehicle: Vehicle, terminal = false, cross = false): CapacityKindText => ({
+// turns, so the advice there is to turn some elsewhere; `why`: `END_WHY`, whose own text is the advice where the player
+// can open the other platform of a terminal); `named`: the kind whose names it goes by; `advice`: whether it has any
+const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "", named = base, advice = true) => (vehicle: Vehicle, terminal = false, cross = false, why = 0): CapacityKindText => ({
   get name() { return t(`capacityKinds.${named}Name` as MessageKey, { vehicle }); }, // i18n-ignore
   get short() { return t(`capacityKinds.${named}Short` as MessageKey, { vehicle }); }, // i18n-ignore
   get title() { return t(`capacityKinds.${named}Title` as MessageKey, { vehicle }); }, // i18n-ignore
@@ -37,10 +38,9 @@ const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "", n
     const s = t(`capacityKinds.${base}Cause` as MessageKey, { vehicle }); // i18n-ignore
     return cross && base === "terminus" ? `${s} ${t("capacityKinds.terminusCross", { vehicle })}` : s;
   },
-  get help() { return !advice ? undefined : t(`capacityKinds.${base}Help${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
-  get fix() { return !advice ? undefined : t(`capacityKinds.${base}Fix${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
+  get help() { return !advice ? undefined : endWhyAdvice(why, vehicle) ?? t(`capacityKinds.${base}Help${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
+  get fix() { return !advice ? undefined : endWhyAdvice(why, vehicle) ?? t(`capacityKinds.${base}Fix${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
 });
-
 /** Indexed by kind: 0 track, 1 single track, 2 platform, 3 terminus, 4 junction, 5 flat crossing,
  * 7 track shared by several lines, 12 shared track from where lines join it, a merge (T-2185).
  * Every turn at a station is 3 (T-3107: a line's end or a reversal, dead end or through), but 16 where
@@ -67,8 +67,9 @@ KINDS[15] = kind("trackEnd", "near", "", "terminus", false);
 // a tram's plain advice never names a terminal, and the advice for a station with one is worded for trains only
 KINDS[16] = (vehicle, _terminal, cross) => KINDS[3](vehicle, vehicle !== "tram", cross);
 
-/** A kind's words for a train's or a tram's track; `terminal`: the station has a terminal; `cross`: CROSS_TURN_S applied. */
-export const capacityKind = (kind: number, vehicle: Vehicle = "train", terminal = false, cross = false): CapacityKindText => (KINDS[kind] ?? KINDS[0])(vehicle, terminal, cross);
+/** A kind's words for a train's or a tram's track; `terminal`: the station has a terminal; `cross`: CROSS_TURN_S applied;
+ * `why`: `END_WHY`. */
+export const capacityKind = (kind: number, vehicle: Vehicle = "train", terminal = false, cross = false, why = 0): CapacityKindText => (KINDS[kind] ?? KINDS[0])(vehicle, terminal, cross, why);
 
 /** Whether a kind is tied to one station (a platform, or any turning there): "at" it, where the others are "near" one. */
 export const atStation = (kind: number) => capacityKind(kind).prep === "at";
@@ -92,8 +93,8 @@ export function fullParts(kind: number, place: string, vehicle: Vehicle = "train
 }
 
 /** The hover of a full resource: what limits it, how many trains an hour it takes, what helps. */
-export function fullTip(kind: number, most: number, vehicle: Vehicle = "train", terminal = false, cross = false): string {
-  const k = capacityKind(kind, vehicle, terminal, cross);
+export function fullTip(kind: number, most: number, vehicle: Vehicle = "train", terminal = false, cross = false, why = 0): string {
+  const k = capacityKind(kind, vehicle, terminal, cross, why);
   // `help` is the message's last line in every language: without one, its line break goes too
   return t("capacityKinds.tip", { cause: k.cause, ways: k.ways || "none", most: Math.round(most), help: k.help ?? "", vehicle }).trimEnd();
 }

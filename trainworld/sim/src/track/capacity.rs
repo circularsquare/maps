@@ -13,7 +13,7 @@ use super::compile::TrackId;
 use super::geom;
 use super::derived::DEntry;
 use super::lateral::LineOff;
-use super::net::{app_entry, path_dir, path_edge, path_part, CrossKind, Crossing, LineSchedule, Network, PathEntry};
+use super::net::{app_entry, path_dir, path_edge, path_part, CrossKind, Crossing, EndTurn, EndWhy, LineSchedule, Network, PathEntry};
 use super::params::*;
 use super::profile::{self, Hold};
 use super::overtake::{self, Plan};
@@ -98,8 +98,9 @@ enum Tag {
     Section { first: u32, count: u32 },
     /// A terminus or junction move at `Resource::node`.
     Node,
-    /// A terminus at `Resource::node`; `cross`: `CROSS_TURN_S` applied (another line runs through a platform track a turn stands on).
-    Terminus { cross: bool, at: TurnAt },
+    /// A terminus at `Resource::node`; `cross`: `CROSS_TURN_S` applied (another line runs through a platform track a turn stands on);
+    /// `why`: on one platform, the reason all its turns share.
+    Terminus { cross: bool, at: TurnAt, why: Option<EndWhy> },
     /// A flat crossing of `Resource::edge` with `other`. `yields`: an on-sight route crossing rail or monorail
     /// (T-3032): non-owners load it but are never limited by it.
     Crossing { other: u32, yields: bool },
@@ -180,6 +181,14 @@ impl Capacity {
 
     /// Whether `CROSS_TURN_S` applied to this turning resource.
     pub fn cross_turn(&self, r: usize) -> bool { matches!(self.tag[r], Tag::Terminus { cross: true, .. }) }
+
+    /// Why the trains of this turning resource use one platform.
+    pub fn end_why(&self, r: usize) -> Option<EndWhy> {
+        match self.tag[r] {
+            Tag::Terminus { why, .. } => why,
+            _ => None,
+        }
+    }
 
     /// The kind the app words alerts by (`ResKind as u8` for 0 to 5), finer where the cause differs:
     /// 7 track several lines run over, 11 a faster line held behind slower ones (T-1924; never a
@@ -415,16 +424,17 @@ pub(super) fn turn_places(net: &Network, n: u32) -> u8 {
 }
 
 type PlatUse = (u32, u8, u32, u8, i32, f64, f64);
-type TermUse = (u32, u32, u8, f64, u32, bool, bool); // node, line, run, at, platform key bitmask, partway, reverses at the node
-/// Record a turn of line `l`'s run `r` at `n`: platform key bitmask (arrival track, plus `alt` where the end spreads), whether partway, and
-/// whether its trains reverse at `n` itself.
-fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, alt: Option<TrackId>, running: bool, partway: bool, here: bool, term: &mut Vec<TermUse>) {
+type TermUse = (u32, u32, u8, f64, u32, bool, bool, Option<EndWhy>); // node, line, run, at, platform key bitmask, partway, reverses at the node, why one platform
+/// Record a turn of line `l`'s run `r` at `n`: platform key bitmask (arrival track, plus the other where `end` spreads), whether
+/// partway (no `end`), and whether its trains reverse at `n` itself.
+fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, end: Option<&EndTurn>, running: bool, here: bool, term: &mut Vec<TermUse>) {
+    let alt = end.and_then(|e| e.alt).map(|a| a.alt_track);
     let side = arrive.and_then(|p| net.d_arrive_side(p)).unwrap_or(0);
     let arr_key = arrive.and_then(|p| net.stop_point_as(n, side, net.d_track(p.edge()), running)).map(|sp| sp.key);
     let alt_key = alt.and_then(|t| net.stop_point_as(n, 1 - side, t, running)).map(|sp| sp.key);
     debug_assert!(alt.is_none() || (alt_key.is_some() && alt_key != arr_key), "alt track {alt:?} at station {n} disagreed with arrival key {arr_key:?} -> {alt_key:?}");
     let mask = arr_key.map_or(0, |k| 1u32 << k) | alt_key.map_or(0, |k| 1u32 << k);
-    term.push((n, l as u32, r, at, mask, partway, here));
+    term.push((n, l as u32, r, at, mask, end.is_none(), here, end.and_then(|e| e.why)));
 }
 
 /// Platforms, termini and junction moves at the nodes `in_n` accepts, from the runs of `cand`
@@ -450,7 +460,7 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
                         .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3 && !run.shunts.contains(&x.0)).map(|x| x.1));
                     if let Some(stand) = stand {
                         let at = stand - platform_clear(net, n, ls.train_len);
-                        turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), None, ls.running, true, true, &mut term);
+                        turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), None, ls.running, true, &mut term);
                     }
                     continue;
                 }
@@ -488,7 +498,7 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
             } else if in_n(n) {
                 let at = run.stop_s.last().unwrap() - platform_clear(net, n, ls.train_len);
                 let here = net.d_turns_back(run.segs[k_last - 1], ls.runs[ls.after(r)].segs[0]);
-                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), ls.ends[r].alt.map(|a| a.alt_track), ls.running, false, here, &mut term);
+                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), Some(&ls.ends[r]), ls.running, here, &mut term);
             }
         }
     }
@@ -511,7 +521,7 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
         let here = &plat[plat.partition_point(|x| x.0 < n)..plat.partition_point(|x| x.0 <= n)];
         let whole = turn_places(net, n);
         let push_turn = |cap: &mut Capacity, sel: Option<u32>| {
-            let (mut cross, mut here_too, mut used, mut users) = (false, false, 0u32, vec![]);
+            let (mut cross, mut here_too, mut used, mut why, mut users) = (false, false, 0u32, None, vec![]);
             let places = sel.map_or(whole, |m| m.count_ones() as u8);
             for t in at {
                 if sel.is_some_and(|m| t.4 == 0 || (t.4 & !m) != 0) { continue; }
@@ -519,11 +529,12 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
                 if here.iter().any(|x| x.2 != t.1 && (t.4 & (1u32 << x.1)) != 0) { occ += CROSS_TURN_S; cross = true; }
                 here_too |= t.6;
                 used |= t.4;
+                why = t.7.filter(|_| places == 1 && (users.is_empty() || why == t.7));
                 if t.5 { occ /= at.iter().filter(|u| u.1 == t.1 && u.5).count() as f64; }
                 users.push(User { line: t.1, run: t.2, owner: true, occ, at: t.3, stop: -1, end: 0.0 });
             }
             let at = if !net.is_station(n) { TurnAt::TrackEnd } else if here_too || used.count_ones() as u8 > places { TurnAt::Station } else { TurnAt::Beyond };
-            push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Terminus { cross, at });
+            push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Terminus { cross, at, why });
         };
         push_turn(cap, None);
         let mut sets: Vec<u32> = at.iter().map(|t| t.4).filter(|&m| m != 0 && (m.count_ones() as u8) < whole).collect();

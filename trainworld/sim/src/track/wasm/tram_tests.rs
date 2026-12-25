@@ -978,7 +978,7 @@ fn t7319_no_room_past_blueprint_station() {
 }
 
 /// Finding 3: a running Terminal line with built scissors some way out keeps end_places == 2,
-/// missing_crossover == false, and unchanged runs when an unbuilt station is placed between them
+/// no crossover missing (`EndTurn::why`), and unchanged runs when an unbuilt station is placed between them
 /// (both with room for a laid-ahead crossover and without).
 fn t7319_terminal_keeps_second_platform_with_blueprint_station() {
     use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
@@ -1002,12 +1002,12 @@ fn t7319_terminal_keeps_second_platform_with_blueprint_station() {
         assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "T".into()), 0, "{tag}: {}", a.issues());
         let ep0 = a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize);
         assert_eq!(ep0[0], 2, "{tag}: baseline Terminal end_places == 2");
-        assert!(!a.w.svc.lines[l as usize].ends[0].missing_crossover, "{tag}: baseline missing_crossover false");
+        assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None, "{tag}: baseline has no crossover missing");
         let rt0 = a.w.svc.lines[l as usize].round_trip[0];
         let e = edge_at(&a, mid_x, 0.0);
         assert_eq!(a.add_station_as(3, e, mid_x, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, mid_x, 0.0), 0, "{tag}: {}", a.issues());
         assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize), ep0, "{tag}: end_places stays 2");
-        assert!(!a.w.svc.lines[l as usize].ends[0].missing_crossover, "{tag}: missing_crossover stays false");
+        assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None, "{tag}: still none missing");
         assert!((a.w.svc.lines[l as usize].round_trip[0] - rt0).abs() < 1e-6, "{tag}: round trip unchanged");
     }
 }

@@ -20,7 +20,9 @@ import { t } from "../i18n";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { levelLabel } from "../game/format";
+import { openEndText } from "../game/endWhy";
 import { shapeOf } from "../game/lineShapeState";
+import { stationNodes } from "../game/links";
 import { sortLines } from "../game/placeLineOrder";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
@@ -1167,7 +1169,11 @@ export class StopMarkers {
     const allPlats = side === null ? undefined : this.plats.get(id);
     const p = allPlats?.find((q) => q.side === side && q.place === place);
     if (p && allPlats) {
-      if (place === ANY_PLACE) return [name, t("stopMarkers.anyPlatform"), t(this.platOn(id, p) ? "stopMarkers.anyOff" : "stopMarkers.anyOn")];
+      if (place === ANY_PLACE) {
+        const reason = this.line ? openEndText(this.line, world.peek()?.lineStats[this.line.id], stationNodes(id)) : undefined;
+        const click = this.platOn(id, p) ? t("stopMarkers.anyOff") : reason ? undefined : t("stopMarkers.anyOn");
+        return [name, t("stopMarkers.anyPlatform"), reason, click].filter((x) => x !== undefined);
+      }
       const lv = this.levels.get(id) ?? 0;
       const num = trackNumber(p, allPlats, this.stationTracks(id));
       const track = t("blueprint.withLevel", {

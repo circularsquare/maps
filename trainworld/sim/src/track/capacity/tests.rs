@@ -1408,7 +1408,7 @@ fn t6542_turn_limits_no_self_tie() {
     let r = (0..cap.res.len()).find(|&r| cap.res[r].node == t && cap.res[r].kind == ResKind::Terminus).unwrap();
     let (x, us, rho, delay) = (cap.res[r].clone(), cap.users_of(r).to_vec(), cap.rho[r], cap.delay[r]);
     let k = cap.res.len();
-    push_res(&mut cap, ResKind::Terminus, x.x, x.y, t, u32::MAX, &us, Tag::Terminus { cross: false, at: TurnAt::Station });
+    push_res(&mut cap, ResKind::Terminus, x.x, x.y, t, u32::MAX, &us, Tag::Terminus { cross: false, at: TurnAt::Station, why: None });
     (cap.rho[k], cap.delay[k]) = (rho, delay);
     cap.index_attach(k);
     let lines = &w.svc.lines;

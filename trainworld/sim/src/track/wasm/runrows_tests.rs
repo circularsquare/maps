@@ -1,7 +1,8 @@
 //! T-4811: what `line_run_rows` sends for a line's runs.
 
-use super::runrows::{MIRROR, ROW, RUNS_ON_0, RUNS_ON_1};
+use super::runrows::{MIRROR, ROW, RUNS_ON_0, RUNS_ON_1, WHY_1};
 use super::*;
+use crate::track::net::EndWhy;
 use crate::track::wasm::test_util::{api_rich as api, mid_of};
 
 /// One partner-platform way in `line_run_rows`.
@@ -133,7 +134,8 @@ fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
     // the double under Mid, B to the junction (the stem's end by First is split off by its crossover)
     let stem = piece_near(&a, 2400.0, 0.0);
     let s = sent(&a, l);
-    assert_eq!(s.flags, RUNS_ON_0 as u32, "{}", s.show());
+    // run 1 ends at First, on two tracks with no Terminal
+    assert_eq!(s.flags, (RUNS_ON_0 + EndWhy::code(Some(EndWhy::NoTerminal)) * WHY_1) as u32, "{}", s.show());
     let (last, first) = (s.own.last().unwrap(), &s.back[0]);
     assert_eq!(at(last), (lp, 0, 2, 0.0, 0.5), "run 0 to the platform's middle: {}", s.show());
     assert_eq!(at(first), (lp, 0, 0, 0.5, 1.0), "run 1 on round: {}", s.show());

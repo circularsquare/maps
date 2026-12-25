@@ -1050,10 +1050,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track's); a passage half at each end, a building evenly over its constructed members; counted with the station
   (its Upkeep row, its lines' shares, its region; a port's waiting room with the port). The buy buttons' hovers give
   it under the price ("Upkeep $5k per day").
-  - **Terminal** (turnback sidings): a train turning at the station (a line's end or a reversal
-    partway) is pooled over its platforms instead of holding one: 30 an hour a pair of tracks at the
-    default turnaround, where without one it is 15 (6.2; T-3107, Anita 2026-11-10: a dead end and a
-    through station turn alike, and "terminal = 30 trains an hour" is all a player needs). The
+  - **Terminal** (turnback sidings): a train turning at a line's end here is pooled over the end's two platforms
+    instead of holding one: 30 an hour a pair of tracks at the default turnaround, where without one it is 15 (6.2;
+    T-3107, Anita 2026-11-10: a dead end and a through station turn alike, and "terminal = 30 trains an hour" is all a
+    player needs). A train reversing partway keeps to one platform, terminal or not (6.2, T-4178). The
     map draws no sidings and no train past the platform (T-3053); it draws the box's two ends as thick dark bars
     reaching a little past its sides, like buffer stops (T-1416).
   - **Passing tracks** (T-2231, T-3972, T-4796; `track/passing.rs`, notes/T-3972.md): the button runs Add a track at the station
@@ -1404,6 +1404,10 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   turning is wire kind 3, so the hint is "build a terminal" without one and "turn some trains at another station"
   with one. Where all trains turn beyond the station, on no more platforms than are counted, it is kind 16, with the second hint always, since a terminal
   gives them nothing; at a track end it is kind 15, worded "Trains reverse here." with no hint (T-7671, T-7725).
+  **Why an end uses one platform** (T-7766): `Network::end_turn` gives one reason (`EndWhy`) where the end has a second
+  platform, the first that holds: trains turn past the station, no Terminal (never on a tram stop), the end is set to
+  one platform, a crossover is missing. A turning resource on one platform carries the reason its turns share. The
+  turning dot, the **A** button, an open end in the exact stops list, the Terminal's hover and the full-turning advice all read it (`game/endWhy.ts`).
   **A reversal partway turns on its arrival platform track** (T-4178, Anita 2026-11-24; T-7005): a line
   holds a place no longer a round trip than one turn, so a reversal, turned by each direction, counts
   half a turn each way (15 an hour at 3 minutes, even at a terminal). No track section joins across the

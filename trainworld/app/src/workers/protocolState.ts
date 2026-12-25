@@ -553,6 +553,8 @@ export interface CapacityMarker {
   tph: number;
   /** full, with some line's trains waiting at its ends for room (T-517) */
   held: boolean;
+  /** why its trains turn on one platform (`END_WHY` in game/endWhy.ts), 0 for no reason */
+  why: number;
 }
 
 export interface RowsDelta<T> {

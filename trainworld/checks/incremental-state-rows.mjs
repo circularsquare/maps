@@ -43,7 +43,7 @@ import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
 import { terrainBlock } from './lib/edit-steps.mjs';
 
-const { StateRows, upgradesOf, Regions, PlatformLines, LINE_COL, LINE_INFO_STRIDE } = await loadApp("export { LINE_COL, LINE_INFO_STRIDE } from '@app/src/workers/infoRows.ts';export { StateRows, upgradesOf } from '@app/src/workers/stateRows.ts'; export { Regions } from '@app/src/workers/regions.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';");
+const { StateRows, upgradesOf, Regions, PlatformLines, LINE_COL, LINE_INFO_STRIDE, MARKER_STRIDE } = await loadApp("export { LINE_COL, LINE_INFO_STRIDE, MARKER_STRIDE } from '@app/src/workers/infoRows.ts';export { StateRows, upgradesOf } from '@app/src/workers/stateRows.ts'; export { Regions } from '@app/src/workers/regions.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';");
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const { makeFrame } = await loadApp("export { makeFrame } from '@app/src/game/frame.ts';");
 const FRAME_LL = makeFrame({ kind: 'merc', lon: 0, lat: 0 });
@@ -160,7 +160,7 @@ async function nearDifference(rows, api, rnd) {
   // (`save`: the page's world diff reads its lists, none here)
   const w = { nodes: new Map(all.map((n) => [n.id, n])), save: {} }, at = all.map((n) => toLocal(n.lng, n.lat));
   const pts = [], m = api.markers_in(0);
-  for (let k = 0; k < m.length && pts.length < 150; k += 7) pts.push(toLocal(...ll(m[k], m[k + 1])));
+  for (let k = 0; k < m.length && pts.length < 150; k += MARKER_STRIDE) pts.push(toLocal(...ll(m[k], m[k + 1])));
   for (let k = 0; k < 40; k++) { const [x, y] = at[Math.floor(rnd() * at.length)]; pts.push([x + (rnd() - 0.5) * 4000, y + (rnd() - 0.5) * 4000]); }
   const sets = { track: (n) => !n.bus && !n.port && !n.brtStation, junction: (n) => n.ports >= 3 };
   // a small set's grid is built when the thread is next idle

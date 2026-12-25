@@ -30,7 +30,8 @@ export interface RunRows {
   runsOn: [boolean, boolean];
   /** the end of run 0 / run 1 spreads its turn across its Terminal's platforms (`LineSvc::ends`) */
   spreads: [boolean, boolean];
-  missingCrossover?: [boolean, boolean];
+  /** why the end of run 0 / run 1 uses one platform (`END_WHY`), 0 for no reason */
+  why?: [number, number];
   /** run 0's rows, and run 1's where it is not a mirror (nor the one run of a line run one way round) */
   own: number[];
   back: number[];
@@ -43,7 +44,8 @@ export interface RunRows {
 }
 
 /** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nWays, ...ways, nWalks, ...walks]`.
- * Flags: 1 mirror, 2/4 runs on, 8/16 spreads, 32/64 missing crossover at the end of run 0/1; undefined for none. */
+ * Flags: 1 mirror, 2/4 runs on, 8/16 spreads, then 3 bits each from 32 and 256 for `why` at the end of run 0/1; undefined
+ * for none. */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   if (!v.length) return undefined;
   let at = 1;
@@ -79,7 +81,7 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
     mirror: (v[0] & 1) !== 0,
     runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0],
     spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0],
-    missingCrossover: [(v[0] & 32) !== 0, (v[0] & 64) !== 0],
+    why: [(v[0] >> 5) & 7, (v[0] >> 8) & 7],
     own, back, throat, alt, walks,
   };
 }

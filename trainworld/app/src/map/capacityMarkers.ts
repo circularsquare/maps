@@ -10,6 +10,7 @@ import { isTram } from "../game/trackKinds";
 import { t, tNumber } from "../i18n";
 import { effect } from "@preact/signals";
 import { capacityKind } from "../game/capacityKinds";
+import { endWhyText } from "../game/endWhy";
 import type { Vehicle } from "../game/vehicle";
 import { duration } from "../game/format";
 import { PERIOD_CODE } from "../game/periods";
@@ -63,13 +64,15 @@ const OVER_RHO = 1.005;
 export type LoadSpot = { rho: number; tph: number; held?: boolean };
 
 /** The dot's hover: what it is at what utilisation, its trains an hour against the most it takes,
- * and each train's wait in the period in force (`period`, an index into `PERIODS`; T-3542). */
-export function capacityTip(m: Pick<Spot, "kind" | "rho" | "tph" | "delayS" | "held">, period: number, vehicle: Vehicle = "train"): string[] {
+ * each train's wait in the period in force (`period`, an index into `PERIODS`; T-3542), and why trains turn on one platform. */
+export function capacityTip(m: Pick<Spot, "kind" | "rho" | "tph" | "delayS" | "held" | "why">, period: number, vehicle: Vehicle = "train"): string[] {
   const k = capacityKind(m.kind, vehicle);
   const tip = [t("capacityMarkers.use", { kind: k.short, load: m.rho > OVER_RHO ? ">100%" : `${tNumber(Math.round(m.rho * 100))}%` })];
   const use = tphRow(m, vehicle);
   if (use) tip.push(use);
   if (Math.round(m.delayS) >= 2) tip.push(PERIOD_CODE[period] ? t("capacityMarkers.slowsIn", { period: PERIOD_CODE[period], wait: duration(m.delayS), vehicle }) : t("capacityMarkers.slowsThis", { wait: duration(m.delayS), vehicle }));
+  const why = endWhyText(m.why, vehicle);
+  if (why) tip.push(why);
   return tip;
 }
 
@@ -148,7 +151,7 @@ export class CapacityMarkers {
     const sorted = [...(w.capacity[level] ?? [])].sort(worstFirst);
     const junctions = sorted.map((m) => (m.kind === 4 ? nearestJunction(w, m.x, m.y) : null));
     // most edits leave the dots as they were: keep them then, no rebuild and no layout (T-496)
-    const key = level + "|" + sorted.map((m, i) => `${m.kind},${m.rho},${m.delayS},${m.tph},${m.held},${m.x},${m.y},${junctions[i]}`).join("|");
+    const key = level + "|" + sorted.map((m, i) => `${m.kind},${m.rho},${m.delayS},${m.tph},${m.held},${m.why},${m.x},${m.y},${junctions[i]}`).join("|");
     if (key === this.key) return;
     this.key = key;
     this.plane.textContent = "";

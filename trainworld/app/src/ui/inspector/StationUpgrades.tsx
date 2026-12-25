@@ -9,7 +9,7 @@ import { BUILDING_PER_M2, offeredRectangle } from "../../game/buildings";
 import { buildingDraft, buildingOf } from "../../game/buildingView";
 import { complexOf } from "../../game/complexView";
 import { groundScale } from "../../game/coords";
-import { runStops } from "../../game/lineRuns";
+import { END_WHY, endWhyAt, endWhyText } from "../../game/endWhy";
 import { tool } from "../../game/ui";
 import { t } from "../../i18n";
 import { live } from "../../map/live";
@@ -78,12 +78,11 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
   );
 }
 
-function missingCrossover(s: StationInput): boolean {
-  return stationNodes(s.id).some((id) => linesAt(id).some((line) => {
-    const stats = world.value?.lineStats[line.id];
-    return stats?.runRows?.missingCrossover?.some((missing, run) =>
-      missing && runStops(line.stops, stats.backRun, run).at(-1) === id);
-  }));
+/** Why a line ending at `s`, which has a terminal, still turns on one platform; none while the sim has yet to count the terminal. */
+function terminalWhy(s: StationInput): string | undefined {
+  const ids = stationNodes(s.id);
+  const why = Math.max(0, ...ids.flatMap(linesAt).map((line) => endWhyAt(line, world.value?.lineStats[line.id], ids)));
+  return why === END_WHY.noTerminal ? undefined : endWhyText(why, stationVehicle(s));
 }
 
 /** One station's own upgrade as a toggle: build or add it, or take it away. */
@@ -126,8 +125,7 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
       <Ic />
     </button>
   );
-  const description = on && u.bit === UPGRADE.terminal && missingCrossover(s)
-    ? t("upgrades.terminalMissingCrossover") : u.does(stationVehicle(s));
+  const description = (on && u.bit === UPGRADE.terminal && terminalWhy(s)) || u.does(stationVehicle(s));
   return (
     <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed={on}
       data-tip={`${u.name}\n${description}\n${priceLines(price)}\n${act}`}

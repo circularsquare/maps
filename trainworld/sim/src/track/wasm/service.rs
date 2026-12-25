@@ -1,15 +1,18 @@
 //! Service: stop times, profiles, trips, junctions, delays and markers.
 
 use super::*;
+use crate::track::net::EndWhy;
 use crate::track::timing::PROFILE_VARS;
 
 #[cfg(test)]
 mod rows_take_tests;
 
 /// Row layout for `line_held`, `line_row_held` and `line_row_limits_rest`; mirrored by `HELD_COL` in `app/src/workers/infoRows.ts`.
-pub(super) const HELD_STRIDE: usize = 13;
-pub(super) const HELD_LIMIT: usize = 7;
-pub(super) const HELD_CAP: usize = 12;
+pub(super) const HELD_STRIDE: usize = 14;
+pub(super) const HELD_LIMIT: usize = 8;
+pub(super) const HELD_CAP: usize = 13;
+/// Numbers per row of `markers`, `markers_in` and `flat_loads_in`; mirrored by `MARKER_STRIDE` in `app/src/workers/infoRows.ts`.
+pub(super) const MARKER_STRIDE: usize = 8;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -417,8 +420,9 @@ impl TrackApi {
 
 
     /// Capacity markers for a level (SPEC 6.2 shows 75% and up): x, y, utilisation, delay s, kind,
-    /// trains an hour through it, and 1 when it is full and holds back some line's trains (T-517). f64: x and y are world
-    /// metres, which f32 holds only to a metre or two far from the frame's origin (T-2262).
+    /// trains an hour through it, 1 when it is full and holds back some line's trains (T-517), and why its trains turn on
+    /// one platform (`EndWhy::code`). f64: x and y are world metres, which f32 holds only to a metre or two far from the
+    /// frame's origin (T-2262).
     pub fn markers(&self, level: usize) -> Vec<f64> {
         // `level` is a row (high, medium, low); every line of three rows keeps it in one slot
         self.markers_at(ROW_SLOT[level.min(ROWS - 1)])
@@ -475,7 +479,7 @@ impl TrackApi {
     }
 
     /// Per level (high, medium, low), `HELD_STRIDE` numbers each: held `[wait, kind, node or -1,
-    /// x, y, capacity tph, cross-turn flag]` (0 when nothing waits), limit `[the shortest
+    /// x, y, capacity tph, cross-turn flag, `EndWhy::code`]` (0 when nothing waits), limit `[the shortest
     /// headway the row's box takes with other lines as they run, s (inf when full), kind, node or -1, x, y]` (0 when unblocked),
     /// and cap in whole trains (single-track margin included for a lone train too; 0 when unblocked).
     pub fn line_held(&self, line: u32) -> Vec<f64> {
@@ -516,7 +520,7 @@ impl TrackApi {
                 let res = &cap.res[r as usize];
                 let tph = cap.trains(net, r as usize, lev);
                 let base = row * HELD_STRIDE;
-                out[base..base + HELD_LIMIT].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph / rho, cap.cross_turn(r as usize) as u8 as f64]);
+                out[base..base + HELD_LIMIT].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph / rho, cap.cross_turn(r as usize) as u8 as f64, EndWhy::code(cap.end_why(r as usize))]);
             }
         }
         out
@@ -743,11 +747,11 @@ impl TrackApi {
     /// `markers`' rows for resources `rs` at slot `level`.
     fn marker_rows(&self, level: usize, rs: impl Iterator<Item = usize>) -> Vec<f64> {
         let (cap, net) = (&self.w.svc.cap, &self.w.net);
-        rs.flat_map(|r| {
+        rs.flat_map(|r| -> [f64; MARKER_STRIDE] {
             let (res, rho, d) = (&cap.res[r], cap.rho[r][level], cap.delay[r][level]);
             // T-2935: a whole train, as the line panel counts them; a part train still runs some of the time
             let held = rho >= FULL_RHO && cap.limits(r) && cap.users_of(r).iter().any(|u| cap.caps(r, u) && self.waiting(u.line, level) >= 0.99);
-            [res.x, res.y, rho, d, cap.wire_kind(r) as f64, cap.trains(net, r, level), held as u8 as f64]
+            [res.x, res.y, rho, d, cap.wire_kind(r) as f64, cap.trains(net, r, level), held as u8 as f64, EndWhy::code(cap.end_why(r))]
         })
         .collect()
     }

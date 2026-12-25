@@ -88,6 +88,25 @@ impl EndAlt {
     }
 }
 
+/// Why a turning end with a second platform uses one. The numbers go to the app (`END_WHY` in `app/src/game/endWhy.ts`),
+/// which shows the highest where a station's ends differ.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EndWhy {
+    /// Trains leave the platform forward: they turn beyond the station.
+    Past = 1,
+    NoTerminal = 2,
+    /// The line's end is set to one platform (`runs::end_platform_set`).
+    Set = 3,
+    MissingCrossover = 4,
+}
+
+impl EndWhy {
+    /// `why` as the app reads it, 0 for none.
+    pub fn code(why: Option<EndWhy>) -> f64 {
+        why.map_or(0.0, |w| w as u8 as f64)
+    }
+}
+
 /// Which platforms a run's turning end uses, decided once in `Network::end_turn` when service is built.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct EndTurn {
@@ -97,7 +116,9 @@ pub struct EndTurn {
     pub arrival_key: Option<u8>,
     /// Alternate platform and its arrival-side scissors or branch, where this end turns across both platforms.
     pub alt: Option<EndAlt>,
-    pub missing_crossover: bool,
+    /// Why its trains use one platform; `None` where they use both, the end has no second platform, or neither a
+    /// Terminal, A nor a crossover would open it.
+    pub why: Option<EndWhy>,
 }
 
 impl EndTurn {
@@ -387,7 +408,7 @@ impl Network {
         AltWay::default()
     }
 
-    /// Decide which platforms a turning end at `station` uses, from its arriving and departing entries, whether the
+    /// Decide which platforms a turning end at `station` uses, and why only one, from its arriving and departing entries, whether the
     /// player picked a platform (`set`), whether to skip blueprint tracks/platforms (`built_only`), and the arriving
     /// and departing run paths `[arrive_path, depart_path]`.
     pub(in crate::track) fn end_turn(
@@ -402,23 +423,32 @@ impl Network {
         let e_stub = path_edge(arrive);
         let arrival_key = Some(path_key(arrive));
         let is_terminal = self.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
-        let mut missing_crossover = false;
+        let mut why = None;
         let alt = (|| {
             let tracks = if built_only { self.built_tracks(e_stub) } else { self.edge_tracks[e_stub as usize] };
-            if !self.edge_ok(e_stub)
-                || tracks < 2
-                || set
-                || !is_terminal
-                || !self.turns_back(arrive, depart)
-                || path_edge(depart) != e_stub
-                || path_key(depart) != path_key(arrive)
-            {
+            if !self.edge_ok(e_stub) || tracks < 2 {
                 return None;
             }
             let recs = &self.edge_recs[e_stub as usize];
             let slot_used = recs.slot_of(path_key(arrive))? as usize;
             let slot_alt = other_platform_slot(self, station, e_stub, slot_used)?;
             if (built_only && recs.recs()[slot_alt].planned) || !self.slot_has_platform(station, e_stub, slot_alt, built_only) {
+                return None;
+            }
+            if !self.turns_back(arrive, depart) {
+                why = Some(EndWhy::Past);
+                return None;
+            }
+            if path_edge(depart) != e_stub || path_key(depart) != path_key(arrive) {
+                return None;
+            }
+            if !is_terminal {
+                // the game's words never offer a tram stop a terminal
+                why = (!self.tram_stop(station)).then_some(EndWhy::NoTerminal);
+                return None;
+            }
+            if set {
+                why = Some(EndWhy::Set);
                 return None;
             }
             let key_alt = recs.recs()[slot_alt].key;
@@ -429,9 +459,10 @@ impl Network {
                 (Some([xo_trail, xo_face]), branch, branch_len)
             } else {
                 let Some((branch, branch_len)) = self.throat_branch(&need, Some(line), view) else {
-                    missing_crossover = !built_only
+                    let missing = !built_only
                         || (self.throat_scissors(&need, Some(line), View::Planned).is_none()
                             && self.throat_branch(&need, Some(line), View::Planned).is_none());
+                    why = missing.then_some(EndWhy::MissingCrossover);
                     return None;
                 };
                 (None, branch, branch_len)
@@ -446,6 +477,6 @@ impl Network {
             }
             Some(EndAlt { piece: e_stub, slot_alt, alt_track, legs, branch, branch_len, way_in, way_out })
         })();
-        EndTurn { station: Some(station), arrival_key, alt, missing_crossover }
+        EndTurn { station: Some(station), arrival_key, alt, why }
     }
 }

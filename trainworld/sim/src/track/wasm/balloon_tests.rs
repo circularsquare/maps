@@ -360,6 +360,8 @@ fn t7671_a_tail_turn_before_the_stop_is_the_ends_own() {
     let cap = &s.a.w.svc.cap;
     let turns: Vec<_> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Terminus).map(|r| (cap.res[r].node, cap.wire_kind(r))).collect();
     assert_eq!(turns, [(s.first, 16)], "First alone is held, and a Terminal is no help to trains that leave it forward");
+    let past = Some(crate::track::net::EndWhy::Past);
+    assert_eq!((ls.ends[1].why, cap.end_why((0..cap.res.len()).find(|&r| cap.wire_kind(r) == 16).unwrap())), (past, past));
     let mut d = s.a.w.net.line_data(l).unwrap();
     d.turnaround_s = 300.0;
     s.a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
@@ -405,6 +407,7 @@ fn t7671_a_switchback_before_an_end_keeps_its_turnaround() {
     let ends = [0, 1].map(|r| ls.runs[r].ends.iter().map(|e| (ls.runs[r].nodes[e.0 as usize], e.3)).collect::<Vec<_>>());
     assert_eq!(ends, [vec![(x, false), (y, true)], vec![(x, false)]], "{:?} {:?}", ls.runs[0].nodes, ls.runs[1].nodes);
     assert_eq!(ls.carries_on, [false; 2]);
+    assert_eq!(ls.ends.map(|e| e.why), [None; 2], "one-track stations have no second platform to give a reason for");
     assert_eq!(a.line_dwell_split(l), [0.0, 4.0 * 180.0], "A, C and X each way");
     let cap = &a.w.svc.cap;
     let mut turns: Vec<_> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Terminus).map(|r| (cap.res[r].node, cap.wire_kind(r), cap.users_of(r).len())).collect();

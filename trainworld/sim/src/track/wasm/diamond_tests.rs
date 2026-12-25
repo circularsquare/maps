@@ -203,7 +203,7 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
 
     // 3. flat_loads_in and line_marks both report the diamond crossing (kind 5).
     let loads = a.flat_loads_in(0);
-    assert!(loads.chunks(7).any(|row| row[4] == 5.0 && (row[0] - d.x).abs() < 1.0 && (row[1] - d.y).abs() < 1.0), "flat_loads_in missing diamond: {loads:?}");
+    assert!(loads.chunks(super::service::MARKER_STRIDE).any(|row| row[4] == 5.0 && (row[0] - d.x).abs() < 1.0 && (row[1] - d.y).abs() < 1.0), "flat_loads_in missing diamond: {loads:?}");
     let lm = a.line_marks(l_xo);
     assert!(lm.len() >= 6 && lm[0] == 5.0, "line_marks for crossover line should include kind 5 crossing: {lm:?}");
 
