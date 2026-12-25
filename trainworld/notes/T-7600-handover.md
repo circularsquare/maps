@@ -70,7 +70,7 @@ You own `notes/T-7600*.md`, the domestic design, the plan for holiday places, an
 ## Limits
 
 Read anything. Write scripts and outputs only under `artifacts/trainworld/scratch/t7600/`. Edit and commit only `trainworld/notes/T-7600*.md`, by explicit path, never push. No code, no data, no TASKS.md, no handoff files, no freezes, no
-solve runs. One core. Web requests never carry her name, email or the project's name; a data file is downloaded only on her OK. OK so far: Finland's and Poland's tables, the regional GDP table, the World Bank income data with
+solve runs. One core in all, helpers' scripts included: run them one at a time, at idle priority, and say so in a helper's brief. Over 2 cores: `python cores.py claim` first and size to what it grants (the orchestrator's ask, 12-24, after a check script slowed Rust builds). Web requests never carry her name, email or the project's name; a data file is downloaded only on her OK. OK so far: Finland's and Poland's tables, the regional GDP table, the World Bank income data with
 its shapes, the US, British, Japanese and EU income tables: all fetched.
 
 ## Scratch map (`artifacts/trainworld/scratch/t7600/s2/`)
