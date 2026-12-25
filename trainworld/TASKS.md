@@ -232,9 +232,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7822 [P2] {L:small-fixes} Double clicking an attraction opens its Wikipedia page
   - Context: Anita 12-25: 'we pull attractions from wikidata or something right? could have clicking on one open the link to the thing lol'. Then: 'yes wikipedia page if it exists. a single click probably too trigger happy', so a double click; no page, nothing happens. attractions.json's first column is the Wikidata number (33,746 of 50,378 places); the page drops it on loading. The other 16,632 are OSM places (negative ids).
   - Goal: With no build tool open, double clicking an attraction opens its Wikipedia article (the player's language, else English) in a new tab, without zooming the map
-- T-7823 [P2] {L:small-fixes} Terrain highlights 30% stronger in dark mode
-  - Context: Anita 12-25: 'could we make the terrain lightening in dark mode a bit stronger? its nice on light but a bit hard to see sometimes in dark mode. maybe like 30% stronger'. basemap.ts:177: hillshade-highlight-color mixes land with white by 0.12, so 0.16; the other values stay.
-  - Goal: Hills read clearly in dark mode, light mode unchanged
+- T-7823 [P2] {L:small-fixes} Terrain hexagons 30% stronger in dark mode
+  - Context: Anita 12-25: 'could we make the terrain lightening in dark mode a bit stronger? its nice on light but a bit hard to see sometimes in dark mode. maybe like 30% stronger'. She means the hexagons while building ('not the sunny side of hills. like the hexagons'): terrainTint.ts WASH.dark alpha 0.06, 0.11, 0.18 become 0.08, 0.14, 0.23; the hillshade and light mode stay.
+  - Goal: Hilly and mountain ground reads clearly while building in dark mode, light mode unchanged
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
