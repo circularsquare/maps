@@ -746,7 +746,7 @@ last edit), each wait scaled from the count it ran on as DECISIONS.md says (left
 until there is one; while the slider differs from what is running, those lines read in future tense ("This setting will
 need about ...", "Will load in about ...", "Trips will be calculated in about ... after an edit"). Then, once the pick differs from
 the one the game loaded with, "Applies after a reload" with Reload (waits for the real save through `leave()`, refuses
-with the save-failure notice if blocked or failed, clears the tab's out-of-memory cap on success, and reloads with the
+with the save-failure notice if blocked or failed, and reloads with the
 game's own `?slot=`; hidden while viewing a shared network, before slot state arrives, or on an empty unwritten new
 game), else, where Auto's limit or a real out-of-memory holds the pool under what was asked, "Running on 2 cores to fit
 in memory". The pick is read when the demand pool starts: a change mid-game changes nothing until the next load. "Calculate intercity trips" [T-2838,
@@ -754,12 +754,10 @@ T-3630], on every device, remembered in the browser, on by default on a computer
 no market pack opens, so there are no trips between zones and no demand cache (a solving worker about 174 MB lighter on
 New York's real save). Only the player changes it. What a game runs with is fixed when it starts loading (`startMarket`,
 game/ui.ts): while the box differs from that, "Applies after a reload" with Save and reload is under it, as under Cores.
-The start menu's settings show the same box. Running out of memory, "Play without intercity trips" (a memory failure)
-and "Load without intercity trips" (the start menu's memory warning) leave the box alone and mark the game's slot in this
+The start menu's settings show the same box. "Load without intercity trips" (the start menu's memory warning) leaves the box alone and marks the game's slot in this
 tab (sessionStorage): that slot loads without intercity trips here until Save and reload under the box or until another
-game loads in the tab; other tabs and games follow the box. **Said on the map** [T-7630, T-7733]: at the bottom, until the player
-closes it, a game that ran out of memory says it loaded without intercity trips, at each load that does; a
-game loaded with the box off says there are none and how to turn them on (a phone or tablet in its own words), until the
+game loads in the tab; other tabs and games follow the box, but for a save that stopped twice ("Loading", "A game that stops"). **Said on the map** [T-7630, T-7733]: at the bottom, until the player
+closes it, a game loaded with the box off says there are none and how to turn them on (a phone or tablet in its own words), until the
 box is ticked, once closed never again in that browser (not for a network opened without trips; `ui/RetryNote.tsx`). "Calculate trips in less detail" [T-4117], on every device, remembered in the browser, on by
 default on a phone or tablet and off on a computer: every zone held coarse ([demand-runtime.md](demand-runtime.md)
 "Levels of detail"); hover "Trips are calculated faster. Riders on each line can change by a few
@@ -2029,21 +2027,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   tag's "Demand could not load". A page that finds the flag set in sessionStorage at its start
   (set when a game starts loading, kept through play once in a slot, and cleared when the page leaves on purpose) was
   reloaded by the browser after a tab death, as iOS does on running out of memory (desktop Chrome's tab dies so too, and
-  is reloaded by the player): if its game was in a slot, the page opens that slot again with less, lowering the first of
-  these that is left: half the solving workers (at least 1, the tab's pool cap, as `memoryShort`'s) when it ran more than
-  one; no intercity trips in this tab (`dropMarket`); less detail on (`coarseDemand`); no trips at all, as a light view
-  saved to a slot opens ("A light view"), until its Calculate trips. A phone or tablet starts with the first three
-  done, so its first death opens the game without trips; so does a retry that dies while loading, whatever is left
-  [T-7717]. For the first three a note at the bottom of the map says so ("This game ran out of memory, so it loaded again with fewer
-  cores." / "... without intercity trips." / "... in less detail.") from the start of that load until 45 s after it (starting over when the player comes back to a hidden tab), or
-  for intercity trips until the player closes it; once the game is ready it has a Reload with my settings button, which
-  saves and reloads the game with nothing lowered (`useMySettings`); without trips the notice under the top bar says it
-  [T-3933, T-4396; `game/oomRetry.ts`, notes/T-3933.md, notes/T-4396.md]. A tab that dies while playing opens its game
-  again the same way; one closed while hidden in the background reopens its slot normally, with nothing lowered [T-7121]. A load whose last solving worker fails for
-  memory in the page's sight is saved and reloaded into the same retry. A game that died without its trips, or in no slot
-  yet, isn't opened: the page shows the memory sentence with Try again. "Play without intercity trips" is offered where demand
-  fails for memory in the page's sight, never where the
-  reload would end on the start menu (a new game with nothing in it). A browser with no WebGL2 at all (no `WebGL2RenderingContext`;
+  is reloaded by the player), one of the stops of the "A game that stops" bullet below. A browser with no WebGL2 at all (no `WebGL2RenderingContext`;
   MapLibre cannot start; `webgl2State`, `map/webgl2.ts`, asked at the top of main.ts) gets its own screen
   before anything else starts: one sentence saying to turn on hardware acceleration or update the browser,
   and no button, since a retry or a way on cannot help [T-3307]. A browser that has WebGL2 but refuses the
@@ -2055,23 +2039,28 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   when a lost context has not come back after the graphics notice's 6 s and a fresh probe context is refused
   too; the game is paused and its autosave asked for, and the screen goes if the context comes back after
   all. A probe that works keeps the graphics notice, whose Reload will then work [T-3582]. The screen covers the start menu
-  too. A visible page that loses the map, whatever the game was doing, or is refused graphics, leaves this browser's next
-  pages drawing it plainly: the map, its layers and the schematic at pixel ratio 1 at most, the network without
-  antialiasing, no logo on the start menu (`plainDrawing`, `map/graphicsInfo.ts`, a record in localStorage). It
-  lasts until Reload with my settings: nothing else undoes it, a new version neither. A map that comes back on the page that lost it leaves nothing, and one lost behind a hidden tab
-  counts only if it is still gone 6 s after the player is back. Every game opened so,
-  without trips too, has a note at the bottom of the map with that button, for the same 45 s: "The map's
-  graphics stopped working, so the map is now drawn in lower quality." [T-7759]. A phone or tablet that lost them for 6 s before a game's first final figures runs Cores on Auto until the
-  next version, whatever is picked (`coresPicked`). A game in a slot that lost them so on two pages running, on a device
-  that calculates on one worker, opens without its trips, as a light view saved to a slot does ("A light view";
-  `lightEnough`, `game/oomRetry.ts`), until its Calculate trips, which gives it one more try. Final figures on a map that still
-  draws, another slot opened and a new version each start the count again. The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures,
-  recalculating: trips calculated again after them, or game) and whether this browser had lost them
-  before, since the last Reload with my settings (first or again), one line a page. The next feedback report, from any later page too,
+  too. The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures,
+  recalculating: trips calculated again after them, or game) and the step the game was on ("A game that stops", below),
+  one line a page. The next feedback report, from any later page too,
   carries one line on the last loss: when, workers, memory, the ratio drawn at, tool, graphics card, and how long before it the network last changed and lines were last laid out whole; no game name, place or id [T-7628, T-7649]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
   `map/wasmSimd.ts`, asked right after WebGL2) gets the same screen with its own sentence: no WebAssembly
   SIMD, worded "missing a feature the game needs", update the browser (Safari 16.4 or later), Edge, Chrome or
   Firefox may work better [T-3315].
+- **A game that stops** [T-7765]: each time a game stops unexpectedly, it opens one step lighter and says so, and stays that
+  way until the player changes it. Step 1: a lower quality map (the map, its layers and the schematic at pixel ratio 1 at
+  most, the network without antialiasing) and half the solving workers the game ran, never more than Auto gives; on one
+  worker the map alone. Step 2: no intercity trips either. Step 3: no trips, as a light view saved to a slot opens ("A light
+  view"). A game already without intercity trips goes from 1 to 3, so a phone with its own defaults has two steps. A stop is a tab
+  that vanished while loading or playing, the map lost and not back after 6 s (or a visible page left before them), or the last solving worker out of memory,
+  loading or in play; a load that runs out in the page's sight is saved and opened again at once. One page counts one stop. Past step 3 the page shows
+  the memory sentence with Try again. No stop: a tab closed or a map lost in the background, a map that comes back
+  in time, workers halved while the game goes on (that page only), the track model running out of memory, a duplicated tab
+  (another tab holds the save's lock). A game in no slot has no steps. The step is kept with the slot in this browser
+  (`game/lighter.ts`), through good sessions and new versions, and each save has its own. A notice under the top bar says it at every opening ("This game stopped
+  unexpectedly, so it now loads with ..."), with Reload with my settings, which saves and reloads the game with
+  nothing lowered; steps 1 and 2 have a close button, for that opening; step 3 has Calculate trips, which goes back one
+  step. Save and reload under the intercity box ticked, or under more cores than the step gives, clears it too. A save on a step
+  picked in the start menu reloads the page, whose map is already drawn as usual.
 - A card that sees nothing move (no demand worker message other than a query's answer, no pack
   bytes, no game or network from the clock worker) for 3 minutes, or 10 with a bar up, gives way
   to that screen; a hidden or frozen page counts no

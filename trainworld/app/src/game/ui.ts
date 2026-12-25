@@ -8,6 +8,7 @@ import { batch, computed, effect, signal } from "@preact/signals";
 import { AVERAGE_DAY, AWAY_DAY, awayNear, BACK_DAY, DEMAND_DAY_ON, DEMAND_DAY_PHRASE, OUT_DAY, rushRun, whenAway, whenBack, whenOut, type DemandDay } from "./days";
 import { defaultCurrency, type Currency } from "./currency";
 import { loadNunito } from "./fonts";
+import { lighter } from "./lighter";
 import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, LINE_PALETTE, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
@@ -370,24 +371,24 @@ const modeShapes = Object.fromEntries(Object.entries(MODE_SHAPES).map(([m, s]) =
 // T-3329: Map detail is gone, High for everyone; a stored Low is dropped
 delete (migratedDisplay as Record<string, unknown>).lighterMap;
 export const display = signal<DisplaySettings>({ ...DEFAULT_DISPLAY, ...migratedDisplay, modeShapes, trackColour, ...(VIDEO ? VIDEO_DISPLAY : {}) });
-/** T-7630: `intercityTrips` is only ever changed by the player. A game that has to run without intercity trips is marked in
- * this tab instead (what memory is free depends on what else is open, so the browser's setting would go stale): the next
- * game to load here while the mark has no slot, then that slot's. `ranOut`: it ran out of memory. */
+/** T-7630: `intercityTrips` is only ever changed by the player. "Load without intercity trips" marks the game in this tab
+ * instead (what memory is free depends on what else is open, so the browser's setting would go stale): the next game to
+ * load here while the mark has no slot, then that slot's. */
 const NO_MARKET = "anitabuilder-no-intercity";
-interface NoMarket { slot?: string; ranOut: boolean }
+interface NoMarket { slot?: string }
 function noMarket(): NoMarket | null {
   try { return JSON.parse(sessionStorage.getItem(NO_MARKET) || "null"); } catch { return null; }
 }
 function setNoMarket(m: NoMarket | null) {
   try { if (m) sessionStorage.setItem(NO_MARKET, JSON.stringify(m)); else sessionStorage.removeItem(NO_MARKET); } catch { /* storage unavailable */ }
 }
-/** What this page's game runs with, fixed when it starts loading (null before): `off`, no intercity trips; `mark`, because
- * the tab's mark says so. */
+/** What this page's game runs with, fixed when it starts loading (null before): `off`, no intercity trips, by the setting,
+ * the save's step (game/lighter.ts) or the tab's mark (`mark`). */
 export const marketRun = signal<{ off: boolean; mark: NoMarket | null } | null>(null);
 /** A game starts loading, from `slot` if it has one yet. The mark becomes this game's; one for another slot is dropped. */
 export function startMarket(slot?: string) {
   const m = noMarket(), mark = m && (!m.slot || m.slot === slot) ? m : null;
-  marketRun.value = { off: !!mark || !display.peek().intercityTrips, mark };
+  marketRun.value = { off: !!mark || lighter().step >= 2 || !display.peek().intercityTrips, mark };
   setNoMarket(mark && slot ? { ...mark, slot } : null);
 }
 /** The slot this page's game is in, once the page knows it. */
@@ -395,9 +396,9 @@ export function marketSlot(slot: string) {
   const mark = marketRun.peek()?.mark;
   if (mark) setNoMarket({ ...mark, slot });
 }
-/** The game about to load in this tab, in `slot` if it has one, runs without intercity trips. Only for a load that goes
- * straight into that game: a mark with no slot is taken by whichever loads next. */
-export const dropMarket = (ranOut: boolean, slot?: string) => setNoMarket({ ranOut, slot });
+/** The game about to load in this tab runs without intercity trips. Only for a load that goes straight into that game: the
+ * mark is taken by whichever loads next. */
+export const dropMarket = () => setNoMarket({});
 /** The player's setting counts again from the next load. */
 export function restoreMarket() {
   if (marketRun.peek()) marketRun.value = { ...marketRun.peek()!, mark: null };

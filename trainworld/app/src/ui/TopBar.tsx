@@ -16,7 +16,9 @@ import { StatusTag } from "./StatusTag";
 import { BusyTag } from "./BusyTag";
 import { ViewedLike } from "./Community";
 import { calculateViewTrips } from "../game/community";
+import { lighter } from "../game/lighter";
 import { tripsOff } from "../game/loading";
+import { useMySettings } from "../game/oomRetry";
 import { countryName, groupHolidays, holidaysNear, loadHolidays, rushNear, runToday, superDays, supersNear, type HolidaySpan, type RushSpan } from "../game/holidays";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { display, setDisplay, shownDay, shownDayOn } from "../game/ui";
@@ -314,8 +316,9 @@ function worldShareTip(tot: ReturnType<typeof worldTotals>, day: string, note: s
 const joinWhere = (place: string, day: string) => tSpaced(place && day ? t("topBar.placeDay", { place, day }) : place || day);
 
 function SaveNotice() {
-  const state = saveSlotsState.value, light = tripsOff.value;
+  const state = saveSlotsState.value, light = tripsOff.value, { step, cores } = lighter();
   const [going, setGoing] = useState(false);
+  const [closed, setClosed] = useState(false);
   // T-3851: a game opened without its trips; the button opens it again with them
   const calc = light && <button class="btn save-notice-trips" disabled={going} onClick={() => {
     setGoing(true);
@@ -327,11 +330,13 @@ function SaveNotice() {
     {calc}
     <button class="btn" onClick={() => manageSaveSlot("save")}>{t("topBar.viewSave")}</button>
   </div>;
-  if (light && state.writable) return <div class="save-notice" role="status">
-    <span>{t("topBar.noTrips")}</span>
+  // T-7765: a save on a step says so at every opening, for as long as its trips are missing
+  if (state.writable) return light || (step && !closed) ? <div class="save-notice" role="status">
+    <span>{t(light ? (step === 3 ? "topBar.stepTrips" : "topBar.noTrips") : step === 2 ? "topBar.stepIntercity" : cores ? "topBar.stepCores" : "topBar.stepMap")}</span>
     {calc}
-  </div>;
-  if (state.writable) return null;
+    {step > 0 && <button class="btn" onClick={useMySettings}>{t("topBar.mySettings")}</button>}
+    {step > 0 && !light && <button class="btn icon" aria-label={t("modal.close")} onClick={() => setClosed(true)}><Icon.cross /></button>}
+  </div> : null;
   return <div class="save-notice" role="status">
     <span>{state.reason ?? t("topBar.autosaveOff")}</span>
     <button class="btn" onClick={() => { savesOpen.value = true; }}>{t("topBar.saves")}</button>

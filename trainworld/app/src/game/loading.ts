@@ -17,7 +17,11 @@ import { leftText, type BarPlace } from "./loadBar";
 import { clock } from "./clock";
 import { cityById, type CityId } from "./cities";
 import { webgl2State } from "../map/webgl2";
-import { calcLosses, cardLine, clearCalcLosses, keepLossLine, noteLostCalculating, notePlain, plainBack } from "../map/graphicsInfo";
+import { cardLine, keepLossLine } from "../map/graphicsInfo";
+import { stopped } from "./lighter";
+import { marketOff } from "./ui";
+import { coresByRule, poolSize } from "../workers/demandClientCores";
+import { slotOpenElsewhere } from "../workers/saveFile";
 
 export interface LoadProgress {
   /** the cities being loaded, the viewed one first */
@@ -217,13 +221,13 @@ export function loadComplete() {
   if (startup.peek() === "loading") startup.value = "ready";
 }
 
-/** T-3851: the page opened its game without calculating trips (`?trips=off`, a Community view's light load; T-7628,
- * T-7717: oomRetry.ts): no demand pool starts, and the load is over once the network is in. Calculating trips
+/** T-3851: the page opened its game without calculating trips (`?trips=off`, a Community view's light load; or
+ * its save's step, game/lighter.ts): no demand pool starts, and the load is over once the network is in. Calculating trips
  * reloads the page into the game with the pool (workers/clockClient.ts `calculateTrips`). Set once, as the game starts. */
 export const tripsOff = signal(false);
 export function startWithoutTrips() {
   tripsOff.value = true;
-  noteLoadWorkers(0); // T-7717: a death at 0 has nothing left to lower
+  noteLoadWorkers(0);
 }
 /** T-3851: a full state of the game arrived with trips off: the clock runs and the game is ready */
 export function networkInWithoutTrips() {
@@ -248,14 +252,7 @@ let graphicsTimer = 0;
  * (workers/demandClientPublish.ts). Not `gameReady`, which is also set
  * by a kept result, a load given up on and a game opened without trips. */
 let figuresIn = false;
-/** Figures that came in behind a lost map don't clear its loss: the player never got to them. */
-export function finalFiguresIn() {
-  if (figuresIn) return;
-  figuresIn = true;
-  if (!lostCanvases.size) clearCalcLosses();
-}
-/** this page's loss is counted: a context that comes back and goes again is not a second one */
-let calcLossNoted = false;
+export function finalFiguresIn() { figuresIn = true; }
 const calculatingFirst = () => !figuresIn && !tripsOff.peek() && !loadFailure.peek() && !demandIdle.peek();
 /** T-7628: where the player was when the graphics went: a pick made while the page waits for them to come back does not
  * move it. "calculating": in a game whose first final figures are not in; "recalculating": they are, and trips were being
@@ -272,13 +269,12 @@ let loss: { at: number; when: string; state: string } | null = null;
  * canvases as a matter of course, which says nothing. */
 function noteLoss() {
   if (lostCanvases.size === 1) {
-    const at = performance.now(), slot = mark?.slot ?? "";
+    const at = performance.now();
     loss = document.visibilityState === "hidden" ? null : {
       at,
       when: `${Math.round((at - (gameLoadSeq.peek() ? wait.since : 0)) / 1000)} s after ${gameLoadSeq.peek() ? "opening" : "the page started"}, ${lossPlace}`, // i18n-ignore
-      state: lossState() + (lossPlace === "calculating" ? `; loss ${calcLosses(slot) + (calcLossNoted ? 0 : 1)} here` : ""), // i18n-ignore
+      state: lossState(),
     };
-    if (loss) notePlain();
   }
   if (loss) keepLossLine(`${loss.when}; ${lostCanvases.size} canvases in ${Math.round(performance.now() - loss.at)} ms; ${[loss.state, cardLine()].filter(Boolean).join("; ")}`); // i18n-ignore
 }
@@ -293,8 +289,6 @@ export function watchGraphics(canvas: HTMLCanvasElement) {
   canvas.addEventListener("webglcontextrestored", () => {
     lostCanvases.delete(canvas);
     if (lostCanvases.size) return;
-    plainBack();
-    if (figuresIn) clearCalcLosses();
     if (graphicsTimer) { clearTimeout(graphicsTimer); graphicsTimer = 0; }
     // the notice was for a context that never came back: this one did, so undo what the notice did
     if (graphicsLost.peek() || (graphicsGone.peek() && !gameFailed.peek())) {
@@ -309,8 +303,6 @@ export function watchGraphics(canvas: HTMLCanvasElement) {
  * (map/webgl2.ts has why). At startup nothing else starts; mid-game it covers the game, which is paused and saved
  * (`onGraphicsGone`). */
 export const graphicsGone = signal(false);
-/** T-7759: also a map lost behind a hidden tab (`noteLoss` leaves it out) and still gone once the player is back */
-effect(() => { if (graphicsGone.value || graphicsLost.value) notePlain(); });
 /** T-7628: the failure screen is up, over everything, so it alone holds the keyboard: the start menu under it gives way */
 export const failureScreenUp = computed(() => startup.value === "failed" || graphicsGone.value);
 let graphicsGoneSave: () => void = () => {};
@@ -329,10 +321,7 @@ function armGraphicsTimer() {
   graphicsTimer = window.setTimeout(() => {
     graphicsTimer = 0;
     if (!lostCanvases.size || graphicsGone.peek()) return;
-    if (lossPlace === "calculating" && !calcLossNoted) {
-      calcLossNoted = true;
-      noteLostCalculating(mark?.slot ?? "");
-    }
+    gameStopped();
     // T-3582: a fresh context refused too means the browser blocked the page, and a reload from the page would land on that
     const probe = webgl2State();
     if (probe.state !== "ok") {
@@ -366,15 +355,10 @@ const LOAD_FLAG = "tw-load-started";
 /** T-3927: what the flag also holds, so a report after a died load says which game it was: the kind, the zones, the
  * save's station and line counts, the last step reached and when (ms since the pick). No slot name or account.
  * T-3933: also what a retry needs, kept out of the report: the most solving workers the load ran (`workers`; a worker
- * that ran out of memory may have cut them before the tab died), the slot the game is in once the page knows it
- * (`slot`), whether this load is itself the retry of one that died (`retry`), and whether the page saw its failure and
- * reloaded for the retry (`caught`). T-7121: `playing` once the game is ready, so a tab death mid-play reopens it too. */
-/** T-3933, T-4396: what an out-of-memory retry lowered for the next load */
-export type RetryKind = "cores" | "intercity" | "detail";
-interface LoadMark { kind: string; zones?: string; city?: string; stations?: number; lines?: number; step: string; ms: number; workers?: number; slot?: string; retry?: boolean | RetryKind; caught?: boolean; playing?: true; hidden?: true }
+ * that ran out of memory may have cut them before the tab died) and the slot the game is in once the page knows it
+ * (`slot`). T-7121: `playing` once the game is ready, so a tab death mid-play reopens it too. */
+interface LoadMark { kind: string; zones?: string; city?: string; stations?: number; lines?: number; step: string; ms: number; workers?: number; slot?: string; playing?: true; hidden?: true }
 let mark: (LoadMark & { t0: number }) | null = null;
-/** T-3933, T-4396: the next load to start is the retry of one that died (main.ts) */
-let nextIsRetry: RetryKind | null = null;
 function writeMark() {
   try {
     if (!mark || (mark.playing && !mark.slot)) { sessionStorage.removeItem(LOAD_FLAG); return; }
@@ -385,8 +369,7 @@ function writeMark() {
 function setLoadFlag(on: boolean, kind = "unknown") {
   if (on) {
     const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
-    mark = { kind, step: "picked", ms: 0, t0: Date.now(), ...(nextIsRetry ? { retry: nextIsRetry } : {}), ...(hidden ? { hidden: true as const } : {}) };
-    nextIsRetry = null;
+    mark = { kind, step: "picked", ms: 0, t0: Date.now(), ...(hidden ? { hidden: true as const } : {}) };
   } else mark = null;
   writeMark();
 }
@@ -444,11 +427,12 @@ export function noteClockStep(step: string) {
   noteLoad("clock: " + step); // i18n-ignore
 }
 export const clockStepNow = () => (clockStep ? `${clockStep.step}, ${Math.round((performance.now() - clockStep.at) / 1000)} s ago` : ""); // i18n-ignore
-/** T-3933: what a retry of the died load needs (null when none died, or an old flag); `hidden`: the tab was closed in the background */
-let died: { workers?: number; slot?: string; retry?: boolean; hidden?: boolean } | null = null;
+/** T-3933: what a retry of the died load needs (null when none died, or an old flag); `hidden`: the tab was closed in the background, or it
+ * is another tab's still open */
+let died: { workers?: number; slot?: string; hidden?: boolean } | null = null;
 export const diedLoad = () => died;
 /** Whether the last load or game in this tab never ended; the flag is cleared. */
-export function lastLoadDied(): boolean {
+export async function lastLoadDied(): Promise<boolean> {
   try {
     const raw = sessionStorage.getItem(LOAD_FLAG);
     sessionStorage.removeItem(LOAD_FLAG);
@@ -460,7 +444,8 @@ export function lastLoadDied(): boolean {
       if (m && typeof m === "object") {
         const slot = typeof m.slot === "string" && m.slot ? m.slot : undefined;
         // T-7121: a tab evicted while hidden in the background is not out of memory; reopen its slot normally (or the menu if none)
-        if (m.hidden) {
+        // T-7765: a duplicated tab copies the flag of the game still running in the first one
+        if (m.hidden || (slot && await slotOpenElsewhere(slot))) {
           if (!slot) return false;
           died = { slot, hidden: true };
           return true;
@@ -473,16 +458,11 @@ export function lastLoadDied(): boolean {
           m.city ? "start city " + String(m.city).slice(0, 40) : "", // i18n-ignore: diagnostics, not shown to players
           m.stations !== undefined ? `${m.stations} stations, ${m.lines ?? "?"} lines` : "counts not known yet", // i18n-ignore: diagnostics, not shown to players
           m.workers !== undefined ? `up to ${m.workers} solving workers` : "", // i18n-ignore: diagnostics, not shown to players
-          m.retry === "intercity" ? "it was the retry without intercity trips" // i18n-ignore: diagnostics, not shown to players
-            : m.retry === "detail" ? "it was the retry in less detail" // i18n-ignore: diagnostics, not shown to players
-            : m.retry ? "it was the retry with fewer workers" : "", // i18n-ignore: diagnostics, not shown to players
-          m.caught ? "a worker ran out of memory and the page reloaded to load it again" : "", // i18n-ignore: diagnostics, not shown to players
           `last step: ${String(m.step ?? "?").slice(0, 80)}, ${secs(m.ms)} s after the pick`, // i18n-ignore: diagnostics, not shown to players
         ].filter(Boolean).join("; ");
         died = {
           workers: Number.isInteger(m.workers) && m.workers! >= 0 ? m.workers : undefined,
           slot,
-          retry: Boolean(m.retry),
         };
         if (died.slot) setDiedSlot(died.slot);
       }
@@ -490,40 +470,31 @@ export function lastLoadDied(): boolean {
     return true;
   } catch { return false; }
 }
-/** T-3933, T-4396: the load main.ts starts next retries one that died; the notice is up until a while after it is ready */
-export const loadRetried = signal<RetryKind | null>(null);
-export function startRetry(kind: RetryKind) {
-  nextIsRetry = kind;
-  loadRetried.value = kind;
-}
-/** T-3933: the load in hand, for a retry of it (null when none or already playing) */
-export const loadInHand = (): { workers?: number; slot?: string; retry?: boolean } | null => mark && !mark.playing ? { workers: mark.workers, slot: mark.slot, retry: Boolean(mark.retry) } : null;
 function markPlaying() {
   if (!mark || mark.playing) return;
   mark.playing = true;
-  delete mark.retry;
   writeMark();
 }
-/** T-3933: the page is about to reload to open the load in hand again (it saves first), so its flag stays set for the
- * next page; `keepLoadForRetry(false)` lets it go after all */
-let leavingForRetry = false;
-export function keepLoadForRetry(on: boolean) {
-  leavingForRetry = on;
-  if (!on && (gameReady.peek() || demandIdle.peek())) markPlaying();
-}
-export function reloadForRetry() {
-  if (!mark) return;
-  leavingForRetry = true;
-  mark.caught = true;
-  writeMark();
-  location.reload();
+/** `slot`'s game stopped unexpectedly, having run at most `ran` solving workers (the pool's size where it never said) */
+export const slotStopped = (slot: string, ran = poolSize()) => stopped(slot, { cores: ran, auto: coresByRule(), intercity: !marketOff() });
+/** T-7765: the game in hand stopped unexpectedly: the map lost and not back, or demand out of memory (`ranOut`: as it
+ * loaded). Its flag goes, or the next page would count it again. The slot, null in none or with nothing left to lower. */
+export function gameStopped(ranOut = false): string | null {
+  const slot = mark?.slot;
+  if (!slot || !slotStopped(slot, mark!.workers)) return null;
+  if (ranOut) setDiedSlot(slot);
+  setLoadFlag(false);
+  return slot;
 }
 /** T-3933: a load whose demand failed in the page's sight (not the tab dying): game/oomRetry.ts may take the failure over
  * (true) and open the game again in a fresh page when it ran out of memory (`memory`); once it has, every later failure
  * on the way out too */
 let onLoadFail: ((why: string, memory: boolean, report?: string) => boolean) | null = null;
 export const handleLoadFail = (f: (why: string, memory: boolean, report?: string) => boolean) => { onLoadFail = f; };
-if (typeof addEventListener === "function") addEventListener("pagehide", () => { if (!leavingForRetry) setLoadFlag(false); });
+if (typeof addEventListener === "function") addEventListener("pagehide", () => {
+  if (graphicsTimer) gameStopped(); // left in view of a lost map, before its 6 s were up
+  setLoadFlag(false);
+});
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
     if (!mark) return;
@@ -535,17 +506,20 @@ if (typeof document !== "undefined") {
   });
 }
 effect(() => {
-  if (!(gameReady.value || demandIdle.value) || leavingForRetry) return;
+  if (!(gameReady.value || demandIdle.value)) return;
   // T-3940: the slot that died loaded whole this time
   if (mark?.slot && mark.slot === diedSlot() && !loadFailure.peek() && !tripsOff.peek()) setDiedSlot(null);
   markPlaying();
 });
 
 /** Demand could not load (`updated`: because the game was published again since this tab opened). At startup the loading screen says so and offers a way on; later the
- * clock is released at once, since there is no result to wait for. `retried`: T-3933's retry already passed on it. */
+ * clock is released at once, since there is no result to wait for. `retried`: the retry (game/oomRetry.ts) already passed on it. */
 export function loadFailed(why: string, retried = false, updated = false, report?: string) {
-  if (!retried && mark && !mark.playing && onLoadFail?.(why, isMemoryFailure(why), report)) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
+  // (the track model running out is no stop: nothing a step lowers makes it smaller)
+  const memory = isMemoryFailure(why) && !gameFailed.peek();
+  if (!retried && mark && !mark.playing && onLoadFail?.(why, memory, report)) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
   console.error("load failed:", why); // i18n-ignore
+  if (memory) gameStopped();
   failure.value = { shown: why, report: report ?? why };
   endConverting();
   loadProgress.value = null;

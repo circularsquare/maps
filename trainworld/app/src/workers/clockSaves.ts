@@ -2,7 +2,7 @@
 
 import { t } from "../i18n";
 import { signal } from "@preact/signals";
-import { ask } from "../game/ui";
+import { ask, display } from "../game/ui";
 import { otherChannelHref } from "../game/trackBuild";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import type { WorldView } from "../game/types";
@@ -11,7 +11,7 @@ import { loadFailText } from "../game/loadText";
 import { decodeSave, dropPending, isDamagedError, isNewerError, isUncheckedError, newPending, readStored, writePending, type NewGameSpec, type Pending, type SaveSlot } from "./saveFile";
 import { markDownloaded } from "../game/keepState";
 import { memoryRefusal, saveRefusal, zonesOf } from "../game/memoryCheck";
-import { calculateOnceMore } from "../map/graphicsInfo";
+import { stepBack } from "../game/lighter";
 
 export interface LeaveRequest {
   go: () => void;
@@ -207,7 +207,7 @@ export async function calculateTrips(): Promise<string> {
     if (!key) return t("clockWorker.noStorage");
     const why = await saveRefusal({ key });
     if (why && !why.soft) return why.text;
-    return new Promise((failed) => switchNow({ slot: key }, undefined, { saved: () => calculateOnceMore(key), failed }));
+    return new Promise((failed) => switchNow({ slot: key }, undefined, { saved: () => stepBack(key, display.peek().intercityTrips), failed }));
   }
   const bytes = await exportForShare();
   if (!bytes) return t("clockClient.reopenFailed");

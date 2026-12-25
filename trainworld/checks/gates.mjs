@@ -105,12 +105,10 @@ function swapGate(dir, files, into) {
   }
 }
 
-// T-7121: workers/clockSaves.ts owns page navigations (reloadIntoGame, toStartMenu, switchGame);
-// game/loading.ts keeps reloadForRetry
+// T-7121: workers/clockSaves.ts owns page navigations (reloadIntoGame, toStartMenu, switchGame)
 const RAW_NAVIGATION = /\blocation\.(?:(?:reload|replace|assign)\s*\(|href\s*=(?!=))/g;
 const navigationFile = (f) => /^trainworld\/app\/src\/.*\.[cm]?[jt]sx?$/.test(f)
-  && f !== 'trainworld/app/src/workers/clockSaves.ts'
-  && f !== 'trainworld/app/src/game/loading.ts';
+  && f !== 'trainworld/app/src/workers/clockSaves.ts';
 
 export function rawNavigations(text) {
   return (text.replace(JS_QUOTED, "''").match(RAW_NAVIGATION) ?? []).length;

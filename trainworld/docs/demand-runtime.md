@@ -215,10 +215,9 @@ the bare zones too (`bareToo`) and answers the aux worker's questions between it
 does (65-80 MB less; a bare zone's figures and every drawing of the bubbles, the first too, wait behind a population there; identical to the bit,
 `t325-bare-check.mjs` with one shared worker, notes/T-4103.md). A solving worker that runs out of memory
 (a failed WASM grow; `memoryShort`) halves the pool, the focus pool ends, and the same solve is sent again to the rest with
-no figure changed; the smaller count is kept for the tab's session (`sessionStorage`, so the reload of "Play without
-intercity trips" keeps it) and caps every later pool unless `?demandWorkers` says (T-2867, T-3072). Only the last solving
-worker running out shows the out of memory notice (during a load that ran more than one, the page first saves and
-opens the game again with half: T-3933, [ui-panels.md](ui-panels.md) "Loading"). **Split zones and the holding plan** (T-3373 B, `workers/demandPlan.ts` `Holding`; `?split=0` keeps the old
+no figure changed; the smaller count holds for the page (T-2867). Only the last solving
+worker running out shows the out of memory notice (during a load the page instead saves and
+opens the game again one step lighter: T-7765, [ui-panels.md](ui-panels.md) "A game that stops"). **Split zones and the holding plan** (T-3373 B, `workers/demandPlan.ts` `Holding`; `?split=0` keeps the old
 unsplit pool). Each zone and the regional market is assigned to one solving worker (costliest first to the least
 loaded worker within each worker's room), so adding a solving worker costs only `SPLIT_EXTRA` (0.2 GB for its JS
 isolate and WASM floor) instead of another full copy of every pack. Solving workers together may take `SPLIT_SHARE`

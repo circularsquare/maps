@@ -119,8 +119,6 @@ test('the gates refuse what a change adds to docs and process starts, not what m
   assert.throws(() => gates('app/src/ui/bad.tsx'), /raw navigation[\s\S]*trainworld\/app\/src\/ui\/bad\.tsx[\s\S]*reloadIntoGame/);
   put('app/src/workers/clockSaves.ts', 'location.reload();\n');
   assert.doesNotThrow(() => gates('app/src/workers/clockSaves.ts'));
-  put('app/src/game/loading.ts', 'location.reload();\n');
-  assert.doesNotThrow(() => gates('app/src/game/loading.ts'));
 });
 
 test('a raw navigation counts; strings, comments and href reads do not', () => {

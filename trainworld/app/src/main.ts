@@ -124,7 +124,8 @@ import { FiguresStopped } from "./ui/FiguresStopped";
 import { figuresPeaks, figuresStopped, figuresWhy, watchFigures } from "./game/figuresStopped";
 import { ModelStopped } from "./ui/ModelStopped";
 import { invariantRows } from "./game/runtimeInvariants";
-import { lightEnough, retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
+import { lighter } from "./game/lighter";
+import { openLighter, retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
 import { solving } from "./game/demand";
 import { MapSky, TopBar } from "./ui/TopBar";
 import { cycleDemandEnd, MapTopLeft } from "./ui/DemandSelector";
@@ -150,7 +151,7 @@ import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
 import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
-import { openingFrom, type GameChoice } from "./workers/clockSaves";
+import { openingFrom, switchNow, type GameChoice } from "./workers/clockSaves";
 import { warmWorkerFiles, workerFilesIn } from "./workers/workerWarm";
 import { language, t } from "./i18n";
 import { demandQuietWhat, demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
@@ -202,11 +203,11 @@ if (!hasWasmSimd()) {
 // T-677: which game opens. A URL switch may say (ui/StartMenu.tsx); otherwise the start menu goes up
 // once the page is set up, and the workers start with the pick (`startWorkers` below), the map
 // already drawn under it.
-// T-2545: the last game in this tab never ended (iOS reloads a page that ran out of memory): T-3933: it opens again with
-// less, or with nothing left to lower the page says so and starts no game, which would load and die again
-const lastDied = lastLoadDied();
+// T-2545: the last game in this tab never ended (iOS reloads a page that ran out of memory): T-3933: it opens again one
+// step lighter, or with none left the page says so and starts no game, which would load and die again
+const lastDied = await lastLoadDied();
 const asked = lastDied ? retryDiedLoad() : choiceFromUrl();
-const urlChoice = asked && lightEnough(asked);
+const urlChoice = asked && openLighter(asked);
 if (urlChoice) openingFrom(urlChoice);
 if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true, "page died last time, out of memory"); // i18n-ignore
 setFilesGate(workerFilesIn); // T-4725
@@ -258,7 +259,7 @@ render(h(MapTopLeft, null), demandSelectorRoot); // the demand buttons and the s
 let earlyClient: ClockClient | null = null;
 const saveGame = () => earlyClient ? earlyClient.saveBeforeReload() : Promise.resolve();
 // T-4408: through the slot switch's own save, which waits for the write and says if it failed
-retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done())), stayInSlot); // T-3933: a load the page sees run out of memory opens again with fewer workers
+retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done())), stayInSlot); // T-3933: a load the page sees run out of memory opens again one step lighter
 // T-3582: the browser refused the page graphics mid-game: the game is saved before the player reloads
 onGraphicsGone(() => { void saveGame(); });
 // T-5512: single top-centre stack so tool bars, selection bar, and error notices (T-2657, T-2962, T-3314, T-4109) never overlap
@@ -1001,7 +1002,9 @@ if (!urlChoice && !lastDied) {
   warmWorkerFiles(); // T-4725: the worker files download while the menu is up
   showStartMenu((picked) => {
     try {
-      const choice = lightEnough(picked);
+      const choice = openLighter(picked);
+      // the menu's map is drawn as usual already, so a save on a step gets a page of its own
+      if (lighter().step) return switchNow({ slot: picked.slot! });
       // T-728: a new game opens on its start city, or the world map; a real network (T-731) has stations, so it does not open bare
       enterGame(); // T-2477: a pan before the pick does not count
       if (choice.game) viewStart(choice.game.start, !choice.game.real);

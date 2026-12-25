@@ -9,15 +9,17 @@ import { budgetGB, budgetKind, gbText, liveGB } from "../game/memoryEstimate";
 import { CURRENCIES, CURRENCY, isCurrency } from "../game/currency";
 import { exact } from "../game/format";
 import { awayNear, rushRun, whenAway, whenBack, whenOut } from "../game/days";
-import { ask, display, marketChanged, restoreMarket, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
+import { lighter } from "../game/lighter";
+import { ownSettings } from "../game/oomRetry";
+import { ask, display, marketChanged, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
 import { TILE_CACHE_MAX, TILE_CACHE_MIN, TILE_CACHE_STEP, tileCacheSize } from "../map/tileCache";
-import { canReloadIntoGame, clockRunning, makeSandbox, reloadIntoGame, saveGuide, saveSlotsState } from "../workers/clockClient";
+import { canReloadIntoGame, makeSandbox, reloadIntoGame, saveGuide, saveSlotsState } from "../workers/clockClient";
 import { saveAndReturn } from "./saveRun";
 import { BETA_BUILD } from "../game/trackBuild";
-import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPicked, forgetPoolCap, forgetPoolCapAtLeave } from "../workers/demandClient";
+import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPicked } from "../workers/demandClient";
 import { mobileDevice } from "../workers/deviceMemory";
 import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper } from "./widgets";
 import { hiddenLevels, hiddenModes, hideBlueprints, hideBlueprintsView, showAllShown, toggleLevel, toggleMode } from "../game/lineVisibility";
@@ -491,7 +493,7 @@ export function CoresRow() {
   if (max < 2) return null;
   const picked = coresPicked(display.value.cores), auto = picked === null;
   const n = picked ?? coresAuto();
-  const pick = (v: number | null) => { setDisplay("cores", v); if (clockRunning()) forgetPoolCapAtLeave(); else forgetPoolCap(); };
+  const pick = (v: number | null) => setDisplay("cores", v);
   const est = coresEstimate(n), capped = coresCapped(), changed = coresChanged();
   const gb = est ? est.bytes / 2 ** 30 : null, budget = budgetGB();
   const bad = gb !== null && budgetKind() !== "unknown" && gb > 0.85 * budget;
@@ -507,17 +509,18 @@ export function CoresRow() {
       {est?.loadMs != null && <div class="muted">{t(changed ? "settingsTab.coresLoadWill" : "settingsTab.coresLoad", { time: waitText(est.loadMs) })}</div>}
       {est?.editMs != null && <div class="muted">{t(changed ? "settingsTab.coresEditWill" : "settingsTab.coresEdit", { time: waitText(est.editMs) })}</div>}
       {changed
-        ? <ReloadRow before={forgetPoolCap} />
+        ? <ReloadRow more={n > (lighter().cores ?? n)} />
         : capped !== null && <div class="muted">{t("settingsTab.coresRunning", { count: capped })}</div>}
     </div>
   );
 }
 
-/** Under a setting that differs from what the game loaded with; `before` runs once the game is saved, before the reload. */
-function ReloadRow({ before }: { before: () => void }) {
+/** Under a setting that differs from what the game loaded with. `more`: it asks for more than the save's step gives
+ * (game/lighter.ts), so the step goes. */
+function ReloadRow({ more }: { more: boolean }) {
   return <div class="cores-reload">
     <span class="muted">{t("settingsTab.coresReload")}</span>
-    {canReloadIntoGame() && <button class="btn text mini" onClick={() => reloadIntoGame(before)}>{t("settingsTab.coresReloadButton")}</button>}
+    {canReloadIntoGame() && <button class="btn text mini" onClick={() => reloadIntoGame(more ? ownSettings : undefined)}>{t("settingsTab.coresReloadButton")}</button>}
   </div>;
 }
 
@@ -536,6 +539,6 @@ export function IntercityCheck() {
     <Check checked={display.value.intercityTrips} onChange={(v) => setDisplay("intercityTrips", v)}>
       <span data-tip={t("settingsTab.mobileIntercityTip")}>{t("settingsTab.mobileIntercity")}</span>
     </Check>
-    {marketChanged() && <ReloadRow before={restoreMarket} />}
+    {marketChanged() && <ReloadRow more={display.value.intercityTrips} />}
   </>;
 }

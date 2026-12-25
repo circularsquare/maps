@@ -8,7 +8,6 @@ import { h, render, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { HOME_CITY, isCity } from "../game/cities";
 import { choosing, diedSlot, failureScreenUp } from "../game/loading";
-import { plainDrawing } from "../map/graphicsInfo";
 import { display } from "../game/ui";
 import { FeedbackOpen } from "./FeedbackPanel";
 import { CoarseDemandCheck, CoresRow, IntercityCheck, UiScaleStepper } from "./SettingsTab";
@@ -89,8 +88,8 @@ export function worldCover(el: HTMLElement): { center: [number, number]; zoom: n
 }
 
 /** T-1567: the logo over the menu, in place of the welcome heading; `?logo=0` leaves it out (the
- * menu as before, heading and all), and so does a browser that refused the graphics before (T-7628). */
-const LOGO = new URLSearchParams(location.search).get("logo") !== "0" && !plainDrawing;
+ * menu as before, heading and all). */
+const LOGO = new URLSearchParams(location.search).get("logo") !== "0";
 /** the logo is shown: main.ts hides the basemap's names behind it */
 export const START_LOGO = LOGO;
 

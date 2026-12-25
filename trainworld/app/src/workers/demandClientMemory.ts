@@ -10,6 +10,7 @@ import { SUM_FLAGS } from "./exactSum";
 import { liveBytes, outsideWasmBytes } from "./liveMemory";
 import { isMemoryFailure } from "../game/loadText";
 import { AWAY_MAX_WAIT_MS, AWAY_PAST_BUDGET, AWAY_SMALL_BUDGET, awayIn } from "../game/playerAway";
+import { lighter } from "../game/lighter";
 import { gameLoadArmed, gameWait, memoryResolve, noteLoadWorkers } from "../game/loading";
 import { lastWait, sameSize } from "../game/loadBar";
 import { PERIODS } from "../game/periods";
@@ -45,7 +46,6 @@ import {
   poolIn,
   poolSize,
   rememberCoresMem,
-  rememberPoolCap,
   REOPEN_FETCHES,
   SCRIPT_WAITS_MS,
   shareCapped,
@@ -221,7 +221,6 @@ export class DemandClientMemory {
     console.warn(`demand: worker ${i} ran out of memory, ${aux} solving workers to ${n}: ${why}`); // i18n-ignore
     this.h.asides.endFocus();
     this.poolN = Math.min(this.poolN, n);
-    rememberPoolCap(n);
     const again = new Set([...this.respawn.keys(), i]);
     this.respawn.clear();
     const resp = new Set([...again].filter((k) => k < n));
@@ -360,7 +359,7 @@ export class DemandClientMemory {
   /** T-3869: a save found no memory. Every worker is replaced at once (`restartStuck`'s path: the focus pool stops,
    * the replacements reopen what the workers held and the newest network is solved again; the figures shown stay),
    * which gives back all they held while the replacements start, the moment the save is tried again. Half the
-   * solving workers go for the tab's session, as when a worker itself runs out (T-2867). */
+   * solving workers go, as when a worker itself runs out (T-2867). */
   restartForSave() {
     if (this.h.failed || !this.h.workers.length) return;
     console.warn("demand: a save found no memory; the workers are replaced"); // i18n-ignore
@@ -369,7 +368,6 @@ export class DemandClientMemory {
     if (this.h.computeN > 1 && !this.respawn.size) {
       const n = Math.floor(this.h.computeN / 2);
       this.poolN = Math.min(this.poolN, n);
-      rememberPoolCap(n);
       this.shrink(n, "a save found no memory", new Set(Array.from({ length: n }, (_, j) => j))); // i18n-ignore
     }
     if (this.h.holding) {
@@ -531,7 +529,7 @@ export class DemandClientMemory {
   }
 
   /** T-1366: the solving workers the pool may have now, `computeN` or more, up to its size at the start
-   * (`poolN`; T-3072's remembered cap, `poolSize`). Each counts as the most any of them holds now (its WASM)
+   * (`poolN`). Each counts as the most any of them holds now (its WASM)
    * or needs, a new worker opening all they hold; `restarting`, about to restart, as its need. Room: GROW_ROOM
    * of `capPool`'s two limits. Once solved, even a grown pool shrinks only on an out-of-memory failure. */
   private growTo(restarting: Set<number>): number {
@@ -742,8 +740,8 @@ export class DemandClientMemory {
   // --- T-3932: Settings' Cores slider ---
   running = () => this.h.computeN;
   /** T-3932: the solving workers running when memory (Auto's limit or a real out-of-memory) holds the pool below
-   * what Auto or the player's pick asked for; null otherwise */
-  capped = (): number | null => (workersAsked() === null && this.h.computeN < (this.picked ?? coresByRule()) ? this.h.computeN : null);
+   * what Auto or the player's pick asked for; null otherwise, and on a save's step, whose cause may not be memory */
+  capped = (): number | null => (workersAsked() === null && lighter().cores === undefined && this.h.computeN < (this.picked ?? coresByRule()) ? this.h.computeN : null);
 
   /** What Auto gives this game: the pool's own count while it started on Auto, else stage A's rule for solving
    * workers the size of its own (`workersFor`, as a load's `capAhead` judges them). */

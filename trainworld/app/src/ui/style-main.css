@@ -124,8 +124,8 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 .holiday-dot.btn-dot::before { content: ""; position: absolute; inset: -7px; }
 .holiday-dot.btn-dot.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
 .save-notice { flex: none; padding: 6px 10px; border-bottom: 1px solid var(--accent);
-  background: var(--tint); display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.save-notice span { flex: 1; min-width: 0; }
+  background: var(--tint); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; }
+.save-notice span { flex: 1 1 200px; min-width: 0; }
 .save-notice button { flex: none; }
 
 #map { position: relative; flex: 1; min-height: 0; background: var(--map-land); }

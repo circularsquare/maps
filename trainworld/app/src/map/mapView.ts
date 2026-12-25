@@ -13,7 +13,7 @@ import { display, tool } from "../game/ui";
 import { watchGraphics } from "../game/loading";
 import { effect } from "@preact/signals";
 import { mapBearing } from "./live";
-import { cappedPixelRatio } from "./graphicsInfo";
+import { cappedPixelRatio, noteRatio } from "./graphicsInfo";
 import { touchInput } from "./touch";
 import { applyTileCache, tileCacheSize } from "./tileCache";
 
@@ -61,6 +61,7 @@ export function createMap(container: HTMLElement): maplibregl.Map {
   effect(() => { map.setMaxZoom(touchInput.value ? TOUCH_MAX_ZOOM : 22); });
   warnOnNetworkFailure(map);
   watchGraphics(map.getCanvas()); // T-2794
+  noteRatio();
   wheelGapsByEventTime(map);
   loadBasemap(map);
   followProjection(map);

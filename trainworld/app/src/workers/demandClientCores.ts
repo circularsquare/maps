@@ -6,10 +6,10 @@ import { around, zoneUnsettled } from "../game/zonePlace";
 import { footprintOf } from "./cityReach";
 import { BACK_DAY, DEMAND_DAYS, OUT_DAY, rushRun, type DemandDay } from "../game/days";
 import { display } from "../game/ui";
-import { lostCalculatingBefore } from "../map/graphicsInfo";
+import { lighter } from "../game/lighter";
 import type { WorkPart } from "../game/demand";
 import { periodsOfWorker } from "./demandPack";
-import { addressLimited, deviceGB, memBudget, mobileDevice, smallDevice } from "./deviceMemory";
+import { addressLimited, deviceGB, memBudget, smallDevice } from "./deviceMemory";
 import { PERIODS } from "../game/periods";
 import type { FromDemand, QueryKind, SplitPlan } from "./demandProtocol";
 import { SPLIT } from "./exactSum";
@@ -79,14 +79,14 @@ export function busiestShare(n: number, barrier: boolean): number {
  * T-3932: a count picked on Settings' Cores slider (`picked`, `coresPicked`) is the count instead.
  * `?demandWorkers=N` (1-5) overrides everything. The pool is built once, so the setting counts at
  * the next load. T-2867: a 32-bit browser gets 1 whatever the setting (in 32-bit Firefox New York
- * reaches its final with 1 and runs out of memory with 2, notes/T-2867.md). T-3072: a pool that lost workers
- * to running out of memory stays that size for the tab's session (`rememberedPoolCap`).
+ * reaches its final with 1 and runs out of memory with 2, notes/T-2867.md). T-7765: a save on a step
+ * runs at most the step's (game/lighter.ts).
  */
 export function poolSize(picked = coresPicked()): number {
   const q = workersAsked();
   if (q !== null) return q;
   if (addressLimited()) return 1;
-  return Math.min(picked ?? coresByRule(), rememberedPoolCap());
+  return Math.min(picked ?? coresByRule(), lighter().cores ?? Infinity);
 }
 /** T-3373: the solving workers a game whose workers each need `perWorker` bytes (WASM and JS) runs here: the
  * pool, less any past `SOLVING_SHARE` of the budget (`capPool`'s rule) */
@@ -129,10 +129,8 @@ export function coresMax(): number {
   return Math.max(1, Math.min(PERIODS.length, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 }
 /** T-3932: the count picked on the Cores slider (`display.cores`), within `coresMax`; null for Auto. Shared with
- * `CoresRow` so corrupted/out-of-range stored values always match what the pool runs. T-7628: Auto too on a phone that
- * lost the map's graphics while calculating trips: more workers take memory its graphics share. */
-export function coresPicked(raw: unknown = display.peek().cores, phone = mobileDevice()): number | null {
-  if (phone && lostCalculatingBefore) return null;
+ * `CoresRow` so corrupted/out-of-range stored values always match what the pool runs. */
+export function coresPicked(raw: unknown = display.peek().cores): number | null {
   return typeof raw === "number" && Number.isInteger(raw) && raw >= 1 ? Math.min(raw, coresMax()) : null;
 }
 
@@ -155,32 +153,6 @@ export function rememberCoresMem(key: string, rec: CoresMemRecord) {
     const keep = Object.entries(all).slice(-11);
     localStorage.setItem(LAST_CORES_MEM, JSON.stringify(Object.fromEntries([...keep, [key, rec]])));
   } catch { /* storage unavailable */ }
-}
-
-/** T-3072: the solving workers a worker's running out of memory left this tab with. Kept for the tab's
- * session (it survives the reload that "Play without intercity trips" does) and not for the browser:
- * what memory is free depends on what else is open, and a stale low count would slow the game for good. */
-const POOL_CAP_KEY = "anitabuilder-pool-cap";
-function rememberedPoolCap(): number {
-  try { const n = Number(sessionStorage.getItem(POOL_CAP_KEY)); return Number.isInteger(n) && n >= 1 ? n : Infinity; } catch { return Infinity; }
-}
-/** (T-3933: also a load that took the tab down with it, game/oomRetry.ts) */
-export function rememberPoolCap(n: number) {
-  forgetCapAtLeave = false;
-  try { sessionStorage.setItem(POOL_CAP_KEY, String(Math.min(n, rememberedPoolCap()))); } catch { /* storage blocked */ }
-}
-/** T-3932: the player moved the Cores slider: the next load runs their pick, and a load that runs out of memory on it
- * is opened again with fewer (T-3933) */
-export function forgetPoolCap() {
-  forgetCapAtLeave = false;
-  try { sessionStorage.removeItem(POOL_CAP_KEY); } catch { /* storage blocked */ }
-}
-/** The slider moved while a game runs, whose pool still reads the cap: forget it when the page goes (a refresh or
- * another slot), unless a load that ran out of memory has set a cap since. */
-let forgetCapAtLeave = false;
-export function forgetPoolCapAtLeave() {
-  if (!forgetCapAtLeave) addEventListener("pagehide", () => { if (forgetCapAtLeave) forgetPoolCap(); });
-  forgetCapAtLeave = true;
 }
 
 /** T-3932: the Cores slider's estimates for `n` solving workers in the game in hand (`DemandClient.coresEstimate`):

@@ -4,6 +4,7 @@
 // newest solve and downloads, and how long the page has been open. Plain English, for Anita and agents.
 
 import { coresRunning, demandDiagnosis } from "../workers/demandClient";
+import { lighter } from "./lighter";
 import { loadStepNow } from "./loading";
 import { budgetGB, gbText, liveGB } from "./memoryEstimate";
 import { display, marketOff, tool } from "./ui";
@@ -33,7 +34,7 @@ export function runningLine(drawn: number, antialias: boolean): string {
   return [
     `workers ${coresRunning() ?? "none"}, picked ${display.peek().cores ?? "auto"}`, // i18n-ignore
     `about ${gb === null ? "?" : gbText(gb)} of ${gbText(budgetGB())} GB`, // i18n-ignore
-    `intercity ${marketOff() ? "off" : "on"}`, // i18n-ignore
+    `intercity ${marketOff() ? "off" : "on"}, step ${lighter().step}`, // i18n-ignore
     `drawn at ratio ${Math.round(drawn * 100) / 100}, antialiasing ${antialias ? "on" : "off"}`, // i18n-ignore
     `tool ${tool.peek() === "select" ? "none" : tool.peek()}`, // i18n-ignore
   ].join("; ");
@@ -49,6 +50,7 @@ export function stateReport(max = 1500): string {
     part("clock", clockLine),
     // T-4072: a game load still in hand: its last step, so a load that never ends says where
     part("load", loadStepNow),
+    part("lighter", () => (lighter().step ? `step ${lighter().step}` : "")), // i18n-ignore
     part("page error", pageErrorLine), // i18n-ignore
     part("demand", demandDiagnosis),
   ].filter(Boolean).join("\n").slice(0, max);
