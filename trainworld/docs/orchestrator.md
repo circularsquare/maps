@@ -150,6 +150,8 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
 - **Explain a design exactly before it is built**: for one that changes what a player sees, say in plain words what the player will
   see step by step, what is measured and what is guessed, and how it differs from now. A one-line summary is not enough. A design
   round that widens her ask says plainly which of her lines newly break before asking.
+- **Existing wording stays** (Anita, 2026-12-25: "can u please not touch the wording of anything in a way that doesn't change the meaning? in general i like the wordings we have"), in rules,
+  strings and docs she reads: a proposal starts from the old text and changes only the words whose meaning changes.
 - **Rule wording she approves is plain**: what the player does and what the game does, in everyday words. No internal terms, not even ones
   `docs/track-rules.md` defines (hop, run, stand-in, neighbor, free click, complex, Auto stop, slot, pass), and no case only old saves have.
   Every message that asks about a rule gives, each on its own line: the full new wording, the full old wording, and one sentence on what changes

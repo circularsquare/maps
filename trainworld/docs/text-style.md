@@ -20,6 +20,9 @@ proposed English. Rows that are Anita's own words or reused from the game are ma
   sentences"). A row that is fine says "keep". One proposal per row; put real doubts in a short list under the table.
 - Then run the greps in `research/llm-isms.md` section 6 over the Proposed column and fix what they catch.
 
+**Keep existing wording** (Anita, 2026-12-25: "can u please not touch the wording of anything in a way that doesn't change the meaning? in general i like the wordings we have"): start from the text as it is and change only the
+words whose meaning changes. Text whose meaning stays is "keep", in a text pass too, unless it breaks a rule here.
+
 **Never change**: keys; `{placeholders}`, ICU `select`/`plural` option names and `#`; numbers and what they say (add
 no facts, drop none a player needs); line, station and place names; a glossary term's meaning. Text in Anita's own
 words stays hers: fit only glossary terms and end punctuation, and say so in Why. Changelog items she edited on the
