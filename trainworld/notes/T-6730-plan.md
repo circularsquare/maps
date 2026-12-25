@@ -98,7 +98,7 @@ joint file's solve-work check with its stop rule.
 
 | Landing | Owner | Minutes | When | Moves trips |
 |---|---|---|---|---|
-| D. Sandbox border values above 1 | trainworld | 60 | any time | no |
+| D. Sandbox border values above 1 | trainworld | 60 | in the switch tree, right after F's run 1; lands with F | only where a sandbox set a border |
 | B. `near_open` in the zone files and rows, unread | world data (one builder, pipeline and sim) | 50, then a fill of about 10 min, rows, corridor file, freeze | after T-7600 B | no |
 | A3. The fit follows the model | world data | 110 | after B's rows run | no |
 | F. The switch | trainworld (sim, app), world data (pipeline, runs) | 50 + 70 | step 4 of the switch days | yes |
@@ -108,6 +108,8 @@ Gone against the old plan: E (T-7600's landing B does it), C and its 2.5 to 3 h 
 Minutes are guesses set beside T-7577 (47), T-7609 (33) and the old plan's figures. All Opus: a wrong number here is quiet.
 
 ### D. Sandbox border values above 1
+**Built and landed with F, never before it** (read of 12-25, `T-6730-read2-saves.md`, confirmed in the code). On master a saved 1 means "no border": `NO_BORDER` lifts both directions and the cap holds each at 1. The income rule gives the two directions different factors, so without `NO_BORDER` and the cap, but still on that rule, a saved 1
+(and any value near it) would push the richer side over no border and drop the poorer side under it. F replaces the income rule by a number for each direction, and trips abroad all change then anyway: from there a value is the pair's number for both directions together, its two directions keep their proportion, and an old save's 1 loads as 1.
 One shared limit beside `savedBorders` in `saveFile.ts` (finite, 0 to a top value), read by the clock worker's `border` op, `savedBorders` (so `sharedSave.ts` and both
 `clockSaveOpen.ts` calls follow), `stepBorder` and CountryView's typed value, which clamps to it so the worker never refuses a value the page sent (a refused value breaks
 undo: `T-6730-read-undo.md`). The cap at 1 and `NO_BORDER` go: a value is the pair's own number. Saved values of 0 to 1 load as they are. The top value: 100. **Commutes and everyday trips at 1 and up stand at their full level, as today at 1** (`ratioOf` in
@@ -134,7 +136,7 @@ ratio is held at 1; it then asserts number x ratio, with no cap.
 - **The field pass stays for two things**: the day-trip multiple (all unit trips over those likely overnight, per cell), redone on the new faraway rule or it stays on the old curve; and today's trips `M0`, which `gtmdview_plan.py` reads.
 - **Weekday and average day**: the rule and the rows are a weekday, every target is the average day. All unit trips are multiplied by `m.day` (1.167), as `unit_legs` and `place_legs` do now. Left out, every counted pair comes out 17% too high in the game and
   the fit's own checks still pass.
-- **Targets are for the whole destination, the game holds the built part**: scale each by the destination's built share of people, as `Inputs.scale` does for the origin (Nigeria 0.09, Iceland 0.62, Palestine 0.78; most are 1). Else trips to Nigeria grow 11 times as it fills in.
+- **Targets are for the whole destination, the game holds the built part**: scale each by the destination's built share of people, as `Inputs.scale` does for the origin. In two places: `Inputs.legs`, which every count goes through, and **`Inputs.read_air`, which multiplies by `self.scale` itself**; missed there, flights to a partly built country come out up to 11 times too high, beat the other figures in `targets()`, and the fit's own checks still pass (Nigeria 0.09, Iceland 0.62, Palestine 0.78; most are 1). Else trips to Nigeria grow 11 times as it fills in.
 - `fx`, `tx`: the function the rows step will call in F, called here directly, so fit and game can't differ. If T-7600's `fh` function isn't in master yet, A3 writes the shared one in `market_zones.py` (country or world by a flag), with W and 1.4 as constants beside
   it; T-7600 C moves them to `longhaul.json`. Not earlier: every key there is copied into the registry's rule, and a new one redoes every row.
 - Levels go: `FAR_LEVEL`, `NEAR_LEVEL` (T-7600's landing A put it there), `far_levels`, `near_levels`, `no_border`'s two factors, the open-area read. The "no border" of a pair is near + far, its unit trips 0.3 x near + far.
@@ -178,7 +180,7 @@ moves W, so compare trips. Both can run on the tree's rows because A3 takes noth
 
 - **B**: the rows run after the fill gives master's rows byte for byte but for the new field; `market_check.py` 0 problems.
 - **A3**: every pair with a target within 1% of target x built share + lift x room in the fit's own trips; a closed pair at a tenth of its open figure; world total within 4% of 11.88M and targets within 2% of 10.38M before the destinations' built share goes in (the what-if counted on the field), and both printed after it; unit trips on the field and as counted printed for Macau, Hong Kong, Luxembourg,
-  Bahrain, Macau to China, Kinshasa to Brazzaville, Lesotho to South Africa and Cambodia to Vietnam, any gap over 30% explained; the table under "What it gives" printed again, with nothing in it a player would call obviously wrong.
+  Bahrain, Macau to China, Kinshasa to Brazzaville, Lesotho to South Africa and Cambodia to Vietnam, any gap over 30% explained; every target into Nigeria, Iceland and Palestine at most its unscaled figure x the built share; the table under "What it gives" printed again, with nothing in it a player would call obviously wrong.
 - **D**: 5 typed in a sandbox holds, survives save and reload, passes the shared-save check; undo then redo returns to it after 3 s.
 - **F**, in the tree, new rows against step 3's:
   1. domestic equal to the digit (`cmp_rows.py`'s domestic side, from the T-7600 session);

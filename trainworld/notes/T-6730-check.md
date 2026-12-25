@@ -17,4 +17,11 @@ edit time ok. derived state: `near_open`, `fx`, `tx`, the border table; nothing 
 | Old text: "1 means as many trips as with no border", "GTMD is the cap" on 9 counts | gone |
 | D: hand-listed commuter pairs are held by the long trips' ratio, so at 1 and up they could fall | D: they take their full level there |
 
+Three more reads at 2c5185b1e (`T-6730-read2-*.md`): undo clean, two misses, both confirmed in the code and in the plan:
+
+| Miss | Fixed by |
+|---|---|
+| D before F changes trips in old sandbox saves with a border at or near 1 | D is built and landed with F |
+| `Inputs.read_air` scales by itself, so the destination's built share would miss flights | A3 names it, and prints Nigeria, Iceland and Palestine |
+
 Checked and fine: one constant in `longhaul.json` reaches every other reader, and adding it before F would redo every row; A3 can be built on master before F; every command for a worker is allowed.
