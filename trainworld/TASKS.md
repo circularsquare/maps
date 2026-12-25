@@ -73,10 +73,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
-- T-7721 [P3] {L:new-countries} Nepal and Bhutan are in the game
-  - Context: The rules and census code are on master. What is left is the plan rows, the build and the solve; the plan is in notes/T-3764-himalaya.md: 18 zones in Nepal (28.9M people), one in Bhutan (0.8M).
-  - Goal: You can start in Kathmandu, Pokhara or Thimphu, with trips to the Indian cities beside them
-  - Other: notes/T-3764-himalaya.md
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
@@ -763,9 +759,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
   - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
 - T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
-  - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Shek Pai: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
+  - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Leung Choi Lane: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
-  - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya
+  - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
 - T-7767 [P2] {L:track-rework} Unreachable stop says when a crossover is what's missing
   - Context: Seven players: two-way track meets one-way double track, trains can get in but not back, and the game says 'Unreachable stop' with no place. Its hint, set the one-way track to both ways, may not fix it; a crossover does.
   - Goal: The stop says why trains can't get back, and the joint is marked
