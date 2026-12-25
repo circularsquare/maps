@@ -1,7 +1,7 @@
 //! The line view measures each hop against usable track. Crossover offers compare whole cycles.
 
 use super::*;
-use crate::track::net::{line_runs_once, path_key, with_key, Candidates, Cycle, CycleRuns, LineView};
+use crate::track::net::{line_runs_once, path_key, with_key, Candidates, CycleRuns, LineView};
 use crate::track::vias::HopVia;
 
 const HOP_RATIO: f64 = 1.5;
@@ -16,11 +16,33 @@ pub(super) const DETOUR_TIME_S: f64 = 120.0;
 pub(in crate::track::wasm) type RunHop = (u32, u32, Vec<PathEntry>);
 
 struct Hop<'a> {
+    run: usize,
+    start: usize,
+    end: usize,
     from: u32,
     to: u32,
     arrival: Option<PathEntry>,
-    path: &'a [PathEntry],
+    run_path: &'a [PathEntry],
+    visits: &'a crate::track::runs::Visits,
     onward: &'a [PathEntry],
+}
+
+fn visit_s(run: &crate::track::service::Run, k: usize) -> Option<f64> {
+    run.visits()
+        .find(|v| v.idx as usize == k && !run.passes(v.row))
+        .or_else(|| run.visits().find(|v| v.idx as usize == k))
+        .map(|v| v.s)
+}
+
+fn cycle_len_m(net: &Network, cycle: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> f64 {
+    let e = net.shunt_m(&cycle.runs);
+    (0..2)
+        .filter(|&r| !runs[r].is_empty())
+        .map(|r| {
+            let nodes = crate::track::runs::run_visits(net, cycle, r, &runs[r]).nodes(net, &runs[r]);
+            net.entry_runs(e, &nodes, &runs[r]).into_iter().map(|x| x.0).sum::<f64>()
+        })
+        .sum()
 }
 
 // A pass can precede the visit to the same station. Use the service walk's entry and waypoint indices.
@@ -43,9 +65,12 @@ fn line_hops(net: &Network, d: &LineData, cycle: &CycleRuns, mut visit: impl FnM
             let (start, end) = (visits.at[i] as usize, visits.at[j] as usize);
             let next = k.map_or(end, |k| visits.at[k] as usize);
             visit(Hop {
+                run, start, end,
                 from: stops[i], to: stops[j],
                 arrival: path[..start].last().or_else(|| prior.last()).copied(),
-                path: &path[start..end], onward: &path[end..next],
+                run_path: path,
+                visits: &visits,
+                onward: &path[end..next],
             });
         }
     }
@@ -115,11 +140,22 @@ impl TrackApi {
         let view = edit.see(net, &d);
         let tram = net.line_tram(id);
         let frame = net.frame();
+        let Some(ls) = self.svc_line(id) else { return out };
         let Some(input) = CycleInput::of(net, id, &d, view) else { return out };
-        line_hops(net, &d, &input.runs(), |h| {
-            let real = h.path.iter().map(|&p| net.entry_len(p)).sum::<f64>();
+        let cycle = input.runs();
+        let shunt_m = net.shunt_m(&cycle.runs);
+        line_hops(net, &d, &cycle, |h| {
+            let run = &ls.runs[h.run];
+            let (Some(s0), Some(s1)) = (visit_s(run, h.start), visit_s(run, h.end)) else { return };
+            let real = s1 - s0;
             let limit = (real / HOP_RATIO).min(real - HOP_EXTRA_M);
             let Some((least, short)) = net.least_hop_m(h.from, h.to, tram, view, limit) else { return };
+            let short_s: f64 = short.iter().map(|&p| net.entry_time(p)).sum();
+            let served = h.visits.nodes(net, h.run_path);
+            let real_s: f64 = net.entry_runs(shunt_m, &served, h.run_path)[h.start..h.end].iter().map(|x| x.1).sum();
+            if real_s <= short_s {
+                return;
+            }
             let place = detour_place(net, view, h.arrival, &short, h.onward);
             let (lng, lat) = place.map_or((f64::NAN, f64::NAN), |n| frame.to_lonlat(net.node_x[n as usize], net.node_y[n as usize]));
             let windows: Vec<[f64; 2]> = short.iter().map(|&p| net.path_window(p).unwrap().into()).collect();
@@ -198,12 +234,12 @@ impl TrackApi {
         // (the line's own view throughout, so it is offered only crossovers it would run over)
         let from = net.edit_from(id);
         let Some(inp) = CycleInput::of(net, id, &d, from.see(net, &d)) else { return };
-        let Some(now) = net.route_cycle(&inp.runs()) else { return };
-        let Some(best) = net.propose_cycle(&inp.runs(), &mut Candidates::default()).filter(|p| !p.laid.is_empty()) else { return };
-        let len = |c: &Cycle| c.runs.iter().flatten().map(|&p| net.entry_len(p)).sum::<f64>();
+        let cycle = inp.runs();
+        let Some(now) = net.route_cycle(&cycle) else { return };
+        let Some(best) = net.propose_cycle(&cycle, &mut Candidates::default()).filter(|p| !p.laid.is_empty()) else { return };
         // (the search's own cost holds its platform leans, which no rider saves; track not laid yet has no other price)
-        let Some(now_s) = net.cycle_cost(&inp.runs(), &now.runs) else { return };
-        if !is_detour(len(&now), now_s, len(&best.cycle), best.cycle.cost_s) {
+        let Some(now_s) = net.cycle_cost(&cycle, &now.runs) else { return };
+        if !is_detour(cycle_len_m(net, &cycle, &now.runs), now_s, cycle_len_m(net, &cycle, &best.cycle.runs), best.cycle.cost_s) {
             return;
         }
         let via_xys = d.vias.iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();

@@ -227,6 +227,8 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     let rows = a.line_detours(id);
     let second = 7 + 2 * rows[6] as usize;
     assert_eq!(&rows[second..second + 2], &[st_a as f64, st_b as f64]);
+    let s1 = a.line_stop_s(id, 1);
+    assert!((rows[second + 2] - (s1[1] - s1[0])).abs() < 1e-6, "detour len {} != line_stop_s {}", rows[second + 2], s1[1] - s1[0]);
 }
 
 /// A running line gets no crossover onto a blueprint leg it would keep off, nor an offer of one; once that leg is built
