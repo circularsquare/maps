@@ -491,8 +491,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
-- T-7832 [P2] {L:track-drawing} Blueprint stations look blueprint while editing stops (taking, 2026-12-25, agent t7832)
-  - Context: Anita 12-25, with a screenshot: while adding stops she can't tell blueprint stations from constructed ones, so not whether a stop costs construction money. The white part of the circle becomes a light blueprint blue, for stations to add and for stops of the line. Plan: notes/T-7832-plan.md.
+- T-7832 [P2] {L:track-drawing} Platforms on blueprint track also get light blue circles
+  - Context: Landed: light blue circles for blueprint stations and platforms. Left: a platform on a blueprint track at a constructed station is drawn white close in. In stopMarkers.ts platformSlots, built should also need its track constructed (TrackEdge.plannedSlots), worked out when tinting, not kept in slotsByNode. Review: t7832-T-7832-final, Opus, 12-25.
   - Goal: While editing a line's stops, a station that still has to be constructed is told apart at a glance
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
@@ -652,15 +652,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7681 [P2] {L:track-rework} {goal:S1} A line says where trains take a long detour
-  - Context: Landing 1 is in: a line's view names the two stops its trains take a long way between, dots the shorter way and rings where switching tracks would help. The 16 folded lines were checked (notes/T-7681.md). Landing 2 of notes/T-7681-plan.md is left: the button that finds a shorter route.
-  - Goal: A player sees which two stops trains take a very long way between, and the way they take
-  - Other: notes/T-7558-trace.md section 7
-- T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do
+- T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do (taking, 2026-12-25, agent t7727)
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764)
+- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Leung Choi Lane: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
@@ -981,6 +977,10 @@ Short fields; the full context is in each task's notes file.
 - T-7248 [P4] {L:small-fixes} Street and real-route ghosts don't wait on trip calculating
   - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
   - Goal: Ghosts keep up with the pointer while trips are calculating
+- T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
+  - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button (T-7681 landing 2) is dropped. In the held saves the game's search with crossovers cures 12 of 63 lines with a detour.
+  - Goal: A line with a long detour gets a shorter way without a click, where one exists
+  - Other: notes/T-7681-plan.md, notes/T-7847.md
 
 ### Quick wins
 Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no data rebuild. Grouped by the files they touch, so one agent can take a batch. None found in the sim's track code.

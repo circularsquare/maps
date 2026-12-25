@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1147",
+      "text": "when you edit stops, you can tell blueprint stations and platforms by their light blue circles",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7832",
+      "by": "t7832",
+      "at": "2026-12-25T22:11:59Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c1146",
       "text": "can remove an outer track along a selected stretch and keep the stations",
       "edited": null,
