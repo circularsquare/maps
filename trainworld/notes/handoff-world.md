@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 01a55796-4b12-4b66-9a48-23eb0ee823a2, name world data orch 22, account 1 (app), since 2026-12-24 22:04
-Updated: 2026-12-25 11:14
+Updated: 2026-12-25 11:26
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 22, local_8b1baca6-c8e7-41c7-a7ad-854d966f1339 (or its successor); tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
@@ -15,6 +15,7 @@ Successor: `reports.py register <your session id>` at takeover, else builders' r
    **After t7814, in this order**: its end checks; land t6435; the missed nightly backup by hand (`tools/ops/nightly_backup.py`, about an hour: it only runs while Anita is signed in to Windows, and the PC reset at 00:40; the Drive sign-in worked at 10:40, may lapse about 12-26, notes/backup-403-2026-12-20.md).
    T-7813 (near-line fade in sim/) is the trainworld orchestrator's to build; I pick the date, just before a planned market step. Europe's next recalculation takes T-7559's first step (zone-fixes-by-country.md).
    **Trips abroad are no longer held** (Anita, 12-25 10:59, typed in the trips abroad session, read in its record: "and yeah things are no longer on hold. i dont see any issues with current plan"). Nothing to start yet: that session is redoing the final figures (short border hops at 30%, holiday shares in, the ceiling gone but for the 8 official counts) and the plan is checked again after. Mine then: T-7797 once the trainworld orchestrator's T-7788 and T-7789 have landed, T-7798 once the new figures are checked.
+   **Next builder, when the board has room: T-6846 landing H1** (hotel rooms and the holiday list; notes/T-7600-holidays.md "H1"; moves no trip): `artifacts/trainworld/scratch/orchestrator/start-t6846h1.py`, refused 12-25 11:24 with the board full. The other model reviews the landing, the allowlist line for `hotel_rooms.py --dry` with it (the plan's fixes since its check were read by nobody else). Before landing, compare the abroad column with r16/shares70.json again; then I run hotel_rooms.py. H2 waits for T-7797; H3 for the switch and Anita's yes to the home list, which the T-7600 session asks.
 5. **Africa and Sri Lanka, T-3764, after 4 January 2027** (the GHSL tile server is down until then; fetch no tile before, a bad one gets saved). Plans: notes/T-3764-sahel.md (Libya, Senegal, Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali: 73 zones, 75.7M) and
    notes/T-3764-himalaya.md (Sri Lanka, 11 zones). One batch. Her words: "maybe we could do mauritania/senegal/mali, that area? + libya", "after this round of africa, we can do nepal bhutan and sri lanka yeah".
    Realms from her drawn map ("for regions maybe we coudl do this?"): Mauritania; Senegal, Gambia, Cape Verde; Guinea-Bissau, Guinea, Sierra Leone, Liberia; Ivory Coast; Mali, Burkina Faso (as I read it, she hasn't confirmed); Ghana, Togo, Benin; Niger; Nigeria as it is. Libya alone (mine).
