@@ -26,6 +26,7 @@ These may be in any release or hotfix in between.
 | What "no borders" means now that country levels are gone | her, in the trips abroad session | recommendation: the domestic rules with the whole world as one country; being measured |
 | Density abroad as domestic (draws only, 0.75, shared inside a country) | her, a one-line confirm there | |
 | Faraway distance abroad 1.4, as domestic | her, there | being measured |
+| Income by region for faraway trips abroad too (shared inside a country, no country pair's total moves) | her, a one-line confirm there | recommendation: yes |
 | Holiday strength: how many residents a visitor is worth | here | being measured (s2/tourists/) |
 | Share of visitors from abroad, a list for the top 50 or so | her, one list for both sessions | drafted by the trips abroad session after the rooms rule is final |
 | Guest totals per country that may be shipped; hotel files for Brazil outside the southeast, Syria, Jordan, Lebanon | here; the download needs her OK | |
@@ -42,14 +43,16 @@ These may be in any release or hotfix in between.
 One tree, each step proved against the state before it, then landed the same day in this order, with the world queue empty:
 
 1. T-7600 C: domestic. Trips abroad equal to the digit.
-2. Income by region: only a place's leaving weight. Country totals within 1%.
+2. Income by region: only the faraway domestic leaving weight (one factor a place, mean 1 inside each country). Country totals within 1%, trips abroad equal
+   to the digit.
 3. Visitors. Ordinary pairs hold; the named holiday pairs move as measured.
-4. T-6730 F: trips abroad. Domestic equal to the digit.
-5. Rows (8 min), domestic refit (L, W), border fit (minutes), rows again, corridor file, freeze. The last factor of the fits is applied once, at the end, by each plan's own rule.
+   Then rows in the tree and a border fit (minutes, the orchestrator's run): F lands with that table and is proved against it.
+4. T-6730 F: trips abroad, reading the same income factor for faraway trips if she confirms it there. Domestic equal to the digit.
+5. Rows (8 min), domestic refit (L, W), border fit again (should print the same table), rows again, corridor file, freeze. The last factor of the fits is applied once, at the end, by each plan's own rule.
 6. After-checks once, on the whole: both plans' done-whens, the pile-up test, solved pairs in the three sets, a look at ten city pairs.
 7. She plays it. Then the publish, on her word.
 
-About 6 builder hours for steps 1 to 4 (75 + 45 + 100 + 130) and half a day of checks. T-6730 G (tools follow, 35) after.
+About 5 builder hours for steps 1 to 4 (75 + 45 + 100 + 90) and half a day of checks. T-6730 G (tools follow, 35) after.
 
 ## 5. Updates and hotfixes meanwhile
 
