@@ -29,8 +29,8 @@ border gets no lift (her 12-17: keep the jumps at the border). A closed border (
 CLOSED of its open target and lift unless rule 1 sets the target. Its commutes and outings stay 0.
 The international survey pair floors (London-Paris and five more) are checks: the run reports each one's trips. With
 SURVEY_FLOORS on they raise both ways of their border until met, stored as the least factor the border may take.
-The fit reads the field as it is, so a change to the far weights (L2's visitors) or to the domestic ground levels is
-followed by running this again before the pass.
+The fit reads the field as it is, so a change to the far weights (L2's visitors) is followed by running this again
+before the pass.
 """
 import argparse
 import csv
@@ -57,8 +57,10 @@ CLOSED = 0.1          # her 12-17: a closed border's long trips are "10% of what
 # her 12-23: "a mild shift" with the origin's income, 0.07527 being what makes the world's lift a flat 5% of the way
 LIFT, LIFT_POWER = 0.07527, 0.5
 MULTIPLIER = 1.2      # her 12-23, on every pair, "just a final tune"
-# No border's far level, T-6732's fitted ones. Its own numbers, not the registry rule's: holding a country's trips at home
-# back (T-7600) must not move its trips abroad.
+# No border's near and far levels, T-6732's fitted ones. Its own numbers, not the registry rule's: holding a country's
+# trips at home back or replacing those levels (T-7600) must not move its trips abroad.
+NEAR_LEVEL = {"US": 0.910, "JP": 0.802}
+NEAR_OPEN_AREA, NEAR_DEFAULT = 1.149, 0.856
 FAR_LEVEL = {"US": 2.001, "JP": 1.833}
 FAR_OPEN_AREA, FAR_DEFAULT = 3.899, 1.917
 # The share of long legs on a trip with a night away: half at this many km, and how steeply it rises. Fitted to France's
@@ -141,6 +143,11 @@ def targets(nb, multiple, land, gtmd, night, night_src, cap, visitors, similar, 
     src = np.select(when, [night_src if k is None else SRC[k] for k, _, _ in rules], SRC["none"])
     flown = ~land & (src != SRC["hand"]) & (air > T)
     return np.where(flown, air, T), np.where(flown, SRC["air"], src)
+
+
+def near_levels(iso2, open_area):
+    """Each country's near level with no border (kR)."""
+    return np.array([NEAR_OPEN_AREA if c in open_area else NEAR_LEVEL.get(c, NEAR_DEFAULT) for c in iso2])
 
 
 def far_levels(iso2, open_area):
@@ -239,9 +246,7 @@ class Inputs:
         R = m.rule
         bd = borders.load()
         self.closed = np.array([[a != b and borders.national(a, b, bd) == 0.0 for b in self.iso2] for a in self.iso2])
-        dflt = R.get("domestic", [1.0, 1.0])
-        byc = R.get("domestic_by_country", {})
-        kR = np.array([byc.get(c, dflt)[0] for c in self.iso2])
+        kR = near_levels(self.iso2, R["open_area"])
         kT = far_levels(self.iso2, R["open_area"])
         self.share = lift_share(np.minimum(np.array([c["gdp"] for c in wf.countries]) / F.rule["y_us"], 1.0))
         self.ci = np.array([self.of2[m.codes[c]] for c in m.c])

@@ -12,7 +12,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import border_fit as BF  # noqa: E402
-from test_country_parts import tiny_field  # noqa: E402
+import market_zones as MZ  # noqa: E402
+import world_field as W  # noqa: E402
 
 A, B, C, D = range(4)   # A and C share a land border; B and D are far from everyone
 NAN = np.nan
@@ -32,6 +33,24 @@ def run(**figures):
     T, src = BF.targets(nb=np.full((n, n), 1000.0), multiple=np.full((n, n), 2.0), land=land,
                         night_src=np.full((n, n), BF.SRC["survey"]), **x)
     return lambda *q: (T[q], BF.SOURCES[src[q]])
+
+
+def tiny_field():
+    """A field of five r3 cells, all beyond W.MID_KM of (0, 0) (so only the far branch), in countries 0 and 1
+    and one with no country (-1, as the world field marks it), with the pull off in both."""
+    lon, lat, country = np.array([20.0, 30.0, 40.0, -25.0, -40.0]), np.array([0.0, 5.0, -5.0, 10.0, -8.0]), np.array([0, 1, 0, 1, -1])
+    assert (W.km(0.0, 0.0, lon, lat) > W.MID_KM).all()
+    empty = SimpleNamespace(lon=np.zeros(0), lat=np.zeros(0), country=np.zeros(0, np.int64), start=np.zeros(0, np.int64), end=np.zeros(0, np.int64))
+    F = object.__new__(MZ.Field)
+    F.wf = SimpleNamespace(r5=empty, r4=empty, r3=SimpleNamespace(lon=lon, lat=lat, country=country),
+                           countries=[{"iso2": "AA"}, {"iso2": "BB"}])
+    none = np.zeros(0)
+    F.a = [none, none, np.array([4e5, 2e5, 1e6, 3e5, 6e5])]
+    F.tb = [none, none, np.array([2e5, 7e5, 5e5, 1e5, 4e5])]
+    F.inc = [none, none, np.array([0.4, 1.0, 0.7, 0.2, 0.5])]
+    F.floor = np.array([[1.0, 0.3], [0.3, 1.0]])
+    F.off = np.array([True, True])
+    return F
 
 
 def shared_cell_field():
@@ -92,6 +111,9 @@ class Legs(unittest.TestCase):
         self.assertLess(Ug[A].sum(), 30.0)
         self.assertLess(Un[A, B], Ug[A, B] + Ut[A, B])
         self.assertGreater(today[A, B], 1.1 * today2[A, B])
+
+    def test_the_near_level_is_the_fits_own(self):
+        np.testing.assert_array_equal(BF.near_levels(["US", "JP", "FR", "CN"], ["FR"]), [0.910, 0.802, 1.149, 0.856])
 
     def test_the_far_level_is_the_fits_own(self):
         np.testing.assert_array_equal(BF.far_levels(["US", "JP", "FR", "CN"], ["FR"]), [2.001, 1.833, 3.899, 1.917])
