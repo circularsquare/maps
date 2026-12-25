@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7767 [P2] {L:track-rework} Unreachable stop says when a crossover is what's missing (2026-12-25): closed without code: Covered: with automatic crossovers on the stop goes in and the line runs; with them off the click offers the crossover and its price. The approved text has no place left to show. Tried by the track lead on 12-25 on the players' junctions (T-7387, T-7845).
 - T-7832 [P2] {L:track-drawing} Platforms on blueprint track also get light blue circles (2026-12-25): A broken line has a round icon like the other track issues, its panel and alerts say what's wrong and one thing to try, and a stop that would break the line warns first. Platforms on blueprint track are blue too. Close check (Neon): done.
 - T-7845 [P2] {L:track-rework} A broken line says what's wrong and what to build (2026-12-25): A broken line has a round icon like the other track issues, its panel and alerts say what's wrong and one thing to try, and a stop that would break the line warns first. Platforms on blueprint track are blue too. Close check (Neon): done.
 - T-7844 [P2] {L:track-rework} Crossing tracks that don't connect say so (2026-12-25): Where a line needs two tracks that cross without connecting, the ring now sits at the crossing and says These tracks don't connect, instead of saying there is no track. Close check (Astra): done. (on the worker's report; tree unchanged).
