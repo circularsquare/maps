@@ -1,5 +1,7 @@
 # T-7826: a price you can't pay is red on every Construct button
 
+**Call made mid-build, 12-25 13:17 (orchestrator, answering t7826's question 1):** Compare the combined cost: red means this click can't be paid, so it must agree with the check the click makes. Take the same sum that check uses, not a second one; the number shown stays the platform price. For Construct the shown price and the click's price are the same, so nothing differs there. Screenshots in scratch are fine. Question: "Platform expansion shows just its platform price on the button, with extra cars only in the hover. I would compare the displayed platform price alone per the draft, leaving its combined click check unchanged. Agree or compare the combined cost? Screenshots must go to scratch per worker rules, please copy them to review on landing."
+
 Anita, 12-25, on the line panel's small wrench button with its price: "oh also this number in the little construct button should be red if u dont have enough money." Picture: artifacts/trainworld/scratch/orchestrator/her-shots-2026-12-25/construct-price-red.png.
 
 ## Rules
