@@ -18,7 +18,7 @@ It replaces today's resort boost and the six countries without one.
 
 ## The list
 
-`artifacts/trainworld/review/holiday-places.md` (56 places, same country), `holiday-places-abroad.md` (62, the trips abroad session's). How the domestic numbers are set: US and Japan from counted trips, all solved together (`hand2.py`); elsewhere so that half of a year's arriving domestic flyers come as
+`artifacts/trainworld/review/holiday-places.md` (53 places, same country), `holiday-places-abroad.md` (62, the trips abroad session's). How the domestic numbers are set: US and Japan from counted trips, all solved together (`hand2.py`); elsewhere so that half of a year's arriving domestic flyers come as
 faraway trips (`size4.py 0.5 x 0.15`), from visitors where flight data is thin, and a country's list cut together where its other places would lose over 15%. Half of the flyers agrees with the counted trips in most US and Japanese places (Las Vegas 13.7M and 13.9M a year, Miami 16.2 and 16.0). The number is worked out once and written down; the pipeline solves nothing.
 
 | Thousand trips a day, both ways | Counted | No holidays | Rooms | Rooms and list |
@@ -41,7 +41,10 @@ Small countries get theirs from rooms and nearby trips (100 km up, M a year, no 
 **Known misses:** Florida still at about half to a third of its counts; Seoul - Jeju a quarter; places reached by car or train and not in the list (national parks, lakes); islands without a place of their own (Ishigaki, Key West); seasons; Goa and Sochi are rough. Denver and Salt Lake City are left out on purpose: hubs, whose counts hold people changing planes.
 
 **Weak spots of the list, found 12-25** (she asked, after faults in the abroad list; the trips abroad session's `t6730-plan/r15/domloss.py`, faraway arrivals only):
-- **Catania, Palermo and Kota Kinabalu: proposed off, hers to say.** They were sized from flyers alone, and an island with no quick way over the sea has flyers anyway: Kuching, an ordinary city, has 5.1M a year both ways against Kota Kinabalu's 6.3M. Without them the list takes 5% from Italy's other places (14% with) and 4% from Malaysia's (15%); Naples loses 6% (18%), Kuching 8% (29%) (`s3/domloss3.py`, sizes of the rest not solved again).
+- **Catania, Palermo and Kota Kinabalu are off** (her "ok idk. maybe sure", 12-25: a lean). They were sized from flyers alone, and an island with no quick way over the sea has flyers anyway: Kuching, an ordinary city, has 5.1M a year both ways against Kota Kinabalu's 6.3M. Without them the list takes 5% from Italy's other places (14% with) and 4% from Malaysia's (15%); Naples loses 6% (18%), Kuching 8% (29%) (`s3/domloss3.py`, sizes of the rest not solved again).
+- **Strength: half is proposed, hers to say** (her 12-25: "maybe we should just not do this at full strength if we are not super confident in it"). Strength = how far a listed place goes from its rooms number to its list number. Typical miss on counted pairs not used for the sizes (`s3/strength2.py`, five random halves):
+  listed places in the US 2.35x at none, 2.10 / 1.97 / 1.90 / 1.88 at a quarter / half / three quarters / full; Japan 2.32, 1.81 / 1.63 / 1.58 / 1.60. So half gives about 80 to 95% of the gain and costs ordinary pairs half as much: Tokyo - Osaka 115.2 / 111.7 / 108.7 (none / half / full, 138.5 counted), New York - Atlanta 14.6 / 13.4 / 12.4 (24.9);
+  Thailand's, Vietnam's and Colombia's other places lose 8% rather than 14% (`s3/strength3.py`). Tokyo - Okinawa 4.8 / 7.8 / 10.5 (15.3). Jeju would stay full: its visitors are counted and Korea's other places lose about 1%.
 - The 15% limit is on a country's other places together; single ones lose more: Barranquilla 26%, Jeddah 24%, Medina 23%, Ho Chi Minh City 20%, Bangkok 18%. No real figure to say whether that is wrong.
 - The pot is fixed, so ordinary pairs lose what holiday places gain, and most shown were already low: Tokyo - Osaka 118.0 to 108.7 (138.5 counted), New York - Atlanta 15.0 to 12.4 (24.9). New York - Chicago and New York - Los Angeles get closer.
 
@@ -53,7 +56,7 @@ Faraway needs no pass: every rows run makes `fh`, `fx` and `tx`. But a place's `
 ### 1. What is stored
 | What | Where | Size | Written by | Made again when |
 |---|---|---|---|---|
-| Hand list: name, lon, lat, place id, the place's people, km, faraway people, nearby people, share of its country's visitors from abroad, visits a year, source | `pipeline/holiday_places.csv` | 56 domestic rows, 62 abroad (many the same place), 79 Japanese towns | by hand | she changes a number |
+| Hand list: name, lon, lat, place id, the place's people, km, faraway people, nearby people, share of its country's visitors from abroad, visits a year, source | `pipeline/holiday_places.csv` | 53 domestic rows, 62 abroad (many the same place), 79 Japanese towns | by hand | she changes a number |
 | Hotel rooms: lon, lat, rooms, summed per cell of about 5 km2 at the hotels' mean point | `data/built/hotels/rooms.json.gz` | about 200,000 cells, 2-3 MB | `hotel_rooms.py`, new | a country's hotels are read |
 | Usual rooms per resident, and share of guests from home | same file | 2 a country | same | same |
 | `hol`: [zone, faraway, nearby, visits a year] for zones that have any | zone file | a few a place | `market_zones.build` | with the file |
