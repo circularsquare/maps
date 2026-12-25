@@ -497,6 +497,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7832 [P2] {L:track-drawing} Platforms on blueprint track also get light blue circles
   - Context: Landed: light blue circles for blueprint stations and platforms. Left: a platform on a blueprint track at a constructed station is drawn white close in. In stopMarkers.ts platformSlots, built should also need its track constructed (TrackEdge.plannedSlots), worked out when tinting, not kept in slotsByNode. Review: t7832-T-7832-final, Opus, 12-25.
   - Goal: While editing a line's stops, a station that still has to be constructed is told apart at a glance
+- T-7855 [P3] {L:track-drawing} A line swells where its two tracks close in
+  - Context: 8800 tester, 12-25: Boston save, Blue Line (219), Washington, -77.0199, 38.9015, zoom 16.3: just east of the station the line is a thick lump, 3.4 to 4.0 px over, in 3 places. Not traced. Picture: artifacts/trainworld/review/8800-cb51ccb9e/boston-blue-z16.3.png
+  - Goal: The line keeps one width there at every zoom
+  - Other: After 0.5.2, the track lead first
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -655,7 +659,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do (taking, 2026-12-25, agent t7727)
+- T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
@@ -704,7 +708,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer
   - Context: Track lead, 12-25: of the ten longest detours, opening the save makes 3 (Rybnik - Katowice 141 km for 1.8, polska line 54 31 for 1.5, game-day-324 line 76 41 for 2.3), the same in live 0.5.1.1. Tarnow - Kielce's way back is 646.6 km in live and 736.6 now; T-7618 (8409dc2c1) suspected, not tested. Code: wasm/mend.rs, turns.rs.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7851 [P1] {L:track-rework} The grey detour text gives the way trains really go
+- T-7851 [P1] {L:track-rework} The grey detour text gives the way trains really go (taking, 2026-12-25, agent t7851)
   - Context: 8800 tester, 12-25: line_detours (wasm/detour.rs ~120) adds whole track pieces with entry_len, though trains turn partway into the last one. Of 99 different grey lines on 75 saves 60 are false, overstated by 1.1 to 13.8 km (median 2.5). True distances: line_stop_s. Hong Kong LRT 610, tour stop 6: says 6.8 km for 750 m, really 1.7.
   - Goal: A detour is reported only where trains go that way, with the right length
 - T-7852 [P2] {L:track-rework} Taking a stop off and back keeps a line's trains
