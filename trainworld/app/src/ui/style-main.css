@@ -709,22 +709,24 @@ html.no-blueprints .stn-label.plan { display: none; }
 .stop-editing #map canvas.overlay.demand, .stop-editing .intercity-labels, .stop-editing .airport-marks,
 .stop-editing .attraction-marks { z-index: 0; opacity: 0.35; }
 .stop-marks { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; --c: #888; --ms: 20px; }
+.stop-mark, .plat-btn { --mk-neutral: var(--mk-base, #fff); }
+.stop-mark.blueprint, .plat-btn.blueprint { --mk-neutral: color-mix(in srgb, var(--mk-blue) 75%, var(--mk-base, var(--mk-blue))); }
 .stop-mark { position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--ms); height: var(--ms);
              margin: calc(var(--ms) / -2) 0 0 calc(var(--ms) / -2); border-radius: 50%;
-             background: #fff; border: 3px solid var(--c); box-shadow: 0 0 0 1px var(--net-ink); z-index: 2; }
-.stop-mark.on { background: var(--c); border: 2px solid #fff; z-index: 3; }
+             background: var(--mk-neutral); border: 3px solid var(--c); box-shadow: 0 0 0 1px var(--net-ink); z-index: 2; }
+.stop-mark.on { background: var(--c); border: 2px solid var(--mk-neutral); z-index: 3; }
 /* reachable stations are drawn smaller than the line's own stops (T-239); sizes as FAR_SCALE and
    NEAR_SCALE in stopMarkers.ts */
 .stop-mark.route { width: calc(var(--ms) * 0.8); height: calc(var(--ms) * 0.8);
              margin: calc(var(--ms) * -0.4) 0 0 calc(var(--ms) * -0.4);
              border: 2px solid var(--mk-route-ring); box-shadow: none; }
 .stop-mark.reroute, .stop-mark.cut { width: calc(var(--ms) * 0.65); height: calc(var(--ms) * 0.65);
-             margin: calc(var(--ms) * -0.325) 0 0 calc(var(--ms) * -0.325); background: var(--mk-reroute-fill); border: 2px solid var(--mk-reroute-ring);
+             margin: calc(var(--ms) * -0.325) 0 0 calc(var(--ms) * -0.325); --mk-base: var(--mk-reroute-fill); border: 2px solid var(--mk-reroute-ring);
              box-shadow: none; opacity: 0.8; z-index: 1; }
-.stop-mark.cut { background: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.6; z-index: 0; }
+.stop-mark.cut { --mk-base: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.6; z-index: 0; }
 /* T-797: adding it makes trains reverse there; grey like a reroute, with a U-turn inside */
 .stop-mark.reverse { width: calc(var(--ms) * 0.65); height: calc(var(--ms) * 0.65);
-             margin: calc(var(--ms) * -0.325) 0 0 calc(var(--ms) * -0.325); background: var(--mk-reroute-fill);
+             margin: calc(var(--ms) * -0.325) 0 0 calc(var(--ms) * -0.325); --mk-base: var(--mk-reroute-fill);
              border: 2px dashed var(--mk-reroute-ring); box-shadow: none; opacity: 0.85; z-index: 1; }
 /* reversal icons (T-797, T-1772, map/reversalMarks.ts): the built flat junction badge's look (casing
    fill, thin ring and glyph), amber, floating above the station; --rs is the diameter, set by zoom */
@@ -843,18 +845,18 @@ html.no-blueprints .stn-label.plan { display: none; }
    ring's width, which the chevron inside matches (T-5293) */
 .plat-btn { --ring: 2px; position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--pd); height: var(--pd);
   margin: calc(var(--pd) / -2) 0 0 calc(var(--pd) / -2); border-radius: 50%;
-  background: color-mix(in srgb, var(--lv, #fff) 25%, #fff);
+  background: var(--mk-neutral);
   border: var(--ring) solid var(--mk-route-ring); z-index: 2; display: flex; align-items: center; justify-content: center; }
 .plat-btn.reroute { border-color: var(--mk-reroute-ring); opacity: 0.8; }
 .plat-btn.reverse { border: var(--ring) dashed var(--mk-reroute-ring); opacity: 0.85; }
-.plat-btn.discouraged { background: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.62; }
+.plat-btn.discouraged { --mk-base: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.62; }
 .plat-btn.discouraged > .heading-chevron { color: var(--mk-reroute-ring); }
 .plat-btn.via { opacity: 0.7; }
 .plat-btn.discouraged.hot, .plat-btn.via.hot { opacity: 0.92; }
-.plat-btn.cut { background: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.5; }
+.plat-btn.cut { --mk-base: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.5; }
 .plat-btn.cut > .heading-chevron { color: var(--mk-cut-ring); }
 .plat-btn.cut.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--mk-cut-ring); opacity: 0.85; }
-.plat-btn.on, .stop-mark.on.tinted { background: var(--c); border-color: color-mix(in srgb, var(--lv, #fff) 30%, #fff); }
+.plat-btn.on, .stop-mark.on.tinted { --mk-base: color-mix(in srgb, var(--lv, #fff) 30%, #fff); background: var(--c); border-color: var(--mk-neutral); }
 .plat-btn.on { box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
 .plat-btn.on.auto { border-style: dashed; } /* T-5416: an Auto stop's platform, chosen by the game, not the player */
 .plat-btn.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c); z-index: 999; }
@@ -882,7 +884,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .plat-btn > .visit-num, .stop-mark > .visit-num { font-size: calc(var(--pd, var(--ms)) * 0.52); font-weight: 700;
   line-height: 1; color: var(--ct, #fff); letter-spacing: -0.03em; pointer-events: none; white-space: nowrap; }
 .plat-btn > .visit-num.tight, .stop-mark > .visit-num.tight { font-size: calc(var(--pd, var(--ms)) * 0.38); }
-.stop-mark.tinted { background: color-mix(in srgb, var(--lv, #fff) 25%, #fff); }
+.plat-btn, .stop-mark.tinted { --mk-base: color-mix(in srgb, var(--lv, #fff) 25%, #fff); }
 .stop-mark.on.numbered { display: flex; align-items: center; justify-content: center; }
 .stop-mark > .heading-chevron { position: absolute; left: 50%; top: 50%; margin: -8px 0 0 -8px; pointer-events: none;
   color: var(--map-chev) !important; filter: drop-shadow(0 0 1px var(--map-chev-halo)); }

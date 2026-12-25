@@ -1304,7 +1304,10 @@ running line's trains stop at then wins over one they do; then the nearest.
   only by changing the route are 65% and grey;
   unreachable ones (no track joins them to the line) the same
   size and greyer. In the dark theme the greys are dark discs with lighter rings that fade
-  into the land, the unreachable ones dimmest (CSS tokens `--mk-*`, T-543). Away from the pointer,
+  into the land, the unreachable ones dimmest (CSS tokens `--mk-*`, T-543).
+  While a station is in the blueprint, the white or grey part of its marker takes a light blue tint,
+  including the ring around a stop. Individual platform buttons also take that tint for a blueprint
+  platform at a built station. The station marker stays white or grey in that case. Away from the pointer,
   bulk tiers come from the clock worker reading the line's stored route and three track walks
   (`TrackApi::marker_tiers`, E25); on entering stop editing every station has its marker at once, the line's
   stops as stops and the others as the 65% grey one until the worker answers (T-7573), and after an edit
@@ -1346,7 +1349,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   and loop rail lines alike, each station that can serve one way gets a round button per platform in place of its marker, an arrow
   inside the way its trains run: a through station two, each set off from the middle to the side its trains keep to
   (right of their way, left with keep left), a one-way or one-track station one. A button is in the line's colour
-  where its trains stop there, white with a grey ring where they don't. A click turns that platform alone on or off
+  where its trains stop there, white with a grey ring where they don't, with the blueprint tint as above. A click turns that platform alone on or off
   (track-and-service.md "Platform stops"); it shows at once and the worker's answer replaces it. T-4773: a station with
   several platforms a way has a button for each, laid across in the order the tracks lie (the first to the left looking
   along side 0's way, whose `across` grows to the right) and arrowed by way; a track both ways has two side by side

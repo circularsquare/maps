@@ -15,7 +15,7 @@ export function headingAtPlane(ov: Overlay, x: number, y: number, heading: numbe
  * vehicles keep to (`rightHand`, T-3297) in the colour `--c`, the other half white; "" for a stop served both ways. */
 export function halfFill(heading: number | null): string {
   if (heading === null) return "";
-  return `linear-gradient(${(heading + (rightHand.peek() ? 180 : 0)).toFixed(1)}deg, #fff 50%, var(--c) 50%)`;
+  return `linear-gradient(${(heading + (rightHand.peek() ? 180 : 0)).toFixed(1)}deg, var(--mk-neutral, #fff) 50%, var(--c) 50%)`;
 }
 
 /** The same as an SVG linearGradient's vector for a disc at (cx, cy): from the white half to the coloured one. */
