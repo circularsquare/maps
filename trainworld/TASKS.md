@@ -788,6 +788,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7818 [P2] {L:track-rework} A longer platform grows toward the side with room
   - Context: Anita 12-25: making a station longer grows it equally both ways, so something in the way at one end refuses it even when the other end is free. Only a station at a loose track end keeps that end in place (rule E31).
   - Goal: Lengthening a station, Expand all included, works whenever the platform fits by growing more to one side
+- T-7819 [P3] {L:track-rework} {after:T-7818} Longer platforms take the free side before moving a crossover
+  - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
+  - Goal: A crossover is moved only when the longer platform fits nowhere else
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
