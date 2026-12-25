@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1110",
+      "text": "adding a waypoint on a long line is faster",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7735",
+      "by": "t7735",
+      "at": "2026-12-25T00:12:25Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
       "id": "c1109",
       "text": "On a phone, a game that ran out of memory opens again without calculating trips. Calculate trips turns them back on.",
       "edited": null,

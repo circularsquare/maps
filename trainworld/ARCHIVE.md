@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7735 [P2] {L:edit-speed} Adding a waypoint on a long line is quick (2026-12-24): A lower bound on each place's round trip lets the waypoint search skip most places: about 40% less work on long lines, 60% on busy ones. Every route on two player saves is the same as before. Loops follow with T-7744. Close check (Neon): done.
 - T-6306 [P3] {L:trams} Check tram curves against the Vienna report (2026-12-24): closed without code: Checked: 0.5 kept the 18 m curve. Tighter tram curves go in the modes update (T-7581), Anita 12-24.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward (2026-12-24): closed without code: Movable rows and exact timetables are in the game; the weekend parts are on T-4242, and the sixth row is dropped on Anita's yes 12-24. Trains meeting on single track (T-3219) is asked separately.
 - T-1345 [P4] {L:ridership-checks} One-city calibration checks (2026-12-24): closed without code: Dropped on Anita's word 12-24: demand has been refitted country by country since.
