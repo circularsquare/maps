@@ -34,13 +34,15 @@ These may be in any release or hotfix in between.
 
 ## 3. Built off to the side, still moves no trip
 
+- The domestic refit as a pipeline tool that knows income by region and visitors (45; today it is `final2.py` in scratch, which knows neither).
 - T-6730 A3 (the fit follows her calls, 60) and C (the pipeline writes the world sums, 75). Visitors file (110). Income per place (a table, 45).
 - **One data pass** (market only, 2.5 to 3 h of machine time) for world sums and visitors at once. It runs only when section 2 is answered, and **writes every changed sum under a
   new name**, so master's rows step goes on reading the old ones. The world queue is empty while it runs.
 
 ## 4. The switch days
 
-One tree, each step proved against the state before it, then landed the same day in this order, with the world queue empty:
+One tree, each step proved there against the state before it, with the world queue empty. **All four then land in one go, with their rows, freeze and corridor file made in the
+tree first**: master's market refuses to open between a switch and its rows, and that gap has to stay at minutes, not days. The order in the tree:
 
 1. T-7600 C: domestic. Trips abroad equal to the digit.
 2. Income by region: only the faraway domestic leaving weight (one factor a place, mean 1 inside each country). Country totals within 1%, trips abroad equal
