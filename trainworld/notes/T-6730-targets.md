@@ -1,5 +1,7 @@
 # T-6730: how each country pair's real figure is set
 
+**Her words, 12-25: "you shoudl basically never be thinking about 1.2 ... it happens *after everything* and should not be cconsidered as an input to anything."** Every new figure leaves it out; no design is weighed with it, and it isn't brought up with her. Older figures below marked x1.2 are records from before; divide by it to compare.
+
 Cut out of `T-6730-plan.md` on 12-24 so the plan is short; the text is as it was on 12-23. The rules here are Anita's calls and are built (T-7577, T-7609: `pipeline/border_fit.py`,
 `border_targets.json`). **What has changed since:** the model that gives "no border" (now the domestic rule over the whole world, `T-6730-plan.md`), so every total, "no border" and "plan" figure below is
 the 12-23 model's; and landing letters are the old plan's. The rules, the counts with their sources, the tests of method and what was tried still hold.

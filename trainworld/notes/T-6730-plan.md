@@ -5,7 +5,7 @@
 Rewritten 12-24 (night) after a talk with Anita that this session took for a yes; it replaces every earlier version (this file's git history). Her calls: the first block of
 `T-6730.md`. How each pair's real figure is set, with sources, tests and what was tried: `T-6730-targets.md` (built, in master). The domestic side:
 `T-7600-plan.md`; holiday places: `T-7600-holidays.md`. Check: `T-6730-check.md`, its fixes are in. The one update both go out in: `T-7600-joint.md`. Figures are one-way trips by residents of the first country on the average day,
-x1.2 included, from what-if runs on the 12-24 rows (`artifacts/trainworld/scratch/t6730-plan/r14/`: nopot11.txt, column "pot"; one10.txt, "x1").
+fitted to reality only (a final tune comes after everything, is no input to anything here and stays out of every figure), from what-if runs on the 12-24 rows (`artifacts/trainworld/scratch/t6730-plan/r14/`: nopot11.txt, column "pot"; one10.txt, "x1").
 
 ## The rule
 
@@ -19,45 +19,44 @@ For place or zone i in country A and j in country B, a weekday, `s` the income f
    (that reduced sum) / (the plain sum) at the place's centre: the middle person's is 0.93, one in twenty is under 0.44, the least about 0.04 (Dominica).
 2. **Faraway** = people x `fx_i` x fade-in(d) x d^-1.4 x `ta_j` x `tx_j`. `fx_i` = W x s x (i's regional income factor) x F_i / Q_i: domestic's own function
    (`fh`) with "the country" being the whole world, **and with Q_i summing `ta_j x tx_j`, not `ta_j` alone**, so a person's faraway trips still add up to the pot. W is domestic's fitted 5.51 per 1,000 a
-   weekday; **domestic's last factor (1.2) must stay out of it**, or "no border", the lift and the targets held at no border all rise by it.
+   weekday; **domestic's final tune must stay out of it**, or "no border", the lift and the targets held at no border all rise by it.
    `tx_j` = B's people x s / the sum of `ta` over B, the same for every place of B until holiday places go in: density moves trips inside a country and never adds any to it (her call), and a country draws by
    its people and income. Income here is the domestic term: `a` and `ta` carry s already; inside one country it cancels.
    **Holiday places**: a listed place gets a fixed share of B's faraway visitors from abroad, one percentage a place (Antalya 45%, Mallorca 13%; "The list" below); the unlisted places share the rest by weight, a place's weight being its people part + `s` x 100 x its hotel
    rooms beyond the usual number x the share of guests from abroad (`T-7600-holidays.md`, sections 1 and 3). Rooms and list both sit in the stored `tx`, one number a place, never in `ta`: with X = B's people x s and S the listed shares' sum, `tx_j` = share x X / `ta_j` for a listed place and
    (1 - S) x X x (its weight / the unlisted weights' sum) / `ta_j` for the rest. The same weights are used in the pair and in Q, where a listed place's weight sits at its hotel cells and its residents' cells count 0. So holiday places move visitors inside their country and never add any to it. Today's resort boost is gone by then and is in none of them.
-3. **Times n(A, B)**, the border number, from the table `pipeline/border_fit.py` writes. It may be over 1 (Norway to Spain 14, Norway to Sweden 0.87).
-   n = 1.2 x (real + lift x max(0, no border - real)) / no border; lift = 0.07527 x A's income^0.5; "no border" is 1 + 2 above.
+3. **Times n(A, B)**, the border number, from the table `pipeline/border_fit.py` writes. It may be over 1 (Norway to Spain 12, Norway to Sweden 0.73).
+   n = (real + lift x max(0, no border - real)) / no border; lift = 0.07527 x A's income^0.5; "no border" is 1 + 2 above.
 - No distance limit of its own: as for domestic trips, nothing faraway between places whose centres are under 250 km apart.
 - Domestic's own level L (0.9993) is left out here, since domestic's stored L also carries domestic's last factor.
 
 **Invariant:** changing a pair's number changes that pair's trips and nothing else. A trip a border stops is not made; it doesn't move elsewhere.
 
-**Why `near_open` is needed** (r14/asis12.txt): without it "no border" is up to 6 times too big where most people around are foreign. World 14.5M to 16.4M a day,
-Hong Kong to China 408,000 to 618,000 (real 311,000), Nepal to India 10,000 to 63,000 (real 900). **One number a place is enough** (r14/within13.txt,
+**Why `near_open` is needed** (r14/asis12.txt): without it "no border" is up to 6 times too big where most people around are foreign. World 12.1M to 13.7M a day,
+Hong Kong to China 340,000 to 515,000 (real 311,000), Nepal to India 8,300 to 52,000 (real 900). **One number a place is enough** (r14/within13.txt,
 30 border places, zone by zone): 1-5% of a place's nearby trips abroad would start in another zone, at most 10% (Tijuana, Dammam); the place's
 total is put right by the fit. The old plan stored it per zone, which cost a 3 h pass over every place.
-**Why pots at all** (r14/nopot11.txt): without them dense borders grow (Netherlands 6.9 to 9.0 trips abroad a person, real 4.7).
+**Why pots at all** (r14/nopot11.txt): without them dense borders grow (Netherlands 5.7 to 7.5 trips abroad a person, real 4.7).
 
 ## What it gives
 
 | | Today | Real | New |
 |---|---|---|---|
-| World, a day | 19.40M | 10.59M | 14.49M |
-| Per person per year: Netherlands | 12.5 | 4.7 | 6.9 |
-| France | 6.5 | 1.8 | 2.7 |
-| Britain | 3.0 | 3.4 | 4.2 |
-| Norway | 3.5 | 7.3 | 8.9 |
-| US | 0.92 | 1.00 | 1.30 |
-| Japan | 1.87 | 0.47 | 0.66 |
-| China | 0.09 | 0.21 | 0.28 |
-| India | 0.03 | 0.04 | 0.07 |
-| Egypt | 1.34 | 0.15 | 0.21 |
+| World, a day | 19.40M | 10.59M | 12.08M |
+| Per person per year: Netherlands | 12.5 | 4.7 | 5.7 |
+| France | 6.5 | 1.8 | 2.2 |
+| Britain | 3.0 | 3.4 | 3.5 |
+| Norway | 3.5 | 7.3 | 7.4 |
+| US | 0.92 | 1.00 | 1.08 |
+| Japan | 1.87 | 0.47 | 0.55 |
+| China | 0.09 | 0.21 | 0.23 |
+| India | 0.03 | 0.04 | 0.06 |
+| Egypt | 1.34 | 0.15 | 0.17 |
 
 "Real" is the fit's target; it moves a little with the model where an overnight count is turned into all long trips. Known misses, told to her: India to
-Bangladesh about 44,000 a day (real 3,800); Mexico City 7% of Mexico's trips abroad (17% of its people); Tokyo 35% of Japan's (really about 45%).
-Against flights (`r14/two29.py`, each airport with everyone around it, 100 biggest pairs a band): 0.83 to 0.95 of them in total at 800 to 6,000 km, a typical pair 2.1 to 2.5 times off (today 3.6 to 5.4). **Known weak point, left as it is:** big cities of neighboring countries come out low
-(Paris - Barcelona 1,500 a day, flights 5,600), since trips near the border take most of the pair's total. An extra factor for nearby trips was tried and dropped (12-24): Anita doesn't want new factors.
-The multiplier 1.2 is hers and may go up at the very end; about 1.6 would hold today's world total (1.2 x 19.40 / 14.49).
+Bangladesh about 37,000 a day (real 3,800); Mexico City 7% of Mexico's trips abroad (17% of its people); Tokyo 35% of Japan's (really about 45%).
+Against flights (`r14/two29.py`, each airport with everyone around it, 100 biggest pairs a band): 0.69 to 0.79 of them in total at 800 to 6,000 km, a typical pair 2.1 to 2.5 times off (today 3.6 to 5.4). **Known weak point, left as it is:** big cities of neighboring countries come out low
+(Paris - Barcelona 1,200 a day, flights 5,600), since trips near the border take most of the pair's total. Nearby trips over a border at 30% of the pair's number would help; open with Anita (`T-6730-state.md`, top).
 
 ## The list of holiday places for visitors from abroad
 
@@ -132,7 +131,7 @@ ratio is held at 1; it then asserts number x ratio, with no cap.
 - `fx`, `tx`: the function the rows step will call in F, called here directly, so fit and game can't differ. If T-7600's `fh` function isn't in master yet, A3 writes the shared one in `market_zones.py` (country or world by a flag), with W and 1.4 as constants beside
   it; T-7600 C moves them to `longhaul.json`. Not earlier: every key there is copied into the registry's rule, and a new one redoes every row.
 - Levels go: `FAR_LEVEL`, `NEAR_LEVEL` (T-7600's landing A put it there), `far_levels`, `near_levels`, `no_border`'s two factors, the open-area read. The "no border" of a pair is its unit trips.
-- Unchanged: the ladder of targets, the lift, the multiplier 1.2, closed at a tenth, the hand table.
+- Unchanged: the ladder of targets, the lift, closed at a tenth, the hand table.
 - **Between H2's pass and the switch**, `near_open` belongs to `zone_nh` while the rates `g` still come from `zone_ng`, so a fit on master is off at holiday places by the ratio of the two sums. Run A3's fit before the pass; after it, only the fits in the switch tree count
   (H3b moves `border_fit.py` to `zone_nh` and `hol`).
 - A worker runs `--dry` only. The orchestrator's run writes `border_factors.json`, then `gtmdview_plan.py`. Nothing in the game reads either yet.
@@ -166,7 +165,7 @@ moves W, so compare trips. Both can run on the tree's rows because A3 takes noth
 ## Done when (set before the first run)
 
 - **B**: the rows run after the fill gives master's rows byte for byte but for the new field; `market_check.py` 0 problems.
-- **A3**: every pair with a target within 1% of 1.2 x (target x built share + lift x room) in the fit's own trips; a closed pair at a tenth of its open figure; world total within 4% of 14.49M and targets within 2% of 10.59M before the destinations' built share goes in (the what-if counted on the field), and both printed after it; unit trips on the field and as counted printed for Macau, Hong Kong, Luxembourg,
+- **A3**: every pair with a target within 1% of target x built share + lift x room in the fit's own trips; a closed pair at a tenth of its open figure; world total within 4% of 12.08M and targets within 2% of 10.59M before the destinations' built share goes in (the what-if counted on the field), and both printed after it; unit trips on the field and as counted printed for Macau, Hong Kong, Luxembourg,
   Bahrain, Macau to China, Kinshasa to Brazzaville, Lesotho to South Africa and Cambodia to Vietnam, any gap over 30% explained; the table under "What it gives" printed again, with nothing in it a player would call obviously wrong.
 - **D**: 5 typed in a sandbox holds, survives save and reload, passes the shared-save check; undo then redo returns to it after 3 s.
 - **F**, in the tree, new rows against step 3's:
@@ -220,8 +219,8 @@ Readers of what F moves were listed on 12-17 and 12-23 (`T-6730-readers.md`); T-
 
 ## What the player will see
 
-Fewer trips abroad in the world, by about a quarter, very different by country. Open European borders fall most (Germany to the Netherlands 252,000 a day to 130,000); Singapore to Malaysia 337,000 to about 130,000; Hong Kong to China 733,000 to 408,000; far pairs that were inflated nearly vanish
-(Cairo to Tokyo, Dhaka to China). Some rise: US to Mexico 108,000 to 423,000, China to Hong Kong 60,000 to 320,000, Germany to Spain 21,000 to 83,000, Norway to Spain. Domestic trips don't change with F. Old saves load as before: they hold no trips, only a sandbox's own border values.
+Fewer trips abroad in the world, by over a third, very different by country. Open European borders fall most (Germany to the Netherlands 252,000 a day to 108,000); Singapore to Malaysia 337,000 to about 108,000; Hong Kong to China 733,000 to 340,000; far pairs that were inflated nearly vanish
+(Cairo to Tokyo, Dhaka to China). Some rise: US to Mexico 108,000 to 353,000, China to Hong Kong 60,000 to 267,000, Germany to Spain 21,000 to 69,000, Norway to Spain. Domestic trips don't change with F. Old saves load as before: they hold no trips, only a sandbox's own border values.
 visible: as asked. The sandbox values above 1 are her 12-17 yes.
 
 ## Not in this plan

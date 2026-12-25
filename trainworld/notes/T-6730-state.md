@@ -5,12 +5,14 @@
 and go through it with her one plain point at a time.
 Only her own word to the trainworld orchestrator lifts the hold (T-6730, T-7600, T-6846, T-7787 to T-7790, T-7796 to T-7798): never send it "agreed" or "lifted" for her. Start from what she thinks is open.
 **Open with her now (nothing decided):** (1) nearby trips over a border at 30% of the pair's number; she said "i kinda like 30%. idk." after hearing what it is. (2) Jakarta's 75% drop from the holiday list; she isn't sure about it.
-Tests, `r14/`: `nb32.txt` (neighbor countries' long trips against flights: at 1,000-5,000 km the middle pair goes 0.49 to 0.96 of flights, typical miss x5.28 to x4.02; US - Mexico gets worse, 145,500 to 268,200 against 76,400), `rho31.txt` (holiday shares must be solved after the 30%, else Cancun is 60% over),
-`id33.txt` (Indonesia by place), `k34old.txt`, `k34new.txt` (holiday places aimed at real x 1.2 in place of real x the country's own extra: Bali 74% to 60%, Jakarta 7,300 to 11,700, 15,100 with the 30% too; real about 13,800 trips a day). Batam stays about 4 to 5 times real either way.
+Tests, `r14/`: `nb36.txt` (neighbor countries' long trips against flights: at 1,000-5,000 km the middle pair goes 0.41 to 0.80 of flights, at 600-1,000 km 0.60 to 0.98; US - Mexico gets worse, 121,300 to 223,500 against 76,400), `rho31.txt` (holiday shares must be solved after the 30%, else Cancun is 60% over),
+`id33.txt` (Indonesia by place), `k34new.txt` (holiday places set at their real visitors, with no part of the country's extra; its trips are printed 1.2 too high): Bali 74% to 60%, Jakarta 6,100 to 9,800, 12,600 with the 30% too; real about 13,800 trips a day. Batam stays about 3.6 to 3.9 times real either way.
+Indonesia's extra (`ex35.py`): real 79,300 trips a day by foreign visitors, 36,700 extra, 21,800 of it from Singapore, nearly all to Batam.
+**Her words, 12-25: "you shoudl basically never be thinking about 1.2 ... it happens *after everything* and should not be cconsidered as an input to anything."** Every new figure leaves it out; no design is weighed with it, and it isn't brought up with her.
 
 Her last word: "i think domestic rule as it is times one number per country pair makes sense yes." No pot of its own for abroad; countries draw by people x income as at the domestic end. `T-6730-plan.md` is the plan, `T-6730-check.md` its check
 (PASS WITH FIXES, all in). Landings: D (sandbox values above 1), B (`near_open`), A3 (the fit), F (the switch), G (leftovers); no world-sum data pass. The holiday list for visitors from abroad is drafted and put to her:
-`artifacts/trainworld/review/holiday-places-abroad.md` (r14/abroad18.py, write18.py). Told: T-7600, world data, the trainworld orchestrator. **Open:** her look at that list; look up the four figures marked weak; her multiplier (1.2) may go up at the end.
+`artifacts/trainworld/review/holiday-places-abroad.md` (r14/abroad18.py, write18.py). Told: T-7600, world data, the trainworld orchestrator. **Open:** her look at that list; look up the four figures marked weak.
 
 **After that:** a factor of 0.3 for nearby trips over a border was put to her and dropped ("why are you just introducing new factors?"). The model stays as agreed: the domestic rule x one number per pair, no new factors. A3 is free to build. Pairs that drop most: `r14/drop21.txt`.
 
@@ -27,7 +29,7 @@ is the table described under "Next step".
   ideally be a change to the shared curve for consistency".
 - Richer regions make more faraway trips abroad: "yes i think so, consistent". (T-7600 stores one factor a place, mean 1 inside
   each country; F reads it.)
-- From before and still standing: how targets are set, the lift 0.07527 x income^0.5, multiplier 1.2 last (sections below).
+- From before and still standing: how targets are set, the lift 0.07527 x income^0.5 (sections below).
 - Relayed: domestic, trips abroad and holiday places go out in one update; the joint order is `T-7600-joint.md`.
 
 **Open, hers**
