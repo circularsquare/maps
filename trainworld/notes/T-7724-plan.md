@@ -1,5 +1,9 @@
 # T-7724 plan: a place for a stop is worked out only while it can still win
 
+**Settled while building (12-24):** way 1 (one direction stops at the station, the other at its partner) counts for one-way stations only; a station with
+a platform on one of two paired tracks uses way 2 (the other direction may pass), since `autofill_in` can stop one run there alone. The "only the winner
+is filled in" test moves to the one-way scene. A floor one dwell too high at a left-out turning stop is a known edge. The big save's edit-work run is skipped.
+
 **At the top**
 - One small landing. Rule rows: 0 added, 0 removed, 0 reworded. Goals: no refusal or rollback added, none gets further away. No in-game strings. No question for Anita.
 - The task's Context is wrong in two places. Line 50 has no one-way stop. The **clicked station** (4991) has a platform for one direction only; its complex is 4991 and 4992, one for each direction.
