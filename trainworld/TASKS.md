@@ -220,7 +220,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7815 [P3] {L:small-fixes} Deactivating cities in theme colors, with a short list (taking, 2026-12-25, agent t7815)
+- T-7815 [P3] {L:small-fixes} Deactivating cities in theme colors, with a short list
   - Context: Anita 12-25: on the map for deactivating cities the active ones are a very saturated blue, the Cities tab draws every city's row however many there are (Lines and Stations stop at a first batch), and a line's reason reads 'Inactive because it stops in {city}'.
   - Goal: Active cities use the player's theme color and the Cities tab draws a first batch of rows like Lines does
 - T-7816 [P3] {L:small-fixes} {after:T-7815} Drag a box to deactivate or activate cities
@@ -298,7 +298,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7788 [P3] {L:demand-ideas} Trips to elsewhere are gone from the code
+- T-7788 [P3] {L:demand-ideas} Trips to elsewhere are gone from the code (taking, 2026-12-25, agent t7788)
   - Context: Not held any more (Anita 12-25: domestic work can resume). Domestic long trips (T-7600), landing 0, moves no trip. The rule for trips that go nowhere on the map is dropped with its pipeline readers. Trainworld's landing.
   - Goal: No code or data names elsewhere trips, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing 0; notes/T-7600-joint.md
@@ -915,10 +915,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landings refused by a world job, the build setting (codegen-units 4096, half the processor time after an edit) and the check before filtered runs (T-7804) are done. Left: judge on a normal evening how long a one-line edit takes from asking to the first test (it was 5.4 minutes on a full machine). notes/build-waits-2026-12-24.md, notes/T-7775.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening
   - Other: notes/build-waits-2026-12-24.md (being written)
-- T-7776 [P1] {L:checks} Checks that cost agents time get quicker
-  - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
-  - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
-  - Other: notes/checks-review-2026-12-24.md; drop the changed-outside-your-launch reminder in gates.mjs (her yes, 12-24); the test naming and doc length rules stay
 - T-7779 [P3] {L:checks} No false moved rail alarm after a delete
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
@@ -1026,9 +1022,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
   - Other: notes/T-6742.md
 - T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
-  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Its visitors rule still waits for the plans of T-6730 and T-7600. T-6730's second landing, pipeline and tools only: hotel and guest-house counts from OSM, visitors a day per place, a home/abroad share with a hand list, visitors placed at hotel points; Japan's 79 towns keep their counts. Plan: notes/T-6730-plan.md L2. About 100 min plus a 2.5 h OSM pass.
+  - Context: Holiday places. Hold lifted by Anita 12-25. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad (12-25), abroad list yes (12-25: 'im pertty happy with holiday list too'). The home list of 53 places has no yes yet: the T-7600 session asks her; needed before H3, not before H1 or H2.
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
-  - Other: notes/T-6730-plan.md. The OSM hotel sweep is done (405 files, data/work/osm_hotels). Don't build on tree t6846's visitors rule (hotels above the country's average): it gives Paris and London no visitors. A rule from all rooms is being worked out with Anita in T-7600's session, not settled. No hotel data for Jordan, Syria, Lebanon.
+  - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (405 files, data/work/osm_hotels). From tree t6846 take only what H1 names. No hotel data for Jordan, Syria, Lebanon.
 - T-7075 [P3] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
   - Context: Her 12-18: attraction trips use one 14.4 km decay (halving every 10 km, like airports), against 1 km for social outings. Tourists' half should start at T-6846's hotel points with a short decay, locals' half a shorter one, each place with its own tourist share from attractions_json.py. Sim change (trainworld orchestrator) plus one data column.
   - Goal: Attraction trips are about as long as real visits: tourists from hotels near the sights, locals from across town.
