@@ -232,6 +232,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7822 [P2] {L:small-fixes} Double clicking an attraction opens its Wikipedia page
   - Context: Anita 12-25: 'we pull attractions from wikidata or something right? could have clicking on one open the link to the thing lol'. Then: 'yes wikipedia page if it exists. a single click probably too trigger happy', so a double click; no page, nothing happens. attractions.json's first column is the Wikidata number (33,746 of 50,378 places); the page drops it on loading. The other 16,632 are OSM places (negative ids).
   - Goal: With no build tool open, double clicking an attraction opens its Wikipedia article (the player's language, else English) in a new tab, without zooming the map
+- T-7823 [P2] {L:small-fixes} Terrain highlights 30% stronger in dark mode
+  - Context: Anita 12-25: 'could we make the terrain lightening in dark mode a bit stronger? its nice on light but a bit hard to see sometimes in dark mode. maybe like 30% stronger'. basemap.ts:177: hillshade-highlight-color mixes land with white by 0.12, so 0.16; the other values stay.
+  - Goal: Hills read clearly in dark mode, light mode unchanged
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -674,10 +677,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7736 [P2] {L:track-rework} Lines run on four tracks set two up, two down
-  - Context: Two live 0.5.1.1 reports on 12-24. Tracks are joined by position, never by direction, so an up track can meet a down track and no train passes; the game says "No route near X" about a stop and never names the joint. 11 shapes, on master too (notes/T-7736.md).
-  - Goal: Such a line runs, or the game says which joint is missing
-  - Other: notes/player-bugs-2026-12-24.md, Third look
 - T-7739 [P2] {L:track-rework} Trains come back when full track gets room again (taking, 2026-12-25, agent t7739)
   - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
   - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
