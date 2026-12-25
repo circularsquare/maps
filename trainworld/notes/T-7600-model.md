@@ -103,12 +103,12 @@ Every long trip, by any way of travelling, is one of four kinds.
 - Income / country, official: Beijing 2.08, Shanghai 2.16, London 1.41, Mississippi 0.70, Moscow 2.23, Jakarta 1.60, Okinawa 0.76. Trips at 0.7: Beijing 1.67x, London 1.27x.
 - Nothing downloaded; put to her 12-24.
 
-## How close it is (exact count, 126 countries)
+## How close it is (exact count, 126 countries; s2/short/final.txt)
 
 | Typical country is off by | Today | New model |
 |---|---|---|
 | Trips over 300 km | 1.96x | 1.55x |
-| Trips of 100-300 km | 1.41x | 1.51x |
+| Trips of 100-300 km | 1.41x | 1.50x |
 
 Known misses: Norway, Sweden and Finland make about half the real trips over 300 km; Russia and Brazil about twice too many or
 near it. At 100-300 km the Netherlands and Switzerland are at about half, Turkey, India and Brazil at more than double. Beijing to
