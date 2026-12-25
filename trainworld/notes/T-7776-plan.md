@@ -8,3 +8,5 @@
 
 **Call made mid-build, 12-25 00:24 (orchestrator, answering t7776's question 4):** Agree on both. lodEdit alone is right, since it is the case that showed the bug; good that you checked. INDEX.md: change the headers and only the rows they generate, written exactly as checks_index.py would. Question: "Further inspection: T-2793 archive explicitly says lodEdit reproduced it. That case does one dropStop plus zoom to stops on the line to induce parallel zone refinement, while plain dropStop misses the zoom trigger. I recommend lodEdit alone for nightly. Also INDEX.md is generated from check headers by checks_index.py which scans transcripts and all source including i18n. I propose updating those headers and only corresponding generated rows, no full index churn. Agree?"
 
+**Call made mid-build, 12-25 08:48 (orchestrator, to t7776):** The computer reset itself at 00:33 on 12-25 and stopped this run. The tree is intact. Check with git status that your last edits are there, then carry on from where you were; repeat only checks that hadn't finished. All your questions so far are answered at the top of notes/T-7776-plan.md on master.
+
