@@ -38,7 +38,7 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 | T-7740 | Deactivating cities saves a viewed network first | landed 12-24 |
 | T-7762 | Delete takes the stretch that was clicked | being checked |
 | T-7667 | Passing tracks aren't laid where they can't join the line | being built |
-| T-7774, T-7772 | A region near Dusseldorf (Mettmann) calculates again | world data rebuilds it tonight; 8800 then needs its freeze |
+| T-7774, T-7772 | Mettmann (near Dusseldorf) and Erding (near Munich airport, 135,000 people) are in a region again | world data rebuilds both tonight; 8800 waits for that second freeze, not 20261224-212851 (Nepal, Bhutan, Finland, Russia) |
 
 ## Before publishing
 
