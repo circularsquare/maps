@@ -1568,7 +1568,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   ends once the network is in (notes/T-3851.md has the times).
   There is no memory check, since the demand workers are what a big game's memory goes to. Track, stations, lines
   and trains show and run (empty; money is frozen: no fares, running costs, upkeep or loan payments, so cash stays as
-  saved, and stays so in a game saved from there; edits cost as usual), the heart under the day and night picture
+  saved, and stays so in a game saved from there; edits cost as usual; the date runs on and is saved as in any
+  game), the heart under the day and night picture
   works, and the saved figures (the ledger, the Cities tab's profit) show as saved; riders, trips and points stay
   empty, with no loading rings or "Calculating" (a train's riders say "Not available"), and the map's demand
   bubble and station rows are hidden. The top bar says "Asia - kanocifer isn't saved.

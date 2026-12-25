@@ -296,6 +296,7 @@ export function settle(): boolean {
     cs.partFare = cs.partCost = 0;
   }
   if (now <= cs.settledT) return false;
+  saves.dirty = true; // the date moved, whether or not money does
   // T-3851: with trips off the trains run empty, so nothing is settled: the clock moves past, cash and ledgers stay
   if (cs.moneyFrozen) {
     const ended = Math.floor(now / 3600) > Math.floor(cs.settledT / 3600);
@@ -368,7 +369,6 @@ export function settle(): boolean {
   }
   a.set_cash(cash);
   if (kept) kept.cash = cash;
-  saves.dirty = true;
   return ended;
 }
 
