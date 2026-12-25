@@ -18,7 +18,6 @@ import {
   demandWork,
   finalWorld,
   focusZones,
-  INTERCITY_PLACES,
   lineLoadsFor,
   settledDemand,
   NO_CORRIDORS,
@@ -183,7 +182,7 @@ export class DemandClientPublish {
       peakHourFactor: PERIODS.map((_, q) => this.h.solver.periodTable[q * PERIOD_STRIDE + 5] ?? 1),
       // only the cities this solve covered (T-149: a city not loaded has no view, and its controls wait)
       solved: CITIES.filter(({ id }) => res.every((r) => r.citySummary[id])).map(({ id }) => id),
-      places: INTERCITY_PLACES.length, days: made, noCorridors,
+      days: made, noCorridors,
     };
     // packed in the worker (`packDays`), worked out whole here where it fails
     const got = (await this.h.queries.inSums<PackedDays | DayViews[]>({ kind: "days", input }, [], () => dayViews(input)))!;

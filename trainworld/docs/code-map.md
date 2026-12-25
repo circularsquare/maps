@@ -197,7 +197,7 @@ Native tools in `data/work/target` (demand bins take `--features demand`).
 - `pack_walk.rs`: routed walk/drive pack builder
 - `realsave.rs`: real networks -> game `.save` files
 - `start_difficulty.rs`: trip density around start centres
-- `trip_bands.rs`: one-way trips per resident by straight-line band, kind and scope (domestic, international, both); the average day by default; with `--country-parts`, elsewhere split by destination country (`IntercityApi::place_elsewhere_split`)
+- `trip_bands.rs`: one-way trips per resident by straight-line band, kind and scope (domestic, international, both); the average day by default
 - `zone_summary.rs`: pack sanity summary
 
 ## app/: the browser game
@@ -634,9 +634,8 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `world_field_build.py`, `world_field.py`, `longhaul_fit.py`, `longhaul.json`: global H3 r5 market field and long-trip tail fit
 - `census_targets/` stores raw home-to-work counts between registered packs. `write.py <cc>` remaps a download after the pack set changes. `between(cc, packs)` counts both ends in the requested area and applies the work pack’s solved share only for sources that include home workers.
 - `fit_board.py` measures the survey and census comparisons for live packs and candidate solves. `tools/fitboard/index.html` reads its `fit.json` at `/twfit/`. See [Commute fit board](world-run.md#commute-fit-board).
-- `survey_targets.json`, `survey_targets.py`: every survey figure a fit or check uses, stored once as the game's trip, all purposes together or one long-trip purpose (`rows(purpose=)`, and `shares()` for sources with only a purpose split; T-6742); the reader refuses a mismatched scope, mode, day or band, and `compare` checks `trip_bands --json` against it, elsewhere by scope beside its over-counted and no-country parts
+- `survey_targets.json`, `survey_targets.py`: every survey figure a fit or check uses, stored once as the game's trip, all purposes together or one long-trip purpose (`rows(purpose=)`, and `shares()` for sources with only a purpose split; T-6742); the reader refuses a mismatched scope, mode, day or band, and `compare` checks `trip_bands --json` against it and reports the share of the country's world field population covered by market rows
 - `purpose_fit.py`: read-only, long trips by purpose (T-6742 stage 1): the four purposes' rule on the world field with jobs and visitors as draws, fitted to survey_targets' purpose rows with four curve shapes and two stay-home forms (notes/T-6753.md); `tests` reads the best fits on the market's places against stage 1b's tests, four purposes against three (notes/T-6754.md)
-- `country_parts.py`: each pack's zone normalisers split by world field country, the cells with no country in a bin of their own that trip_bands counts as unknown (`data/work/country_parts`), for `trip_bands --country-parts`
 - `market_zones.py`, `market_rows.py`, `pair_files.py`, `market_drives.py`: market packs, `market-rows.json`, routed drives (`market-drives.bin`, and by place `market-zones.bin`)
 - `market_pull.py`, `market_resorts.py`, `market_tourism.py`: market resort-factor and Japanese tourism tables (with `.json`/`.csv`)
 - `longtrip_fit.py`: per-country domestic levels (`[kR, kT]`), US-Japan blend and Europe fit on survey_targets (`--check` the stop rule, `--fit --levels --out` the read-only table); a scenario is master's rows times each place's normaliser ratio (`market_zones.Field.with_rule`)

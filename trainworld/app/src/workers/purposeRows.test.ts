@@ -20,7 +20,7 @@ const res = {
   summary: [3, 0, 0, 0, 0, 0], citySummary: { pupils: summaryOf(pupils), shoppers: summaryOf(shoppers) }, cityParts: { pupils, shoppers }, intercitySummary: summaryOf(market), intercityParts: market,
   everydayPlaces: [0, at("school"), 40, 4, 8, 20, 1, at("errands"), 60, 6, 12, 30], seg: none, board: none, alight: none, loadOfCrush: none, parts: { keys: PURPOSE_KEYS, seg: none, board: none, alight: none },
 } as unknown as DayResult;
-const input: DayInput = { version: 1, round: 3, final: false, layout: [], res: [res], dayTable, peakHourFactor: [1], solved: ["pupils", "shoppers"] as unknown as DayInput["solved"], places: 2, days: DEMAND_DAYS, noCorridors: true };
+const input: DayInput = { version: 1, round: 3, final: false, layout: [], res: [res], dayTable, peakHourFactor: [1], solved: ["pupils", "shoppers"] as unknown as DayInput["solved"], days: DEMAND_DAYS, noCorridors: true };
 
 function same(got: number[], want: number[], what: string) {
   if (got.length !== want.length || got.some((v, i) => Math.abs(v - want[i]) > 1e-9 * Math.max(1, want[i]))) throw new Error(`${what}: ${got} where ${want} are due`);

@@ -76,8 +76,6 @@ export function CityInspector({ id }: { id: string }) {
   const interAir = places.reduce((s, [, p]) => s + p.air, 0);
   // T-2216: trips with no road and no flight that no line carries (islands)
   const interNone = places.reduce((s, [, p]) => s + p.none, 0) + ev[3];
-  // T-378: both ways, as the corridors count them
-  const elsewhere = 2 * (market?.elsewhere?.[city.place] ?? 0);
   // within the zone: the open zone's modelled split, or only a count for a zone not opened
   const view = cityDemandViews.value.get(id as CityId);
   const lm = localModes(view);
@@ -164,7 +162,7 @@ export function CityInspector({ id }: { id: string }) {
               ))}
             </ul>
           )}
-          {market && !places.length && elsewhere <= 0 && <p class="muted small">{t("cityInspector.noInter")}</p>}
+          {market && !places.length && <p class="muted small">{t("cityInspector.noInter")}</p>}
           {!drawn && <p class="muted small">{t("cityInspector.notDrawn")}</p>}
         </>
       )}

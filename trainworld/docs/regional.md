@@ -42,9 +42,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
     `[0.802, 1.2]`, Europe's 32 `open_area` countries `[1.149, 3.899]`,
     China, India, Indonesia, Pakistan, Bangladesh, Egypt and the Philippines `[0.856, 1.3]`,
     and `[0.856, 1.917]` everywhere else, the mean of the US's and Japan's surveyed levels; the 1.2 and
-    1.3 are interim, near v0.4.7.4's trips past 300 km, until T-7600). Each zone file stores the domestic share
-    of its ground and far normalisers (`zone_dg`, `zone_dt`) so its total departures (`dep`) and
-    "elsewhere" residual scale by the same domestic levels;
+    1.3 are interim, near v0.4.7.4's trips past 300 km, until T-7600).
   - **across a border**: `b_g = b_t = max(floor, 0.26 x min(y_i / y_US, 1)^1.5)`
     where `floor` is `border_floors["A|B"]` if listed in `pipeline/longhaul.json`, else `open_area_border`
     (0.5) between two countries of `open_area` (the EU 27, Norway, Iceland, Switzerland, Liechtenstein
@@ -60,8 +58,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   pair's `b` is times the first, held at 1 (on a closed pair the rule's `b`), and the near totals the rows carry
   times what that does to the pair's trips both ways at the places' centres; its commutes and everyday outings
   across a zone line are times the second. Every market part is composed again under a new table, without the
-  corridor file. With a table or a closed border, a place's trips with places that have no zone (`leaving_by`,
-  a selection's away) stay the rule's. The table is a sandbox's border multipliers (T-4617, game/borderMults.ts):
+  corridor file. The table is a sandbox's border multipliers (T-4617, game/borderMults.ts):
   the player's long-trip factor v for a pair over the pair's own s (the share of its long trips with no border that
   the rule keeps, both ways, weighed by trips, as if open on a closed pair) is the first ratio, 10^6 for v = 1 (no
   border at all), and the same held at 1 / today's commute factor the second. A hand-listed pair of packs across the
@@ -172,8 +169,6 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   others again; a far place pair's run depends on the served origin zones before it. Mode and station choice within a pair are unchanged. A
   selection's rail with a place is its sampled pairs' rail spread over the place's zones it could
   ride to, by their trips; a station's far-zone rows stay the sampled pairs'.
-- **Elsewhere**: a place's or a 6 km zone's departures less its trips with every place are its
-  trips with places that have no zone; shown, never solved, their modes not modelled.
 
 ### Mode choice
 

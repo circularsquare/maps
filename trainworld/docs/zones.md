@@ -573,9 +573,8 @@ from both sides, so the everyday draw does not stop at the line.
 
 Every zone is a place of one world market (T-377; the rule in [regional.md](regional.md) 5.1):
 
-- **Normalisers over the world field** (T-375), never over the zone list: a share of every zone's
-  trips goes to places with no zone, and adding a zone moves only the trips that went to where it
-  now is. Each zone's own pack carries its 6 km zones' two normalisers (ground and tail), so a new
+- **Normalisers over the world field** (T-375), never over the zone list: adding a zone leaves
+  trips between existing zones unchanged. Each zone's own pack carries its 6 km zones' two normalisers (ground and tail), so a new
   zone needs only its own pack and the market rows rebuilt (`pipeline/market_zones.py`, seconds).
 - **The trip rate, the onset and the curve** from NHTS 2017 for the ground; the long-haul tail,
   income and border factors fitted in T-376.

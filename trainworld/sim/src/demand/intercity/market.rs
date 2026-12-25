@@ -513,13 +513,11 @@ impl Market {
     /// `place_eachway` gives them, its pair factors worked out here rather than kept), the
     /// commutes on it from the rows (`commute_rows`, by place) or else from the composition's.
     pub(super) fn corridors_of(&self, commute_rows: Option<&[Vec<(u32, f64)>]>) -> Corridors {
-        let np = self.places.len();
         let (commute, commuters) = self.corridor_commutes(commute_rows);
         let prep = TripPrep::of(self);
-        let (table, daily, to_places, pairs) = self.corridor_table(&prep);
-        let leaving_by: Vec<f64> = (0..np).map(|p| if self.places[p].has { (self.places[p].dep - to_places[p]).max(0.) } else { 0. }).collect();
+        let (table, daily, pairs) = self.corridor_table(&prep);
         // (no `prep` kept: with the table made, a corridor's trips are read from it)
-        Corridors { id: next_corridors_id(), daily, leaving: leaving_by.iter().sum(), table: table.into(), book: None, prep: Default::default(), commute, commuters, leaving_by, place_pairs: pairs, rows: Default::default() }
+        Corridors { id: next_corridors_id(), daily, table: table.into(), book: None, prep: Default::default(), commute, commuters, place_pairs: pairs, rows: Default::default() }
     }
     /// The commutes on each corridor, both ways (corridor ascending), and the commuters: `corridors_of`'s.
     pub(super) fn corridor_commutes(&self, commute_rows: Option<&[Vec<(u32, f64)>]>) -> (Vec<(u32, f64)>, f64) {
@@ -547,10 +545,8 @@ impl Market {
         }
         (commute.into_iter().collect(), commuters)
     }
-    /// Every corridor's longer trips (`Table`), with their sum a day both ways, each place's trips with
-    /// every place (its own pairs counted once; T-4632: the rule's across a border `Borders` moves, so
-    /// `leaving_by` stays the rule's) and the directed place pairs with trips.
-    pub(super) fn corridor_table(&self, prep: &TripPrep) -> (Table, f64, Vec<f64>, usize) {
+    /// Every corridor's longer trips (`Table`), their sum a day both ways and the directed place pairs with trips.
+    pub(super) fn corridor_table(&self, prep: &TripPrep) -> (Table, f64, usize) {
         let np = self.places.len();
         // (corridor order is this loop's order, so the lists come sorted; sized for every pair of places
         // with zones, nearly all of which have trips, so they never grow by doubling)
@@ -558,7 +554,6 @@ impl Market {
         let mut at = vec![0u64; (np * (np + 1) / 2).div_ceil(64)];
         let mut ct: Vec<f32> = Vec::with_capacity(has * (has + 1) / 2);
         let mut daily = 0f64;
-        let mut to_places = vec![0f64; np];
         let mut pairs = 0usize;
         for i in 0..np {
             if !self.places[i].has {
@@ -576,21 +571,10 @@ impl Market {
                     daily += 2. * t;
                     pairs += if i == j { 1 } else { 2 };
                 }
-                let known = self.known_trips(prep, i, j, t);
-                if known > 0. {
-                    // a place's own pairs both start there
-                    to_places[i] += known;
-                    to_places[j] += known;
-                }
             }
         }
         ct.shrink_to_fit();
-        (Table { has_trips: at, trips: ct, rank: Default::default() }, daily, to_places, pairs)
-    }
-    /// Places `i` <= `j`'s trips each way as `leaving_by` takes them from their departures: `t`, the
-    /// corridor's (`prep.trip`), or the rule's across a border `Borders` moves (T-4632).
-    pub(super) fn known_trips(&self, prep: &TripPrep, i: usize, j: usize, t: f64) -> f64 {
-        if self.borders.moved(self.places[i].country, self.places[j].country) { prep.trip_rule(self, i, j) } else { t }
+        (Table { has_trips: at, trips: ct, rank: Default::default() }, daily, pairs)
     }
     /// T-4199: every corridor's longer trips, worked out now if the corridors came from the market's
     /// corridor file.

@@ -331,11 +331,6 @@ struct ZoneRaw {
     zone_ng: Vec<f64>,
     #[serde(default)]
     zone_nt: Vec<f64>,
-    /// T-6732: domestic share of each zone's ground and tail normalisers (absent in pre-pass packs)
-    #[serde(default)]
-    zone_dg: Vec<f64>,
-    #[serde(default)]
-    zone_dt: Vec<f64>,
     /// `[x, y, people, jobs, zone]`, x and y in `frame`
     sites: Vec<[f64; 5]>,
     #[serde(default)]
@@ -528,8 +523,6 @@ struct ZoneIn {
     zones: Vec<[i32; 2]>,
     zone_ng: Vec<f64>,
     zone_nt: Vec<f64>,
-    zone_dg: Vec<f64>,
-    zone_dt: Vec<f64>,
     sites: Sites,
     site_park: Vec<f32>,
     cell_pop: Col,
@@ -587,8 +580,6 @@ impl From<ZoneRaw> for ZoneIn {
             zones: tight(z.zones),
             zone_ng: z.zone_ng,
             zone_nt: z.zone_nt,
-            zone_dg: z.zone_dg,
-            zone_dt: z.zone_dt,
             sites,
             site_park: tight(z.site_park),
             cell_pop: Col::of(z.cell_pop),
@@ -624,13 +615,12 @@ pub struct Row {
     inc: f64,
     road: i64,
     /// people times ground and tail departures over their normalisers (`sum O/N`), attraction for
-    /// each (ground, tail), people, departures a day, 6 km zones
+    /// each (ground, tail), people, 6 km zones
     g: f64,
     t: f64,
     a: f64,
     ta: f64,
     pop: f64,
-    dep: f64,
     zones: u32,
     /// trips a day each way to each place under `near_km` (itself included)
     #[serde(default)]
@@ -709,7 +699,6 @@ struct Place {
     a: f64,
     ta: f64,
     pop: f64,
-    dep: f64,
     zones: u32,
     off: u32,
     zone: String,
@@ -1017,8 +1006,6 @@ struct Zone {
     /// parking for a car arriving here, perceived minutes (its sites' `site_park`, jobs-weighted)
     park: f32,
     gid: u32,
-    /// departures a day, to anywhere (T-378: those to places with no zone are what is left)
-    dep: f64,
     /// T-1374: how touristy it is (`touristy`)
     tour: f32,
     /// T-2216 stage 2: its land (`zone_lands`): `MAIN_LAND` (its place's `road`), a world landmass,
@@ -1085,8 +1072,6 @@ struct Market {
     /// T-4632, T-4634: the factors by country pair beyond the rule's (`borders.rs`)
     borders: Borders,
     near: HashMap<(u32, u32), f64>,
-    /// the near totals `Market::scale_near` moved, as the rows had them (the rule's)
-    near_was: HashMap<(u32, u32), f64>,
     zones: Vec<Zone>,
     n_gid: usize,
     gid_place: Vec<u32>,
@@ -1143,15 +1128,13 @@ struct Rules {
 /// T-1204: the market's corridors (unordered place pairs a <= b, numbered as a loop over a then
 /// b: `Market::corridor`) and their figures that depend on the places alone: their longer trips a
 /// day, both ways; the commutes between zones on each, both ways (corridor ascending, those with
-/// any); each place's departures to places with no zone; the totals.
+/// any); the totals.
 struct Corridors {
     /// distinct for each set worked out (`IntercityApi::corridors_id`)
     id: u32,
     commute: Vec<(u32, f64)>,
     commuters: f64,
-    leaving_by: Vec<f64>,
     daily: f64,
-    leaving: f64,
     place_pairs: usize,
     /// each corridor's longer trips, worked out with the totals, or (T-4199: the totals from the market's
     /// corridor file) when first asked for all of them (`Market::table`)

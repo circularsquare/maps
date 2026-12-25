@@ -199,7 +199,7 @@ The regional layer carries what crosses zones or goes far [T-117, T-276]. Detail
   **world market** with every zone in it [T-362, T-377]. **Inter-city trips** (visits, business
   and leisure of 25 km and more): a ground curve fitted to NHTS 2017 and a long-haul tail (T-376),
   both scaled by GDP per head and shared over the world field (Kontur people with country,
-  income and landmass), so trips to places with no zone leave the map; a border factor between
+  income and landmass), so only the share for mapped places becomes trips; a border factor between
   countries; zones under 250 km apart pair 6 km zone to 6 km zone, farther ones place to place.
   Rail competes with a car that pays for time, running cost and parking (only within a landmass)
   and, between places 250 km or more apart that both have airports, a plane (T-378); other pairs

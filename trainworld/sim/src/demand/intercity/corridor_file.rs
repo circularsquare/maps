@@ -4,15 +4,15 @@
 //! The file is keyed by the world it was made from (rows, rule, frame, the fare figures `marketWorld` adds),
 //! the drives and the sim's sources; a load checks that, and a sample of corridors' trips and modes, and works
 //! everything out as before on any difference. Layout (little-endian): "TWC1", version, the three keys, the
-//! place count, the sample count, `daily`, `place_pairs`, the book's row count and key, then `leaving_by`
-//! (a f64 a place), the book's sums (`IntercityApi::book_rows`, five f64 a place) and the samples (places a
+//! place count, the sample count, `daily`, `place_pairs`, the book's row count and key, then
+//! the book's sums (`IntercityApi::book_rows`, five f64 a place) and the samples (places a
 //! and b, the trips as `Table::trips_of` gives them, the shares flying and driving with no zone on two lands).
 
 use super::*;
 use std::cell::Cell;
 
 const MAGIC: &[u8; 4] = b"TWC1";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// the sim's sources (`build.rs`): a file made by another build is never read
 const SRC_HASH: &str = env!("TW_SIM_SRC_HASH");
 /// the corridors with trips whose trips and modes a load works out and checks against the file's
@@ -118,10 +118,9 @@ impl TripPrep {
             .collect();
         TripPrep { general, floor, nc, dom, off, pull_home, pull_abroad, inc_id, rels, ni }
     }
-    /// `pair_trip_rule`'s factors from place i to place j: ground, far, income ratio, resort factor; `tabled`: the border
-    /// factor with the market's `Borders` (as `pair_trip_rule`'s), else the rule's.
+    /// `pair_trip_rule`'s factors from place i to place j: ground, far, income ratio, resort factor.
     #[inline(always)]
-    fn factors(&self, m: &Market, i: usize, j: usize, tabled: bool) -> (f64, f64, f64, f64) {
+    fn factors(&self, m: &Market, i: usize, j: usize) -> (f64, f64, f64, f64) {
         let (p, q) = (&m.places[i], &m.places[j]);
         let same = p.country == q.country;
         let (bg, bt) = if same {
@@ -129,7 +128,7 @@ impl TripPrep {
             (kr, kt)
         } else {
             let b = self.floor[p.country as usize * self.nc + q.country as usize].max(self.general[i]);
-            let b = if tabled { m.borders.long_b(b, p.country, q.country) } else { b };
+            let b = m.borders.long_b(b, p.country, q.country);
             (b, b)
         };
         let rel = self.rels[self.inc_id[i] as usize * self.ni + self.inc_id[j] as usize];
@@ -139,14 +138,6 @@ impl TripPrep {
     /// Places i <= j (both with zones): their longer trips a day each way, as `place_eachway` gives them.
     #[inline(always)]
     pub(super) fn trip(&self, m: &Market, i: usize, j: usize) -> f64 {
-        self.trip_by(m, i, j, true)
-    }
-    /// `trip` with the rule's border factors and near totals (`Market::near_was`).
-    pub(super) fn trip_rule(&self, m: &Market, i: usize, j: usize) -> f64 {
-        self.trip_by(m, i, j, false)
-    }
-    #[inline(always)]
-    fn trip_by(&self, m: &Market, i: usize, j: usize, tabled: bool) -> f64 {
         let (p, q, rule) = (&m.places[i], &m.places[j], &m.rule);
         let km = if i == j {
             0.
@@ -157,9 +148,9 @@ impl TripPrep {
         };
         if km < rule.near_km {
             let k = (i as u32, j as u32);
-            (if tabled { None } else { m.near_was.get(&k) }).or_else(|| m.near.get(&k)).copied().unwrap_or(0.)
+            m.near.get(&k).copied().unwrap_or(0.)
         } else {
-            let ((bgi, bti, ri, ui), (bgj, btj, rj, uj)) = (self.factors(m, i, j, tabled), self.factors(m, j, i, tabled));
+            let ((bgi, bti, ri, ui), (bgj, btj, rj, uj)) = (self.factors(m, i, j), self.factors(m, j, i));
             // the curves at the pair's distance once for both directions (`directed_by`'s, to the bit)
             let curves = (rule.ground(km), rule.tail(km));
             (Market::directed_with(bgi, bti, ri, ui, p.g, p.t, q.a, q.ta, curves) + Market::directed_with(bgj, btj, rj, uj, q.g, q.t, p.a, p.ta, curves)) * 0.5
@@ -187,14 +178,13 @@ pub(super) struct CorridorFile {
     src: u64,
     daily: f64,
     place_pairs: usize,
-    leaving_by: Vec<f64>,
     book: Book,
     samples: Vec<Sample>,
 }
 impl CorridorFile {
     fn write(&self) -> Vec<u8> {
-        let np = self.leaving_by.len();
-        let mut o = Vec::with_capacity(72 + 48 * np + 24 * self.samples.len());
+        let np = self.book.sums.len() / 5;
+        let mut o = Vec::with_capacity(72 + 40 * np + 24 * self.samples.len());
         o.extend_from_slice(MAGIC);
         o.extend_from_slice(&VERSION.to_le_bytes());
         for k in [self.world, self.drives, self.src] {
@@ -207,7 +197,7 @@ impl CorridorFile {
         o.extend_from_slice(&(self.book.n as u64).to_le_bytes());
         o.extend_from_slice(&self.book.key.to_le_bytes());
         o.extend_from_slice(&0u32.to_le_bytes()); // (the body's checksum, set below)
-        for v in self.leaving_by.iter().chain(&self.book.sums) {
+        for v in &self.book.sums {
             o.extend_from_slice(&v.to_le_bytes());
         }
         for s in &self.samples {
@@ -229,7 +219,7 @@ impl CorridorFile {
         }
         let (np, ns) = (u32_at(32).unwrap_or(0) as usize, u32_at(36).unwrap_or(0) as usize);
         // (usize is 32 bits in wasm: a garbled count must not wrap past the length check)
-        let len = np.checked_mul(48).and_then(|a| ns.checked_mul(24).and_then(|c| a.checked_add(c))).and_then(|a| a.checked_add(72));
+        let len = np.checked_mul(40).and_then(|a| ns.checked_mul(24).and_then(|c| a.checked_add(c))).and_then(|a| a.checked_add(72));
         if len != Some(b.len()) {
             return Err("corridor file of the wrong length".into());
         }
@@ -238,15 +228,14 @@ impl CorridorFile {
         }
         let f64_at = |k: usize| f64::from_bits(u64_at(k).unwrap());
         let floats = |k: usize, n: usize| (0..n).map(|i| f64_at(k + 8 * i)).collect::<Vec<f64>>();
-        let s0 = 72 + 48 * np;
+        let s0 = 72 + 40 * np;
         Ok(CorridorFile {
             world: u64_at(8).unwrap(),
             drives: u64_at(16).unwrap(),
             src: u64_at(24).unwrap(),
             daily: f64_at(40),
             place_pairs: u64_at(48).unwrap() as usize,
-            book: Book { n: u64_at(56).unwrap() as usize, key: u32_at(64).unwrap(), sums: floats(72 + 8 * np, 5 * np) },
-            leaving_by: floats(72, np),
+            book: Book { n: u64_at(56).unwrap() as usize, key: u32_at(64).unwrap(), sums: floats(72, 5 * np) },
             samples: (0..ns)
                 .map(|i| {
                     let k = s0 + 24 * i;
@@ -263,7 +252,7 @@ impl Market {
     /// `corridors_of` takes them; None when a sample's trips or modes are not this market's.
     pub(super) fn corridors_from(&self, f: &CorridorFile, commute_rows: &[Vec<(u32, f64)>]) -> Option<Corridors> {
         let np = self.places.len();
-        if f.leaving_by.len() != np || f.book.sums.len() != 5 * np {
+        if f.book.sums.len() != 5 * np {
             return None;
         }
         let prep = TripPrep::of(self);
@@ -281,8 +270,7 @@ impl Market {
             }
         }
         let (commute, commuters) = self.corridor_commutes(Some(commute_rows));
-        let leaving_by = f.leaving_by.clone();
-        Some(Corridors { id: next_corridors_id(), daily: f.daily, leaving: leaving_by.iter().sum(), table: Default::default(), book: Some(f.book.clone()), prep: prep.into(), commute, commuters, leaving_by, place_pairs: f.place_pairs, rows: Default::default() })
+        Some(Corridors { id: next_corridors_id(), daily: f.daily, table: Default::default(), book: Some(f.book.clone()), prep: prep.into(), commute, commuters, place_pairs: f.place_pairs, rows: Default::default() })
     }
 }
 
@@ -375,7 +363,7 @@ impl MarketPacks {
             })
             .collect();
         let cw = &m.cw;
-        let f = CorridorFile { world: self.held.world, drives: self.held.drives, src: src_key(), daily: cw.daily, place_pairs: cw.place_pairs, leaving_by: cw.leaving_by.clone(), book: Book { n, key, sums: out[2..2 + 5 * np].to_vec() }, samples };
+        let f = CorridorFile { world: self.held.world, drives: self.held.drives, src: src_key(), daily: cw.daily, place_pairs: cw.place_pairs, book: Book { n, key, sums: out[2..2 + 5 * np].to_vec() }, samples };
         Ok(f.write())
     }
 }

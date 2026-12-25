@@ -47,7 +47,7 @@ function shown(s: WindowSums) {
     summary: [3, 0, 0, 0, 0, 0], citySummary: {}, intercitySummary: [], seg: f(s.seg), board: f(s.board), alight: f(s.alight), arrive: f(s.board), loadOfCrush: f(s.loadOfCrush), fareX: f(s.fareX), baseX: f(s.baseX),
     parts: { keys: p.keys, seg: f(p.seg), board: f(p.board), alight: f(p.alight), lean: f(p.lean!) },
   } as unknown as DayResult;
-  const input: DayInput = { version: 1, round: 3, final: false, layout: [{ id: "old", o: 0, n: 2, stops: ["a", "b"] }], res: [res], dayTable: TABLE, peakHourFactor: [1], solved: [], places: 0, days: DEMAND_DAYS, noCorridors: true };
+  const input: DayInput = { version: 1, round: 3, final: false, layout: [{ id: "old", o: 0, n: 2, stops: ["a", "b"] }], res: [res], dayTable: TABLE, peakHourFactor: [1], solved: [], days: DEMAND_DAYS, noCorridors: true };
   return dayViews(input).map(({ view }, i) => {
     const l = view.lines.get("old")!;
     return { day: DEMAND_DAYS[i], riders: l.loads[0][0], fareX: l.fareX![0], baseX: l.baseX![0], arrive: l.arrive![0][0], board: l.board![0][0], fullest: l.fullestPct };

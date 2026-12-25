@@ -226,10 +226,9 @@ impl IntercityApi {
 #[wasm_bindgen]
 impl IntercityApi {
     /// Sites, open zones, the day's trips between places, 1 if the places' rows came from the
-    /// world (0: added up at opening, a closed world or the pipeline), the day's departures to
-    /// places with no zone.
+    /// world (0: added up at opening, a closed world or the pipeline).
     pub fn info(&self) -> Vec<f64> {
-        vec![self.m.n_sites() as f64, self.m.zones.len() as f64, self.m.cw.daily, self.m.from_rows as u8 as f64, self.m.cw.leaving]
+        vec![self.m.n_sites() as f64, self.m.zones.len() as f64, self.m.cw.daily, self.m.from_rows as u8 as f64]
     }
     /// Per open 6 km zone: its global id, then the box its sites lie in (west, south, east, north;
     /// degrees in a world composition, else metres in the pack's plane). A station far from a
@@ -735,11 +734,6 @@ impl IntercityApi {
         let [air, car] = self.m.corridor_mode(directs, a, b);
         Some([a as f64, b as f64, t, cm, air as f64, car as f64])
     }
-    /// T-378: per place, its longer trips in period `q` with places that have no zone, each way.
-    pub fn elsewhere(&self, q: usize) -> Vec<f64> {
-        let s = SHARES.get(q).copied().unwrap_or(0.) as f64;
-        self.m.cw.leaving_by.iter().map(|v| v * s).collect()
-    }
     /// T-1008: per corridor, its longer trips a day; period `q`'s are these times `corridor_shares(q)[0]`.
     pub fn corridor_trips(&self) -> Vec<f64> {
         let mut out = vec![0f64; self.m.n_corridors()];
@@ -818,7 +812,7 @@ impl IntercityApi {
     /// T-377: `selection_flows_day`'s all-mode numbers alone (rail zero) over the periods in
     /// `mask`, solved or not: a market composed of every open pack answers them, its parts add
     /// their rail (`selection_rail_day`). T-2747: packed: the matched share, 8 per place, the
-    /// commutes 4 per place, the trips with places that have no zone (2), then the far zones the
+    /// commutes 4 per place, then the far zones the
     /// selection reaches: their count, then each (global zone ascending) with its x, y and place and
     /// `SEL_Z` numbers.
     /// `air`: the selection's airport terminals (T-3500), as `selection` takes them.

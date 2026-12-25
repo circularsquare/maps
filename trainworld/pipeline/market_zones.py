@@ -652,8 +652,7 @@ def main_land(wf, zlon, zlat, people, parts):
 
 def zone_centres(cid, reg, F):
     """A pack's place, country (its index in the field's `wf.countries`), road, income, frame, sites
-    (with their parking), land part fields and 6 km zones with each one's centre: what `build` and
-    country_parts.py work out normalisers from."""
+    (with their parking), land part fields and 6 km zones with each one's centre."""
     city = next(c for c in reg["cities"] if c["id"] == cid)
     country = F.wf.locate(*city["center"])[0]
     # the pack's own country over the box centre's: Gorizia's box centre is in Slovenia (T-779)

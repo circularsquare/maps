@@ -62,8 +62,7 @@ impl IntercityApi {
     /// place at the far end (trips starting in the selection that end there: all modes, by rail,
     /// all-mode trips times far x and y; then the same for trips ending in the selection), then
     /// per global 6 km zone (`zone_count`) all and rail of starts and of ends, every zone's x, y
-    /// and place, then the commutes' tail (4 per place, 4 per zone), then (T-378) the trips with
-    /// places that have no zone, starting and ending. Places with no pack open here are counted by
+    /// and place, then the commutes' tail (4 per place, 4 per zone), then everyday outings by kind (6 per zone). Places with no pack open here are counted by
     /// place only.
     pub fn selection_flows(&self, market: u32, xy: &[f32], share: &[f32]) -> Vec<f64> {
         self.selection_flows_day(market, xy, share, WEEKDAY as u32)
@@ -81,11 +80,10 @@ impl IntercityApi {
     /// the 1% long add-back), everyday outings leaving its zones by `purpose::KINDS`, and
     /// inter-city long trips (via `zone_row_each` for open places, `zone_place_eachway` ×
     /// `place_residents` for closed near places, and `directed` at `pr().km` for closed far
-    /// places), plus the game's `leaving_by[place]` for trips to unzoned world cells.
+    /// places).
     ///
     /// T-5975: each leg's scope (`SCOPES`) is read from the two places' rows' country codes, so
-    /// Hong Kong and Shenzhen count as two countries. Elsewhere is split by destination country, so
-    /// by scope, in `place_elsewhere_split` (T-5998).
+    /// Hong Kong and Shenzhen count as two countries.
     pub fn place_trip_bands(&self, place: usize, day: usize) -> PlaceTripBands {
         use super::super::{days::day_rate, lengths::survey_band};
         let mut out = PlaceTripBands::default();
@@ -164,133 +162,6 @@ impl IntercityApi {
                 out.long[scope(q)][survey_band(r.km as f32)] += tw(pl.tour, ql.tour) * ab;
             }
         }
-        out.elsewhere = lw * m.cw.leaving_by[place];
-        out
-    }
-
-    /// T-5998: `place_trip_bands`' elsewhere of `place` by destination country, from its zones'
-    /// normalisers split by the world field's countries (`pipeline/country_parts.py`). A country c's
-    /// residual is `r_c = dep_c - to_c`: the departures whose normaliser terms lie in c's field cells,
-    /// minus the trips with places in c as `leaving_by` takes them. c's elsewhere is `max(0, r_c)`;
-    /// the negative residuals are `short`, and what the residuals leave of `leaving_by` (departures to
-    /// field cells with no country, a row older than its zone file, or the place floored at 0) is
-    /// `unknown`, so domestic, international, short
-    /// and unknown add up to the game's elsewhere. Err when the parts are not this pack's as it stands.
-    pub fn place_elsewhere_split(&self, place: usize, day: usize, parts: &CountryParts) -> Result<ElsewhereSplit, String> {
-        use super::super::days::day_rate;
-        let m = &self.m;
-        if place >= m.places.len() || !m.places[place].has {
-            return Err(format!("place {place}: no market row"));
-        }
-        let pl = &m.places[place];
-        let remake = format!("run python pipeline/country_parts.py {}", pl.zone);
-        if parts.zone != pl.zone {
-            return Err(format!("place {place} is {}, its parts file {}", pl.zone, parts.zone));
-        }
-        let Some((lo, hi)) = m.place_spans().into_iter().find(|&(p, _, _)| p == place).map(|(_, lo, hi)| (lo, hi)) else {
-            return Err(format!("place {place} ({}): its pack is not open", pl.zone));
-        };
-        if parts.ng.len() != hi - lo || parts.nt.len() != hi - lo {
-            return Err(format!("place {place} ({}): {} zones in its pack, {} and {} in its parts file ({remake})", pl.zone, hi - lo, parts.ng.len(), parts.nt.len()));
-        }
-        let nc = parts.countries.len();
-        let home = m.countries[pl.country as usize].as_str();
-        let [kr, kt] = m.rule.domestic_of(home);
-        let mut dep_c = vec![0f64; nc];
-        let mut zones_dep = 0.;
-        for (k, zz) in m.zones[lo..hi].iter().enumerate() {
-            let mut got = 0.;
-            for (list, per, dk) in [(&parts.ng[k], zz.g, kr), (&parts.nt[k], zz.t, kt)] {
-                for &(c, v) in list {
-                    if !(-1..nc as i32).contains(&c) || !v.is_finite() || v < 0. {
-                        return Err(format!("place {place} ({}): zone {k}'s parts hold [{c}, {v}] ({remake})", pl.zone));
-                    }
-                    let d = per * v * if c >= 0 && parts.countries[c as usize] == home { dk } else { 1. };
-                    // -1, the field's cells with no country: in no country's residual, so in `unknown`
-                    if c >= 0 {
-                        dep_c[c as usize] += d;
-                    }
-                    got += d;
-                }
-            }
-            // 1e-6: well over what writing `zone_ng` and the parts at 7 digits each can move it
-            if !((got - zz.dep).abs() <= 1e-6 * zz.dep) {
-                return Err(format!(
-                    "place {place} ({}): zone {k}'s parts give {got:.6} departures a day, its pack {:.6} ({remake}, after python pipeline/market_zones.py {} if its pack is older than its sources)",
-                    pl.zone, zz.dep, pl.zone
-                ));
-            }
-            zones_dep += zz.dep;
-        }
-        let mut r: BTreeMap<&str, f64> = BTreeMap::new();
-        for (c, &d) in parts.countries.iter().zip(&dep_c) {
-            *r.entry(c.as_str()).or_default() += d;
-        }
-        let prep = m.prep();
-        for q in 0..m.places.len() {
-            if !m.places[q].has {
-                continue;
-            }
-            let (i, j) = (place.min(q), place.max(q));
-            let known = m.known_trips(prep, i, j, prep.trip(m, i, j));
-            if known > 0. {
-                // its own pair both starts and ends here (`corridor_table`)
-                *r.entry(m.countries[m.places[q].country as usize].as_str()).or_default() -= if q == place { 2. * known } else { known };
-            }
-        }
-        let lw = day_rate(day, LONGER) as f64;
-        let mut out = ElsewhereSplit { home: m.countries[pl.country as usize].clone(), row_dep: lw * pl.dep, zones_dep: lw * zones_dep, ..Default::default() };
-        out.unknown = lw * (m.cw.leaving_by[place] - r.values().sum::<f64>());
-        for (c, v) in r {
-            if v > 0. {
-                out.by_country.push((c.to_owned(), lw * v));
-            } else if v < 0. {
-                out.short_by.push((c.to_owned(), lw * v));
-                out.short += lw * v;
-            }
-        }
-        out.by_country.sort_by(|a, b| b.1.total_cmp(&a.1));
-        out.short_by.sort_by(|a, b| a.1.total_cmp(&b.1));
-        Ok(out)
-    }
-}
-
-/// T-5998: a pack's zones' two normalisers by the world field's countries (`pipeline/country_parts.py`):
-/// per zone in its pack's order, [index in `countries`, part] pairs, index -1 for the field's cells
-/// with no country.
-#[derive(Deserialize, Clone, Debug)]
-pub struct CountryParts {
-    pub zone: String,
-    pub countries: Vec<String>,
-    pub ng: Vec<Vec<(i32, f64)>>,
-    pub nt: Vec<Vec<(i32, f64)>>,
-}
-
-/// T-5998: a place's elsewhere by destination country (`place_elsewhere_split`), trips a day.
-#[derive(Clone, Debug, Default)]
-pub struct ElsewhereSplit {
-    /// its row's country
-    pub home: String,
-    /// each country's elsewhere (> 0), largest first
-    pub by_country: Vec<(String, f64)>,
-    /// the countries whose places with rows draw more than the field sends there: each one's residual
-    /// (< 0), the largest shortfall first
-    pub short_by: Vec<(String, f64)>,
-    /// `short_by`'s sum (<= 0)
-    pub short: f64,
-    pub unknown: f64,
-    /// its departures by its row and by its open pack's zones (a gap is the usual unknown)
-    pub row_dep: f64,
-    pub zones_dep: f64,
-}
-
-impl ElsewhereSplit {
-    /// Domestic and international elsewhere (by `SCOPES`).
-    pub fn scoped(&self) -> [f64; 2] {
-        let mut out = [0.; 2];
-        for (c, v) in &self.by_country {
-            out[usize::from(*c != self.home)] += v;
-        }
         out
     }
 }
@@ -305,9 +176,6 @@ pub struct PlaceTripBands {
     pub commute: [[f64; super::super::lengths::N_SURVEY_BANDS]; 2],
     pub everyday: [[[f64; super::super::lengths::N_SURVEY_BANDS]; KIND_COUNT]; 2],
     pub long: [[f64; super::super::lengths::N_SURVEY_BANDS]; 2],
-    /// Long-trip departures to unzoned parts of the world field (no distance band; by scope:
-    /// `IntercityApi::place_elsewhere_split`).
-    pub elsewhere: f64,
 }
 
 /// T-373: the 2 km zones of a group's sites (`city`, whose `jobs` are attractions) with their

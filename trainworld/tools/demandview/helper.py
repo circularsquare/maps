@@ -82,7 +82,7 @@ class Explorer:
         self.scenario = m.scenario()
         names = {c["id"]: c["name"] for c in reg["cities"]}
         self.places = [dict(id=z, name=names[z], country=m.codes[m.c[i]], lon=m.lon[i], lat=m.lat[i],
-                            people=m.pop[i], departures=m.rows[z]["dep"] * m.day) for i, z in enumerate(m.ids)]
+                            people=m.pop[i]) for i, z in enumerate(m.ids)]
         self.minimum = float(re.search(r"const MIN_PAIR_TRIPS = ([\d.]+)", MAP_RULE.read_text("utf8"))[1])
         self.ready = False
 
@@ -143,7 +143,6 @@ class Explorer:
         self.nearest = np.full((nc, nc), np.inf)
         self.bands = defaultdict(lambda: np.zeros(2))
         self.kept = defaultdict(lambda: np.zeros(2))
-        known = np.zeros(n)
         for i, z in enumerate(m.ids):
             ci = m.c[i]
             # Zero-trip neighbours count for the 300 km test too.
@@ -165,9 +164,6 @@ class Explorer:
 
             # A packed near pair can have trips even when the centre rule assigns neither end any.
             parts[0] += unassigned
-            trips = parts.sum(axis=0)
-            known[i] += trips.sum() / 2 + 2 * m.near[i].get(m.rows[z]["place"], 0)
-            known[js] += trips / 2
             parts *= m.average_day(tour[i], tour[js])
             bins = np.searchsorted(EDGES[:-1], km, side="right")
             for k in range(2):
@@ -178,7 +174,7 @@ class Explorer:
                 values[js] = parts.T
                 for j in ends[i]:
                     self.kept[tuple(sorted((z, m.ids[j])))] += values[j]
-        self.map = {z: dict(trips=self.hist[i].sum(), elsewhere=max(0., m.rows[z]["dep"] - known[i]) * m.day)
+        self.map = {z: dict(trips=self.hist[i].sum())
                     for i, z in enumerate(m.ids)}
 
     def gtmd(self):

@@ -88,7 +88,7 @@ fn main() {
     let api = intercity::IntercityApi::new(&full).unwrap_or_else(|e| panic!("the rows do not open: {e}"));
     let info = api.info();
     assert_eq!(info[3], 1.0);
-    println!("{} sites, {} zones, {:.0} trips a day between places, {:.0} departures a day to places with no zone", info[0], info[1], info[2], info[4]);
+    println!("{} sites, {} zones, {:.0} trips a day between places", info[0], info[1], info[2]);
     let place = |id: &str| ids.iter().find(|(i, _)| i == id).map(|(_, p)| *p);
     let names = [("nyc", "phl"), ("nyc", "bos"), ("nyc", "wdc"), ("bos", "wdc"), ("wdc", "bal"), ("phl", "wdc"), ("nyc", "nhv"), ("nhv", "hfd"), ("bos", "pvd"), ("nyc", "tor"), ("lon", "nyc"), ("lon", "tor"), ("lon", "par"), ("par", "ber"), ("lon", "ber"), ("sha", "tyo"), ("mum", "lon"), ("nyc", "nyc"), ("lon", "lon")];
     let pairs: Vec<(usize, usize)> = names.iter().filter_map(|(a, b)| Some((place(a)?, place(b)?))).collect();

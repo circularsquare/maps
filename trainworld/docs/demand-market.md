@@ -11,10 +11,7 @@ follow T-376's rule: ground and tail departures, each over its own normaliser ag
 field (T-1603 / T-6732: the ground curve hands over smoothly to the tail via a log-distance
 smoothstep over 300-700 km, so past 700 km only the tail carries trips; its normaliser stays the
 plain curve, and `Rule::ground` and marketRule.ts's `ground` do the same), both stored per 6 km zone
-in the place's pack (alongside the domestic shares `zone_dg`, `zone_dt` for scaling `dep`), so the
-departures to places with no zone
-(`info()[4]`, by place `elsewhere(q)`, a selection's in its last two numbers) need no outside
-world. The car's perceived minutes add its country's fuel and tolls a road km (`carUsdPerKm`) and the destination zone's parking
+in the place's pack. The car's perceived minutes add its country's fuel and tolls a road km (`carUsdPerKm`) and the destination zone's parking
 (`site_park`: the local parking rule's mean over drivers at each site's 2 km zone, job-weighted), both halved for two occupants
 (`routed_car`, a `Cost` of minutes and dollars). T-378: the plane (`air_cost`, [regional.md](regional.md) 5.1) is priced per pair of
 places (`PairRule`: car or not, the flight's minutes and fare, the crossings, the routed drive, and
@@ -30,7 +27,7 @@ at the longer trips' work-end stations unless a fare factor is set. **What is ke
 pair** (T-1204, T-1558): a composition keeps the rules of the pairs between two open places (a
 table of the open places by the open places); any other pair's is worked out when asked, as
 `corridor_modes`, the trip explorer and the rows' near lists do. The corridors' figures that depend on the places alone (each
-place pair's longer trips and commutes a day, kept for the pairs with any, the departures to places with no zone, the totals:
+place pair's longer trips and commutes a day, kept for the pairs with any, and the totals:
 `Corridors`) are the same whichever packs are open, given the world's rows. A worker works them out at its first composition (about 1.2 s natively, 3 s in a
 worker), unless the page sends it the market's corridor file, `app/src/game/market-corridors.bin` (T-4199:
 `tools/corridor_file.mjs` works them and the book below out once in the demand WASM). The file is keyed by the
@@ -123,7 +120,7 @@ that reaches it most) and the trip explorer weigh each pair by `day_weight`; the
 **A composition opens without its zone pairs** (T-174, T-377). A market is the world (the
 registry's frame, rule and every place's row) plus the packs of the places a worker holds
 (`MarketPacks`, each parsed once). The figures that need all pairs (the day's trips, each
-corridor's, the departures to places with no zone) come from the rows, the same in every
+corridor's total) come from the rows, the same in every
 composition, so opening one parses its packs and visits no pair.
 `set_network_ll` takes stations as longitude and latitude; each place's sites see them in the
 place's own frame for access and rides (each place on its own, so its figures never depend on which

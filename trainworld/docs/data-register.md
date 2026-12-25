@@ -365,8 +365,7 @@ split over 100 km (microdata by application). The figures a fit or check uses (J
 km, from the H27 edition rather than COVID-era 2021, and FY2015 inter-regional floors, Europe's trip-length bands
 (T-6173: the Netherlands' ODiN 2019 from CBS 84708NED, England's NTS0308 2019 filed under GB, Germany's MiD 2017
 table volume, France's EMP 2019 in SDES's five classes, Italy's Audimob 2019 in four), EMP 2019 over 500 km, trips abroad from JNTO, ONS, NTTO and India) sit once, converted to the
-game's trip with a card each, in `pipeline/survey_targets.json` (T-5976); the game's trips to unzoned cells are split
-by destination country for them from the world field's countries (`pipeline/country_parts.py`, T-5998).
+game's trip with a card each, in `pipeline/survey_targets.json` (T-5976).
 Long trips by purpose (T-6742 stage 0, `by_purpose` and `purpose_shares` in the same file; notes/T-6742.md): U the US
 NHTS 2017 microdata by tour purpose in eight bands from 25 km; U France's EMP 2019 open microdata (media/5052),
 voyage legs by the voyage's purpose, domestic, five bands from 100 km; U England's NTS0407 2019 (purpose by length,

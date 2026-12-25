@@ -145,8 +145,6 @@ export function marketFigures(held: IntercityApi[], q: number) {
     summary,
     parts: of((p) => p.part_summary(q), (p) => p.bare_part_summary(q), (i) => i % 4 === 1, (i) => i % 4 === 2),
     ...marketCorridors(parts, q),
-    // T-378: the same in every part
-    elsewhere: parts.length ? Array.from(parts[0].elsewhere(q)) : [],
     everydayPlaces: everydayPlaces(parts, bare, q),
   };
 }

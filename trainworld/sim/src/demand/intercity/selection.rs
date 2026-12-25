@@ -145,15 +145,17 @@ impl<const W: usize> ByGid<W> {
 }
 
 /// T-2747: a selection's longer trips, commutes and everyday outings: `head` holds the matched
-/// share, 8 numbers per place (as `selection_flows`), the commutes 4 per place, then the trips
-/// with places that have no zone, starting and ending; `zones` the far zones (`SEL_Z`).
+/// share, 8 numbers per place (as `selection_flows`), the commutes 4 per place. `zones` holds the far zones (`SEL_Z`).
 pub(super) struct Selection {
     head: Vec<f64>,
     zones: ByGid<SEL_Z>,
 }
 impl Selection {
+    pub(super) fn head_len(np: usize) -> usize {
+        1 + 12 * np
+    }
     fn empty(np: usize) -> Self {
-        Selection { head: vec![0.; 3 + 12 * np], zones: ByGid::new() }
+        Selection { head: vec![0.; Self::head_len(np)], zones: ByGid::new() }
     }
     /// What the app is sent: `head`, then the zones as `ByGid::pack`.
     pub(super) fn pack(&self, m: &Market) -> Vec<f64> {
@@ -167,11 +169,9 @@ impl Selection {
         let head = 1 + 8 * np;
         let tail = head + 7 * ng;
         let etail = tail + 4 * np + 4 * ng;
-        let mut out = vec![0.; etail + E_CROSS.len() * 6 * ng + 2];
-        let n = out.len();
+        let mut out = vec![0.; etail + E_CROSS.len() * 6 * ng];
         out[..head].copy_from_slice(&self.head[..head]);
-        out[tail..tail + 4 * np].copy_from_slice(&self.head[head..head + 4 * np]);
-        out[n - 2..].copy_from_slice(&self.head[head + 4 * np..]);
+        out[tail..tail + 4 * np].copy_from_slice(&self.head[head..]);
         m.write_zone_xy(&mut out[head + 4 * ng..tail]);
         for (&g, v) in self.zones.gid.iter().zip(&self.zones.v) {
             let g = g as usize;
@@ -263,7 +263,7 @@ impl IntercityApi {
     /// T-2747: a `selection_all_day` or `selection_rail_day` answer in `selection_flows`'s layout.
     #[cfg(test)]
     pub(super) fn unpack_selection(&self, v: &[f64]) -> Vec<f64> {
-        let h = 3 + 12 * self.m.places.len();
+        let h = Selection::head_len(self.m.places.len());
         Selection { head: v[..h].to_vec(), zones: ByGid::unpack(&v[h..]) }.dense(&self.m)
     }
     /// `unpack_selection` of a `selection_rail_day` answer, its zones' x, y and place zero (they
@@ -368,8 +368,7 @@ impl IntercityApi {
         let np = m.places.len();
         let mut sel = Selection::empty(np);
         let (head, zones) = (&mut sel.head, &mut sel.zones);
-        // the commutes per place, then the trips with places that have no zone
-        let (tail, away) = (1 + 8 * np, 1 + 12 * np);
+        let tail = 1 + 8 * np;
         if xy.len() != 2 * share.len() || market as usize >= np {
             return sel;
         }
@@ -422,9 +421,6 @@ impl IntercityApi {
         let closed: Vec<usize> = (0..np).filter(|&p| m.places[p].has && !m.places[p].open).collect();
         let closed_rules = m.closed_places(market as usize, &closed);
         let mut rows: HashMap<usize, (Vec<(u32, u32, u32, f64, usize, f64)>, Vec<(usize, [f64; 2])>)> = HashMap::new();
-        // T-378: each zone's trips each way with places that have no zone: its departures less
-        // its trips with every place, as `Market::leaving_by` is a place's
-        let mut away_z: HashMap<usize, f64> = HashMap::new();
         for z in (0..nz).filter(|&z| pop_w[z] > 0. || attr_w[z] > 0.) {
             let at = |a: usize, b: usize| self.pair_at(a, b);
             let mut lumped_by: HashMap<usize, [f64; 2]> = HashMap::new();
@@ -439,13 +435,8 @@ impl IntercityApi {
             });
             let row: Vec<_> = kept.into_iter().map(|(b, trips, res)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize), res)).collect();
             let shut: Vec<_> = closed_rules.iter().map(|c| c.eachway(m, &m.zones[z])).filter(|f| f.1 > 0.).collect();
-            let known = row.iter().map(|r| r.3).sum::<f64>() + shut.iter().map(|f| f.1).sum::<f64>() + lumps.iter().map(|f| f.1).sum::<f64>();
             let mut far: Vec<(usize, [f64; 2])> = shut.iter().map(|&(p, t, res)| (p, end_shares(res).map(|s| t * s))).collect();
             far.extend(lumps.iter().map(|&(p, _)| (p, lumped_by[&p])));
-            // (T-4632: its trips with places that have no zone stay the rule's across a border `Borders` moves)
-            let shift = m.known_shift(z, &closed);
-            let known = if shift != 0. { known + shift } else { known };
-            away_z.insert(z, (m.zones[z].dep - known).max(0.));
             rows.insert(z, (row, far));
         }
         // a far zone with no pair over the cut joins the answer only where its bubble is drawn (0.5 trips, the app's
@@ -472,8 +463,6 @@ impl IntercityApi {
             for (dir, weights) in [(0usize, &pop_w), (1usize, &attr_w)] {
                 for (z, &w) in weights.iter().enumerate().filter(|(_, w)| **w > 0.) {
                     let (row, far) = &rows[&z];
-                    // (which end a place with no zone's travellers live at is not known: half each)
-                    head[away + dir] += w * away_z[&z] * sh * 0.5;
                     if !spread.is_empty() {
                         spread.fill((0., 0.));
                         for &(b, out_i, in_i, trips, ..) in row {
@@ -637,7 +626,7 @@ impl IntercityApi {
             return sel;
         }
         let (head, zones) = (&mut sel.head, &mut sel.zones);
-        let (tail, away) = (1 + 8 * np, 1 + 12 * np);
+        let tail = 1 + 8 * np;
         let (mshare, sel_z) = Self::selected_weights(m, market as usize, xy, share);
         head[0] = mshare;
         if mask == 0 {
@@ -657,7 +646,6 @@ impl IntercityApi {
                     continue;
                 }
                 let za = &m.zones[z];
-                let (mut known_kept, mut known_lump) = (0., 0.);
                 // the lumped pairs of the far place being scanned, by end
                 let lumped = std::cell::Cell::new([0f64; 2]);
                 m.zone_row_each(
@@ -666,7 +654,6 @@ impl IntercityApi {
                         let zb = &m.zones[b];
                         let by_end = end_shares(res).map(|s| t * s);
                         let into = if kept {
-                            known_kept += t;
                             has_kept[b] = true;
                             &mut by_kept[b]
                         } else {
@@ -680,8 +667,7 @@ impl IntercityApi {
                             }
                         }
                     },
-                    |p, trips| {
-                        known_lump += trips;
+                    |p, _| {
                         let by_end = lumped.replace([0.; 2]);
                         let pl = &m.places[p];
                         for dir in 0..2 {
@@ -695,11 +681,9 @@ impl IntercityApi {
                         }
                     },
                 );
-                let mut known = known_kept + known_lump;
                 for c in &closed_rules {
                     let (p, trips, res) = c.eachway(m, za);
                     if trips > 0. {
-                        known += trips;
                         let pl = &m.places[p];
                         for dir in 0..2 {
                             if w[dir] > 0. {
@@ -711,17 +695,6 @@ impl IntercityApi {
                             }
                         }
                     }
-                }
-                let shift = m.known_shift(z, &closed);
-                if shift != 0. {
-                    known += shift;
-                }
-                let az = (za.dep - known).max(0.);
-                if w[0] > 0. {
-                    head[away] += w[0] * az * share_sum * 0.5;
-                }
-                if w[1] > 0. {
-                    head[away + 1] += w[1] * az * share_sum * 0.5;
                 }
             }
             let n_far = (0..nz).filter(|&b| has_kept[b] || LEGS_OF_LONG * (by_lump[b][0] + by_lump[b][1]) >= 0.5).count();
@@ -1169,8 +1142,7 @@ impl IntercityApi {
     }
     /// T-3503: the regional layer's legs at 600 m squares `xy` (market metres) of place `market` on a
     /// kind of day over the periods of `mask`, as the zone figures count them: with other places, and
-    /// (T-3509) the longer trips and long commutes between the place's own zones; places with no zone
-    /// left out. Eight numbers a square: at
+    /// (T-3509) the longer trips and long commutes between the place's own zones. Eight numbers a square: at
     /// the home end (longer trips, commutes and everyday outings of the
     /// people living there, there and back) legs, rail legs and walking legs, then the same at the destination end
     /// (other zones' people's longer trips there, commutes of the people working there, outings coming there; airports'

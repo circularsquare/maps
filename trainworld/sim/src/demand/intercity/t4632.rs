@@ -1,7 +1,7 @@
 //! T-4632, T-4634 (notes/T-4617.md): a border table scales a pair's long trips by its ratio (its commutes and outings by
 //! theirs) and a closed border carries no long trips; no table, or one naming no country here, gives today's bits.
 
-use super::tests::{rows_json, solve_all, world_packs, RULE};
+use super::tests::{rows_json, world_packs, RULE};
 use super::*;
 use serde_json::json;
 
@@ -46,12 +46,10 @@ fn held(world: &str, packs: &[String], table: Option<&str>) -> (MarketPacks, Int
 fn bits(v: &[f64]) -> Vec<u64> {
     v.iter().map(|x| x.to_bits()).collect()
 }
-/// Every figure of a composition a border could move: the corridors' trips and commutes, the trips with places that
-/// have no zone, the commute and outing lists and the near totals.
+/// Every figure of a composition a border could move: the corridors' trips and commutes, the commute and outing lists and the near totals.
 fn figures(a: &IntercityApi) -> Vec<u64> {
     let m = &a.m;
     let mut v = bits(&a.corridor_trips());
-    v.extend(bits(&m.cw.leaving_by));
     v.extend(m.cw.commute.iter().map(|e| e.1.to_bits()));
     v.extend(m.commutes.iter().map(|c| c.2.to_bits() as u64));
     v.extend(m.everyday.iter().flat_map(|e| [e.trips.to_bits() as u64, e.walk.to_bits() as u64]));
@@ -59,16 +57,6 @@ fn figures(a: &IntercityApi) -> Vec<u64> {
     near.sort();
     v.extend(near.iter().map(|x| x.1));
     v
-}
-/// Place `p`'s trips with places that have no zone, every site of it selected.
-fn away(a: &mut IntercityApi, p: usize) -> f64 {
-    a.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
-    solve_all(a);
-    let g = a.m.groups.iter().find(|g| a.m.zones[a.m.cell_zone[g.lo]].place == p).unwrap();
-    let xy: Vec<f32> = (0..g.city.len()).flat_map(|i| [g.city.x[i], g.city.y[i]]).collect();
-    let v = a.selection_flows(p as u32, &xy, &vec![1.; g.city.len()]);
-    // starting and ending, half each
-    v[v.len() - 2] + v[v.len() - 1]
 }
 fn near(x: f64, y: f64, tol: f64) -> bool {
     (x - y).abs() <= tol * y.abs().max(1e-300)
@@ -93,9 +81,9 @@ fn a_pairs_trips_scale_by_its_ratios() {
     let p = packs();
     let rows = rows_json(&p);
     let w = world(&rows, "[]");
-    let (_, mut a) = held(&w, &p, None);
+    let (_, a) = held(&w, &p, None);
     // AA-BB far (places 0 and 3 with 2), AA-CC near (0 and 3 with 1); CC-BB keeps the rule's
-    let (_, mut b) = held(&w, &p, Some(r#"{"AA|BB":[2,1],"AA|CC":[0.5,3]}"#));
+    let (_, b) = held(&w, &p, Some(r#"{"AA|BB":[2,1],"AA|CC":[0.5,3]}"#));
     let (ma, mb) = (a.m.clone(), b.m.clone());
     assert!(near(mb.pr(0, 2).bg, 2. * ma.pr(0, 2).bg, 1e-15) && near(mb.pr(2, 0).bg, 2. * ma.pr(2, 0).bg, 1e-15));
     assert!(near(mb.pr(0, 2).bt, 2. * ma.pr(0, 2).bt, 1e-15) && near(mb.pr(2, 0).bt, 2. * ma.pr(2, 0).bt, 1e-15));
@@ -127,13 +115,7 @@ fn a_pairs_trips_scale_by_its_ratios() {
             assert!((held - t).abs() <= 1e-6 * t, "{i}-{j}: {held} in the table, {t} by the pair rules");
         }
     }
-    // trips with places that have no zone keep the rule's, by place and in a selection
-    assert_eq!(bits(&mb.cw.leaving_by), bits(&ma.cw.leaving_by));
     assert!(mb.cw.daily != ma.cw.daily);
-    for pl in [0, 1, 2] {
-        let (x, y) = (away(&mut a, pl), away(&mut b, pl));
-        assert!(x > 0. && near(y, x, 1e-9) && near(y, ma.cw.leaving_by[pl], 1e-6), "place {pl}: {x} -> {y}");
-    }
     // a huge ratio: the border factor held at 1
     let (_, h) = held(&w, &p, Some(r#"{"AA|BB":[1e6,1]}"#));
     assert_eq!((h.m.pr(0, 2).bg, h.m.pr(0, 2).bt, h.m.pr(2, 0).bg, h.m.pr(2, 0).bt), (1., 1., 1., 1.));
@@ -183,13 +165,11 @@ fn closed_borders_carry_no_long_trips() {
         assert!(mo.place_eachway(i, j) > 0. && ms.place_eachway(i, j) == 0., "{i}-{j}");
     }
     assert_eq!(ms.near[&(0, 1)], 0.);
-    assert_eq!(ms.near_was[&(0, 1)], mo.near[&(0, 1)]);
-    // every other pair, the commutes and outings, and the trips with places that have no zone: as open
+    // every other pair, the commutes and outings: as open
     for (i, j) in [(1, 2), (0, 3), (0, 0), (2, 2)] {
         assert_eq!(mo.place_eachway(i, j).to_bits(), ms.place_eachway(i, j).to_bits(), "{i}-{j}");
     }
     assert_eq!((mo.commutes[0].2, mo.everyday[0].trips), (ms.commutes[0].2, ms.everyday[0].trips));
-    assert_eq!(bits(&mo.cw.leaving_by), bits(&ms.cw.leaving_by));
     // a sandbox's ratio on a closed pair scales the rule's factor
     let (_, again) = held(&world(&rows, r#"["AA|BB"]"#), &p, Some(r#"{"AA|BB":[2,1]}"#));
     assert!(near(again.m.pr(0, 2).bg, 2. * mo.pr(0, 2).bg, 1e-15) && near(again.m.pr(0, 2).bt, 2. * mo.pr(0, 2).bt, 1e-15));

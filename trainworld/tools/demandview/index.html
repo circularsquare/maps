@@ -103,8 +103,8 @@ td button {font-weight:600}
   <div id="status" role="status">Loading places…</div>
   <div id="panel"></div>
   <footer>
-    <p>Longer trips by all modes on an average day. <span id="weekday"></span> City totals count both directions and exclude trips within the city. Elsewhere counts departures to areas outside the mapped places.</p>
-    <p>Distances use place centres. National figures exclude elsewhere, which has no distance. Bands starting below 100 km can include commutes and everyday outings.</p>
+    <p>Longer trips by all modes on an average day. <span id="weekday"></span> City totals count both directions and exclude trips within the city.</p>
+    <p>Distances use place centres. Bands starting below 100 km can include commutes and everyday outings.</p>
     <p>Model ÷ real compares each figure with a floor, an estimate or a ceiling. A dash means there is no comparable figure.</p>
     <p>Flights use two May days from FR24, divided by 1.3. Airports go to the nearest centre within 75 km. Connections at the 50 busiest airports make comparisons there uncertain.</p>
     <p>GTMD 2.0 (EUI, CC BY 4.0) includes overnight and same-day visits in 2019. If the nearest places are under 300 km apart, short visits make the figure a ceiling.</p>
@@ -271,8 +271,7 @@ async function select(id, fly) {
   if(!totals) return
   const t = totals[id]
   $('summary').insertAdjacentHTML('beforeend',`<div class="metrics">
-    <div><small>Trips with places</small><strong>${number(t.trips)}</strong></div>
-    <div><small>Elsewhere</small><strong>${number(t.elsewhere)}</strong></div></div>`)
+    <div><small>Trips with places</small><strong>${number(t.trips)}</strong></div></div>`)
   $('status').textContent='Loading pairs…'
   try {
     const data = await ask('city',id)

@@ -74,7 +74,7 @@ function mergePlaces(a: PlaceFlows, b: PlaceFlows): PlaceFlows {
     const q = zones.get(z.gid);
     zones.set(z.gid, !q ? { ...z } : { ...q, all: q.all + z.all, rail: q.rail + z.rail, walk: opt(q.walk, z.walk) });
   }
-  return { all: a.all + b.all, rail: a.rail + b.rail, air: a.air + b.air, car: a.car + b.car, walk: opt(a.walk, b.walk), elsewhere: a.elsewhere + b.elsewhere,
+  return { all: a.all + b.all, rail: a.rail + b.rail, air: a.air + b.air, car: a.car + b.car, walk: opt(a.walk, b.walk),
     places: [...places.values()].sort((p, q) => q.all - p.all), zones: [...zones.values()].sort((p, q) => q.all - p.all) };
 }
 /** the zones still loading (game/loading.ts `zoneLoads`), changing only when the set does */

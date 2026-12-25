@@ -37,8 +37,7 @@ fn corridors_from_the_file_are_those_worked_out() {
         assert!(b.m.cw.table.get().is_none(), "no table made from the file");
         let np = a.m.places.len();
         let (ca, cb) = (&a.m.cw, &b.m.cw);
-        assert_eq!((ca.daily.to_bits(), ca.leaving.to_bits(), ca.place_pairs, ca.commuters.to_bits()), (cb.daily.to_bits(), cb.leaving.to_bits(), cb.place_pairs, cb.commuters.to_bits()));
-        assert_eq!(bits(&ca.leaving_by), bits(&cb.leaving_by));
+        assert_eq!((ca.daily.to_bits(), ca.place_pairs, ca.commuters.to_bits()), (cb.daily.to_bits(), cb.place_pairs, cb.commuters.to_bits()));
         assert_eq!(ca.commute.iter().map(|e| (e.0, e.1.to_bits())).collect::<Vec<_>>(), cb.commute.iter().map(|e| (e.0, e.1.to_bits())).collect::<Vec<_>>());
         // (with zones on two lands, the file's book and the rows whose modes they change)
         crossed += b.m.apart().cross.len();
@@ -52,7 +51,6 @@ fn corridors_from_the_file_are_those_worked_out() {
         // asked for every corridor, the table is made, the same
         assert_eq!(bits(&a.corridor_trips()), bits(&b.corridor_trips()));
         assert_eq!(a.corridor_rows(), b.corridor_rows());
-        assert_eq!(bits(&a.elsewhere(0)), bits(&b.elsewhere(0)));
     }
     assert!(crossed > 0, "no corridor between zones on two lands");
 }

@@ -13,7 +13,7 @@ normalisers' ratio, master's over the scenario's, worked out at the place centre
 `place_eachway`; a near pair is its rows' near total times the ratio of its two directions at the centres. Trips are on
 the average day: a weekday's times the sim's day rate for longer trips, and each pair row's times the touristy tilt of
 its two places (`place_tour`). National rates are residents' one-way legs to market places a resident a day, banded by
-centre distance, without the tilt and without trips to unzoned cells (trip_bands' `elsewhere`).
+centre distance, without the tilt.
 """
 import argparse
 import json
@@ -309,8 +309,8 @@ class Scenario:
 
     def rates(self, countries=None):
         """{country: {"pop", each of BANDS (domestic), "abroad", "km", "km_300", "parts": the same as [ground, far]}}:
-        residents' one-way legs (and km) to market places a resident on the average day, without the touristy tilt or
-        trips to unzoned cells; of `countries` only, if given."""
+        residents' one-way legs (and km) to market places a resident on the average day, without the touristy tilt;
+        of `countries` only, if given."""
         m = self.m
         every = np.arange(len(m.ids))
         mine = every if countries is None else every[np.isin(np.array(m.codes)[m.c], list(countries))]

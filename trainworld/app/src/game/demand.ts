@@ -121,9 +121,8 @@ export { lineLoadsFor } from "./carryLoads";
 
 /** The regional layer (T-117, T-276): trips a day include the commutes between zones; each
  * corridor's trips and rail are both parts together, `commutes` and `commuteRail` the commute legs;
- * T-378: `air` and `car` the rest by plane and by car, `elsewhere` each place's longer trips with
- * places that have no zone, each way. */
-export interface IntercityDemand { version: number; round: number; tripsPerDay: number; railTripsPerDay: number; commuteTripsPerDay?: number; commuteRailPerDay?: number; corridors: Corridors; elsewhere?: number[];
+ * T-378: `air` and `car` the rest by plane and by car. */
+export interface IntercityDemand { version: number; round: number; tripsPerDay: number; railTripsPerDay: number; commuteTripsPerDay?: number; commuteRailPerDay?: number; corridors: Corridors;
   /** T-3503: each place's everyday outings across a zone line with other places, five numbers a
    * place with any (place, legs with an end there, rail legs, walking legs, and (T-2216) legs between two
    * lands that no rail takes, which have no way) */
@@ -644,8 +643,6 @@ export interface PlaceFlows {
   air: number;
   car: number;
   walk?: number;
-  /** T-378: longer trips with places that have no zone (not in `all`) */
-  elsewhere: number;
   /** the places with trips, biggest (all modes) first */
   places: PlaceTrips[];
   /** the far zones with trips, biggest first; their sums equal the places' */

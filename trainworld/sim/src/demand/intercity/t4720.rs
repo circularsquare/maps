@@ -53,7 +53,7 @@ fn far_explorer_and_bubble_trips_are_the_corridors() {
         sum += t;
     }
     let packed = sel.pack(&a.m);
-    let listed = packed[3 + 12 * a.m.places.len() + 1..].chunks_exact(4 + selection::SEL_Z).filter(|r| r[3] as usize == q).count();
+    let listed = packed[selection::Selection::head_len(a.m.places.len()) + 1..].chunks_exact(4 + selection::SEL_Z).filter(|r| r[3] as usize == q).count();
     eprintln!("far zones: {zones} with trips, {shown} over 0.5, {listed} listed, their trips {sum:.1}");
     assert!(listed < 3 * shown.max(1), "the answer lists {listed} far zones, {shown} are drawn");
     assert!(sum > 0.9 * corridor && sum < 1.001 * corridor, "far zone bubbles hold {sum} of the corridor's {corridor}");

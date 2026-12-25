@@ -3,9 +3,7 @@
 //! long trips' border factor (held at 1) and `kc` on its commutes and everyday outings across a zone line, held at 1
 //! over the factor they were made with: the country pair's, or a hand-listed pack pair's own (`named`, T-4683). Applied at
 //! composition: to the pair rules (`pair_trip_rule`, `TripPrep::factors`), to the near totals the rows carry
-//! (`Market::scale_near`), and to the commute and outing lists and the rows' commutes. A place's or zone's trips with
-//! places that have no zone (`Corridors::leaving_by`, a selection's away) keep the rule's: its departures move by what
-//! its trips with the places that have zones move by.
+//! (`Market::scale_near`), and to the commute and outing lists and the rows' commutes.
 
 use super::*;
 
@@ -78,8 +76,6 @@ pub(super) struct Borders {
     local: Vec<f64>,
     /// per ordered pair of places a hand-listed pair of packs holds: the same, held at 1 over the pair's own factor
     named: HashMap<(u32, u32), f64>,
-    /// per country: some pair of it has a long trips' multiplier other than 1
-    touched: Vec<bool>,
 }
 impl Borders {
     /// `zones`: each place's pack id.
@@ -117,9 +113,6 @@ impl Borders {
                 }
             }
         }
-        if !out.long.is_empty() {
-            out.touched = (0..n).map(|i| (0..n).any(|j| out.long[i * n + j] != 1.)).collect();
-        }
         out
     }
     /// The long trips' border factor `b` (the rule's) from a place in country `a` to one in `c`.
@@ -139,9 +132,6 @@ impl Borders {
     pub(super) fn any_long(&self) -> bool {
         !self.long.is_empty()
     }
-    pub(super) fn touches(&self, a: u32) -> bool {
-        self.touched.get(a as usize).copied().unwrap_or(false)
-    }
     pub(super) fn any_local(&self) -> bool {
         !self.local.is_empty() || !self.named.is_empty()
     }
@@ -157,7 +147,7 @@ impl Borders {
 
 impl Market {
     /// The rule's ground and far factors from place i to place j (`pair_trip_rule`'s before `Borders`).
-    pub(super) fn rule_b(&self, i: usize, j: usize) -> (f64, f64) {
+    fn rule_b(&self, i: usize, j: usize) -> (f64, f64) {
         let (p, q) = (&self.places[i], &self.places[j]);
         if p.country == q.country {
             let [kr, kt] = self.rule.domestic_of(&self.countries[p.country as usize]);
@@ -168,7 +158,7 @@ impl Market {
         }
     }
     /// The rows' near totals were made with the rule's border factors: each near pair across a border `Borders` moves
-    /// is multiplied by `near_scale`, the row's own kept in `near_was` for the figures that keep the rule's.
+    /// is multiplied by `near_scale`.
     pub(super) fn scale_near(&mut self) {
         if !self.borders.any_long() {
             return;
@@ -176,7 +166,6 @@ impl Market {
         let moved: Vec<(u32, u32)> = self.near.keys().filter(|&&(p, q)| p != q && self.borders.moved(self.places[p as usize].country, self.places[q as usize].country)).copied().collect();
         for k in moved {
             let (was, s) = (self.near[&k], self.near_scale(k.0 as usize, k.1 as usize));
-            self.near_was.insert(k, was);
             self.near.insert(k, was * s);
         }
     }
@@ -192,56 +181,5 @@ impl Market {
             (now, was) = at(r.km.max(self.rule.onset_km[1]));
         }
         if was > 0. { now / was } else { 1. }
-    }
-    /// `eachway` with the rule's border factors.
-    fn eachway_rule(&self, a: &Zone, b: &Zone) -> f64 {
-        let (r, back) = (self.pr(a.place, b.place), self.pr(b.place, a.place));
-        let d = if r.near { self.zone_km(a, b) } else { r.km };
-        let ((bg, bt), (bbg, bbt)) = (self.rule_b(a.place, b.place), self.rule_b(b.place, a.place));
-        (self.directed_by(bg, bt, r.rel, r.pull, a.g, a.t, b.a, b.ta, d) + self.directed_by(bbg, bbt, back.rel, back.pull, b.g, b.t, a.a, a.ta, d)) * 0.5
-    }
-    /// `place_eachway` with the rule's border factors (and the rows' near totals as they came).
-    fn place_eachway_rule(&self, i: usize, j: usize) -> f64 {
-        let r = self.pr(i, j);
-        if r.near {
-            let k = (i.min(j) as u32, i.max(j) as u32);
-            return self.near_was.get(&k).or_else(|| self.near.get(&k)).copied().unwrap_or(0.);
-        }
-        let (p, q, back) = (&self.places[i], &self.places[j], self.pr(j, i));
-        let ((bg, bt), (bbg, bbt)) = (self.rule_b(i, j), self.rule_b(j, i));
-        (self.directed_by(bg, bt, r.rel, r.pull, p.g, p.t, q.a, q.ta, r.km) + self.directed_by(bbg, bbt, back.rel, back.pull, q.g, q.t, p.a, p.ta, r.km)) * 0.5
-    }
-    /// `zone_place_eachway` with the rule's border factors.
-    fn zone_place_eachway_rule(&self, z: &Zone, j: usize) -> f64 {
-        let r = self.pr(z.place, j);
-        if r.near {
-            return self.place_eachway_rule(z.place, j) * self.place_share(z);
-        }
-        let (q, back) = (&self.places[j], self.pr(j, z.place));
-        let ((bg, bt), (bbg, bbt)) = (self.rule_b(z.place, j), self.rule_b(j, z.place));
-        (self.directed_by(bg, bt, r.rel, r.pull, z.g, z.t, q.a, q.ta, r.km) + self.directed_by(bbg, bbt, back.rel, back.pull, q.g, q.t, z.a, z.ta, r.km)) * 0.5
-    }
-    /// Zone z's trips each way with every other open zone (as `zone_row` counts them, far places' lumps in) and with the places `others` (as
-    /// a selection's far list has them) under the rule's border factors, less what they are: what its departures move
-    /// by, so its trips with places that have no zone stay the rule's (0 where no border of its country moved).
-    pub(super) fn known_shift(&self, z: usize, others: &[usize]) -> f64 {
-        let za = &self.zones[z];
-        let c = self.places[za.place].country;
-        if !self.borders.touches(c) {
-            return 0.;
-        }
-        let kept = |zb: &Zone, t: f64| if t >= self.rule.min_trips || self.lumped(za, zb, t) { t } else { 0. };
-        let mut s = 0.;
-        for (b, zb) in self.zones.iter().enumerate() {
-            if b != z && self.borders.moved(c, self.places[zb.place].country) {
-                s += kept(zb, self.eachway_rule(za, zb)) - kept(zb, self.eachway(za, zb));
-            }
-        }
-        for &p in others {
-            if self.borders.moved(c, self.places[p].country) {
-                s += self.zone_place_eachway_rule(za, p) - self.zone_place_eachway(za, p);
-            }
-        }
-        s
     }
 }

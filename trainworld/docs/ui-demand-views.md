@@ -176,9 +176,7 @@ hover and clicks. They do not enlarge the station's click target.
   the trip rule gives from their side (`Market::residents`) [T-5624], so no longer trip is at both
   the homes and the destinations of one zone. The market's trips between two parts of one zone (its
   longer trips and long commutes, T-3509) count the same way (under Homes where the traveller lives,
-  under Destinations where they go);
-  trips with places that have no zone are left out, as the zone
-  figures leave them out. Each 600 m square takes its 6 km zone's
+  under Destinations where they go). Each 600 m square takes its 6 km zone's
   share as a selection counts it, by people at the homes, attraction at the destinations, jobs at a
   commute's work end (`IntercityApi::zone_legs_day`), and its cells their share of it by their own
   commuters at that end, so a selected bubble's count is its far end's, local and regional.

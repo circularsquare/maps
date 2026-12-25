@@ -514,8 +514,6 @@ export type FromDemand =
       /** the table rows with rail, six numbers each: corridor, rail trips, commute rail legs, its two
        * places, its share flying as a `shareCode` (T-2136) */
       corridorRail?: Float64Array;
-      /** T-378: per place, its longer trips in the period with places that have no zone, each way */
-      elsewhere?: number[];
       /** T-3503: the everyday outings across a zone line with another place in the period, by place and purpose with any:
        * the place, the purpose (`PURPOSE_KEYS` index), then its row as `cityParts`' */
       everydayPlaces?: number[];

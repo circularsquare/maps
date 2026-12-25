@@ -366,7 +366,7 @@ fn intercity_selection_places_conserve_and_rail_is_within_all() {
     let nz = a.zone_count();
     assert_eq!(nz, a.m.zones.len());
     assert!(none[1..head + 4 * nz].iter().all(|v| *v == 0.));
-    assert_eq!(all.len(), head + 7 * nz + 4 * MARKETS + 4 * nz + 6 * E_CROSS.len() * nz + 2);
+    assert_eq!(all.len(), head + 7 * nz + 4 * MARKETS + 4 * nz + 6 * E_CROSS.len() * nz);
     for d in 0..2 {
         let (mut tot, mut rail, mut sx) = (0., 0., 0.);
         for z in 0..nz {
@@ -577,7 +577,7 @@ fn expanded_markets_route_boston_and_washington_and_keep_flow_layouts() {
     solve_all(&mut a);
     let nz = a.zone_count();
     let selected = a.selection_flows(3, &[180000., 0.], &[1.]);
-    assert_eq!(selected.len(), 41 + 7 * nz + 20 + 4 * nz + 6 * E_CROSS.len() * nz + 2);
+    assert_eq!(selected.len(), 41 + 7 * nz + 20 + 4 * nz + 6 * E_CROSS.len() * nz);
     assert_eq!(selected[0], 1.);
     assert!(selected[1 + 8 * 4 + 1] > 0., "Boston to Washington is served");
     let washington = a.selection_flows(4, &[240000., 0.], &[1.]);
@@ -733,9 +733,8 @@ fn zpack(place: usize, (lon0, lat0): (f64, f64), country: &str, inc: f64, road: 
     let nz = keys.len();
     let ng: Vec<String> = (0..nz).map(|z| format!("{}", 2e4 + 1e3 * z as f64)).collect();
     let nt: Vec<String> = (0..nz).map(|z| format!("{}", 3e5 + 1e4 * z as f64)).collect();
-    let dom = vec!["1.0"; nz].join(",");
     format!(
-        r#"{{"place":{place},"zone":"p{place}","frame":{{"kind":"equirect","lon":{lon0},"lat":{lat0}}},"country":"{country}","inc":{inc},"road":{road},"zones":{},"zone_ng":[{}],"zone_nt":[{}],"zone_dg":[{dom}],"zone_dt":[{dom}],"sites":[{}],"cell_pop":[{}]}}"#,
+        r#"{{"place":{place},"zone":"p{place}","frame":{{"kind":"equirect","lon":{lon0},"lat":{lat0}}},"country":"{country}","inc":{inc},"road":{road},"zones":{},"zone_ng":[{}],"zone_nt":[{}],"sites":[{}],"cell_pop":[{}]}}"#,
         serde_json::to_string(&keys.iter().map(|k| [k.0, k.1]).collect::<Vec<_>>()).unwrap(),
         ng.join(","),
         nt.join(","),
@@ -791,7 +790,7 @@ fn resort_towns_join_a_zones_ground_attraction() {
     let (a0, b0, a2, b2) = (r(&a, 0), r(&b, 0), r(&a, 2), r(&b, 2));
     assert!((b0.a - a0.a - 50000.).abs() < 1e-6 * a0.a, "{} {}", a0.a, b0.a);
     assert!((b2.a - a2.a - 20000. * 0.6f64.powf(0.7)).abs() < 1e-6 * a2.a, "{} {}", a2.a, b2.a);
-    assert_eq!((b0.g, b0.t, b0.ta, b0.dep), (a0.g, a0.t, a0.ta, a0.dep));
+    assert_eq!((b0.g, b0.t, b0.ta), (a0.g, a0.t, a0.ta));
     // place 1 sends more to place 0, 100 km off (near: its row's list)
     let near = |row: &Row, p: u32| row.near.iter().find(|n| n.0 == p).unwrap().1;
     assert!(near(&r(&b, 1), 0) > near(&r(&a, 1), 0));
@@ -840,7 +839,7 @@ fn world_rows_add_up_and_open_as_the_game_opens_them() {
     for (a, b) in wt.iter().zip(&nt) {
         assert!((a - b).abs() <= 1e-9 * b.max(1.));
     }
-    assert!(w.m.cw.daily > 0. && w.m.cw.leaving > 0.);
+    assert!(w.m.cw.daily > 0.);
     // far places' zone pairs add up to the places' trips; near places' rows are their zones'
     let m = &w.m;
     for (i, j) in [(0, 2), (1, 2), (0, 1), (0, 0), (0, 3)] {
@@ -1194,7 +1193,7 @@ fn everyday_pairs_by_purpose_in_selections_and_the_explorer() {
         let (xy, share) = sites(market);
         let base = a.unpack_selection(&a.selection_all_day(market as u32, &xy, &share, &[], WEEKDAY as u32, all_q));
         let with = a.unpack_rail(&a.selection_rail_day(market as u32, &xy, &share, &[], WEEKDAY as u32));
-        assert_eq!(base.len(), etail + E_CROSS.len() * 6 * ng + 2);
+        assert_eq!(base.len(), etail + E_CROSS.len() * 6 * ng);
         for (ki, &k) in E_CROSS.iter().enumerate() {
             let o = etail + ki * 6 * ng + 6 * far + 3 * end;
             let want = if k == 0 { 2000. } else if k == 5 { 200. } else { 0. };
@@ -1634,24 +1633,6 @@ fn a_rows_car_cost_sets_the_pairs() {
     let usd = |a: &IntercityApi| a.m.pr(0, 2).car_cost(100., 0.).usd;
     let (none, same, mixed) = (usd(&with(&[])), usd(&with(&[0.15, 0.15, 0.15, 0.15])), usd(&with(&[0.3, 0.15, 0.1, 0.15])));
     assert!((none - same).abs() < 1e-6 && (mixed / none - (0.3 + 0.1) / 2. / 0.15).abs() < 1e-5, "{none} {same} {mixed}");
-}
-#[test]
-fn trips_with_places_that_have_no_zone_add_up() {
-    let packs = air_packs(false);
-    let rows = rows_json(&packs);
-    let mut a = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
-    a.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
-    solve_all(&mut a);
-    let by_q: f64 = (0..PERIODS).map(|q| a.elsewhere(q)[2]).sum();
-    assert!(by_q > 0. && (by_q - a.m.cw.leaving_by[2]).abs() < 1e-6 * by_q, "{by_q} {}", a.m.cw.leaving_by[2]);
-    // every site of place 2 selected: its trips with nowhere in the market are its row's
-    let g = &a.m.groups.iter().find(|g| a.m.zones[a.m.cell_zone[g.lo]].place == 2).unwrap();
-    let xy: Vec<f32> = (0..g.city.len()).flat_map(|i| [g.city.x[i], g.city.y[i]]).collect();
-    let v = a.selection_flows(2, &xy, &vec![1.; g.city.len()]);
-    // (half of them its residents' and half others')
-    let away = v[v.len() - 2] + v[v.len() - 1];
-    assert!((away - a.m.cw.leaving_by[2]).abs() < 1e-6 * away, "{away} {}", a.m.cw.leaving_by[2]);
-    assert!(v[v.len() - 1] > 0.);
 }
 /// T-377: the worker's way: packs held once, composed; all modes from the composition with no
 /// solve, rail from the parts.
@@ -2976,10 +2957,6 @@ fn domestic_levels_move_only_own_residents_domestic_trips() {
         assert!((a - b).abs() <= 1e-9 * b.max(1.), "{a} {b}");
     }
     assert!(IntercityApi::new(&with(r#","domestic":[-0.5,1.0]"#, None)).is_err());
-    // a world pack missing domestic shares is refused when its country has non-unit levels
-    let stale: Vec<String> = packs.iter().map(|p| p.replace(r#""zone_dg":"#, r#""_dg":"#).replace(r#""zone_dg":["#, r#""_dg":["#)).collect();
-    let stale_comp = format!(r#"{{"world":{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{},"places":5}},"zones":[{}]}}"#, RULE.replace(r#""min_trips":0.01}"#, &format!(r#""min_trips":0.01{lv}}}"#)), stale.join(","));
-    assert!(IntercityApi::new(&stale_comp).is_err());
 }
 /// T-3919: the market, given the tram flags as the worker gives every population, holds a tram as the commutes do
 /// (`DemandApi::set_network`): three quarters of a car a section, and its stops tram stops, so a cell walks to at
@@ -3229,7 +3206,7 @@ fn selection_all_and_rail_match_selection() {
 
 /// T-5849: `place_trip_bands` bins cross-pack commutes, cross-pack everyday outings, and resident
 /// long trips into exact straight-line bands, scales by `day_rate`, matches `trips_at` and
-/// `cw.daily` (catching any 2x unit error), and reports `cw.leaving_by`; T-5975: each leg in the
+/// `cw.daily` (catching any 2x unit error); T-5975: each leg in the
 /// scope of its two places' countries.
 #[test]
 fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
@@ -3264,8 +3241,6 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
         assert!((got.commute.iter().flatten().sum::<f64>() - want_c).abs() < 1e-6);
         assert!((got.everyday[0][0][b01] - want_e).abs() < 1e-6, "day {day} errands: {} vs {want_e}", got.everyday[0][0][b01]);
         assert!((got.everyday.iter().flatten().flatten().sum::<f64>() - want_e).abs() < 1e-6);
-        let want_leaving = api.m.cw.leaving_by[0] * day_rate(day, LONGER) as f64;
-        assert!((got.elsewhere - want_leaving).abs() <= 1e-9 * want_leaving.max(1.0));
         // T-5975: place 2 alone is in another country, so place 0's international long trips are
         // all in place 2's band, and its domestic ones (places 1 and 3, near) are not
         let b02 = survey_band(api.m.pr(0, 2).km as f32);
@@ -3313,64 +3288,6 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     let pair_long = all_long(&api2, 0, WEEKDAY) + all_long(&api2, 1, WEEKDAY);
     assert_eq!(api2.place_trip_bands(0, WEEKDAY).long[1].iter().sum::<f64>(), 0.0, "both places are AA");
     assert!(corr_trips > 0.0 && (pair_long - corr_trips).abs() <= 1e-4 * corr_trips, "{pair_long} vs {corr_trips}");
-}
-
-/// T-5998: a place's elsewhere split by destination country from its zones' normaliser parts adds up
-/// to the game's elsewhere with nothing unknown, a country with no place takes exactly the departures
-/// its parts give it, a country whose places draw more than its parts send goes to `short` alone, the
-/// field's cells with no country go to `unknown`, and parts that drifted from the pack are refused.
-#[test]
-fn elsewhere_split_by_country() {
-    use crate::demand::days::{day_rate, AVERAGE};
-    use crate::demand::purpose::LONGER;
-    let packs = world_packs();
-    let api = IntercityApi::new(&composition(&packs, Some(&rows_json(&packs)))).unwrap();
-    let m = &api.m;
-    let place = (0..4).find(|&p| m.cw.leaving_by[p] > 0.).expect("a place with elsewhere");
-    let (lo, hi) = m.place_spans().into_iter().find(|s| s.0 == place).map(|s| (s.1, s.2)).unwrap();
-    let lw = day_rate(AVERAGE, LONGER) as f64;
-    // the zone files' normalisers (`zpack`) split over AA, BB and CC (no place) by `share`; `scale` one zone's;
-    // `code` writes CC's index (-1 makes its parts the field's cells with no country)
-    let parts_as = |share: [[f64; 3]; 2], scale: Option<(usize, f64)>, code: [i32; 3]| CountryParts {
-        zone: format!("p{place}"),
-        countries: ["AA", "BB", "CC"].map(String::from).to_vec(),
-        ng: (0..hi - lo).map(|z| (0..3).map(|c| (code[c], (2e4 + 1e3 * z as f64) * share[0][c] * scale.filter(|s| s.0 == z).map_or(1., |s| s.1))).collect()).collect(),
-        nt: (0..hi - lo).map(|z| (0..3).map(|c| (code[c], (3e5 + 1e4 * z as f64) * share[1][c])).collect()).collect(),
-    };
-    let parts = |share, scale| parts_as(share, scale, [0, 1, 2]);
-    let dep_of = |share: [[f64; 3]; 2], c: usize| -> f64 { m.zones[lo..hi].iter().enumerate().map(|(z, zz)| zz.g * (2e4 + 1e3 * z as f64) * share[0][c] + zz.t * (3e5 + 1e4 * z as f64) * share[1][c]).sum() };
-    let even = [[0.6, 0.25, 0.15], [0.5, 0.3, 0.2]];
-    let got = api.place_elsewhere_split(place, AVERAGE, &parts(even, None)).unwrap();
-    let game = api.place_trip_bands(place, AVERAGE).elsewhere;
-    assert!(got.short_by.is_empty(), "every residual positive: {got:?}");
-    assert!(got.unknown.abs() <= 1e-9 * game, "unknown {} of {game}", got.unknown);
-    let [dom, intl] = got.scoped();
-    assert!((dom + intl + got.short + got.unknown - game).abs() <= 1e-9 * game, "{got:?} vs {game}");
-    let of = |c: &str| got.by_country.iter().find(|e| e.0 == c).map_or(0., |e| e.1);
-    let cc = lw * dep_of(even, 2);
-    assert!(cc > 0. && (of("CC") - cc).abs() <= 1e-9 * cc, "CC {} vs {cc}", of("CC"));
-    assert_eq!(got.home, m.countries[m.places[place].country as usize]);
-    assert_eq!(dom, of(&got.home));
-    // AA's parts all moved to CC: AA's residual is minus its trips with places, so short, and unknown stays 0
-    let to_aa = dep_of(even, 0) - of("AA") / lw;
-    let cut = [[0., 0.25, 0.75], [0., 0.3, 0.7]];
-    let short = api.place_elsewhere_split(place, AVERAGE, &parts(cut, None)).unwrap();
-    let r_aa = lw * (dep_of(cut, 0) - to_aa);
-    assert!(r_aa < 0. && short.short_by.len() == 1 && short.short_by[0].0 == "AA", "{short:?}");
-    assert!((short.short - r_aa).abs() <= 1e-9 * r_aa.abs(), "short {} vs {r_aa}", short.short);
-    assert!(short.by_country.iter().all(|e| e.0 != "AA"), "{short:?}");
-    assert!(short.unknown.abs() <= 1e-9 * game, "unknown {}", short.unknown);
-    let [d2, i2] = short.scoped();
-    assert!((d2 + i2 + short.short + short.unknown - game).abs() <= 1e-9 * game);
-    // CC's parts as the field's cells with no country: counted, as unknown, and no other country moves
-    let none = api.place_elsewhere_split(place, AVERAGE, &parts_as(even, None, [0, 1, -1])).unwrap();
-    assert!(none.by_country.iter().all(|e| e.0 != "CC") && none.short_by.is_empty(), "{none:?}");
-    assert!((none.unknown - cc).abs() <= 1e-9 * cc, "unknown {} vs {cc}", none.unknown);
-    let [d3, i3] = none.scoped();
-    assert!((d3 - dom).abs() <= 1e-9 * game && (d3 + i3 + none.unknown - game).abs() <= 1e-9 * game, "{none:?}");
-    // one zone's parts 1% off its pack: refused, naming the place
-    let e = api.place_elsewhere_split(place, AVERAGE, &parts(even, Some((0, 1.01)))).unwrap_err();
-    assert!(e.contains(&format!("p{place}")) && e.contains("country_parts.py"), "{e}");
 }
 
 // docs/track-and-service.md "Fares and the ledgers"
