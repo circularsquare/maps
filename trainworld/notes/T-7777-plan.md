@@ -74,6 +74,6 @@ Lines: big save 322 open and 4 loops, typical save 45 and 4. 37 spots were tried
 - 2: `trainworld/sim/src/track/wasm/stop_places.rs#best_runs`
 - 3: `trainworld/app/src/workers/oneRead.ts`, `trainworld/app/src/workers/clockQueries.ts#handleQuery`, `trainworld/app/src/map/lineToolAhead.ts#askPath`
 
-**Checks.** 1 and 2: `agent_cargo.py test --full`; no expected result may change; `edit-work.mjs <tree>`: `long-waypoint` and `busy-waypoint` hovers under a quarter of master, no other step higher. At landing: `route_compare.mjs` (scratch/t7735) with no difference, and
-for 2 `many.mjs big 28:621,35:4244 <master> <tree>` (scratch/t7724), "same answers". 3: typecheck and one game run: point at line 35, move on, click; the click is answered after at most one hover. Changelog: one item.
+**Checks.** 1 and 2: `agent_cargo.py test --full`; no expected result may change; `checks/edit-work.mjs <tree> --saves typical`: `long-waypoint` and `busy-waypoint` hovers under a quarter of master, no other step higher. At landing: `route_compare.mjs` (artifacts/trainworld/scratch/t7735/route_compare.mjs) with no difference, and
+for 2 `many.mjs big 28:621,35:4244 <master> <tree>` (artifacts/trainworld/scratch/t7724/many.mjs), "same answers". 3: typecheck and one game run: point at line 35, move on, click; the click is answered after at most one hover. Changelog: one item.
 VERDICT: simplest
