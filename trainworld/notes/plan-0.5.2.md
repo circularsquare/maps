@@ -26,8 +26,8 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7831 | One notice with both costs when a construction buys trains | on master 4f9a08c82 |
 | T-7828 | Track drawn beside a curve follows it smoothly | on master f0c704bcf, full run green |
 | T-7851 | The grey detour text gives the way trains really go (60 of 99 were false) | being built since 17:35 |
-| T-7852 | Trains no longer come back by themselves: T-7739 comes out, as in live | plan written, being checked; 60 to 90 min |
-| T-7853 | A full track hover names the right kind of track | done and reviewed, landing now |
+| T-7852 | Trains no longer come back by themselves: T-7739 comes out, as in live | being built since 18:32 |
+| T-7853 | A full track hover names the right kind of track | on master c6170ce81 |
 | T-7856 | Pages that can't get graphics at the start are counted | done and reviewed, landing now |
 | T-7847 | Opening a 0.4 save never makes a line's way longer | cause found, plan checked; three landings (60, 60, 40 min), the first starts when T-7851 is in |
 | T-7844 | Crossing tracks that don't connect say so | on master af9cf1bb1, full run green |
@@ -37,6 +37,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7836 | Test tour of the detour work, for Anita | tour ready; to Anita once T-7851 is on 8800 |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
 | T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | plan ready, two landings (80 and 60 min); landing 1 starts when T-7851 is in; the price notice is dropped, Anita 12-25: "crossover cost is small. i dont really care about communicating it strictly. consistency is a higher priority" |
+| T-7764 | Clicking a one-way station adds only that station; trains the other way go past | in again (Anita, 12-25 18:35: "please try doing one way stations."); planner readies it now, builder starts when T-7727 landing 1 is in; 3 to 4 hours. E25's wording waits for her |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
 **Out of it, 12-25 16:05: T-7764** (clicking a station adds only that station): its tests showed a real fault, a line left stopping at a one-way station its trains reach the wrong way. It goes in the update after.
