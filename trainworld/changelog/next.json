@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1113",
+      "text": "fixed waypoints near the end of a dead end track being refused",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7447",
+      "by": "t7447",
+      "at": "2026-12-25T02:28:47Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1112",
       "text": "after the map's graphics stop working, the map is drawn in lower quality until you press Reload with my settings",
       "edited": null,
