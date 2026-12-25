@@ -44,7 +44,8 @@ landing of T-7751, after T-7727, by the stop edit's own path (her idea). Look at
 
 ## Waiting on her
 
-Nothing.
+**What counts as a detour** (a-2026-12-25-33; she asked for "a good definition of that that we believe in"). Until she answers, three things keep three names: a **detour** (real distance between two stops in a row against the shortest allowed track, over 1.5 times and 2 km extra); a line that **got longer** on opening
+(against its own saved way, any length, always our fault: T-7847); a crossover that **saves time** (an offer). Real count, 12-25, 24 of the 26 saves: 58 grey lines, 38 true, 13 different lines once repeated saves of one game are counted once; all of game-day-212's are false. `livevsnew/realsum2.mjs`.
 
 ## What is left for 0.5.2, track (told to her 12-25; she asked "how will we stick to this?")
 
