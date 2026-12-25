@@ -1,6 +1,6 @@
 # Plan: 0.5.2, the next update
 
-Kept by the trainworld orchestrator, rewritten in place. Aim told to Anita 12-25: out 12-28 to 12-30; what hasn't landed by the evening of 12-27 goes in the update after. Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
+Kept by the trainworld orchestrator, rewritten in place. Aim told to Anita 12-25 16:15: the last changes in tonight, release checks overnight and 12-26 morning, her test and the publish on 12-26 afternoon or evening, 12-27 if a check finds something. **What isn't on master by 12-26 09:00 goes in the update after.** Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
 
 ## The aim
 
