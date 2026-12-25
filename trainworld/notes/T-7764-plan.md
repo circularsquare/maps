@@ -27,6 +27,7 @@ Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands f
 - No goal is made less true, and there is no new refusal or rollback.
 
 ## Round 4: a click adds only the station clicked (replaces rounds 1 to 3 and the rule and steps below them)
+**Anita, 12-25 13:35, on the three questions:** one click per station also where the line passes both ("yes i said this"); saved lines with a detour: "leave them"; the hover over a one-way station says "One way stop" before the click: "yes". So this round is what gets built; round 3 is not finished on its own.
 Read only, nothing run. Anita, 12-25 13:10: "clicking it should probably just add that one way stop at one way station ... you have to click again if u want it to use some othe runrelated one way station."
 
 **Rule: clicking a station adds that station, for the directions its own platforms serve.** No other station of the complex is taken unless the player clicks or picks it.
