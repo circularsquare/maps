@@ -1,5 +1,8 @@
 # T-7838 plan: only people with a train soon enough can take it, and a first wait counts 30 minutes at most
 
+**Parked, 12-25 16:00 (orchestrator).** Second check: notes/T-7838-check2.md, the model is the simplest, the plan still FAILS on gaps (everyday, between-cities and commute readers that would count removed riders twice).
+Pick up after 0.5.2: the planner closes those gaps on paper, then step 1's count decides. Anita, 12-25: "if this turns out hard to do without sacrificing calculation time, we dont have to do it. it's mostly just a nice to have", and falloffs per type of trip "if that also is hard we dont have to do it". She said yes to lines that stop early losing late riders, and to people staying home on an island with a rare ferry. The trip panel row isn't asked yet.
+
 Third version, 12-25, after the failed check (notes/T-7838-check.md). Written by reading master; no game, build or Rust test was run. Numbers come from small scripts in
 `artifacts/trainworld/scratch/t7838/` (`after.py`, `under.py`, `late.py`, `lines.py`). Sim paths are under `trainworld/sim/src/demand/`, app paths under `trainworld/app/src/`.
 
