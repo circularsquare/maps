@@ -452,13 +452,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
 - T-7628 [P1] {L:map-look} Count lost map graphics after the next release
-  - Context: The fixes are in and wait for a release. Left: count the losses again after it, per version, with scratch/orchestrator/crash7628/rate.py on the server's crashes.json (0.5.1 had 8.4 per 1,000 plays on computers, 0.5.0.6 3.0). A 4-line game that lost its graphics stays unexplained.
+  - Context: Counted 12-25 on 0.5.1.1 (notes/T-7628-count.md): 98 losses in a running page in 13,432 plays on computers, 7.3 per 1,000 (0.5.1: 11.3), 34 of them repeats. The lighter settings for repeats (T-7759, T-7765) go out with 0.5.2. Count again two days after it, 'graphics context' rows without 'start'. Main cause of first losses not known.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
 - T-7719 [P3] {L:map-look} Smooth panning with blueprints on the map
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
+- T-7856 [P2] {L:map-look} Count a page whose map graphics fail at the start (taking, 2026-12-25, agent t7856)
+  - Context: T-7628's count, 12-25 (notes/T-7628-count.md): the failure counter starts after the page is up, so a page showing the graphics screen at start is counted only if the player opens feedback. A player stuck in a loop can't be seen. rate.py counts a refusal at start twice.
+  - Goal: Every page that can't get graphics is counted once, first or again
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
