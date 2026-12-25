@@ -604,7 +604,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-7800 [P2] {L:track-simplify} One helper reads and writes a save's lists
+- T-7800 [P2] {L:track-simplify} One helper reads and writes a save's lists (taking, 2026-12-24, agent t7800)
   - Context: The save code writes and reads each list by hand, about 700 lines more than one shared helper would need. Low risk: the bytes stay the same.
   - Goal: Every list in a save goes through one helper, and saves are the same byte for byte
   - Other: notes/T-7745-b.md item 2
@@ -936,7 +936,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landings refused by a world job and the build setting (codegen-units 4096 in the agent profile) are done: about half the processor time after an edit. Still left: on a full machine a one-line edit takes about 5.4 minutes from asking to the first test, and edit-work.mjs takes 10 to 30 minutes on the big save. notes/build-waits-2026-12-24.md, notes/T-7775.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
-- T-7804 [P2] {L:landings} Builds don't lose their cores to scripts (taking, 2026-12-24, agent t7804)
+- T-7804 [P2] {L:landings} Builds don't lose their cores to scripts
   - Context: Measured 12-24: the track compiler had 34 s of work and waited 146 s more, mostly for a core. Planning scripts and probes run at normal priority on the cores builds claimed, without claiming any. A separate compile check before each filtered test run costs 30 to 42 s and is thrown away.
   - Goal: World jobs, planning and scratch scripts run at idle priority, below builds, and a filtered test run has no separate check before it
   - Other: notes/T-7775.md; notes/build-waits-2026-12-24.md fixes B, D and F; the full check before a report stays
