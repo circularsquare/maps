@@ -71,6 +71,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
 - **Lost districts (12-24, a player's report)**: Mettmann (0.47M, should be in dus) and Erding (0.135M, in mun) are in no region since 0.5: both packs were built from outlines saved 10-17.
   The saved files are in artifacts/trainworld/scratch/t7772/old-caches. Running since 12-24 21:46: t7774-dus (T-7774: rebuild dus,mun, solve DE, freeze). Then tell the main orchestrator the freeze's name (for 0.5.2).
   T-7772, the code half, landed (aa1dd7200). No other region has it: checked against 0.4.7.4's packs and every saved outline.
+- **T-7600 is settled (her words 12-24 late, through its session)**: domestic trips, trips abroad (T-6730) and holiday places (T-6846) come out together; order in notes/T-7600-joint.md. T-7787 (landing A, mine)
+  is with Helium (tree t7787), land it after t7774-dus. T-7788, T-7789 are the trainworld orchestrator's; T-7790 is held for the switch days. They need the world queue empty for a 3 h data pass: agree the dates around Africa.
 - **Nepal, Bhutan, Finland 18 km, Russia 10 km are solved** (freeze 20261224-212851, figures in no-cut-plan.md). Playbook section 8 is done but for: start tiers (`start_difficulty.py --fresh`, after t7774-dus),
   leaderboard tables (`country_table.mjs`, then tell the main orchestrator the server needs a deploy), a look at Kathmandu and Thimphu on 8800. Then close T-7721.
 - **Car cost question** (hers, 12-24): answered by hand estimate (share goes as cost ratio cubed: +5-8% on cars everywhere gives back all riders lost since 0.4), then by the Swiss check: not needed.

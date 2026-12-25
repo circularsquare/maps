@@ -175,7 +175,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Hovering station 4991 for line 50 of a player save takes about 43 s. The station serves one direction only, so the estimate for how short a trip can be leaves it out both ways, and all 44 places along the line are fully priced, the best one last. Planned: notes/T-7724-plan.md.
   - Goal: The hover answers within a few seconds on the big player save
   - Other: notes/T-7618.md
-- T-7737 [P2] {L:edit-speed} Arriving terrain only prices the ground it covers
+- T-7737 [P2] {L:edit-speed} Arriving terrain only prices the ground it covers (taking, 2026-12-24, agent t7737)
   - Context: Each batch of terrain that arrives makes the game price all planned track twice (ensureBlocks calls blueprint_cost, each walking every track). A player with about 573 lines timed 16 s for 9 batches. Also on master, by reading.
   - Goal: A batch prices only the track on its own ground
   - Other: report 1798149558, notes/player-bugs-2026-12-24.md
@@ -309,6 +309,18 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
+- T-7788 [P3] {L:demand-ideas} {after:T-7787} Trips to elsewhere are gone from the code
+  - Context: Domestic long trips (T-7600), landing 0, moves no trip. The rule for trips that go nowhere on the map is dropped with its pipeline readers. Trainworld's landing.
+  - Goal: No code or data names elsewhere trips, and every trip figure is equal
+  - Other: notes/T-7600-plan.md landing 0; notes/T-7600-joint.md
+- T-7789 [P3] {L:demand-ideas} {after:T-7788} Each side of a pair asks for its own rates
+  - Context: Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
+  - Goal: Each side of a pair reads its own nearby and faraway rate, and every trip figure is equal
+  - Other: notes/T-7600-plan.md landing B; notes/T-7600-joint.md
+- T-7790 [P3] {L:demand-ideas} {after:T-7789,T-6730,T-6846} Domestic long trips switch to the two new rules
+  - Context: Domestic long trips (T-7600), landing C. HELD: it changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
+  - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
+  - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -1038,6 +1050,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: About 0.5M people between Düsseldorf and Wuppertal are in no region since 0.5, so stations there never get riders. The old saved outlines are set aside; what's left is the build, Germany's recalculation and a freeze. The code fix for the cause is T-7772.
   - Goal: Düsseldorf's region holds Mettmann and about 2.1M people, in a freeze ready for the next update
   - Other: notes/diag-players-2026-12-24.md part 3
+- T-7787 [P3] {L:world-rebuild} The border fit keeps its near level by itself (taking, 2026-12-24, agent t7787)
+  - Context: Domestic long trips (T-7600), landing A, moves no trip. The border fit reads how many nearby trips each country makes from the rule that landing C takes away; without its own copy it would silently read 1.0 then.
+  - Goal: The border fit has its own near levels and prints the same tables before and after
+  - Other: notes/T-7600-plan.md landing A; order in notes/T-7600-joint.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
