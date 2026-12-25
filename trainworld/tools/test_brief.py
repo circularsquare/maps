@@ -499,8 +499,8 @@ class CommittedPlan(unittest.TestCase):
         self.git("add", "trainworld")
         self.git("commit", "-q", "-m", "code")
         for files, model, script, kind in (
-                ("net/a.rs,tools/test_a.py,checks/a.mjs,docs/x.md", "opus", "builder.py", "sim"),
-                ("app/src/a.ts", "opus", "builder.py", "logic"),
+                ("net/a.rs,tools/test_a.py,checks/a.mjs,docs/x.md", "gemini-4-neon-medium", "gemini_agent.py", "sim"),
+                ("app/src/a.ts", "gpt-6.3-astra", "codex_agent.py", "logic"),
                 ("checks/a.mjs", "gpt-6.3-astra", "codex_agent.py", "tooling")):
             out, (launch, start) = self.invoke("--files", files)
             self.assertEqual(launch[launch.index("--model") + 1], model)

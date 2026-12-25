@@ -41,7 +41,7 @@ def display_name(model):
 
 def code_model(files, tests):
     production = {entry.partition("#")[0] for entry in files if not entry.startswith("trainworld/checks/")} - set(tests)
-    return "opus" if production else "astra"
+    return "neon" if production and all(p.startswith("trainworld/sim/") for p in production) else "astra"
 
 
 def checker(builder_model):

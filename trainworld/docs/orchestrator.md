@@ -28,9 +28,8 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
 - **Agent count:** `TARGET_AGENTS`, `MAX_AGENTS` and `UPNEXT_MIN` in `tools/tasks.py`. Keep the board full whenever planned work is ready,
   and keep plans ahead of free slots.
 - **Which model does what** (`tools/worker_models.py`):
-  - Code follows `code_model` there: Opus until 12-25, then Neon (`gemini_agent.py`) for sim-only tasks and Astra (`codex_agent.py`) for
-    the rest, Opus only when neither can. Neon and Astra need no rationing. The function has no date in it: change it on 12-25, then
-    cut this line to what follows.
+  - Code follows `code_model` there: Neon (`gemini_agent.py`) for sim-only tasks, Astra (`codex_agent.py`) for the rest, Opus only when
+    neither can. Neon and Astra need no rationing.
   - **Opus effort is medium for everything.** Pass `effort: medium` in the Agent call as printed. A task that fails its review twice or
     spins moves to high, and she is told.
   - **Helium** (`--model helium`, a trial): a task of about 45 minutes or less whose plan or finding names the files and the
