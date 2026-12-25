@@ -8,3 +8,5 @@
 
 **Call made mid-build, 12-25 15:46 (orchestrator, answering t7841's question 1):** Leave it uncommitted and skip the rebase; the landing agent rebases when it lands. Finish the three fixes, the game check, typecheck and gates, then report. Question: "T-7841 resumed: requested rebase via agent-tree.mjs rebase t7841 automatically commits dirty work as WIP, while worker rules say never commit. I propose running that specific rebase command only as requested and leaving its automatic WIP in place. Confirm this exception or leave uncommitted for landing?"
 
+**Call made mid-build, 12-25 15:47 (orchestrator, to t7841):** One more check before you report: node trainworld/checks/i18n.mjs must exit 0 in your tree (gates.mjs doesn't run it).
+
