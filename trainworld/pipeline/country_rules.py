@@ -434,6 +434,7 @@ SOLVE_REGIONS = {"CHN": {"Beijing Municipality": "jingjinji", "Tianjin Municipal
 ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germany"),
              "CAN": ("A", "canada"), "JPN": ("A", "japan"), "BRA": ("C", "brazil"),
              "CHN": ("C", "china"), "KOR": ("C", "korea"), "IND": ("C", "india"),
+             "HKG": ("C", "district_jobs"), "SGP": ("C", "district_jobs"),
              "NGA": ("D", "nigeria"), "USA": ("A", "usa"), "PRI": ("C", "usa"), "AUS": ("C", "australia"),
              "IDN": ("C", "admin_totals"), "PHL": ("C", "admin_totals"), "KHM": ("C", "admin_totals"),
              "LAO": ("C", "admin_totals"), "NZL": ("C", "admin_totals"), "IRN": ("C", "admin_totals"),

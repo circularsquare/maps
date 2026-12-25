@@ -650,6 +650,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `realauto.py`, `realauto.json`, `realauto_keep/`: automated real-network builds and ship list
 - `realgraph.py`, `real_extra.py`: real-network snap graphs and freight/abandoned archives
 - `calib.py`, `calib_lon.py`, `calib_par.py`, `calib_sdj.py`, `calib_seo.py`, `calib_tor.py`, `calib_tyo.py`: calibration runner and city targets
+- `district_jobs.py` and `district_jobs.csv` distribute jobs by district in Hong Kong and Singapore.
 - `tier0.py`, `admin_totals.py`: global tier-0 adapter and generic census-unit scaler
 - `usa.py`, `tiger_counties.py`, `spread.py`, `wfh.py`, `group_quarters.py`, `lumps.py`: US census/LODES/ACS adapter and helpers
 - `canada.py`, `england.py`, `france.py`, `germany.py`, `japan.py`, `japan_zones.py`, `japan_zones.json`: tier-1 country adapters

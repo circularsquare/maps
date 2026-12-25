@@ -1,0 +1,6 @@
+{
+ "task": "T-7689",
+ "iso": "HKG",
+ "set": {"hon": {"module": "district_jobs", "archetype": "C"}},
+ "why": "Use the Planning Department's 2021 district employment shares for Hong Kong on rebuild."
+}

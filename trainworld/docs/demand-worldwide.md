@@ -950,12 +950,13 @@ notes/T-420.md has the tables.
   Singapore 0.7 by judgement), else DB1B for a US airport (Atlanta 0.45), else 1. The national table
   also holds an operator's or statistics office's newer year where Wikidata's is old (T-4657: Doha,
   Jeddah, Riyadh, Dammam, Kuala Lumpur, Sydney, 2024).
-- **Airport staff** (T-4657, Anita 2026-11-28). Where jobs are tier 0's proxy (no workplace counts),
+- **Airport staff** (T-4657, Anita 2026-11-28). Where tier 0 spreads jobs across a pack or within a district (`district_jobs`),
   each airport's land (the points within 3 km of its OurAirports point) is topped up to its staff:
   a published count in `enrich_airports.AIRPORT_STAFF` (Incheon 94,000, Hong Kong 60,000), else 800
   a million passengers both ways (published counts run 500-1,300). The jobs come from the rest of the
-  pack, so its total stays; an airport the proxy already gives more keeps them. Staff are ordinary
-  commuters. Packs with workplace counts (LODES, BRES, INSEE, the Pendleratlas, DENUE, Japan's census
+  pack or, in Hong Kong and Singapore, from other cells in the airport's district. Its share stays fixed.
+  An airport that already has more jobs keeps them. Staff are ordinary
+  commuters. Other packs with workplace counts (LODES, BRES, INSEE, the Pendleratlas, DENUE, Japan's census
   mesh, Shanghai's census) have them already and are left alone, as are airports on a guest's land
   (Gibraltar's), whose published jobs count them. It is in tier 0's jobs step, so a pack gets
   it when it is built again (a world run's row, a hand pack's `build_city.py`); the light pass does

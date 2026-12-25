@@ -777,6 +777,7 @@ sources. Each field comes from the row or a rule:
   | australia | population by 2021 census SA1 (ABS ArcGIS layer, no account) | every Australian row, zones too (T-1857) |
   | china | population by township | every mainland row, zones too |
   | korea | the 2025 census by si, gun and gu (`admin_totals` config KR) | every Korean row |
+  | district_jobs | jobs and jobs_url only. Each district gets its share from `district_jobs.csv` of population times the World Bank employment rate per resident. Tier 0 spreads jobs within districts, including airport staff. `district_jobs.py check hon sin` compares live packs with this split. | Hong Kong and Singapore |
   | admin_totals | census totals by unit (`country_rules.ADMIN_TOTALS_CONFIGS`) | rows of a country with an entry and no module of its own |
   | india, nigeria | none | |
 
