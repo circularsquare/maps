@@ -18,9 +18,9 @@ Every long trip, by any way of travelling, is one of four kinds.
 - **Domestic and abroad have separate pots, for both kinds.** Neither takes trips from the other, so either can be retuned
   without moving the other.
 - **Geography sizes the domestic pot.** Nearby: a full pot (the same for everyone, by income) x the share of the people around
-  you who are in your country; closer people count more, people across a border less, people behind a closed one not at
-  all. Dutch 72%, Swiss 61%, Luxembourg 11%, US and North Korea 99%. Faraway: how much of the country is far away.
-- How much people across a border count in that share is a setting of its own, starting at today's border numbers. It is
+  you who are in your country; closer people count more, people across a border less (people behind a
+  closed one too: Armenia loses 4% by it). Dutch 72%, Swiss 61%, Luxembourg 11%, US and North Korea 99%. Faraway: how much of the country is far away.
+- How much people across a border count in that share is to be a setting of its own (one stored number with trips abroad until T-6730's landing F), starting at today's border numbers. It is
   not the border number trips abroad use, and does not move when that is retuned.
 - So with today's trips abroad, a person's total of long trips does not depend on the size of the country.
 - Richer countries make more long trips, dampened: half the income is about 60% of the trips. The US level is the top.
@@ -122,7 +122,7 @@ Shanghai falls well under real.
 ## Inconsistencies (12-24: she agreed 1 to 3 are to be fixed: 1 and 3 with trips abroad, 2 with the holiday work;
 4 is solved by the size of the nearby domestic pot, her call)
 
-1. Density boost is half strength for domestic, full for abroad.
+1. Density: domestic, dense places only draw (0.75); abroad, people in them also make more. Her call for abroad is averaging inside each country.
 2. Holiday places count for faraway trips, not nearby ones.
 3. Nearby domestic grows with the people within reach; nearby abroad does not (abroad keeps today's rule).
 4. People in small countries make more long trips in all (a year: Luxembourg 59, Netherlands 53, US 37), since the
