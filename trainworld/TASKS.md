@@ -63,6 +63,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
   - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
   - Other: notes/T-7709-plan.md 'Follow-up B'
+- T-7837 [P3] {L:world-tooling} Sites split between two map extracts are lost
+  - Context: GDAL drops a relation when some of its ways lie outside the extract, as with Bristol's university (35 of 38 in its own). Nine packs lose a campus this way. Schools, hospitals, parks and terminals are read the same way, never counted. Conversion patched the campuses only until each pack's next rebuild.
+  - Goal: A count by kind says whether it matters; if so, the closed rings an extract holds are kept
+  - Other: notes/T-6921.md. Assembling relations across extracts was judged too heavy 12-25
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
@@ -446,9 +450,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
-- T-7834 [P2] {L:map-look} Attraction tooltip says double click opens Wikipedia
-  - Context: Anita 12-25: nothing tells a player that double clicking an attraction opens its Wikipedia page (T-7822). Last line of the tooltip, her words: 'Double click to open Wikipedia'. Plan: notes/T-7834-plan.md.
-  - Goal: The tooltip's last line says it wherever the double click works
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -696,7 +697,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve
   - Context: Her 12-25, Manila: extended past Pasig River Ferry, the new track clips through the platform. It climbs to the bridge 490 m too early, so the station never pushes it aside. Plan: notes/T-7828-plan.md
   - Goal: Track drawn beside a curve follows it smoothly, climbs only before the water, and bends around platforms.
-- T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet
+- T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet (taking, 2026-12-25, agent t7829)
   - Context: Her 12-25: one track deleted from each of two double pieces leaves two singles that don't meet, and the diverging warning shows. Plan: notes/T-7829-plan.md
   - Goal: The converging and diverging warnings show only where two joined tracks can't be used.
 - T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture
@@ -843,7 +844,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7821 [P3] {L:checks} No builder starts in a tree a full run uses
   - Context: 12-25: landing 2 of T-7801 started in tree t7801 while the full Rust run on master's landing used it; the run ended with no usable result and had to be redone. finish would also have removed the tree.
   - Goal: Starting or resuming an agent in a tree with a landing's test run going is refused, naming the run; finish refuses while a worker runs there.
-- T-7824 [P3] {L:checks} The edit size check can warn again or goes (taking, 2026-12-25, agent t7824)
+- T-7824 [P3] {L:checks} The edit size check can warn again or goes
   - Context: 12-25: edit-size.mjs on T-7738's tree lists 3,779 cases of work that grows with the network and isn't on its list, most in files that landing didn't touch, so nobody can see a new one. 50 are kept.rs refresh. Not run on master to compare. edit-work.mjs counts real edits on two saves already.
   - Goal: Decide with figures whether it finds anything edit-work misses: if so its list is right and short, if not it is deleted
 - T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release
