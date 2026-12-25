@@ -19,22 +19,24 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 
 ## Still wanted in it
 
-| Task | For players | State 12-25 15:20 |
+| Task | For players | State 12-25 16:05 |
 |---|---|---|
-| T-7681 | A line's view says when trains go a long way around, and marks where | landing now; landing 2 (a button that shortens it) may wait |
-| T-7829 | No wrong one-way warning between two single tracks | landing now |
-| T-7387 | Track arrows and plus stay with a station selected; then a minus beside each plus | landing 1 lands next; landing 2 may wait |
-| T-7764 | Clicking a station adds only that station | closing steps, then review |
-| T-7818 | A longer platform grows to the free side | third round of fixes |
-| T-7828 | Track drawn beside a curve follows it smoothly | being built |
+| T-7841 | Long trips can be picked in the purpose dropdown | landing now |
+| T-7818 | A longer platform grows to the free side | full run 1,427 pass, one outdated refusal being changed; then edit speed, saves, review |
+| T-7828 | Track drawn beside a curve follows it smoothly | last correction, then full run and Anita's Manila save |
+| T-7844 | Crossing tracks that don't connect say so | being built |
+| T-7845 | A broken line says what's wrong and what to build | after T-7844; plan ready, texts and icons have Anita's yes |
+| T-7387 | A minus beside each plus on selected track | landing 1 in; landing 2 being built, may wait |
 | T-7830, T-7832 | Paler blue blueprint arrows and station circles | held for her yes to the look |
-| T-6172 | Construct button for a whole selection | starts when T-7681 is on master |
-| T-7836 | Test tour of the detour work, for Anita | written; second pass on the next 8800 |
+| T-7836 | Test tour of the detour work, for Anita | second pass on the next 8800; the gap examples (gaps.txt) are with her |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
 | T-7727 B | Waypoints build the crossovers they need, like stops | may wait |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
-In since 12:55: T-7739, T-7801, T-7806 L1, T-7802, T-7785, T-7788, T-7815, T-7816, T-7823, T-7822, T-7834, T-7825, T-7817.
+**Out of it, 12-25 16:05: T-7764** (clicking a station adds only that station): its tests showed a real fault, a line left stopping at a one-way station its trains reach the wrong way. It goes in the update after.
+**Must be answered first:** which of the 95 detours in the held player saves (T-7835) our own load makes; the track lead has it. One of ours holds the update.
+
+In since 15:20: T-7681 L1, T-7829, T-7824, T-7387 L1, T-7821, T-7843, T-6172. In since 12:55: T-7739, T-7801, T-7806 L1, T-7802, T-7785, T-7788, T-7815, T-7816, T-7823, T-7822, T-7834, T-7825, T-7817.
 
 Not in it: new modes and the long trips switch (trips at home, abroad, holiday places, then Europe's border commutes): 0.6.
 
