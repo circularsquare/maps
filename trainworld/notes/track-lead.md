@@ -40,7 +40,7 @@ landing of T-7751: after a drawing the line gets its crossover, one undo with it
 
 ## Waiting on her
 
-R33's new wording, for T-7751 landing 1 (her first answer: keep the old words; asked again with only "or track" added).
+Nothing.
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 
@@ -146,4 +146,4 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 ## Handed over, and waiting
 
-T-7751 landing 1: can start now; needs her yes on R33 before it lands.
+T-7751 landing 1: can start now; R33's wording is approved (12-25), nothing else waits.
