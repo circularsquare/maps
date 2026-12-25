@@ -40,6 +40,11 @@ Small countries get theirs from rooms and nearby trips (100 km up, M a year, no 
 
 **Known misses:** Florida still at about half to a third of its counts; Seoul - Jeju a quarter; places reached by car or train and not in the list (national parks, lakes); islands without a place of their own (Ishigaki, Key West); seasons; Goa and Sochi are rough. Denver and Salt Lake City are left out on purpose: hubs, whose counts hold people changing planes.
 
+**Weak spots of the list, found 12-25** (she asked, after faults in the abroad list; the trips abroad session's `t6730-plan/r15/domloss.py`, faraway arrivals only):
+- **Catania, Palermo and Kota Kinabalu: proposed off, hers to say.** They were sized from flyers alone, and an island with no quick way over the sea has flyers anyway: Kuching, an ordinary city, has 5.1M a year both ways against Kota Kinabalu's 6.3M. Without them the list takes 5% from Italy's other places (14% with) and 4% from Malaysia's (15%); Naples loses 6% (18%), Kuching 8% (29%) (`s3/domloss3.py`, sizes of the rest not solved again).
+- The 15% limit is on a country's other places together; single ones lose more: Barranquilla 26%, Jeddah 24%, Medina 23%, Ho Chi Minh City 20%, Bangkok 18%. No real figure to say whether that is wrong.
+- The pot is fixed, so ordinary pairs lose what holiday places gain, and most shown were already low: Tokyo - Osaka 118.0 to 108.7 (138.5 counted), New York - Atlanta 15.0 to 12.4 (24.9). New York - Chicago and New York - Los Angeles get closer.
+
 # The build
 
 **Data pass: yes, one small one.** Only the nearby half needs it: it changes the sum behind `zone_ng`. The whole near sum over people and extras is 49 to 57 core-minutes (measured, 1.9-2.3 ms a zone x 1.53M zones) plus about 10 to rewrite the files: **20 to 30 min on 3 or 4 cores**. `near_open` is remade by the same command.
