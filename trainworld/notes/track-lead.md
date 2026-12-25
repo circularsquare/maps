@@ -22,21 +22,18 @@ Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a d
 Her 12-25 evening ask, planned: T-7387 (notes/T-7387-plan.md): arrows and plus stay with a station selected, clicking an arrow picks that track the whole way, a minus beside each plus with the platform moving inward, a tooltip on the mixed
 levels icon. Two landings; I look at the screenshot of the bar before she tests.
 
-Detours (when it is done: DECISIONS.md, top of Track). **T-7847, mine to plan** (cause and plan go in `notes/T-7847.md`, no deadline: Anita 12-25 "please dont worry much about release timing"; part of 0.5.2): opening a 0.4 save makes detours (the mend, `wasm/mend.rs`). Of the ten longest: 3 made so, also in live 0.5.1.1; 2 ways
-back a 0.4 save doesn't hold; 5 the TX line, a crossover missing. Longer than in live: polska line 29 (90 km), game-day-324 line 90 (4 km each way); shorter: its line 16. Reader `a15f1676cb3bd582f` looks for the cause, and for a mend step that runs more often than in live. Data: `artifacts/trainworld/scratch/livevsnew/`.
+Detours (when it is done: DECISIONS.md, top of Track). **T-7847, mine to plan** (cause and plan in `notes/T-7847.md`): opening a 0.4 save makes detours (the mend, `wasm/mend.rs`). Same in live: Rybnik - Katowice, polska line 54, game-day-324 line 76. New since live, all 41 saves by `line_stop_s`: only Tarnów - Kielce's way back (641.4 > 732.7 km; its
+missing crossover has no room, T-7558-trace) and line 125 (+0.9 km). Reader `a15f1676cb3bd582f` looks for the cause.
 Refresh of all 87 lines with a detour (her ask, told her): 24 have exact stops; of 63, 3 cured, 12 with automatic crossovers on. Routing saved lines with a detour again on opening (her yes: "ok that seems fine"; nothing built, never where the player picked) goes into T-7847 if it covers those 3, not by itself.
 Lines with exact stops get the grey text and nothing else (her 12-25). T-7681 landing 2, the "Find a shorter route" button, is dropped ("a bit clunky and ideally we would jut automatically do it at some pt"): T-7850, Someday. **Her 12-25: "have we been moving at all our just circling?"** Partly circling: Tarnów - Kielce was
 measured 12-23 and traced 12-24 (notes/T-7558-trace.md: no room for the crossover), then found again 12-25. So: read the old notes before starting a reader.
 **Her 12-25, on my asking to leave those lines if the fix isn't small:** "i dont wanna just drop things because we've been struggling with them. we should make a judgement that it doesnt matter before dropping", and "is it cuz u keep asking me the same question ive already asnwered?" It was: saved lines with a detour were put to her at 10:08, 13:15, 16:05 and by me twice, each time for a slightly different cause.
 Settled, don't ask again: opening a save never makes a line's way longer. It matters (141 km for 1.8 km, by our own load), so T-7847 gets the fix its cause needs, small or not. Before proposing to drop anything: say what a player sees, how many lines or saves, and why that's fine. Before asking: grep asks-log.jsonl for the topic, not the exact case.
-T-7828 (Pasig) looked at, fine to land; a picture of Comandante St from the landed build is to come: does the platform outline cross the new pair there too?
-
 Red strips from the orchestrator's detour tour (12-25), replayed in Node on the 14:16 build, scripts in `artifacts/trainworld/scratch/redstrips/`: Boston line 126 "routed rows apart" is real, one joint (node 8427), where two one-way
 singles meet a two-way single that starts halfway between them, about 3 m from each on the ground (3.96 in map units, which that check doesn't convert). The line runs. 4 other saves have none (7 more ran out of time), so no task unless a newer save shows it.
 Poland's "parted rails" and Boston line 233's "drawn gap" are checks on the page's drawing: the sim's rows for Poland agree with their strokes to 0.5 m. To be looked at again on the next 8800, a task only if they're still there.
 
-Landed 12-25, looked at: T-7829 (e68b24531; the row is her wording, her day 70 save loses its one false badge, other saves unchanged; no game run) and T-7681 landing 1 (c3aa5a197; the row, the dots and the ring show on C19, the row is
-indented 40 px by `.sub`, sent back). The full run over both was still going. `anchor_cut` in `wasm/stations.rs` breaks ties on distance alone when a new station lands level with another on the same piece: rare, no task.
+`anchor_cut` in `wasm/stations.rs` breaks ties on distance alone when a new station lands level with another on the same piece: rare, no task.
 
 T-7387 landing 1 (d09601be0) looked at 12-25: fine, tried in the game on a quad of 4 pieces with a station. Landing 2, the minus, is next. The T-7681 indent goes in with T-6172.
 Gaps (her 12-25: "gap UI is a bit confusing"): T-7844 (crossing tracks marked where they cross, sim) and T-7845 (icons in the flat junction style: "oh yeah those look great, the icons", new texts, app, after it), both planned and approved for 0.5.2. A line broken until a stop is taken off and on: first
@@ -60,6 +57,7 @@ The update's whole list is `notes/plan-0.5.2.md` (orchestrator's), closed: only 
 3. **T-7845, a broken line says what's wrong and where.** Done: she has seen the icons and texts on 8800.
 4. **T-7851, the grey detour text is true** (60 of 99 were false; a fault in what is already in). Done: every grey length equals what trains run (`line_stop_s`).
 
+Still to look at before she tests: Comandante St from the landed T-7828 (does the platform outline cross the new pair?), T-7387 landing 2, T-7830, T-6172, T-7844.
 In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7764, then T-7782.
 
 How I keep to it:
