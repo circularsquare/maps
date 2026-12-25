@@ -886,6 +886,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'if something is holding up many agents for substantial periods of time we reallyneed to be looking into it at high priority'. On 12-24 about 31 of 57 builder hours went to waiting on builds and runs; a Rust test build takes 5 to 19 minutes, and edit-work on the big save went from 3 to 10-30 min.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
+- T-7776 [P1] {L:checks} Checks that cost agents time get quicker
+  - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
+  - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
+  - Other: notes/checks-review-2026-12-24.md; drops and moving the full Rust tests wait for Anita
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
