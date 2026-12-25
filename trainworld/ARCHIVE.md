@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release (2026-12-25): held-saves.mjs --detours lists every detour in the held player saves and, against an earlier list, which are new, gone, longer or shorter; run by hand before a release. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-7841 [P2] {L:demand-ideas} Long trips back in the purpose dropdown, dark green (2026-12-25): Long trips is a purpose like the others in the dropdown, Settings, One Rider and the breakdowns, in dark green, with figures that match the All purposes slice. Close check (Neon): done.
+- T-6172 [P2] {L:track-drawing} Construct button for the selected blueprints (2026-12-25): with blueprints selected, the bar's Construct button shows their price and builds exactly those pieces and stations, and C does the same; with none selected, C builds every enabled blueprint. Close check (Neon): done.
 - T-7843 [P2] {L:small-fixes} The line panel opens on older Firefox (2026-12-25): hover tags and the profile's close-up ask for popovers only where the browser has them, so the line panel opens on older Firefox; a normal Chrome still shows tags above dialogs. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7821 [P3] {L:checks} No builder starts in a tree a full run uses (2026-12-25): a tree is marked while its full Rust run is going, and a builder can't start in it nor finish remove it until the run ends. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7824 [P3] {L:checks} The edit size check can warn again or goes (2026-12-25): edit-size.mjs, its stored list, its coverage build and test-only code are deleted; it found nothing edit-work misses in the last three weeks. Close check (Neon): done.

@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1142",
+      "text": "added Long trips to the purpose dropdown and changed its color to dark green",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7841",
+      "by": "t7841",
+      "at": "2026-12-25T20:56:54Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false
+    },
+    {
+      "id": "c1141",
+      "text": "select blueprints and press C or click Construct to construct just those pieces and stations",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6172",
+      "by": "t6172",
+      "at": "2026-12-25T20:53:59Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c1140",
       "text": "fixed the line panel not opening on older versions of Firefox",
       "edited": null,

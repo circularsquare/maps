@@ -302,9 +302,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
-- T-7841 [P2] {L:demand-ideas} Long trips back in the purpose dropdown, dark green (taking, 2026-12-25, agent t7841)
-  - Context: Anita 12-25: 'im also confused why long trips dont show up in this drop down', then 'ok yeah lets add them back ... long trips as darkish green'. T-305 took them out at her ask, so FILTER_PURPOSES and asFilter drop them and other lists build on that.
-  - Goal: Long trips can be picked in the map's purpose dropdown like any purpose, in dark green everywhere
 - T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
   - Context: Anita 12-25: split long trips 'so that we can see where resort towns are', 'we can do holidays as yellow'. Goes with the long trips switch in 0.6. Each zone needs the holiday share of its draw stored before H2 and H3 run, or it costs another run. Needs a plan; notes/T-7842.md.
   - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
@@ -491,7 +488,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
-- T-7831 [P3] {L:track-drawing} The notice for trains bought isn't overwritten
+- T-7831 [P3] {L:track-drawing} The notice for trains bought isn't overwritten (taking, 2026-12-25, agent t7831)
   - Context: Seen in T-7739, 12-25: when a construction makes the game buy trains by itself, the notice 'More trains bought for $10M.' is replaced at once by the construction's own message, so the player doesn't see why more money went than quoted.
   - Goal: After such a construction the player sees both what it cost and what the trains cost
 - T-7832 [P2] {L:track-drawing} Blueprint stations look blueprint while editing stops
@@ -712,7 +709,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind
   - Context: Seen making the detour tour, 12-25 on 8800 bdac198c4: copy a line, then delete the copy. The group the two shared stays, with one line in it.
   - Goal: Deleting a copied line leaves no group with a single line that the player didn't make
-- T-7844 [P2] {L:track-rework} Crossing tracks that don't connect say so
+- T-7844 [P2] {L:track-rework} Crossing tracks that don't connect say so (taking, 2026-12-25, agent t7844)
   - Context: Gap tour stop 3, 12-25: where a line needs two tracks that cross without connecting, the ring says 'No track here for 0.89 km' over track that exists. pair_gap (wasm/gap.rs) only starts from loose track ends and pairs a far end with the crossing. Track lead's diagnosis, for 0.5.2.
   - Goal: The ring on such a crossing says 'These tracks don't connect', with no dots along real track
 - T-7845 [P2] {L:track-rework} A broken line says what's wrong and what to build
@@ -850,9 +847,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
-- T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release (taking, 2026-12-25, agent t7835)
-  - Context: Needs T-7681: its line_detours finds lines whose trains go a long way around. Run it over all held player saves with the live version and the release candidate and list which detours are new, gone, longer or shorter, by save and line. Run by hand before a release, not per task.
-  - Goal: A release that gives any player's line a new detour is noticed before it goes out
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
