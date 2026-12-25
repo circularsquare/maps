@@ -264,6 +264,57 @@ Causes were read from the code, the server's failure counts and older messages; 
 - **General fix, not filed**: a lost map takes the same steps down as running out of memory (`retryPlan`: fewer workers, no intercity trips, less detail, no trips), on every device.
   T-7628-plan2.md has it as "Next update"; it was left out. Small: the steps exist.
 
+#### What the in-game reports' system info says (added 19:46)
+
+Every report since 0.5.0.5 (111) was read again with its data, and the 834 older ones (from 10-28) for the same players' cards and for how common this was before.
+11 of them are about lost graphics by their data (the table has a 12th, below), plus 1798137745 by its words (saving a picture, T-7716; left out below). 1798095069 is no longer in the inbox; its row is from the tables above.
+"Others" are the reports without a loss, one per player and device.
+
+| Id | Version | Browser | Card | Memory | Map canvas | Lines | Workers | Open | Lost / back | What it was doing |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1797872062 | 0.5.0.5 | Chrome 150, Mac | Intel Iris 6100 | 8 GB | 1722x1280 | 345 | 2 | 22 min | 5 / 2 | Trips finished; lost about 12 min before the report |
+| 1798090655 | 0.5.1 | Chrome 159 | AMD Radeon 15E7 * | 16 GB | 1308x940 | 360 | 6 | 3 min | 3 / 0 | Calculating again after a change to a station's track direction |
+| 1798091666 | 0.5.1 | Chrome 126 | ? | 4 GB | 1920x920 | none | 2 | 4 min | 4 / 0 | No save, no trips yet; lost as they started to build |
+| 1798095069 | 0.5.1 | Chrome 158 | ? | 4 GB | 1028x590 | 4 | ? | 14 min | 3 / 0 | Trips finished; probably laying track |
+| 1798099453 | 0.5.1 | Chrome 159, phone | Mali-G68 * | 8 GB | 720x804 | 267 | 5 | 2 min | 3 / 0 | First calculation |
+| 1798101009 | 0.5.1 | Chrome 159, phone | ? | 4 GB | 970x1128 | 123 | 1 | 2 min | 3 / 0 | First calculation |
+| 1798101244 | 0.5.1 | Chrome 159 | ? | 8 GB | 975x627 | 114 | 2 | 22 min | 6 / 3 | Calculating again after laying track |
+| 1798117644 | 0.5.1 | Chrome 159, Windows | AMD Radeon 15E7 * | 8 GB | 1421x939 | 239 | 6 | 7 min | 3 / 0 | Calculating again after a change to a line's stops |
+| 1798119411 | 0.5.1 | Chrome 159 | ? | 16 GB | 1603x926 | 260 | 3 | 7 min | 6 / 3 | Trips finished; lost within seconds of a change |
+| 1798091500 | 0.5.1 | Edge 159 | ? | 8 GB | none | ? | ? | 0 min | - | Refused at the start, from an earlier page's loss |
+| 1798103564 | 0.5.1 | Chrome 159, phone by its text | ? | 4 GB | none | ? | ? | 1 min | - | The same |
+| 1798136285 | 0.5.1 | Edge 159 | ? | 8 GB | none | ? | ? | 2 min | - | The same; the text says: after changing a platform |
+
+\* From an older report by the same account with the same memory, so probably the same device. No report has the driver version, the pixel ratio, the station count or the page's memory;
+the system is read from the card's name.
+
+**What stands out**
+- **Memory**: 10 of 12 have 4 or 8 GB, against 12 of the 40 others on 0.5 whose browser says. None of the 13 with 32 GB lost it. Unlikely to be chance (p 0.002).
+- **Version**: 10 of the 36 inbox reports from 0.5.1 have a loss, 0 of 78 from 0.4.7.4, 2 of 186 from the 0.5 betas. Older reports carry the same data, so the rise is real.
+  The failure counts disagree on 0.5.0.5, which they put level with 0.5.1.
+- **Save size**: 7 of the 9 with a known moment have 114 to 360 lines, against 15 of 44 others with 100 or more. Probably real (p 0.03). The two small ones both have 4 GB.
+- **Browser**: all are Chrome or Edge, none of 17 others on Firefox or Safari (p 0.03). Partly how it is seen: iPhones kill the whole tab instead.
+
+**What could be chance**
+- **Card**: known for 4 of 12, and all 4 share the computer's or phone's memory: Intel, ARM, and twice the same AMD chip (15E7, laptop chips). That chip is 4 of the 187 Windows players whose chip we know.
+  A lead, from two reports. No other card family repeats.
+- **Window**: not bigger than the others' (middle 1.3 million pixels against 1.5).
+
+**The open guess isn't settled.** 5 of the 9 were calculating trips, but so were 13 of 27 others with 100 or more lines. 4 of the 9 weren't, so calculating can't be the only cause.
+A big network is drawn and calculated at the same time, so those can't be told apart. The two small ones rule out a big network as the only cause. What fits all 9 is graphics running short on a
+device with little memory, or a big save. No report measures graphics memory, so that is still a guess.
+
+**For T-7759's plan**
+- Supported: stepping down on computers too, by save, and plain drawing at once.
+- Not supported: "none of T-7628's seven reports shows" drawing as the cause. 1797872062 and 1798119411 had finished their trips, with 345 and 260 lines. Fewer cores and no trips may not help those.
+- So drawing at pixel ratio 1 is worth adding to the plain drawing after a loss, not leaving for later. It cuts every canvas, on screens above 1 only. How many of these had such a screen isn't known.
+
+**The Discord player** (1585804752044691549): 1797872062 is probably theirs. It came at 11:54 on 12-21, between their two Discord messages (11:43 and 12:37), with the same error, every suggested fix tried, and a network
+just rebuilt. No name or station count confirms it. It gives the message ("Maps graphics topped working in this browser", their typing), the browser and the Mac above. Trips were finished. It says nothing about 12-24.
+
+**One more field**: the card's name in the line kept from a loss. 0.5.1.1 names the card only if the same page had graphics before, so a page refused at the start still says nothing (3 of the 12).
+Master's kept line already has memory, cores, pixel ratio and the tool, but not the card. The plan's section 4 adds whether trips were being calculated again.
+
 ### In the game, 0.5.1.1
 
 | Id | What | Verdict |
