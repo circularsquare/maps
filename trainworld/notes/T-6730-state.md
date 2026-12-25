@@ -1,5 +1,10 @@
 # T-6730 planning session: where it stands (12-24, 22:00; the older sections below are 12-23)
 
+## Now (12-24 night): design agreed, plan being rewritten
+She agreed the model (top of T-6730.md): the domestic rule as it is over the whole world, times one number per country pair, no pot size of its own for
+abroad (1 x W), countries drawing by people x income as the domestic weights already do. Open points 1 and 2 below are closed; 3 stands as told to her;
+4 waits for T-7600's rooms rule; 5 comes last. Next: T-6730-plan.md rewritten to this, checked, and T-7600 told.
+
 ## Hand-over (12-24, 22:00): she moves to her other account; start here
 The session that wrote this is the trips abroad planning session (she talks to it directly about the design; it builds nothing,
 edits only `notes/T-6730*.md` and `T-7559.md`, commits them by explicit path, never pushes). Its last design question to her
