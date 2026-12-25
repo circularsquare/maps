@@ -86,6 +86,8 @@ NO_PID_HOURS = 6
 IDLE_S = 600                    # a claim quiet this long stops counting
 SAMPLE_S = 30                   # least time between two measurements of a claim
 MAX_GAP_S = 90                  # the most quiet one gap can add: nobody saw what ran in a longer one
+LOCK_WAIT_S = 45                # longer than LOCK_STALE_S, so a call outlasts a lock left behind
+LOCK_STALE_S = 30
 GAVE_UP_S = 120                 # how long a claim that gave up keeps its place
 BUSY = 0.05                     # of one core. Idle sessions read up to 0.005, working claims mostly 0.95 and up (notes/T-7551.md)
 AGENTS = {"claude.exe", "agy.exe", "codex.exe"}     # their own CPU is an agent talking, not a job
@@ -321,16 +323,57 @@ def owner_of(chain, procs):
 SANDBOX_REFUSED = "from inside the sandbox"
 
 
+def os_lock(f):
+    """Take the system's lock on an open file, without waiting; the system drops it when the process ends."""
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
 class Locked:
-    """Agents in different sessions claim at once; without this one write can undo another."""
+    """Agents in different sessions claim at once; without this one write can undo another.
+
+    Callers take the system's lock on <ledger>.oslock, then make <ledger>.lock with their pid in it.  The second is all
+    that copies of this script from before 12-25 know, and they leave it empty.  So a pid found there under the system's
+    lock was left by a process that has ended."""
     def __enter__(self):
         p = ledger_path()
         self.path = p.with_name(p.name + ".lock")
+        end = time.monotonic() + LOCK_WAIT_S
+        try:
+            self.guard = open(p.with_name(p.name + ".oslock"), "ab")
+        except OSError:             # a sandbox that can't write here: making the lock below says so
+            self.guard = None
+        try:
+            self.take(end)
+        except BaseException:       # an importer may catch the exit and live on: it must not keep the lock
+            if self.guard:
+                self.guard.close()
+            raise
+
+    def take(self, end):
+        while self.guard and not os_lock(self.guard):
+            if time.monotonic() >= end:
+                self.give_up()
+            time.sleep(0.05)
         denied = 0
-        for _ in range(100):
+        while time.monotonic() < end:
             missing_denied = False
             try:
-                os.close(os.open(self.path, os.O_CREAT | os.O_EXCL))
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                try:
+                    if self.guard:
+                        os.write(fd, str(os.getpid()).encode("ascii"))
+                finally:
+                    os.close(fd)
                 return
             except FileExistsError:
                 pass
@@ -347,15 +390,28 @@ class Locked:
                     "agent_cargo.py test takes --ignored, --nocapture, --save and --secs with no bare --."
                 )
             try:
-                if time.time() - self.path.stat().st_mtime > 30:    # left by a crash
+                left = self.guard and self.path.stat().st_size
+                if left or time.time() - self.path.stat().st_mtime > LOCK_STALE_S:
                     self.path.unlink(missing_ok=True)
+                    continue
             except (FileNotFoundError, PermissionError):
                 pass
             time.sleep(0.1)
-        sys.exit(f"{self.path} has been held for 10 s; delete it if nothing is claiming")
+        self.give_up()
+
+    def give_up(self):
+        sys.exit(f"{self.path} has been held for {LOCK_WAIT_S} s; delete it if nothing is claiming")
 
     def __exit__(self, *exc):
-        self.path.unlink(missing_ok=True)
+        try:
+            for _ in range(20):
+                try:
+                    return self.path.unlink(missing_ok=True)
+                except PermissionError:     # Windows: something has it open; if it stays, the next call removes it
+                    time.sleep(0.05)
+        finally:
+            if self.guard:
+                self.guard.close()
 
 
 def load():

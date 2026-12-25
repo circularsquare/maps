@@ -34,6 +34,7 @@ served.json.tmp
 # the shared core ledger changes on every claim:
 cores.json
 cores.json.lock
+cores.json.oslock
 cores.json.tmp
 
 # Local game screenshots and diagnostic plots, outside the trainworld source tree.

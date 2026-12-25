@@ -457,6 +457,57 @@ class Idle(unittest.TestCase):
         self.assertIn(f"dropped hand (2 cores): its session (pid {job.pid}) ended", cores("list").stdout)
 
 
+# Takes the ledger's lock and keeps it until it is killed.
+HOLD = """
+import sys, time
+sys.path[:0] = sys.argv[1:3]
+import cores, twpaths
+with cores.Locked():
+    print(cores.ledger_path().with_name("cores.json.lock"), flush=True)
+    time.sleep(60)
+"""
+
+
+class Lock(unittest.TestCase):
+    def setUp(self):
+        testroot.make(self)
+        self.lock = twpaths.ledgers()["cores"].with_name("cores.json.lock")
+
+    def holder(self):
+        p = subprocess.Popen([sys.executable, "-c", HOLD, str(CORES.parent), str(Path(twpaths.__file__).parent)],
+                             stdout=subprocess.PIPE, text=True, creationflags=NO_WINDOW)
+        self.addCleanup(p.communicate)
+        self.addCleanup(p.kill)
+        self.assertEqual(Path(p.stdout.readline().strip()), self.lock)
+        return p
+
+    def seconds_to_list(self):
+        start = time.monotonic()
+        r = cores("list")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return time.monotonic() - start
+
+    def test_a_killed_holders_lock_is_dropped_at_once(self):
+        p = self.holder()
+        p.kill()
+        p.wait()
+        self.assertTrue(self.lock.exists())
+        self.assertLess(self.seconds_to_list(), 8)
+        self.assertFalse(self.lock.exists())
+
+    def test_a_live_holder_keeps_others_out(self):
+        self.holder()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            subprocess.run([sys.executable, str(CORES), "list"], capture_output=True, timeout=3, creationflags=NO_WINDOW)
+
+    def test_an_older_copys_lock_is_waited_for_until_stale(self):
+        self.lock.write_bytes(b"")
+        with self.assertRaises(subprocess.TimeoutExpired):
+            subprocess.run([sys.executable, str(CORES), "list"], capture_output=True, timeout=3, creationflags=NO_WINDOW)
+        os.utime(self.lock, (time.time() - 31,) * 2)
+        self.assertLess(self.seconds_to_list(), 8)
+
+
 class Order(unittest.TestCase):
     """T-7820: free cores go to whichever claim has waited longest."""
 
