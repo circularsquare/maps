@@ -11416,7 +11416,7 @@
    "order": 109,
    "id": "hon",
    "name": "Hong Kong",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "HKG"
@@ -11456,25 +11456,37 @@
     "satellites": [
      11197,
      11209
-    ]
+    ],
+    "rebuilt_for": "T-7814"
    },
    "run": {
-    "run_batch": "20261026-041632",
-    "built": "2026-10-26T04:17:59",
-    "gated": "2026-10-23T00:17:11",
-    "shipped": "2026-10-26T04:38:18",
+    "run_batch": "20261225-100838",
+    "built": "2026-12-25T10:38:25",
+    "shipped": "2026-12-25T11:33:54",
+    "claim": "20261225-100838",
+    "again": "T-7689: their jobs by district now come from published tables",
     "steps": {
-     "build": 20.8,
-     "stations": 0.8,
-     "places": 2.0,
-     "coarse": 0.4,
-     "routes": 9.1,
-     "merge": 0.6,
-     "nocar": 1.0,
-     "everyday": 0.8
+     "build": 300.6,
+     "stations": 13.1,
+     "places": 14.0,
+     "routes": 47.6,
+     "merge": 1.8,
+     "everyday": 1.6
     },
+    "built_sha": {
+     "json_sha256": "2637b11f6dbafa52a3c1e5f849a3d3c5a5be851305b0180384472829b90cce10",
+     "bin_sha256": "d2f2a9fc293e8ca491805b7cac5483a38c95db357728d59d08cc0be2384c73c1"
+    },
+    "built_on": "436dce2c5239cfef",
+    "gated": "2026-12-25T10:44:01",
     "gate": {
-     "warn": []
+     "warn": [
+      "pop_vs_plan 1.2069046406322899"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "4def4bb68831219e15b8b3153206f216fa9a597cf7c360cd7a4dd9806b957695",
+     "bin_sha256": "e84446051152c8f04830bc5785867f0e599eadb9e1c36b74631095eb41387d9e"
     }
    }
   },
@@ -16047,7 +16059,7 @@
    "order": 160,
    "id": "sin",
    "name": "Singapore",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "SGP"
@@ -16139,26 +16151,37 @@
     "hand": {
      "task": "T-3287",
      "why": "Singapore's west (Anita 2026-11-13): Tuas, Pioneer, Western Islands, Lim Chu Kang, Marina South, Changi Bay added; no residents, so the people share rule left them dead space"
-    }
+    },
+    "rebuilt_for": "T-7814"
    },
    "run": {
-    "run_batch": "20261113-005637",
-    "built": "2026-11-13T00:59:58",
-    "gated": "2026-11-13T01:01:25",
-    "shipped": "2026-11-13T01:27:35",
+    "run_batch": "20261225-100838",
+    "built": "2026-12-25T10:47:48",
+    "shipped": "2026-12-25T11:33:55",
+    "claim": "20261225-100838",
+    "again": "T-7689: their jobs by district now come from published tables",
     "steps": {
-     "build": 24.4,
-     "stations": 0.7,
-     "places": 2.9,
-     "routes": 17.4,
-     "merge": 0.6,
-     "nocar": 1.0,
-     "everyday": 0.7
+     "build": 42.5,
+     "stations": 5.0,
+     "places": 7.6,
+     "routes": 28.7,
+     "merge": 2.0,
+     "everyday": 1.4
     },
+    "built_sha": {
+     "json_sha256": "aa0c8b7add772d309a00bfd9512dddce009cf27c58b96eb8a8900a096d78155c",
+     "bin_sha256": "3b857ce6db17cd2f7649e970c4bf1ca84b1a037d02324af1a4ad8c99cd0f484d"
+    },
+    "built_on": "7c164249cc722308",
+    "gated": "2026-12-25T10:50:39",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "8fe7abc8c8d54c5ecbae7670055b3543266bcf9ec0bd67d822c019a277cd5677",
+     "bin_sha256": "ec506a690e7e83ae1778dfa6bada256c9547fa7a883adcdc48381e03b71f44b9"
     }
    }
   },
