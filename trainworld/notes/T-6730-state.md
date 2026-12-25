@@ -53,6 +53,18 @@ the candidate's other two rules): Norway's real trips fit under no border from a
 3, Macau more than 3. Totals at x1.2: 14.78M at 1.5, 15.10M at 2, 15.43M at 2.5, 15.77M at 3. No count of no-border trips exists to fit it to. My
 recommendation is now **2 x W**: the smallest round size that works for all but Iceland and Macau, and nearest domestic. Awaiting her answer.
 
+**Then she questioned the bigger pot itself (12-24 night):** "can't we just have international border multiplieres go above 1.0x? then norway can get a
+2.5x or something?" and "im wondering if we need "pots" at all for abroad. i thought we were just applying multipliers per country pair." She is right:
+numbers over 1 are needed at every size (41% of trips at 1 x W, 29% at 2, 25% at 2.5), so "real must fit under no border" was no reason for a bigger pot.
+**My recommendation is now 1 x W: the domestic rule over the whole world, its own size, times one number a pair; no number of its own for abroad.** It
+replaces the 2 x W and 2.5 x W recommendations here. Her answer is awaited, on this and on richer countries drawing more visitors.
+- 1 x W against 2 x W (r14/one10.txt): 14.49M against 15.10M a day; Norway 8.9 / 9.1, Japan 0.66 / 0.77; Mexico City 7.4% / 10.5% of Mexico's trips abroad,
+  Tokyo 35.1% / 36.1%; Tokyo to Korea 5,341 / 8,345. Norway to Spain's number is 14 at 1 x W, Norway to Sweden's 0.87.
+- Without pots (r14/nopot11.txt; no division by the place's own world sum, same no-border total). Faraway only: nearly the same everywhere (14.48M), but
+  Tokyo 29.8%, Mexico City 4.5%. Nearby too: dense borders grow: Netherlands 6.9 to 9.0 a person (real 4.7), China to Hong Kong 320,000 to 426,000
+  (real 240,000), Germany to Netherlands 130,000 to 179,000 (real 85,000). So the pots stay as part of the shared rule, mostly for nearby trips.
+- If she wants it simpler still: the faraway sum could go for one world number, at the cost of the two city shares above.
+
 **For the rewrite, from the T-7600 session (12-24 night, after its plan check; details T-7600-joint.md section 4, T-7600-plan.md landing B and "Order
 around the switch"):** its landing B gives all four numbers of a place (leaving and arriving, nearby and faraway) for a domestic or an abroad pair, so F
 changes only the answers abroad and visitors need no pass of their own (85 min). The four switches (domestic, income by region, visitors, F) are ONE
