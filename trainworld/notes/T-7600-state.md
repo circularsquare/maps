@@ -524,5 +524,8 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   after it, so I suggested the order: this model, holiday places, then trips abroad.
 - 12-24, night: the chosen model is counted exactly and all-trips.png is on it (exact.py rewired the drawing scripts to pot.json).
   Running: the plan draft (s2/inventory/plan-draft.md). Then: review it, move it to notes/T-7600-plan.md, plan check, show her.
+- 12-24, night: the plan draft is in notes/T-7600-plan.md, at the plan checker (s2/plancheck/report.md). Asked her: density boost full
+  in place of half? One update with trips abroad, or two? If full: refit both world numbers, rerun the pile-up test, redo the plan's
+  figures and all-trips.png.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
