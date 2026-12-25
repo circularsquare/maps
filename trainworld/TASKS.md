@@ -30,9 +30,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Closure: delete the unmoved-data/work guard in built_dirs.py and notes/T-5933/move.py once t5933-move has run; Russia's rows' solve_region set by a queue job under the plan lock.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-6435 [P2] {L:world-tooling} An orchestrator's inbox is recorded again when its session resumes (taking, 2026-12-25, agent t6435)
-  - Context: The app resumes a session per message with a new pipe; inbox.py records it only at handoff.py status, so queue lines fall back to the main orchestrator. Fix: the SessionStart hook calls inbox.record on resume (through the settings changer). Also (notes/world-tooling-survey-2026-12-15.md item 4): handoff.py status --world shows queue, stalled asks, run locks, STOP and fit board holds.
-  - Goal: Queue and board lines reach the world-data orchestrator after every resume, and one status command shows all live world state
+- T-6435 [P2] {L:world-tooling} One status command shows all live world state
+  - Context: The inbox half is in: reports.py show, rebuildq.py status and add record a resumed session's new address. Left (notes/world-tooling-survey-2026-12-15.md item 4): the world state is spread over rebuildq.py status, stalled.py, the run locks, the STOP file and the fit board's holds.
+  - Goal: handoff.py status --world shows the queue, stalled asks, run locks, STOP and fit board holds
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
