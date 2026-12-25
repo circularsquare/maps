@@ -13,7 +13,7 @@ Every long trip, by any way of travelling, is one of four kinds.
 | | Domestic | Abroad |
 |---|---|---|
 | **Nearby** (25 km up, fades out 300-700 km) | The pot shrinks where many of the people around you are foreign. Closer and bigger places get more. | As in the game today |
-| **Faraway** (fades in 300-700 km) | The more of the country is far away, the more trips. A place gets trips by its share of the country, denser and holiday places more, closer ones slightly more (twice as far, about 40% fewer). | As in the game today |
+| **Faraway** (fades in 300-700 km) | The more of the country is far away, the more trips. That pot is then shared among the faraway places: bigger, denser, holiday and closer ones get more (twice as far, about 60% fewer). | As in the game today |
 
 - **Domestic and abroad have separate pots, for both kinds.** Neither takes trips from the other, so either's number of
   trips can be retuned without moving the other. Not so the constants both are built from (income, how trips fall with
@@ -109,11 +109,11 @@ Every long trip, by any way of travelling, is one of four kinds.
 - Income / country, official: Beijing 2.08, Shanghai 2.16, London 1.41, Mississippi 0.70, Moscow 2.23, Jakarta 1.60, Okinawa 0.76. Trips at 0.7: Beijing 1.67x, London 1.27x.
 - Nothing downloaded; put to her 12-24.
 
-## How close it is (exact count, 126 countries; s2/short/final.txt)
+## How close it is (exact count, 126 countries; s2/short/final2.txt, split 1.4)
 
 | Typical country is off by | Today | New model |
 |---|---|---|
-| Trips over 300 km | 1.96x | 1.55x |
+| Trips over 300 km | 1.96x | 1.58x |
 | Trips of 100-300 km | 1.41x | 1.50x |
 
 Known misses: Norway, Sweden and Finland make about half the real trips over 300 km; Russia and Brazil about twice too many or
