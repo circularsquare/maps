@@ -35,6 +35,9 @@ let host: ClockHost | null = null;
 export function setClockHost(h: ClockHost) { host = h; }
 
 export const saveSlotsState = signal<Omit<Extract<FromClock, { kind: "saveSlots" }>, "kind">>({ slots: [], active: "autosave", game: 0, writable: true, at: 0, backups: [] });
+/** The game in hand is being saved to leave it (`ClockHost.leave`): on until that fails or is given up on, so it stays on
+ * while the page goes. */
+export const leavingGame = signal(false);
 /** When the game was last saved by hand in this page (T-1251). */
 export const savedByHand = signal<number | null>(null);
 /** T-3734: the stamp of the game in hand, `loaded`'s `game` (the worker's load count): per-game page state starts

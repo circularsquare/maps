@@ -541,7 +541,6 @@
   "cities.colPoints": "Points",
   "cities.sortPoints": "Sort by points",
   "cities.deactivate": "Deactivate cities for performance",
-  "cities.deactivateUnsaved": "Save this network before deactivating cities.",
   "cities.inactive": "Inactive",
   "citiesBar.title": "Deactivating cities",
   "citiesBar.count": "{cities, plural, =0 {No cities will be inactive} one {# city and {lines, plural, one {# line} other {# lines}} will be inactive} other {# cities and {lines, plural, one {# line} other {# lines}} will be inactive}}",

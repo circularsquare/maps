@@ -7,7 +7,7 @@ import { pickAll, pickResult } from "../game/pickCities";
 import { t, tSeries } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { live } from "../map/live";
-import { reloadIntoGame } from "../workers/clockClient";
+import { leavingGame, reloadIntoGame } from "../workers/clockClient";
 import { watchSelectionHeight } from "./Blueprint";
 import { Chip } from "./widgets";
 
@@ -31,7 +31,7 @@ export function CitiesBar() {
       <div class="cb-actions">
         <button class="btn text" onClick={() => pickAll(!all)}>{all ? t("citiesBar.activateAll") : t("citiesBar.deactivateAll")}</button>
         <button class="btn text" onClick={() => live.tools?.exit()}>{t("toolNotes.cancel")}</button>
-        <button class="btn text" disabled={!changed} onClick={() => reloadIntoGame({ inactive: list })}>{t("citiesBar.save")}</button>
+        <button class="btn text" disabled={!changed || leavingGame.value} onClick={() => reloadIntoGame({ inactive: list })}>{t("citiesBar.save")}</button>
       </div>
     </div>
   );

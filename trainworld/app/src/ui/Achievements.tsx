@@ -46,10 +46,11 @@ function LeftButtons() {
 }
 
 function DeactivateButton() {
-  const on = tool.value === "cities", viewing = !!saveSlotsState.value.viewing;
-  const tip = viewing ? t("cities.deactivateUnsaved") : t("cities.deactivate");
+  const on = tool.value === "cities", tip = t("cities.deactivate");
+  // a viewed network is saved as the player's own when the pick is
+  const canSave = !!saveSlotsState.value.viewing || canReloadIntoGame();
   return (
-    <button type="button" class={"btn icon" + (on ? " on" : "")} data-tip={tip} aria-label={tip} aria-pressed={on} disabled={!on && (!canReloadIntoGame() || !builtCities().size)}
+    <button type="button" class={"btn icon" + (on ? " on" : "")} data-tip={tip} aria-label={tip} aria-pressed={on} disabled={!on && (!canSave || !builtCities().size)}
       onClick={() => (on ? live.tools?.exit() : startPickingCities())}><Icon.citiesOff /></button>
   );
 }

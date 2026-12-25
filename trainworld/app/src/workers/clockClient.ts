@@ -66,7 +66,7 @@ import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pen
 import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } from "../map/clickMap";
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
 import {
-  downloadSave, endOpening, gameStamp, lastSlot, numberedAt, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
+  downloadSave, endOpening, gameStamp, lastSlot, leavingGame, numberedAt, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
   storageErrorText, toStartMenu, type GameChoice, type LeaveRequest,
 } from "./clockSaves";
 import { attachClockFeeds } from "../game/clockFeeds";
@@ -75,7 +75,7 @@ import type { WorkedFigures } from "./protocolWorked";
 
 export {
   backupPending, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
-  exportSlot, filePending, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openView, pageWith,
+  exportSlot, filePending, gameStamp, importGame, leaveToMenu, leaveViewed, leavingGame, manageSaveSlot, newGame, openView, pageWith,
   reloadIntoGame, reloadTarget, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
 } from "./clockSaves";
 export type { GameChoice } from "./clockSaves";
@@ -663,6 +663,7 @@ export class ClockClient {
     clearTimeout(this.leaving?.timer);
     if (this.leaving?.save === "posted") this.leftIgnored++;
     this.leaving = null;
+    leavingGame.value = false;
   }
   private finishLeave(error?: string) {
     const request = this.leaving;
@@ -673,6 +674,7 @@ export class ClockClient {
       say(why, true);
       if (!request.tolerant) return request.failed?.(why);
     } else if (request.save === "saved") askBeforeLeaving(false);
+    leavingGame.value = true;
     request.go();
   }
   async leave(request: LeaveRequest) {
@@ -689,6 +691,7 @@ export class ClockClient {
     }
     const next: Leaving = { ...request, ...(reuse?.instead ? { instead: reuse.instead } : {}), save: reuse ? reuse.save : "preparing" };
     this.leaving = next;
+    leavingGame.value = true;
     if (next.pending) {
       // The worker may not exist yet, or may already be saving for a different destination.
       try { await writePending(next.pending); }

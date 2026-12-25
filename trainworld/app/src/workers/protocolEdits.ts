@@ -444,7 +444,8 @@ export type ToClock =
   | { kind: "diagramCut"; cities: string[]; stations: number[]; stops: number[] }
   /** T-1196: the page reloads into another game: save the one in hand, keep `pending` (the game the
    * reloaded page opens, when not a slot) and let go of the slot; answered with "left". T-7505: `inactive`: the save
-   * written has these inactive cities; if it can't be written the game goes on with the ones it has */
+   * written has these inactive cities (a viewed network is given a slot, as Save does); if it can't be written the
+   * game goes on with the ones it has */
   | { kind: "leave"; pending?: Pending; finalizeLine?: number; inactive?: string[] }
   /** T-4408: the page stopped waiting for a leave and plays on: the slot is held again */
   | { kind: "stay" }

@@ -542,7 +542,6 @@
   "cities.colPoints": "Column heading of the points column in the Cities tab.",
   "cities.sortPoints": "Hover of the Points column heading.",
   "cities.deactivate": "Icon button at the top left of the Cities tab: opens a map where the player picks cities to make inactive, so the game uses less memory and calculates trips faster.",
-  "cities.deactivateUnsaved": "Hover of the disabled Deactivate cities button while the player looks at a network someone shared, which isn't one of their saved games yet.",
   "cities.inactive": "Word for a city the player has made inactive: in its row in the Cities tab, in place of its trips bar, and in the city's panel.",
   "citiesBar.title": "Name of the map mode where the player picks cities to make inactive, at the map's bottom left as \"Placing track\" is for the track tool.",
   "citiesBar.count": "First row of the Deactivate cities bar, updated at each click on a city: what will be inactive once the game is saved and reloaded. cities, lines: counts, e.g. 3 and 14.",
