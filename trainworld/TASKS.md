@@ -761,7 +761,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7736 [P2] {L:track-rework} Lines run on four tracks set two up, two down (taking, 2026-12-24, agent t7736)
+- T-7736 [P2] {L:track-rework} Lines run on four tracks set two up, two down
   - Context: Two live 0.5.1.1 reports on 12-24. Tracks are joined by position, never by direction, so an up track can meet a down track and no train passes; the game says "No route near X" about a stop and never names the joint. 11 shapes, on master too (notes/T-7736.md).
   - Goal: Such a line runs, or the game says which joint is missing
   - Other: notes/player-bugs-2026-12-24.md, Third look
@@ -932,7 +932,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Rust test builds take 5 to 19 minutes since a one line change rebuilds all the track code, and edit-work takes 10 to 30 on the big save. The landing refusal part is done. See notes/build-waits-2026-12-24.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
-- T-7804 [P2] {L:landings} Builds don't lose their cores to scripts
+- T-7804 [P2] {L:landings} Builds don't lose their cores to scripts (taking, 2026-12-24, agent t7804)
   - Context: Measured 12-24: the track compiler had 34 s of work and waited 146 s more, mostly for a core. Planning scripts and probes run at normal priority on the cores builds claimed, without claiming any. A separate compile check before each filtered test run costs 30 to 42 s and is thrown away.
   - Goal: World, planning and scratch scripts run at idle priority and claim their cores, and a filtered test run has no separate check before it
   - Other: notes/T-7775.md; notes/build-waits-2026-12-24.md fixes B, D and F; the full check before a report stays
