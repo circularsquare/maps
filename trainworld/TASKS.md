@@ -449,7 +449,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
-- T-7834 [P2] {L:map-look} Attraction tooltip says double click opens Wikipedia
+- T-7834 [P2] {L:map-look} Attraction tooltip says double click opens Wikipedia (taking, 2026-12-25, agent t7834)
   - Context: Anita 12-25: nothing tells a player that double clicking an attraction opens its Wikipedia page (T-7822). Last line of the tooltip, her words: 'Double click to open Wikipedia'. Plan: notes/T-7834-plan.md.
   - Goal: The tooltip's last line says it wherever the double click works
 
@@ -712,6 +712,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7833 [P3] {L:track-rework} A line broken by one-way track keeps its waypoints
   - Context: From T-7785's review, by reading, no player report: when making track one way breaks a line, its old route stays stored, so turning Exact stops off or a loop one way or both ways then can lose a waypoint or the way back's stops. set_line_exact and set_line_one_way ask for an empty path instead of a broken line.
   - Goal: Both switches treat every broken line the same and nothing the player placed is lost
+- T-7836 [P2] {L:track-rework} A detour test tour for Anita on player saves
+  - Context: Anita 12-25: she can't make the heavily interlined situations players make, so can't try the detour work. Five or six stops in real player saves with what to click and what to see, plus one small setup to build by hand. Plan: notes/T-7836-plan.md.
+  - Goal: She can try every detour change of 0.5.2 in about half an hour
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -850,6 +853,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7824 [P3] {L:checks} The edit size check can warn again or goes (taking, 2026-12-25, agent t7824)
   - Context: 12-25: edit-size.mjs on T-7738's tree lists 3,779 cases of work that grows with the network and isn't on its list, most in files that landing didn't touch, so nobody can see a new one. 50 are kept.rs refresh. Not run on master to compare. edit-work.mjs counts real edits on two saves already.
   - Goal: Decide with figures whether it finds anything edit-work misses: if so its list is right and short, if not it is deleted
+- T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release
+  - Context: Needs T-7681: its line_detours finds lines whose trains go a long way around. Run it over all held player saves with the live version and the release candidate and list which detours are new, gone, longer or shorter, by save and line. Run by hand before a release, not per task.
+  - Goal: A release that gives any player's line a new detour is noticed before it goes out
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
