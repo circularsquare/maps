@@ -597,7 +597,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-7800 [P2] {L:track-simplify} One helper reads and writes a save's lists (taking, 2026-12-24, agent t7800)
+- T-7800 [P2] {L:track-simplify} One helper reads and writes a save's lists
   - Context: The save code writes and reads each list by hand, about 700 lines more than one shared helper would need. Low risk: the bytes stay the same.
   - Goal: Every list in a save goes through one helper, and saves are the same byte for byte
   - Other: notes/T-7745-b.md item 2
@@ -949,6 +949,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
+- T-7810 [P3] {L:checks} Figure runs claim the one core they use
+  - Context: Comparing trip figures on the big save runs about half an hour on 0.8 of a core, but agent_cargo.py always claims 3 (WANT = 3). On 12-25 it held 3 of 14 while two builders waited.
+  - Goal: The figures command claims 3 cores for its build and 1 for its run
+  - Other: trainworld/tools/agent_cargo.py; notes/build-waits-2026-12-24.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
