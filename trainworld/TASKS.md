@@ -774,6 +774,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
+- T-7785 [P1] {L:track-rework} A waypoint survives saving while its line is broken
+  - Context: On a line that isn't running, adding or removing a stop beside a waypoint leaves the waypoint's stored pair of stops no longer side by side. Its row disappears and the next save, autosave included, leaves the waypoint out. Found by reading and confirmed by a second reader, not reproduced.
+  - Goal: The waypoint keeps its row and is still there after saving and loading
+  - Other: notes/T-7782-check.md section 6: about 10 lines in write_lrw1, write_lrw2 and line_vias, no load change; after T-7777 frees wasm/vias.rs
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet
