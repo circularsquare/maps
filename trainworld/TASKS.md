@@ -218,9 +218,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7843 [P2] {L:small-fixes} The line panel opens on older Firefox (taking, 2026-12-25, agent t7843)
-  - Context: Feedback 1798226805 (12-25, Firefox 115, build my1szh8z): the line's panel fails with 'Element.matches: :popover-open is not a valid selector'. Firefox before 125 has no popovers. Firefox 115 is the last one for Windows 7 and 8. Two places ask it: ui/tip.ts (guarded) and LineProfile.tsx (not).
-  - Goal: On a browser without popovers the line panel opens, and the hover over its profile still shows or is left out
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -850,7 +847,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
-- T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release
+- T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release (taking, 2026-12-25, agent t7835)
   - Context: Needs T-7681: its line_detours finds lines whose trains go a long way around. Run it over all held player saves with the live version and the release candidate and list which detours are new, gone, longer or shorter, by save and line. Run by hand before a release, not per task.
   - Goal: A release that gives any player's line a new detour is noticed before it goes out
 
@@ -950,7 +947,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
   - Context: Hold lifted by Anita 12-25. Holiday places, 0.6. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad. H1 landed 12-25: rooms by cell, usual rates, holiday_places.csv (both lists have her yes). Left: H2 after T-7797, H3a and H3b with the switch (T-7790, T-7798).
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
-  - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (405 files, data/work/osm_hotels). From tree t6846 take only what H1 names. No hotel data for Jordan, Syria, Lebanon.
+  - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (405 files, data/work/osm_hotels). From tree t6846 take only what H1 names. No hotel data for Jordan, Syria, Lebanon. After H3b, tell the T-7600 session when the switch rows exist: it makes the home sizes again on them.
 - T-7075 [P4] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
   - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Tourists' half would start at T-6846's hotel points, locals' half with a shorter decay, by each place's tourist share. Not urgent, her 12-25: 'the park being in the game as an attraction rpobably works well enough for the local trips'. Sim change plus one data column.
   - Goal: Attraction trips are about as long as real visits: tourists from hotels near the sights, locals from across town.

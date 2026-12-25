@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1140",
+      "text": "fixed the line panel not opening on older versions of Firefox",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7843",
+      "by": "t7843",
+      "at": "2026-12-25T20:42:08Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c1139",
       "text": "You can add a track even when stations are selected. Click an arrow to select one track along the selected stretch.",
       "edited": null,

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7843 [P2] {L:small-fixes} The line panel opens on older Firefox (2026-12-25): hover tags and the profile's close-up ask for popovers only where the browser has them, so the line panel opens on older Firefox; a normal Chrome still shows tags above dialogs. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7821 [P3] {L:checks} No builder starts in a tree a full run uses (2026-12-25): a tree is marked while its full Rust run is going, and a builder can't start in it nor finish remove it until the run ends. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7824 [P3] {L:checks} The edit size check can warn again or goes (2026-12-25): edit-size.mjs, its stored list, its coverage build and test-only code are deleted; it found nothing edit-work misses in the last three weeks. Close check (Neon): done.
 - T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet (2026-12-25): the red one-way warning shows only where tracks join and no train can go between them (R58); two single tracks that don't meet show none. Close check (Astra): done. (on the worker's report; tree unchanged).
