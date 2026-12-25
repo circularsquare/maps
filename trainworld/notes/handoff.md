@@ -13,7 +13,7 @@ Updated: 2026-12-25 15:20
 **When T-7681 is on master:** T-6172 (Construct on a selection; Neon, 60 min; have the C key section read over first; screenshot and report to the track lead), T-7835, T-7831, T-7387 L2 (the minus; its step 1 is a count).
 **Detour tour for her (T-7836):** artifacts/trainworld/review/detour-tour/tour.txt, 7 stops, first pass done on 8800. Told her it waits for the next build.
 **Next 8800 tester also:** open the Poland (tour save 1) and Boston saves and send the track lead any red strip still there with its line, place and zoom (Poland line 19 "parted rails", Boston line 126 "routed rows apart", real and harmless, and line 233 "drawn gap").
-**Long trips are not held (Anita, 12-25: "things are no longer on hold").** T-7788 is in; then T-7789 (B), T-7797 (world data), T-7798 after it. **The switch (T-6730 F with D, T-7790, T-6846 H3) goes out in 0.6 with the new modes, so it lands after 0.5.2 is out.** Order: notes/T-7600-joint.md.
+**Long trips are not held (Anita, 12-25: "things are no longer on hold").** T-7788 is in; then T-7789 (B), T-7797 (world data), T-7798 after it. **The switch (T-6730 F with D, T-7790, T-6846 H3) goes out in 0.6 with the new modes, so it lands after 0.5.2 is out.** Order: notes/T-7600-joint.md. **T-7840** (visitors arrive at the hotels in a zone; hers to world data, 12-25: only if easy, not urgent): the sim half is ours, planned after 0.5.2 with H2; notes/T-7600-holidays.md section 2.
 **Then, as slots, files and cores free:** T-7819 (after T-7818), T-7727 landing C then B, T-7806 landings 2 and 3, T-7738 landings 2 and 3, T-7681 landing 2 (after T-7727 C), T-7692 (after t7764), T-7694 (its plan must first name how `figures` and a game run take a rules set), T-7767, T-7777 landings 2 and 3, T-7811, T-7809, T-7748, T-7511, T-7827, T-7833, T-7839.
 **Later:** T-7595 after T-7691; T-7669, T-7266, T-7511; T-7696 round 2 after T-7727, then T-7697; T-7718 to T-7720, T-7732, T-7734, T-7743; clean-ups T-7748 to T-7758, T-7760, T-7761, T-7763.
 **Stops and waypoints as one:** T-7727 B, then after 0.5.2 T-7782 (its plan needs notes/T-7782-check.md section 6 taken in first), T-7781, T-7783. **T-7681 landing 2** (button): plan T-7681-plan.md, third check notes/T-7681-check3.md (CHECK: PASS WITH FIXES): fixes taken in; platform changes, one direction and all texts OK'd 12-24.
@@ -38,7 +38,7 @@ Keep trees: t5900 (only 0.4.7.4 build with matching data), round-bench, t6846, t
 **Keep on disk (not in git):** artifacts/trainworld/scratch/t6730-plan and scratch/t7600; served.json holds an uncommitted "tourists" entry. **Planning sessions restart from** notes/T-7581-state.md, T-6730-state.md ("Hand-over"), T-7600-handover.md.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Disk:** a-2026-12-24-2 (eight old release builds) was answered yes on 12-24.
-**Task ids:** next free T-7840 (world data shares the range; grep first).
+**Task ids:** next free T-7841 (world data shares the range; grep first).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
