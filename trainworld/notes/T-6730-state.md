@@ -27,7 +27,11 @@ Fix without a new factor, put to her: use such counts as the real figure, as for
 - Places, all long trips with domestic as today: Batam -67%, Ticino -54%, Singapore -47%, Hong Kong -45%, Doha -43%, Seoul -32%, Tokyo -26%, Paris -23%.
 - Domestic (T-7600's final2.txt, before its 70% list): New York - Los Angeles -81%, Shanghai - Guangzhou -79%, Beijing - Shanghai -76% (8,200 against 23,600 by air alone), Hanoi - Ho Chi Minh City -74%, Tokyo - Fukuoka -59%, Tokyo - Osaka -46%.
 - Games with both opened: Tokyo - Osaka 20, Osaka - Fukuoka and Tokyo - Fukuoka 11, Hong Kong - Shenzhen 11, Shanghai - Guangzhou 6, Beijing - Shanghai 5, Singapore - Batam 5, Tokyo - Seoul 3.
-**Open with her now (nothing decided):** (1) nearby trips over a border at 30% of the pair's number; she said "i kinda like 30%. idk." after hearing what it is. (2) Jakarta's 75% drop from the holiday list; she isn't sure about it.
+**The 30% is hers now** (12-25: "um ok. uh. yes i think 30% idea fine."), in the plan's rule. She asked in the same message:
+- Why Paris - Barcelona is low: France - Spain keeps its counted total (84,000 a day new, today 203,000), and 59% of it lands within 300 km (46% with the 30%); past 600 km 9,700, with the 30% 24,000, flights 32,000 (`r15/pb53.py`).
+- Why 7% for commutes and whether to raise it: T-7559.md, last bullet. Not decided.
+- Beijing - Shanghai: 8,200 is the domestic plan before income by region, which is in the same update (`T-7600-joint.md`, step 2) and brings it to 14,500 to 16,000 (`scratch/t7600/s2/income2/near.txt`). Real about 50,000 with rail, 23,600 by air. The scan above left income by region out, so its domestic lines are too low for rich cities.
+**Open with her (not decided):** (2) Jakarta's 75% drop from the holiday list; she isn't sure about it.
 Tests, `r14/`: `nb36.txt` (neighbor countries' long trips against flights: at 1,000-5,000 km the middle pair goes 0.41 to 0.80 of flights, at 600-1,000 km 0.60 to 0.98; US - Mexico gets worse, 121,300 to 223,500 against 76,400), `rho31.txt` (holiday shares must be solved after the 30%, else Cancun is 60% over),
 `id33.txt` (Indonesia by place), `k34new.txt` (holiday places set at their real visitors, with no part of the country's extra; its trips are printed 1.2 too high): Bali 74% to 60%, Jakarta 6,100 to 9,800, 12,600 with the 30% too; real about 13,800 trips a day. Batam stays about 3.6 to 3.9 times real either way.
 Indonesia's extra (`ex35.py`): real 79,300 trips a day by foreign visitors, 36,700 extra, 21,800 of it from Singapore, nearly all to Batam.

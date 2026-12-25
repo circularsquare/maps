@@ -1,6 +1,7 @@
 # T-6730 plan: trips abroad are the domestic rule over the whole world, times one number per country pair
 
 **NOT DECIDED (Anita, 12-24, late): "i dont think anything is decided. i dont think the orcchestrator should be doing anything." A draft. Build nothing from it until she says so herself.**
+Said yes to since, 12-25: the 30% for nearby trips, the ceiling at GTMD's all visits dropped, the holiday list at 70% ("pertty happy with holiday list too", "im pretty happy with things overall"). The hold itself is not lifted.
 
 Rewritten 12-24 (night) after a talk with Anita that this session took for a yes; it replaces every earlier version (this file's git history). Her calls: the first block of
 `T-6730.md`. How each pair's real figure is set, with sources, tests and what was tried: `T-6730-targets.md` (built, in master). The domestic side:
@@ -25,6 +26,8 @@ For place or zone i in country A and j in country B, a weekday, `s` the income f
    **Holiday places**: a listed place gets a fixed share of B's faraway visitors from abroad, one percentage a place (at 70% strength Antalya 30%, Mallorca 11%; "The list" below); the unlisted places share the rest by weight, a place's weight being its people part + `s` x 100 x its hotel
    rooms beyond the usual number x the share of guests from abroad (`T-7600-holidays.md`, sections 1 and 3). Rooms and list both sit in the stored `tx`, one number a place, never in `ta`: with X = B's people x s and S the listed shares' sum, `tx_j` = share x X / `ta_j` for a listed place and
    (1 - S) x X x (its weight / the unlisted weights' sum) / `ta_j` for the rest. The same weights are used in the pair and in Q, where a listed place's weight sits at its hotel cells and its residents' cells count 0. So holiday places move visitors inside their country and never add any to it. Today's resort boost is gone by then and is in none of them.
+   **Nearby counts at 30%** (Anita, 12-25: "yes i think 30% idea fine"): over a border the pair is 0.3 x nearby + faraway, everywhere, in the game and in the fit; n is then fitted on that sum, so a pair's total stays and its trips move from the border to cities further in.
+   "No border" in the lift stays 1 + 2 in full. The day-trip multiples come from the model's own distances, so they, the holiday shares (else Cancun is 60% over) and "What it gives" are made again with the 30% in before A3 is proved.
 3. **Times n(A, B)**, the border number, from the table `pipeline/border_fit.py` writes. It may be over 1 (Norway to Spain 12, Norway to Sweden 0.73).
    n = (real + lift x max(0, no border - real)) / no border; lift = 0.07527 x A's income^0.5; "no border" is 1 + 2 above.
 - No distance limit of its own: as for domestic trips, nothing faraway between places whose centres are under 250 km apart.
@@ -55,8 +58,7 @@ total is put right by the fit. The old plan stored it per zone, which cost a 3 h
 
 "Real" is the fit's target; it moves a little with the model where an overnight count is turned into all long trips. Known misses, told to her: India to
 Bangladesh about 37,000 a day (real 3,800); Mexico City 7% of Mexico's trips abroad (17% of its people); Tokyo 35% of Japan's (really about 45%).
-Against flights (`r14/two29.py`, each airport with everyone around it, 100 biggest pairs a band): 0.69 to 0.79 of them in total at 800 to 6,000 km, a typical pair 2.1 to 2.5 times off (today 3.6 to 5.4). **Known weak point, left as it is:** big cities of neighboring countries come out low
-(Paris - Barcelona 1,200 a day, flights 5,600), since trips near the border take most of the pair's total. Nearby trips over a border at 30% of the pair's number would help; open with Anita (`T-6730-state.md`, top).
+Against flights (`r14/two29.py`, each airport with everyone around it, 100 biggest pairs a band): 0.69 to 0.79 of them in total at 800 to 6,000 km, a typical pair 2.1 to 2.5 times off (today 3.6 to 5.4). **Known weak point:** big cities of neighboring countries come out low, since trips near the border take most of the pair's total. The 30% helps: Paris - Barcelona 1,500 to 3,900 a day by airport area, flights 5,600; Seoul - Tokyo 10,100 to 18,000, flights 18,800. US - Mexico past 600 km gets worse (121,000 to 223,000, flights 76,000).
 
 ## The list of holiday places for visitors from abroad
 
