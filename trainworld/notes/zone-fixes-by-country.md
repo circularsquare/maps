@@ -97,5 +97,6 @@ Centre in no zone: PRK sms Samsu, IRN bcs Barkhar (T-3843's strip).
   networks differ (1796716289, 1796717491); Macau's land mostly in Zhuhai's zone (1796956127); North Korea's Chagang shows as
   Jeogang-do (Discord 1581283195847049350).
 - 12-24, Russia at 10 km (T-7634): four towns with no neighbour (vot, xac, xad, yak) are in no joint solve, so they keep 8 km until they are built again. Small effect.
+- 12-24, people in a region in 0.4.7.4 and in none now (cells of tree t5900's packs against today's outlines): Sharurah, SA, 126,000 (47.114, 17.495; was in Dammam's, gone since T-6994's rebuild; cause not looked up, T-2897 lists it as past reach); Dalian's 58,000 at 121.745, 39.474; Formosa, AR, 21,000 at -59.363, -26.322. Look at each at its country's next rebuild.
 - Any country: 115 zones have a hairline spike in their outline (T-4722, 11-29). A zone built again gets it fixed (boundary_spikes.py); the two queue
   jobs that would have recut them all were dropped 12-22, as their task is closed.
