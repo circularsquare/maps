@@ -559,6 +559,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the app guesses in about 110 lines how trains' paths pair with drawn lines (matchRunRows). First check whether the sim holds both just after a stop is removed; if not, the guess is needed and this closes.
   - Goal: matchRunRows is gone and trains stay on their line just after an edit, or the check says why it can't go
   - Other: notes/T-7746-drawing.md family 3
+- T-7750 [P2] {L:track-simplify} Removing a crossover never changes a track's direction
+  - Context: From the bug fix review (T-7746): the game stopped making track two-way for turning on 12-04 (R12), but every load still guesses which directions to put back when a crossover goes. Track a player made two-way beside an automatic crossover may turn one-way after a reload; test that first.
+  - Goal: The guess at load and the put-back are gone (about 260 lines), and a test shows a removed crossover leaves directions alone
+  - Other: notes/T-7746-crossovers.md family 1
+- T-7751 [P3] {L:track-simplify} One function finds where an automatic crossover goes
+  - Context: From the bug fix review (T-7746): the route search guesses where a crossover fits and the builder works it out again, so quoted times can differ from what is built. Three patches stand on it (T-6934, T-7404, T-6705). Few lines saved, large, and could slow stop clicks on big saves.
+  - Goal: A design says whether one shared function is worth it, with its cost on Seoul's save; built only if so
+  - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
