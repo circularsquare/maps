@@ -1,5 +1,7 @@
 # T-7806 plan: a refused rebuild says why, and a straight piece can change level
 
+**Call made mid-build, 12-25 12:04 (orchestrator, to t7806):** The review is good; one finding: a level change on tram track that mixes street tram and tram off the street falls back to regular rail words, because refusalSpec compares the spec objects. Compare what the words read (family and tightest curve), not the object. Then close landing 1: rebase onto master, agent_cargo.py test --full, wasm, typecheck, gates, the New York comparison once (master and yours in the same run; any refused or accepted piece that differs is listed with why), and one game run: a refused level change on tram track with its hover in a screenshot. Changelog item: rebuilding says why a piece can't change. Report ready to land, Fate: left with landings 2 and 3, title and context as what remains. Review: artifacts/trainworld/review/t7806-T-7806-code-written-20261225120043940812-neon.md.
+
 Written 2026-12-25 from master's code; nothing was run or measured. Sim paths are under `sim/src/track/`, app paths under `app/src/`.
 
 ## The rule
