@@ -133,15 +133,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
   - Other: UBC goes from 6,360 to about 12,500 jobs, SFU from 3,400 to about 10,000. Needs the Canada rebuild. notes/T-3213.md
-- T-2093 [P3] {L:ridership-checks} Rest of the Japan ridership check
-  - Context: Part 1 is done (2026-11-03): five cities from the jpn7 save came out 0.35-0.52 of S12.
-  - Other: Notes: notes/T-2093.md
-- T-6005 [P3] {L:ridership-checks} Faster exp in the zone-opening draws
-  - Context: T-5984 made opening a zone's data about 0.7-1.0 s slower on NYC: about 76 extra draws per home cell, 4.1M per open (artifacts/trainworld/review/t5984-open-cost-2026-12-09.md). Swapping the draw's exp for fast_exp gets back maybe 15-25%; figures move about 1e-4; no memory change. About 30-45 min, then one perf_bench NYC run.
-  - Goal: Opening a zone's data takes less time, with no figure a player could see move
-- T-1503 [P3] {L:demand-ideas} Superholiday rush on networks past 8,000 stations
-  - Context: Past about 8,000 stations the longer trips go unleaned. The old table is gone since T-1545, so lifting the gate only costs time.
-  - Other: Notes: notes/T-264.md
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
@@ -260,15 +251,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5765 [P2] {L:checks} Gemini workers run inside agy's sandbox
   - Context: T-5745 probe 12-07 (artifacts/trainworld/review/agy-sandbox-probe-2026-12-07.md): agy --sandbox works here; the OS refuses run-command writes outside the tree and granted paths. Needs grants for .tw-trees/_seed, the cores ledger, caches and temp, a probe of check, test, typecheck and play.mjs, and the wrong Windows 10 notes fixed.
   - Goal: Gemini workers' commands can't write outside their tree and named folders by accident.
-- T-5791 [P2] {L:checks} Real-network test saves live in data/built
-  - Context: The test it named is gone; checks/held-saves.mjs replaced it and covers her Tallinn day 77 save and boblovespi's NYC. Left, from T-5737: the real NYC and Japan saves realnet.py builds still go to data/work/realnet. Move them to data/built/realnet and rebuild them when a check next needs them. See T-5933.
-  - Goal: A wipe of data/work can't lose the real-network saves the checks open
-- T-5804 [P2] {L:checks} One approved cleanup command for freeing disk
-  - Context: Her 12-08, after the auto-mode check refused deleting a 58 GB helper worktree until she said yes: a preapproved list of cases where deleting is fine. Likely one tools/ops script that deletes only listed kinds (link-free scratch worktrees, dead trees' build folders, shipped raw downloads), checks links first, and is allowed in settings. Tooling freeze ends 12-14.
-  - Goal: Freeing disk from known throwaway places never waits on a permission prompt or on her.
-- T-5820 [P2] {L:checks} Toolbar and panel steps in game checks wait and verify
-  - Context: About 200 of Gemini's 315 missed game calls 12-01 to 12-08 were toolbar and panel steps: button not found, track tool not in hand, panel never opened (artifacts/trainworld/review/click-miss-count-2026-12-08.md). T-5811 covers only map pieces. Folded in T-5819 (12-10): play.mjs refuses a probe script's common mistakes (window or location outside the page, wrong helper names, bad screenshot paths) with the fix named, about 90 of Claude's misses.
-  - Goal: Each toolbar or panel step in checks/lib/play.mjs waits for its control and says which step failed.
 - T-7127 [P3] {L:solve-speed} Figures vanish and panel error after a trip update
   - Context: 1 report each, no steps: figures stop showing after a trip update (12-15), and 'this panel cannot be shown because of an error' (12-17). Reach: few. Cannot act without a save or diagnostics; ask both players.
   - Goal: Figures and panels keep showing after a trip update.
@@ -295,21 +277,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: 11-25: no approval to wait for; her itch account exists (shonei); a first paid page may wait a few days for itch's Search and Browse review.
 - T-3853 [P3] {L:steam} Offline version with chosen cities
   - Context: Your TODO.md, 11-20: "when we build standalone, allow offline version, choose which cities you wanna have downloaded i guess (say how much storage each one will take up)". Also from the suggestions: "make downloadable (doesnt have to be offline, but just not on web, i guess)", which T-3729's standalone build covers. Design for you first.
-- T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
-  - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
-  - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
   - Other: 2-3 h. stage 12c. Before it, in order: 12a (was T-3983, 4-6 h, could start now, pipeline only): OSM platforms, stop areas, `railway:track_ref` and preferred direction from a trainworld-owned extract (or noritetsu's if it keeps them), one region first, its counts matching taginfo's. 12b (was T-3984, 4-6 h, also after stage 4f): island or side platforms and track order (AA/BB against side by side) for the sandbox starts and the 34 extract cities; the starts build, rides within 2%.
-- T-3255 [P4] {L:real-networks} Real network follow-ups from the Moscow and Saint Petersburg runs
-  - Context: Moscow keeps 106 of 361 lines and Saint Petersburg loses 28; frequencies default where OSM has no interval; some pinyin and tram colours are wrong.
-  - Goal: Terminal layout keeps the suburban lines, with the smaller gaps fixed or filed.
-  - Other: notes/T-3225.md section 6.
-- T-3236 [P4] {L:real-networks} London's real save is fixed up on every load
-  - Context: `stop_every_pass` adds a stop to line 150 on each load, costing one extra derive and settle.
-  - Goal: realsave saves after `stop_every_pass`, so London loads without the fix-up.
-  - Other: Reshipping London moves its settled rates. notes/T-3234.md.
 - T-3654 [P3] {L:map-look} Draw on the map for planning
   - Context: Your pad, 2026-11-18, from Discord, "not high prio": "some people want draw on map tool for planning stuff. could add it in a discreet way, hideable".
   - Goal: A hideable layer for sketching plans on the map; a design to you first (what can be drawn, whether it saves and shares).
@@ -389,7 +360,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7581 [P2] {L:other-modes} A plan for new modes and how you pick one
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
-  - Other: notes/T-7581.md; T-4335 and T-4336 follow its order
+  - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101)
 - T-7595 [P2] {L:other-modes} Trams hold the same number of riders everywhere
   - Context: Found reading for T-7581: when riders choose a route a tram section holds 120 (180 at crush), but the full-train count and the load bars use 160 (240). So a tram can look less full than riders treat it.
   - Goal: One number of riders per tram section for route choice, full trains and load bars
@@ -504,13 +475,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-6101 [P3] {L:fares} Scale track and station upkeep with traffic
-  - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
-  - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
-  - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
-- T-6287 [P3] {L:fares} The same intercity network always shows the same profit
-  - Context: Live, report 1796732708: small changes to train count or stops flip intercity lines between big loss and profit, and undoing the change doesn't bring the old figure back. Needs a player save to reproduce. Reach: some.
-  - Goal: Undoing an edit brings an intercity line's profit back to what it was
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
@@ -550,10 +514,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3993 [P3] {L:buses} Group homes by bus line stretch
-  - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
-  - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
-  - Other: notes/T-3934.md
 - T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -721,7 +681,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7591 [P3] {L:track-rework} Lines stop when a real network is built again
   - Context: Built again from today's sources, 51 lines on eight premade networks stop: Saint Petersburg 15, Osaka 9, Berlin 7, Toronto 6, Moscow 6, Hong Kong 5, Madrid 2, Fukuoka 1. The files players get run 49 of them. Mostly the builder adds a turnback, then refuses it for a curve too tight.
   - Goal: Every line a premade network runs today also runs when that network is built again, so those cities can be updated
-  - Other: notes/T-7569.md
+  - Other: notes/T-7569.md; the lines left out at build, default frequencies and tram colours (from T-3255, notes/T-3225.md section 6)
 - T-7594 [P3] {L:track-rework} Deleting a line beside passing tracks settles the others immediately
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
@@ -799,10 +759,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The reviews of 12-24 think about 30% of the text can go without losing a rule: history, repeats, quoted game texts. The track doc splits into seven files, and the interface principles get a short page of their own.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
-  - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
-  - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
-  - Other: notes/demand-simplification.md
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
@@ -813,57 +769,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Round one landed 12-24: SPEC.md and 22 docs (notes/T-7696.md). Left are the 'wrong now' and 'contradicts' finds for track-and-service, track-rules, ui-building and code-map in notes/docs-review. A track rule's wording changes only on Anita's OK. After T-7661 and T-7727, which edit the same docs.
   - Goal: No statement the reviews marked wrong is left in those four
   - Other: notes/docs-review/*.md
-- T-6312 [P3] {L:board} The board rebuilds faster
-  - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
-  - Goal: The board shows a change within a few seconds of it
-- T-6598 [P2] {L:board} A new ask is checked against her answered ones
-  - Context: The check is in: asks.py shows every earlier ask that matches and refuses until they are named. Left: her old board answers written into the docs. Her 11-28: 'ideally you should just be able to find the answer'; 12-15: 'no, you've asked me this like 5 times'.
-  - Goal: She is never asked what she already answered: asks.py checks a new ask against answered ones, and old board answers are written into docs
 - T-6521 [P2] {L:checks} Rust test builds finish faster
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
-  - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
+  - Other: T-5738, T-5463; sim/Cargo.toml profile.agent; the copied build cache is thrown away for the test crate (from T-6698, notes/T-6687-plan.md L3)
 - T-6581 [P2] {L:checks} Occasional long fare run catches fares going stale
   - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. It also compares each line's riders in its panel with demand's at day 1, after the reload and at day 50 (from T-5909). About 60 min.
   - Goal: Each release prep runs it once; a fare charged that differs from the fare riders chose by, or one that drifts over days, fails it.
+  - Other: player report: change trains and stops on an intercity line, undo, and the profit must come back (from T-6287)
 - T-6606 [P2] {L:checks} {goal:T1} Passing tracks and four new layouts join the edit table
   - Context: Landing 2 of notes/T-6573-plan.md, about 70 min, Astra. Adds the hotfix check's 96 passing rows laid with the tools, plus lengthening after a middle delete, two close stations, a double off a held island quad's end, and deleting one of two side-by-side stations, each followed by follow-on edits. Rows still faulty name the rework task that fixes them.
   - Goal: Passing tracks and the four layouts run in the table at every landing; each row either holds or names the open task that fixes it
   - Other: notes/T-6573-plan.md
-- T-6607 [P2] {L:checks} Edits in old games use no more memory
-  - Context: Landing 3 of notes/T-6573-plan.md, about 50 min, Astra. T-6569's crash: one edit at day 3,684 needed over 4 GB. Moves the counting allocator to the crate root with per-thread figures and adds one table row: the same edits at day 10 and day 4,000. Its first run, with T-6569's fix undone, must fail.
-  - Goal: A landing fails if an edit at day 4,000 needs more than twice the memory of the same edit at day 10
-  - Other: notes/T-6573-plan.md
 - T-6608 [P3] {L:checks} A plan with no deletes passes the deletes gate
   - Context: 12-15, T-6519: a plan's Deletes block reading 'symbols: none' made gates.mjs --deletes search for the word none (3,417 hits), and deletes.mjs also refuses an empty list, so the worker had to skip the plan's done command. The planner brief asks every plan for a Deletes block. About 15 min.
   - Goal: gates.mjs --deletes <plan> passes when the plan deletes nothing
-- T-6678 [P3] {L:checks} Bench builders get the main tree's game json without copying
-  - Context: 12-15: b42p, b42c and b6675 all stopped at their brief's first step, copying the main tree's five game json files into the tree, because workers are refused cp. In b6675's tree the files were already identical. The bench should check or bring them itself. About 20 min.
-  - Goal: A bench builder's brief has no copy step, and a bench run refuses or fixes game json that differs from the main tree's
-- T-6682 [P3] {L:checks} The idle nag names an owed NYC figure diff
-  - Context: Landing 2 of notes/T-6679-plan.md (checked): landing rows record when a tree changed sim/, agent_cargo.py figures records each diff it runs, and the watch's idle line names track landings with no figure diff since. Today nothing records that a diff is owed, so it waits in the handoff. About 30 min, Astra.
-  - Goal: Owed NYC figure diffs show up in the watch's idle line until one is run.
 - T-6690 [P2] {L:checks} Test edits settle their services as the game does
   - Context: Landing 4 of notes/T-6685-plan.md, after T-6689. In test builds run_answered settles after each answered edit, as the clock worker does; tests about owed work opt out; the no-op settle_owed() setup lines go. The survey counted 50 failures from reads before services settled. About 60 min, Neon.
   - Goal: The next change to when services update doesn't break tests that only check something else.
-- T-6691 [P3] {L:checks} Expected numbers worked out from their constant
-  - Context: Landing 5 of notes/T-6685-plan.md, after T-6690; a short plan pass names the constants first. Loop sizes from the reversal cost, merge_waits from the lines' tph, fleet counts through the cap helper, ramp scenes placed from RAMP_FLOOR. About 46 survey failures. About 90 min, Neon.
-  - Goal: Changing a default like the reversal cost or the fleet cap doesn't break tests that only rely on it.
 - T-6693 [P2] {L:checks} Code and game data reach master only under landing.lock
   - Context: Her 12-15 yes after world data agreed. A commit touching code or game json outside a landing is refused. run_commit.py sync picks its freeze outside the lock, writes an owed-sync file and moves on; the commit goes in under landing.lock from the newest passing freeze, folding owed syncs. Publish refuses while one is owed. world_plan.json, borders.json stay uncommitted.
   - Goal: Master never holds code or data that was not checked together with what landed before it.
-- T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache
-  - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.
-  - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
-- T-6744 [P3] {L:checks} Astra workers cannot claim cores through agent_cargo
-  - Context: agent_cargo.py's core wait, run inside a Codex (Astra) sandbox, can't create cores.json.lock, so Astra workers can't claim cores through it. Tooling.
-  - Goal: Astra workers' agent_cargo runs claim cores like other workers' do.
-- T-6745 [P3] {L:checks} Workers read held saves in place
-  - Context: agent_cargo.py --save refuses artifacts/trainworld/held-saves/saves/ for workers, so workers ask for fetched copies of held saves. Tooling.
-  - Goal: Workers read held saves in place, read-only. The allowlist change gets a Neon review before it goes in.
-- T-6749 [P3] {L:checks} Landing two tasks checks each task's own report
-  - Context: finish's not-done guard reads one report per task, so a tree landing two tasks has its last report covering only one (T-6603 with T-6722, 12-16). Tooling.
-  - Goal: Landing a two-task tree checks each task's own latest report.
 - T-7092 [P3] {L:checks} Load gap check's retry part passes on slow machines
   - Context: Part 3 (retry, file) of checks/t3734-load-gap.mjs failed once on 3 cores (T-6193's run, 12-19): the failure screen came at 36 s, so patientFetch's 45 s timeout ran out and the worker gave up on world.water before Try again finished. A check timing fault, not a game bug. About 20 min.
   - Goal: Part 3 of the load gap check passes on 3 cores as on a free machine, without loosening what it checks.
@@ -891,6 +817,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7424 [P3] {L:checks} Real New York network tests get a file that lasts
   - Context: Several demand tests that only run on request read data/work/realnet/nyc_real_track.json, which is gone, so they stop at once. The only known copy is artifacts/trainworld/t3233-realnet, not committed either; sim/src/bin/realsave.rs rebuilds it from the real save. Found by T-5991.
   - Goal: The trip explorer and ferries can be checked on real New York again, from a committed file or one the test rebuilds.
+  - Other: rebuilt real network files go to data/built/realnet (from T-5791; the one copy found is artifacts/trainworld/t3233-realnet)
 - T-7476 [P3] {L:checks} First full night of the shorter nightly checks
   - Context: Landed 12-23: 62 checks instead of 163, in their own tree, under one lock, 90 minutes at most. A real start, handing over the lock and removing the tree afterwards have never run.
   - Goal: One night finishes within 90 minutes, removes its tree and files each real failure as its own task
@@ -1055,10 +982,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Paris, London, Toronto, Seoul and Mumbai each have a local source we haven't used.
   - Goal: Take one when it's cheap or its pack is rebuilt.
   - Other: notes/T-1344.md
-- T-563 [P4] {L:demand-ideas} Fit a planned city's own curve
-  - Context: Archetype A planned cities use a shared curve.
-  - Goal: Each planned city fits its own curve at build time.
-  - Other: Notes: notes/someday.md
 - T-1027 [P4] {L:region-redraws} Coarse zone outlines overlap
   - Context: Outlines overlap after simplification.
   - Goal: Simplified outlines do not overlap.
@@ -1083,10 +1006,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: OSM's completeness is under 0.3 in some places.
   - Goal: Overture Places fill those gaps.
   - Other: notes/T-508.md
-- T-321 [P4] {L:demand-ideas} Local time across offsets
-  - Context: Ledger days and market trips ignore time zone offsets.
-  - Goal: They handle offsets.
-  - Other: Notes: notes/T-321.md
 
 ### Demand
 - T-1345 [P4] {L:ridership-checks} One-city calibration checks
@@ -1101,26 +1020,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Japan's jobs total and public service are off.
   - Goal: Both fixed.
   - Other: notes/someday.md
-- T-298 [P4] {L:demand-ideas} Inspectors mix commutes into longer trips
-  - Context: Inspectors blend commutes between zones into longer trips.
-  - Goal: Inspectors keep commutes separate.
-  - Other: Notes: notes/someday.md
-- T-270 [P4] {L:demand-ideas} Driving across rivers and into centres too cheap
-  - Context: Drives across rivers and into dense centres lack tolls.
-  - Goal: Those drives cost more.
-  - Other: Notes: notes/someday.md
-- T-1241 [P4] {L:demand-ideas} Everyday station noise in thin zones
-  - Context: Thin zones show noisy everyday trips between draws.
-  - Goal: Everyday trips are steady between draws.
-  - Other: Notes: notes/someday.md
-- T-560 [P4] {L:demand-ideas} Crush load per country
-  - Context: Crush load is one value for all countries.
-  - Goal: Crush load follows published stock figures per country.
-  - Other: Notes: notes/someday.md
-- T-873 [P4] {L:demand-ideas} Train empties fully mid-line
-  - Context: The boarding account lets a train empty fully mid-line.
-  - Goal: The boarding account no longer empties trains mid-line.
-  - Other: Notes: notes/someday.md
 - T-5740 [P4] {L:demand-ideas} Pilgrimage and festival travel surges
   - Context: Your 12-07 idea: Hajj (Mecca, the Haramain high-speed line and the Mashair metro) as a demand event, maybe others: Kumbh Mela (Prayagraj), Chhath (Bihar), Rath Yatra (Puri), Durga Puja (Kolkata), Arbaeen (Karbala), Eid homecoming (Indonesia's mudik), Chinese New Year. A complicating factor for demand, so the design comes to you first.
   - Goal: Big yearly pilgrimages and festivals bring their real crowds to the places they happen.

@@ -1,6 +1,36 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6598 [P2] {L:board} A new ask is checked against her answered ones (2026-12-24): closed without code: Done by 70b96e3cd: filing a question shows earlier matches first. Not all her old board answers are in the docs.
+- T-6312 [P3] {L:board} The board rebuilds faster (2026-12-24): closed without code: Done by d9d871cab: the board rebuilds only what changed.
+- T-5804 [P2] {L:checks} One approved cleanup command for freeing disk (2026-12-24): closed without code: Done: disk.py clears throwaway kinds daily, idle trees are parked, old trees are named every 12 hours.
+- T-873 [P4] {L:demand-ideas} Train empties fully mid-line (2026-12-24): closed without code: Seen once in October; no report since. Not measured again.
+- T-560 [P4] {L:demand-ideas} Crush load per country (2026-12-24): closed without code: Later decisions set one capacity per vehicle everywhere.
+- T-1241 [P4] {L:demand-ideas} Everyday station noise in thin zones (2026-12-24): closed without code: Each home cell now draws from a fixed seed, so figures don't change between loads.
+- T-270 [P4] {L:demand-ideas} Driving across rivers and into centres too cheap (2026-12-24): closed without code: Free toll roads are the written rule; a toll would move fitted figures.
+- T-298 [P4] {L:demand-ideas} Inspectors mix commutes into longer trips (2026-12-24): closed without code: The purpose filter already gives commutes between zones on their own; no report.
+- T-321 [P4] {L:demand-ideas} Local time across offsets (2026-12-24): closed without code: Nobody would notice which side of midnight a trip falls on.
+- T-563 [P4] {L:demand-ideas} Fit a planned city's own curve (2026-12-24): closed without code: How far people travel is now fitted per country from censuses, which covers most of it; no report.
+- T-6749 [P3] {L:checks} Landing two tasks checks each task's own report (2026-12-24): closed without code: The close check reads each task's goal, and trees with two tasks are rare.
+- T-6745 [P3] {L:checks} Workers read held saves in place (2026-12-24): closed without code: A copy in fetched/ is the documented way and works.
+- T-6744 [P3] {L:checks} Astra workers cannot claim cores through agent_cargo (2026-12-24): closed without code: Done by 2ddf32ba9 and c008ef877.
+- T-6691 [P3] {L:checks} Expected numbers worked out from their constant (2026-12-24): closed without code: Test upkeep only, about 90 minutes, with nothing a player or a builder would notice.
+- T-6682 [P3] {L:checks} The idle nag names an owed NYC figure diff (2026-12-24): closed without code: Replaced: the landing compares the players' saves' figures before each simulation change lands.
+- T-6678 [P3] {L:checks} Bench builders get the main tree's game json without copying (2026-12-24): closed without code: Done by 3469abab7: new trees get their own copy of the game json.
+- T-6607 [P2] {L:checks} Edits in old games use no more memory (2026-12-24): closed without code: The leak behind it is fixed (T-6569), and save_size_tests.rs counts memory at three save sizes.
+- T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code (2026-12-24): closed without code: Theme park staff counted twice across a zone line: small, needs a market rebuild, and no player would see it.
+- T-3993 [P3] {L:buses} Group homes by bus line stretch (2026-12-24): closed without code: Merging bus stops took the easy part of the time, and this one would move riders by 1-2%.
+- T-3236 [P4] {L:real-networks} London's real save is fixed up on every load (2026-12-24): closed without code: Done by 7eb73cc7f: a release ships the real networks already converted. London itself was not opened to confirm.
+- T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money (2026-12-24): closed without code: A crash loses at most about 250 ms of play, fares and costs alike.
+- T-5820 [P2] {L:checks} Toolbar and panel steps in game checks wait and verify (2026-12-24): closed without code: The checks now read the toolbar before each step and name the step that failed.
+- T-1503 [P3] {L:demand-ideas} Superholiday rush on networks past 8,000 stations (2026-12-24): closed without code: Only touches networks past 8,192 stations on holiday rush days; no report.
+- T-6005 [P3] {L:ridership-checks} Faster exp in the zone-opening draws (2026-12-24): closed without code: Saves about 0.2 s when New York's data opens; nobody would notice, and every figure would move slightly.
+- T-2093 [P3] {L:ridership-checks} Rest of the Japan ridership check (2026-12-24): closed without code: The check was done 11-03; what was left is one more metro in an internal comparison no player sees.
+- T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache (2026-12-24): closed without code: Merged into T-6521, which carries what is left.
+- T-3255 [P4] {L:real-networks} Real network follow-ups from the Moscow and Saint Petersburg runs (2026-12-24): closed without code: Merged into T-7591, which carries what is left.
+- T-5791 [P2] {L:checks} Real-network test saves live in data/built (2026-12-24): closed without code: Merged into T-7424, which carries what is left.
+- T-6287 [P3] {L:fares} The same intercity network always shows the same profit (2026-12-24): closed without code: Merged into T-6581, which carries what is left.
+- T-6101 [P3] {L:fares} Scale track and station upkeep with traffic (2026-12-24): closed without code: Merged into T-7581, which carries what is left.
 - T-6257 [P3] {L:code-health} Fortnightly code health review (2026-12-24): closed without code: Done: the reviews ran 12-13 and 12-22; recurring.py files the next from 12-27.
 - T-346 [P4] {L:loading} Cached reload hides fresh estimates (2026-12-24): closed without code: Works as designed (T-328), and a city with only an estimate now gets its own quick calculation (T-7080).
 - T-344 [P4] {L:loading} Zone loading bar sticks near 99% (2026-12-24): closed without code: Not reproduced in two tries, and the suspected cause is gone from the code.
