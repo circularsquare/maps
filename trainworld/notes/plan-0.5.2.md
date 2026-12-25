@@ -32,7 +32,7 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 | T-7699 | Removing a port takes that stop off its lines | landed 12-24 |
 | T-7672 | Gaps in drawn lines at sharp corners | landed 12-24, she saw the pictures |
 | T-7729, T-7733 | "Money stands still." out again; lasting intercity note on phones | landed 12-24 |
-| T-7628, T-7759 (P1) | Lost map graphics: a computer opens lighter next time | planned and checked; texts to Anita; players' reports being compared |
+| T-7628, T-7759 (P1) | Lost map graphics: a computer opens lighter next time | plan in two landings (T-7759 lower quality drawing, T-7765 fewer cores then no trips), second check running; texts asked 12-24 |
 | T-7724, T-7744 | No long waits when pointing at a stop or waypoint | T-7724 being built, T-7744 planned; both before T-7727 B |
 | T-7739 | Lines get their trains back when track is freed | her yes; after T-7661 |
 | T-7740 | Deactivating cities saves a viewed network first | one more review round |
