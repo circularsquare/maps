@@ -753,7 +753,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md
 - T-7766 [P2] {L:track-rework} A line's end says why it uses one platform (taking, 2026-12-24, agent t7766)
   - Context: Up to 17 player reports from 12-16 to 12-24: a line ends at a station with two platforms and trains use one, though 'Any platform' is lit. Only a Terminal uses both (her 11-30 decision, row E30), and the game says so only once the end is full.
-  - Goal: A player whose line ends on one of several platforms reads why, and what makes trains use both
+  - Goal: A player whose line ends on one of several platforms reads why, and what makes trains use both, on the A circle where there is one and, at a plain two-track end, once turning there is 75% full (below that one platform costs nothing)
   - Other: notes/two-way-stations-2026-12-24.md option 1; read the reason from the route, never guess it. Anita 12-24: a Terminal stays needed for both platforms; text OK'd: 'Turn back on any platform' -> 'Trains turn on one platform. Build a terminal to use both.'
 - T-7767 [P2] {L:track-rework} Unreachable stop says when a crossover is what's missing
   - Context: Seven players: two-way track meets one-way double track, trains can get in but not back, and the game says 'Unreachable stop' with no place. Its hint, set the one-way track to both ways, may not fix it; a crossover does.
@@ -1047,7 +1047,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: About 0.5M people between Düsseldorf and Wuppertal are in no region since 0.5, so stations there never get riders. The old saved outlines are set aside; what's left is the build, Germany's recalculation and a freeze. The code fix for the cause is T-7772.
   - Goal: Düsseldorf's region holds Mettmann and about 2.1M people, in a freeze ready for the next update
   - Other: notes/diag-players-2026-12-24.md part 3
-- T-7787 [P3] {L:world-rebuild} The border fit keeps its near level by itself (taking, 2026-12-24, agent t7787)
+- T-7787 [P3] {L:world-rebuild} The border fit keeps its near level by itself
   - Context: Domestic long trips (T-7600), landing A, moves no trip. The border fit reads how many nearby trips each country makes from the rule that landing C takes away; without its own copy it would silently read 1.0 then.
   - Goal: The border fit has its own near levels and prints the same tables before and after
   - Other: notes/T-7600-plan.md landing A; order in notes/T-7600-joint.md
