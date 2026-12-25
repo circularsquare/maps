@@ -49,9 +49,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master
   - Context: checks/runner_fixes.py's 'a stuck browser session costs minutes, not the gate' fixture fails on clean master 167d23c9f (after T-6885 raised the gate game wait to 600 s): hang1 reports no progress for 0 min, 131 s. Cleanup also hits WinError 32 on a browser log. Found by t6920 (r-30d46edf). Decide whether the check or the runner is wrong.
   - Goal: The runner check passes on master again, so a stuck browser in a gate is caught by a check that works.
-- T-6929 [P3] {L:world-tooling} Landing lock waits only for jobs using the landed files
-  - Context: Her 12-17 yes ('yea sure can fiel it'). rebuildq.py busy refuses every pipeline landing while any queue job runs: today T-6922 and T-6853 waited on the US build and T-6927 (zone code) waits on the attractions harvest. Refuse only when a running job imports or runs one of the files being landed.
-  - Goal: A pipeline landing waits only for queue jobs that use its files.
 - T-6975 [P3] {L:world-tooling} No fit board far-trips hold without a country's own range
   - Context: fit_ranges.json has only Europe, so a country in no region is held on Europe's 22-28% share of trips over 10 km. Syria, Lebanon and Jordan (12%) went to her for nothing (her 12-18: 'if you think europe's 22-28% range is irrelevant, you shouldn't have brought it up'). Indonesia, Mexico, the Philippines (14%) pass just inside the bar.
   - Goal: A country is held only on a range set for it or its region, so a miss reaching her is a real one.
@@ -976,9 +973,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
-- T-7178 [P3] {L:borders} No-cut docs for the countries solved since December
-  - Context: Country docs and data register rows still say the old reach. Solved so far: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia, Egypt, Vietnam, Venezuela, Saudi Arabia, Canada (zones redrawn too); 18 more run from 12-21. Reaches and farm shares: notes/no-cut-plan.md, pipeline/borders.json. New sources: artifacts/trainworld/scratch/reach-next/findings.md.
-  - Goal: Each country's doc and register row say its reach, the share where used, and the source.
 - T-7559 [P3] {L:borders} {goal:D6} Commute and everyday border multipliers for each border
   - Context: Nine borders use official worker counts; open Europe shares 0.07 from four borders, most of the world takes 0.05. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows only the long trip multiplier beside trips that include commutes. Her 12-23: a lot of work before showing it.
   - Goal: Each border's multiplier has a stated source, and the country view shows commutes and long trips separately.
