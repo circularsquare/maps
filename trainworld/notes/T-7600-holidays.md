@@ -103,7 +103,7 @@ Their number is 13 x visitors a day, as now, written out as people (9.8M in all)
 | Landing | Owner | Minutes | Beside | When | Moves trips |
 |---|---|---|---|---|---|
 | H1. Hotel rooms and the list | world data | 45 | T-7609, 33 | any time | no |
-| H2. Extras in the zone files, unread; then the pass | world data | 65, then 20-30 of machine and a rows run | T-6730 B, 50 (a guess) | after T-6730 B | no |
+| H2. Extras in the zone files, unread; then the pass | world data | 65, then 20-30 of machine and a rows run | T-6730 B, 50 (a guess) | after T-6730 B; the pass after A3's fit has run | no |
 | H3a. The switch, sim and app | trainworld | 50 | T-6048, 42 | step 3 of the switch | yes |
 | H3b. The switch, pipeline and text | world data | 65 | T-7577, 47 | step 3, after H3a | yes |
 

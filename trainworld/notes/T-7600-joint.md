@@ -18,7 +18,7 @@ session's answers (T-6730-state.md, fe29b8103). Minutes are builder minutes and 
 | T-6730 B: `near_open`, one number a place in the zone file, unread; then a fill of about 10 min, rows, corridor file, freeze | world data | 50 | T-7600 B |
 | T-6730 A3: the border fit follows the model | world data | 110 | T-6730 B's rows |
 | Holidays H1: hotel rooms file and the hand list | world data | 45 | nothing |
-| Holidays H2: the extras in the zone files, unread; then the pass (20-30 min on 3-4 cores, world queue empty) and rows | world data | 65 | T-6730 B |
+| Holidays H2: the extras in the zone files, unread; then the pass (20-30 min on 3-4 cores, world queue empty) and rows | world data | 65 | T-6730 B; the pass also waits for A3's fit to have run (after the pass `near_open` goes with `zone_nh`, master's rates still with `zone_ng`, so a fit on master is off at holiday places) |
 
 These may be in any release or hotfix in between.
 
