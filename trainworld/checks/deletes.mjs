@@ -62,7 +62,7 @@ export function deleteFailures(spec, { hits, exists, pairs }) {
   return out;
 }
 
-export function deletesIn(dir, files, into, specText) {
+export function deletesIn(dir, pairs, specText) {
   const spec = parseDeletes(specText);
   if (!spec) return ['no "## Deletes" block in the notes or brief given'];
   const hits = (sym) => {
@@ -70,7 +70,7 @@ export function deletesIn(dir, files, into, specText) {
     try { out = execFileSync('git', ['-C', dir, 'grep', '-n', '-w', '-F', '-I', '--untracked', '-e', sym, '--', 'trainworld'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }); } catch { /* exit 1: no hit */ }
     return out.split('\n').filter(l => deletionSource(l.split(':')[0])).map(l => l.split(':').slice(0, 2).join(':'));
   };
-  return deleteFailures(spec, { hits, exists: (f) => fs.existsSync(path.join(dir, f)), pairs: sourcePairs(dir, files, into) });
+  return deleteFailures(spec, { hits, exists: (f) => fs.existsSync(path.join(dir, f)), pairs });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -80,7 +80,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!specFile) { console.error('usage: deletes.mjs <notes-or-brief file> [<ref>]'); process.exit(2); }
   const into = args[0] ?? 'master';
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  const bad = deletesIn(dir, changedFiles(dir, into), into,fs.readFileSync(path.resolve(specFile), 'utf8'));
+  const bad = deletesIn(dir, sourcePairs(dir, changedFiles(dir, into), into), fs.readFileSync(path.resolve(specFile), 'utf8'));
   if (bad.length) { console.error(`the deletes check failed:\n${bad.map((b) => `  ${b}`).join('\n')}`); process.exit(1); }
   console.log('deletes ok');
 }

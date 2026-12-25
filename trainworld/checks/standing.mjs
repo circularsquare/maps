@@ -35,12 +35,13 @@ const HOUR = 3600e3, LANES = 2, LANE_CORES = 3, CHECK_MINUTES = 15, RUN_MINUTES 
 export const NIGHTLY = {
   'smoke.mjs': '',
   'settings-matrix.mjs': '',
+  'app-tests.mjs': '',
   // saves
   't1826-saves.mjs': 'URL',
   't1053-load-check.mjs': '',
   't3302-player-saves.mjs': 'URL',
   't3734-two-tabs.mjs': 'URL',
-  't3734-load-gap.mjs': 'URL',
+  't3734-load-gap.mjs': 'URL nightly',
   't3734-stops-out.mjs': 'URL',
   't7482-beta-merge.mjs': 'URL',
   // crash and download recovery
@@ -52,7 +53,7 @@ export const NIGHTLY = {
   't3303-fare-spike.mjs': 'URL',
   't3303-local-fares.mjs': 'URL',
   't4055-stale-final.mjs': 'URL',
-  't2793-figure-dips.mjs': 'SAVE URL headwayFast,dropStop,openZone',
+  't2793-figure-dips.mjs': 'SAVE URL lodEdit',
   't1270-terrain.mjs': 'URL',
   // figures without a browser
   't1148-market-rule.mjs': '',

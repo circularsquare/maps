@@ -1,3 +1,4 @@
+// Nightly skips restore, share, second pick, Tokyo, panel and account variants of load gaps.
 // T-3734 stage 1: the gap while another game loads into the page (T-3687, T-3722). Normal game A is played in a
 // slot; a sandbox game SB is kept in another. From A, SB is opened three ways the player can: Open a file, a
 // backup's restore and Community's Open (a copy of a share, viewed in no slot).
@@ -19,7 +20,7 @@
 //      Signed in with the game on the account, the card is the account's copy and opens in a new slot tied to it; the
 //      broken record gives that tie up, is never written, and no delete but the whole card's reaches the account's game.
 // The share's own sandbox mark (account.ts `gameForShare`) is not covered here.
-//   node trainworld/checks/t3734-load-gap.mjs [url]     (from the maps root; default localhost:6177; ONLY=score, leave, retry or broken)
+//   node trainworld/checks/t3734-load-gap.mjs [url] [nightly]     (from the maps root; default localhost:6177; ONLY=score, leave, retry or broken)
 // Prints PASS / FAIL lines and exits 1 on a FAIL. About five minutes (each part one or two): some twenty page loads.
 // Part 4's signed-in card: artifacts/trainworld/t3734-broken.png.
 import { join } from 'node:path';
@@ -28,8 +29,10 @@ import { GAME_NAVIGATION, ARTIFACTS, launchChrome, collectErrors, ANGLE, acrossL
 const BASE = process.argv[2] ?? 'http://localhost:6177/';
 const ACCT = 'acct-t3734';
 /** ONLY=score, leave, retry or broken runs one part */
-const ONLY = process.env.ONLY ?? '';
+const nightly = process.argv[3] === 'nightly';
+const ONLY = nightly ? '' : process.env.ONLY ?? '';
 const runs = (part) => !ONLY || ONLY === part;
+const opens = (part, kinds) => runs(part) ? (nightly ? ['file'] : kinds) : [];
 let failed = false;
 const report = (name, ok, detail) => { failed ||= !ok; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -186,7 +189,7 @@ try {
   const arg = { file: SB, restore: SBB, view: SB };
 
   // ---- 1. score sends in the gap
-  for (const kind of runs('score') ? ['file', 'restore', 'view'] : []) {
+  for (const kind of opens('score', ['file', 'restore', 'view'])) {
     const id = `game${kind}t3734`;
     await intoA(A, id);
     puts.length = 0;
@@ -203,7 +206,7 @@ try {
   await page.evaluate(() => localStorage.removeItem('t3734-old'));
 
   // ---- 2. Save and quit to main menu while the incoming game opens
-  for (const kind of runs('leave') ? ['file', 'restore', 'switch'] : []) {
+  for (const kind of opens('leave', ['file', 'restore', 'switch'])) {
     await intoA(A, 'unused');
     await page.evaluate(() => localStorage.removeItem('t3734-old'));
     const before = (await slotsNow()).keys;
@@ -248,7 +251,7 @@ try {
   }
 
   // ---- 3. Try again on the failure screen of a load that stops after the picked game is read
-  for (const kind of runs('retry') ? ['view', 'file'] : []) {
+  for (const kind of opens('retry', ['view', 'file'])) {
     await page.evaluate((A) => { localStorage.removeItem('t3734-old'); localStorage.setItem('anitabuilder-save-slot', A); }, A);
     // the switch keeps the address's other switches, so the incoming open fails quietly in 10 s
     const errorsFrom = errors.length;
@@ -292,7 +295,7 @@ try {
       `(failure screen ${shown}; world water asks held ${held}, given up by the worker ${gaveUp}; Try again to ${target?.replace(/^[^?]*/, '')}; reloaded ${reloaded}; now ${JSON.stringify(now && { ...now, keys: undefined })}, isA ${now?.active === A}, new slots ${added.length}; pending left ${pendingLeft}; seen ${JSON.stringify(seen.splice(0))})`);
   }
   // the saves panel's empty new game on another clock than New York's: an open that writes no slot is answered too
-  if (runs('retry')) {
+  if (!nightly && runs('retry')) {
     const errorsFrom = errors.length, wentFrom = went.length;
     await reloadedBy('new', 'tyo');
     await up();
@@ -359,71 +362,73 @@ try {
     await page.locator(`.start-saves li:has([data-slot="${SB}"]) [data-kind="backup"] .save-version-open`).first().click({ timeout: 30000 });
     const fromMenu = await outcome();
     report('broken, signed out: its backup opens from the start menu', isNew(fromMenu), JSON.stringify(fromMenu));
-    await page.evaluate((A) => localStorage.setItem('anitabuilder-save-slot', A), A);
-    await page.goto(`${BASE}?${q}&v=${Date.now()}`, GAME_NAVIGATION);
-    await up();
-    await page.locator('button.tab.save').first().click();
-    const t0 = await page.evaluate(() => performance.timeOrigin);
-    await page.locator(`.save-slots li[data-slot="${SB}"] [data-kind="backup"] .save-version-open`).first().click({ timeout: 30000 });
-    await page.waitForFunction((t) => performance.timeOrigin !== t, t0, { timeout: 60000 });
-    const fromPanel = await outcome();
-    report('broken, signed out: its backup opens from the saves panel', isNew(fromPanel), JSON.stringify(fromPanel));
-    await page.goto(`${BASE}?${q}&slot=${SB}&v=${Date.now()}`, GAME_NAVIGATION);
-    const named = await outcome();
-    report('broken: an address naming it ends on the start menu', named.how === 'start menu: Saved game could not be opened.', JSON.stringify(named));
+    if (!nightly) {
+      await page.evaluate((A) => localStorage.setItem('anitabuilder-save-slot', A), A);
+      await page.goto(`${BASE}?${q}&v=${Date.now()}`, GAME_NAVIGATION);
+      await up();
+      await page.locator('button.tab.save').first().click();
+      const t0 = await page.evaluate(() => performance.timeOrigin);
+      await page.locator(`.save-slots li[data-slot="${SB}"] [data-kind="backup"] .save-version-open`).first().click({ timeout: 30000 });
+      await page.waitForFunction((t) => performance.timeOrigin !== t, t0, { timeout: 60000 });
+      const fromPanel = await outcome();
+      report('broken, signed out: its backup opens from the saves panel', isNew(fromPanel), JSON.stringify(fromPanel));
+      await page.goto(`${BASE}?${q}&slot=${SB}&v=${Date.now()}`, GAME_NAVIGATION);
+      const named = await outcome();
+      report('broken: an address naming it ends on the start menu', named.how === 'start menu: Saved game could not be opened.', JSON.stringify(named));
 
-    // signed in, the copies opened above gone again
-    await page.evaluate(async (keep) => {
-      const sf = await import('/src/workers/saveFile.ts');
-      for (const s of await sf.listSlots()) if (!keep.includes(s.key)) await sf.deleteSlot(s.key);
-      localStorage.removeItem('t3734-out');
-    }, was.keys);
-    cloud.on = true;
-    await menu();
-    const card = page.locator(`.start-saves li[data-origin="${made.origin}"]`), top = card.locator(`.start-save[data-slot="account:${G}"]`);
-    const listed = await top.waitFor({ timeout: 30000 }).then(() => true, () => false);
-    const line = card.locator('.save-versions-line');
-    if (listed && await line.getAttribute('aria-expanded') !== 'true') await line.click();
-    const row = card.locator(`[data-version="${SB}"]`);
-    const rowText = await row.textContent({ timeout: 5000 }).catch(() => null), rowButtons = await row.locator('button').count();
-    await page.screenshot({ path: join(ARTIFACTS, 't3734-broken.png') });
-    const tie = (await stored()).tie;
-    report('broken, signed in: the card is the account\'s copy', listed && rowText === 'This save is damaged.' && rowButtons === 0 && tie?.id !== G && tie?.acct === ACCT && tie?.origin === made.origin,
-      JSON.stringify({ listed, rowText, rowButtons, tie, cards: await page.locator('.start-saves > li').count() }));
-    await top.click();
-    const copy = await outcome();
-    report('broken, signed in: the account\'s copy opens in a new slot tied to it', isNew(copy) && copy.game === G && copy.name === 'SB', JSON.stringify(copy));
-    await menu();
-    await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
-    if (await line.getAttribute('aria-expanded') !== 'true') await line.click();
-    await card.locator('[data-kind="backup"] .save-version-open').first().click();
-    const second = await outcome();
-    report('broken, signed in: its backup opens as a version of the game', isNew(second) && second.active !== copy.active && second.game !== G && second.name === 'SB' && second.origin === made.origin, JSON.stringify(second));
+      // signed in, the copies opened above gone again
+      await page.evaluate(async (keep) => {
+        const sf = await import('/src/workers/saveFile.ts');
+        for (const s of await sf.listSlots()) if (!keep.includes(s.key)) await sf.deleteSlot(s.key);
+        localStorage.removeItem('t3734-out');
+      }, was.keys);
+      cloud.on = true;
+      await menu();
+      const card = page.locator(`.start-saves li[data-origin="${made.origin}"]`), top = card.locator(`.start-save[data-slot="account:${G}"]`);
+      const listed = await top.waitFor({ timeout: 30000 }).then(() => true, () => false);
+      const line = card.locator('.save-versions-line');
+      if (listed && await line.getAttribute('aria-expanded') !== 'true') await line.click();
+      const row = card.locator(`[data-version="${SB}"]`);
+      const rowText = await row.textContent({ timeout: 5000 }).catch(() => null), rowButtons = await row.locator('button').count();
+      await page.screenshot({ path: join(ARTIFACTS, 't3734-broken.png') });
+      const tie = (await stored()).tie;
+      report('broken, signed in: the card is the account\'s copy', listed && rowText === 'This save is damaged.' && rowButtons === 0 && tie?.id !== G && tie?.acct === ACCT && tie?.origin === made.origin,
+        JSON.stringify({ listed, rowText, rowButtons, tie, cards: await page.locator('.start-saves > li').count() }));
+      await top.click();
+      const copy = await outcome();
+      report('broken, signed in: the account\'s copy opens in a new slot tied to it', isNew(copy) && copy.game === G && copy.name === 'SB', JSON.stringify(copy));
+      await menu();
+      await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
+      if (await line.getAttribute('aria-expanded') !== 'true') await line.click();
+      await card.locator('[data-kind="backup"] .save-version-open').first().click();
+      const second = await outcome();
+      report('broken, signed in: its backup opens as a version of the game', isNew(second) && second.active !== copy.active && second.game !== G && second.name === 'SB' && second.origin === made.origin, JSON.stringify(second));
 
-    // deleting that version, then the record readable again, then the whole card
-    await menu();
-    await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
-    if (await line.getAttribute('aria-expanded') !== 'true') await line.click();
-    const extra = card.locator(`[data-version="${second.active}"]`);
-    await extra.locator('.save-delete').click();
-    await extra.locator('.callout .danger').click();
-    await extra.waitFor({ state: 'detached', timeout: 30000 });
-    await pause(1500);
-    const after = await stored();
-    report('broken, signed in: deleting another version leaves the account\'s game', !cloud.deletes.includes(G) && cloud.games.has(G) && after.tied.join() === copy.active && !after.keys.includes(second.active), JSON.stringify({ deletes: cloud.deletes, ...after, record: undefined }));
-    broken = null;
-    await menu();
-    const readable = await stored();
-    report('broken: the record was never written', !!was.record && readable.record === was.record, `(${was.record?.length} characters, same ${readable.record === was.record})`);
-    broken = SB;
-    await menu();
-    await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
-    await card.locator('.start-delete').click();
-    await card.locator('.start-delete-yes').click();
-    await card.waitFor({ state: 'detached', timeout: 30000 });
-    await pause(1500);
-    const gone = await stored();
-    report('broken, signed in: deleting the card deletes every version', cloud.deletes.includes(G) && gone.keys.join() === A, JSON.stringify({ deletes: cloud.deletes, keys: gone.keys, A }));
+      // deleting that version, then the record readable again, then the whole card
+      await menu();
+      await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
+      if (await line.getAttribute('aria-expanded') !== 'true') await line.click();
+      const extra = card.locator(`[data-version="${second.active}"]`);
+      await extra.locator('.save-delete').click();
+      await extra.locator('.callout .danger').click();
+      await extra.waitFor({ state: 'detached', timeout: 30000 });
+      await pause(1500);
+      const after = await stored();
+      report('broken, signed in: deleting another version leaves the account\'s game', !cloud.deletes.includes(G) && cloud.games.has(G) && after.tied.join() === copy.active && !after.keys.includes(second.active), JSON.stringify({ deletes: cloud.deletes, ...after, record: undefined }));
+      broken = null;
+      await menu();
+      const readable = await stored();
+      report('broken: the record was never written', !!was.record && readable.record === was.record, `(${was.record?.length} characters, same ${readable.record === was.record})`);
+      broken = SB;
+      await menu();
+      await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
+      await card.locator('.start-delete').click();
+      await card.locator('.start-delete-yes').click();
+      await card.waitFor({ state: 'detached', timeout: 30000 });
+      await pause(1500);
+      const gone = await stored();
+      report('broken, signed in: deleting the card deletes every version', cloud.deletes.includes(G) && gone.keys.join() === A, JSON.stringify({ deletes: cloud.deletes, keys: gone.keys, A }));
+    }
     // this part's own unreadable record
     errors.splice(errorsFrom, Infinity, ...errors.slice(errorsFrom).filter((e) => !/T-2703: slot .* could not be read after/.test(e)));
   }

@@ -1,8 +1,9 @@
 // T-5406: every schedule row that runs vehicles has a dot (coloured, or grey while its figures are still to come), and a
 // row that runs none has none, for every row of every row count and every shape of a line's figures.
-// Run with: npx vite-node src/game/rowDot.test.ts
-import { PERIODS, rowsOf } from "./periods";
-import { HOURS, PERIOD_STRIDE, rowDot } from "./today";
+// Run with: npm run test:ts --prefix trainworld/app src/game/rowDot.test.ts
+import "./testBrowser";
+const { PERIODS, rowsOf } = await import("./periods");
+const { HOURS, PERIOD_STRIDE, rowDot } = await import("./today");
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);

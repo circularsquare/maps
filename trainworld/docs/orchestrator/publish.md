@@ -24,7 +24,7 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
 
 **Only on master**: after a batch lands (fix or revert a commit that breaks master), with 1 `perf_bench` run on the typical save if it touched
 loading or memory, judged on bytes and memory; and before a publish.
-`node trainworld/checks/smoke.mjs [url | build folder]` from the maps root, about 3 minutes; `$env:TW_CORES='4'` for a light run.
+`node trainworld/checks/smoke.mjs [url | build folder]` from the maps root, about 10-11 minutes; `$env:TW_CORES='4'` for a light run.
 **A release build** goes by its folder, run from the release tree (the Node checks read the tree they are in): `node trainworld/checks/smoke.mjs <maps root>/artifacts/trainworld/publish/<stamp>/dist`.
 It serves the build itself with the main tree's `noritetsu/dist` beside it, and stops before the first check, naming the file, if one the game asks for is missing. Never smoke a release on 8800 (the New York start drops the query below), and never write a server for it.
 Before a publish, `node trainworld/tools/perf_bench.mjs run <release dist> --leaks` (about 65 s): a failure blocks the publish.

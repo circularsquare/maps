@@ -1,8 +1,9 @@
+// Nightly checks dips after a stop removal with zooms, skipping headway and zone-opening edits.
 // T-2793: between an edit and its final, does any line's shown riders, fares or booked money fall on a temporary answer?
 //   TW_CORES=3 node trainworld/checks/t2793-figure-dips.mjs <save> [url] [edits]     (from the maps root)
 // TW_TAG names the output files; TW_WORKERS sets the demand workers (3 by default, a 16-thread desktop); TW_PERFOFF names ?perfOff switches
 // (none switches the demand route of T-2793 back off now).
-// edits: comma list of headwayFast, headwayLong, trains, dropStop, headwayCity, twoEdits, zone, openZone, burst, burstView (default the first seven and openZone).
+// edits: comma list of headwayFast, headwayLong, trains, dropStop, headwayCity, twoEdits, zone, openZone, burst, burstView, lodEdit (default the first seven and openZone).
 // Every 250 ms, and on each demand publish, each running line's figures: riders as the Lines tab shows them, fares a
 // day, the riders a day in the demand view, and the fare income posted to the clock. Prints per edit the lines that fell
 // by more than half against the smaller of their figure before the edit and after the final.
@@ -70,6 +71,7 @@ try {
       return o;
     };
     R.busy = () => { const d = window.twDemand, v = d?.view?.(); return !(v?.final && !d.client.waiting) || dm.demandUpdating.value || d.client.respawn?.size > 0; };
+    R.sample = () => ({ t: Math.round(performance.now() - R.t0), busy: R.busy(), npend: lf.linesPending.value.size, lines: R.snap(), posted: R.postedCount });
     // which publishing route ran when, for reading a dip against
     R.calls = [];
     const c = window.twDemand.client;
@@ -94,7 +96,7 @@ try {
   const settled = () => page.waitForFunction(() => {
     const R = window.__rec; const ok = !R.busy() && !R.lf.linesPending.value.size && R.td.today.value.size > 5;
     if (ok) R.quiet = (R.quiet ?? 0) + 1; else R.quiet = 0;
-    return R.quiet > 8;
+    return R.quiet > 8 && R.sample();
   }, undefined, { timeout: 900000, polling: 500 });
   if (DURING_LOAD) {
     // as soon as there is a first estimate and the Lines tab reads something, a train added to the busiest line
@@ -118,7 +120,7 @@ try {
 
   const runEdit = async (name) => {
     const r = await page.evaluate(async (name) => {
-      const R = window.__rec, tw = window.tw, { td, lf, dm } = R, w = () => tw.world.value;
+      const R = window.__rec, tw = window.tw, { td, dm } = R, w = () => tw.world.value;
       const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
       R.ui.selection.value = null; R.ui.tab.value = 'lines';
       const running = w().save.lines.filter((l) => w().lineStats[l.id]?.status === 'running' && !w().lineStats[l.id]?.bus);
@@ -137,7 +139,7 @@ try {
       else if (!['zone', 'openZone', 'roughView', 'forceRough', 'restart', 'restartEdit', 'editDuring', 'stopThenSchedule', 'lod', 'lodEdit', 'fast', 'lineKind', 'lineCars'].includes(name) && !name.startsWith('burst')) { ops = [headwayOp(pick)]; note = `${pick.name} ${w().lineStats[pick.id].km | 0} km fast=${w().lineStats[pick.id].fast}`; }
       const base = R.snap(), samples = [];
       R.pubs = []; R.calls = []; R.t0 = performance.now(); R.baseDays = R.dayRiders(dm.demandByDay.value);
-      let edited = false;
+      const views = [];
       const out = { name, note, ops };
       if (name === 'forceRough') {
         // a rough solve of the zone in view, which shows no figures (the state she can reach while a pack loads), forced
@@ -216,16 +218,15 @@ try {
         out.answers = [(await tw.client.edit(op))?.ok];
       } else if (name === 'lodEdit') {
         // a stop dropped, then the view straight to a coarse zone on the line (its level refined aside, T-2605, while the edit's solve is in hand)
-        const l = byKm.find((x) => x.stops.length > 6) ?? byKm[0], c = window.twDemand.client;
-        const stops = l.stops.map((id) => w().save.stations.find((s) => s.id === id));
-        out.answers = [(await tw.client.edit({ op: 'dropStop', line: Number(l.num), index: l.stops.length >> 1 }))?.ok];
-        out.note = `${l.name} ${w().lineStats[l.id].km | 0} km, then zoomed to its stops`;
+        const l = byKm.find((x) => x.stops.length > 6) ?? byKm[0];
+        const stations = new Map(w().save.stations.map(s => [s.id, s]));
         for (const k of [0.15, 0.85, 0.5, 0.3]) {
-          const s = stops[Math.floor(k * stops.length)];
-          tw.map.jumpTo({ center: [s.lng, s.lat], zoom: 11.5 });
-          await sleep(5000);
+          const id = l.stops[Math.floor(k * l.stops.length)];
+          views.push(stations.get(id));
         }
-        out.frefine = c.frefine ?? null;
+        out.answers = [(await tw.client.edit({ op: 'dropStop', line: Number(l.num), index: l.stops.length >> 1 }))?.ok];
+        if (!out.answers[0]) throw Error('lodEdit: stop removal failed');
+        out.note = `${l.name} ${w().lineStats[l.id].km | 0} km, then zoomed to its stops`;
       } else if (name === 'fast') {
         // the clock at its fastest with a schedule change
         const l = fast[0] ?? byKm[0];
@@ -261,24 +262,30 @@ try {
           if (i) await sleep(1500);
           void tw.client.edit(ops[i]).then((a) => out.answers.push(a?.ok));
         }
-        edited = true;
       }
-      let quiet = 0;
+      let quiet = 0, nextView = 0;
       while (performance.now() - R.t0 < 420000) {
-        const s = { t: Math.round(performance.now() - R.t0), busy: R.busy(), npend: lf.linesPending.value.size, lines: R.snap(), posted: R.postedCount };
+        const s = R.sample();
         samples.push(s);
+        // A dip during a zoom can be gone by the time the last zone opens.
+        if (views.length && s.t >= nextView) {
+          const station = views.shift();
+          tw.map.jumpTo({ center: [station.lng, station.lat], zoom: 11.5 });
+          nextView = s.t + 5000;
+        }
         if (R.waitOpen && window.twDemand.client.packs.isOpen(R.waitOpen)) { out.openedAt = s.t; R.waitOpen = null; }
-        quiet = !s.busy && !s.npend && s.t > 10000 && !R.waitOpen ? quiet + 1 : 0;
+        quiet = !views.length && !s.busy && !s.npend && s.t > 10000 && !R.waitOpen ? quiet + 1 : 0;
         if (quiet > 60) break;
         await sleep(250);
       }
-      void edited;
+      if (name === 'lodEdit') out.frefine = window.twDemand.client.frefine ?? null;
       Object.assign(out, { base, samples, pubs: R.pubs, calls: R.calls });
       return out;
     }, name);
+    // The sampling window can end before the final figures arrive.
+    r.samples.push(await (await settled()).jsonValue());
     await writeFile(OUT + `${name}.json`, JSON.stringify(r));
     report(r);
-    await settled();
   };
 
   const failures = [];

@@ -9,11 +9,7 @@ import type { DemandClient } from "./demandClient";
 import type { Service, Solve } from "./demandClientCores";
 import type { JobCluster, Population } from "./demandWorkerState";
 
-(globalThis as { location?: unknown }).location ??= { search: "", hash: "" };
-(globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
-(globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
-(globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-(globalThis as { window?: unknown }).window ??= { location, setTimeout, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
+import "../game/testBrowser";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -233,6 +229,20 @@ const lossPlace = () => { canvas.webglcontextlost(); canvas.webglcontextrestored
   h.cache.packHashOf(zone).set("pack"); // (a write waits for it)
   h.solver.dispatch(network(), 0);
   const row = (round: number, trips = 10, rail = 5) => [round, trips, rail, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  // Publication schedules the cache check on a later task, and hashing finishes asynchronously.
+  const writeCache = h.cache.writeCache.bind(h.cache);
+  const cacheChecked = () => new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("No cache decision for the final result")), 5000);
+    const version = h.version;
+    h.cache.writeCache = async (solve) => {
+      // A worker finishing with local figures can ask for a write before publication.
+      const view = h.pub.days[0].view;
+      await writeCache(solve);
+      if (solve.version !== version || view?.version !== version || !view.final) return;
+      clearTimeout(timer);
+      resolve();
+    };
+  });
   const rounds = (holes: boolean) => {
     for (let r = 0; r <= ROUNDS; r++) for (const q of DAY) {
       if (holes && q === 1) result(q, { hole: "total not a number", summary: row(r, NaN, NaN), citySummary: { [zone]: row(r, NaN, NaN) } });
@@ -244,9 +254,10 @@ const lossPlace = () => { canvas.webglcontextlost(); canvas.webglcontextrestored
   result(1, HOLE);
   assert(asked() === 2 && went.length === 0, "the first hole asks again here too");
   const solve = h.cur!;
+  const incomplete = cacheChecked();
   rounds(true);
   done();
-  await settled();
+  await incomplete;
   assert(asked() === 2 && !h.failed && !solve.refused, "the second does not stop the load");
   assert(solve.published === ROUNDS && went.map((g) => g.round).join() === "1,2,3", "its rounds go on in step");
   const view = h.pub.days[0].view!;
@@ -259,8 +270,9 @@ const lossPlace = () => { canvas.webglcontextlost(); canvas.webglcontextrestored
   assert(!did.wrote, "nor as an edit's stand-in");
   h.waiting = null;
   h.solver.dispatch(network(), 0);
+  const complete = cacheChecked();
   rounds(false);
-  await settled();
+  await complete;
   assert(h.pub.days[0].view!.railTripsPerDay === 25 && wrote() === 1, "a whole result after them is");
   h.waiting = { svc: network(2), arrivedAt: 0 };
   await h.cache.writeStandIn();

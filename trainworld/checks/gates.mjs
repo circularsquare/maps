@@ -2,7 +2,6 @@
 // pipeline/, no raw file swap in pipeline/, tools/ or checks/ Python, no raw track writes in sim tests,
 // doc state when SPEC.md or docs/ change, test rules when sim/app/rules change, ## Deletes when given),
 // one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
-// In a worker's tree, the CLI also lists non-doc files changed outside its launch's --files (T-6087; informs only, never blocks).
 // Reads only. --change only labels the landing's ledger row.
 // Run: node trainworld/checks/gates.mjs [--into <ref>] [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 
@@ -10,12 +9,10 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedFiles, isTest, lineLimitIn, lineLimitMessage, sourcePairs } from './line-limit.mjs';
+import { changedFiles, gated, isTest, lineLimitPairs, lineLimitMessage, sourcePairs } from './line-limit.mjs';
 import { deletesIn } from './deletes.mjs';
 import { checkDoc, checksTrackRules, MAX_TESTS, parseDoc, pointerFile, RUST_QUOTED, trackFile, TRACK_RULES, unnamedTrackTests, unpointedNewTests, wordCount } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
-import { owners, unplanned } from './overlap.mjs';
-import { maps } from './twpaths.mjs';
 
 export const CHANGES = ['fix', 'feature', 'delete', 'refactor', 'docs', 'tooling'];
 export const GATE_FLAGS = { '--change': 'change', '--deletes': 'deletes' };
@@ -44,8 +41,8 @@ export function windowRisks(file, text) {
 }
 
 // only what the change adds: an older call without the flag doesn't block a landing that edits its file
-function windowGate(dir, files, into) {
-  const bad = sourcePairs(dir, files, into, windowFile).filter((p) => windowRisks(p.file, p.after) > windowRisks(p.file, p.before));
+function windowGate(pairs) {
+  const bad = pairs(windowFile).filter((p) => windowRisks(p.file, p.after) > windowRisks(p.file, p.before));
   if (bad.length) {
     throw new Error(`nothing may open a window on Anita's screen, so nothing was landed or changed:\n${bad.map((p) => `  ${p.file}`).join('\n')}\n`
       + 'Give each new spawn/exec call windowsHide: true in the call itself; in Python use creationflags=subprocess.CREATE_NO_WINDOW, never DETACHED_PROCESS.');
@@ -71,8 +68,8 @@ export function rawShapeOps(text) {
 }
 
 // only what the change adds, as windowGate
-function shapeOpGate(dir, files, into) {
-  const bad = sourcePairs(dir, files, into, shapeOpFile).filter((p) => rawShapeOps(p.after) > rawShapeOps(p.before));
+function shapeOpGate(pairs) {
+  const bad = pairs(shapeOpFile).filter((p) => rawShapeOps(p.after) > rawShapeOps(p.before));
   if (bad.length) {
     throw new Error(`a raw shapely set operation in pipeline/, so nothing was landed or changed:\n${bad.map((p) => `  ${p.file}`).join('\n')}\n`
       + 'Cut, join and clip shapes through pipeline/geom.py (overlay(a, op, b), unite(shapes), clip(g, *box), holds(a, pred, b));\n'
@@ -95,8 +92,8 @@ export function rawSwaps(text) {
 }
 
 // only what the change adds, as windowGate
-function swapGate(dir, files, into) {
-  const bad = sourcePairs(dir, files, into, swapFile).filter((p) => rawSwaps(p.after) > rawSwaps(p.before));
+function swapGate(pairs) {
+  const bad = pairs(swapFile).filter((p) => rawSwaps(p.after) > rawSwaps(p.before));
   if (bad.length) {
     throw new Error(`a raw file swap, so nothing was landed or changed:\n${bad.map((p) => `  ${p.file}`).join('\n')}\n`
       + 'Swap a finished file into place with pipeline/shared_lock.py: write_atomic(path, data), staged(path) or replace_atomic(part, path),\n'
@@ -115,8 +112,8 @@ export function rawNavigations(text) {
 }
 
 // only what the change adds, as shapeOpGate
-function navigationGate(dir, files, into) {
-  const bad = sourcePairs(dir, files, into, navigationFile).filter((p) => rawNavigations(p.after) > rawNavigations(p.before));
+function navigationGate(pairs) {
+  const bad = pairs(navigationFile).filter((p) => rawNavigations(p.after) > rawNavigations(p.before));
   if (bad.length) {
     throw new Error(`a raw navigation in app/src/, so nothing was landed or changed:\n${bad.map((p) => `  ${p.file}`).join('\n')}\n`
       + "the page's game lives in reloadTarget(): go through reloadIntoGame, toStartMenu or switchGame (workers/clockSaves.ts)");
@@ -149,9 +146,9 @@ export function rawTrackWrites(text) {
   return count;
 }
 
-function trackWriteGate(dir, files, into) {
-  const test = (f) => /^trainworld\/sim\/src\/.*\.rs$/.test(f) && isTest(f) && f !== 'trainworld/sim/src/track/wasm/tests/util.rs';
-  const bad = sourcePairs(dir, files, into, test).filter((p) => rawTrackWrites(p.after) > rawTrackWrites(p.before));
+const trackWriteFile = (f) => /^trainworld\/sim\/src\/.*\.rs$/.test(f) && isTest(f) && f !== 'trainworld/sim/src/track/wasm/tests/util.rs';
+function trackWriteGate(pairs) {
+  const bad = pairs(trackWriteFile).filter((p) => rawTrackWrites(p.after) > rawTrackWrites(p.before));
   if (bad.length) {
     throw new Error('New raw track write in ' + bad.map((p) => p.file).join(', ')
       + '. Lay track with test_util::lay_piece(&net, id, data) or the player tools (add_route, set_tracks_way, add_track).'
@@ -160,9 +157,12 @@ function trackWriteGate(dir, files, into) {
 }
 
 // -> whether SPEC.md or docs/ changed (and passed)
-function docGate(dir, files, into) {
-  if (!files.some((f) => /^trainworld\/(SPEC\.md|docs\/[^/]*\.md)$/.test(f))) return false;
-  const r = spawnSync(pythonExe(), [path.join(dir, 'trainworld', 'checks', 'doc_lint.py'), '--base', into], { encoding: 'utf8', windowsHide: true });
+const stateDoc = f => /^trainworld\/(SPEC\.md|docs\/[^/]*\.md)$/.test(f);
+function docGate(dir, docs) {
+  if (!docs.length) return false;
+  if (!fs.existsSync(path.join(dir, 'trainworld/SPEC.md'))) throw Error('SPEC.md missing');
+  const r = spawnSync(pythonExe(), [path.join(dir, 'trainworld', 'checks', 'doc_lint.py'), '--pairs'],
+    { input: JSON.stringify(docs), encoding: 'utf8', windowsHide: true });
   if (r.status !== 0) {
     throw new Error(`the doc check failed, so nothing was landed or changed:\n${(r.stdout || r.stderr || String(r.error)).trim()}\n`
       + 'The docs say what is true now: rewrite the section instead of adding an Update paragraph, and give a section over 150 lines subheadings.');
@@ -170,7 +170,7 @@ function docGate(dir, files, into) {
   return true;
 }
 
-function trackRulesGate(dir, files, into) {
+function trackRulesGate(dir, files, pairs) {
   if (!checksTrackRules(files)) return false;
   const root = path.join(dir, 'trainworld');
   const docFile = path.join(dir, TRACK_RULES);
@@ -182,8 +182,8 @@ function trackRulesGate(dir, files, into) {
   }
   const rows = parseDoc(text);
   if (files.some(f => f === TRACK_RULES || trackFile(f))) {
-    const [doc] = sourcePairs(dir, files, into, f => f === TRACK_RULES);
-    const { before, after } = unnamedTrackTests(dir, sourcePairs(dir, files, into, trackFile), doc ? parseDoc(doc.before) : rows, rows);
+    const [doc] = pairs(f => f === TRACK_RULES);
+    const { before, after } = unnamedTrackTests(dir, pairs(trackFile), doc ? parseDoc(doc.before) : rows, rows);
     if (after.length > before.length) {
       const old = new Set(before);
       throw new Error(`Track tests that no rule row names went from ${before.length} to ${after.length}, and that number may only go down. `
@@ -194,7 +194,7 @@ function trackRulesGate(dir, files, into) {
     }
   }
   if (files.some(pointerFile)) {
-    const missing = unpointedNewTests(sourcePairs(dir, files, into, pointerFile), rows, root);
+    const missing = unpointedNewTests(pairs(pointerFile), rows, root);
     if (missing.length) throw new Error(`New tests with no rule pointer: ${missing.map(t => t.file === t.name ? t.file : t.file + ' ' + t.name).join(', ')}. `
       + 'In the comment directly above each test (the top comment for an app test file), name the section whose rule it checks '
       + 'as docs/<file>.md "<Heading>" or SPEC.md "<Heading>". Track tests go in a docs/track-rules.md row’s Check cell instead.');
@@ -203,8 +203,9 @@ function trackRulesGate(dir, files, into) {
 }
 
 // Broad targets after :has() can make a tool-tag insertion restyle every station label.
-function cssGate(dir, files, into) {
-  for (const { file, after } of sourcePairs(dir, files, into, (f) => f.endsWith('.css'))) {
+const cssFile = f => f.endsWith('.css');
+function cssGate(pairs) {
+  for (const { file, after } of pairs(cssFile)) {
     const css = after.replace(/\/\*[\s\S]*?\*\//g, '');
     for (const match of css.matchAll(/:has\(/gi)) {
       let end = match.index + match[0].length;
@@ -223,41 +224,27 @@ function cssGate(dir, files, into) {
 
 // -> the summary line; throws on a failed gate. gate: GATE_FLAGS' options, or null (no ## Deletes check).
 export function sourceGates(dir, files, into, gate) {
-  const long = lineLimitIn(dir, files, into);
+  const checks = [gated, windowFile, cssFile, shapeOpFile, swapFile, navigationFile, trackWriteFile, stateDoc, trackFile, pointerFile];
+  const sources = sourcePairs(dir, files, into, f => checks.some(keep => keep(f)));
+  const pairs = keep => sources.filter(p => keep(p.file));
+  const limited = pairs(gated);
+  const long = lineLimitPairs(limited);
   if (long.length) throw new Error(lineLimitMessage(long));
-  windowGate(dir, files, into);
-  cssGate(dir, files, into);
-  shapeOpGate(dir, files, into);
-  swapGate(dir, files, into);
-  navigationGate(dir, files, into);
-  trackWriteGate(dir, files, into);
-  const docs = docGate(dir, files, into);
-  const trackRules = trackRulesGate(dir, files, into);
+  windowGate(pairs);
+  cssGate(pairs);
+  shapeOpGate(pairs);
+  swapGate(pairs);
+  navigationGate(pairs);
+  trackWriteGate(pairs);
+  const docs = docGate(dir, pairs(stateDoc));
+  const trackRules = trackRulesGate(dir, files, pairs);
   if (gate?.deletes) {
     const file = [path.resolve(dir, gate.deletes), path.resolve(gate.deletes)].find((f) => fs.existsSync(f));
     if (!file) throw new Error(`--deletes ${gate.deletes}: no such file`);
-    const dbad = deletesIn(dir, files, into, fs.readFileSync(file, 'utf8'));
+    const dbad = deletesIn(dir, limited, fs.readFileSync(file, 'utf8'));
     if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
   }
   return `line limit ok, no new windows, no raw shape ops, no raw swaps, no raw track writes${docs ? ', docs ok' : ''}${trackRules ? `, track rules ok (${trackRules} words)` : ''}${gate?.deletes ? ', deletes ok' : ''}`;
-}
-
-// -> worker-facing lines listing non-doc files changed outside this tree's launch --files, or [] outside a tree / with no row.
-export function unplannedLines(dir) {
-  const root = maps();
-  const treesDir = path.resolve(root, '.tw-trees');
-  const resolved = path.resolve(dir);
-  if (path.dirname(resolved).toLowerCase() !== treesDir.toLowerCase()) return [];
-  const name = path.basename(resolved);
-  const owner = owners(root).find((o) => o.name.toLowerCase() === name.toLowerCase());
-  if (!owner) return [];
-  const items = unplanned(owner);
-  if (!items.length) return [];
-  const fmt = (u) => `${u.file.replace(/^trainworld\//, '')}${u.fns?.length ? ` (${u.fns.join(', ')})` : ''}`;
-  return [
-    `Changed outside your launch's --files: ${items.map(fmt).join(', ')}`,
-    'That is fine when a cleaner way needed it: give one line each in your report on why.',
-  ];
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -272,7 +259,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const problem = gateProblem(gate);
   if (problem) usage(problem);
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  for (const line of unplannedLines(dir)) console.log(line);
   try {
     console.log(`gates ok: ${sourceGates(dir, changedFiles(dir, gate.into), gate.into, gate)}`);
   } catch (e) {

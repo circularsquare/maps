@@ -67,8 +67,8 @@ second run, consider whether it was sized wrong, and tell her which.
   refuses what overlaps and names the owner. Commit the main tree's own edits to those files first, so the tree starts with them.
 - **A watch `clash:` line** means two owners changed the same file or function: pause one or `agent-tree.mjs hold` the other's landing,
   and tell both agents. When a tree that shared a file by functions lands while the other is still running, tell the running tree to
-  `agent-tree.mjs rebase` itself. Changing a file or function a launch didn't declare is allowed: `gates.mjs` lists those for the
-  worker's report, and you act only on a `clash:` line.
+  `agent-tree.mjs rebase` itself. Changing a file or function a launch didn't declare is allowed. The worker explains why in the report.
+  Act only on a `clash:` line.
 - **Shared files gone**: a `missing:` line (the watch every 15 minutes, a landing's output) names a shared place (`data/*`, `notes/`,
   `TASKS.md`) and what it lost since the last listing, with sizes: tell her at once, in full, and find what deleted it (the agents
   and jobs running since that time) before anything rebuilds there.

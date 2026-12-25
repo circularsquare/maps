@@ -20,6 +20,7 @@ Kinds:
 """
 import argparse
 import collections
+import json
 import os
 import re
 import subprocess
@@ -59,6 +60,56 @@ IDS = r"T-\d+(?:(?:\s*(?:,|and|to|/|\+|&)\s*)T-\d+)*"
 
 def id_list(s):
     return [int(x) for x in re.findall(r"T-(\d+)", s)]
+
+
+# 7a. Update paragraphs, 7b. long leaf sections
+def doc_state(ls):
+    """[(line, kind, key, text)] for one doc's lines; the key names a finding across edits that move or lengthen it."""
+    found = []
+    infence = False
+    heads = []  # (line number, level)
+    for i, line in enumerate(ls, 1):
+        if line.startswith("```"):
+            infence = not infence
+        if infence:
+            continue
+        if re.match(r"^\**Update\b\s*[:(]", line) or re.search(r"(^|[.!?]\s)\**Update:\**", line):
+            found.append((i, "update", line, "an Update paragraph; rewrite the section to state the new design"))
+        if re.match(r"^#+ ", line):
+            heads.append((i, len(re.match(r"^(#+)", line).group(1))))
+    for k, (ln, lv) in enumerate(heads):
+        end = heads[k + 1][0] if k + 1 < len(heads) else len(ls) + 1
+        is_leaf = k + 1 >= len(heads) or heads[k + 1][1] <= lv
+        if is_leaf and end - ln > LONG_SECTION_LINES:
+            found.append((ln, "long-section", ls[ln - 1],
+                          "%d lines under \"%s\"" % (end - ln, ls[ln - 1].strip("# ").strip()[:60])))
+    # a file with no headings under its title
+    if len(heads) <= 1 and len(ls) > LONG_SECTION_LINES and not any(f[1] == "long-section" for f in found):
+        found.append((1, "long-section", "", "%d lines with no subheadings" % len(ls)))
+    return found
+
+
+def added_findings(pairs):
+    new = []
+    for p, before, after in pairs:
+        had = collections.Counter((kind, key) for _, kind, key, _ in doc_state(before.splitlines()))
+        for ln, kind, key, text in doc_state(after.splitlines()):
+            if had[(kind, key)]:
+                had[(kind, key)] -= 1
+            else:
+                new.append((p, ln, kind, text))
+    return new
+
+
+# The landing supplies the changed docs, so it needs no task, archive or code index.
+if __name__ == "__main__" and sys.argv[1:] == ["--pairs"]:
+    changes = json.load(sys.stdin.buffer)
+    # Doc findings belong to a path. Moving a section to another doc counts as adding it there.
+    added = added_findings((p["file"].removeprefix("trainworld/"), "" if p["moved"] else p["before"], p["after"])
+                           for p in changes)
+    for finding in added:
+        print("%s:%d: [%s] %s" % finding)
+    sys.exit(int(bool(added)))
 
 
 # ---------- tasks and archive ----------
@@ -177,52 +228,18 @@ for i, line in enumerate(task_lines, 1):
 doc_paths = [os.path.join(TW, "SPEC.md")] + sorted(
     os.path.join(TW, "docs", f) for f in os.listdir(os.path.join(TW, "docs")) if f.endswith(".md"))
 
-# 7a. Update paragraphs, 7b. long leaf sections
-def doc_state(ls):
-    """[(line, kind, key, text)] for one doc's lines; the key names a finding across edits that move or lengthen it."""
-    found = []
-    infence = False
-    heads = []  # (line number, level)
-    for i, line in enumerate(ls, 1):
-        if line.startswith("```"):
-            infence = not infence
-        if infence:
-            continue
-        if re.match(r"^\**Update\b\s*[:(]", line) or re.search(r"(^|[.!?]\s)\**Update:\**", line):
-            found.append((i, "update", line, "an Update paragraph; rewrite the section to state the new design"))
-        if re.match(r"^#+ ", line):
-            heads.append((i, len(re.match(r"^(#+)", line).group(1))))
-    for k, (ln, lv) in enumerate(heads):
-        end = heads[k + 1][0] if k + 1 < len(heads) else len(ls) + 1
-        is_leaf = k + 1 >= len(heads) or heads[k + 1][1] <= lv
-        if is_leaf and end - ln > LONG_SECTION_LINES:
-            found.append((ln, "long-section", ls[ln - 1],
-                          "%d lines under \"%s\"" % (end - ln, ls[ln - 1].strip("# ").strip()[:60])))
-    # a file with no headings under its title
-    if len(heads) <= 1 and len(ls) > LONG_SECTION_LINES and not any(f[1] == "long-section" for f in found):
-        found.append((1, "long-section", "", "%d lines with no subheadings" % len(ls)))
-    return found
-
 
 def new_since(ref):
-    """The doc_state findings the docs did not have where this tree left `ref`: what a landing adds (gates.mjs)."""
+    """Yield each document with its text at the merge base and in the working tree."""
     def git(*args):
         return subprocess.run(["git", "-C", TW, *args], capture_output=True, encoding="utf-8", errors="replace",
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     base = git("merge-base", ref, "HEAD")
     if base.returncode:
         sys.exit(base.stderr.strip())
-    new = []
     for p in doc_paths:
         old = git("show", "%s:./%s" % (base.stdout.strip(), rel(p)))   # fails for a new doc: all its findings are new
-        before = [] if old.returncode else old.stdout.splitlines()
-        had = collections.Counter((kind, key) for _, kind, key, _ in doc_state(before))
-        for ln, kind, key, text in doc_state(lines_of(p)):
-            if had[(kind, key)]:
-                had[(kind, key)] -= 1
-            else:
-                new.append((rel(p), ln, kind, text))
-    return new
+        yield rel(p), "" if old.returncode else old.stdout, read(p)
 
 
 for p in doc_paths:
@@ -425,7 +442,7 @@ def main():
     ap.add_argument("--base", help="only the update and long-section findings added since this tree left the given ref")
     args = ap.parse_args()
     if args.base:
-        new = new_since(args.base)
+        new = added_findings(new_since(args.base))
         for f in new:
             print("%s:%d: [%s] %s" % f)
         return 1 if new else 0

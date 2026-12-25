@@ -34,6 +34,26 @@ export function lineLimitMessage(bad) {
     + `or ${LIMIT} lines (--skip-checks lands anyway, for a check already failing on master).`;
 }
 
+// Git frames each blob by byte length. A missing path is a new file.
+function blobs(dir, ref, files) {
+  if (!files.length) return [];
+  const data = execFileSync('git', ['-C', dir, 'cat-file', '--batch'], {
+    input: files.map(f => ref + ':' + f + '\n').join(''), maxBuffer: 1 << 28, windowsHide: true,
+  });
+  let pos = 0;
+  return files.map(() => {
+    const end = data.indexOf(10, pos);
+    const header = data.toString('utf8', pos, end);
+    pos = end + 1;
+    if (header.endsWith(' missing')) return '';
+    const size = Number(header.split(' ').at(-1));
+    if (!Number.isInteger(size) || data[pos + size] !== 10) throw Error('Bad git cat-file response: ' + header);
+    const text = data.toString('utf8', pos, pos + size);
+    pos += size + 1;
+    return text;
+  });
+}
+
 // Scope a .gitignore at `prefix` ('' for repo root, 'trainworld', ...) to repo-root core.excludesFile rules.
 function scopeIgnoreLines(text, prefix) {
   if (!prefix) return text;
@@ -59,11 +79,8 @@ export function withMasterExcludes(dir, fn, into = 'master') {
     .filter((p) => p === '.gitignore' || p.endsWith('/.gitignore'))
     .sort((a, b) => (a.match(/\//g)?.length ?? 0) - (b.match(/\//g)?.length ?? 0)) : [];
   if (!files.length) return fn([]);
-  const chunks = [];
-  for (const rel of files) {
-    const r = git('show', `${into}:${rel}`);
-    if (r.status === 0 && r.stdout) chunks.push(scopeIgnoreLines(r.stdout, rel === '.gitignore' ? '' : rel.slice(0, -'/.gitignore'.length)));
-  }
+  const chunks = blobs(dir, into, files).map((text, i) =>
+    scopeIgnoreLines(text, files[i] === '.gitignore' ? '' : files[i].slice(0, -'/.gitignore'.length)));
   const tmp = path.join(os.tmpdir(), `tw-excludes-${process.pid}-${Math.random().toString(36).slice(2)}.txt`);
   fs.writeFileSync(tmp, chunks.join('\n') + '\n');
   try { return fn(['-c', `core.excludesFile=${tmp.replace(/\\/g, '/')}`]); }
@@ -92,20 +109,25 @@ export function changedFiles(dir, into = 'master') {
 // Counts in the tree as it stands (working copy) against the merge base with `into`. A renamed or moved file (git mv) is
 // measured against its old path, since the diff names only the new one and a move alone must not count as growth.
 export function lineLimitIn(dir, files, into = 'master') {
-  return overLimit(sourcePairs(dir, files, into).map((p) => ({ file: p.file, before: countLines(p.before), after: countLines(p.after) })));
+  return lineLimitPairs(sourcePairs(dir, files, into));
+}
+
+export function lineLimitPairs(pairs) {
+  return overLimit(pairs.map((p) => ({ file: p.file, before: countLines(p.before), after: countLines(p.after) })));
 }
 
 // The gated (or `keep`) files among `files` as { file, before, after } texts (merge base vs working copy; '' for a new or
 // deleted file), shared with deletes.mjs and gates.mjs so every gate pairs files the same way.
 export function sourcePairs(dir, files, into = 'master', keep = gated) {
   const base = execFileSync('git', ['-C', dir, 'merge-base', into, 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim();
-  const at = (rel) => { try { return execFileSync('git', ['-C', dir, 'show', `${base}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); } catch { return ''; } };
   const now = (rel) => { try { return fs.readFileSync(path.join(dir, rel), 'utf8'); } catch { return ''; } };
   // -z output: R<score>\0old\0new\0 per rename
   const renames = execFileSync('git', ['-C', dir, 'diff', '--name-status', '-z', '-M', '--diff-filter=R', base], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }).split('\0');
   const from = new Map();
   for (let i = 0; i + 2 < renames.length; i += 3) from.set(renames[i + 2], renames[i + 1]);
-  return files.filter(keep).map((file) => ({ file, before: at(from.get(file) ?? file), after: now(file) }));
+  const selected = files.filter(keep);
+  const before = blobs(dir, base, selected.map(file => from.get(file) ?? file));
+  return selected.map((file, i) => ({ file, before: before[i], after: now(file), moved: from.has(file) }));
 }
 
 // Of the mentioned paths (as written in a task: full, or ending in a tracked path), the gated tracked files over the limit

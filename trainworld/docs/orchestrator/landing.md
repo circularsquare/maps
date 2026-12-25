@@ -16,7 +16,8 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
   (a Neon text pass instead), docs and notes, and agent tooling or checks outside world data (world-data tooling writes shared data and
   gets the review). Her must-haves: track and stations, the demand model and trip choice, saves, money and fares, pipeline data joins.
 - The landing agent runs `venv/Scripts/python.exe trainworld/tools/close_check.py T-123 --review` in the background (`--tree <name>` for a tree other
-  than t123). For simulation work it runs both Helium reads too; add the row to notes/T-7323.md.
+  than t123). At Code written for simulation work the two Helium reads run alongside the main review.
+  The builder gets all completed reads together, even when the main review passes. Add the row to notes/T-7323.md.
 - FIX sends the findings to the worker to verify; PASS leaves a final report unread for `agent-tree.mjs finish`. Send the printed message
   yourself for an Agent-tool builder. Settle PLAN CHANGE in the plan before resuming by hand. A failed review sends nothing: choose
   `--reviewer opus|neon|astra` to retry. `--hold` for a fresh worker or a `--left` landing, `--ask "<question>"` for another look.
