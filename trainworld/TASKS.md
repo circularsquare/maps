@@ -311,7 +311,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
 - T-7796 [P3] {L:demand-ideas} Sandbox trips abroad can be set above 1
-  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Moves no trip.
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Built and landed with the switch (T-6730 F), in its tree after F's run 1, never before: earlier it changes trips in saves with a border at 1.
   - Goal: 5 typed in a sandbox holds, comes back after saving and loading, and undo and redo return to it
   - Other: notes/T-6730-plan.md section D
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
@@ -1018,7 +1018,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
 - T-6730 [P2] {L:world-rebuild} {after:T-7790} Too many far trips abroad from some countries
-  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design being talked through with her: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7796, T-7797 and T-7798 come first. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). She wants no new factors; big cities of neighboring countries come out low, a known weak point. notes/T-6730-plan.md
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design being talked through with her: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7797 and T-7798 come first; T-7796 lands with F. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). She wants no new factors; big cities of neighboring countries come out low, a known weak point. notes/T-6730-plan.md
   - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md

@@ -16,7 +16,7 @@ session's answers (T-6730-state.md, fe29b8103). Minutes are builder minutes and 
 | T-7600 A: the border fit keeps its near level | world data | 20 | nothing |
 | T-7600 0: "elsewhere" dropped | trainworld | 45 | A (it moves a test helper) |
 | T-7600 B: each side of a pair asks for its own rates, trips bit-equal. **Leaving and arriving, nearby and faraway**, so neither T-6730's E nor a pass for the visitors step is needed | trainworld | 85 | 0 |
-| T-6730 D: sandbox border values above 1 | trainworld | 60 | nothing |
+| T-6730 D: sandbox border values above 1 | trainworld | 60 | T-6730 F: in the switch tree after its run 1, lands with it |
 | T-6730 B: `near_open`, one number a place in the zone file, unread; then a fill of about 10 min, rows, corridor file, freeze | world data | 50 | T-7600 B |
 | T-6730 A3: the border fit follows the model | world data | 110 | T-6730 B's rows |
 | Holidays H1: hotel rooms file and the hand list | world data | 45 | nothing |
