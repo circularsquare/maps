@@ -1,18 +1,18 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session bee0f665-2711-4543-8060-9d0d267e325d, name trainworld orchestrator 22, account 1 (app), since 2026-12-24 22:03
-Updated: 2026-12-24 22:33
+Updated: 2026-12-24 23:29
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14 again since 12-24 20:35, her word).** Goals: trainworld/GOALS.md. **Live: hotfix 0.5.1.1 for everyone since 12-24 13:20** (build my1szh8z, freeze 20261223-183010, website 7baf519, notes/plan-0.5.1.1.md); merged back (b5b0f769f), T-7666 closed, tree and branch r051 removed (its last commit 96d89145c is in master, the final build d85d89fc7). At most 9 agents (hers, 12-24; not a must), one always a simplification. Opus builds until 12-25, medium effort (docs/orchestrator.md "Current settings").
 
 **0. Switched accounts 12-24 22:00** (session b2e1f1d8 and its agents are gone). She is a bit sick: few questions, short plain messages. Her words: artifacts/trainworld/scratch/orchestrator/her-words-orch23-2026-12-23.md, then her-words-orch22-2026-12-24.md.
-**Running (builders of session bee0f665, all Opus medium):** t7777 (landing 1), t7737, t7775 (part 1, last checks; part 2, edit-work.mjs, after T-7737), t7780 (four review findings: demand tests skipped after landing, record locking, going back, stale red), t7766 (with T-7768; exact stops hover and game run, then its review). When T-7775 lands: empty .tw-trees/_seed/target, `agent-tree.mjs warm-seed`. When T-7780 lands: `agent_cargo.py test --full --demand` in the main tree, or 8800 builds are refused. A landing agent has t7762, then t7784, then t7780. A planner writes T-7694-plan.md and T-7692-plan.md. World job t7774-dus until about midnight.
+**Running (builders of session bee0f665, all Opus medium):** t7777 (landing 1), t7736 (step 1: marks the joint that stops a line), t7799 (deletes the old track count path). **Landing agent's queue:** T-7784 landed 23:30 (9c6cd47d3); T-7780 as soon as world job t7774-dus ends (rebuild queue PAUSED by me for it: `rebuildq.py resume` right after); T-7775 part 1 (--left); t7737 + t7766 (with T-7768) + t7743 in one round. When T-7775 lands: empty .tw-trees/_seed/target, `agent-tree.mjs warm-seed`. When T-7780 lands: `agent_cargo.py test --full --demand` in the main tree, or 8800 builds are refused. World data lands T-7787 itself in the same gap. Push when nothing is mid-landing (over 50 commits).
 **Landed 12-24:** see ARCHIVE.md's top.
-**Landed 12-24 22:30:** T-7724, T-7731, T-7667, T-7691 (35cd498f7).
-**Next to start, blocked on files:** T-7739 (her yes 12-24; after T-7737 and T-7766), T-7744 (after t7784).
+**Landed 12-24 night:** T-7724, T-7731, T-7667, T-7691, T-7762, T-7784. T-7745 done (nine merges, 4%; filed T-7799 to T-7803).
+**Next to start, blocked on files:** T-7692 and T-7744 when t7784's tree is gone; T-7694 and T-7804 (builds lose their cores to scripts) after T-7780; T-7681 landing 1 after t7736 and t7766 (gap_tests.rs, en.json; pass --decisions "landing 1 only, T-7681-plan-1.md"); T-7739 after t7737 and t7766; T-7775 part 2 after t7737; T-7796 (sandbox borders) after t7743; T-7767 after T-7736.
 **Next to start, en.json order after T-7766:** T-7681 landing 1 (T-7681-plan-1.md, texts OK'd 12-24), then T-7739. Then T-7744 after T-7724 (its check's three fixes; drop the mirror_of step), T-7785 after T-7777 (a waypoint lost on save, about 10 lines), T-7776, T-7727 B after T-7744 and T-7777 (count `28:via`), then C; T-7736 (copy player-big.save to scratch/t7736 first; Boston picture 1585837567801298994); T-7743; T-7692, T-7694, T-7595 after T-7691; T-7669, T-7266, T-7511; T-7696 round 2 after T-7727, then T-7697; T-7718 to T-7720, T-7732, T-7734, T-7738; clean-ups T-7747 to T-7758, T-7760, T-7761, T-7763; T-7745 (read the track code once after T-7667 and T-7691).
-**Stops and waypoints as one:** T-7727 B, then after 0.5.2 T-7782 (its plan needs notes/T-7782-check.md section 6 taken in first), T-7781, T-7783. **T-7681 landing 2** (button): plan T-7681-plan.md, third check notes/T-7681-check3.md (CHECK: PASS WITH FIXES): fixes taken in; asked 12-24: a-108 (platform changes) and a-109 (texts).
+**Stops and waypoints as one:** T-7727 B, then after 0.5.2 T-7782 (its plan needs notes/T-7782-check.md section 6 taken in first), T-7781, T-7783. **T-7681 landing 2** (button): plan T-7681-plan.md, third check notes/T-7681-check3.md (CHECK: PASS WITH FIXES): fixes taken in; platform changes, one direction and all texts OK'd 12-24.
 **8800:** at 8409dc2c1. She was promised one rebuild with what to try, on the freeze t7774-dus makes (Mettmann, Erding; about midnight, the newest folder in data/frozen, newer than 20261224-212851, which is complete without them), after the round lands: a waypoint near a dead end, a stop hover at a one-way station, delete beside a planned branch, the passing tracks button, lower quality map.
 **Owed to her:** the sentence for the X player (London, Edgware): "On the double track just before the station, on the side your trains come from, draw a short single track from one track to the other and construct it. Your trains should then turn around at the platform."
 **From T-7600:** T-7788 (landing 0) then T-7789 (landing B) are ours, about 45 and 60 min, move no trips, any release (order: notes/T-7600-joint.md). T-7790 is HELD: domestic trips, trips abroad and holiday places go out together (her words, relayed). T-7787 is world data's. Mettmann and Erding: freeze expected around midnight.
@@ -36,13 +36,15 @@ Keep trees: t5900 (only 0.4.7.4 build with matching data), round-bench, t6846, t
 **Keep on disk (not in git):** artifacts/trainworld/scratch/t6730-plan and scratch/t7600; served.json holds an uncommitted "tourists" entry. **Planning sessions restart from** notes/T-7581-state.md, T-6730-state.md ("Hand-over"), T-7600-handover.md.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Disk:** 51 GB free at 01:10 (15.7 GB cleared, notes/T-4088.md); world data told, its next solves can start. On her yes to a-2026-12-24-2: eight old release builds, about 57 GB; delete nothing there before it.
-**Task ids:** next free T-7799 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md and her-words-orch23-2026-12-23.md (asleep since 23:33).
+**Task ids:** next free T-7804 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md and her-words-orch23-2026-12-23.md (asleep since 23:33).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-24 23:05 world data orch 22: T-7797 (trips abroad, landing B) has a small sim part, `near_open` carried by ZoneRaw, ZoneIn, Place and Row
+  as `px` is (notes/T-6730-plan.md section B). World data's workers don't edit sim/, so please build and land that part once T-7789 is in; the pipeline part is mine.
 - 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
   the seamless list (Rust part of notes/T-6656-plan.md). No rush: a missing list already reads as empty.
 - 12-10 17:55 world data orch 17: T-5885 is an app/ change, so yours (artifacts/trainworld/t5885/opus-review.md finding 1;

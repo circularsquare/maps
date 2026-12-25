@@ -171,7 +171,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7737 [P2] {L:edit-speed} Arriving terrain only prices the ground it covers (taking, 2026-12-24, agent t7737)
+- T-7737 [P2] {L:edit-speed} Arriving terrain only prices the ground it covers
   - Context: Each batch of terrain that arrives makes the game price all planned track twice (ensureBlocks calls blueprint_cost, each walking every track). A player with about 573 lines timed 16 s for 9 batches. Also on master, by reading.
   - Goal: A batch prices only the track on its own ground
   - Other: report 1798149558, notes/player-bugs-2026-12-24.md
@@ -233,7 +233,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7743 [P2] {L:small-fixes} Time played without trips is saved (taking, 2026-12-24, agent t7743)
+- T-7743 [P2] {L:small-fixes} Time played without trips is saved
   - Context: In a game opened without trips the clock runs, but the game only counts as unsaved when money moves, which it never does there. After Calculate trips the date jumped back a day. Phones will meet this more now (T-7717). By reading, edits do get saved. Networks opened only to look at must not start asking to be saved.
   - Goal: Calculate trips keeps the date the player had reached
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -387,11 +387,11 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7692 [P2] {L:other-modes} {goal:T6} Each train type can have its own acceleration
   - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
   - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
-  - Other: Plan: notes/T-7581-plan.md landing 3; notes/T-7581-check3.md. After T-7691
+  - Other: Plan: notes/T-7692-plan.md
 - T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6
   - Context: Anita 12-24: new modes go out as 0.6, and before that 'we can just hide the new modes part so that people cant actually build any of this stuff'. Hiding buttons doesn't cover changed prices and speeds, so one set of rules is picked at start: today's in published builds, the new ones at their own address on 8800.
   - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
-  - Other: Plan: notes/T-7581-plan.md 'Hidden until 0.6'. After T-7691; T-7595 waits for it
+  - Other: Plan: notes/T-7694-plan.md; after T-7780. T-7595 waits for it
 - T-7795 [P3] {L:other-modes} {after:v0.6} Delete the switch that hides the new modes
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays.
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
@@ -612,7 +612,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The hover and the click each work out where a station goes. 200 to 250 lines, half counted.
   - Goal: Hover and click read one place
   - Other: notes/T-7745-a.md item 4; smaller items: item 5, and T-7745-b.md items 3 and 4
-- T-7799 [P2] {L:track-simplify} Delete the old change of a track's track count
+- T-7799 [P2] {L:track-simplify} Delete the old change of a track's track count (taking, 2026-12-24, agent t7799)
   - Context: The 1/2/3 buttons went with T-7067. The app always sends 'no change', so only tests and three check tools still use the path behind them, about 850 lines in rebuild.rs and links.rs.
   - Goal: The old path is gone, and the tests that used it lay track with Add a track
   - Other: notes/T-7745-a.md item 1
@@ -768,7 +768,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Shek Pai: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md
-- T-7766 [P2] {L:track-rework} A line's end says why it uses one platform (taking, 2026-12-24, agent t7766)
+- T-7766 [P2] {L:track-rework} A line's end says why it uses one platform
   - Context: Up to 17 player reports from 12-16 to 12-24: a line ends at a station with two platforms and trains use one, though 'Any platform' is lit. Only a Terminal uses both (her 11-30 decision, row E30), and the game says so only once the end is full.
   - Goal: A player whose line ends on one of several platforms reads why, and what makes trains use both, on the A circle where there is one and, at a plain two-track end, once turning there is 75% full (below that one platform costs nothing)
   - Other: notes/two-way-stations-2026-12-24.md option 1; read the reason from the route, never guess it. Anita 12-24: a Terminal stays needed for both platforms; text OK'd: 'Turn back on any platform' -> 'Trains turn on one platform. Build a terminal to use both.'
@@ -924,7 +924,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
-- T-7775 [P1] {L:landings} Builders wait far less for Rust builds (taking, 2026-12-24, agent t7775)
+- T-7775 [P1] {L:landings} Builders wait far less for Rust builds
   - Context: Rust test builds take 5 to 19 minutes since a one line change rebuilds all the track code, and edit-work takes 10 to 30 on the big save. The landing refusal part is done. See notes/build-waits-2026-12-24.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
@@ -932,6 +932,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'was there a good reason we didnt do it? if not we can try it.' Every sim landing waits 10 to 35 minutes for a second full run that failed 5 of 312 times. A three-day trial.
   - Goal: A sim landing doesn't wait for the full Rust run, and nothing is built or released from a master whose run isn't green
   - Other: notes/T-7780-plan.md
+- T-7804 [P2] {L:landings} {after:T-7780} Builds don't lose their cores to scripts
+  - Context: Measured 12-24: the track compiler had 34 s of work and waited 146 s more, mostly for a core. Planning scripts and probes run at normal priority on the cores builds claimed, without claiming any. A separate compile check before each filtered test run costs 30 to 42 s and is thrown away.
+  - Goal: World, planning and scratch scripts run at idle priority and claim their cores, and a filtered test run has no separate check before it
+  - Other: notes/T-7775.md; notes/build-waits-2026-12-24.md fixes B, D and F; the full check before a report stays
 - T-7776 [P1] {L:checks} Checks that cost agents time get quicker
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
   - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
