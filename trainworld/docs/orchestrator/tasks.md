@@ -47,7 +47,9 @@ Size and estimates: `agents.md` "Size".
 - A new task joins a line in `LINES.md` or adds one. Written to her and very short; leave out what you're unsure of. Example: notes/T-3394.md. Her words where short, cut to the part that asks.
 - **Priorities**: P1 goes in the next release, P2 soon, P3 normal, P4 someday (set by her on the board; not counted as open).
 - Rewrite a field, never append. A task that stays open becomes the part that's left (`finish --left`), with a Goal that says what the
-  rest would still give a player. If that isn't worth doing, with a second opinion when unsure, close it.
+  rest would still give a player. The close check decides if a task is done. It passes when the goal works for players and
+  only a rare case that no player has reported is left. That case goes in the task's note, and nobody works on it unless a
+  player reports it.
 
 ## Goals
 

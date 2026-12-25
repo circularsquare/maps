@@ -268,6 +268,8 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, r
         *([f"New files not in the diff (read them in the tree): {', '.join(untracked)}"] if untracked else []), "",
         "Check the goal item by item against the diff and the files it touches; claims in reports count only where "
         "the diff or the files bear them out. Keep the answer short: a few lines of evidence, then the closing line.",
+        "The goal has to work for players. If all that is missing is a rare case no player has reported, the task is done: "
+        "name that case on its own line, \"left: <the case>\", above the closing line.",
         *(["Also check what was added after the \"Code written\" review: is any of it a new special case, a changed "
            "rule, or something the plan did not have? Calls made mid-build at the top of master's plan count. If so, "
            "answer \"not done: <the first such addition, in one line>\" instead of \"done\"."] if post_review else []),
