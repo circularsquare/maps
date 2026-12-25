@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-25 14:00 (orchestrator, answering t7817b's question 2):** Page-only signal, now: this landing changes how bubbles and names are placed, and both pans then differ in that alone. Keep sin plus the two built cities nearest to it active. Say in the report that lines and trains stayed as in the opened save. No reimport; a real save with cities off gets looked at on the next 8800. Question: "CitiesBar calls reloadIntoGame which leaves and reloads the URL, but this test page is new=1 with no slot so it would lose the game. builtCities() has 193 including sin but neither kua nor jak. I can reimport the same bytes in memory with the inactive header via play do if authorized, or use the page-only fallback now. Which? Suggest header and sin plus two built neighbours."
 
+**Call made mid-build, 12-25 14:14 (orchestrator, to t7817b):** The review (artifacts/trainworld/review/t7817-T-7817-final-20261225141129236822-neon.md) has one thing to fix: finding 2, bubble names stay in the old language when the language changes while zoomed in: read language.value in the render effect beside inactiveCities(). Finding 1 is not a fault: Anita wants no hover on deactivated cities (12-25, 'no hover not really necessary'), so your SPEC line and docs stay. Check the language case by reading or in the open game if one is up, not with a new run. Typecheck, gates, report, Fate: done.
+
 Written 2026-12-25 against master 395f6cd8c, from notes/T-7817-measure.md, the measurer's CPU profiles and the code. No game was run for
 it. Two landings, each on its own; landing 2 waits for t7788. Neon's check (notes/T-7817-check.md) is folded in. No track rule rows added or removed.
 
