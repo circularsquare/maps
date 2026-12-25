@@ -1,151 +1,163 @@
-# T-7838 plan: the first wait counts 30 minutes at most, and few trains cost riders
+# T-7838 plan: only people with a train soon enough can take it, and a first wait counts 30 minutes at most
 
-Written 12-25 by reading master (aca299d5e). No game, build or Rust test was run. Numbers come from small one-trip scripts in
-`artifacts/trainworld/scratch/t7838/` (`final.py`, `minutes.py`, `single.py`). Sim paths are under `trainworld/sim/src/demand/`, app paths under `trainworld/app/src/`.
+Rewritten 12-25 on Anita's word: "i want to investigate the possibility of litereally removing people". Written by reading master (aca299d5e). No game, build or Rust test was run.
+Numbers come from small scripts in `artifacts/trainworld/scratch/t7838/` (`people.py`, `lines.py`, `both.py`). Sim paths are under `trainworld/sim/src/demand/`, app paths under `trainworld/app/src/`.
 
-**Where this differs from what she asked.** The 30 minute limit is exact. "Only a fraction of people would take the trip" is done as extra minutes sized to lose about that fraction,
-not by taking people off. It is close where train and car are comparable. It keeps too many riders on a rare train far cheaper than driving, and a ferry with no road beside it still carries everyone, as today. The exact way is under "The exact version".
+## Can people really be removed, cleanly? Yes
+**Removing them is one multiply on the train's share.** The sim already starts from everyone's trips with no train (car, walk, or nobody travels) and takes the train's riders off each in proportion (`ModeOut::rail_walk`, `rail_unr`; `trip.rs:257-258`).
+So with half the share, half the riders go, and the other half are already driving, walking or staying home.
 
-**Goals**: none becomes less true. Performance 2 (opening and calculating within 20% of 0.4.7) is guarded in "Edit time". **Track rules**: no rows added or removed.
+**One addition is needed: people left with no train look once more.** Someone whose nearest station has a rare train goes to the farther busy one if that suits them. That is a second group of people in the choice, the shape the ferry fans already have (T-3892). Without it, opening a rare station can lose most of a place's riders.
+
+**One thing stays as it is**: the search over lines keeps its minutes for a line that has stopped running, only to avoid picking that way. They are taken off the trip's cost again and never counted.
+
+**Goals**: none becomes less true. Performance 2 (opening and calculating within 20% of 0.4.7) is at risk in late periods: see "Edit time". **Track rules**: no rows added or removed.
 
 ## Simplest model and the invariant
-1. **Which line people take doesn't change**: whichever gets them there first, on real waits. The search over lines stays as it is.
-2. **At a trip's first boarding, the wait counts half the gap, at most 30 minutes**, plus 45 minutes x -ln(share), where the share is the people with a train soon enough (her 30 minutes to 6 hours).
-3. **All lines going their way count together for the share, and a station never costs more than its best line would alone.**
+1. Which line people board doesn't change: whichever gets them there first, on real waits.
+2. A trip's first wait counts half the gap, at most 30 minutes. No extra minutes are counted, first boarding or change.
+3. People differ in how long they'd wait, 30 minutes to 6 hours (hers, unchanged). **Those with their best train soon enough** choose between it, the car and the rest as now.
+4. **Those without it, who have some other train there or at another station soon enough**, choose the same way with that one.
+5. **Everyone else doesn't have the train as a choice**: they drive, walk, or stay home where there is no other way.
 
-**Invariant**: at every station, the start cost is the least of (all its lines together) and (each line alone), each as ride + min(wait, 30) + 45 x -ln(share).
+**Invariant**: riders between two places are never more than the people with a train soon enough. Where every line comes at least every 30 minutes all period, figures equal today's to the bit.
 
-**Why nothing simpler works**: with the limit and today's extra minutes (10 x -ln(share)), a train every 4 hours keeps 64 riders of 100 where only 52 have a train (`minutes.py`, car 90, train 68).
-Today's comment calls those 10 minutes "the logit's own form", but train against car has been a ratio curve since T-918, so they take away far too few.
+**Why nothing simpler works** (riders per 100)
+| A place with | Its people drawn one by one | One pick only | Pooled share, near station's cost | This plan |
+|---|---|---|---|---|
+| busy station, 62 min (89 alone), plus a train every 16 h, 46 min | 90 | **13** | 94 | 90 |
+| metro, 65 min (73 alone), plus a train every 4 h, 55 min | 77 | 42 | 80 | 77 |
+| train every hour, 70 min (63 alone), plus every 4 h, 60 min | 70 | 40 | 73 | 67 |
 
-**Where 45 comes from**: it isn't fitted to real ridership. It is the size at which the minutes lose what the share would, on our own curve, when train and car cost about the same. Riders per 100, people taken off | 45 minutes:
+- **One pick** (each station pair weighed by its cost, mean share): a new station lowered riders over 10% in 7% of random cases, by 85% at worst.
+- **Weighing each station pair by its own share and pooling the shares** needs no second look and never loses riders. But a busy station far away makes everyone ride at the near one's cost: at least 42% too many riders in one random case in twenty. That is why it isn't used.
 
-| Car, train with its 30 min wait | every hour | every 2 h | every 4 h |
-|---|---|---|---|
-| 60, 60 | 46 / 46 | 37 / 35 | 26 / 23 |
-| 90, 68 | 65 / 67 | 52 / 58 | 36 / 44 |
-| 90, 90 | 46 / 47 | 37 / 40 | 26 / 30 |
-| 90, 45 (train half the car) | 82 / 86 | 66 / 79 | 46 / 63 |
+## Shares
+**One line** (`track/span.rs`, unchanged): every 30 min 100%, every hour 92%, 2 h 74%, 4 h 52%, 8 h 28%.
+**All lines at a station together**: turn each share into the even gap that gives it, pool the gaps, turn that back into a share. It holds for people removed.
+- Same track and stops: real gaps are known (`rn_gap`). Pooled gap = gap factor / sum of (1 / gap).
+- Other stops, speeds or platforms, whose timetables aren't compared: gaps a <= b pool to a - a x a / (3b). Two every 4 h give 65%; people drawn one by one give 67%.
+- A line at 100% makes it 100%. Another line never lowers the share.
 
-## Several lines
-**Share for one line** (`track/span.rs`, unchanged): every 30 min 100%, every hour 92%, 2 h 74%, 3 h 61%, 4 h 52%. **Together**: turn each line's share into the even gap that would give it, pool the gaps, turn the result back into a share.
-- **Same track and stops**: the real gaps are known (`rn_gap`). Pooled gap = gap factor / sum of (1 / gap).
-- **Anything else** (other stops, speeds or platforms, whose timetables aren't compared): turn-up times are independent, so with gaps a <= b the pooled gap is a - a x a / (3b), folded in from the shortest.
-- **A line whose share is 100% makes it 100%.** Adding a line never lowers the share.
-
-| At one station | share | riders per 100, today -> new |
+**Worked examples**: 40 min besides the wait, car 90, riders per 100
+| At one station | People with a train | Today -> new |
 |---|---|---|
-| one line every 4 h | 52% | 14 -> 42 |
-| two every 4 h, same track, leaving at the same minute | 52% | as one line |
-| the same two, 2 h apart | 74% | about 38 -> 56 (now as good as one line every 2 h) |
-| the same two, 1 h and 3 h apart | about 67% | between |
-| two every 4 h, timetables not compared | 65% | 26 -> 51 |
-| slower local every hour (15 min longer) | 92% | 53 -> 51 |
-| that local plus an express every 4 h | 94% | 57 -> 56; the express carries 17% of them |
-| metro every 10 min (15 min longer) | 100% | 77 -> 77 |
-| that metro plus an express every 4 h | 100% | 77 -> 78; the express carries 7% |
+| every 30 min | 100% | 81 -> 81 |
+| every hour | 92% | 67 -> 63 |
+| every 2 h | 74% | 40 -> 51 |
+| every 4 h | 52% | 14 -> 35 |
+| two every 4 h, same track, same minute | 52% | 14 -> 35 |
+| the same two, 2 h apart | 74% | about 38 -> 51 |
+| two every 4 h, timetables not compared | 65% | 26 -> 44 |
+| slower local every hour (15 min longer) | 92% | 53 -> 50 |
+| that local plus an express every 4 h | 94% | 57 -> 60 |
+| metro every 10 min (15 min longer), with or without that express | 100% | 77 -> 77 or 78 |
+| ferry every 4 h to an island with no road | 52% | 100 -> 52, the other 48 stay home |
+| the same ferry every 2 h, every hour | 74%, 92% | 100 -> 74, 92 |
 
-Example trip: 40 min besides the wait, car 90. The "timetables not compared" row's true share is 67%; multiplying the chances of missing each line would give 77%, more than evenly spaced trains, so it isn't used.
-**Adding a line** lowered riders over 2% in 0.9% of 18,000 random stations (over 10% in 0.1%), against 8.5% without "or any line alone". Rare fast lines beside very slow ones; left.
-**Two stations**: the minutes sit in each station pair's cost, so people weigh a near rare station against a farther frequent one as they do now. A new station never costs riders.
+**A new line, there or at another station**, lowered riders over 2% in 0.9% of 5,900 random places, over 10% in 0.2% (`both.py`): a very rare train a little quicker than several other rare ones. Left.
 
-## Changes, both ends rare, the way back
-- **A change is untouched**: real half gap, no limit, and today's 10 minute extra where trains stop early. Without it, a change onto a line with almost no service would be nearly free.
-- **Both lines rare**: only the first has the limit. Two lines every 2 hours cost 30 + 13 at the start and 60 at the change. Shares aren't multiplied. Timed transfers (below) are the real answer there.
-- **Way back**: as today. Commutes use the trip out's cost for both ways; everyday trips price each direction.
-
-## Long trips between cities
-Keep their own first wait (half the gap, 5 min + a sixth of it, or 30, whichever is least; no share). Side by side they get closer: every hour 30 local and 15 long, every 2 hours 30 and 25 (was 60 and 25), from 2.5 hours both 30. Long trips' figures must not move.
+## Changes, the way back, long trips
+- **Changes** count their real wait in full, no limit. All-day lines remove nobody at a change.
+- **A line that has stopped for part of the period** removes, at a change too, the people it doesn't run for: its share over the share its gap alone would give. That is what stops a change onto a line with almost no service from being nearly free. No minutes are needed for it.
+- **Way back**: commutes use the trip out's cost and share for both ways, everyday trips each direction's own, as now. The two aren't multiplied.
+- **Long trips between cities** stay exactly as they are, with their own first wait and today's extra at a change onto a line that stops early. First waits get closer: every hour 30 local and 15 long, every 2 hours 30 and 25 (was 60 and 25).
 
 ## What changes
-1. `kernel/search.rs#build_graph`: each route node's "as frequent as" gap from its share, beside `rn_span`.
-2. `kernel/search.rs#Search`: a new step after each destination's search, on stations in the existing `entry_st` list, giving two numbers a station: the new start cost, and the real minutes over the limit. `offer[r] - rn_span[r]` is each line's cost from boarding (`entry_costs` reads it so).
-3. `kernel/search.rs#run_by`: the start column takes the new cost. `entry` is still compared with the plain cost, so long trips stay as they are.
-4. `kernel/search.rs#skims_extend`: the real minutes (`Skims::walk`) lose the same minutes over the limit. Otherwise "the train takes longer than walking" refuses any trip under about 8 km on a line every 2 hours, and the limit does nothing there.
-5. `trip.rs#walk`, `#explain`: the first leg says its counted wait, its extra minutes and its share, by the local or the long rule (`intercity/market_trip.rs` asks for the long one).
-6. `game/trip.ts`, `game/tripText.ts`, `MarketTrip.tsx`, `TripInspector.tsx`: read those three.
+1. `kernel/search.rs#build_graph`: per route node, the gap its share stands for, and the part of the period it runs for.
+2. `kernel/search.rs#walk_column_in`: this pass over each destination's finished search also sums, along the way, the share left after changes and the search's own minutes to take off.
+3. `kernel/search.rs`, new `first_choice`, on stations in the existing `entry_st` list: the best train's cost and share, and all trains' cost and share. The best is the line cheapest on its own, or all together where that is no dearer.
+4. `kernel/search.rs#Skims`: `r` holds the best train's cost; a new table holds the two shares and the second cost, rows only for listed stations. `walk` loses the minutes past 30, or "the train takes longer than walking" would refuse short trips on rare lines.
+5. `kernel/mode.rs#mode_choice_with` (commutes) and `kernel/choice.rs#in_zone_choice` (everyday, trip panel): share x choice for the first group, plus the second group. The second group weighs a station pair by its cost and its share to the 32nd power, so nearly all go where most people have a train.
+6. `intercity/pass.rs`, `logsum.rs`, `costs.rs#rail_share`: the same for commutes and outings between cities.
+7. `trip.rs`, `game/trip.ts`, the trip panel: the counted first wait and the share.
 
-## Readers (grep of `sk.r`, `rn_span`, `planned_board_cost`; tests left out)
-| Reader | After |
+**Lies**: riders are split between lines at a station by real waits as now, so an express gets fewer of them than "best train first" would give. A ferry fan's onward train after the ferry gets the 30 minute limit too.
+
+## Readers (grep; tests left out)
+| Reader | Owner after |
 |---|---|
-| `api/pass.rs:81` through `kernel/mode.rs:41,122`; `everyday.rs:1374` through `kernel/choice.rs:135` | new cost, no code change |
-| `intercity/pass.rs:555,558,613,616`, `logsum.rs:268` (commutes and outings between cities) | new cost, no code change |
-| `intercity/market_trip.rs:421,542`; `trip.rs:115,132,237,818` | new cost; 5 above for the legs |
-| `kernel/fans.rs:93,122,132` (ferry then onward) | the onward part gets the 30 minute limit though it is a change: a lie on ferry fans' onward waits over 30 min |
-| `kernel/mode.rs` and `choice.rs:166` reading `walk`, `walk_max` | 4 above |
-| `rn_span`: `search.rs:497,518,526-528,1872,2028-2048,2092`, `kernel/stalls.rs:144` | stay: changes and the search |
-| `rn_span`: `trip.rs:495,509` | first leg from 5, later legs as now |
-| `PLANNED_*` in `game/trip.ts:534` | deleted; `kernel/search.rs` is the one owner |
+| `api/pass.rs:81`, `kernel/mode.rs:41,122` | 5, commutes |
+| `everyday.rs:1374`, `kernel/choice.rs:135`, `trip.rs:115,132,237,818` | 5, everyday and trip panel |
+| `intercity/pass.rs:555,558,613,616`, `logsum.rs:268`, `market_trip.rs:421,542` | 6 |
+| `kernel/fans.rs:93,122,132` | cost from `r`; share of the station pair, in 5 |
+| `walk`, `walk_max`: `mode.rs`, `choice.rs:166`, `everyday.rs:1313` | 4, no change there |
+| `rn_span`: `search.rs:497-528,1872,2028-2092`, `stalls.rs:144` | search only |
+| `rn_span`: `trip.rs:495,509` | removed |
+| first wait of long trips: `game/trip.ts:534` | the sim sends it |
 
 ## Deletes
-- `game/trip.ts#plannedFirstWait` and its two constants (a copy of the sim's rule).
-- At first boardings, the 10 minute extra and the wait past 30 minutes. No old rule is kept beside the new one.
-- `docs/demand-kernel.md` 192-216: the "logit's own form" reasoning.
+- `rn_span` from every counted cost of local trips and from the trip panel; the "logit's own form" text in `docs/demand-kernel.md` 192-216.
+- `game/trip.ts#plannedFirstWait` and its constants, a copy of the sim's rule. `tripText.rideTipLate`, in every language.
 
 ## What the player will see
-Trains every 2 hours, or less often, carry clearly more riders. Trains every hour lose a little (67 -> 65 in the example). Up to every 30 minutes, all day, nothing changes.
-**In a period where a line stops part way, riders fall**, on frequent lines too: with a train every 10 min but only 60% of that period's people having one, 85 -> 70 of 100 (people taken off would give 53). So late evening and night riders drop on lines that end early, and running later pays more.
-The trip panel's first wait never says more than 30 minutes, and its hover says how many people have a train soon enough. Station, line and departure panels show real gaps and don't change.
+Trains every 2 hours or less often gain riders. Trains every hour lose a few. **A line that stops early loses riders in that period, frequent or not**: every 10 minutes but running for only 60% of the period's people, 85 -> 53 of 100. A rare ferry to an island no longer carries everyone. Frequent all-day lines don't change.
+The trip panel's first wait never says more than 30 minutes. Station, line and departure panels show real gaps and don't change.
 
-**Strings** (`i18n/messages/en.json`; vehicle forms as now, "train" shown)
-- `tripText.rideTip`: "Wait {wait} (half the time between the useful trains)..." -> the same, with "(half the time between the useful trains, 30 min at most)" only when the limit applies.
-- `tripText.rideTipLate`: ". Some trips start when no train is due for hours, so the wait counts as {min} more" -> ". {share} of people have a train soon enough, so the trip counts {min} more".
+**Strings** (new unless marked; the row shows only under 100%)
+- Trip panel row: "People with a train soon enough" with "52%". Tram, bus and boat forms as elsewhere.
+- Its hover: "People differ in how long they'd wait, from 30 min to 6 hours"
+- `tripText.rideTip`, only when the limit applies: "(half the time between the useful trains)" -> "(half the time between the useful trains, 30 min at most)"
+- `tripText.rideTipLate`: deleted.
 
-**Wiki**, `waiting-and-changing.md` (figures as code references)
-- Waiting, added: "The wait for your first train never counts more than 30 minutes. A wait at a change counts in full."
-- "No train for hours" becomes: "**Few trains.** With trains far apart, only some people have one soon enough, and most of the rest go another way. People differ in how long they'd wait, from 30 minutes to 6 hours. A train every hour suits 92% of people, every two hours 74%, every four hours 52%. Lines going your way count together: two lines every four hours, evenly spaced, are as good as one every two hours. The game counts this as extra minutes on the trip: 4 at 92%, 13 at 74%, 30 at 52%. At the end of the day, when the last train has gone, it works the same way."
-- The long trips paragraph keeps its rule and loses "it has no extra for long gaps" only if it reads wrong beside this.
-
-**Changelog** (demand): "Waiting for your first train never counts more than 30 minutes. Lines with trains hours apart get more riders, and lines that stop early in the evening get fewer."
-
-## Not asked for
-Nothing extra is in the build.
+**Wiki**, `waiting-and-changing.md`: "The wait for your first train never counts more than 30 minutes. A wait at a change counts in full." And: "**Few trains.** With trains far apart, only some people have one soon enough. People differ in how long they'd wait, from 30 minutes to 6 hours. A train every hour suits 92% of people, every two hours 74%, every four hours 52%. The rest take another station's train if that suits them, or drive, or walk. Where there is no other way, they stay home. Lines going your way count together: two lines every four hours, evenly spaced, are as good as one every two hours. When the last train has gone, it's the same: people who wanted to leave later don't have one." `between-cities.md` gets a line on ferries.
+**Changelog** (demand): "Only people with a train soon enough take it, and the first wait never counts more than 30 minutes. Lines with trains hours apart get more riders. Lines that stop early in the evening get fewer."
 
 ## Edit time
-- No new work in the search or the mode choice loops: queue pops stay equal, and no loop over zones or station pairs gains a term.
-- The new step runs once per searched destination and listed station, over that station's lines, with no sorting and no pooling. `entry_costs` already does more on the same list whenever a market is open, which bounds it. A station whose lines all come at least every 30 minutes with a full share is skipped.
-- Proof: `edit-work.mjs <tree> --saves typical`, then `--saves big`, against master in the same run. If instructions rise, stop and report which step. The search's `pops` equal master's in a Rust test.
+- **The search**: queue pops unchanged. `walk_column_in` keeps two more sums, only where some line stops during the period. `first_choice` runs on the list `entry_costs` already uses.
+- **The inner loop**: an origin with no listed station near takes today's path, to the bit. One with a listed station reads four sums per lane in place of one and works out the train's share twice.
+- **Where that bites**: late periods, when most lines end, and networks of mostly hourly lines. My guess is up to twice the choice loop's time there. I don't know that loop's part of an edit.
+- **So landing 2 starts with that count**: `edit-work.mjs <tree> --saves typical`, then `--saves big`, with the shares switched on in the tree, against master in the same run. If the total rises, stop and report before the rest is built.
+- **Memory**: about 6 bytes a station pair on listed rows, where `r` and `walk` take 6. At most about 5 MB on a 900 station network, none where trains run often all day.
 
 ## Derived state
-One number a route node (the "as frequent as" gap), built in `build_graph` from the share with `rn_span`, so it is remade whenever that is. Nothing saved, no refresh point. `SkimKey` already compares `rn_left`, which holds `rn_span`; the builder confirms that also covers a changed share.
+The two numbers a route node and the new table are built with the graph and the skims and dropped with them. Nothing saved, no refresh point. `rn_span` joins `SkimKey`.
 
 ## Production files
-- `trainworld/sim/src/demand/kernel/search.rs#Graph#build_graph#Search#skims_extend#run_by#first_costs` (new: first_costs)
-- `trainworld/sim/src/demand/trip.rs#Leg#routes#walk#explain`
+- `trainworld/sim/src/demand/kernel/search.rs#Graph#build_graph#Skims#skims_extend#run_by#walk_column_in#SkimKey#first_choice` (new: first_choice)
+- `trainworld/sim/src/demand/kernel/mode.rs#ExpRows#mode_choice_with#mode_choice_rows`
+- `trainworld/sim/src/demand/kernel/choice.rs#ChoiceOut#in_zone_choice#rates#pair_share`
+- `trainworld/sim/src/demand/kernel/fans.rs#*`
+- `trainworld/sim/src/demand/api/pass.rs#pass`
+- `trainworld/sim/src/demand/everyday.rs#pass`
+- `trainworld/sim/src/demand/intercity/pass.rs#*`
+- `trainworld/sim/src/demand/intercity/logsum.rs#*`
+- `trainworld/sim/src/demand/intercity/costs.rs#rail_share`
 - `trainworld/sim/src/demand/intercity/market_trip.rs#*`
-- `trainworld/sim/src/demand/kernel/tests.rs#*`
+- `trainworld/sim/src/demand/trip.rs#*`
 - `trainworld/app/src/game/trip.ts#TripLeg#plannedFirstWait`
 - `trainworld/app/src/game/tripText.ts#rideTip`
-- `trainworld/app/src/ui/inspector/MarketTrip.tsx#MarketTrip`
 - `trainworld/app/src/ui/inspector/TripInspector.tsx#RouteLegs`
+- `trainworld/app/src/ui/inspector/MarketTrip.tsx#MarketTrip`
 
-Text: `i18n/messages/*.json`, `i18n/context.json`, the wiki page, `docs/demand-kernel.md` 192-216, `docs/demand-worldwide.md` 1217-1227 and 1336-1345, `docs/regional.md` 253-263, `docs/ui-inspectors.md` 1306.
+## Landings and order (minutes are guesses; the ferry fans in the commute loop took 196)
+1. The search gives costs and shares; nothing reads them, figures equal to the bit. 90.
+2. Commutes, the count first; the table stays empty in the game. 90 to 150; the count is a landing of its own if it runs over.
+3. Everyday trips, and commutes and outings between cities, same way. 90.
+4. Switched on, with the trip panel's numbers and row. 75.
+5. Words, wiki, docs (`demand-kernel.md` 192-216, `demand-worldwide.md` 1217-1227, `regional.md` 253-263, `ui-inspectors.md` 1306), changelog. 45.
 
-## Landings and order
-- **1, sim and legs, about 90 min** (a guess; the commute ferry fans, a harder change in the same area, took 196). The panel's sums stay right with the old words.
-- **2, words, wiki, docs, changelog, about 45 min.** Right after 1.
-- Both move trips, so they wait until 0.5.2 is out. **After T-7790's switch and its refits**, so each is measured alone, and **before T-7581 landing 19** (the 0.6 balance), which weighs quiet lines. They need nothing from T-7789 or T-7797; T-7789 may touch `intercity/` files, and here only `market_trip.rs` is shared, so land after it.
-- Not behind T-7694's `next` switch: that would keep both rules.
+**About 6.5 to 7.5 builder hours.** 1 to 3 move no trip and can land any time, after T-7789, which works in the same `intercity/` files. 4 and 5 move trips: once 0.5.2 is out, after T-7790's switch and refits, before T-7581 landing 19 (the 0.6 balance). Not behind T-7694's `next` switch, which would keep both rules.
 
 ## Tests and done
-Fixture: `common_test_net` in `kernel/tests.rs`, extending `an_inter_city_start_waits_the_planned_wait` (its first expected cost changes: hourly, half share, 45 in place of 10). They must show:
-- lines up to every 30 min with a full share: costs equal to the bit;
-- the one-line and several-line shares in the table above, and a third line never raising a two-line station's share-pooled gap;
-- a start never dearer than its best line alone; a change's cost unchanged; long trips' costs unchanged;
+Fixture `common_test_net` in `kernel/tests.rs`; `pair_choice_reproduces_mode_choice` goes on holding the two choices together. They must show:
+- lines every 30 minutes or more often: costs, riders and walkers equal to the bit;
+- riders never above the people with a train; a removed person walks, drives or stays home as with no train;
+- the shares and the three station cases in the tables; a change's wait unchanged; a line that stops early removing people at a change; long trips equal to the bit;
 - a short trip on a line every 2 hours not refused for walking.
 
-Done command: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, the app typecheck, then the two `edit-work.mjs` counts. The landing's figure diff on the two player saves should show gains on lines every 2 hours or less often, small losses on hourly ones, losses only in part-served periods on frequent ones, and long trips unmoved. **Not counted here**: how many lines on those saves run hourly or less often.
+Done command: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, the app typecheck, the two `edit-work.mjs` counts. The landing's figure diff on the two player saves should show gains on lines every 2 hours or less often, small losses on hourly ones, and losses on frequent lines only in periods they stop in. Not counted here: how many lines on those saves run that rarely.
 
-## The exact version, if she wants it
-Take the people off directly, in the commute, everyday, between-cities and trip panel code. It also needs a second pick of station, or a rare station nearby pulls riders off a frequent one (falls up to 85% in `single.py`). About 5 to 6 builder hours in four landings, with extra work in the inner loop at stations with rare trains. It fixes the last table row under "Simplest model" and ferries with no road beside them.
+## Not asked for
+The trip panel's new row is the one new thing on screen; the task asked what the player sees. Nothing else.
 
 ## Timed transfers (Anita, 12-25; not part of this task)
 - **Today there are none.** A change waits half the gap of the line you change to (pooled if several go your way), whatever train you came on. Nudging a line changes riders' waits only where lines share track and stops (`track/span/gaps.rs`). DECISIONS 2026-11-30 (T-4511) lists it as a known lie: "a train moved to time a connection shortens no rider's wait".
 - **When one can exist**: when both gaps share a common step. Every 20 onto every 20: always the same wait. Every 20 onto every 10: the same. Every 10 onto every 20: the wait alternates, so timing can move the average only between 5 and 15. Every 12 onto every 15 drifts, and averages half the gap to within 1.5 minutes. In general timing moves the average by up to half the common step either way, so steps under 10 minutes aren't worth it.
 - **Held-up trains**: trains never wait for each other live. Delays at busy track are worked out beforehand and built into the timetable, so a timed change doesn't break by chance. An edit that adds delay, or another period's timetable, can shift it.
-- **Where it goes**: the search already knows which line people arrive on (change nodes, `settle_change`) and already adds a platform walk per arrival (`platform_adj`). The saving would be added there. Departure times per stop exist (`gaps.rs#stop_pats`); arrivals at the change, and a list of (arriving line, leaving line, minutes saved), would be new. Kept to pairs with a common step of 10 minutes or more, most metro changes never get a row. The lie: which line people pick at the change still goes by average waits.
+- **Where it goes**: the search already knows which line people arrive on (change nodes, `settle_change`) and already adds a platform walk per arrival (`platform_adj`). The saving would be added there. Departure times per stop exist (`track/span/gaps.rs#stop_pats`); arrivals at the change, and a list of (arriving line, leaving line, minutes saved), would be new. Kept to pairs with a common step of 10 minutes or more, most metro changes never get a row. The lie: which line people pick at the change still goes by average waits.
 - **Nudging**: a nudge that moves such a pair would have to calculate trips again, which today happens only when a shared stretch's wait moves.
 - **Size, a guess**: 4 to 5 builder hours in three landings (the list from the timetables; the search and trip panel; the nudge and what the schedule window says).
-- **Place left for it**: the trip panel's leg gets its counted wait from the sim (step 5), which a timed change can fill too. Nothing else is needed; T-7838 touches only first boardings, this only changes.
+- **Place left for it**: the trip panel gets each leg's counted wait from the sim, which a timed change can fill too. T-7838 limits only first waits and this changes only waits at changes.
 
 VERDICT: simplest
