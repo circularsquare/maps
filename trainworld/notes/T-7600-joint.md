@@ -32,7 +32,7 @@ These may be in any release or hotfix in between.
 | Density abroad as domestic | her | **settled 12-24** ("yeah"): draws only, 0.75, shared inside a country |
 | Faraway distance abroad 1.4, as domestic | her | **settled 12-24**: one shared curve; a later change moves both ("ideally be a change to the shared curve for consistency") |
 | Income by region for faraway trips abroad too | her | **settled 12-24** ("yes i think so, consistent") |
-| Holiday strength | here | **settled 12-24**: rooms above the usual number, plus a hand list (`T-7600-holidays.md`); at 70% (hers, 12-25). The domestic list as it stands has no yes of its own yet; wanted before H3, not before H1 or H2 |
+| Holiday strength | here | **settled 12-24**: rooms above the usual number, plus a hand list (`T-7600-holidays.md`); at 70% (hers, 12-25). The domestic list, 53 places: "yeah, seems fine." (12-25) |
 | Visitors from abroad | her, in the trips abroad session | **settled 12-25** ("im pertty happy with holiday list too"), 59 places (`artifacts/trainworld/review/holiday-places-abroad.md`): a share of the country's faraway visitors from abroad, not extra people |
 | Guest totals per country that may be shipped; hotel files for Brazil outside the southeast, Syria, Jordan, Lebanon | here; the download needs her OK | |
 | About 25 Chinese cities' income | here | |

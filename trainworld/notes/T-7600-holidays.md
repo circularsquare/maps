@@ -2,7 +2,7 @@
 
 **Off hold (Anita, 12-25 11:08, in the trips abroad session: "and yeah things are no longer on hold. i dont see any issues with current plan").** H1 can be queued. H3 moves trips and waits for the switch days.
 
-From the T-7600 planning session, 12-24 and 25. Checked 12-24 (PASS WITH FIXES, all in; the corrected text was not checked again). Hers: the rule from all rooms plus a hand list ("i think this is fine to build", 12-24), both kinds of trips sized apart, the list at 70% ("maybe lets try", 12-25), the abroad list ("im pertty happy with holiday list too", 12-25 10:14, in the trips abroad session). The domestic list has no yes of its own: she called an early version of its results fine ("these boosts seem fine") and has said nothing on the 53 rows as they stand. That holds up nothing before H3; it is hers to change at any time. Released with domestic trips and trips abroad only (`T-7600-joint.md`, step 3 of the switch days).
+From the T-7600 planning session, 12-24 and 25. Checked 12-24 (PASS WITH FIXES, all in; the corrected text was not checked again). Hers: the rule from all rooms plus a hand list ("i think this is fine to build", 12-24), both kinds of trips sized apart, the list at 70% ("maybe lets try", 12-25), the abroad list ("im pertty happy with holiday list too", 12-25 10:14, in the trips abroad session). The domestic list, 53 places at 70%: "yeah, seems fine." (12-25). Both lists stay hers to change at any time. Released with domestic trips and trips abroad only (`T-7600-joint.md`, step 3 of the switch days).
 How it was reached, with her words: this file's git history (da673cb85) and the calls table in `T-7600.md`. Scripts: `artifacts/trainworld/scratch/t7600/s3/`.
 
 ## The rule
