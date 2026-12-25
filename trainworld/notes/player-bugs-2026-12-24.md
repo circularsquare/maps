@@ -231,3 +231,71 @@ Looked at 17:23 on 12-24.
 | screenshots | 1585741636313288816 | 12-24 14:31 |
 | suggestions | 1585760338723479683 | 12-24 15:45 |
 | In the game | 1798150300 | 12-24 17:13 |
+
+## Fourth look, 19:18 (17:23 to 19:18)
+
+Anita asked about players who can't "download game graphics". 4 in-game reports, all from 0.5.1.1, by 3 players. Discord: 21 messages from players.
+Causes were read from the code, the server's failure counts and older messages; nothing was run. No names here; ids only.
+
+### "Game graphics being unable to download"
+
+| Id | What | Verdict |
+|---|---|---|
+| 1585804752044691549 | "the game stopped working on my laptop due to game graphics being unable to download after the last two releases"; 1.8k stations; new games load, older and smaller ones don't | Lost map graphics (T-7628), nearly sure: the same player wrote on 12-21 "Mine is not loading after the update (tried on several browsers)" and "it is map's graphics that stopped working" (1584612216743796757, 1584625769865416867), on the day 0.5.0.5 was the newest. So T-7382 (0.5.0.6) didn't fix it |
+| 1585785851206697135 | Asks what the map's graphics message means | T-7628, refused graphics. The wording is 0.5.1.1's. Says on 12-23 the laptop has 3 GB for the game and 2 cores; which device showed the message isn't said |
+
+- No text in the game speaks of downloading graphics. The nearest are "The map's graphics stopped working in this browser..." and "The game's files did not finish downloading..."
+- Since 0.5.1: 12 in-game reports (11 from 0.5.1, 1 from 0.5.1.1) and 3 on Discord (with BlackSyX), so at most 15 players.
+- Failure counts (`GET /trainworld/stats`, 12-21 to 12-24 19:15). A page that fails again counts again, so these are not players.
+
+| Version | Plays | Graphics lost or refused: computer, phone | Computer, per 1,000 plays | The game's files didn't download at the start |
+|---|---|---|---|---|
+| 0.5.0.5 | 4,375 | 58, 8 | 13.3 | 6 |
+| 0.5.0.6 | 2,729 | 10, 5 | 3.7 | 2 |
+| 0.5.1 | 9,794 | 150, 25 | 15.3 | 17 |
+| 0.5.1.1 | 1,889 | 16, 2 | 8.5 | 4 |
+
+- 0.5.0.5 was as bad as 0.5.1, so 0.5.1's new line drawing isn't needed for it. 0.4.7.4 doesn't send counts. T-7628's goal is 4 per 1,000.
+- The live page, its scripts, both WebAssembly files, the stylesheet, the map style and the map tile address all answered 200 at 19:15. Failed downloads are few and didn't rise.
+- 16 "worker N: its code could not be downloaded" on 0.5.1, all computers: probably pages open while 0.5.1.1 was published. Not checked.
+- **The gap, by reading, on 0.5.1.1 and master alike**: after a loss a phone goes back to 1 worker, and after two it opens the game without trips. A computer only
+  loses the logo and antialiasing, unless it already runs 1 worker (`coresPicked` in demandClientCores.ts, `lightEnough` in oomRetry.ts). A laptop whose saved game kills the graphics
+  does the same work again each time. New games working fits this. That the work is what kills them is a guess: the counts file "calculating" under "game".
+- **General fix, not filed**: a lost map takes the same steps down as running out of memory (`retryPlan`: fewer workers, no intercity trips, less detail, no trips), on every device.
+  T-7628-plan2.md has it as "Next update"; it was left out. Small: the steps exist.
+
+### In the game, 0.5.1.1
+
+| Id | What | Verdict |
+|---|---|---|
+| 1798151770 | Built and planned rails don't show; ferries and bus lines do (Turkish; Istanbul, Opera 142, Intel UHD, 39 lines, graphics not lost; in the picture stations and trains are drawn, no track) | T-7650, fourth player; second on 0.5.1.1. Fix on master, not proven |
+| 1798157074 | Since moving to 0.5 the Mettmann/Viersen region doesn't load: no trips, nobody waiting, empty buses, its name never in the top bar (438 lines, 8 GB, 3 workers, open 22 min) | Not settled, no task. The report shows no failed city; one worker was 184 s into a calculation |
+| 1798151281 | Station previews take seconds on a big network; cost quotes hold up the same worker (577 lines; the player of the five speed reports above) | Edit speed, no task. Same cause as 1798148803 and 1798149558 |
+| 1798152127 | Six ideas for speed, from reading the source; same player | Suggestions, not measured |
+
+### Discord
+
+| What | Ids | Verdict |
+|---|---|---|
+| A line between Eixo and Aveiro (Portugal) goes the long way, 100+ km, though all is rebuilt and can turn (picture) | 1585799175000428756, 1585799249956966462, 1585797735792251011 | Near T-7558. Not settled |
+| A rebuilt terminal still says unreachable | 1585796851745955862 | Second player with 1585781106605564137. Not settled |
+| Edited lines take the built track and ignore blueprints | 1585797179430146171, 1585805342552625335 | By the rule; Anita answered. The player calls it a tip, not a bug |
+| Got the Luxembourg lines working; one only ran after removing and adding all its stops, and some schedules went to zero | 1585793463906074637 | Schedules: as 1585778745485037669, second player. The stuck line: not settled |
+| Make everyone leave the train at the terminal | 1585806917975146559 | A wish; the same player's fault is T-7671 |
+| Does schedule spacing count in the trip figures? | 1585806890913374233 | A question, unanswered |
+| What the map tile cache is | 1585786134288404591 | A question; Anita answered |
+| Open Weizhou island (Beihai, China; picture: outside the playable area) | 1585788567349760000 | A wish |
+| Trams should turn tighter than 60 ft, to 50 ft or less | 1585798552410394754 | A wish |
+| Commuter trains and the share of riders in thinly settled regions | 1585808828455325756 to 1585809717379465357 | Discussion |
+
+### Where this look stopped
+
+Looked at 19:18 on 12-24.
+
+| Source | Last id | Time |
+|---|---|---|
+| bug-reports | 1585805342552625335 | 12-24 18:44 |
+| general | 1585809717379465357 | 12-24 19:01 |
+| screenshots | 1585809855132733643 | 12-24 19:02 |
+| suggestions | 1585798552410394754 | 12-24 18:17 |
+| In the game | 1798157074 | 12-24 19:04 |

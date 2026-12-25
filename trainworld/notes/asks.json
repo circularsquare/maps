@@ -22,5 +22,13 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-89",
+    "title": "could you ask the bug-reports player for the",
+    "text": "Ask Anita: could you ask the bug-reports player for the exact words on the screen, the browser, and whether it fails while trips are calculating? That would settle the message and the moment, though not the cause. (from r-e5e59dd4 Players: game graphics can't be download, report)",
+    "since": "2026-12-24",
+    "by": "Players: game graphics can't be download",
+    "role": "main"
   }
 ]
