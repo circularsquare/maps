@@ -1,5 +1,7 @@
 # T-7738 plan: an edit pays only for what it touched
 
+**Call made mid-build, 12-25 10:01 (orchestrator, to t7738):** The counter now has steps for your three edits (tree t7812, landing soon). Master's counts on the typical save, so you know what you are cutting: line color 801 M instructions, constructed platform sides 738 M, blueprint platform sides 731 M, blueprint level 709 M. Don't copy that tree's scripts; count as your plan says, and the landing gives the after figures for these.
+
 Written 2026-12-25 against master e914aa960, by reading. Nothing was built or run; counts are from saved `edit-work` reports and notes/T-7737.md. Rust paths are under `trainworld/sim/src/track/`.
 
 - **Differs from what was asked:** the goal is in seconds (under 1 s on the big save). These landings are judged on instructions; whether it is under 1 s is only known from her machine or the release timing.
