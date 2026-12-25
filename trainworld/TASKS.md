@@ -61,10 +61,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
-- T-7709 [P3] {L:world-tooling} Delete the old commute curve code (taking, 2026-12-25, agent t7709)
-  - Context: Every country now commutes by one distance setting, so the fitted and borrowed curves, the continuous-city list and the near-line fade do nothing in a build, but docs and agents keep describing them. The 34 small places left on the old curve read it from their own files. Split from T-5548.
-  - Goal: One commute rule in the pipeline, with the unused curve settings, code and files gone
-  - Other: notes/docs-review/world.md
 - T-7723 [P3] {L:world-tooling} Driving in the hills inside a zone is too fast
   - Context: Driving times inside a zone follow winding roads but use flat-land speeds, so cars beat trains by more than they should in hilly places. Trips between zones already slow down on slopes. Found 12-24 planning Nepal; Switzerland and others may be affected, not measured.
   - Goal: A drive in hilly country takes about as long as it really does
@@ -1085,6 +1081,10 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
   - Context: The New Territories hold 52% of Hong Kong's jobs in the game, 35% in the census; Singapore's Downtown Core 5% against 15%. So about 20% of commuters head to the wrong area. Both censuses publish jobs by district. Found 12-24 fitting their commutes.
   - Goal: Jobs by district match both censuses, and the centers draw the commuters they should
   - Other: notes/T-7689.md
+- T-7814 [P3] {L:jobs-places} Hong Kong and Singapore are rebuilt with published district jobs
+  - Context: T-7689 landed the rule; the game's data keeps the old estimate until both cities are built again. One queue job, about 1 h 45. Singapore's busiest cell is estimated at 79,031 jobs against the gate's 80,000; over it, the city stays as it is and Anita is asked.
+  - Goal: Both pass the gates with each district's published share; the crossings to Shenzhen and Johor Bahru are reported beside freeze 20261224-234151
+  - Other: notes/T-7689-plan.md section 10; specs notes/T-7689/; job artifacts/trainworld/scratch/orchestrator/job-t7814.json
 
 ## Someday
 Short fields; the full context is in each task's notes file.

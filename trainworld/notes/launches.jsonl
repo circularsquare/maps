@@ -2370,3 +2370,7 @@
 {"t": "2026-12-25T05:11:19Z", "name": "t7741", "tasks": ["T-7741"], "tree": "t7741", "trivial": "One field written at registration instead of later: register.py entry() gives a zone its country; about 15 minutes"}
 {"t": "2026-12-25T05:11:28Z", "name": "t7636", "tasks": ["T-7636"], "tree": "t7636", "trivial": "The gate works out the mean commute from the pack's own trips, as read_pack.py already does, instead of reading the old header number; about 20 minutes"}
 {"t": "2026-12-25T05:26:31Z", "name": "t7689", "tasks": ["T-7689"], "tree": "t7689"}
+{"t": "2026-12-25T14:00:22Z", "name": "t7709", "tasks": ["T-7709"], "tree": "t7709"}
+{"t": "2026-12-25T14:00:33Z", "name": "t7801", "tasks": ["T-7801"], "tree": "t7801"}
+{"t": "2026-12-25T14:16:23Z", "name": "t7812", "tasks": ["T-7812"], "tree": "t7812", "trivial": "one check script, no game code"}
+{"t": "2026-12-25T14:39:34Z", "name": "t7738", "tasks": ["T-7738"], "tree": "t7738"}
