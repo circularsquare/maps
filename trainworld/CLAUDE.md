@@ -93,6 +93,8 @@ Everything else you decide. Say in your report what you chose and why when someo
 - **Shell**: nothing may open a window on her screen (gates.mjs checks the flags).
 - **One copy per rule**: a list, format or table used in more than one place sits behind one source (a table the typecheck
   checks, a shared helper, `--json` output). Where copies already exist and your task adds to them, name them in your report.
+- **Stops and waypoints** work the same way. A change to one says in its plan and report whether the other needs it too, and if
+  they stay different, why.
 - **A refused command**: don't work around it (another spelling, a helper script). Stop and say which command and why you need it.
 - **Stop at a safe boundary** if the work outgrows one context: finish the current step or back out of it, start nothing new, file the rest, hand back.
 - **Read before you run**: start from the code. Follow the player's action to what they see, and list what can go wrong and which of

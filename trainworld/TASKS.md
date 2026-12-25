@@ -680,10 +680,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P3] {L:track-rework} Waypoints near the end of a short dead end (taking, 2026-12-24, agent t7447)
-  - Context: Two spots are still refused: near the end of a dead end 420 to 600 m past the stop, with one crossover beside the stop (cause not known; notes/T-7447.md, Known edges), and the exact 10 cm where a shunting train reverses, since a waypoint at a cut counts on the part before. Clicks don't snap to that spot.
-  - Goal: A waypoint near the end of a dead end 420 to 600 m past the stop is taken, or the message says why not.
-  - Other: Plan: notes/T-7447-plan-2.md
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
   - Goal: A line that stops while any save loads is named on the card
@@ -890,6 +886,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Rust test builds take 5 to 19 minutes since a one line change rebuilds all the track code, and edit-work takes 10 to 30 on the big save. The landing refusal part is done. See notes/build-waits-2026-12-24.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
+- T-7780 [P1] {L:landings} Full track tests run right after a landing
+  - Context: Anita 12-24: 'was there a good reason we didnt do it? if not we can try it.' Every sim landing waits 10 to 35 minutes for a second full run that failed 5 of 312 times. A three-day trial.
+  - Goal: A sim landing doesn't wait for the full Rust run, and nothing is built or released from a master whose run isn't green
+  - Other: notes/T-7780-plan.md
 - T-7776 [P1] {L:checks} Checks that cost agents time get quicker
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
   - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
