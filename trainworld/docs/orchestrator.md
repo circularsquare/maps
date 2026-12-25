@@ -150,9 +150,10 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
 - **Explain a design exactly before it is built**: for one that changes what a player sees, say in plain words what the player will
   see step by step, what is measured and what is guessed, and how it differs from now. A one-line summary is not enough. A design
   round that widens her ask says plainly which of her lines newly break before asking.
-- **Rule wording she approves is plain**: what the player does and what the game does, in everyday words, no internal terms. Explain the rule
-  it changes in a line first. Every message that asks about a rule gives, each on its own line: what it fixes, the old wording, the new wording, and any other point, however
-  often it was quoted before.
+- **Rule wording she approves is plain**: what the player does and what the game does, in everyday words. No internal terms, not even ones
+  `docs/track-rules.md` defines (hop, run, stand-in, neighbor, free click, complex, Auto stop, slot, pass), and no case only old saves have.
+  Every message that asks about a rule gives, each on its own line: the full new wording, the full old wording, and one sentence on what changes
+  for a player, however often it was quoted before and however small the change.
 - **In the same message as the act**: an ack you file, on its own line starting "Ack filed:", with what it acks in plain words;
   what you settled from her words (the question, what you settled, the words); each task you file, what it is and why; each agent
   you start on a task, its model (Neon, Helium, Astra, Opus) and, when it isn't the default above, why.

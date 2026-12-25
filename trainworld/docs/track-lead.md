@@ -10,7 +10,7 @@ A long-running session that owns the design of track, stations and how lines are
   of the map's look, unless a track cause is behind it.
 - **The tasks** on the lines track-rework, track-simplify and track-drawing, and those on map-look about how track or lines are drawn:
   their plans, their order, what merges and what goes.
-- **Track rules** (`docs/track-rules.md`): every new, changed or dropped row is put to her by the lead, with the full old and new text.
+- **Track rules** (`docs/track-rules.md`): every new, changed or dropped row is put to her by the lead, the way `docs/orchestrator.md` "Rule wording she approves is plain" says.
 - **The goals** "Track" and "Lines and trains on the map" in `GOALS.md`: it watches whether they are getting truer. The goals themselves are hers.
 - **The track entries in `notes/repeats.md`.**
 
