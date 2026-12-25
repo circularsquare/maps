@@ -1701,3 +1701,4 @@
 {"t":"2026-12-24T23:28:54.872Z","tree":"t7649","task":"T-7649","tasks":["T-7649"],"left":[],"change":"docs","commit":"11c583806","lines":{"added":0,"removed":0}}
 {"t":"2026-12-24T23:39:15.283Z","tree":"t7742","task":"T-7742","tasks":["T-7742"],"left":[],"change":"docs","commit":"02e54d131","lines":{"added":1,"removed":1},"rulesOk":"a-2026-12-24-73: Her 12-24 evening: 'you really should be giving me the text before. especially for the rules we're dropping! record that for the future. but yes these are all fine.'"}
 {"t":"2026-12-25T00:12:24.151Z","tree":"t7735","task":"T-7735","tasks":["T-7735"],"left":[],"change":"fix","commit":"c409ef0c9","lines":{"added":44,"removed":11}}
+{"t":"2026-12-25T00:52:42.266Z","tree":"t7661","task":"T-7661","tasks":["T-7661"],"left":[],"change":"fix","commit":"b43f4e9a3","lines":{"added":98,"removed":50}}
