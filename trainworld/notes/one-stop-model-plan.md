@@ -20,7 +20,7 @@ Root of most drift: a stop is stored in its run. A waypoint is stored beside the
 | Which hop it is in | position in `runs` | `vias.rs` `hop_vias`, `fwd_span`, `rehop_vias`, `set_via_runs`, `via_in_run`, `rows_at`, `vias_now` | Yes: T-5175, T-6040, T-6488 | 180 (3) |
 | Add after row X | `add_exact_stop_after` | `run_hop_cands`, `split_via_hop` | No, same result by two routes | 60 (3) |
 | Which run serves a one-way station | `runs.rs` `autofill_in` split search | ignores waypoints (`plain_cycle` with an empty list) | Possible: may pick the run a waypoint makes worse | 0 (3) |
-| Switch a loop to one way | return-only stops taken out | refused if the waypoint only fits the return | Yes, see Ask Anita | 10 (later) |
+| Switch a loop to one way | return-only stops taken out | refused if the waypoint only fits the return | Yes, settled 12-24 | 10 (later) |
 | Track edits, side switch | `remap.rs` `stop()` | `remap.rs` `via()`, `rekeyed_via`, `gone_ops` | No (E5 is meant) | 20 (3) |
 | Save blocks | `LRS1` | `LRW1` out, `LRW2` back, each finding the hop again | No | 60 (3) |
 | Hover | `stopMarkers.ts` `hover`, `lineToolAhead.ts` `hoverStop` | `hoverVia`, `placeVias`, `viaAt` | Yes: over a waypoint there are words but no route | 40 (2) |
@@ -102,6 +102,9 @@ Total about 750 out and 400 in, 8 to 10 builder hours including T-7727 B. For sc
 **Would not merge:** the stop list that timetables, capacity, boarding and fares read; platform picking (`plan_click`); Shift meaning one-way on a stop and waypoint on track; reordering for speed; bus and ferry route points, which sit on roads and water.
 
 ## For Anita
+**Settled (Anita, 12-24: "yes ok to take off waypoints that work in other direction"):** when a loop is switched to one way, waypoints that only fit the other
+direction come off the line, as stops do, and the switch goes through. Built with T-7781. What follows is how it stood before her answer.
+
 A loop switched to one way is refused today when a waypoint only fits the other direction, while stops there are taken out. Suggested: let the switch through and show the line broken until the waypoint is moved, matching her 12-09 rule for set stops. It changes what `t6022_runs_once_moves_or_refuses_return_via` expects, so it is its own small task after 1.
 
 VERDICT: simplest that ends the double work. Landing 1 alone is the simplest that fixes the worst difference.
