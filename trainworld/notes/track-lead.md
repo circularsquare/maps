@@ -37,6 +37,7 @@ Nothing.
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)
 
+- 12-25, C builds only the selection when there is one (T-6172): "yeah sure"
 - 12-25, line variants (T-5456): "line variants is like a p4 some day thing to think about again..."
 - 12-23, when the game adds a crossover: "if we need to add an auto crossover for the line to run, yeah of course we should add an auto crossover. if we don't need it / it doesnt save much time then we shouldn't. what would
   thatconsistent rule be?"

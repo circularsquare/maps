@@ -46,7 +46,7 @@ and R81 ("Construct all builds what is switched on; Construct builds the selecte
 6. `app/src/game/pieceAhead.ts` `pieceGuess` `construct`: the `single` test goes; the price comes from `constructTotalNow` for the edit's lists (none with `buses`), so several pieces turn
    built at the click like one does.
 7. `app/src/ui/inspector/StationInspector.tsx` `StationConstruct`, `construct`: the new target and shared function. Same text and message.
-8. Docs: `docs/ui-building.md` the selection bar's "Bottom row" and the later line "One piece with blueprint track in it also gets **Construct**". `notes/T-7431.md`: its "Several pieces: no Construct" line.
+8. Docs: `docs/ui-building.md` the letter keys ("C constructs all blueprints") near its top, the selection bar's "Bottom row" and the later line "One piece with blueprint track in it also gets **Construct**". `notes/T-7431.md`: its "Several pieces: no Construct" line.
 
 ## Readers (grep on master, 12-25)
 
@@ -67,13 +67,19 @@ and R81 ("Construct all builds what is switched on; Construct builds the selecte
 ## What the player will see
 
 Box, Shift-click or double-click some blueprints, and the bar has Construct before Disable and Remove. Its hover gives the price for all of them. Clicking it builds only those. The rest of the
-blueprint stays. The message says "Constructed for $77M." Pieces that were built leave the selection, as they do now.
+blueprint stays. C does the same while the button shows. The message says "Constructed for $77M." Pieces that were built leave the selection, as they do now.
 
-Strings: no new ones. After constructing one piece the message changes from "Track constructed for {price}." to "Constructed for {cost}." (reused), since a selection can hold stations.
+Strings: no new ones. `blueprint.constructTip` loses its "({key})", which `dock.tabTip` adds back, so it reads the same. After constructing one piece the message changes from "Track constructed for {price}." to "Constructed for {cost}." (reused), since a selection can hold stations.
 
-## Not asked for (out of the build)
+## The C key (her yes, 12-25: "yeah sure", to "Should it build only the selection when there is one?")
 
-- The C key constructs every blueprint, even with some selected. Should C build only the selection while there is one?
+**C presses the Construct button on show:** the bar's while it has one, else Construct blueprints. "The bar has one" is `pickedState.construct` set with the Select tool or plain selecting, the
+test the Shift+1 to Shift+7 keys make in `main.ts`. A selection with nothing to construct has no button, so C builds every blueprint as now.
+
+- `app/src/main.ts`, the `ACTION_KEYS` branch: calls `constructPick()` when the bar has the button, else `constructBlueprints()`.
+- `app/src/game/lineActions.ts` new `constructPick()`: `constructPieces` with the pick's lists, then the message. The bar's button calls it too.
+- Hovers: the bar's button says "Construct for $77M (C)", made with the existing `dock.tabTip` ("name (key)"). While the bar has the button, Construct blueprints on the Build tab doesn't show its C, on the button
+  or in the hover: `blueprint.constructTip` becomes "Construct every blueprint piece" and takes the key through `dock.tabTip` when C is its own.
 
 ## Cost
 
@@ -83,9 +89,9 @@ Strings: no new ones. After constructing one piece the message changes from "Tra
 
 ## Production files
 
-`trainworld/app/src/game/blueprintPick.ts#NOTHING_PICKED#pickedState,trainworld/app/src/game/quotes.ts#Target#lastAnswers#constructTotalNow#useConstructQuote,trainworld/app/src/game/lineActions.ts#constructPieces,trainworld/app/src/game/pieceAhead.ts#pieceGuess,trainworld/app/src/workers/protocolEdits.ts#ClockQuery,trainworld/app/src/workers/clockQueries.ts#constructCost,trainworld/app/src/ui/Blueprint.tsx#ConstructPiece#ConstructPick#BlueprintBar,trainworld/app/src/ui/inspector/StationInspector.tsx#StationConstruct#StationInspector,trainworld/app/src/ui/inspector/BusInspector.tsx#useConstructQuote,trainworld/app/src/ui/inspector/ConstructButton.tsx#ConstructButton,trainworld/app/src/ui/inspector/MovePlanActions.tsx#MovePlanActions,trainworld/app/src/i18n/messages/en.json,trainworld/docs/ui-building.md,trainworld/notes/T-7431.md`
+`trainworld/app/src/game/blueprintPick.ts#NOTHING_PICKED#pickedState,trainworld/app/src/game/quotes.ts#Target#lastAnswers#constructTotalNow#useConstructQuote,trainworld/app/src/game/lineActions.ts#constructPieces#constructPick,trainworld/app/src/main.ts#ACTION_KEYS,trainworld/app/src/game/pieceAhead.ts#pieceGuess,trainworld/app/src/workers/protocolEdits.ts#ClockQuery,trainworld/app/src/workers/clockQueries.ts#constructCost,trainworld/app/src/ui/Blueprint.tsx#ConstructPiece#ConstructPick#BlueprintBar#BlueprintControls,trainworld/app/src/ui/inspector/StationInspector.tsx#StationConstruct#StationInspector,trainworld/app/src/ui/inspector/BusInspector.tsx#useConstructQuote,trainworld/app/src/ui/inspector/ConstructButton.tsx#ConstructButton,trainworld/app/src/ui/inspector/MovePlanActions.tsx#MovePlanActions,trainworld/app/src/i18n/messages/en.json,trainworld/docs/ui-building.md,trainworld/notes/T-7431.md`
 
-(`constructPieces` and `ConstructPick` are new. The other files under `app/src/i18n/` change only by the dropped string.)
+(`constructPieces`, `constructPick` and `ConstructPick` are new. The other files under `app/src/i18n/` change only by the dropped string.)
 
 **Overlap, 12-25:** t7681's plan has `protocolEdits.ts`, `clockQueries.ts` and `en.json`, so this starts after t7681 lands. T-7806's plan names `blueprintPick.ts` and `ui-building.md`: launch checks the functions.
 `blueprintBox.ts` (t7815) is not touched.
@@ -101,12 +107,15 @@ Budget row "App logic": typecheck and one game run. No unit test: the lists go s
   2. After the click the boxed pieces and stations are built, the other piece is still blueprint, and the message is the one above.
   3. Two built pieces with a track added to one: Construct and Rebuild both show, and Construct builds the added track only.
   4. Drag a box slowly over many pieces: the `constructCost` queries sent are counted, and there is one after the drag rests, none during it.
-  5. One screenshot of the bar with several pieces picked, for her.
+  5. C with a selection builds only it. C with nothing selected builds the rest.
+  6. One screenshot of the bar with several pieces picked, for her.
 - Changelog: one item, area as for T-7431's.
 
 **Stop and report** if a pick's price and its charge differ in step 1.
 
-Estimate: 45 to 60 minutes. T-7431, the one-piece version, was 17 lines added; this adds the price question and the shared function. Neon.
+Estimate: 50 to 70 minutes. T-7431, the one-piece version, was 17 lines added; this adds the price question and the shared function. Neon.
+
+The C key section was added after the check.
 
 **Plan check (Neon, `notes/T-6172-check.md`): pass with three fixes, all taken in:** the wait covers a pick of one piece too, the string is dropped with `l10n.mjs`, and held platforms are cleared on
 all of a station's nodes. The three Helium reads are for simulation plans; this one changes no simulation code.
