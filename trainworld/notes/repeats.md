@@ -85,18 +85,21 @@ meanwhile.
 
 ## Station ghost box and arrows misaligned with target tracks
 
+- **Closed.** Her 8800 check 12-08: alignment good (`T-5126`).
 - Her words: 11-30 21:17 (on `905cf088`): "ghost of station box still isnt consistently aligned with the track its gonna be on. neither are the arrows."
 - Claimed fixes: `T-4870` (11-30), `T-4991` (11-30), `T-5067` (11-30), `T-5090` (11-30), `T-5126` (`809ceaed8`, 12-01, awaiting Anita's confirmation on 8800). Open: `T-5126` [P1].
 - Why prior fixes missed: `pickPreview` scaled arrow offsets by `grow = boxLinePx / gap` (1.3x-7x at z14-16.5), drew straight chords on curves, `pickSpan` returned `ST_SPAN` on 1/2-track pieces, unjoined picks dropped spreads, and `pick_pushes` passed `plen = 0`. `T-5126` fixed all five in `stationTool.ts`, `spread.rs`, `across.rs`, `draw.rs`.
 
 ## Island platform at dead end of double track does not part tracks
 
+- **Status 12-25:** `T-5127` landed 12-08. No word from her found since.
 - Her words: 11-30 21:17 (on `905cf088`): "placing an island platform station at the very end of a double track seemms to not part the tracks so it just looks as if its a side platform station."
 - Claimed fixes: `T-3976` (11-30), `T-4828` (11-30), `T-5088` (11-30), `T-5089` (11-30), `T-5127` (`c9f2be79e`, 12-01, `c196`, awaiting Anita's confirmation on 8800). Open: `T-5127` [P1].
 - Why `T-5089` missed: `Stop::Loose` only ran for anchor stations with `PlatformAt::On` faces; clicking a dead-end node fell through `anchor_clear_of` (`p.n == 1`) into a plain node `Op::Station` with no faces or spread. `T-5127` extended `anchor_clear_of` to anchor dead-end template stations inward so `T-5089` parts tracks to the dead end.
 
 ## Bare double vs quad track zoom-out width mismatch
 
+- **Status 12-25:** a new line drawing replaced the old one in 0.5.1. Her 12-23: "i liek new line drawing i thinkits fine as is basically". The old drawing is deleted by T-7302.
 - Her words: 11-30 21:18 (on `905cf088`): "double track seems to now be drawn differently from other track. like double track still gets thickening as we zoom out. would rather have its appearance match, say, how quad track looks when we zoom out. im talking about bare track, no lines or anyhting on it. on level/speed/profit mode actually it seems to be reversed, double track gets less thickening while individual tracks of a quad track are thick. would rather have them both look thin."
 - Claimed fixes: `T-4704`, `T-5068` (11-30), `T-5130` (`098c0437d` + `1773bbea6`, 12-01). **Reopened 12-02** (`T-5265`): Anita uploaded a screenshot showing single-track segments thin and 2-track bundle segments much thicker in colored views: "how we draw line thickness is inconsistent, in level/speed/profit mode... lets have them all look like how single track currently looks. lets actually also apply this to 'line' coloring view thickness: track thickness should be the thinner variant".
 - Why `T-5068` missed: only removed `G + 1.0` floor on `F_MEMBER` (3+ tracks/`apart`), leaving normal bare double on the old solid-pair path, and reversed on Level/Speed/Profit (`wLine`). `T-5130` unified `bareOpen` tracks down to `G = 4 px` in `rendererDraw.ts` and `rendererShaders.ts` (left colored view bundle vs single widths inconsistent).
@@ -123,24 +126,28 @@ meanwhile.
 
 ## Waypoint placement silently does nothing and plays success pop sound
 
+- **Status 12-25:** `T-5203` landed 12-02. No word from her found since. The cause under it, waypoints kept apart from stops, is T-7727 and T-7782.
 - Her words: 12-02 15:20Z: "also sometimes waypoint placement still just doesnt place the waypoint, though it doesnt show a rejection / reason why, and it makes the success 'pop' sound. we shouldn't play the sucess sound if it didn't actually place a waypoint.."
 - Prior fix: `T-5158` (2026-12-01, "Show refusal notes for silent line, waypoint, and crossover knocks").
 - Current task: `T-5203` [P1] (why `T-5158` missed it: `buildSound.ts` plays `"pop"` synchronously in `beforeEdit` before the worker responds; `vias.rs` `put_line_via`/`vias_now` can silently drop a newly placed waypoint after `run_line_turnbacks` while returning `r === 0`; exact-mode Shift+click fallthrough).
 
 ## Exact stops force-redirecting clicked platform to opposite track (T-5199 repeat)
-- Prior fix: `T-5199` (2026-12-02, "Never override picked platform in Exact stops and Pick platforms mode", `fb961cfa4`).
+
+- **Status 12-25:** `T-5244` (12-03) and `T-5348` (12-09) landed. No word from her found since.- Prior fix: `T-5199` (2026-12-02, "Never override picked platform in Exact stops and Pick platforms mode", `fb961cfa4`).
 - Her words: 12-02 15:24 (on `7bfc30af5`, Tallinn Line 4): clicking south platform at `Bastioni käigud` or `Madara` in exact stops still force-redirects to the north platform (and at `Bastioni käigud` causes double track / double stop at `Kaubamaja`; `Madara` north says `"no track joins it to this line"`).
 - Her words: 12-03 09:19 (on `287db12e5`, Tallinn Line 4, applies to non-exact too): "red line 4 is running wy past the left stop bastioni kaigud despite there being a crossover to tthe right of bastioni kaigud that it could use. also if i try to add the southern platform of bastioni kaigud it says no route to this platform despite itliterally running past there." (`artifacts/trainworld/t5348-bastioni-{turnback,no-route}.jpg`).
 - Filed: `T-5244` (S1-3 landed, S4 ready to land), `T-5348` (queued #1).
 
 ## Track extension ghost lags on big saves
 
+- **Closed.** Her 8800 check 12-08: looks quite good (`T-5278`); branching: "preview is a lot smoother now" (`T-5828`).
 - Her words: 12-02 22:36 (playtesting on a big save): "track extension ghost is not instant. definitely a regression from live. it takes a while to catch up. this is just for like normal extension of a double track with a double track, the most common case."
 - Claimed fixes: T-5124 (12-01, cached per-station spreads across hover trial/sketch cycles, optimized `spread_clear`, WeakMap-cached `slotLines`).
 - Open: T-5278 [P1]. Next brief must first diagnose from the code why normal double-track extension hover/preview is still slow on big saves (e.g. changes landed after T-5124 or un-cached full-network work in `route`/`preview`/`bundle_pick`/`part_route`/`networkMarks`). Closes when Anita says it feels instant on 8800.
 
 ## Drawn line routes have gaps / are not continuous
 
+- **Status 12-25:** `T-6364` (12-12), then the new line drawing in 0.5.1, which she calls fine (12-23), and `T-7672` (12-24).
 - Her words: 12-03 09:23 (on `287db12e5`, Tallinn red Line 4 near Kopli & Estonia pst): "the drawn route of a line is still not completely closed. theres gaps here. it onyl happens sometimes, likeon the red line." 12-03 09:30 (yellow Line 1 at A. H. Tammsaare tee): "when i set up line 1 to use a differnt route it drew like this. ehre the drawn pathis also not continuous. i've asked for a genrall fix for this like 10 times. really want to have a general fix where we can ensure that the train path ddrawn is continuous." 12-03 12:00 (on `37e5638d`, post `T-5349` Stage 1 `8692684b2`): "still seeing line gaps? is this supposed to be fixed? some line gap cases are fixed but not this one... but yeah still lots of gaps in how trains are ebing drawn... quite confusing" (`t5349-tammsaare-still-gap.png`, `t5349-lillekula-gap.jpg`).
 - Evidence: `artifacts/trainworld/t5349-line-gap-kopli.png`, `t5349-line-gap-estonia.jpg`, `t5349-line-gap-tammsaare.png`, `t5349-tammsaare-still-gap.png`, `t5349-lillekula-gap.jpg`.
 - Open: `T-5349` [P1]. Stage 1 (`8692684b2`) fixed `networkLines.ts` per-track spans on bundle pieces, but STILL leaves gaps on (a) crossover single pieces (Tammsaare tee diagonal single stays grey) and (b) mid-station gaps (`Lillekula`). Next brief must trace from the sim's actual `run` edge list (including crossover singles & station spans) all the way through emitted map polylines and assert geometric endpoint continuity along the entire drawn run! Closes when Anita confirms on 8800.
@@ -150,6 +157,7 @@ meanwhile.
 
 ## Additional track or crossover placement moves already-placed track
 
+- **Status 12-25:** joins (`T-6551`), branches (`T-6478`) and station curves (`T-6577`) are stored now. No word from her found since.
 - Her words: 12-03 12:05 (on `37e5638d`, placing a crossover on a 4-track tapered stretch between two spread stations): "this click should absolutely not mess with already placed track! as i've said many dozen times, additional track placement should *never* move already placed track, visually or otherwise. taht should be something we test for. if we detect it ever happenign with any code path, we should detect that as an error and consider it as an issue that absolutely has to be addressed."
 - Evidence: `artifacts/trainworld/t5401-crossover-before.png`, `t5401-crossover-after.png`.
 - Open: `T-5401` [P1] (`invariant fix`). Must fix the structural cause (splits/crossovers/branches/extensions preserving exact world rail geometry and drawn offsets of all existing rails) AND add a standing automated invariant test suite across all track/crossover/split/branch edit paths that fails if any existing rail moves. Closes when Anita confirms on 8800.
@@ -173,6 +181,7 @@ meanwhile.
 
 ## Track ghost bends and snakes behind the mouse
 
+- **Closed.** Her 8800 check 12-08: good (`T-5443`).
 - Her words: 11-24 ("wiggly" ghost, `notes/T-4208.md`). 12-04 10:08 (on `8800` `f8b41875`): "also the 'bendiness' of track ghost is still an issue. like as i move my mouse around the track sorta snakes behind in a weird feeling way."
 - Claimed fixes: `T-4208`, `T-4210`, `T-4136`, `T-5128` (`bend()` pivot fix).
 - Why they didn't reach her (12-04 trace): `T-4210` only enabled local curve drawing (`ghostLocal.ts::ghostTangent`) for chained `free -> free` starts. Between worker `preview_route` replies (16–250 ms pacing), `drawGhost` (`trackDraw.ts:626-634`) still falls back to `bend()` for every start on existing track/node/station (`st.end.kind !== "free"`), snap targets, quad/tram/busway, or non-4 m spacing. `bend()` warps the previous curve with radial smoothstep (`eased`), pinning the base to the old direction while pulling the tip to the cursor, creating an S-curve that snakes behind the mouse until the next sim reply snaps it.
@@ -180,6 +189,7 @@ meanwhile.
 
 ## Bare track shows between lines sharing a track (Kaubamaja tram loop)
 
+- **Status 12-25:** `T-5464` landed 12-10, and the new line drawing replaced that code in 0.5.1.
 - Her words: 12-05 (screenshot, Kaubamaja): red and orange lines on the single tram loop drawn thin, split to either
   side of the bare grey tram track. 12-10 (on `d31e7c44c`): "huh, i feel like we've had like at least 5 tasks to try to
   address this but loading into 8800 im still seeing this track drawing issue where the gray track line shows up when
@@ -195,6 +205,7 @@ meanwhile.
 
 ## Right click on a line's end stop doesn't close it into a loop line
 
+- **Status 12-25:** `T-6073` landed 12-10. No word from her found since.
 - Her words: 12-10 (8800 a3f960d93, Line 36, plain double-track loop, 4 two-way stations;
   `artifacts/trainworld/review/her-8800-2026-12-10/loop-stop-order-acbd.png`): "i add all 4 stations on the loop as
   stops ... it's putting the stops as A C B D rather than the much more intuitive A B C D. also if i get them in the
@@ -205,6 +216,7 @@ meanwhile.
 
 ## Drawing from a track extends a different one than clicked
 
+- **Status 12-25:** `T-6476` and `T-6482` landed 12-15 and 12-16. No word from her found since.
 - Her words: 12-14, station Nisu on her Tallinn save: "if i try to extend this eastern single track loose end with a
   double track, it instead extends the west track! this is also definitely a repeat complaint. it should respect the
   track that is actually clicked on. what is the mechanism by which we keep switching / using a different one?"
@@ -215,6 +227,7 @@ meanwhile.
 
 ## Trains drawn off their track at end stations
 
+- **Status 12-25:** `T-6477` landed 12-19. Her 12-23: "i think it looks fine so sure but im not sure if it just happens weird in some rare cases. fine to close".
 - Her words: 12-14, on her Tallinn trams (Suurekivi põik): "im seeing trains curving weird at end stations. we've ran into
   this before a couple times, would be great if we could have a general fix.... what is currently implemented in two
   places that could be implemeneted in one that might help fix this? trains really should not be ever drawn off track."
@@ -225,6 +238,7 @@ meanwhile.
 
 ## Fake crossovers and tracks stepping sideways at a joint
 
+- **Status 12-25:** not reported by her since 12-15.
 - Her words: 12-11: every crossover mark should be one she can select and delete (R13). 12-14, Berlin: "i made a 6 track and
   then deleted two of them. it made a diagonal fake crossover that i cant select! this is bad, we tried to get rid of these
   and i thought we completely got rid of these." Then "this blue line ... gets forced along these fake crossovers", and
@@ -243,6 +257,7 @@ meanwhile.
 
 ## Turnback between two singles past a split (Berlin, Friesenstrasse)
 
+- **Closed.** Her 12-19 on 8800: "nice!! friesnstrasse works" (`T-7112`). The cause under it, crossovers decided in several places, is T-7751.
 - Her words: 12-19 morning, playing 0.5.0.4 on 8800: "the berlin crossover still doesn't work... i gave you this exact
   case, right? it still doesn't use my manually placed crossover. between the two singles. it also doesn't place a
   crossover automatically if i delete it. how did we not test the case i gave?" Hover: "No room for a turnback
@@ -253,6 +268,19 @@ meanwhile.
 
 ## Connected track judged as not joined (T-7118)
 
+- **Status 12-25:** `T-7118` landed 12-19. What players still report is track joined by position with directions that disagree: T-7736 and T-7767.
 - Reports: 12-15 to 12-19 feedback box and Discord, about 12 reports, 8+ players, 0.5.0.3: a line says no route, or a loop won't close, on track that looks joined. Sweep: artifacts/trainworld/scratch/fb1219/sweep.md.
 - Claimed fixes: T-4223, T-6073, T-6544 (loop closing); T-6515 only shows where a route breaks. Open: T-7118 [P1].
 
+## New track off a bundle by a station comes out wavy
+
+- Her words: 12-23 22:27 (Helsinki save): "track can still sometimes be weirdly curved !! in cases where we're drawing from a bundle where a station spreads out track. this is cleraly not the most direct / smoothest route
+  between these two endpoints. ... how can we come up with a general fix? how have all our previous fixes not been general enough?" Then: "can we drop the correction and do this the right way? and make certain we dont just patch
+  more  corrections?"
+- Fix: T-7617 (12-24): new track is one smooth curve between the rails it joins, and the corrections are gone. On 8800, not live. Left: T-7619 (changing a station can leave a bend), set aside by her 12-24.
+
+## Trains take a long detour
+
+- Her words: 12-23 12:55: "what do we think about very long detours? at a high level, what are the failures of our models and what might a general catch all solution look like?" 12-24 19:48: "people do often have routes that go on
+  long detours and we should try to improve their experience somehow. ... do we understand why some of these people are getting detours, why they expect non detour, and why our system fails to give them the direct eoute?"
+- Causes so far: a missing crossover (T-7751), tracks joined with directions that disagree (T-7736, T-7767), a stand-in platform the line never passes (T-7764). T-7681 makes the line say where the detour is.

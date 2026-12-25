@@ -13,15 +13,12 @@ track tasks need fewer runs. Look back at that around 2027-01-01.
 
 ## Now (2026-12-25)
 
-The first job, one page on all track work, is with her. Detail: `notes/track-overview.md`. **Nothing is dropped, merged or reordered until she answers.**
+She has the page on all track work (`notes/track-overview.md`) and answered: "ok can drop those 5 and fold those 16". Done the same day in `TASKS.md`. She didn't comment on the
+order; no objection, so it holds. Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a design with a picture.
 
 ## Waiting on her
 
-- The task list: 16 folded into others, 5 dropped, and the order of work (one yes for all of it). Ask a-2026-12-25-8.
-- Line variants (T-5456): still wanted, now that end loops run both ways and terminals use several platforms without them? Ask a-2026-12-25-9.
-
-On her yes: make the changes with `tools/tasks.py`, tell the orchestrator (who commits `TASKS.md`), bring the track entries in `notes/repeats.md` up to date
-(the table in the overview), and add two entries: wavy track off a bundle by a station (T-7617), trains taking long detours.
+Nothing.
 
 ## Under way (from the orchestrator, 2026-12-25), left with it until each lands
 
@@ -39,6 +36,7 @@ On her yes: make the changes with `tools/tasks.py`, tell the orchestrator (who c
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)
 
+- 12-25, line variants (T-5456): "line variants is like a p4 some day thing to think about again..."
 - 12-23, when the game adds a crossover: "if we need to add an auto crossover for the line to run, yeah of course we should add an auto crossover. if we don't need it / it doesnt save much time then we shouldn't. what would
   thatconsistent rule be?"
 - 12-22, on doubling a line: "this crossover stuff seems like we are kinda creeping away from predictability".
@@ -67,7 +65,7 @@ Checked against the code of 4be6c9f4d. Evidence and doubts: `notes/track-overvie
 
 Gone as causes: joins, clicked track and shapes worked out again after every edit (now stored); the old line drawing (new one live in 0.5.1).
 
-## Order of work (proposed, not agreed)
+## Order of work (shown to her 12-25, no objection)
 
 1. What is building or planned now, T-7727 and T-7767 included.
 2. One answer for crossovers: design now, build after T-7727 (same files). First step: what it costs on the Seoul save. T-7750 can go first.
