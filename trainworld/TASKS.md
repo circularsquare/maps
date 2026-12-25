@@ -179,10 +179,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: One player with about 573 lines timed small edits on 0.5.1.1: platform sides 2.3 to 3.6 s, line color 1.9 s, blueprint level 3.4 to 5 s. Master may already be faster in part (3737fc986, cc993f3ce), not measured. Few saves are this big.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/player-bugs-2026-12-24.md, Third look
-- T-7744 [P2] {L:edit-speed} Hovering a waypoint on a loop is quick
+- T-7744 [P2] {L:edit-speed} Hovering a waypoint on a loop is quick (taking, 2026-12-24, agent t7744)
   - Context: On the big player save a waypoint hover on loops costs 117 to 285 billion instructions (30 s and more). Loops have no floor, so every place is fully priced, and mirror_of compares every stretch of a lap with every other. Planned (notes/T-7744-plan.md); after T-7724, before T-7727 landing B.
   - Goal: The hover answers within a few seconds
-- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick (taking, 2026-12-24, agent t7777)
+- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
   - Context: Anita 12-24: 'lets try to fix those long waits'. On the big save, pointing at a waypoint on the 166-stop line takes about 47 s on a free core and holds up every click. Every place on the line is priced, though T-7735's estimate rules out nearly all of them.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
   - Other: notes/T-7777-plan.md; T-7744 keeps the loops
@@ -194,6 +194,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-7589's review (r-9a59ccf6), by reading: every edit anywhere on the map rebuilds each line that stops at a one-way platform (Network::back_watch), though the rule says only edits nearby. Not measured.
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
+- T-7805 [P2] {L:edit-speed} Pointing a waypoint at unused track is quick
+  - Context: On the big save, pointing at track the line doesn't use still takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075), on master too. It holds up clicks. T-7777 made track the line uses quick.
+  - Goal: Such a hover answers in under about 2 seconds, with the same answer
+  - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -560,7 +564,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the route search guesses where a crossover fits and the builder works it out again, so quoted times can differ from what is built. Three patches stand on it (T-6934, T-7404, T-6705). Few lines saved, large, and could slow stop clicks on big saves.
   - Goal: A design says whether one shared function is worth it, with its cost on Seoul's save; built only if so
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
-- T-7752 [P2] {L:track-simplify} Fare rules are written once for local and intercity trips
+- T-7752 [P2] {L:track-simplify} Fare rules are written once for local and intercity trips (taking, 2026-12-24, agent t7752)
   - Context: From the bug fix review (T-7746): the two demand models each have a near copy of eight functions that take in fares, so every fare rule is written twice. About 60 lines fewer, low risk.
   - Goal: One shared piece takes in fares for both models, with every figure unchanged
   - Other: notes/T-7746-app-state.md family 1
