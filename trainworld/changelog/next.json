@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1121",
+      "text": "hovering the end of a line now says why its trains use only one platform",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7766",
+      "by": "t7766",
+      "at": "2026-12-25T14:11:23Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "hover text only; plan T-7766 asks for one item, up to 17 player reports"
+    },
+    {
       "id": "c1120",
       "text": "fixed freezes on big networks when terrain loads around blueprints",
       "edited": null,

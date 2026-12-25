@@ -172,7 +172,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On the big player save a waypoint hover on loops costs 117 to 285 billion instructions (30 s and more). Loops have no floor, so every place is fully priced, and mirror_of compares every stretch of a lap with every other. Planned (notes/T-7744-plan.md); after T-7724, before T-7727 landing B.
   - Goal: The hover answers within a few seconds
 - T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
-  - Context: Anita 12-24: 'lets try to fix those long waits'. On the big save, pointing at a waypoint on the 166-stop line takes about 47 s on a free core and holds up every click. Every place on the line is priced, though T-7735's estimate rules out nearly all of them.
+  - Context: Landing 1 is in: a waypoint hover on the big save's four longest lines costs 3 to 8 G instructions instead of 28 to 406. Landings 2 and 3 of notes/T-7777-plan.md are left. The typical save's edit-work count was never taken for landing 1. Track the line doesn't use is T-7805.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
   - Other: notes/T-7777-plan.md; T-7744 keeps the loops
 - T-7778 [P2] {L:edit-speed} The platform button of a one-way station is quick
@@ -190,7 +190,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7811 [P3] {L:edit-speed} {after:T-7744} Loop hovers search a lap only where it could win
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
-  - Other: notes/T-7744.md: the idea, and what has to be proven from the code first. Waypoints on loops get the same with T-7727 B
+  - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -766,18 +766,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Shek Pai: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md
-- T-7766 [P2] {L:track-rework} A line's end says why it uses one platform
-  - Context: Up to 17 player reports from 12-16 to 12-24: a line ends at a station with two platforms and trains use one, though 'Any platform' is lit. Only a Terminal uses both (her 11-30 decision, row E30), and the game says so only once the end is full.
-  - Goal: A player whose line ends on one of several platforms reads why, and what makes trains use both, on the A circle where there is one and, at a plain two-track end, once turning there is 75% full (below that one platform costs nothing)
-  - Other: notes/two-way-stations-2026-12-24.md option 1; read the reason from the route, never guess it. Anita 12-24: a Terminal stays needed for both platforms; text OK'd: 'Turn back on any platform' -> 'Trains turn on one platform. Build a terminal to use both.' Hers, 12-24 23:05, asked for in this landing: 'Already a stop' -> 'Already a stop here' (stopMarkers.alreadyStop in en.json and docs/ui-building.md; her words: 'maybe "Already a stop here"'), carried here because this task has en.json.
 - T-7767 [P2] {L:track-rework} Unreachable stop says when a crossover is what's missing
   - Context: Seven players: two-way track meets one-way double track, trains can get in but not back, and the game says 'Unreachable stop' with no place. Its hint, set the one-way track to both ways, may not fix it; a crossover does.
   - Goal: The stop says why trains can't get back, and the joint is marked
   - Other: notes/two-way-stations-2026-12-24.md option 2; the mark is step 1 of T-7736, so build it with that or after; check the wiki's Single-lead junctions lines too. Anita 12-24 OK'd the text: 'Unreachable stop' -> 'Trains can get in but not back out. Add a crossover.', only where that is the cause.
-- T-7768 [P2] {L:track-rework} Terminals that still turn trains on one platform
-  - Context: Three reports from 12-19 and 12-20 (1797772809, 1583919420516864131, 1584334823282184302) have a Terminal and still one platform or 15 trains an hour. A picked platform, a missing crossover, a route kept from an older version (as T-6965), or a bug.
-  - Goal: The cause is known, and a Terminal's line end uses both platforms unless the player picked one
-  - Other: notes/two-way-stations-2026-12-24.md 'Left over'; row E30; start from the code, reports have no saves
 - T-7769 [P2] {L:track-rework} Trains stop running past a line's last station needlessly
   - Context: At least 3 players (one on X, 12-24, London): after track is drawn on past a line's last stop, its trains turn beyond the station, on single track another line uses. A crossover before the station fixes it, but the game lays one only when the line's stops are edited, and doesn't count that the track past it is busy.
   - Goal: A line that would turn at its last station with one crossover gets it, or an offer for it, when track is drawn past that station
