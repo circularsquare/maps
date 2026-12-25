@@ -233,7 +233,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7743 [P2] {L:small-fixes} Time played without trips is saved
+- T-7743 [P2] {L:small-fixes} Time played without trips is saved (taking, 2026-12-24, agent t7743)
   - Context: In a game opened without trips the clock runs, but the game only counts as unsaved when money moves, which it never does there. After Calculate trips the date jumped back a day. Phones will meet this more now (T-7717). By reading, edits do get saved. Networks opened only to look at must not start asking to be saved.
   - Goal: Calculate trips keeps the date the player had reached
 - T-7762 [P1] {L:small-fixes} Delete can take the wrong stretch beside a planned branch
@@ -740,7 +740,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7736 [P2] {L:track-rework} Lines run on four tracks set two up, two down
+- T-7736 [P2] {L:track-rework} Lines run on four tracks set two up, two down (taking, 2026-12-24, agent t7736)
   - Context: Two live 0.5.1.1 reports on 12-24. Tracks are joined by position, never by direction, so an up track can meet a down track and no train passes; the game says "No route near X" about a stop and never names the joint. 11 shapes, on master too (notes/T-7736.md).
   - Goal: Such a line runs, or the game says which joint is missing
   - Other: notes/player-bugs-2026-12-24.md, Third look
