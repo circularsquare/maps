@@ -171,7 +171,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7724 [P2] {L:edit-speed} Hovering a stop on a one-way-stop line is quick (taking, 2026-12-24, agent t7724)
+- T-7724 [P2] {L:edit-speed} Hovering a stop on a one-way-stop line is quick
   - Context: Hovering station 4991 for line 50 of a player save takes about 43 s. The station serves one direction only, so the estimate for how short a trip can be leaves it out both ways, and all 44 places along the line are fully priced, the best one last. Planned: notes/T-7724-plan.md.
   - Goal: The hover answers within a few seconds on the big player save
   - Other: notes/T-7618.md
@@ -236,7 +236,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7743 [P2] {L:small-fixes} Time played without trips is saved
   - Context: In a game opened without trips the clock runs, but the game only counts as unsaved when money moves, which it never does there. After Calculate trips the date jumped back a day. Phones will meet this more now (T-7717). By reading, edits do get saved. Networks opened only to look at must not start asking to be saved.
   - Goal: Calculate trips keeps the date the player had reached
-- T-7762 [P1] {L:small-fixes} Delete can take the wrong stretch beside a planned branch (taking, 2026-12-24, agent t7762)
+- T-7762 [P1] {L:small-fixes} Delete can take the wrong stretch beside a planned branch
   - Context: From the bug fix review (T-7746), by reading: on built track with a station inside the piece and a planned branch or crossover on it, the page numbers the parts by stations only, while the sim has counted planned branches too since 12-16. A click past the station can delete the stretch before it.
   - Goal: A click always deletes the stretch under it, shown first by a test: 1,000 m piece, planned branch at 200 m, station at 500 m, click at 700 m
   - Other: notes/T-7746-app-rest.md; ask the sim's part_at, which no app code calls
@@ -409,7 +409,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: The table now holds each line's own timetables (landing 1). Left: a line may have more than 16 timetables a period, and the pass that weighs waits ignores the stored one. In one New York save the A stands 60 minutes at Marble Hill in the rush because of the limit.
   - Goal: No line stands longer at its end than the time it saves is worth
   - Other: notes/T-7653.md, notes/T-7200-plan.md
-- T-7667 [P2] {L:passing-tracks} Passing tracks button refuses when a branch is too close (taking, 2026-12-24, agent t7667)
+- T-7667 [P2] {L:passing-tracks} Passing tracks button refuses when a branch is too close
   - Context: Anita 12-24: 'yes. kinda bad that trains cant use them'. Where a branch leaves the line under about 25 to 39 m from the platform, new passing tracks can't be joined at that end; the button still lays them.
   - Goal: The button says 'Passing tracks can't be laid at this station.' there, and lays nothing
   - Other: notes/T-7631.md. Track goal 4's list gets this case. After T-7618
@@ -913,7 +913,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7784 [P1] {L:checks} The number of track tests stops growing
   - Context: Anita 12-24: 'how do we have 1450 track tests again?'. The cut to 1,058 on 12-17 grew back since nothing takes a test out: a rule row with five tests just drops an old one's name. One test, t3651, alone takes 384 s of a core.
   - Goal: A landing can't raise the number of track tests no rule names, the 8 listed tests are gone, and no single test takes over a minute
-  - Other: notes/test-growth-2026-12-24.md; waits for her answer
+  - Other: notes/test-growth-2026-12-24.md; her yes 12-24, with 15 random orders in t3651
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1033,10 +1033,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
-- T-7772 [P3] {L:world-rebuild} Mettmann is back in Düsseldorf's region
-  - Context: About 0.5M people between Düsseldorf and Wuppertal (Velbert, Hilden, Langenfeld, Monheim, Mettmann, Ratingen) are in no region since 0.5, so stations there never get riders. A player reported it. T-4364 merged the district in, but Düsseldorf was built from an outline saved before.
-  - Goal: Düsseldorf's region holds Mettmann and its 2.1M people, in a freeze ready for the next update
-  - Other: notes/diag-players-2026-12-24.md part 3
 - T-7774 [P3] {L:world-rebuild} Düsseldorf gets Mettmann and Munich gets Erding
   - Context: About 0.5M people between Düsseldorf and Wuppertal are in no region since 0.5, so stations there never get riders. The old saved outlines are set aside; what's left is the build, Germany's recalculation and a freeze. The code fix for the cause is T-7772.
   - Goal: Düsseldorf's region holds Mettmann and about 2.1M people, in a freeze ready for the next update
