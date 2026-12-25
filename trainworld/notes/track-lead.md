@@ -11,29 +11,67 @@ The case for it, from that day's look at the setup: about 15 of the 21 entries i
 of the open tasks are too, and most track plans were written by a fresh agent each time. It is worth keeping if she repeats herself less on track and
 track tasks need fewer runs. Look back at that around 2027-01-01.
 
-## First job
+## Now (2026-12-25)
 
-One page for her covering the open tasks on track-rework (50), track-simplify (21), track-drawing, the map-look tasks about how track or lines are drawn, and
-the track entries in `notes/repeats.md` (counts of 2026-12-25):
+The first job, one page on all track work, is with her. Detail: `notes/track-overview.md`. **Nothing is dropped, merged or reordered until she answers.**
 
-- the few causes underneath, in plain words, and which complaints and tasks each explains
-- what merges, what can go, and what is no longer true on master
-- the order to work in, and why
+## Waiting on her
 
-Check causes against today's code, not only the notes. Start from `notes/track-rules-review-2026-12-24.md`, `notes/track-review-2026-12-16.md` and
-`notes/track-task-flow-2026-12-18.md`. Nothing is dropped, merged or reordered until she has seen the page.
+- The task list: 16 folded into others, 5 dropped, and the order of work (one yes for all of it). Ask a-2026-12-25-8.
+- Line variants (T-5456): still wanted, now that end loops run both ways and terminals use several platforms without them? Ask a-2026-12-25-9.
+
+On her yes: make the changes with `tools/tasks.py`, tell the orchestrator (who commits `TASKS.md`), bring the track entries in `notes/repeats.md` up to date
+(the table in the overview), and add two entries: wavy track off a bundle by a station (T-7617), trains taking long detours.
 
 ## Under way when the role started (2026-12-25), left with the orchestrator until each lands
 
-T-7681, T-7736, T-7738, T-7749, T-7764, T-7785, T-7801, T-7802, and the plans T-7727 (landings B and C), T-7806 and T-7818. Their plans stay as they are;
-design questions on them come here.
+T-7681, T-7736, T-7738, T-7764, T-7785, T-7801, T-7802, and the plans T-7727 (landings B and C), T-7806 and T-7818. Their plans stay as they are;
+design questions on them come here. T-7749 landed 12-25 (4be6c9f4d).
 
 ## Her decisions on track
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)
 
+- 12-23, when the game adds a crossover: "if we need to add an auto crossover for the line to run, yeah of course we should add an auto crossover. if we don't need it / it doesnt save much time then we shouldn't. what would
+  thatconsistent rule be?"
+- 12-22, on doubling a line: "this crossover stuff seems like we are kinda creeping away from predictability".
+- 12-24, crossovers that save time: any edit in Edit stops may add one, price shown once planned; from a panel with Edit stops closed only needed ones.
+- 12-24: "waypoints should act almost exactly as normal stops."
+- 12-24, a stop or waypoint out of reach goes in and the line shows as broken. No refusal.
+- 12-24: using both platforms at the end of a line needs a terminal ("yes").
+- 12-24, rules: "you really shoudl be giving me the text before. especially for the rules we're dropping!"
+- 12-23, line drawing: "i liek new line drawing i thinkits fine as is basically". No more work on the drawing itself.
+- 12-23, on wavy track: "can we drop the correction and do this the right way? and make certain we dont just patch more  corrections?"
+- 12-23: drawing onto track with a planned move shouldn't be a refusal (T-7546).
+- 12-22: no crossover before the second to last station "for now" (T-7497).
+- 12-25: a longer platform may grow to either side; no hover for it; new wording of E31 and E32 fine (T-7818).
+
 ## Causes found, and what each recurring bug has had tried
 
-## Order of work
+Checked against the code of 4be6c9f4d. Evidence and doubts: `notes/track-overview.md`.
+
+1. **Crossovers are decided at some edits and not others, by two calculations** (14 tasks). Drawing or adding track lays and offers none. The search estimates a spot, the builder looks again and may refuse.
+   Tried: a fix per case (T-6889, T-7112, T-7401, T-7404, T-7618).
+2. **Tracks are joined by where they lie, never by direction** (8 tasks). An up track can meet a down track and nothing says so. An added track never joins one that already has a join.
+   Tried: T-6111, T-6146, T-6150 (each changed the guess), T-6551 (joins stored, which ended the moving), T-7118.
+3. **Stops and waypoints are two things** (9 tasks). Tried: about 17 single fixes. The plan to make them one is approved (`notes/one-stop-model-plan.md`, corrected by `T-7782-plan.md`).
+4. **The page and the simulation each work out the same answer** (6 tasks). Each earlier ghost and train fix removed one copy.
+5. **Old saves and premade networks are repaired line by line** (14 tasks). Nearly done; it shouldn't grow.
+
+Gone as causes: joins, clicked track and shapes worked out again after every edit (now stored); the old line drawing (new one live in 0.5.1).
+
+## Order of work (proposed, not agreed)
+
+1. What is building or planned now, T-7727 and T-7767 included.
+2. One answer for crossovers: design now, build after T-7727 (same files). First step: what it costs on the Seoul save. T-7750 can go first.
+3. Doubling a single joins at both ends (T-7434, needs her word), then T-6660 and T-7418.
+4. Waypoints as stops, after 0.5.2: T-7782, T-7781, T-7783.
+5. The old line drawing goes (T-7302 with T-7747), from about 12-27, in any gap.
+6. T-7546, then the page's copies (T-7763, T-7748).
+7. Old saves and premade networks.
+8. Fewer rules (T-6334): 104 rows, target 83.
+9. Wishes and the held station work.
 
 ## Handed over, and waiting
+
+Nothing yet.
