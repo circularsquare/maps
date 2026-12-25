@@ -19,16 +19,17 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 
 ## Still wanted in it
 
-| Task | For players | State 12-25 16:05 |
+| Task | For players | State 12-25 16:33 |
 |---|---|---|
-| T-7841 | Long trips can be picked in the purpose dropdown | landing now |
-| T-7818 | A longer platform grows to the free side | full run 1,427 pass, one outdated refusal being changed; then edit speed, saves, review |
+| T-7841 | Long trips can be picked in the purpose dropdown | on master, on 8800 |
+| T-7818 | A longer platform grows to the free side | on master 580f6f136; full run going |
+| T-7831 | One notice with both costs when a construction buys trains | on master 4f9a08c82 |
 | T-7828 | Track drawn beside a curve follows it smoothly | last correction, then full run and Anita's Manila save |
-| T-7844 | Crossing tracks that don't connect say so | being built |
-| T-7845 | A broken line says what's wrong and what to build | after T-7844; plan ready, texts and icons have Anita's yes |
-| T-7387 | A minus beside each plus on selected track | landing 1 in; landing 2 being built, may wait |
-| T-7830, T-7832 | Paler blue blueprint arrows and station circles | held for her yes to the look |
-| T-7836 | Test tour of the detour work, for Anita | second pass on the next 8800; the gap examples (gaps.txt) are with her |
+| T-7844 | Crossing tracks that don't connect say so | review found a real gap could lose its mark; simpler rule being built |
+| T-7845 | A broken line says what's wrong and what to build | waits for T-7387 to land (en.json), then starts; plan, texts and icons have Anita's yes |
+| T-7387 | A minus beside each plus on selected track | landing 2 done and reviewed, landing now |
+| T-7830, T-7832 | Paler blue blueprint arrows and station circles | T-7830 on master; T-7832 starts when T-7387 frees style-main.css and t7764 frees stopMarkers.ts |
+| T-7836 | Test tour of the detour work, for Anita | 8800 is on cb51ccb9e; second pass running |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
 | T-7727 B | Waypoints build the crossovers they need, like stops | may wait |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |

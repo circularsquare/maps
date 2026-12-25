@@ -1,16 +1,16 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session bee0f665-2711-4543-8060-9d0d267e325d, name trainworld orchestrator 22, account 1 (app), since 2026-12-24 22:03
-Updated: 2026-12-25 16:05
+Updated: 2026-12-25 16:33
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14 again since 12-24 20:35, her word).** Goals: trainworld/GOALS.md. **Live: hotfix 0.5.1.1 for everyone since 12-24 13:20** (build my1szh8z, freeze 20261223-183010, website 7baf519, notes/plan-0.5.1.1.md); merged back (b5b0f769f), T-7666 closed, tree and branch r051 removed (its last commit 96d89145c is in master, the final build d85d89fc7). At most 9 agents (hers, 12-24; not a must), one always a simplification. New code goes to Neon (sim-only) and Astra since 12-25; Opus at medium effort (docs/orchestrator.md "Current settings").
 
 **0. Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch22-2026-12-24.md (current), before it her-words-orch23-2026-12-23.md. She is a bit sick: few questions, short plain messages, no question cards.
-**8800 is on bdac198c4, freeze 20261225-120044** (world data 12-25: still the one to use, none newer planned before 0.5.2). **Next build: as soon as T-7841 is on master** (the landing agent sends the commit; I start it), then a tester (a save with cities really deactivated), the detour tour's second pass (the same agent, a3a6094e321ce452f), then the tour to her as a Test item.
-**On master 12-25** (green full run on sim 40394f5b, 1,426 track + 1,756 with demand): everything through T-7843 and T-6172. **Landing agent a1f34e721b68d375f**: T-7841, then T-7835. Send the track lead T-7828's and T-7845's pictures. **T-7830 has her yes (12-25 16:20), landing; then start T-7832.**
+**8800 is on cb51ccb9e, freeze 20261225-120044** (still the one, none newer planned before 0.5.2). Agent a3a6094e321ce452f is on it: the detour tour's second pass and a tester's round (pictures in artifacts/trainworld/review/8800-cb51ccb9e/). When it reports: send Anita tour.txt as a Test item. Next build: when tonight's last change is on master.
+**On master 12-25** (green full run on sim 40394f5b): everything through T-7830, T-7818 (580f6f136, its full run going) and T-7831 (4f9a08c82). **Landing agent a1f34e721b68d375f**: T-7387 landing 2 now, then T-7844 and T-7828 with one shared full run. Send the track lead T-7828's and T-7845's pictures.
 **Builders:** t7818 (Neon; full run 1,427 pass, last scene, then edit-work, held saves, gates; then review the scene changes), t7828 (Neon; last correction, then the full round and her Manila save), t7844 (Neon), t7387 (Astra; landing 2, reports before its full run). t6846h1 is world data's. **T-7764 is out of 0.5.2** (a real R44 fault): planner a95398bb7d34c6220 owns the tree t7764 and may run up to 8 tests itself. **T-7838 is parked** until after 0.5.2 (top of notes/T-7838-plan.md; her rule: a rare faster train must not lower a place's riders).
-**Next to start:** T-7845 (Astra) when T-7844 lands, then T-7767 (same files); T-7831 now that T-6172 is in; T-7819 after T-7818. The track lead checks whether our load makes any of the 95 detours in artifacts/trainworld/detours/ (T-7835): one of ours holds 0.5.2.
+**Next to start:** the moment T-7387 is on master: T-7845 (Astra; `brief.py T-7845 --decisions ...`, start before T-7844 lands, the crossing case checked last) and T-7832 (`brief.py T-7832 --trivial`, blue is --bp-fill from T-7830; also needs t7764 to let go of stopMarkers.ts, asked of planner a95398bb7d34c6220). Then T-7767 (same files as T-7845), T-7819. The track lead checks whether our load makes any of the 95 detours (T-7835): one of ours holds 0.5.2. Saved lines with a detour are routed again on opening: Anita's yes, after 0.5.2 (DECISIONS.md, top of Track).
 **Detour tour for her (T-7836):** artifacts/trainworld/review/detour-tour/tour.txt, 7 stops, first pass done on 8800. Told her it waits for the next build.
 **Next 8800 tester also:** open the Poland (tour save 1) and Boston saves and send the track lead any red strip still there with its line, place and zoom (Poland line 19 "parted rails", Boston line 126 "routed rows apart", real and harmless, and line 233 "drawn gap").
 **Long trips are not held (Anita, 12-25: "things are no longer on hold").** T-7788 is in; then T-7789 (B), T-7797 (world data), T-7798 after it. **The switch (T-6730 F with D, T-7790, T-6846 H3) goes out in 0.6 with the new modes, so it lands after 0.5.2 is out.** Order: notes/T-7600-joint.md. **T-7840** (visitors arrive at the hotels in a zone; hers to world data, 12-25: only if easy, not urgent): the sim half is ours, planned after 0.5.2 with H2; notes/T-7600-holidays.md section 2.
@@ -38,7 +38,7 @@ Keep trees: t5900 (only 0.4.7.4 build with matching data), round-bench, t6846, t
 **Keep on disk (not in git):** artifacts/trainworld/scratch/t6730-plan and scratch/t7600; served.json holds an uncommitted "tourists" entry. **Planning sessions restart from** notes/T-7581-state.md, T-6730-state.md ("Hand-over"), T-7600-handover.md.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Disk:** a-2026-12-24-2 (eight old release builds) was answered yes on 12-24.
-**Task ids:** next free T-7845 (world data shares the range; grep first).
+**Task ids:** next free T-7847 (world data shares the range; grep first).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

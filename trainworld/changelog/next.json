@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1145",
+      "text": "fixed construction notices hiding the cost of extra vehicles bought automatically",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7831",
+      "by": "t7831",
+      "at": "2026-12-25T21:32:24Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c1144",
+      "text": "Stations can be made longer when only one side has room. The platform grows toward that side.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7818",
+      "by": "t7818",
+      "at": "2026-12-25T21:27:04Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c1143",
       "text": "blueprint platforms and track show up in blue in the station panel",
       "edited": null,

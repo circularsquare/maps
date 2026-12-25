@@ -488,9 +488,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
-- T-7831 [P3] {L:track-drawing} The notice for trains bought isn't overwritten (taking, 2026-12-25, agent t7831)
-  - Context: Seen in T-7739, 12-25: when a construction makes the game buy trains by itself, the notice 'More trains bought for $10M.' is replaced at once by the construction's own message, so the player doesn't see why more money went than quoted.
-  - Goal: After such a construction the player sees both what it cost and what the trains cost
 - T-7832 [P2] {L:track-drawing} Blueprint stations look blueprint while editing stops
   - Context: Anita 12-25, with a screenshot: while adding stops she can't tell blueprint stations from constructed ones, so not whether a stop costs construction money. The white part of the circle becomes a light blueprint blue, for stations to add and for stops of the line. Plan: notes/T-7832-plan.md.
   - Goal: While editing a line's stops, a station that still has to be constructed is told apart at a glance
@@ -688,10 +685,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in: every refused rebuild says why, on hover and click. Straight pieces are still refused when ramps would fit, and stations beside joints can be missed. Landings 2 and 3 fit ramps inside picked pieces, move and charge stations at the ends, and preview ramps beyond the pick.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
-- T-7818 [P2] {L:track-rework} A longer platform grows toward the side with room (taking, 2026-12-25, agent t7818)
-  - Context: Anita 12-25: making a station longer grows it equally both ways, so something in the way at one end refuses it even when the other end is free. Only a station at a loose track end keeps that end in place (rule E31).
-  - Goal: Lengthening a station, Expand all included, works whenever the platform fits by growing more to one side
-- T-7819 [P3] {L:track-rework} {after:T-7818} Longer platforms take the free side before moving a crossover
+- T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
 - T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve (taking, 2026-12-25, agent t7828)
@@ -712,6 +706,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7845 [P2] {L:track-rework} A broken line says what's wrong and what to build
   - Context: Anita 12-25: 'gap UI is a bit confusing / people arehaving trouble understanding it'. The marks look like stations, the panel says only 'No route near', and nothing says how to fix it. Plan with all strings: notes/T-7845-plan.md
   - Goal: The panel, the alerts and the mark name the fault and one thing to try, and the mark can't be taken for a station
+- T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
+  - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
+  - Goal: Expand all lengthens every station on the line that has room when the others are counted
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
