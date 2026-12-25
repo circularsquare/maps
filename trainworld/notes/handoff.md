@@ -38,7 +38,7 @@ Keep trees: t5900 (only 0.4.7.4 build with matching data), round-bench, t6846, t
 **Keep on disk (not in git):** artifacts/trainworld/scratch/t6730-plan and scratch/t7600; served.json holds an uncommitted "tourists" entry. **Planning sessions restart from** notes/T-7581-state.md, T-6730-state.md ("Hand-over"), T-7600-handover.md.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Disk:** a-2026-12-24-2 (eight old release builds) was answered yes on 12-24.
-**Task ids:** next free T-7848 (world data shares the range; grep first).
+**Task ids:** next free T-7849 (world data shares the range; grep first).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

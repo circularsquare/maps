@@ -218,6 +218,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
+- T-7848 [P2] {L:small-fixes} Cities with track but no stations can be deactivated
+  - Context: Anita 12-25: zones with track and no stops have no bubble, so their upkeep can't be turned off. citiesToPick (game/pickCities.ts) counts built stations only. Found with it: a line passing an inactive city without stopping keeps running and its track there is free (edge_upkeep), and its own panel still shows that upkeep (notes/T-7505.md, Left after landing 2).
+  - Goal: Every city with built track has a bubble, and track costs nothing only where no train runs
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
