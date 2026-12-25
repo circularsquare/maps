@@ -5,6 +5,8 @@ Session: "domestic long trips planning (T-7600)", started 2026-12-23 by the worl
 docs/orchestrator/planning-session.md. Her calls: the table at the top of notes/T-7600.md. Findings: the same file,
 "Planning session, 12-23".
 
+**Hers, 12-24 late, in the trips abroad session: "you shoudl basically never be thinking about 1.2. i think it might just be best to erase all mentions of the 1.2 entirely. it happens *after everything* and should not be cconsidered as an input to anything."** The dated entries below are a record and mention it; nothing in them is an input to the plan.
+
 ## Where it stands (12-23, about 17:15)
 
 - Point 1 done: the Tokyo pairs are measured right; Japan's real figure is 4.8 per 1,000 over 300 km (exact, MLIT's

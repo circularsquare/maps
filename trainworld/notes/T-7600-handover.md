@@ -64,7 +64,7 @@ You own `notes/T-7600*.md`, the domestic design, the plan for holiday places, an
 - One worked example with a place she knows (Luxembourg, San Francisco, Hakone) does more than a rule.
 - She finds real faults by asking simple questions ("does faraway domestic really not depend on distance at all?", "yeah i dont like how much these pairs drop"). Test them before defending the design.
 - A lean is not a decision; "ok" to a question is not agreement to a plan. Write her words in the table.
-- Fits are shown against real figures only. The last factor (T-7600-plan.md, step 4 of the rule) is never raised with her.
+- Fits are shown against real figures only. Nothing that is applied after the fits belongs in these plans, their figures or their questions (hers, 12-24; calls table in `T-7600.md`).
 - In this kind of session, don't offer to hand over to a fresh one for length: "i'd rather keep all ur thoughts in one place tbh. pls dont bring it up again".
 
 ## Limits

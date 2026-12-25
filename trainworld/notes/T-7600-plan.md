@@ -2,15 +2,14 @@
 
 **ON HOLD, hers: "none of the new long trips stuff is finalized" (12-24). No landing starts until she says so (`T-7600-joint.md`).**
 
-SETTLED by Anita, 12-24 late ("yeah sure it's settled"). **Released only together with trips abroad (T-6730) and holiday places (T-6846)**, her words the same hour: A, 0 and B move no trip and may land; **C is held: it is step 1 of the switch days.** The joint order is `notes/T-7600-joint.md` ("the joint file"); on order and queue it wins. The model and its words:
+A PROPOSAL. Anita agreed to it 12-24 ("yeah sure it's settled"), then: "i dont think anything is decided". **Released only together with trips abroad (T-6730) and holiday places (T-6846)**, her words the same hour: A, 0 and B move no trip and may land; **C is held: it is step 1 of the switch days.** The joint order is `notes/T-7600-joint.md` ("the joint file"); on order and queue it wins. The model and its words:
 `notes/T-7600-model.md`. Her calls: the table at the top of `notes/T-7600.md`. Paths are from `trainworld/`; `intercity...` is under
 `sim/src/demand/`; commands run from the maps root; `s2/` is `artifacts/trainworld/scratch/t7600/s2/`. Every code line: `s2/inventory/report.md`,
 written for an earlier form (`th`, `tah`, country sums): where the two differ, **this plan wins**.
 First plan check: pass with fixes (`s2/plancheck/report.md`), the fixes are in. Landings A, B, C get task ids from the orchestrators.
 
 ## What the player will see
-Domestic long trips change everywhere. This plan moves no trip abroad, commute or everyday trip; the same update does move trips abroad and holiday places, and income by region shifts some pairs below. Figures are at the fitted level: step 4 of "The rule" is
-applied after, equally to every new figure. "Today" is the game now.
+Domestic long trips change everywhere. This plan moves no trip abroad, commute or everyday trip; the same update does move trips abroad and holiday places, and income by region shifts some pairs below. "Today" is the game now.
 
 | | Today | New | Real |
 |---|---|---|---|
@@ -58,7 +57,6 @@ For zones or places i and j of country c, a weekday, `s` the income factor, `u` 
 3. **Fit**: L and W to country totals in two bands (100-300 and over 300 km), over and under weighing the same, on the stored sums: **L 0.9993, W 5.51 per 1,000 residents a weekday** (6.43 on the average day, 2.3 a
    year, at US income with the whole country far away). The power 1.4 was picked on counted pairs against 1.0; totals don't depend on it. Typical miss 1.50 at 100-300 km and 1.58 over 300 (today 1.41 and 1.96).
    Made by `s2/short/final2.py`; the joint file's step 5 refits L and W on the rows of the day.
-4. **Last**: both fitted numbers x 1.2 (Anita's standing call, 2026-12-23). `longhaul.json` keeps the fitted numbers and this one apart; `market_zones` multiplies. It stays 1 through C and goes in once, at the joint file's step 5. Never part of a comparison with real.
 
 | Exception | Keep or drop | Why |
 |---|---|---|
@@ -94,8 +92,8 @@ only; F and G keep them in `longhaul.json` and `market_zones.Field` (agreed). Fr
 ## What is stored
 | Number | How many | Where | Written by | Rewritten when |
 |---|---|---|---|---|
-| L, W, 1.4, the last step | 4 | `pipeline/longhaul.json` | by hand | a refit |
-| L x step 4 as `domestic`, 1.4 as `domestic_fall` | 2 | registry `market.rule` | `market_zones.assign_places` | a refit |
+| L, W, 1.4 | 3 | `pipeline/longhaul.json` | by hand | a refit |
+| L as `domestic`, 1.4 as `domestic_fall` | 2 | registry `market.rule` | `market_zones.assign_places` | a refit |
 | `fh` = P / Q, to 7 digits (as `zone_ng`: the landing compares two runs byte for byte) | 1 a place | rows | the rows step, for every row on every run (12 s to load the field, about 2 s more) | every run |
 
 - **The country constant is gone, and with it two holes of the first check.** C1 (one resort zone redoing every row): neither W nor anything made from the field is in the rule, so nothing has to be kept out of its hash; a new W, F or
@@ -105,8 +103,8 @@ only; F and G keep them in `longhaul.json` and `market_zones.Field` (agreed). Fr
 - A row without `fh` makes no faraway domestic trips (`market_pack` opens its rows before Python has written it); `checks/market_check.py` fails on one.
 
 derived state: `fh`, written by the command that writes the rows; nothing refreshed in the game or after an edit.
-edit time ok: no loop, cache or scan added; the leaving weight is picked once a pair of places. More zone pairs pass the 0.01 cut: about 7-8% from nearby trips in New York, Tokyo and Riyadh once
-step 4 is in (`s2/plancheck/pairs.py`, at an L 1.5% lower). Memory: nothing a zone, about 0.1 MB on the 14.5 MB rows file.
+edit time ok: no loop, cache or scan added; the leaving weight is picked once a pair of places. More zone pairs pass the 0.01 cut: about 2-4% from nearby trips in New York, Tokyo and Riyadh
+(`s2/plancheck/pairs.py`, at an L 1.5% lower; output `s3/pairs1.txt`). Memory: nothing a zone, about 0.1 MB on the 14.5 MB rows file.
 
 ## Landings
 Order: A, then 0 (it deletes a test file A's test leans on; both may be built at once), then B. They move no trip, need no empty world queue, and may be in any release or hotfix. C waits for the switch days.
@@ -166,7 +164,7 @@ Run 1, sim and app:
 Run 2, pipeline and text:
 - `pipeline/longhaul.json`; `pipeline/market_zones.py#domestic_rule#assign_places#_main` and a function for `fh`. The keys left out of the registry rule are listed in three places
   (`market_zones.py:850`, `longtrip_fit.py:573`, `test_longtrip_fit.py:22`): one function instead.
-- C carries step 3's L and W and leaves step 4 at 1. The refit is the joint file's step 5, with the pipeline tool of its section 3 (from `s2/short/final.py` and `final2.py`; it takes the folder of the tree it runs on). Stop and report if either moves more than 5%.
+- C carries step 3's L and W. The refit is the joint file's step 5, with the pipeline tool of its section 3 (from `s2/short/final.py` and `final2.py`; it takes the folder of the tree it runs on). Stop and report if either moves more than 5%.
 - `pipeline/longtrip_fit.py#Market#directed#check`, the deletes below, `checks/market_check.py`, `checks/t1148-market-rule.mjs`, tests, docs, wiki, changelog.
 - Compared: T-5998 41 + 25 min, T-6048 42, T-4720 50; T-6732, the nearest in kind, has no minutes on record.
 
@@ -179,7 +177,7 @@ C refuses the old registry, and a landing refuses edited game files, so new rows
 2. In the tree, for each of the joint file's four steps in turn: `venv/Scripts/python.exe <tree>/trainworld/pipeline/market_zones.py --rows` (7-8 min on 2 cores; stop if it prints "market packs naming a place no zone holds"), then its proof against the step before it, then a copy of the
    two files in `artifacts/trainworld/scratch/t7600/rows/`: `1-domestic/`, `2-income/`, `3-visitors/`, `4-abroad/`. For C the proof is `agent_cargo.py test --demand`, `agent_cargo.py wasm`, t1148, `longtrip_fit.py --check`, `market_check.py` and "Done when" 1-4: **trips abroad equal to the digit is
    proved here**, against step 1's copies.
-3. In the tree, the joint file's step 5: the refit tool on the tree's rows (L, W), the border fit, rows, the last factor (step 4 of "The rule") into `longhaul.json`, rows once more; copy to `rows/5-final/`. **Here and not after the landing**: `longhaul.json` is compiled into the sim and the
+3. In the tree, the joint file's step 5: the refit tool on the tree's rows (L, W), the border fit, rows; copy to `rows/5-final/`. **Here and not after the landing**: `longhaul.json` is compiled into the sim and the
    app, so a refit on master would need a second landing, with the market shut for over an hour.
 4. In the tree: "Done when" 5, solve work, with its stop rule. Nothing has landed yet, so a stop costs nothing.
 5. Put the kept files back and land it, one landing with all four task ids, `TW_REGISTRY` and `TW_ROWS` naming `rows/5-final/`: the 11 Rust tests that open the real world read those (`tests.rs:2244`), also when the landing runs them again.
@@ -211,10 +209,10 @@ All allowed for a Claude worker (`worker_allowlist.py`). In C, the Rust tests th
 1. Trips abroad equal to the digit: `s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows>` says 0 differences (every row's `g t a ta`, the 17,576 near totals
    across a border, the border numbers of the rule).
 2. `border_fit.py --dry` prints A's tables.
-3. Domestic, step 4 divided out: each country's trips of 100-300 km and of over 300 km (both kinds together: `trip_bands` counts by distance, not by kind) within 5% of "split1.4" in `s2/short/final2.json`. **Redo it first if it is
+3. Domestic: each country's trips of 100-300 km and of over 300 km (both kinds together: `trip_bands` counts by distance, not by kind) within 5% of "split1.4" in `s2/short/final2.json`. **Redo it first if it is
    stale**: the file names what it was made on and a hash of the registry parts it reads; the recipe is the heads of `final.py` (after `pot0.py`) and then `final2.py`, about 40 min on one core. Countries built under 90% (Nigeria,
    Iceland, Palestine, Cambodia, the Bahamas, Laos, Israel, Luxembourg, Nepal, Suriname, Syria) are listed with their coverage, not judged.
-4. No place gets over 26 trips a day over 300 km per 1,000 of its residents, step 4 divided out (expected over 20: Chicago 24.2, New York 22.8, Kansas City 21.4, St. Louis 20.7; today 13 places, New York highest at 27.0).
+4. No place gets over 26 trips a day over 300 km per 1,000 of its residents (expected over 20: Chicago 24.2, New York 22.8, Kansas City 21.4, St. Louis 20.7; today 13 places, New York highest at 27.0).
 5. **Solve work**, three sets, before (master at step 0) and after (the tree with `rows/5-final/`): riders by line, and "served zone pairs". `figures` always reads master's committed rows, so the "after" runs start the tree's built
    `sim/target/agent/demand_mem.exe` with the same flags and `TW_GAME_JSON=<tree>/trainworld/app/src/game`. `--player` alone runs with no market, so each names its own (the first flag wins):
 
@@ -223,7 +221,7 @@ All allowed for a Claude worker (`worker_allowlist.py`). In C, the Rust tests th
        agent_cargo.py figures --parts --rounds 3 --zones riy --market riy,jed,mec,mei,dam,byd,atf,tbu,ynb,baz,adw,waw --player big   Saudi Arabia, thinly settled
 6. A look at five countries' biggest domestic pairs in the trip explorer, with the joint file's ten.
 
-Stop rules: any difference in 1 or in step 6's byte compare stops the switch. A country more than 5% off in 3 is reported, never tuned. C brings 7-8% more served zone pairs; over 15% on the whole
+Stop rules: any difference in 1 or in step 6's byte compare stops the switch. A country more than 5% off in 3 is reported, never tuned. C brings 2-4% more served zone pairs; over 15% on the whole
 in any set, stop and ask, before the landing. After it, C is only ever reverted together with the other three steps. After-check about 40 min.
 limits: ok. No fixed speed or memory number. One limit goes, `CurveInvariant`: it held the 300-700 km handover smooth at the US's mean row; she doesn't mind smoothness (12-23 ~18:55), and the
 handover is unchanged.

@@ -43,13 +43,13 @@ These may be in any release or hotfix in between.
 - The domestic refit as a pipeline tool that knows income by region and visitors (45; today it is `final2.py` in scratch, which knows neither). It takes the folder of the tree it runs on: the refit is made in the switch's tree.
 - Trips abroad and holiday places need nothing more here (H1 and H2 are in section 1). Income per place (a table, 45).
 - **One small data pass, H2's**: the nearby extras go into a new sum (`zone_nh`; master goes on reading `zone_ng`), and the same command remakes `near_open`. A changed faraway number needs `--holidays <ids>`, then rows; a changed nearby one the pass again.
-- One shared function in `market_zones.py` makes domestic's `fh` and trips abroad's `fx` (the same with the world as the country, its Q over `ta` x `tx`, without domestic's last factor). Whoever builds first writes it; if that is A3, W and 1.4 are constants there until T-7600 C moves them to `longhaul.json`.
+- One shared function in `market_zones.py` makes domestic's `fh` and trips abroad's `fx` (the same with the world as the country, its Q over `ta` x `tx`). Whoever builds first writes it; if that is A3, W and 1.4 are constants there until T-7600 C moves them to `longhaul.json`.
 - **Tell world data a few days before** the data pass and before the switch days: from about 4 January it builds Libya, Mauritania, Senegal, Mali and neighbours, and Sri Lanka, several days of queue. Countries added in
   between also need rows under the new names.
 
 ## 4. The switch days
 
-One tree, each step proved there against the state before it, with the world queue empty. **All four are one landing, with rows, refits and the last factor done in the
+One tree, each step proved there against the state before it, with the world queue empty. **All four are one landing, with rows and refits done in the
 tree first**: master's market refuses to open between the landing and its rows, about 15 minutes. Freeze and corridor file come after the landing (`T-7600-plan.md`, "Order around the switch", has the commands). The order in the tree:
 
 1. T-7600 C: domestic. Trips abroad equal to the digit.
@@ -60,8 +60,7 @@ tree first**: master's market refuses to open between the landing and its rows, 
    Then rows in the tree and a border fit (minutes, the orchestrator's run): F lands with that table and is proved against it.
 4. T-6730 F: trips abroad, reading the same income factor for faraway trips. Domestic equal to the digit: `s2/inventory/cmp_rows.py` proves only trips abroad today and needs a domestic side
    first (the T-7600 session writes it once C's row fields exist).
-5. Rows (8 min), domestic refit (L, W), border fit again (the same trips; the table's numbers move if W does), rows again. Domestic's last factor goes in here, once; trips abroad has its
-   own inside the border fit's table already, so step 4 is proved with it in. Then solve work with its stop rule, the landing, one rows run on master, corridor file, freeze.
+5. Rows (8 min), domestic refit (L, W), border fit again (the same trips; the table's numbers move if W does), rows again. Then solve work with its stop rule, the landing, one rows run on master, corridor file, freeze.
 6. After-checks once, on the whole: both plans' done-whens, the pile-up test, solved pairs in the three sets, a look at ten city pairs.
 7. She plays it. Then the publish, on her word.
 

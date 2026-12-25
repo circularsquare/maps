@@ -2,7 +2,7 @@
 
 **ON HOLD, hers: "none of the new long trips stuff is finalized" (12-24). No landing starts, H1 included, until she says so.**
 
-From the T-7600 planning session, 12-24 and 25. Checked 12-24 (PASS WITH FIXES, all in; the corrected text was not checked again). Settled with Anita: the rule ("i think this is fine to build"), both kinds of trips sized apart. The list is hers to change at any time. Released with domestic trips and trips abroad only (`T-7600-joint.md`, step 3 of the switch days).
+From the T-7600 planning session, 12-24 and 25. Checked 12-24 (PASS WITH FIXES, all in; the corrected text was not checked again). A proposal; she had agreed to: the rule ("i think this is fine to build"), both kinds of trips sized apart. The list is hers to change at any time. Released with domestic trips and trips abroad only (`T-7600-joint.md`, step 3 of the switch days).
 How it was reached, with her words: this file's git history (da673cb85) and the calls table in `T-7600.md`. Scripts: `artifacts/trainworld/scratch/t7600/s3/`.
 
 ## The rule
@@ -122,7 +122,7 @@ Done when: master's rows come out the same byte for byte but for `near_open` (th
 
 Tests that change: `long_trip_pull_by_destination_excess` (goes), `resort_towns_join_a_zones_ground_attraction` (now on `hol`), `test_longtrip_fit.py`, `t1148-market-rule.mjs`. New: a place pair is the sum of its zone pairs with extras on both sides.
 
-Done when, for step 3 (before domestic's last factor):
+Done when, for step 3:
 - Every country's domestic faraway trips within 1% (countries built under 90% aside, as in C: the extras sit only in built places). **Trips abroad are not held still here**: the stored `ta` is one number for both kinds, so the old rule abroad moves too, until F replaces it. Nothing between the two steps ships. F is proved against its own table.
 - Listed places within 10% of "Game with the list" in `review/holiday-places.md`; Jeju about 12M visitors a year, Rhodes and Kos about 1.9M, Dalmatia about 1.2M.
 - New York - Orlando, Tokyo - Okinawa and New York - Chicago against the table above. 
