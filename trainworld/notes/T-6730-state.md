@@ -31,13 +31,18 @@ is the table described under "Next step".
 5. The multiplier, last.
 Told to her as staying wrong: India to Bangladesh about 45,000 a day against a real 3,800 (nearby trips over a crowded border).
 
-**The last run.** Helper ac0762336cc6a6a08 was asked for `cand` = pot 2.5 x W + draw by people x income + regional income on the
-leaving side, all together. Everything is in `artifacts/trainworld/scratch/t6730-plan/r14/report.md` (not in git): "World as one country",
-"A faraway pot of its own", and "The candidate" if it got that far (if that heading is missing, the run did not happen). Scripts beside
-it: `run4.py` makes the field pass (about 3 min, one core, dry; claim a core first), `calc3.py` and `calc5.py` make the tables. The
-pieces run apart are in the second section as `p25i` and `p25r`. Nothing was written to `border_factors.json`.
-- Do not pin the day-trip multiple to the old mix (the helper suggested it): the multiple makes the model's own overnight trips
-  equal the overnight count, so it has to follow the model's mix. My reasoning, unchecked; the check was part of the `cand` run.
+**The last run, NOT DONE: `cand`** = pot 2.5 x W + draw by people x income + regional income on the leaving side, all together. It was
+stopped before it started, for the account move; there are no `cand` figures. To run it (2 to 3 min, one core, dry, claims its own core),
+from `C:\Users\anita\projects\maps\artifacts\trainworld\scratch\t6730-plan\r14`:
+
+    C:/Users/anita/projects/maps/venv/Scripts/python.exe start.py calc8.py > calc8.txt 2>&1
+
+`calc8.py` compiles but has never been run: check its first output. It covers the whole table for her and the multiple check. Keep until then
+the `.npz` files and `calc3.py` to `calc5.py` in that folder and `scratch/t7600/s2/income2/place_income.csv` (none is in git). Finished
+results are in `r14/report.md`: "World as one country" and "A faraway pot of its own" (the pieces run apart: `p25i`, `p25r`).
+Nothing was written to `border_factors.json`, and nothing of this session is running.
+- Do not pin the day-trip multiple to the old mix: the multiple makes the model's own overnight trips equal the overnight count, so
+  it has to follow the model's mix. The helper agrees by the formula, except where the cap on all visits applies; `calc8.py` tests it.
 
 **Next step.** Put one table to her: today / real / candidate, trips per person per year by country, a few pairs, big cities' shares;
 recommend open points 1 and 2, state 3 plainly. After her yes: rewrite T-6730-plan.md (yardstick, density, distance, regional income,
