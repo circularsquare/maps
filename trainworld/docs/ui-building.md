@@ -1307,7 +1307,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   into the land, the unreachable ones dimmest (CSS tokens `--mk-*`, T-543).
   While a station is in the blueprint, the white or grey part of its marker takes a light blue tint,
   including the ring around a stop. Individual platform buttons also take that tint for a blueprint
-  platform at a built station. The station marker stays white or grey in that case. Away from the pointer,
+  platform or a platform on blueprint track at a built station. The station marker stays white or grey
+  in that case. Away from the pointer,
   bulk tiers come from the clock worker reading the line's stored route and three track walks
   (`TrackApi::marker_tiers`, E25); on entering stop editing every station has its marker at once, the line's
   stops as stops and the others as the 65% grey one until the worker answers (T-7573), and after an edit
@@ -1389,8 +1390,10 @@ running line's trains stop at then wins over one they do; then the nearest.
   the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
   the route, so a click names one-way track and does not flash a missing-track gap), under the station's
   name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds, while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
-  When that dry click is refused for want of a route, or leaves a line that has a route without one, the tag's last
-  line is "Unreachable stop" in red (T-7556); it can arrive after the others, and moves none of them nor the tag's corner or width (T-7565). On a line already broken only a refusal shows it.
+  A refusal for want of a route adds "Unreachable stop" in red. If adding a stop would break a line
+  that already has stops, the red line reads "Unreachable stop. The line
+  will not run if this stop is added." On an already broken line only a refusal gets a warning.
+  The warning comes last and can arrive late without moving the other rows or changing the width (T-7565).
   Every four-second tag here stays on its map spot while the map moves, and hides while that spot is off screen (T-6907).
 - **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; if the line then has no way to turn back, it shows broken until fixed. Undo brings it back.
 - **The gap** (T-6515, `map/routeMarks.ts`, `TrackApi::route_faults`). A broken rail or tram line
@@ -1404,14 +1407,15 @@ running line's trains stop at then wins over one they do; then the nearest.
   onto the loose end's side and check for crossings between those two pieces (nearest along the
   track first), taking the first crossing that the two tracks approach monotonically at 1/4, 1/2
   and 3/4 of the way and whose score is at most twice the picked pair's (T-7844).
-  From station zoom (9), a dotted line connects empty red rings the size of flat junction badges.
-  Overlapping rings merge at the middle. Hover shows the distance above 50 m. A refused stop
+  From station zoom (9), one quiet red badge the size of a flat junction badge sits at the midpoint.
+  A cut track means the tracks don't connect (50 m or less) or track is missing (over 50 m).
+  Only missing track has red dots between the loose ends and a distance in the hover. A refused stop
   frames an offscreen gap without zooming closer. A gap too wide to fit at zoom 9 centers on its first end.
   The mark follows the edited or selected line through tool changes and track edits until repaired,
   another line is chosen or Select has no line. Another stop click clears the refused addition.
-  Clicking a ring in Select or Edit stops dismisses that place across lines for this game until
-  its ends move or the player locates it again. Stations take priority. Track drawing ignores rings.
-- **One-way and turn-back marks** (T-6517, `map/routeMarks.ts`, `TrackApi::route_faults`). One red ring
+  Clicking a badge in Select or Edit stops dismisses that place across lines for this game until
+  its ends move or the player locates it again. Stations take priority. Track drawing ignores badges.
+- **One-way and turn-back marks** (T-6517, `map/routeMarks.ts`, `TrackApi::route_faults`). A red badge with opposing arrows
   (reason 2, hover: "One-way track runs the wrong way") sits on the joint where tracks of opposite
   directions meet, when that joint is all that keeps the line's trains from their next stop
   (T-7736, `CycleInput::opposed_joint`). It may be at a station, where one-way track meets two-way, or
@@ -1419,17 +1423,17 @@ running line's trains stop at then wins over one they do; then the nearest.
   track run against its arrows. Crossovers are no such joint, and where trains can't leave the stop they
   turn back at, only joints on the way out count, so a missing crossover there keeps its own mark. On
   a very large network the search may stop early and name none (`OPPOSED_JOINT_MAX`). With
-  no such joint, a joined pair that only reaches against a track's way puts the ring at the middle of
-  the first such track on the way with the fewest of them. A refused stop click gets either ring, the
+  no such joint, a joined pair that only reaches against a track's way puts the badge at the middle of
+  the first such track on the way with the fewest of them. A refused stop click gets either badge, the
   joint's only for a hop to or from that stop. When every pair reaches on a broken line with a stored path
-  and `line_gap` finds a broken step (other than a loop's return lap, reason 3), one red ring sits at
+  and `line_gap` finds a broken step (other than a loop's return lap, reason 3), a U-turn badge sits at
   that entry's end node (hover: "Trains can't turn back here"). Otherwise, when the line's cycle search
   finishes under its cap without closing (T-7199, `CycleInput::reach`), the last stop it reaches gives
-  reason 3 at an open line's turn-back end, or reason 6 (two red rings on that stop and the next joined
-  by the dotted line; hover: "No route between these stops"); a capped search gives no mark.
+  reason 3 at an open line's turn-back end, or reason 6 (a cut track halfway between that stop and the next
+  with hover: "No route between these stops"); a capped search gives no mark.
 - **Long detours** (T-7681). With Track issues on, the open line's shorter ways are dotted on the map.
-  A ring marks a single junction where trains can't switch tracks. Hovering explains it. Clicking the
-  ring dismisses nothing. The line's locate button frames the shorter way.
+  A gray cut track marks a single junction where trains can't switch tracks. Hovering explains it. Clicking the
+  badge dismisses nothing. The line's locate button frames the shorter way.
 - **Bypassed gaps** (T-6516, `map/routeMarks.ts`, `TrackApi::route_faults`). A running rail or tram line
   selected or being edited walks straight on along joined non-crossover tracks (up to 2 km, stopping at
   its next/previous stop) from each automatic crossover it crosses (forward along the track it left,

@@ -449,11 +449,16 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   line's alert is one too (non-broken lines with fewer than two stops, not yet constructed, or with
   no trains set show no alert row, only their faded bullet [T-7159]). With a marked fault
   (`route_faults`, T-6515, T-6517, ui-building.md, Stops),
-  the alert reads "No route near {station}" (gap or no route), "One-way track runs the wrong way near {station}"
+  the alert names the nearby station and says how much track is missing, that the tracks do not connect
+  (ui-building.md, The gap), "No route near {station}" (unknown cause), "One-way track runs the wrong way near {station}"
   (one-way), or "Trains can't turn back near {station}" (can't turn back), with the target icon
   ("Show on the map") to frame the place and restore a dismissed mark when Track issues is on; with no
   row it reads the line's issue (`NoLapBack` with the `LoopDirection` row, `NoWayBack` as "Trains can't
-  turn back at the end of this line", else "No route between these stops"). The line panel alerts only
+  turn back at the end of this line", else "No route between these stops"). The broken line summary omits distance.
+  The panel shows a muted suggestion below the fault, also last in the alert and map hovers.
+  Try a crossover next to the station for a turn-back, both ways for one-way track, or rebuilding
+  track or changing stops for an unknown cause. Gaps and the loop direction control need no suggestion.
+  The line panel alerts only
   on what is certainly wrong (the line is broken, or full track holds trains back). A long detour gets
   a muted row under the title with no warning sign. It names both stops, compares distances and offers
   "Show on the map". Only a single blocking junction gets a nearby station name. A hint the game

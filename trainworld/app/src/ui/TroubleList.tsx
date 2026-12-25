@@ -16,7 +16,7 @@ import { readToday, type LineToday } from "../game/today";
 import type { LineInput, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
 import { display, selection, tool, troubleOpen } from "../game/ui";
-import { brokenIssueText, faultText, REASON, routeFaults, showFault, type RouteFault } from "../game/routeFaults";
+import { brokenLineText, routeFaults, showFault, type RouteFault } from "../game/routeFaults";
 import { pickTool } from "./toolKeys";
 import { sortLines } from "../game/placeLineOrder";
 import { world } from "../game/world";
@@ -71,9 +71,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     if (!st) continue;
     if (st.status === "broken") {
       const fault = faults?.get(l.num);
-      const text = fault ? faultText(w, fault) : brokenIssueText(st.issue, st.tram);
-      const showTry = fault ? fault.reason === REASON.gap || fault.reason === REASON.noRoute : st.issue !== "NoWayBack" && st.issue !== "NoLapBack";
-      const tip = showTry ? text + "\n" + t("troubleList.fixBroken") : text;
+      const tip = brokenLineText(w, st, fault).join("\n");
       const go = fault ? () => {
         if (!selecting()) pickTool("select");
         pick({ kind: "line", line: l.id });

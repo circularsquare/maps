@@ -1,8 +1,7 @@
 import { effect } from "@preact/signals";
-import { distance } from "../game/format";
 import { linking } from "../game/links";
 import { BAD_RED } from "../game/palette";
-import { dismissFault, REASON, visibleDetours, visibleFault } from "../game/routeFaults";
+import { dismissFault, faultText, missingTrack, REASON, visibleDetours, visibleFault } from "../game/routeFaults";
 import { world } from "../game/world";
 import { shadeColours } from "../game/shades";
 import { stopEditing, stopRowAdd, tool, viaTap } from "../game/ui";
@@ -62,17 +61,10 @@ export class RouteMarks {
     const f = this.at(x, y);
     const mark = f ?? this.detourAt(x, y);
     if (!mark) return null;
-    const vehicle = world.peek()?.lineStats[String(mark.line)]?.tram ? "tram" : "train";
-    if (!f) return [t("routeFault.noSwitch", { vehicle })];
-    if (f.reason === REASON.oneWay) return [t("stopMarkers.wrongWay")];
-    if (f.reason === REASON.noTurn) return [t("routeFault.noTurn", { vehicle })];
-    if (f.reason === REASON.noRoute) return [t("lineInspector.brokenNoRoute")];
-    const head = f.metres > 50 ? t("routeFault.missing", { distance: distance(f.metres) }) : t("routeFault.disconnected");
-    if (f.reason === REASON.byCrossover) return [head, t("routeFault.byCrossover", { vehicle })];
-    if (f.reason === REASON.byReversal) return [head, t("routeFault.byReversal", { vehicle })];
-    return [head];
+    const tram = world.peek()?.lineStats[String(mark.line)]?.tram;
+    if (!f) return [t("routeFault.noSwitch", { vehicle: tram ? "tram" : "train" })];
+    return faultText(f, tram);
   }
-
   private draw() {
     const { map, overlay } = this.tk;
     const f = visibleFault.peek();
@@ -99,16 +91,43 @@ export class RouteMarks {
       }
       ctx.setLineDash([]);
     };
-    const rings = (points: typeof this.rings, ink: string) => {
+    const badge = (x: number, y: number, ink: string, reason?: number) => {
+      ctx.save();
+      ctx.translate(x, y);
       ctx.strokeStyle = ink;
       ctx.fillStyle = casing;
       ctx.lineWidth = 1;
-      for (const p of points) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 0.5, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      ctx.scale(r, r);
+      ctx.lineWidth = Math.max(1.6 / r, 0.2);
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.beginPath();
+      if (reason === REASON.noTurn) {
+        ctx.moveTo(-0.36, 0.5);
+        ctx.arc(0, -0.14, 0.36, Math.PI, 2 * Math.PI);
+        ctx.lineTo(0.36, 0.42);
+        ctx.moveTo(0.08, 0.14);
+        ctx.lineTo(0.36, 0.42);
+        ctx.lineTo(0.64, 0.14);
+      } else {
+        for (const side of [-1, 1]) {
+          ctx.moveTo(side * 0.7, 0);
+          ctx.lineTo(side * 0.2, 0);
+          if (reason === REASON.oneWay) {
+            ctx.moveTo(side * 0.46, -0.24);
+            ctx.lineTo(side * 0.2, 0);
+            ctx.lineTo(side * 0.46, 0.24);
+          } else {
+            ctx.moveTo(side * 0.2, -0.36);
+            ctx.lineTo(side * 0.2, 0.36);
+          }
+        }
       }
+      ctx.stroke();
+      ctx.restore();
     };
     if (detours) {
       ctx.beginPath();
@@ -121,21 +140,18 @@ export class RouteMarks {
         if (d.place) this.detourRings.push(map.project(d.place));
       }
       dots(stationInk);
-      rings(this.detourRings, stationInk);
+      for (const p of this.detourRings) badge(p.x, p.y, stationInk);
     }
     if (!f) return;
     const [a, b] = f.ends.map(p => map.project(p));
-    const dx = b.x - a.x, dy = b.y - a.y, span = Math.hypot(dx, dy);
-    if (span <= 2 * r) {
-      this.rings = [{ x: a.x + dx / 2, y: a.y + dy / 2 }];
-    } else {
-      this.rings = [a, b];
-      const inset = Math.min((r + 1.5) / span, 0.5);
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    this.rings.push({ x, y });
+    if (missingTrack(f)) {
       ctx.beginPath();
-      ctx.moveTo(a.x + dx * inset, a.y + dy * inset);
-      ctx.lineTo(b.x - dx * inset, b.y - dy * inset);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
       dots(BAD_RED);
     }
-    rings(this.rings, BAD_RED);
+    badge(x, y, BAD_RED, f.reason);
   }
 }

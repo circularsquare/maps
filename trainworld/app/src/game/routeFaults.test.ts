@@ -1,0 +1,30 @@
+// docs/ui-building.md "Making and editing lines", The gap. A fault has the same advice on the map and in both panels.
+(globalThis as { location?: unknown }).location ??= { search: "", hash: "", href: "http://localhost/" };
+(globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+(globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
+(globalThis as { window?: unknown }).window ??= { location, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
+(globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
+const { faultText, REASON } = await import("./routeFaults");
+
+function check(actual: string[], ...expected: string[]) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Got ${actual}, expected ${expected}`);
+}
+
+const crossover = "Try: build a crossover next to the station";
+const rebuild = "Try: rebuild the track, or change the line's stops";
+const gap = { reason: REASON.gap, metres: 70 };
+check(faultText(gap, false, "Park"), "70 m of track missing near Park");
+check(faultText(gap), "No track here for 70 m");
+check(faultText({ ...gap, metres: 50 }, false, "Park"), "Tracks near Park don't connect");
+check(faultText({ ...gap, metres: 0 }), "These tracks don't connect");
+check(faultText({ ...gap, reason: REASON.oneWay }, false, "Park"), "One-way track runs the wrong way near Park", "Try: let trains run both ways there");
+check(faultText({ ...gap, reason: REASON.oneWay }, true), "One-way track runs the wrong way", "Try: let trams run both ways there");
+check(faultText({ ...gap, reason: REASON.noTurn }, true, "Park"), "Trams can't turn back near Park", crossover);
+check(faultText({ ...gap, reason: REASON.noTurn }), "Trains can't turn back here", crossover);
+check(faultText({ ...gap, reason: REASON.noRoute }, false, "Park"), "No route near Park", rebuild);
+check(faultText({ ...gap, reason: REASON.byCrossover }), "No track here for 70 m", "Trains use a crossover to get around this");
+check(faultText({ ...gap, reason: REASON.byReversal }), "No track here for 70 m", "Trains reverse to get around this");
+check(faultText(undefined, false, undefined, "NoWayBack"), "Trains can't turn back at the end of this line", crossover);
+check(faultText(undefined, false, undefined, "NoLapBack"), "This loop's track only goes around one way. Set the line to One way to run it.");
+check(faultText(undefined), "No route between these stops", rebuild);
+export {};

@@ -705,7 +705,7 @@ html.no-blueprints .stn-label.plan { display: none; }
    bubbles stay, faint and beneath the network, and their tags, the trip route and the capacity tags
    go. Markers take no pointer events; the map's own clicks pick them. */
 .stop-editing #map canvas.overlay.trip, .stop-editing .cap-marks,
-.stop-editing .demand-tag, .stop-editing .demand-box { display: none !important; }
+.stop-editing .demand-tag:not(.track-tag), .stop-editing .demand-box { display: none !important; }
 .stop-editing #map canvas.overlay.demand, .stop-editing .intercity-labels, .stop-editing .airport-marks,
 .stop-editing .attraction-marks { z-index: 0; opacity: 0.35; }
 .stop-marks { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; --c: #888; --ms: 20px; }

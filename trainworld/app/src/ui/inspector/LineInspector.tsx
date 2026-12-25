@@ -27,7 +27,7 @@ import { atStation, fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains
 import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
 import { idleWhy, inactiveText } from "../../game/lineRunning";
 import { repeatedEdge } from "../../game/repeatTrack";
-import { brokenIssueText, detourText, faultText, lineDetours, routeFaults, showFault } from "../../game/routeFaults";
+import { brokenLineText, detourText, lineDetours, routeFaults, showFault } from "../../game/routeFaults";
 import { locatePoints } from "../locate";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
@@ -909,13 +909,14 @@ function RailLineInspector({ id }: { id: string }) {
   const why = idleWhy(l.id);
   const broken = why?.kind === "broken";
   const fault = broken ? routeFaults.value.get(l.num) : undefined;
+  const problem = broken && brokenLineText(w, st, fault);
   const detours = lineDetours.value;
 
   return (
     <>
       <LineTitle l={l} t={title} />
       <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
-        <span class="line-summary">{tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
+        <span class="line-summary">{tr(broken ? "lineInspector.brokenSub" : "lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
       {!broken && detours?.line === l.num && detours.rows.map(d => (
         <div class="sub muted flush">
@@ -924,12 +925,13 @@ function RailLineInspector({ id }: { id: string }) {
         </div>
       ))}
       {why?.kind === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}
-      {broken && (
+      {problem && (
         <>
-          <ul class="alerts"><Alert>{fault ? <>
-            <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => showFault(fault)}><Icon.locate /></button>
-            {faultText(w, fault)}
-          </> : brokenIssueText(st.issue, st.tram)}</Alert></ul>
+          <ul class="alerts"><Alert>
+            {fault && <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => showFault(fault)}><Icon.locate /></button>}
+            <span class="crowd-bad">{problem[0]}</span>
+            {problem[1] && <div class="detail"><small>{problem[1]}</small></div>}
+          </Alert></ul>
           {st.issue === "NoLapBack" && <ul class="rows"><LoopDirection num={l.num} oneWay={false} /></ul>}
         </>
       )}

@@ -39,6 +39,7 @@ import { slotLines } from "./trackStrokes";
 import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
+import { trackBuilt } from "../game/remove";
 import { stopClick } from "../game/routeFaults";
 import { hasHoverPlatform, hoverPlatform, hoverStop, hoverTier, hoverVia, type PathTarget } from "./lineToolAhead";
 import { pointerRead } from "../workers/oneRead";
@@ -161,7 +162,7 @@ interface Mark {
  * the line stops there */
 type Plat = CirclePlat;
 
-type PlatformSlots = Map<number, { slot: number; built: boolean }>;
+type PlatformSlots = Map<number, number>;
 const slotsByNode = new WeakMap<TrackNode, PlatformSlots>();
 
 function platformSlots(node?: TrackNode) {
@@ -169,12 +170,9 @@ function platformSlots(node?: TrackNode) {
   let places = slotsByNode.get(node);
   if (!places) {
     places = new Map();
-    // placeSlots includes additions, slots only the platforms already constructed.
+    // A track can be constructed without changing the station node.
     const pairs = node.placeSlots;
-    for (let j = 0; j + 1 < pairs.length; j += 2) {
-      const slot = pairs[j + 1];
-      places.set(pairs[j], { slot, built: !!node.slots?.includes(slot) });
-    }
+    for (let j = 0; j + 1 < pairs.length; j += 2) places.set(pairs[j], pairs[j + 1]);
     slotsByNode.set(node, places);
   }
   return places;
@@ -676,8 +674,14 @@ export class StopMarkers {
     }
   }
 
-  private tint(id: string, platform?: { built: boolean }): string {
-    return this.stations.get(id)?.built === false || platform?.built === false ? " blueprint" : "";
+  private tint(id: string, node?: TrackNode, edge?: TrackEdge, slot?: number): string {
+    if (this.stations.get(id)?.built === false) return " blueprint";
+    return slot !== undefined && (!node?.slots?.includes(slot) || !edge || !trackBuilt(edge, slot)) ? " blueprint" : "";
+  }
+
+  private stationEdge(node?: TrackNode) {
+    const piece = node?.anchor ?? node?.slotsOn;
+    return piece === undefined ? undefined : this.edgesOf?.by.get(piece);
   }
 
   /** T-5189: total track count on the piece station `id` sits on (its slots' piece, or widest incident piece). */
@@ -685,12 +689,8 @@ export class StopMarkers {
     const w = world.peek();
     if (!w) return undefined;
     const num = Number(id);
-    const node = w.nodes.get(num);
-    const piece = node?.anchor ?? node?.slotsOn;
-    if (piece !== undefined) {
-      const e = this.edgesOf?.by.get(piece);
-      if (e) return e.tracks;
-    }
+    const edge = this.stationEdge(w.nodes.get(num));
+    if (edge) return edge.tracks;
     let max = 0;
     for (const e of w.edges) {
       if ((e.a === num || e.b === num) && e.tracks > max) max = e.tracks;
@@ -703,16 +703,14 @@ export class StopMarkers {
    * (`anchor` / `slotsOn`, `placeSlots`), as its box is spanned (`stationSpans`). */
   private platAnchors(
     n: NonNullable<Overlay["renderer"]["net"]>,
-    node: TrackNode | undefined,
+    e: TrackEdge | undefined,
     i: number,
     plats: readonly Plat[],
     places: PlatformSlots | undefined,
   ): Map<Plat, [number, number]> | undefined {
-    const piece = node?.anchor ?? node?.slotsOn;
-    if (piece === undefined || !places) return undefined;
-    const e = this.edgesOf?.by.get(piece);
-    const pts = n.edgePts.get(piece);
-    if (!e || !pts || pts.length < 6) return undefined;
+    if (!e || !places) return undefined;
+    const pts = n.edgePts.get(e.id);
+    if (!pts || pts.length < 6) return undefined;
     const lines = slotLines(pts, e);
     const at = fractionAlong(pts, n.stations[i * 3], n.stations[i * 3 + 1]);
     // (a node station's box runs from its track end along a way: the buttons sit along its axis at its middle)
@@ -721,7 +719,7 @@ export class StopMarkers {
     const k = a2 > 0 ? (mx * ax + my * ay) / a2 : 0;
     const out = new Map<Plat, [number, number]>();
     for (const p of plats) {
-      const slot = places.get(p.place)?.slot;
+      const slot = places.get(p.place);
       if (p.place === 255 || slot === undefined || slot >= lines.length) continue;
       const [lx, ly] = pointAlong(lines[slot], at);
       out.set(p, this.overlay.toScreen(lx + ax * k, ly + ay * k));
@@ -816,7 +814,8 @@ export class StopMarkers {
       if (plats && ref && refDeg !== null && i !== undefined) {
         const axisRad = ((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180;
         const node = w?.nodes.get(Number(id)), places = platformSlots(node);
-        const anchors = this.platAnchors(n, node, i, plats, places);
+        const edge = this.stationEdge(node);
+        const anchors = this.platAnchors(n, edge, i, plats, places);
         const lengthM = n.stationLength?.[i] ?? 200;
         const lv = this.stations.get(id)?.level ?? 0;
         const items = stationCircles(id, lv, plats, x, y, axisRad, lengthM, mPerPx, platD, anchors, this.stationTracks(id));
@@ -826,7 +825,7 @@ export class StopMarkers {
           const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
           if (heading === null) continue;
           circleItems.push(item);
-          circleMeta.set(item.key, { id, p, heading, tier, tint: this.tint(id, places?.get(p.place)) });
+          circleMeta.set(item.key, { id, p, heading, tier, tint: this.tint(id, node, edge, places?.get(p.place)) });
         }
         if (m?.shown) {
           m.el.style.display = "none";
@@ -1168,22 +1167,22 @@ export class StopMarkers {
   /** What hovering a marker says: a stop's click, then its right click where that does something (T-3109). */
   private words(id: string, side: number | null = null, place = 0): (string | HTMLElement)[] {
     const lines = this.clickWords(id, side, place);
-    if (side !== null || !this.unreachable(id)) return lines;
+    const warning = side === null && this.unreachable(id);
+    if (!warning) return lines;
     const bad = document.createElement("div");
     bad.className = "bad";
-    bad.textContent = t("stopMarkers.unreachable");
+    bad.textContent = warning;
     // Last, since the route answer can arrive after the tag is up.
     return [...lines, bad];
   }
 
-  /** Whether the hovered click finds the line no route to station `id`. */
-  private unreachable(id: string): boolean {
+  private unreachable(id: string): string | null {
     const hv = this.line && hoverTier(this.line.num, Number(id));
-    if (!this.line || !hv || hv.routed) return false;
+    if (!this.line || !hv || hv.routed) return null;
     const tier = TIER_NAMES[hv.tier] ?? "cut";
-    if (tier === "cut" || NO_CLICK_TIERS.has(tier)) return true;
-    // A line with no stops or no route has none after the click either, wherever the station is.
-    return this.line.stops.length > 0 && world.peek()?.lineStats[this.line.id]?.status !== "broken";
+    if (tier === "cut" || NO_CLICK_TIERS.has(tier)) return t("stopMarkers.unreachable");
+    if (!this.line.stops.length || world.peek()?.lineStats[this.line.id]?.status === "broken") return null;
+    return t("stopMarkers.breaksLine");
   }
 
   private clickWords(id: string, side: number | null, place: number): string[] {

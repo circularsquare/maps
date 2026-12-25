@@ -49,10 +49,30 @@ export function showFault(f: RouteFault) {
 
 export const REASON = { gap: 1, oneWay: 2, noTurn: 3, byCrossover: 4, byReversal: 5, noRoute: 6 } as const;
 
-export function brokenIssueText(issue: string | undefined, tram?: boolean) {
-  if (issue === "NoLapBack") return t("lineInspector.brokenNoLap");
-  if (issue === "NoWayBack") return t("lineInspector.brokenNoTurn", { vehicle: tram ? "tram" : "train" });
-  return t("lineInspector.brokenNoRoute");
+export function missingTrack(f: Pick<RouteFault, "reason" | "metres">) {
+  return (f.reason === REASON.gap || f.reason === REASON.byCrossover || f.reason === REASON.byReversal) && f.metres > 50;
+}
+
+export function faultText(f: Pick<RouteFault, "reason" | "metres"> | undefined, tram?: boolean, station?: string, issue?: string): [string] | [string, string] {
+  const vehicle = tram ? "tram" : "train";
+  if (!f && issue === "NoLapBack") return [t("lineInspector.brokenNoLap")];
+  if (f?.reason === REASON.oneWay) {
+    return [station === undefined ? t("stopMarkers.wrongWay") : t("routeFault.wrongWayNear", { station }), t("routeFault.tryBoth", { vehicle })];
+  }
+  if (f ? f.reason === REASON.noTurn : issue === "NoWayBack") {
+    const text = !f ? t("lineInspector.brokenNoTurn", { vehicle })
+      : station === undefined ? t("routeFault.noTurn", { vehicle }) : t("routeFault.noTurnNear", { station, vehicle });
+    return [text, t("routeFault.tryCrossover")];
+  }
+  if (!f || f.reason === REASON.noRoute) {
+    return [station === undefined ? t("lineInspector.brokenNoRoute") : t("routeFault.near", { station }), t("troubleList.fixBroken")];
+  }
+  const text = missingTrack(f)
+    ? t(station === undefined ? "routeFault.missing" : "routeFault.missingNear", { distance: shortDistance(f.metres), station })
+    : station === undefined ? t("routeFault.disconnected") : t("routeFault.disconnectedNear", { station });
+  if (f.reason === REASON.byCrossover) return [text, t("routeFault.byCrossover", { vehicle })];
+  if (f.reason === REASON.byReversal) return [text, t("routeFault.byReversal", { vehicle })];
+  return [text];
 }
 
 function nearestStop(w: WorldView, from: number, to: number, a: Point, b: Point) {
@@ -74,14 +94,8 @@ export function detourText(w: WorldView, d: Detour, tram?: boolean) {
     : t("routeFault.detour", args);
 }
 
-export function faultText(w: WorldView, f: RouteFault) {
-  const station = nearestStop(w, f.from, f.to, f.ends[0], f.ends[1]);
-  if (f.reason === REASON.oneWay) return t("routeFault.wrongWayNear", { station });
-  if (f.reason === REASON.noTurn) {
-    const vehicle = w.lineStats[String(f.line)]?.tram ? "tram" : "train";
-    return t("routeFault.noTurnNear", { station, vehicle });
-  }
-  return t("routeFault.near", { station });
+export function brokenLineText(w: WorldView, st: { tram?: boolean; issue?: string }, f?: RouteFault) {
+  return faultText(f, st.tram, f && nearestStop(w, f.from, f.to, f.ends[0], f.ends[1]), st.issue);
 }
 
 // A later stop click can arrive before the worker refuses the first.
