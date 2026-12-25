@@ -24,8 +24,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).absolute().parents[1]))
+sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "pipeline"))
 import agent_cargo  # noqa: E402
 import progress  # noqa: E402
+import run_report  # noqa: E402
 import twpaths  # noqa: E402
 
 TRANSCRIPT_DAYS = 7
@@ -331,7 +333,7 @@ class _Prune:
                 self.skip(entry, exc)
 
     def world_runs(self, root, cutoff):
-        reports = ("report.txt", "report.json")
+        reports = tuple(name.casefold() for name in run_report.RECORD_FILES)
         for batch in self.children(root / "artifacts/trainworld/world_run"):
             if batch.name.casefold() == "memory":
                 continue

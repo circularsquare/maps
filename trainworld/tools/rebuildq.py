@@ -1093,7 +1093,8 @@ def age(t):
     return f"{s // 3600}h{s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m"
 
 
-def status(as_json):
+def status_data():
+    """Read-only queue snapshot for status(as_json) and handoff.py status --world."""
     wc = load_world_cores()
     rows, st = snapshot()
     top = top_ready(rows)
@@ -1106,14 +1107,22 @@ def status(as_json):
         want, _ = job_cores(j, wc)
         out.append({"id": j["id"], "task": j.get("task"), "what": j["what"], "cores": want, "status": s,
                     "why": why, "started": rec.get("started"), "ended": rec.get("ended"), "log": rec.get("log")})
+    ended = sorted((r for r in out if r["ended"]), key=lambda r: r["ended"])
+    return {
+        "world_cores": wc, "jobs": out, "running": [r for r in out if r["status"] == "running"],
+        "queued": sum(r["status"] in ("ready", "blocked") for r in out),
+        "waits": sum(r["status"] == "waits" for r in out),
+        "last": ended[-1] if ended else None,
+        "runner": shared_lock.is_held("rebuildq-runner", root=paths().TW),
+    }
+
+
+def status(as_json):
+    data = status_data()
     if as_json:
-        ended = sorted((r for r in out if r["ended"]), key=lambda r: r["ended"])
-        print(json.dumps({"world_cores": wc, "jobs": out, "running": [r for r in out if r["status"] == "running"],
-                          "queued": sum(r["status"] in ("ready", "blocked") for r in out),
-                          "waits": sum(r["status"] == "waits" for r in out),
-                          "last": ended[-1] if ended else None,
-                          "runner": shared_lock.is_held("rebuildq-runner", root=paths().TW)}, ensure_ascii=False))
+        print(json.dumps(data, ensure_ascii=False))
         return
+    out = data["jobs"]
     if not out:
         print(f"no jobs in {paths().QUEUE}")
     for r in out:
@@ -1121,8 +1130,9 @@ def status(as_json):
         cores = "?" if r["cores"] is None else r["cores"]
         print(f"{r['id']:22} {r['status']:8} {cores:>2}  {r['task'] or '':7} {r['what'][:60]}{when}"
               + (f"\n{'':24}{r['why']}" if r["why"] else ""))
+    wc = data["world_cores"]
     wc_part = f", world_cores: {wc}" if wc is not None else ""
-    print("runner: " + ("running" if shared_lock.is_held("rebuildq-runner", root=paths().TW) else "not running") + wc_part)
+    print("runner: " + ("running" if data["runner"] else "not running") + wc_part)
 
 
 def refused_flag(script, flag):

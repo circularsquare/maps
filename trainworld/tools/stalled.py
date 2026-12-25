@@ -1,5 +1,5 @@
 """What Anita asked for that failed or has waited over a day, in her words, so the orchestrator puts it to her (T-5709).
-handoff.py status (both modes) prints these lines.
+handoff.py status --world prints these lines.
 
     venv\Scripts\python.exe trainworld/tools/stalled.py      the same lines on their own
 
@@ -150,19 +150,28 @@ def head(a):
     return f"her {a['on'][5:]} ({waited}): \"{a['words'][:110]}\""
 
 
+def format_lines(found, cap=None, jobs_cap=None):
+    """Formatted lines for `found` (from items()), empty list when nothing is stalled."""
+    out = []
+    for a in found[:cap]:
+        out.append("  " + head(a))
+        jobs = a["jobs"]
+        shown = jobs if jobs_cap is None else jobs[:jobs_cap]
+        out += [f"    {what if len(what) <= 80 else what[:77] + '...'}: {why}" for what, why in shown]
+        if jobs_cap is not None and len(jobs) > jobs_cap:
+            out.append(f"    +{len(jobs) - jobs_cap} more")
+    if cap and len(found) > cap:
+        out.append(f"  {len(found) - cap} more (stalled.py)")
+    return out
+
+
 def lines(cap=None):
     """The status section: per ask, her words with the date and wait, then each job and why it isn't done."""
     try:
         found = items()
     except (OSError, ValueError) as e:
         return [f"  unknown ({type(e).__name__}: {e})"]
-    out = []
-    for a in found[:cap]:
-        out.append("  " + head(a))
-        out += [f"    {what if len(what) <= 80 else what[:77] + '...'}: {why}" for what, why in a["jobs"]]
-    if cap and len(found) > cap:
-        out.append(f"  {len(found) - cap} more (handoff.py status)")
-    return out or ["  none"]
+    return format_lines(found, cap) or ["  none"]
 
 
 if __name__ == "__main__":

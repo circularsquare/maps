@@ -370,8 +370,12 @@ class Run(Rebuild):
         try:
             body = run_report.end_body(self.report, self.logs, code, err)
             print(run_report.end_line(body), flush=True)
+            sent = None
             if not os.environ.get("REBUILDQ_JOB") and not self.o.get("dry"):
-                return self.tell(body)
+                sent = self.tell(body)
+            if self.logs.is_dir():
+                shared().write_atomic(self.logs / run_report.END_FILE, body + "\n")
+            return sent
         except Exception as e:  # noqa: BLE001 (messaging must never mask the run's exit code)
             print(f"world_run.tell_end failed ({type(e).__name__}: {e})", file=sys.stderr)
             return None

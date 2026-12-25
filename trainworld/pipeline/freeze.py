@@ -793,6 +793,23 @@ def freezes(root=ROOT):
     return sorted((p for p in base.iterdir() if p.is_dir() and not p.name.endswith(".part")), reverse=True) if base.is_dir() else []
 
 
+def newest_summary(root=ROOT):
+    """One-line summary of the newest freeze under `root`, or None if there are none."""
+    fs = freezes(root)
+    if not fs:
+        return None
+    p = fs[0]
+    try:
+        man = read_manifest(p)
+        why = publishable_at(p)
+        pub = "not publishable: " + "; ".join(why[:2]) if why else "publishable"
+        label = f" ({man['label']})" if man.get("label") else ""
+        carried = f", {carried_line(man)}" if man.get("carried") else ""
+        return f"{p.name}{label}: {man['zones']} zones{carried}, {pub}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return p.name
+
+
 def pick(root, stamp=None):
     fs = freezes(root)
     if not fs:

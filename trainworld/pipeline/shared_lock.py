@@ -146,6 +146,14 @@ def is_held(name, root=None):
         os.close(fd)
 
 
+def live_locks(root=None):
+    """[(name, who_dict)] for every lock currently held under `root`, sorted by name."""
+    d = _dir(root)
+    if not d.is_dir():
+        return []
+    return [(p.stem, who(p.stem, root=root) or {}) for p in sorted(d.glob("*.lock")) if is_held(p.stem, root=root)]
+
+
 _NO_POSIX_RENAME = {1, 50, 87}  # ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_INVALID_PARAMETER: the volume lacks the flag
 
 

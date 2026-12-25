@@ -224,5 +224,88 @@ class WatchLineTest(unittest.TestCase):
             self.assertTrue(reports.Box(str(root)).accepts(main_sid))
 
 
+class WorldStatusTest(unittest.TestCase):
+    def test_stop_held_job_live_lock_parked_end_raising_source_and_position_12_fail(self):
+        import testroot
+        tw = testroot.make(self)
+        maps = tw.parent
+        (tw / "TASKS.md").write_text("# Tasks\n- T-9001 [P2] {L:world-rebuild} Held country\n", encoding="utf-8")
+        held_jobs = [
+            {"id": f"held-{i:02d}", "task": "T-9001", "what": f"Rebuild city {i}", "cmd": ["x"], "cores": 4,
+             "hold": {"her": {"on": "2026-12-01", "words": "wait for check"}}}
+            for i in range(1, 12)
+        ]
+        failed_job = {"id": "fail-12", "task": "T-9001", "what": "Rebuild twelfth", "cmd": ["x"], "cores": 4}
+        (tw / "notes" / "rebuildq.json").write_text(json.dumps({
+            "world_cores": 6, "jobs": [*held_jobs, failed_job],
+        }), encoding="utf-8")
+        rq_dir = tw / "data" / "work" / "rebuildq"
+        rq_dir.mkdir(parents=True, exist_ok=True)
+        (rq_dir / "STOP").write_text("paused for check", encoding="utf-8")
+        (rq_dir / "state.json").write_text(json.dumps({
+            "jobs": {"fail-12": {"status": "failed", "why": "exit 1", "ended": "2026-12-05T11:00:00"}},
+        }), encoding="utf-8")
+
+        pipeline = str(Path(__file__).resolve().parents[1] / "pipeline")
+        if pipeline not in sys.path:
+            sys.path.insert(0, pipeline)
+        import fit_board
+        import run_report
+        import shared_lock
+        import stalled
+        import world_run
+
+        # Parked batch written through tell_end shows its true end text, never "done".
+        wr_logs = maps / "artifacts" / "trainworld" / "world_run"
+        batch_dir = wr_logs / "20261205-100000"
+        batch_dir.mkdir(parents=True)
+        r = world_run.Run.__new__(world_run.Run)
+        r.o = {"dry": True}
+        r.logs = batch_dir
+        r.report = {"batch": batch_dir.name, "rows": {"ktm": {"result": "parked"}}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            r.tell_end(1)
+
+        with shared_lock.held("packs", "joint solve test", root=tw), \
+                mock.patch.object(fit_board, "records", side_effect=RuntimeError("boom")):
+            lines = handoff.world_status(str(tw), str(maps), backup_dest=maps / "backup", now=NOW)
+        text = "\n".join(lines)
+        self.assertIn("held-01 [waits] Rebuild city 1 -- her 12-01: wait for check", text)
+        self.assertIn("fail-12 [failed] Rebuild twelfth", text)
+        self.assertIn("+4 more (4 waits; rebuildq.py status)", text)
+        self.assertIn("STOP (rebuildq): paused for check", text)
+        self.assertIn("lock packs: pid ", text)
+        self.assertIn("(joint solve test)", text)
+        self.assertIn("last world run: 20261205-100000: not done (exit 1; 0 shipped, 1 parked, 0 failed)", text)
+        self.assertIn("fit board holds: unknown (RuntimeError: boom)", text)
+        for absent in ("stalled asks:", "newest freeze:"):
+            self.assertNotIn(absent, text)
+        self.assertFalse(Path(handoff.snapshot_path(str(maps))).exists())
+
+        # Newer batch folder without end.txt: live lock -> running; pre-change report -> end not recorded; else ended without a report.
+        newer = wr_logs / "20261205-110000"
+        newer.mkdir()
+        with shared_lock.held(f"batch-{newer.name}", "world_run", root=tw):
+            self.assertEqual(run_report.last_run_line(wr_logs, root=tw), f"{newer.name}: running")
+        self.assertEqual(run_report.last_run_line(wr_logs, root=tw), f"{newer.name}: ended without a report")
+        (newer / "report.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(run_report.last_run_line(wr_logs, root=tw), f"{newer.name}: end not recorded")
+
+        # Stalled ask jobs cap at 3 with "+N more".
+        ask = {"on": "2026-12-01", "words": "rebuild all", "waited_d": 4,
+               "jobs": [(f"job {i}", "held") for i in range(5)], "failed": False}
+        fl = stalled.format_lines([ask], cap=3, jobs_cap=3)
+        self.assertIn("    +2 more", fl)
+
+        # --world records inbox and prints any unsent backlog lines.
+        buf = io.StringIO()
+        with mock.patch.object(handoff, "_record_inbox", return_value=["missed alert"]) as rec, \
+                mock.patch.object(handoff, "world_status", return_value=["world status ok"]), \
+                contextlib.redirect_stdout(buf):
+            handoff.main(["status", "--world"])
+        rec.assert_called_once()
+        self.assertIn("unsent messages:\n  missed alert", buf.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

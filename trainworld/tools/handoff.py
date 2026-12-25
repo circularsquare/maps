@@ -1,5 +1,5 @@
 """The orchestrator's live state, read from where it already lives (T-3667). Run from the maps root:
-  venv\Scripts\python.exe trainworld/tools/handoff.py status [--wake]
+  venv\Scripts\python.exe trainworld/tools/handoff.py status [--wake | --world]
 Prints: master and origin, 8800's build and whether it answers HTTP, worktrees under .tw-trees (branch, commits ahead,
 dirty files, last change, a process holding it), agents on the board with start times, agent runs (gemini_agent.py and
 claude_agent.py runners with their pids, audits from the process list), her unhandled board actions with their age
@@ -8,12 +8,16 @@ uncommitted trainworld paths in the main tree, open asks, unread agent reports (
 world run, the unpublished changelog count. notes/handoff.md keeps only the plan, her words and judgement; this prints
 the rest. Both modes print each tree's health (T-5502): runs and agent hours on it (tools/run_history.py), trainworld files
 changed, commits behind master, and a RETRY LIMIT mark once tasks.py launch would need --diagnosis for it. Her stalled
-rebuild-queue asks are world data's (tools/stalled.py, run by the world-data orchestrator), so they are not listed here.
+rebuild-queue asks are world data's (tools/stalled.py), shown in --world.
 --wake prints about 10 lines plus one per tree for a routine wakeup (T-5500): what changed since the last status, the board
 count, agent runs, landing, tree health, unread reports and asks. Both modes write only that snapshot (artifacts/trainworld/orchestrator/).
+--world prints at most about 25 lines of live world state for the world-data orchestrator (T-6435): queue, STOP files,
+live run locks, last world run, stalled asks, fit board holds, newest freeze and nightly backup; calls inbox.record() as
+plain status does, writes no snapshot or state.
 A check that can't tell says unknown, never none or down: a sandboxed shell can't list processes or reach localhost.
 --root <dir> reads another copy of trainworld/ (for testing)."""
 import argparse
+import collections
 import glob
 import json
 import os
@@ -23,6 +27,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -528,13 +533,133 @@ def _register_session(live_root):
         pass
 
 
-def main():
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+WORLD_QUEUE_CAP = 8
+URGENT_QUEUE_STATUSES = ("running", "failed", "stopped", "not frozen")
+
+
+def _run_world_section(out, name, fn):
+    """Run one --world section; any failure prints `<name>: unknown (<error>)` so other sections still show."""
+    try:
+        lines = fn()
+    except Exception as e:  # noqa: BLE001 (one unreadable or broken source must never hide the other sections)
+        out.append(f"{name}: unknown ({type(e).__name__}: {e})")
+    else:
+        if lines:
+            out.extend(lines)
+
+
+def world_status(live_root, main_tree, *, backup_dest=None, now=None):
+    """Read-only live world state (at most ~25 lines) for the world-data orchestrator (T-6435)."""
+    pipeline = os.path.join(os.path.dirname(HERE), "pipeline")
+    if pipeline not in sys.path:
+        sys.path.insert(0, pipeline)
+    now_t = time.time() if now is None else now
+    tw = Path(live_root)
+    out = [f"world status {datetime.fromtimestamp(now_t).strftime('%Y-%m-%d %H:%M')} local"]
+
+    def _queue():
+        import rebuildq
+        qdata = rebuildq.status_data()
+        runner = "running" if qdata["runner"] else "NOT running"
+        wc = f", world_cores {qdata['world_cores']}" if qdata["world_cores"] is not None else ""
+        jobs = qdata["jobs"]
+        if not jobs:
+            return [f"queue: empty (runner {runner}{wc})"]
+        urgent = [r for r in jobs if r["status"] in URGENT_QUEUE_STATUSES]
+        other = [r for r in jobs if r["status"] not in URGENT_QUEUE_STATUSES]
+        rest_cap = max(0, WORLD_QUEUE_CAP - len(urgent))
+        shown_ids = {r["id"] for r in urgent} | {r["id"] for r in other[:rest_cap]}
+        lines = [f"queue (runner {runner}{wc}):"]
+        for r in jobs:
+            if r["id"] not in shown_ids:
+                continue
+            when = (f" ({rebuildq.age(r['ended'])} ago)" if r.get("ended")
+                    else f" ({rebuildq.age(r['started'])})" if r["status"] == "running" and r.get("started")
+                    else "")
+            why = f" -- {r['why'][:90]}" if r.get("why") else ""
+            lines.append(f"  {r['id']} [{r['status']}] {r['what'][:44]}{when}{why}")
+        hidden = other[rest_cap:]
+        if hidden:
+            counts = ", ".join(f"{n} {s}" for s, n in collections.Counter(r["status"] for r in hidden).items())
+            lines.append(f"  +{len(hidden)} more ({counts}; rebuildq.py status)")
+        return lines
+
+    def _stop():
+        import rebuildq
+        import run_report
+        lines = []
+        rq_stop = rebuildq.pause_reason(rebuildq.paths())
+        if rq_stop is not None:
+            lines.append(f"STOP (rebuildq): {rq_stop or 'present'}")
+        wr_stop = run_report.stop_by(tw / "data/work/world_run/STOP", env={})
+        if wr_stop:
+            lines.append(f"STOP (world_run): {wr_stop}")
+        return lines
+
+    def _locks():
+        import shared_lock
+        lines = []
+        for name, w in shared_lock.live_locks(tw):
+            who = f" ({w['what']})" if w.get("what") else ""
+            since_part = f" since {w['since']}" if w.get("since") else ""
+            lines.append(f"lock {name}: pid {w.get('pid', '?')}{who}{since_part}")
+        return lines
+
+    def _last_run():
+        import run_report
+        last_run = run_report.last_run_line(Path(main_tree) / "artifacts" / "trainworld" / "world_run", root=tw)
+        return [f"last world run: {last_run}"] if last_run else []
+
+    def _stalled():
+        import stalled
+        found = stalled.items()
+        return ["stalled asks:", *stalled.format_lines(found, cap=3, jobs_cap=3)] if found else []
+
+    def _fit():
+        import fit_board
+        holds = fit_board.held_words(fit_board.records(tw))
+        if not holds:
+            return []
+        parts = [f"{cc} ({', '.join(why)})" for cc, why in sorted(holds.items())]
+        return ["fit board holds: " + "; ".join(parts)]
+
+    def _freeze():
+        import freeze
+        newest = freeze.newest_summary(tw)
+        return [f"newest freeze: {newest}"] if newest else []
+
+    def _backup():
+        ops = os.path.join(HERE, "ops")
+        if ops not in sys.path:
+            sys.path.insert(0, ops)
+        import nightly_backup
+        line = nightly_backup.status_line(backup_dest, wake=False, now=now_t)
+        return [line] if line else []
+
+    for name, fn in (("queue", _queue), ("STOP", _stop), ("locks", _locks), ("last world run", _last_run),
+                     ("stalled asks", _stalled), ("fit board holds", _fit), ("newest freeze", _freeze), ("backup", _backup)):
+        _run_world_section(out, name, fn)
+    return out
+
+
+def main(argv=None):
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("status").add_argument("--wake", action="store_true", help="about 10 lines for a routine wakeup")
-    a = ap.parse_args()
+    st = sub.add_parser("status")
+    st.add_argument("--wake", action="store_true", help="about 10 lines for a routine wakeup")
+    st.add_argument("--world", action="store_true", help="about 25 lines of live world state for the world-data orchestrator")
+    a = ap.parse_args(argv)
     main_tree, live_root = str(twpaths.maps()), str(twpaths.main())
+    if a.world:
+        unsent_inbox = _record_inbox(live_root)
+        out = world_status(live_root, main_tree)
+        if unsent_inbox:
+            out.append("unsent messages:")
+            out += [f"  {ln}" for ln in unsent_inbox]
+        print("\n".join(out))
+        return
     unsent_inbox = _record_inbox(live_root)
     _register_session(live_root)
     try:

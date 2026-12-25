@@ -16,6 +16,8 @@ from rebuild import KINDS, build_rows
 
 MSG_REASON_MAX = 300
 STOPPED = 4
+END_FILE = "end.txt"
+RECORD_FILES = ("report.txt", "report.json", END_FILE)
 
 
 def stop_by(*paths, env=None):
@@ -84,6 +86,7 @@ def stop(argv, real):
             if args.now and shared_lock.is_held(lock, root=root) and shared_lock.who(lock, root=root) == owner:
                 kill_tree(owner["pid"], owner["since"])
                 shared_lock.write_atomic(folder / "report.txt", f"{name}: {stop_message(who)} (--now)\n")
+                shared_lock.write_atomic(folder / END_FILE, f"{stop_message(who)} (--now)\n")
             print(f"{name}: stop requested by {who}")
             return
         name = job
@@ -162,6 +165,28 @@ def end_body(report, logs, code=0, err=None):
         tail = f": {clip('; '.join(probs))}" if probs else ""
         body = f"not done (exit {code}; {counts}){tail}"
     return body + rep_part
+
+
+def last_run_line(logs_dir, root=None):
+    """End line of the newest world_run batch in `logs_dir`, or None. Reads `end.txt` written by tell_end without
+    guessing exit status; a folder without it says running (live batch lock), end not recorded (pre-end.txt report),
+    or ended without a report."""
+    logs_dir = Path(logs_dir)
+    if not logs_dir.is_dir():
+        return None
+    dirs = sorted((d for d in logs_dir.iterdir() if d.is_dir()), key=lambda d: d.name, reverse=True)
+    if not dirs:
+        return None
+    p = dirs[0]
+    end_path = p / END_FILE
+    if end_path.is_file():
+        text = end_path.read_text(encoding="utf-8", errors="replace").strip()
+        return f"{p.name}: {text}" if text else f"{p.name}: end not recorded"
+    if root is not None and shared_lock.is_held(f"batch-{p.name}", root=root):
+        return f"{p.name}: running"
+    if (p / "report.json").is_file() or (p / "report.txt").is_file():
+        return f"{p.name}: end not recorded"
+    return f"{p.name}: ended without a report"
 
 
 def step_help(name, here, real):
@@ -249,10 +274,8 @@ def status(root, real):
             why = f"; {run.get('reason', '')}" if r["status"] == "parked" else f"; FAILED ({f.get('stage', '?')}): {f.get('reason', '')}" if f else ""
             print(f"  {r['order']:>4} {r['id']} {r['name']}: {r['status']}{why}"
                   f"{'; claimed by run ' + claim if live else ''}")
-    locks = sorted((Path(root or real) / "data/work/world_run/locks").glob("*.lock"))
+    locks = shared_lock.live_locks(root or real)
     if root:
-        locks += sorted((Path(real) / "data/work/world_run/locks").glob("extract-*.lock"))
-    for p in locks:
-        if shared_lock.is_held(p.stem, p.parents[4]):
-            w = shared_lock.who(p.stem, p.parents[4]) or {}
-            print(f"lock {p.stem}: held by pid {w.get('pid')} ({w.get('what')}) since {w.get('since')}")
+        locks += [(n, w) for n, w in shared_lock.live_locks(real) if n.startswith("extract-")]
+    for name, w in locks:
+        print(f"lock {name}: held by pid {w.get('pid')} ({w.get('what')}) since {w.get('since')}")

@@ -73,7 +73,7 @@ class PruneTest(unittest.TestCase):
     def test_batch_age_includes_reports_and_nested_logs(self):
         runs = self.maps / "artifacts/trainworld/world_run"
         old = runs / "old"
-        for name in ("report.txt", "report.json", "job/log", "other"):
+        for name in ("report.txt", "report.json", "end.txt", "job/log", "other"):
             self.file(old / name)
         kept = [self.file(runs / "memory/log")]
         for i, recent in enumerate(("report.txt", "job/log")):
@@ -85,7 +85,7 @@ class PruneTest(unittest.TestCase):
         self.assertEqual(deletes, {f"delete {old / 'job'}", f"delete {old / 'other'}"})
         self.assertTrue((old / "job/log").exists())
         self.assertEqual(self.prune(), preview)
-        self.assertEqual({p.name for p in old.iterdir()}, {"report.txt", "report.json"})
+        self.assertEqual({p.name for p in old.iterdir()}, {"report.txt", "report.json", "end.txt"})
         self.assertTrue(all(path.exists() for path in kept))
 
     def test_temp_owners_and_reparse_points(self):

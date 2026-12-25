@@ -1,8 +1,7 @@
 # Orchestrating world data
 
 For the world-data orchestrator. `/takeover trainworld world` reads it after trainworld/CLAUDE.md. Your plan: notes/handoff-world.md;
-wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md", read that file. Live state: `handoff.py status`,
-`rebuildq.py status`.
+wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md", read that file. Live state: `handoff.py status --world`.
 
 ## Which rules hold
 - `docs/orchestrator.md` and the files in `docs/orchestrator/` its "Before you act" table names, except the rows and
@@ -96,7 +95,7 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   a line under "From trainworld".
   The runner: `rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; after a STOP, land the fix or change the entry first
   (else `--why "<40+ char diagnosis or T-id>"`).
-- Each wakeup, also run `rebuildq.py status` (and `world_run.py status` while a run is live) and `tools/stalled.py`, and put each stalled ask or queue
+- Each wakeup, run `handoff.py status --world` (and `world_run.py status` when you need per-row detail), and put each stalled ask or queue
   failure to her as it says; a job she asks for gets an `asked` field (`{"on": "YYYY-MM-DD", "words": "..."}`). To her, a rebuild is
   named by country and city, never by a job id alone.
 - **Before a region's run**: (0) read notes/zone-fixes-by-country.md for the country and fold in every entry it has, or say in the job's note why
@@ -117,7 +116,7 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
 
 ## Cycling
 This session keeps going through its compactions. Before one, which can come at any time, keep notes/handoff-world.md current and committed; after one,
-re-read it, this doc and `handoff.py status` before acting. Hand over only when she asks or when the session breaks or gets muddled:
+run `handoff.py status --world` first, then re-read notes/handoff-world.md and this doc before acting. Hand over only when she asks or when the session breaks or gets muddled:
 `next_orchestrator.py trainworld --role world` prints the `start_session` call; make it. Never ask her to start it: she may not be here.
 On taking over, detach yourself to the top level (`detach_session` "self") and title yourself `world data orch <hour, 24 h>`.
 Wind down as `/handoff` says. The successor and the watchdog: docs/orchestrator/handover.md, which holds for this role too.
