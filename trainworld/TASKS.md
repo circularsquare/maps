@@ -581,6 +581,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): both directions are added together or listed one after the other, and some 30 places must know which. Medium risk, medium to large, so last of the five.
   - Goal: One layout for boardings, with no reader asking which it has
   - Other: notes/T-7746-app-state.md family 5
+- T-7757 [P2] {L:track-simplify} Opening an old save stops copying every line's schedule
+  - Context: From the bug fix review (T-7746): seven steps in opening an old save copy every line's trains per hour and put them back, which storing a line does by itself since T-4690. After T-7661. First a test: a one-way 0.4 loop in a save with four or five schedule rows.
+  - Goal: The copying is gone (about 60 lines), one rule covers stop-by-stop lines without a route (17 lines), and old saves open the same
+  - Other: notes/T-7746-saves.md families 1 and 3
+- T-7758 [P3] {L:track-simplify} Pasting an old blueprint uses the save's own repairs
+  - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
+  - Goal: One function repairs old track for a save and for a paste
+  - Other: notes/T-7746-saves.md family 2
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
