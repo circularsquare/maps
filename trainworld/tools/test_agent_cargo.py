@@ -23,6 +23,62 @@ import agent_cargo  # noqa: E402
 import testroot  # noqa: E402
 
 
+class FigureClaimTests(unittest.TestCase):
+    def run_fake(self, *, reduction_error=None, build_error=False):
+        events = []
+        name = "rust-" + os.path.basename(agent_cargo.TREE)
+
+        def fake_run(cmd, **kwargs):
+            if cmd[0] == "cargo":
+                events.append("build")
+                self.assertEqual(cmd[1:8], ["build", "--profile", "agent", "--features", "demand", "--bin", "demand_mem"])
+                self.assertEqual(kwargs["env"]["CARGO_BUILD_JOBS"], "3")
+                if build_error:
+                    raise subprocess.CalledProcessError(101, cmd)
+                return subprocess.CompletedProcess(cmd, 0, b'{"executable":"built.exe"}')
+            self.assertEqual(cmd[1], agent_cargo.MAPS_CORES)
+            if cmd[2] == "release":
+                self.assertEqual(cmd[3], name)
+                events.append("release")
+                return
+            self.assertEqual(cmd[4:7], [name, "--pid", str(os.getpid())])
+            events.append(cmd[2:4])
+            if cmd[3] == "1":
+                self.assertEqual(cmd[7:9], ["--timeout", "0"])
+                self.assertGreater(kwargs["timeout"], 0)
+                if reduction_error:
+                    raise reduction_error
+            return subprocess.CompletedProcess(cmd, 0, cmd[3])
+
+        def fake_call(cmd, **kwargs):
+            events.append(cmd)
+            self.assertEqual(kwargs["env"]["RAYON_NUM_THREADS"], "1")
+            self.assertEqual(kwargs["env"]["TW_GAME_JSON"], "master-json")
+            return 7
+
+        with mock.patch.object(agent_cargo, "seed_target"), \
+                mock.patch.object(agent_cargo, "master_game_json", return_value="master-json"), \
+                mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
+                mock.patch.object(agent_cargo, "_find_lld_link", return_value=None), \
+                mock.patch.object(agent_cargo.win_pin, "pin_claimed", events.append), \
+                mock.patch.object(agent_cargo.win_pin, "release_claimed", lambda: events.append("unpin")), \
+                mock.patch.object(subprocess, "run", fake_run), mock.patch.object(subprocess, "call", fake_call), \
+                self.assertRaises(SystemExit) as exit_code:
+            agent_cargo._run("figures", ["--rounds", "3"])
+        self.assertEqual(exit_code.exception.code, 101 if build_error else 7)
+        return events
+
+    def test_run_never_depends_on_reduction(self):
+        for error in (None, subprocess.CalledProcessError(2, "claim"), subprocess.TimeoutExpired("claim", 5), OSError()):
+            with self.subTest(error=error):
+                self.assertEqual(self.run_fake(reduction_error=error), [
+                    ["claim", "3"], 3, "build", 1, ["claim", "1"], ["built.exe", "--rounds", "3"], "unpin", "release",
+                ])
+
+    def test_build_failure_releases_without_running(self):
+        self.assertEqual(self.run_fake(build_error=True), [["claim", "3"], 3, "build", "unpin", "release"])
+
+
 class DemandTouchedTests(unittest.TestCase):
     def test_fail_safe_on_none(self):
         self.assertTrue(agent_cargo.demand_files_touched(None))

@@ -45,7 +45,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
     python trainworld/tools/agent_cargo.py [--tree <name>] figures <args>
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --player typical --rounds 3 --lines FILE (T-5046, T-7590);
-                                                   a relative FILE is from where you run it
+                                                   a relative FILE is from where you run it. After building, request just one core.
     python trainworld/tools/agent_cargo.py save-size  export simulation coverage for checks/edit-size.mjs
     python trainworld/tools/agent_cargo.py warm-seed [--force] [--bg] [--dry-run]
                                                    refresh .tw-trees/_seed/target for master's sim/ when stale (60 GB free-disk guard)
@@ -667,10 +667,14 @@ def figure_args(argv):
     return out
 
 
+def _request_cores(name, count, limits, note, **kwargs):
+    return subprocess.run([sys.executable, MAPS_CORES, "claim", str(count), name, "--pid", str(os.getpid()),
+                           *limits, note], stdout=subprocess.PIPE, text=True, creationflags=CREATE_NO_WINDOW, **kwargs)
+
+
 def claim(name, *, landing=False):
     limits = ["--min", "1", "--timeout", "10"] if landing else ["--min", "2"]
-    r = subprocess.run([sys.executable, MAPS_CORES, "claim", str(WANT), name, "--pid", str(os.getpid()),
-                        *limits, "Rust build"], stdout=subprocess.PIPE, text=True, creationflags=CREATE_NO_WINDOW)
+    r = _request_cores(name, WANT, limits, "Rust build")
     if r.returncode:
         if landing:
             print("no core grant for the landing; rebuilding on one pinned core", file=sys.stderr)
@@ -1632,6 +1636,31 @@ def set_tree(tree_path):
     APP = os.path.join(TREE, "trainworld", "app")
 
 
+def _build_binary(env, command, *args):
+    build = subprocess.run([cargo_exe(env), command, "--profile", "agent", *args, "--message-format=json-render-diagnostics"],
+                           cwd=SIM, env=env, check=True, stdout=subprocess.PIPE, creationflags=CREATE_NO_WINDOW)
+    binary, = [msg["executable"] for msg in map(json.loads, build.stdout.splitlines()) if msg.get("executable")]
+    return binary
+
+
+def run_figures(name, env, args):
+    env["TW_GAME_JSON"] = master_game_json()
+    argv = figure_args(args)
+    try:
+        binary = _build_binary(env, "build", "--features", "demand", "--bin", "demand_mem")
+    except subprocess.CalledProcessError as e:
+        return e.returncode
+
+    # The build grant already covers the run. Never queue for a reduction or release it between phases.
+    win_pin.pin_claimed(1)
+    try:
+        _request_cores(name, 1, ["--timeout", "0"], "Trip figures", timeout=5, check=True)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"Could not reduce the build claim, continuing on one core ({e})", file=sys.stderr)
+    env["RAYON_NUM_THREADS"] = "1"
+    return subprocess.call([binary, *argv], cwd=SIM, env=env, creationflags=CREATE_NO_WINDOW)
+
+
 def save_size(env):
     target = Path(SIM, "target", "save-size")
     out = target / "counts"
@@ -1647,10 +1676,7 @@ def save_size(env):
             env.update(json.loads(run("node", "../checks/edit-size.mjs", "--limits", stdout=subprocess.PIPE).stdout))
         lib = run("rustc", "--print", "target-libdir", capture_output=True, text=True).stdout.strip()
         tools = Path(lib).parent / "bin"
-        build = run(cargo_exe(env), "test", "--profile", "agent", "--lib", "--no-run",
-                    "--message-format=json-render-diagnostics", stdout=subprocess.PIPE)
-        binary, = [msg["executable"] for msg in map(json.loads, build.stdout.splitlines())
-                   if msg.get("executable")]
+        binary = _build_binary(env, "test", "--lib", "--no-run")
         for old in out.iterdir():
             if old.suffix in (".profraw", ".json", ".profdata", ".txt"):
                 old.unlink()
@@ -1887,9 +1913,7 @@ def _run(cmd, rest, diagnosis=False):
         elif cmd == "save-size":
             rc = save_size(env)
         elif cmd == "figures":
-            env["TW_GAME_JSON"] = master_game_json()
-            rc = subprocess.call([cargo_exe(env), "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"]
-                                 + figure_args(rest), cwd=SIM, env=env)
+            rc = run_figures(name, env, rest)
         else:
             try:
                 env["TW_GAME_JSON"] = master_game_json()
