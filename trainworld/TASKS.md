@@ -61,7 +61,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
-- T-7636 [P3] {L:world-tooling} City check tests an old commute length after country solves
+- T-7636 [P3] {L:world-tooling} City check tests an old commute length after country solves (taking, 2026-12-25, agent t7636)
   - Context: gravity.mean_trip_km in a pack's header is written when the city is built and copied on by a country solve, so checks/pack_gate.py tests the old number against 2-25 km (St Petersburg says 7.84, today 6.58). Either the solve writes the new one or the gate works it out. Written in sim/src/demand/pack.rs; nothing in the game uses it.
   - Goal: After a country solve, pack_gate checks the commute the city has now
 - T-7709 [P3] {L:world-tooling} Delete the old commute curve code
@@ -948,6 +948,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
+- T-7807 [P3] {L:checks} The code for standby orchestrators is gone
+  - Context: Anita 12-25: 'we no longer need standbys since we're just autocompacting'. next_orchestrator.py still has --standby and its test. The takeover skill's step 3b and a line in .claude/hooks/orchestrator.py say to start standbys too; edits there are refused to agents, so she gets the exact lines.
+  - Goal: Nothing starts, names or describes a standby
+  - Other: trainworld/tools/ops/next_orchestrator.py, test_orch_watchdog.py; the .claude lines wait for her
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
