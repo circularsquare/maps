@@ -10,3 +10,5 @@
 
 **Call made mid-build, 12-25 08:48 (orchestrator, to t7776):** The computer reset itself at 00:33 on 12-25 and stopped this run. The tree is intact. Check with git status that your last edits are there, then carry on from where you were; repeat only checks that hadn't finished. All your questions so far are answered at the top of notes/T-7776-plan.md on master.
 
+**Call made mid-build, 12-25 09:44 (orchestrator, to t7776b):** The takeover note is wrong on one point: stop at Code written, before the rebase and the closing steps. This code has had no review yet. Read the diff, fix what is wrong, run the gates and close check tests, report Code written with the two nightly commands. After the review I resume you for one rebase, once T-7799 is in, and the closing steps.
+
