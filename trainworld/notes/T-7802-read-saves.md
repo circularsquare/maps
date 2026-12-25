@@ -1,0 +1,7 @@
+No old-save or load-path misses found.
+
+- Every symbol T-7802 changes or deletes lives in the station tool's hover/click path under `trainworld/sim/src/track/wasm/` ([across.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/across.rs), [wedge.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/wedge.rs), [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs)), matching [T-7802-plan.md:79](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7802-plan.md#L79) and [T-7802-plan.md:112](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7802-plan.md#L112).
+- Neither `trainworld/sim/src/track/save/`, `world/`, nor [legacy.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/legacy.rs) calls any `wasm::` production code (only test files import `wasm::`), and [saves.rs:1-578](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L1-L578) calls none of the plan's functions during `load`, load-time repairs, blueprint handling, or `save`.
+- Saved structs, encodings, decoders, load-time migrations, and legacy-station upgrade helpers ([upgrade.rs:1-149](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread/upgrade.rs#L1-L149)) are untouched, so pre-change saves (including saves with blueprints) load identically and round-trip identically. (Not tested against a running build; checked by reading and `git grep` on master only.)
+
+MISSED: none

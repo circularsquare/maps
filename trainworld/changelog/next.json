@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1120",
+      "text": "fixed freezes on big networks when terrain loads around blueprints",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7737",
+      "by": "t7737",
+      "at": "2026-12-25T05:20:05Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c1119",
+      "text": "fixed the date jumping back after Calculate trips in a game opened without trips",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7743",
+      "by": "t7743",
+      "at": "2026-12-25T05:05:14Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
       "id": "c1118",
       "text": "fixed the delete tool removing track on the wrong side of a station near a blueprint branch or crossover",
       "edited": null,

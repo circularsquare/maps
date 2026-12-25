@@ -171,10 +171,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7737 [P2] {L:edit-speed} Arriving terrain only prices the ground it covers
-  - Context: Each batch of terrain that arrives makes the game price all planned track twice (ensureBlocks calls blueprint_cost, each walking every track). A player with about 573 lines timed 16 s for 9 batches. Also on master, by reading.
-  - Goal: A batch prices only the track on its own ground
-  - Other: report 1798149558, notes/player-bugs-2026-12-24.md
 - T-7738 [P3] {L:edit-speed} Small edits on a huge save answer in a second
   - Context: One player with about 573 lines timed small edits on 0.5.1.1: platform sides 2.3 to 3.6 s, line color 1.9 s, blueprint level 3.4 to 5 s. Master may already be faster in part (3737fc986, cc993f3ce), not measured. Few saves are this big.
   - Goal: Each of these takes under 1 s on the big player save
@@ -237,9 +233,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7743 [P2] {L:small-fixes} Time played without trips is saved
-  - Context: In a game opened without trips the clock runs, but the game only counts as unsaved when money moves, which it never does there. After Calculate trips the date jumped back a day. Phones will meet this more now (T-7717). By reading, edits do get saved. Networks opened only to look at must not start asking to be saved.
-  - Goal: Calculate trips keeps the date the player had reached
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -779,7 +772,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7766 [P2] {L:track-rework} A line's end says why it uses one platform
   - Context: Up to 17 player reports from 12-16 to 12-24: a line ends at a station with two platforms and trains use one, though 'Any platform' is lit. Only a Terminal uses both (her 11-30 decision, row E30), and the game says so only once the end is full.
   - Goal: A player whose line ends on one of several platforms reads why, and what makes trains use both, on the A circle where there is one and, at a plain two-track end, once turning there is 75% full (below that one platform costs nothing)
-  - Other: notes/two-way-stations-2026-12-24.md option 1; read the reason from the route, never guess it. Anita 12-24: a Terminal stays needed for both platforms; text OK'd: 'Turn back on any platform' -> 'Trains turn on one platform. Build a terminal to use both.'
+  - Other: notes/two-way-stations-2026-12-24.md option 1; read the reason from the route, never guess it. Anita 12-24: a Terminal stays needed for both platforms; text OK'd: 'Turn back on any platform' -> 'Trains turn on one platform. Build a terminal to use both.' Hers, 12-24 23:05, asked for in this landing: 'Already a stop' -> 'Already a stop here' (stopMarkers.alreadyStop in en.json and docs/ui-building.md; her words: 'maybe "Already a stop here"'), carried here because this task has en.json.
 - T-7767 [P2] {L:track-rework} Unreachable stop says when a crossover is what's missing
   - Context: Seven players: two-way track meets one-way double track, trains can get in but not back, and the game says 'Unreachable stop' with no place. Its hint, set the one-way track to both ways, may not fix it; a crossover does.
   - Goal: The stop says why trains can't get back, and the joint is marked
@@ -956,6 +949,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: 'we no longer need standbys since we're just autocompacting'. next_orchestrator.py still has --standby and its test. The takeover skill's step 3b and a line in .claude/hooks/orchestrator.py say to start standbys too; edits there are refused to agents, so she gets the exact lines.
   - Goal: Nothing starts, names or describes a standby
   - Other: trainworld/tools/ops/next_orchestrator.py, test_orch_watchdog.py; the .claude lines wait for her
+- T-7809 [P3] {L:checks} A merge doesn't lose to commits of notes
+  - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
+  - Goal: Commits of notes and tasks can't make a merge start over
+  - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

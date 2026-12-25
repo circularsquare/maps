@@ -155,3 +155,8 @@ No benchmark. Results on master were not measured here.
 If step 1 alone takes an hour, land it and make step 2 its own task.
 
 VERDICT: simplest
+
+## Check: PASS (Neon, 12-25), and two points from the short reads to settle in the build
+- `mergeSpot` in the app reads `PICK_HDR.joined` and takes the first `state === 1` row as the hovered piece's (`h.edge`). With one row builder, that row must still come first or carry the piece; check it, don't assume it.
+- `station_at` refuses on a pending move before the slide, for `edge` and for `parts`. `place_planned` takes that check over and step 2 replaces the part's piece with `slid.home`: check both the piece picked and the piece slid to.
+- Starts after T-7799 is on master (both edit `spread_tests.rs` and `tests/util.rs`).
