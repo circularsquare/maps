@@ -95,6 +95,9 @@ pub struct DerivedEdges {
     owned: Vec<(u32, u8, Vec<u32>)>,
     /// Where pieces are cut: (piece, chainage, the cut's node), sorted.
     cuts: Vec<(u32, f64, u32)>,
+    /// Per piece: where its cuts start in `cuts`, up to one past the last cut piece (`recut`). The route search asks at
+    /// every step.
+    cuts_from: Vec<u32>,
 }
 
 impl DerivedEdges {
@@ -322,7 +325,7 @@ impl Network {
             return vec![];
         }
         let mut pieces: Vec<u32> = add.iter().map(|c| c.0).collect();
-        let cuts = &mut self.dedges.cuts;
+        let DerivedEdges { cuts, cuts_from, .. } = &mut self.dedges;
         cuts.retain(|c| {
             let gone = ss.binary_search(&c.2).is_ok();
             if gone {
@@ -330,8 +333,16 @@ impl Network {
             }
             !gone
         });
+        if pieces.is_empty() {
+            return pieces;
+        }
         cuts.extend(add);
         cuts.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+        cuts_from.clear();
+        for (i, c) in cuts.iter().enumerate() {
+            cuts_from.resize(cuts_from.len().max(c.0 as usize + 1), i as u32);
+        }
+        cuts_from.push(cuts.len() as u32);
         pieces.sort_unstable();
         pieces.dedup();
         pieces
@@ -345,10 +356,10 @@ impl Network {
     /// The cuts of piece `e` (`recut`), in chainage order: (piece, chainage, node).
     #[inline]
     pub(crate) fn cuts_of(&self, e: u32) -> &[(u32, f64, u32)] {
-        let c = &self.dedges.cuts;
-        let i = c.partition_point(|x| x.0 < e);
-        let j = i + c[i..].partition_point(|x| x.0 == e);
-        &c[i..j]
+        match self.dedges.cuts_from.get(e as usize..) {
+            Some(&[i, j, ..]) => &self.dedges.cuts[i as usize..j as usize],
+            _ => &[],
+        }
     }
 
     /// The anchors cutting piece `e` (`recut`), in chainage order.
