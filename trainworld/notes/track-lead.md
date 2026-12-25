@@ -14,7 +14,8 @@ track tasks need fewer runs. Look back at that around 2027-01-01.
 ## Now (2026-12-25)
 
 She has the page on all track work (`notes/track-overview.md`) and answered: "ok can drop those 5 and fold those 16". Done the same day in `TASKS.md`. She didn't comment on the
-order; no objection, so it holds. Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a design with a picture.
+order; no objection, so it holds. T-6172 (Construct on a selection, her 12-25 12:40) is planned and checked, handed to the orchestrator, after t7681.
+Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a design with a picture.
 
 ## Waiting on her
 

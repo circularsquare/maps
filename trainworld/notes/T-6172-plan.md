@@ -35,10 +35,12 @@ and R81 ("Construct all builds what is switched on; Construct builds the selecte
 2. `app/src/workers/protocolEdits.ts` `ClockQuery` `constructCost`: targets `piece` and `station` become one, `pick`, with `edges` and `stations`. `app/src/workers/clockQueries.ts` `constructCost`
    passes them on.
 3. `app/src/game/quotes.ts`: `useConstructQuote` and `constructTotalNow` take the target itself (line id, move root, or the two lists), with one function making its key.
-   - **While a box is dragged the pick changes every frame** (`blueprintBox.ts`), and each price is a trial build in the clock worker. So a pick of two or more is asked only once it has stood
-     still for `SETTLE_MS`, by a timer the hook cancels when the pick changes. One item is asked at once, as now.
-   - A pick of two or more drops its kept answer when the pick changes, so old picks don't pile up in `constructPrices`. An edit elsewhere still keeps the old price on show until the new one.
-4. `app/src/game/lineActions.ts` new `constructPieces(edges, stations)`: the `construct` edit with its refusals shown, then for stations the held-platform clearing and `refreshBlueprintQuote`
+   - **While a box is dragged the pick changes every frame** (`blueprintBox.ts`), and each price is a trial build in the clock worker. So the bar's price, whatever the pick's
+     size (a box passes through one piece on its way), is asked only once the pick has stood still for `SETTLE_MS`, by a timer the hook cancels when the pick changes. The bar asks for this wait;
+     the panels (station, line, move) ask at once, as now.
+   - The bar drops its kept answer when the pick changes, so old picks don't pile up in `constructPrices`. An edit elsewhere still keeps the old price on show until the new one.
+4. `app/src/game/lineActions.ts` new `constructPieces(edges, stations)`: the `construct` edit with its refusals shown, then for stations the held-platform clearing (`setHeldStation(n, null)` for all of
+   each station's `stationNodes`, as the panel's `nodeNums`) and `refreshBlueprintQuote`
    that `StationInspector`'s own `construct` does today. It returns the answer; the caller says its message. The station panel and the bar both call it.
 5. `app/src/ui/Blueprint.tsx`: `ConstructPiece` becomes `ConstructPick`, for the two lists, in the same place in the bar. It says the existing "Constructed for {cost}." (`lineActions.constructed`).
 6. `app/src/game/pieceAhead.ts` `pieceGuess` `construct`: the `single` test goes; the price comes from `constructTotalNow` for the edit's lists (none with `buses`), so several pieces turn
@@ -60,7 +62,7 @@ and R81 ("Construct all builds what is switched on; Construct builds the selecte
 - `ConstructPiece` in `app/src/ui/Blueprint.tsx`
 - the `piece` and `station` targets of `constructCost`
 - the `single` test in `pieceGuess`
-- the string `trackInspector.constructed` in every language
+- the string `trackInspector.constructed`, with `node trainworld/checks/l10n.mjs drop trackInspector.constructed` (it is in `messages/`, `sources/` and `context.json`)
 
 ## What the player will see
 
@@ -83,7 +85,7 @@ Strings: no new ones. After constructing one piece the message changes from "Tra
 
 `trainworld/app/src/game/blueprintPick.ts#NOTHING_PICKED#pickedState,trainworld/app/src/game/quotes.ts#Target#lastAnswers#constructTotalNow#useConstructQuote,trainworld/app/src/game/lineActions.ts#constructPieces,trainworld/app/src/game/pieceAhead.ts#pieceGuess,trainworld/app/src/workers/protocolEdits.ts#ClockQuery,trainworld/app/src/workers/clockQueries.ts#constructCost,trainworld/app/src/ui/Blueprint.tsx#ConstructPiece#ConstructPick#BlueprintBar,trainworld/app/src/ui/inspector/StationInspector.tsx#StationConstruct#StationInspector,trainworld/app/src/ui/inspector/BusInspector.tsx#useConstructQuote,trainworld/app/src/ui/inspector/ConstructButton.tsx#ConstructButton,trainworld/app/src/ui/inspector/MovePlanActions.tsx#MovePlanActions,trainworld/app/src/i18n/messages/en.json,trainworld/docs/ui-building.md,trainworld/notes/T-7431.md`
 
-(`constructPieces` and `ConstructPick` are new. The other languages' files change only by the deleted string.)
+(`constructPieces` and `ConstructPick` are new. The other files under `app/src/i18n/` change only by the dropped string.)
 
 **Overlap, 12-25:** t7681's plan has `protocolEdits.ts`, `clockQueries.ts` and `en.json`, so this starts after t7681 lands. T-7806's plan names `blueprintPick.ts` and `ui-building.md`: launch checks the functions.
 `blueprintBox.ts` (t7815) is not touched.
@@ -105,5 +107,8 @@ Budget row "App logic": typecheck and one game run. No unit test: the lists go s
 **Stop and report** if a pick's price and its charge differ in step 1.
 
 Estimate: 45 to 60 minutes. T-7431, the one-piece version, was 17 lines added; this adds the price question and the shared function. Neon.
+
+**Plan check (Neon, `notes/T-6172-check.md`): pass with three fixes, all taken in:** the wait covers a pick of one piece too, the string is dropped with `l10n.mjs`, and held platforms are cleared on
+all of a station's nodes. The three Helium reads are for simulation plans; this one changes no simulation code.
 
 VERDICT: simplest
