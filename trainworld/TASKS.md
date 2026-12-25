@@ -459,9 +459,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
-- T-7856 [P2] {L:map-look} Count a page whose map graphics fail at the start (taking, 2026-12-25, agent t7856)
-  - Context: T-7628's count, 12-25 (notes/T-7628-count.md): the failure counter starts after the page is up, so a page showing the graphics screen at start is counted only if the player opens feedback. A player stuck in a loop can't be seen. rate.py counts a refusal at start twice.
-  - Goal: Every page that can't get graphics is counted once, first or again
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -704,9 +701,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7851 [P1] {L:track-rework} The grey detour text gives the way trains really go (taking, 2026-12-25, agent t7851)
   - Context: 8800 tester, 12-25: line_detours (wasm/detour.rs ~120) adds whole track pieces with entry_len, though trains turn partway into the last one. Of 99 different grey lines on 75 saves 60 are false, overstated by 1.1 to 13.8 km (median 2.5). True distances: line_stop_s. Hong Kong LRT 610, tour stop 6: says 6.8 km for 750 m, really 1.7.
   - Goal: A detour is reported only where trains go that way, with the right length
-- T-7852 [P2] {L:track-rework} Taking a stop off and back keeps a line's trains
-  - Context: Cause read 12-25 (notes/T-7852.md): from T-7739, not in live. Taking a stop off gives the line's room to waiting lines at once, and the stop put back gets what is left. Replayed for 148 lines in held saves: 51 lose trains that live keeps, median 20%. Any rail line on full track. For 0.5.2; being planned.
-  - Goal: A line keeps the room it had while the player edits it; waiting lines get what is left afterward
+- T-7852 [P2] {L:track-rework} Trains no longer come back by themselves
+  - Context: Anita 12-25: 'lets take out trains come back by themselvves.' T-7739 (on master, never released) gives a line's room to waiting lines, so a stop taken off and put back cost 51 of 148 lines trains that live keeps (notes/T-7852.md). It comes out by hand; T-7517, first come first served, stays. Saves made on 8800 must still open.
+  - Goal: No line gets trains because of an edit to another line, as in live 0.5.1.1
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees

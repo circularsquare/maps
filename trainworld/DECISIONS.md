@@ -238,7 +238,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
-- 2026-12-24 (Anita, T-7739): A line that full track cut goes back to its set number by itself, always, once there is room, and the box says so. Ruled out: it stays cut with a button to go back. This reverses T-7517's "lines don't speed up by themselves".
+- 2026-12-25 (Anita, "lets take out trains come back by themselvves."): **no line gets trains because of an edit to another line.** One that full track cut stays cut until the player raises it or undoes, as in live (T-7517, first come first served, stays). Replaces her 12-24 yes to T-7739; taken out by T-7852.
 - 2026-12-21 (Anita, T-7404): When the game picks a platform or path for the player, choose "whatever makes it easier for players to create realistic sensible scheduling / pathing". Platform picks count lines that pass through.
 - 2026-12-20 (Anita, T-7243): The 90 s gap and Space trains evenly keep a train on its own local day, as a player's own move does; a pair that can't clear inside it stays under 90 s. notes/T-7243.md
 - 2026-12-20 (T-7106): A headway line's spare time waits only where its ends have places for it, its own end first; what neither end holds waits at its own end, so only its own trains wait. Lie: places are counted whole per other line. notes/T-7106.md

@@ -1,31 +1,42 @@
-# T-7852 plan: PAUSED, not finished, not checked
+# T-7852 plan: trains don't come back by themselves (T-7739 comes out)
 
-Paused 12-25: Anita is wondering whether trains coming back by themselves (T-7739) was worth doing, so it may come out instead.
-What follows is where the design stood, from reading only. Nothing was built or run for it. The fault itself: notes/T-7852.md.
+Anita, 12-25: "hm ok wait i think this 'line thats short of trains gets them back by itself once theres room' is a bit confusing for this reason. maybe it was just not worth doing this whole first come first serve thing. idk.", then, asked whether to take out only this part and keep T-7517: "ok idk. lets take out trains come back by themselvves." This replaces her 12-24 "when full track cuts should it revert: yes".
 
-## The rule it was heading for
-**Lines waiting for room get it once you are done editing: Edit stops is closed and you haven't edited or drawn anything for 10 seconds.**
-No edit raises a waiting line itself, whether from Edit stops, a panel, deleted track or Construct. One later step raises them.
+The fault that led here (notes/T-7852.md): the room a line leaves for a moment goes to waiting lines, so taking a stop off and putting it back cost 51 of 148 lines trains that live keeps.
 
-- **Why not the game clock:** with the game running it moves on at once, so track deleted and redrawn isn't covered. Paused, it never comes.
-- **Why not the next edit:** the last edit of a session would never give its room back.
-- **10 seconds is a guess.** Nothing was measured.
+**The rule**: no line gets more trains because of an edit to another line. A line that full track cut stays at what runs until the player raises it, resets it or undoes. That is T-7517 as live 0.5.1.1 has it: "Full track is first come, first served" in docs/track-and-service.md stays, and so does everything it says about cuts, new lines and the boxes.
 
-## How
-- `services_settle` stops calling `raise_waiting`. It keeps `Begun::waiting` (the limits from before the edit, read today already) in one place on `TrackWorld`, the lowest limit per line since the last
-  raise. Lowest, not oldest: a line cut deeper by one edit and freed a little by the next must still rise.
-- A line that no longer waits is dropped from that list.
-- The clock worker's once-a-second `tick` runs the raise when nothing is queued or owed. It needs to know that Edit stops is open.
-- **Saves:** the raise runs before any save (`settleOwedNow`, which both save paths call), so a loaded game and one that kept running agree and nothing new is saved. The autosave waits for the raise,
-  up to the three periods it already allows. The autosave right after Construct has to wait too.
-- **Undo:** the raise joins the last undo step, by amending its `Rates` as `owed_worked` does (for a run of quick clicks, the run's first entry with `out` worked out again, and `local` off). One undo then
-  gives every line what it had. An edit undone before its raise needs a mark on the redo step, or a redo would never raise.
-- **Money:** no edit would raise anyone, so `came_back`, `cars_asked`, `without_returns` and the extra purchase in `settle_with` could go. The raise buys the cars.
+Never released: T-7739 (25a8e83e4, 12-25) is on master and on 8800 only.
 
-## Left uncovered
-- A stop left off for minutes with Edit stops open: the autosave forces the raise in the end.
-- Redrawing that starts more than 10 seconds after the delete.
-- The older cause in notes/T-7852.md (the last train of a line set by count).
+## What comes out
+Everything 25a8e83e4 added, by hand, reading its diff file by file; not with a plain revert.
+- **Sim:** the waiting targets on a line (`set`, `LineAsk`'s boxed rows, the map in net), `raise_waiting`, `room_grew`, `Begun::waiting`, `prev.waiting`, and the pricing that keeps returning trains apart from an edit's own cost. `world/settle.rs`: what only the return used goes; what was moved there from history.rs stays there (history.rs is held under 2,000 lines).
+- **App:** the target in `ClockLine.rows`, `RowFigs`, `rowLimit` and both cells of the schedule; the string `schedule.goesBack` and its translator note.
+- **Docs, wiki:** the paragraph "When room returns", the half sentence "and waiting lines share any extra room left after the edit" where only the return made it true (compare with the text before 25a8e83e4), the sentence in ui-inspectors.md, the paragraph in wiki/line-capacity.md and its read copy (through the wiki's own build).
+- **Changelog:** the item c1133, "trains cut because the track was full come back when there is room again".
+- **Tests:** the nine return scenarios and the test setups 25a8e83e4 changed only for the return (slot_tests, loop_way_tests, tram_tests, t1071_tests, listed in notes/T-7739.md) go back to what they were. Every other expected result stays: a changed one is a stop.
 
-## Not worked out
-How the raised lines reach the page from `tick`, which T-7727 and T-7847 functions it needs, the changed t7739 tests, the production files, the time.
+## What stays
+- **Saves made on 8800 since 12-25 must open.** `sim/save-levels/T-7739.level` stays, and `LWT1` stays in `BLOCKS` as a read-only block (as `LBS1` and `LFR1` are): the reader steps over its numbers and keeps nothing. They open with the trains each line runs. No new level.
+- T-7831's one notice with both costs (it uses `trains_bought`, which is older), T-7818's change to net.rs, wasm/edits.rs and history.rs (580f6f136), and T-7738's kept money (landing 1).
+- The older, smaller loss that live has too (a line set by count whose last train waits takes room inside the settle): not in this landing.
+
+## Production files
+- trainworld/app/src/game/types.ts, trainworld/app/src/ui/inspector/schedule.tsx, trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json
+- trainworld/app/src/workers/clockSnapshot.ts, trainworld/app/src/workers/protocolState.ts, trainworld/app/src/workers/stateRows.ts, trainworld/app/src/workers/stateRowsParts.ts
+- trainworld/sim/src/track/capacity.rs, trainworld/sim/src/track/capacity/limits.rs, trainworld/sim/src/track/net.rs, trainworld/sim/src/track/net/service.rs, trainworld/sim/src/track/net/store.rs
+- trainworld/sim/src/track/save.rs, trainworld/sim/src/track/save/blocks/late.rs
+- trainworld/sim/src/track/wasm/edits.rs, trainworld/sim/src/track/wasm/money.rs, trainworld/sim/src/track/wasm/rebuild.rs, trainworld/sim/src/track/wasm/schedule.rs, trainworld/sim/src/track/wasm/touched.rs
+- trainworld/sim/src/track/world.rs, trainworld/sim/src/track/world/history.rs, trainworld/sim/src/track/world/load.rs, trainworld/sim/src/track/world/settle.rs
+- trainworld/docs/track-and-service.md, trainworld/docs/ui-inspectors.md, trainworld/wiki/line-capacity.md, trainworld/wiki/read/line-capacity.md, trainworld/changelog/next.json
+
+T-7853 changes `capacity.rs` (`display_kind`) and lands first: rebase on it.
+
+## Checks
+1. **One new load test**: a save with an `LWT1` block opens, every line runs what it ran when it was saved, and saving it again writes no `LWT1`. Extend an existing save block test. Make the bytes with master's code before the removal, or take a save made on 8800 since 12-25.
+2. **The replay** of notes/T-7852.md (Hong Kong LRT 610's save, stop off and back, and the 51 lines): the numbers equal live 0.5.1.1's on the same clicks, in artifacts/trainworld/scratch/livevsnew. LRT 610: 15, 13, 15.
+3. The normal test run while working, `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then once `--saves big`: no step above master's in the same run. The full Rust run after review.
+4. One game run: a line on full track, room freed by pausing the other line: its count doesn't move and its hover has no "Goes back to".
+
+Edit time: less work than master (one settle fewer where a line was raised). Derived state: one table fewer. Rule rows: 0.
+Estimate: 60 to 90 minutes, Claude Opus. Stop if anything beyond this list turns out to lean on the targets, and say what.
