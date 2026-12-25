@@ -19,6 +19,9 @@ Her three from 12-25 afternoon are planned: T-7828 (track drawn beside a curve g
 Platforms picture). When each lands, replay or look at her Pasig River Ferry case before asking her to test.
 Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a design with a picture.
 
+Her 12-25 evening ask, planned: T-7387 (notes/T-7387-plan.md): arrows and plus stay with a station selected, clicking an arrow picks that track the whole way, a minus beside each plus with the platform moving inward, a tooltip on the mixed
+levels icon. Two landings; I look at the screenshot of the bar before she tests.
+
 ## Waiting on her
 
 Nothing.
