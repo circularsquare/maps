@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7785 [P1] {L:track-rework} A waypoint survives saving while its line is broken (2026-12-25): a line broken by deleted track keeps its waypoints and its stops both ways, with an empty path for the way back until the track is back; turning Exact stops off or a loop one way on such a line is T-7833. Close check (Neon): done.
 - T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated (2026-12-25): zoomed out, bubbles and city names are made again only when what they show changes, and a pan carries them; deactivated cities have gray bubbles; with landing 1, track, stations and trains past the globe's horizon are not drawn. Close check (Neon): done.
 - T-7825 [P2] {L:track-drawing} A setting to split track with a double click (2026-12-25): with the setting on, a double click on track splits it there, and the Select hover drops its double click line. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7802 [P3] {L:track-simplify} The station tool chooses its place once (2026-12-25): hover and click read one station plan (resolve_edge_pick in wasm/across.rs); clicks on a Y build the same as before, seen in the game against master. Close check (Astra): done.

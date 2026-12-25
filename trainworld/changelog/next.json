@@ -3,6 +3,20 @@
   "line": "",
   "items": [
     {
+      "id": "c1136",
+      "text": "fixed waypoints on broken lines disappearing from the stop list and being lost on save after adding or removing a stop beside them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7785",
+      "by": "t7785",
+      "at": "2026-12-25T19:23:55Z",
+      "rev": 2,
+      "area": "track",
+      "fix": true,
+      "reworded": "fixed waypoints on a broken line being lost when you add or remove a stop next to them",
+      "changed": "2026-12-25T19:27:06Z"
+    },
+    {
       "id": "c1135",
       "text": "panning is smoother when zoomed out, and deactivated cities have gray bubbles",
       "edited": null,

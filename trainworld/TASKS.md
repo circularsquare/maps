@@ -446,7 +446,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
-- T-7834 [P2] {L:map-look} Attraction tooltip says double click opens Wikipedia (taking, 2026-12-25, agent t7834)
+- T-7834 [P2] {L:map-look} Attraction tooltip says double click opens Wikipedia
   - Context: Anita 12-25: nothing tells a player that double clicking an attraction opens its Wikipedia page (T-7822). Last line of the tooltip, her words: 'Double click to open Wikipedia'. Plan: notes/T-7834-plan.md.
   - Goal: The tooltip's last line says it wherever the double click works
 
@@ -683,10 +683,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7785 [P1] {L:track-rework} A waypoint survives saving while its line is broken
-  - Context: On a line that isn't running, adding or removing a stop beside a waypoint leaves the waypoint's stored pair of stops no longer side by side. Its row disappears and the next save, autosave included, leaves the waypoint out. Found by reading and confirmed by a second reader, not reproduced.
-  - Goal: The waypoint keeps its row and is still there after saving and loading
-  - Other: notes/T-7782-check.md section 6: about 10 lines in write_lrw1, write_lrw2 and line_vias, no load change; after T-7777 frees wasm/vias.rs
 - T-7806 [P2] {L:track-rework} Rebuild straight pieces, taking stations at the ends along
   - Context: Landing 1 is in: every refused rebuild says why, on hover and click. Straight pieces are still refused when ramps would fit, and stations beside joints can be missed. Landings 2 and 3 fit ramps inside picked pieces, move and charge stations at the ends, and preview ramps beyond the pick.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
@@ -700,7 +696,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve
   - Context: Her 12-25, Manila: extended past Pasig River Ferry, the new track clips through the platform. It climbs to the bridge 490 m too early, so the station never pushes it aside. Plan: notes/T-7828-plan.md
   - Goal: Track drawn beside a curve follows it smoothly, climbs only before the water, and bends around platforms.
-- T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet (taking, 2026-12-25, agent t7829)
+- T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet
   - Context: Her 12-25: one track deleted from each of two double pieces leaves two singles that don't meet, and the diverging warning shows. Plan: notes/T-7829-plan.md
   - Goal: The converging and diverging warnings show only where two joined tracks can't be used.
 - T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture
