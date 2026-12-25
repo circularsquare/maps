@@ -30,8 +30,6 @@ Nothing.
 
 ## Design questions passed to me
 
-- T-7727 C, Auto-build off: a place on existing track wins over one needing a crossover unless it is over 2 minutes slower, where the game asks first. The lead's call 12-25, to keep the search small; narrower than her
-  12-24 "yeah of course", and told to her as a check.
 - (At the top of T-7727's plan.) T-7727 B2, offers for a crossover that makes the way 1.5 times shorter but saves 20 s or less, with Auto-build on. Settled by the lead 12-25 from her 12-23 rule ("it doesnt save much time then we shouldn't"): the game stops offering them.
 - A waypoint clicked past the last stop: is it listed before that stop? Open. From the orchestrator, no words of hers: since T-7447 (on 8800), Shift and a click near the end of a dead end past the last station adds a waypoint that the stop list puts before the last stop. She was asked on 12-25 and hasn't answered; don't ask again before T-7782. To settle with T-7782: first read what trains do there, then compare with a stop clicked in the same place. Ask her only if the goals don't settle it.
 
@@ -44,6 +42,7 @@ the rest is built, and the plan says what is built instead. T-7727 has the patte
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)
 
+- 12-25, Auto-build crossovers off, a new stop whose way on existing track is slow (T-7727 C): "yeah we should do whats consistent". So it goes in on existing track and the usual offer comes with the minutes saved.
 - 12-25, C builds only the selection when there is one (T-6172): "yeah sure"
 - 12-25, line variants (T-5456): "line variants is like a p4 some day thing to think about again..."
 - 12-23, when the game adds a crossover: "if we need to add an auto crossover for the line to run, yeah of course we should add an auto crossover. if we don't need it / it doesnt save much time then we shouldn't. what would

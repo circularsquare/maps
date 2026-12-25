@@ -51,19 +51,20 @@ trainworld/sim/src/track/wasm/turns.rs#lay_input#turnbacks_enabled,trainworld/si
      `lay_far_end` together, whatever `mid` says); and both memo keys.
    - **Terminal scissors are a rule, not a time saver**: `terminal_scissors` does not read the gate and D2 stays word for word. Buying a Terminal lays them as before.
    - The offer still comes up, with its price, for a way 1.5 times longer or 2 minutes slower.
-2. **Existing track first where the gate or Auto-build says no**: with `auto_xo` off, a place on existing track wins over one that needs a new crossover, unless its trip is more than `DETOUR_TIME_S` (2 minutes)
-   slower, where the game would offer the crossover anyway. It stays master's **one loop** over the places, lowest floor first, not a pass over all of them on existing track and then another: where no
+2. **Existing track first where the gate or Auto-build says no**: with `auto_xo` off, a place on existing track wins over one that needs a new crossover, and a slow way there brings the offer the game already makes
+   ("A crossover would save {line} {time} here", with "Keep this way"). Her words, 12-25: "yeah we should do whats consistent". It stays master's **one loop** over the places, lowest floor first, not a pass over all of them on existing track and then another: where no
    place works on existing track, the first of two passes would search every place with no limit (line 28 has 100, at about 4.5 G each).
    - Until a trip is found, exactly master's work. Once a trip on existing track is found, no crossover is priced any more, and its price is the limit. While only a trip over new crossovers is found, crossovers are priced
      under its price, and existing track is searched up to 2 minutes over it. So the added work is on existing track alone: the places whose floor lies within those 2 minutes, and a limit 2 minutes wider for places already searched that have no trip there.
-   - It is her "yeah of course" for Auto-build off, but for a way more than 2 minutes slower: there the game asks first.
+   - **A place priced over new crossovers has no way on existing track at all**: where its search was cut by the limit, master already searches it again with no limit (`cut`), and a way found there wins, however slow. Keep that.
+   - **Known edge, accepted**: that place has no way, and another one has, more than `DETOUR_TIME_S` (2 minutes) slower. The game then asks for the crossover. Finding that way would take a search with no limit of every place.
 3. **In Edit stops the price shows once a crossover is planned.** What `finalize_line_crossovers` works out as owed becomes `crossovers_to_build`, a read without the clean-up before it (T-7681's landing 2 plans the same helper;
    whoever is second reuses it). When an edit in Edit stops changes what is owed, the answer carries the count and price, and the notice says so.
 4. **`editTraits.ts`**: `moveVia` becomes `LINE_STOPS`, and `lineOneWay` gets `lineStops`. By reading, a crossover `lineOneWay` plans from a panel is left unpaid and unmentioned today.
 5. **Docs**, "Crossover offers": "A crossover that only saves time is laid while the line's stops are being edited. An edit from a panel lays only one the line can't run without."
 
-**What the player will see**: in Edit stops, a notice with the price as soon as a crossover is planned. From a panel, no crossover that only saves time. With Auto-build off, no question where some place works on existing track
-with a trip at most 2 minutes slower.
+**What the player will see**: in Edit stops, a notice with the price as soon as a crossover is planned. From a panel, no crossover that only saves time. With Auto-build off, a stop goes in on
+existing track where it can, and a slow way there brings today's offer of a crossover, with the minutes it saves.
 
 ## 3. Landing B1: one search, same waypoint answers (about 80 min)
 
@@ -83,7 +84,7 @@ trainworld/sim/src/track/wasm/platforms.rs#Slots#Placed#price_slots#choose_slots
 3. **Ties**: candidates with the same runs tie on list order, without `stop_spread`. One helper, "this edit leaves the runs' stops as they were", comes out of `routing_base`. It also skips
    `end_past_turn` and the one-way station split in `build_pending_line`, neither of which waypoints have.
 4. **`wasm/vias.rs`**: `via_slot` becomes `via_places`, which only lists candidate lines (at most 4 waypoints a hop, the slot asked for, forward run first, no return run on a one-lap
-   loop). `put_line_via` calls `choose_slots` with `auto_xo` off, which after C is master's waypoint order: existing track, then crossovers (but for a trip over 2 minutes slower). `keeps_back` and `had_back` go: by reading, a two-way loop's trip
+   loop). `put_line_via` calls `choose_slots` with `auto_xo` off, which after C is master's waypoint order: existing track, then crossovers (but for C's known edge). `keeps_back` and `had_back` go: by reading, a two-way loop's trip
    without its second lap is already skipped, so `keeps_back` is always true. Keep a check on the returned trip only where `route_base` or `on_track_ok` lacks it.
 5. **A waypoint follows the cuts a laying makes.** `lay_input` keeps the waypoints it was given, so it can look for one on the wrong half (one load traced in `notes/T-7447.md`; the code agrees).
    - **`Laid::ops` is already the one list every split writes to**: `lay_plan` and `split_planned` both add their `Op::Split` there, and `unlay_to` takes it back. `Laid::edges` misses `split_planned`'s halves; adding
@@ -192,7 +193,7 @@ work than master's, except where a line below says so.
 
 ## 8. Tests and done
 
-- **Item 2 of C** in `t7618_a_bound_drops_no_winner`'s scenes: with Auto-build off, the slower place on existing track wins up to 2 minutes, and `Bound::Check` must agree.
+- **Item 2 of C** in `t7618_a_bound_drops_no_winner`'s scenes: with Auto-build off, the slower place on existing track wins, one over 2 minutes slower at the place itself goes in and brings the offer, and `Bound::Check` must agree.
 - C, in tests that exist: a stop edit lays its crossover in Edit stops and none from a panel, and one the line needs is laid both ways (scene of `t7618_a_waypoint_click_builds_what_its_hover_showed`); the same for a far end
   (`t7639_the_nearest_spot_on_each_side_decides`) and Terminal scissors (`t5462_terminal_overlapping_x_scissors`, named in D2).
 - B1, in `t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover`: a crossover cuts the waypoint's own piece, once by `split_planned` (a blueprint node on built track). In `t5055_detour_1_5x_length_offer_accept_and_decline`:
