@@ -738,8 +738,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 ## Held features
 
 ## Code health
-- T-3821 [P3] {L:accounts-server} Pack idle games' backups as differences
-  - Context: You, 11-20: pack rather than drop, once closer to the limit. The games store has since moved to its own 50 GB volume (T-4159): cap 40 GiB, alert at 32 GiB. A backup stored as a difference is 6-16% of its size. Not urgent until the alert fires.
+- T-3821 [P1] {L:accounts-server} Pack idle games' backups as differences
+  - Context: You, 11-20: pack rather than drop, once closer to the limit. The games store has since moved to its own 50 GB volume (T-4159): cap 40 GiB, alert at 32 GiB. A backup stored as a difference is 6-16% of its size. 12-25: 23.1 GB, 767 MB more a day, so the alert comes about January 6.
   - Goal: Packing deployed before the games store reaches its 32 GiB alert
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
 - T-7596 [P2] {L:accounts-server} The account's old backups are deleted on the server
