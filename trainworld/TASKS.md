@@ -298,7 +298,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7788 [P3] {L:demand-ideas} Trips to elsewhere are gone from the code (taking, 2026-12-25, agent t7788)
+- T-7788 [P3] {L:demand-ideas} Trips to elsewhere are gone from the code
   - Context: Not held any more (Anita 12-25: domestic work can resume). Domestic long trips (T-7600), landing 0, moves no trip. The rule for trips that go nowhere on the map is dropped with its pipeline readers. Trainworld's landing.
   - Goal: No code or data names elsewhere trips, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing 0; notes/T-7600-joint.md
@@ -500,9 +500,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7825 [P2] {L:track-drawing} A setting to split track with a double click
   - Context: Anita 12-25: a player keeps asking for the old double click on track to split it (now P). As a setting, off by default, in Settings under Game. T-5541 took it out because Select's double click also picks the stretch. Rules and text in notes/T-7825-plan.md.
   - Goal: With the setting on, double clicking built or blueprint track with the Select tool splits it where you click, as P does; off, nothing changes
-- T-7826 [P2] {L:track-drawing} Construct prices you can't pay are red
+- T-7826 [P2] {L:track-drawing} Construct prices you can't pay are red (taking, 2026-12-25, agent t7826)
   - Context: Anita 12-25, on the line panel's wrench button with its price: the number should be red without enough money. The Build tab's blueprint total does it already (T-527). Rules in notes/T-7826-plan.md.
   - Goal: The price on a Construct button is red whenever it is more than the cash on hand
+- T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
+  - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
+  - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -584,7 +587,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets (taking, 2026-12-25, agent t7801)
+- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
   - Context: Landing 1 is in: one writer for the ids at a drawn track's ends and their joins, in draw.rs and route.rs, 81 lines fewer, no result changed. Landings 2 (fixes both rare shapes; plan it now) and 3 (not beside T-7681 landing 2) of notes/T-7801-plan.md are left.
   - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
   - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
@@ -680,7 +683,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7739 [P2] {L:track-rework} Trains come back when full track gets room again (taking, 2026-12-25, agent t7739)
   - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
   - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
-- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764)
+- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Leung Choi Lane: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
