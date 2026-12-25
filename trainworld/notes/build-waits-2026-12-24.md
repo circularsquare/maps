@@ -1,4 +1,33 @@
 # Where builders' waiting goes, and what to do about it (2026-12-24)
+## Ready to land: 1. agents' Rust builds reuse unchanged code
+`sim/Cargo.toml`, `[profile.agent]`, line 131: `codegen-units = 16` becomes the two lines
+```
+# Above the crate's unit count (about 730), so rustc merges none: merged into 16, every edit reshuffled them and nothing was reused.
+codegen-units = 4096
+```
+and in the T-5738 comment above `lto`, "re-optimises all 16" becomes "re-optimises every unit". Nothing else changes.
+- **Measured** (section 3): two real edits rebuild in 47% and 45% of the processor time; the track suite gives the same result test by test and
+  costs no more to run; a build's peak memory is no higher; the track test build's disk use is the same (1.40 against 1.44 GB).
+- **Not measured, so the builder checks it:** 3 track tests (t7237b, t7313, t7314) that need T-007-real-nyc.save, absent from my copy, so they
+  failed alike under both settings; the demand suite, results and time (`test --full` runs it by itself, since Cargo.toml changed);
+  the demand WASM; that the game runs on a WASM built this way (I timed the build and never loaded it).
+- **The seed must be rebuilt once.** The setting is part of cargo's key, so the first build after it, in the seed and in every living tree, is a
+  full one (about 700 CPU seconds for the track tests alone). `warm-seed` starts from a copy of the old seed, so the old setting's files (up to
+  8 GB) would travel into every new tree. Empty `.tw-trees/_seed/target` first, then `agent_cargo.py warm-seed`. Living trees that rebase onto it
+  keep their old files beside the new ones: delete `sim/target/agent` there first, or let the tree close. 78 GB is free, the guard is 60.
+## Ready to build: 2. edit-work.mjs on the big save (the arithmetic is measured, the change is not run)
+Of 1,641 billion instructions, 1,307 are the 12 waypoint steps; the other 69 steps are 333. Hover and click run the same search (95 and 99, 380 and
+447, 118 and 121). Clicks only, without the longest line: about 565 billion, 3.5 to 4.5 min on a quiet machine. The typical save keeps every step.
+- `checks/lib/edit-steps.mjs`, the loop over `busy-waypoint`, `long-waypoint`, `loop-waypoint` (line 423): skip `long-waypoint` when
+  `playerSave.longest === false`; pass `playerSave.hovers === false ? null : a => a.via_path(...via)` as `trial`'s hover (it already takes none).
+  Say both in the comment above `runCity`.
+- `checks/edit-work.mjs`: `compareOn` works out `longest`: true on the typical save, and on the big one when
+  `git diff --name-only master -- trainworld/sim/src/track/net/aims.rs trainworld/sim/src/track/net/cycle.rs` in the tree names a file. It passes it
+  to both `--child` calls (line 339; line 252 checks the argument count). `runChildMode` puts `hovers: save !== 'big'` and `longest` in `playerSave`.
+  The report says when the longest line was left out.
+- `docs/code-map.md` line 540: 81 steps on the typical save, 75 on the big one (78 with the longest line). CLAUDE.md's "2-3 minutes" to match.
+- What it stops telling: a change in the hover's own code around the search, on the big save only. For less than 3.5 min, run the waypoint steps in a
+  second child and keep master's counts in a file.
 
 Sources: builders' background outputs (159 test runs today with one start each), 34 run records left in living trees
 (`agent-cargo-runs.jsonl`), 101 `finish-*.log`, 81 `guard.log`. Progress lines come once a minute, so sums from them are up to
@@ -26,21 +55,26 @@ half a minute a run low.
    tests (another target); the check shares nothing either. Antivirus is on and was not measured.
 6. **The core queue has no order.** Whoever asks when cores come free gets them. A game check waited 19 minutes for 2 cores while builds that
    came later started.
-## 3. Trial of fix A (scratch copy, own target folders, 3 claimed cores, below normal, 20:39 to 21:18)
-| Build | 16 units, now | 4096 units |
+## 3. Trial of the setting (scratch copy, own target folders, 3 claimed cores, below normal, 20:39 to 21:59)
+Wall seconds / CPU seconds. The machine was full all evening, so judge by CPU. One run each.
+| Step | 16 units, now | 4096 units |
 |---|---|---|
-| Cold: wall / CPU seconds | 1085 / 723 | 626 / 700 |
-| Edit of c409ef0c9 (2 files, 100 lines): wall / CPU | **392 / 596** | **238 / 278** |
-| Units reused after that edit | not read here; 0 in the living trees | 704 of 728 |
+| Cold build of the track tests | 1085 / 723 | 626 / 700 |
+| Edit 1, c409ef0c9 (2 files, 100 lines) | 392 / 596 | 238 / 278 |
+| Edit 2, b43f4e9a3 (9 files, 360 lines) | 301 / 529 | 132 / 239 |
+| Track suite, 1,476 tests, run only | 831 / 334 | 267 / 306 |
+| Its result | 1,431 pass, 42 ignored, 3 fail for the missing save | the same, test by test |
+| Most memory rustc reported | 4.0 GB | 3.8 GB |
+| Disk, two sessions kept | 1.44 GB | 1.40 GB |
+| Track WASM, cold | 268 / 357 | 442 / 383 |
+| Track WASM, edit 2 taken back out | 139 / 274 | 72 / 141 |
 
-One edit, one run each, on a busy machine: trust the CPU column (53% less) over the wall (39% less), and the cold walls not at all. The 24 redone units
-are still 35 of 97 MB: three hold the crate's Vec, iterator and drop code (11.5, 5.2, 4.7 MB) and any edit may touch them.
-**Not done: the 9-file edit, the full suite under both settings, and so the check that test results and test time are the same.** Fix A must not
-land before that. The driver (`drive2.py`, log `logs/trial.out`, in this session's scratchpad `bw/`) was still on those steps at 21:18.
+After edit 1, 704 of 728 units were reused. The 24 redone are still 35 of 97 MB: three hold the crate's Vec, iterator and drop code (11.5, 5.2 and
+4.7 MB) and most edits touch them, so this is near the floor without splitting the crate.
 ## 4. Fixes, best first
 | Fix | Saves | How often a day | What it could break |
 |---|---|---|---|
-| A. Stop merging units: `codegen-units = 4096` in `[profile.agent]` | about 40% of an edit's build, 154 of 392 s; on today's 770 min of compiling about 5 h | about 145 builds, plus full suites; WASM not tried | agent builds only (`release` and `wasm` don't inherit it, so the shipped game is unchanged). Tests may run slower: not measured. Rebuild the seed once |
+| A. The setting above | about half of an edit's build; on today's 770 min of compiling, 5 to 6 h | about 145 builds, plus full suites | agent builds only: `release` and `wasm` don't inherit it, so the shipped game is unchanged |
 | B. World run at idle priority while builds run; hover counts and compile checks claimed and pinned | the same type check took 275 s at 20:47 and 54 s at 20:58 | every evening build | the world run is slower in the evening |
 | C. Builder rebases just before its full suite | the landing's rerun, median 11 min, when master's `sim/` hasn't moved since | 20 of 40 landings reran today | nothing: the landing already skips only when the tested `sim/` is the landed one |
 | D. No separate compile check before a filtered run | 0.7 min a run | about 150 | a typing mistake shows after the wait for cores, about a minute in (28 in 684 runs). The full `check` before a report stays |
@@ -67,13 +101,5 @@ The demand figure diff is run by hand by the orchestrator, not by finish, though
 Over 2 minutes, and how each gets quicker:
 - **Full suite**: A and E for its length, C for the rerun. Keep both runs: the builder's fails one time in seven, and the landing's guards against
   two changes that pass alone and fail together.
-- **WASM**: A may help (same profile, not tried). A landing already reuses its own tree's build for the main tree; C lets it reuse the builder's too.
-- **edit-work, big save**: section 6.
-## 6. edit-work.mjs on the big save, back to about 3 minutes
-It did 1,641 billion instructions for T-7735's tree; 1,307 of them are the 12 waypoint steps. The other 69 steps are 333 (2.8 min on a quiet
-machine). Each place runs the same search twice, once for the hover and once for the click: 95 and 99, 380 and 447, 118 and 121.
-1. On the big save, count the click only (it contains the hover's search). The typical save keeps all 12 steps; they cost it seconds.
-2. Run the longest line (447) only when the tree changes the route search (`track/net/aims.rs`, `cycle.rs`) or with a `--long` flag.
-3. Run the waypoint steps in a second child beside the main steps, and keep master's counts in a file (they don't change for the same build
-   and save): two processes at a time, as now. That is 333 billion beside about 230: about 3 min quiet, by arithmetic, not run. What it stops telling: a change in the hover's own code around
-the search, on the big save only.
+- **WASM**: A (half the processor time on an edit, section 3). A landing already reuses its own tree's build for the main tree; C lets it reuse the builder's too.
+- **edit-work, big save**: change 2 above.
