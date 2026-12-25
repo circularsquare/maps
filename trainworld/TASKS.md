@@ -167,7 +167,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7738 [P3] {L:edit-speed} Small edits on a huge save answer in a second
   - Context: One player with about 573 lines timed small edits on 0.5.1.1: platform sides 2.3 to 3.6 s, line color 1.9 s, blueprint level 3.4 to 5 s. Master may already be faster in part (3737fc986, cc993f3ce), not measured. Few saves are this big.
   - Goal: Each of these takes under 1 s on the big player save
-  - Other: notes/player-bugs-2026-12-24.md, Third look
+  - Other: notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
 - T-7744 [P2] {L:edit-speed} Hovering a waypoint on a loop is quick (taking, 2026-12-24, agent t7744)
   - Context: On the big player save a waypoint hover on loops costs 117 to 285 billion instructions (30 s and more). Loops have no floor, so every place is fully priced, and mirror_of compares every stretch of a lap with every other. Planned (notes/T-7744-plan.md); after T-7724, before T-7727 landing B.
   - Goal: The hover answers within a few seconds
@@ -765,7 +765,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Shek Pai: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
-  - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md
+  - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya
 - T-7767 [P2] {L:track-rework} Unreachable stop says when a crossover is what's missing
   - Context: Seven players: two-way track meets one-way double track, trains can get in but not back, and the game says 'Unreachable stop' with no place. Its hint, set the one-way track to both ways, may not fix it; a crossover does.
   - Goal: The stop says why trains can't get back, and the joint is marked
