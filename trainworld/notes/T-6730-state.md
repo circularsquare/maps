@@ -31,25 +31,24 @@ is the table described under "Next step".
 5. The multiplier, last.
 Told to her as staying wrong: India to Bangladesh about 45,000 a day against a real 3,800 (nearby trips over a crowded border).
 
-**The last run, NOT DONE: `cand`** = pot 2.5 x W + draw by people x income + regional income on the leaving side, all together. It was
-stopped before it started, for the account move; there are no `cand` figures. To run it (2 to 3 min, one core, dry, claims its own core),
-from `C:\Users\anita\projects\maps\artifacts\trainworld\scratch\t6730-plan\r14`:
+**The last run, done 12-24, 22:10 (new session): `cand`** = pot 2.5 x W + draw by people x income + regional income on the leaving side.
+Dry, nothing written to the pipeline. Whole output: `artifacts/trainworld/scratch/t6730-plan/r14/report.md`, "The candidate". Rerun with
+`start_head.py calc8.py` in that folder (it reads the committed market rows; a rebuild in progress breaks `start.py`). Keep the `.npz` files, `calc3.py` to
+`calc5.py`, `rows_head.json` and `scratch/t7600/s2/income2/place_income.csv` (none is in git).
+- World at x1.2: 15.43M a day (today 19.40M, targets 10.47M; the landed fit 16.02M). Pot at 2 x W 15.10M, at 3 x W 15.77M: its size hardly moves the total.
+- Per person per year, today / real / cand: Netherlands 12.5 / 4.7 / 7.1, France 6.5 / 1.7 / 2.9, Britain 3.0 / 3.4 / 4.4, US 0.92 / 0.91 / 1.34, Japan
+  1.87 / 0.47 / 0.82, China 0.09 / 0.21 / 0.31, India 0.03 / 0.04 / 0.09, Egypt 1.34 / 0.15 / 0.26, Norway 3.5 / 7.4 / 9.3, New Zealand 1.1 / 1.9 / 2.5.
+- Real beats the whole of no border only in Iceland (1.17) and Macau (1.12), so Norway and New Zealand are mended.
+- Big cities, share of the country's trips abroad: Tokyo 36% (people 31.5%), Paris 16% (18.8%), London 28% (21.7%), New York 7.6% (6.7%), Mexico City
+  11.5% (17.2%), Bangkok 22% (27.4%). Tokyo to Korea 9,524 a day (today 44,763; the landed fit 14,656).
+- India to Bangladesh 48,427 (real 3,796), Japan to China 69,604 (14,995), China to India 44,071 (1,859), US to Canada 190,131 (108,947).
+- **The day-trip multiple has to follow the model**: held at the old mix, US to Mexico's own overnight trips come out 25% over the count, Germany to Austria's 9%.
 
-    C:/Users/anita/projects/maps/venv/Scripts/python.exe start.py calc8.py > calc8.txt 2>&1
+**Next step.** The table was put to her 12-24 night with open points 1 and 2 as one question ("ok to go with this version?") and point 3 stated as
+staying wrong. No answer yet. After her yes: rewrite T-6730-plan.md (yardstick, density, distance, regional income, landings A3, B, C, D, F, G as in
+T-7600-joint.md; E and everything for "elsewhere" gone), have it checked, send T-7600 what changed (draw by people x income: joint file section 6).
 
-`calc8.py` compiles but has never been run: check its first output. It covers the whole table for her and the multiple check. Keep until then
-the `.npz` files and `calc3.py` to `calc5.py` in that folder and `scratch/t7600/s2/income2/place_income.csv` (none is in git). Finished
-results are in `r14/report.md`: "World as one country" and "A faraway pot of its own" (the pieces run apart: `p25i`, `p25r`).
-Nothing was written to `border_factors.json`, and nothing of this session is running.
-- Do not pin the day-trip multiple to the old mix: the multiple makes the model's own overnight trips equal the overnight count, so
-  it has to follow the model's mix. The helper agrees by the formula, except where the cap on all visits applies; `calc8.py` tests it.
-
-**Next step.** Put one table to her: today / real / candidate, trips per person per year by country, a few pairs, big cities' shares;
-recommend open points 1 and 2, state 3 plainly. After her yes: rewrite T-6730-plan.md (yardstick, density, distance, regional income,
-landings A3, B, C, D, F, G as in T-7600-joint.md; E and everything for "elsewhere" gone), have it checked, send T-7600 what changed.
-
-**Loose ends.** The world data orchestrator was sent a note that T-6846's old visitors rule must not be built (queued, never
-confirmed read); T-6846 is now planned in the T-7600 session.
+**Loose end closed:** T-6846's task says not to build the old visitors rule; it is planned in the T-7600 session.
 
 ## (12-23, late evening, and earlier on 12-24)
 
