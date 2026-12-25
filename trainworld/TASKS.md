@@ -951,8 +951,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Holiday places. Hold lifted by Anita 12-25. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad (12-25), abroad list yes (12-25: 'im pertty happy with holiday list too'). Home list of 53 places yes (12-25, to the T-7600 session: 'yeah, seems fine.'). After H3b, tell the T-7600 session when the switch rows exist: it makes the home sizes again on them.
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
   - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (405 files, data/work/osm_hotels). From tree t6846 take only what H1 names. No hotel data for Jordan, Syria, Lebanon.
-- T-7075 [P3] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
-  - Context: Her 12-18: attraction trips use one 14.4 km decay (halving every 10 km, like airports), against 1 km for social outings. Tourists' half should start at T-6846's hotel points with a short decay, locals' half a shorter one, each place with its own tourist share from attractions_json.py. Sim change (trainworld orchestrator) plus one data column.
+- T-7075 [P4] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
+  - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Tourists' half would start at T-6846's hotel points, locals' half with a shorter decay, by each place's tourist share. Not urgent, her 12-25: 'the park being in the game as an attraction rpobably works well enough for the local trips'. Sim change plus one data column.
   - Goal: Attraction trips are about as long as real visits: tourists from hotels near the sights, locals from across town.
 - T-7077 [P3] {L:world-rebuild} {after:T-6846} Far visitors reach remote attractions
   - Context: Her 12-18: attraction trips are all local (drawn from people near each place). T-7070's 10% area limit cut 1.1B visits a year, mostly at remote places whose visitors travel far (Mount Rushmore 2.4M to 0.3M, Jiuzhaigou, Chichen Itza). Those visits could arrive as long trips to the place's zone, beside T-6846's hotel visitors, counted once.
@@ -974,6 +974,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). The plan is final and checked (2c5185b1e, 12-25): 0.3 on nearby trips, no ceiling at GTMD's all visits, totals to hit 11.88M and 10.38M a day. Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
   - Goal: The fit gives the numbers per country pair that the switch will read
   - Other: notes/T-6730-plan.md section A3
+- T-7840 [P3] {L:world-rebuild} {after:T-6846} Holiday visitors arrive at the hotels inside a zone
+  - Context: Anita 12-25: 'ok, if u think its easy. if it tunrs out to be hard we dont have to do it urgently.' Hotels choose the 6 km zone, but inside it arrivals follow people and jobs, 1-2 km off around Disney World. Zone files get rooms by square; the sim reads one arriving share per square.
+  - Goal: In Orlando's hotel zones, holiday arrivals follow hotel rooms; ordinary arrivals and all totals are unchanged
+  - Other: notes/T-7600-holidays.md section 2, Follow-up (60 to 80 min, a guess). For 0.6 only if it stays small; else later. Pipeline half world data's, sim half the trainworld orchestrator's
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
