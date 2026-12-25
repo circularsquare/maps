@@ -42,12 +42,12 @@ total is put right by the fit. The old plan stored it per zone, which cost a 3 h
 
 | | Today | Real | New |
 |---|---|---|---|
-| World, a day | 19.40M | 10.59M | 12.08M |
+| World, a day | 19.40M | 10.73M | 12.21M |
 | Per person per year: Netherlands | 12.5 | 4.7 | 5.7 |
 | France | 6.5 | 1.8 | 2.2 |
 | Britain | 3.0 | 3.4 | 3.5 |
 | Norway | 3.5 | 7.3 | 7.4 |
-| US | 0.92 | 1.00 | 1.08 |
+| US | 0.92 | 1.08 | 1.15 |
 | Japan | 1.87 | 0.47 | 0.55 |
 | China | 0.09 | 0.21 | 0.23 |
 | India | 0.03 | 0.04 | 0.06 |
@@ -134,7 +134,9 @@ ratio is held at 1; it then asserts number x ratio, with no cap.
 - `fx`, `tx`: the function the rows step will call in F, called here directly, so fit and game can't differ. If T-7600's `fh` function isn't in master yet, A3 writes the shared one in `market_zones.py` (country or world by a flag), with W and 1.4 as constants beside
   it; T-7600 C moves them to `longhaul.json`. Not earlier: every key there is copied into the registry's rule, and a new one redoes every row.
 - Levels go: `FAR_LEVEL`, `NEAR_LEVEL` (T-7600's landing A put it there), `far_levels`, `near_levels`, `no_border`'s two factors, the open-area read. The "no border" of a pair is its unit trips.
-- Unchanged: the ladder of targets, the lift, closed at a tenth, the hand table.
+- **The ceiling at GTMD's all visits goes** (Anita, 12-25: "i think lets drop this ceiling i think it would juts be more fun this way"). `self.cap` keeps only an official count of all visitors (NaN elsewhere, not `self.gtmd`), so a survey's or an official overnight count x its day-trip multiple stands as it is. The 8 directions held to an official count stay held (Hong Kong to China, Singapore to Malaysia).
+  112 directions rise, 143,000 legs a day in all: US - Mexico both ways 76,000, Finland - Estonia 11,500 to 28,300, Denmark - Sweden 38,300 to 59,500 (`scratch/t6730-plan/r15/noceil47.txt`). `why()` and the "held to" texts, `targets()`'s comment and T-6730-targets.md's rules table follow.
+- Unchanged: the rest of the ladder of targets, the lift, closed at a tenth, the hand table.
 - **Between H2's pass and the switch**, `near_open` belongs to `zone_nh` while the rates `g` still come from `zone_ng`, so a fit on master is off at holiday places by the ratio of the two sums. Run A3's fit before the pass; after it, only the fits in the switch tree count
   (H3b moves `border_fit.py` to `zone_nh` and `hol`).
 - A worker runs `--dry` only. The orchestrator's run writes `border_factors.json`, then `gtmdview_plan.py`. Nothing in the game reads either yet.
@@ -168,7 +170,7 @@ moves W, so compare trips. Both can run on the tree's rows because A3 takes noth
 ## Done when (set before the first run)
 
 - **B**: the rows run after the fill gives master's rows byte for byte but for the new field; `market_check.py` 0 problems.
-- **A3**: every pair with a target within 1% of target x built share + lift x room in the fit's own trips; a closed pair at a tenth of its open figure; world total within 4% of 12.08M and targets within 2% of 10.59M before the destinations' built share goes in (the what-if counted on the field), and both printed after it; unit trips on the field and as counted printed for Macau, Hong Kong, Luxembourg,
+- **A3**: every pair with a target within 1% of target x built share + lift x room in the fit's own trips; a closed pair at a tenth of its open figure; world total within 4% of 12.21M and targets within 2% of 10.73M before the destinations' built share goes in (the what-if counted on the field), and both printed after it; unit trips on the field and as counted printed for Macau, Hong Kong, Luxembourg,
   Bahrain, Macau to China, Kinshasa to Brazzaville, Lesotho to South Africa and Cambodia to Vietnam, any gap over 30% explained; the table under "What it gives" printed again, with nothing in it a player would call obviously wrong.
 - **D**: 5 typed in a sandbox holds, survives save and reload, passes the shared-save check; undo then redo returns to it after 3 s.
 - **F**, in the tree, new rows against step 3's:

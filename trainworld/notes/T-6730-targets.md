@@ -30,7 +30,7 @@ distance: in EMP that holds from 140 km up, and abroad is lower under it (30% to
 | | Pairs | Target |
 |---|---|---|
 | Hand table | the 5 written guesses in `border_targets.json` | the guess, as today |
-| Official count | any pair in the table of official counts below; the 35 in use all touch and are open | kind *overnight*: count x the pair's day-trip multiple, never above all visits, never under the count. Kind *all visitors*: the count as it stands. No limit at no border |
+| Official count | any pair in the table of official counts below; the 35 in use all touch and are open | kind *overnight*: count x the pair's day-trip multiple, never under the count, never above an official count of all visitors where the pair has one (12-25, hers: the ceiling at GTMD's all visits is dropped; the built code still has it until A3). Kind *all visitors*: the count as it stands. No limit at no border |
 | Rule 1 | a survey's overnight count (Eurostat, StatCan, INEGI), touching or not | the same as an official overnight count |
 | Rule 2 | touching, only GTMD's own figure | the lower of all visits and the pair's no-border legs |
 | GTMD | don't touch, only GTMD's own figure | all visits, no limit |
