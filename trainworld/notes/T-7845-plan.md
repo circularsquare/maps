@@ -1,5 +1,7 @@
 # T-7845: a broken line says what is wrong and what to build
 
+**Call made mid-build, 12-25 16:46 (orchestrator, answering t7845's question 1):** Yes, carry on in the same hosted game at zoom 15 with the shorter span: a call that missed the view before any track was laid is a setup slip, not a failed check. One more such slip is fine too if the reason is new; name them in the report. Question: "Both setup calls of play.mjs drawTrack hit outside the view x292 at zoom 16 before track placement because drawTrack recenters on the mean. CLAUDE allows one setup retry, now used. May I continue the same hosted game at zoom 15 with the shorter screen span, as I recommend, or leave game evidence for later?"
+
 **Anita, 12-25**: "i dont really understand whats going on with gaps. it seems liek gap UI is a bit confusing / people arehaving trouble understanding it." A player with 294 lines (1798098835): some lines stopped for want of a turnback "and the player can't tell how to fix them".
 What was tried by hand: `artifacts/trainworld/review/detour-tour/gaps.txt`, pictures `gap-1-no-track.png` to `gap-4-one-way.png` there.
 
