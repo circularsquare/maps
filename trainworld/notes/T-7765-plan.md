@@ -22,68 +22,69 @@ Seven stores: the tab's core cap, its intercity mark, the retry flag in the load
 Not shown. **For it:** 10 of the 12 lost-map reports have 4 or 8 GB, against 12 of 40 others, and none of 13 players with 32 GB lost it. **Against:** two have 16 GB, one had 4 lines, one had no game open, and two had finished their trips. 5 of the 9 with a known moment were calculating, but so were 13 of 27 others with big saves. No report measures memory. A dead tab is only a page that never closed: memory is the likely cause, not a proven one. A worker or the track model can also hit its own 4 GB limit on a computer with plenty free. **The chain holds either way:** each step means less to draw, to hold or to calculate, and it reacts to the failure, never to a reading of memory. If the cause is something else, the cost is lighter settings, and one button undoes them.
 
 ## 3. The rule
-**When a game fails, its next opening is one step lighter than the one that failed, whatever failed. The save keeps its step until the player presses "Reload with my settings", raises the setting, or a new version comes.**
-1. **Lower quality map** (T-7759). Comes along with every step below when the page was lost. Kept for the whole browser: the map is made before a game is picked.
-2. **Fewer cores:** half, never more than Auto gives, while it ran more than 1.
-3. **No intercity trips,** on 1 core.
-4. **No trips.** Failed here too: today's "Ran out of memory" screen, or the lost map's.
-- A step that lowers nothing is skipped (a phone starts at 1 core without intercity trips, so 4 is its first). "Less detail" leaves the chain: it saves 0 to 3% (T-3071, T-4086) and changes the player's own setting for good.
-- **Lighter settings that fail while loading go straight to 4,** as today: at most two failed loads in a row.
-- **A map lost with nothing calculating takes only step 1, the first time.** One bad moment must not turn intercity trips off (Anita, 12-24). If the map was already lower, it takes the next step like the rest.
-- **Halving live is step 2 taken.** The game goes on, so its map stays as it is, and there is no note: Settings says "Running on 1 core to fit in memory", as today. The next failure is counted from what the page opened with, so 3 cores cut to 1 and then a dead tab gives 1 core, as today.
-- **The last worker failing in play takes its step at once,** so Save and reload opens lighter by itself and "Play without intercity trips" isn't needed.
-- **Calculate trips** puts the save back to step 3, on 1 core. Failing again while loading: 4.
+**When a game fails, its next opening is one step lighter, whatever failed.** The steps: a lower quality map; half the cores (never more than Auto gives); no intercity trips, on 1 core; no trips. A step that lowers nothing is skipped (a phone starts at 1 core without intercity trips). A lighter opening that fails while loading goes straight to no trips.
 
-**What keeps its own handling, and why**
-- *What the page does at the moment of failure:* halve and go on, save and reload, pause, or the full screen. A lost map can't be reloaded by the page itself: Chrome lifts its block only for a reload the player starts. Only what comes next is shared.
-- *The track model:* no step. Its memory is its own, no step makes it smaller, and the one case explained was a single read growing past 3 GB (T-7599). The reload gives it all back.
-- *A save that finds no memory on 1 core:* no step. Nothing was lost and a reload could lose the edits. Closing tabs is the help.
-- *Refused at the start:* step 1 only. No game is open yet, and the loss before it already took that save's step.
-- *The size warning:* a guess before anything failed. Its button stays the player's choice for that save in that tab, with no note.
-- *A game in no slot yet:* its entry waits in the tab and moves to the save once it has a slot. A dead tab with none still gets the screen. *A tab closed or a map lost in the background:* no step.
+| Failure | Next opening | Kept |
+|---|---|---|
+| **Seen by the game:** the map lost while calculating, or a worker's memory running out in a load or in play with none left to halve | the next step and the lower map | with the save (the lower map: in the browser, since the map is made before a game is picked) |
+| **Guessed:** the tab vanished | the next step, map unchanged | in this tab, as today. With the save when that save's last session also ended badly |
+| **The map lost with nothing calculating** | the lower map only. The next step too when that save's last session also ended badly | with the save |
+| Graphics refused at the start | the lower map only | in the browser |
+
+- **"Ended badly" is one mark on the save** (`once`), set by a vanished tab or a map lost with nothing calculating. A session that played with its trips and closed with its map drawing removes it. So a power cut, or one bad moment, is forgotten, and another save's loss never counts (Anita, 12-24: one bad moment never takes trips).
+- **A duplicated tab is no crash.** The save's lease works at that point, by reading: the clock worker of the first tab holds a browser lock named after the save, and `navigator.locks.query()` can be asked from the page before anything opens. If another tab holds it, the save opens as after a tab closed in the background: nothing lowered, nothing marked, no warning. It is asked only when a vanished tab's mark is found, and not when the page reloaded itself (`caught`). A browser without locks behaves as today. A tab that really crashed has let go of its lock (saveFile.ts says so of the browser; not run).
+- **Going back:** "Reload with my settings" clears this save's step and mark, the lower map, and this tab's cap and intercity mark; never another save's. Raising the cores or reloading under the intercity box clears this save's step too. A new version clears all.
+- **Calculate trips** puts a kept "no trips" back to the step before it. Failing while loading: no trips again.
+- **Unchanged:** halving the workers live (the tab only, no note), a save that finds no memory, the track model running out (no step makes it smaller), the size warning and its button, "Play without intercity trips", a game in no slot, and the start menu's warning (her 11-23 call; it costs no lines, since its code stays).
+- **"Less detail" leaves the chain:** it saves 0 to 3% (T-3071, T-4086) and ticks the player's own setting for good.
 
 ## 4. How it is built
-1. **New `game/lighter.ts`,** the only owner; it imports no game code, since cores, settings and loading all read it. One record in localStorage, `{build, plain, card, ratio, line, saves: {[slot]: {step, cores?, untried?}}}` (T-7759's, moved here from graphicsInfo.ts), and the same entry shape in sessionStorage for a game with no slot or the player's own choice (`chosen`). `openWith(slot)` fixes what this page runs; `failed({loading, idle, peak})` works out the next step from that and writes it; `cameBack()`; `coresCut(n)`; `played()` clears `untried`; `slotKnown(slot)`; `mySettings()` clears it all. Each write reads the storage again and changes only its own save (two tabs).
-2. **The steps are one table,** a row a step: name, whether there is anything left to lower, what it sets. Another step is one more row.
-3. **oomRetry.ts** keeps only the page's part: reopen after a dead tab, save and reload after the last worker. **loading.ts** calls `failed` for a dead tab, the last worker, `demandStopped` "memory", and a map lost on a visible page (at the loss, not 6 s later); `cameBack` when the map returns. The dead tab's page is not alive, so the next page calls it, from the load mark's slot and peak cores.
-4. **Readers:** `poolSize` takes `cores`; `marketOff` takes step 3 up; `startLoad` turns step 4 into `noTrips`; `?continue=1` must give its slot first. `?demandWorkers` skips step 2. Settings: ticking intercity trips or picking more cores than the game runs calls `mySettings()` at the tick.
-5. **Counts:** the graphics line also says what the page opened with: "graphics context refused (calculating, again, fewer cores)". A dead tab gets a line too, "tab died (loading, fewer cores)": today one that reopens is counted nowhere, so nobody can tell whether the steps help. No server change.
-6. **Changelog,** replaces T-7759's idea for this half: "when a game crashes, it opens lighter next time: a lower quality map and fewer cores, then without intercity trips, then without trips".
+1. **map/graphicsInfo.ts:** T-7759's record gains `saves: {[slot]: {step?, cores?, once?}}` in place of `slot` and `calc`. Each write reads the storage again and changes one save (two tabs).
+2. **oomRetry.ts,** the only owner of the chain. The steps are one ordered table. `retryPlan` only works out the next step from what the page ran; it no longer sets the cap. `failed(slot, "seen" | "guessed" | "idle")` marks or keeps it. `openLighter(choice)` replaces `lightEnough` and most of `retryDiedLoad`: it applies the step through what exists already (`rememberPoolCap`, `dropMarket`, `noTrips`) and calls `startRetry`, so the note shows at each opening.
+3. **loading.ts:** calls `failed` when a visible page loses its map (at the loss, not 6 s later; "calculating" is the first figures not in, or `solving()`) and at `demandStopped` "memory". A map that comes back puts the save's entry and the lower map back. `pagehide` removes `once`. `lastLoadDied` takes "open in another tab" and treats it as `hidden`.
+4. **main.ts:** `await` the lock question before `lastLoadDied()`; the module already waits like this further down. `?continue=1` must give its slot to `openLighter`.
+5. **TopBar.tsx:** a game without trips because of the chain says so, with both buttons, for as long as it lasts. **RetryNote.tsx:** one note at a time, as now: the step's, then the lower map's when the map is lowered.
+6. **crashCount.ts:** the graphics line also says what the page opened with, "graphics context refused (calculating, again, fewer cores)", so the counts tell whether each step helps.
+7. **Changelog, raw:** "when a game stops working, it opens lighter next time: fewer cores, then without intercity trips, then without trips".
+- **The check's missed readers:** `marketChanged` and `marketRun` keep working, since the intercity mark stays where it is. FeedbackPanel's `keepLossLine` and `lossLine` stay in graphicsInfo.ts.
 
-## 5. Deleted, and the size
-- `RetryPlan`, `lightEnough`, `playWithoutIntercity`, `withoutIntercityUrl`; `RetryKind`, `startRetry`, `loadRetried`, `nextIsRetry` and the mark's `retry`; `DIED_SLOT`, `diedSlot`, `setDiedSlot` and `died` in StartMenu, saveRun and MemoryWarn; `lostCalculatingTwice`, `calculateOnceMore`, `noteLostCalculating`, `calcLosses`, `clearCalcLosses`, `calcLossNoted`, `lostCalculatingBefore` and `coresPicked`'s phone case; `rememberPoolCap`, `rememberedPoolCap`, `forgetPoolCap`, `forgetPoolCapAtLeave`; `NoMarket`, `noMarket`, `setNoMarket`, `dropMarket`, `marketSlot`, `restoreMarket`; the "detail" step.
-- **Lines, estimated from the files: about 225 out, 145 in, so 80 fewer** (tests about even). Seven stores become one record, plus its tab copy for a game with no slot. Strings: 6 out, 3 in.
-- **About 100 minutes, one landing.** Splitting it would leave two chains side by side in between. A builder who meets design calls, so Opus. Old tab keys die with the tab, and old records with the version.
+## 5. Size
+- **Out, about 120 lines:** `lostCalculatingTwice`, `calculateOnceMore`, `noteLostCalculating`, `calcLosses`, `clearCalcLosses`, `calcLossNoted`, `lostCalculatingBefore`, `coresPicked`'s phone case, `lightEnough`, the "detail" step with its note and report words, `retryDiedLoad`'s branches. **In, about 95.** So about 25 fewer, an estimate by reading. If the builder ends above today's count, item 6 goes first.
+- **About 75 minutes, one landing** (was 100). Opus.
+- **Cut from the last version:** the new file `lighter.ts` and moving every store into it; removing the "Play without intercity trips" buttons; a count of vanished tabs. The tab's cap, intercity mark, retry flag and died slot stay as they are today.
 
 ## 6. Texts
-One set for every cause. "Crashed" is true for a dead tab as well as a lost map, where "ran out of memory" is a guess. Six notes would otherwise say the same three things.
+One set, true in every case: "stopped unexpectedly" fits a lost map, a full memory, a vanished tab and a power cut, and names no cause. The lower map is said only where the map is lowered.
 | Old | New |
 |---|---|
-| "This game ran out of memory, so it loaded again with fewer cores." and her OK'd "The map's graphics stopped working in this game, so it now loads with fewer cores and a lower quality map." | "This game crashed, so it now loads with fewer cores and a lower quality map." |
-| "This game ran out of memory, so it loaded again without intercity trips." and her OK'd "The map's graphics stopped working in this game, so it now loads without intercity trips and with a lower quality map." | "This game crashed, so it now loads without intercity trips and with a lower quality map." |
-| T-7759's "The map's graphics stopped working, so the map is now drawn in lower quality." | "The game crashed, so the map is now drawn in lower quality." |
+| "This game ran out of memory, so it loaded again with fewer cores." | "This game stopped unexpectedly, so it now loads with fewer cores." |
+| "This game ran out of memory, so it loaded again without intercity trips." | "This game stopped unexpectedly, so it now loads without intercity trips." |
+| "The map's graphics stopped working, so the map is now drawn in lower quality." (T-7759) | "The game stopped unexpectedly, so the map is now drawn in lower quality." (a full memory lowers it too) |
+| "Trips aren't calculated for this game." (after a failure; kept for a game opened so on purpose) | "This game stopped unexpectedly, so its trips aren't calculated." with "Calculate trips" and "Reload with my settings" |
 | "This game ran out of memory, so it loaded again in less detail." | deleted |
-| "Play without intercity trips" (button, two places) | deleted: Save and reload and Try again now do it. The failed load's screen shows "Play without demand" there |
-| "This game ran out of memory the last time it loaded." with Open anyway / Cancel | deleted: the save opens lighter by itself. **This undoes her call of 11-23 (T-3940), so it needs her yes.** If no, the question stays and reads `untried`, 5 lines more |
-Reused: "Reload with my settings" on all three notes; "Trips aren't calculated for this game." / "Calculate trips". Notes 1 and 3 go after 45 s and come back at each opening; the intercity one stays until closed.
+Not needed: her two OK'd texts, "The map's graphics stopped working in this game, so it now loads with fewer cores and a lower quality map." and "... without intercity trips and with a lower quality map." Reused: "Reload with my settings", on every note and in the top bar. Unchanged: "This game ran out of memory the last time it loaded.", "Play without intercity trips", "Load without intercity trips". Strings: 4 out, 4 in.
 
 ## 7. What a player notices, against 0.5.1.1
-- **Computer:** after a lost map while calculating, the game opens lighter (0.5.1.1: the same settings every time, until twice on 1 core). A second crash opens it without trips (0.5.1.1: "Ran out of memory"). Closing the browser no longer brings the crash back. Other games opened in that tab keep their full cores.
-- **Phone:** the first crash opens the game without trips and with a lower quality map (0.5.1.1: "Ran out of memory", or two lost maps). A map lost with nothing calculating only lowers the map.
-- **Lighter than before, for some:** a crash because other programs were open used to be forgotten with the tab; now fewer cores or no intercity trips stay with that save until the button or a new version. So does a live halving, which only Settings mentions. A save left without trips stays so at later openings, its money standing still, until Calculate trips. One memory crash lowers the map for every game in that browser. Two map losses with nothing calculating, even days apart, take a phone's trips.
+- **Computer:** after the map is lost while calculating, the save opens lighter, in any tab, until they go back. A crash while loading the lighter game opens it without trips (0.5.1.1: "Ran out of memory"). A lone vanished tab acts as today, apart from the texts.
+- **Phone:** the first vanished tab opens the game without trips, in that tab (0.5.1.1: "Ran out of memory"). One map lost while calculating is enough for no trips, with a lower quality map (0.5.1.1: two).
+- **Lighter than before:** a lost map or a full memory now stays with the save; two bad endings in a row do too. One of the seen failures lowers the map for every game in that browser.
+
+**Known edges, left alone** (rare, or only a slightly lighter opening with the button beside it)
+- A power cut or restart with the tab restored: one lighter opening in that tab, on a phone without trips, as on master. Two in a row for the same save are kept.
+- Other games opened in the same tab after a lighter one also get fewer cores until the tab closes, as today. A save at fewer cores that fails while loading weeks later goes straight to no trips.
+- On a phone with its own defaults, "Calculate trips" and "Reload with my settings" do nearly the same. A save open in another tab shows "Autosave off" in place of the no trips line.
 
 ## 8. Done
 - `npm run test:ts --prefix trainworld/app src/game/oomRetry.test.ts`, `npm run test:ts --prefix trainworld/app src/game/crashCount.test.ts`, `npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts`, `npm run check --prefix trainworld/app`, `node trainworld/checks/i18n.mjs`, `node trainworld/checks/gates.mjs --change fix`
-- **Expected results that change** (oomRetry.test): 1 to 3 (the died slot and the tab's cap are gone), 5 to 7 (the save's entry, not the tab's mark; no detail step), 8 (the button is gone), 9 (`untried`), 10 to 12 (one loss is a step), 13 (also a lower map). crashCount.test: the new words.
-- **New cases:** each cause from 3 cores gives the same entry; 3 -> 1 -> dies loading -> no trips; a step played through, then a crash -> the next step only; an idle loss -> map only, again -> next step; a map that comes back -> entry as before; live halving -> cores kept, map unchanged; two tabs, two saves; `mySettings` leaves nothing; a game with no slot carries its entry into its slot.
-- **One game run** (script `artifacts/trainworld/scratch/t7628/game.mjs`, `deviceScaleFactor` 2, the typical save, a new tab each time): lose the map while calculating -> 1 core, lower map, note; put a dead tab's mark back -> no trips; Calculate trips -> final figures without intercity trips; the button -> everything back. It shows the steps are taken, not that they save a weak laptop: the counts do that.
-- **Docs:** ui-panels.md "Loading" and the intercity paragraph, architecture.md's solving workers paragraph, one row in DECISIONS.md for the orchestrator (T-3072's "for the tab only" and T-3940's warning end). Edit time: none. Derived state: none. Track rules: none.
-- **How sure (a judgement):** the chain does what it says, 90%. That it saves most laptops that lose the map: 50%.
+- **Expected results that change** (oomRetry.test): 6 (no detail step: straight to no trips), 10 (no phone case; a phone's 4 picked cores go to 1 through the chain), 11 and 12 (one loss while calculating is a step; figures no longer clear it). crashCount.test: the new words.
+- **New cases:** seen from 3 cores -> kept, 1 core; that load fails -> no trips; vanished once -> this tab only, a new tab opens whole; vanished twice -> kept; vanished, a good session, vanished -> this tab only; open in another tab -> nothing lowered, no warning; idle loss on save A, then on B -> no step for either; idle twice in a row on A -> a step; a map that comes back -> entry as before; the button on A leaves B's step.
+- **One game run:** copy `artifacts/trainworld/scratch/t7628/game.mjs` into the builder's own scratch folder (the allowlist runs nothing else). `deviceScaleFactor` 2, the typical save, a new tab each time: lose the map while calculating -> 1 core, lower map, the two notes; lose it again while loading -> no trips, the top bar line; Calculate trips -> final figures; the button -> everything back; then a second page on the same save with the first page's session storage copied in -> opens whole.
+- Docs: ui-panels.md "Loading" and architecture.md's solving workers paragraph. Edit time: none. Derived state: none. Track rules: none. Limits: none. **How sure (a judgement):** the chain does what it says, 90%. That it saves most laptops that lose the map: 50%.
 
 ## Production files
-- trainworld/app/src/game/lighter.ts (new), trainworld/app/src/game/oomRetry.ts#*, trainworld/app/src/game/oomRetry.test.ts#*, trainworld/app/src/game/loading.ts#*, trainworld/app/src/game/crashCount.ts#*, trainworld/app/src/game/crashCount.test.ts#*, trainworld/app/src/game/ui.ts#startMarket#marketOff#dropMarket#restoreMarket
-- trainworld/app/src/map/graphicsInfo.ts#*, trainworld/app/src/map/overlay.ts#msaaHere, trainworld/app/src/map/mapView.ts#createMap, trainworld/app/src/main.ts#startLoad#urlChoice, trainworld/app/src/workers/demandClientCores.ts#poolSize#coresPicked#rememberPoolCap#forgetPoolCap, trainworld/app/src/workers/demandClientMemory.ts#memoryShort#restartForSave
-- trainworld/app/src/workers/demandClient.ts, trainworld/app/src/workers/clockSaves.ts#calculateTrips, trainworld/app/src/workers/clockClient.ts, trainworld/app/src/ui/RetryNote.tsx#*, trainworld/app/src/ui/SettingsTab.tsx#CoresRow#IntercityCheck, trainworld/app/src/ui/saveRun.tsx#runSave
-- trainworld/app/src/ui/StartMenu.tsx, trainworld/app/src/ui/MemoryWarn.tsx, trainworld/app/src/ui/DemandStopped.tsx, trainworld/app/src/ui/LoadingScreen.tsx, trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json, trainworld/docs/ui-panels.md, trainworld/docs/architecture.md
+- trainworld/app/src/game/oomRetry.ts#*, trainworld/app/src/game/oomRetry.test.ts#*, trainworld/app/src/game/loading.ts#*, trainworld/app/src/game/crashCount.ts#graphicsLine#startCrashCount, trainworld/app/src/game/crashCount.test.ts#*
+- trainworld/app/src/map/graphicsInfo.ts#*, trainworld/app/src/main.ts#urlChoice#showStartMenu, trainworld/app/src/workers/demandClientCores.ts#coresPicked, trainworld/app/src/workers/clockSaves.ts#calculateTrips, trainworld/app/src/workers/saveFile.ts#leaseSlot
+- trainworld/app/src/ui/RetryNote.tsx#*, trainworld/app/src/ui/TopBar.tsx#SaveNotice, trainworld/app/src/ui/SettingsTab.tsx#CoresRow#IntercityCheck
+- trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json, trainworld/docs/ui-panels.md, trainworld/docs/architecture.md
 
 VERDICT: simplest
