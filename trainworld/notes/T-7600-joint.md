@@ -38,6 +38,8 @@ These may be in any release or hotfix in between.
 - T-6730 A3 (the fit follows her calls, 60) and C (the pipeline writes the world sums, 75). Visitors file (110). Income per place (a table, 45).
 - **One data pass** (market only, 2.5 to 3 h of machine time) for world sums and visitors at once. It runs only when section 2 is answered, and **writes every changed sum under a
   new name**, so master's rows step goes on reading the old ones. The world queue is empty while it runs.
+- **Tell world data a few days before** the data pass and before the switch days: from about 4 January it builds Libya, Mauritania, Senegal, Mali and neighbours, and Sri Lanka, several days of queue. Countries added in
+  between also need rows under the new names.
 
 ## 4. The switch days
 
