@@ -10,7 +10,7 @@ A place draws faraway trips by its people (x density^0.75), plus **extra people 
 1. **Any place: 100 people per hotel room beyond the usual number** for its people in its country, x the share of guests from home. Below the usual number: nothing.
 2. **Places on a hand list: the list's number in place of rule 1.** One number a place, in millions of people. Her call 12-24: rooms alone leave Orlando and Okinawa far too low.
 3. Density does not multiply the extra (tested, worse).
-4. **Nearby trips: 50 people a room, and no list number except Jeju's** (counted pairs of 100-300 km in the US and Japan are missed alike at about 40). The hand numbers are for faraway trips: on nearby ones they would double Orlando's.
+4. **Nearby trips: 50 people a room, and no list number except Jeju's and Dalmatia's** (counted pairs of 100-300 km in the US and Japan are missed alike at about 40). The hand numbers are for faraway trips: on nearby ones they would double Orlando's.
 5. Travelers from abroad: a second number a place, from its share of visitors from abroad (Hurghada 95%, hers). The trips abroad session drafts that list.
 
 It replaces today's resort boost, the six countries without one, and Japan's 79 towns' own rule.
@@ -57,8 +57,16 @@ Her answer to the first list: "these boosts seem fine. how did u decide what to 
 - **A fault it showed:** taking half of the nearby arrivals off a visitor total dropped places people fly to. Phu Quoc's zone is mostly the mainland (Rach Gia), whose nearby trips were counted as the island's. Cancun, Sicily, Sardinia, Corsica, Boracay, Kota Kinabalu, Gran Canaria,
   Bodrum, Natal, Foz do Iguacu, Samui, Lanzarote and Gold Coast are new for it. The list: `artifacts/trainworld/review/holiday-places.md`.
 - **Still missed by both:** places reached by car or train and without a counted pair (the Alps, Rimini, lakes, national parks, Gangneung); airports whose place is not built or far off (Ishigaki, Miyako, Bozeman, San Andres, Key West, Queenstown's own); countries with thin flight data (Russia, India, Vietnam);
-  small countries with no faraway pot (Greece, Croatia, Austria, Switzerland); seasons.
+  seasons.
 - The scan's other names are hubs or airports in a small zone beside their city (Beibei, Gaochun, Xinzheng, Hiep Hoa, Indaiatuba): not holiday places.
+
+## Third pass: hubs out, small countries in (her two questions, 12-24 late)
+
+- "denver seems dubious to me. isnt that just a transfer hub?" **Yes: Denver and Salt Lake City are off the list.** The US counts put people changing planes on the hub's pairs (`research/us-long-trips-nhts-vs-nextgen.md`), and the other places short without being holiday places were hubs too (Atlanta, Charlotte).
+  The rest solved again without them (`hand2.py`, 14 places, also without Miyazaki, Nagasaki, Wakayama): US all pairs 1.95x off (2.07 rooms), Japan 1.81 (1.97). Miami's counts may hold some changing planes too; not separable.
+- On Greece: "i would imagine its impact as like we shift travel from athens/athens suburbs to the aegean". **She is right, and rule 1's nearby half already does it** (`small.py`; arrivals from 100 km up, M a year, no holidays / rooms / real visitors): Rhodes, Kos and the Cyclades 0.60 / 2.55 / 1.6; Crete 1.01 / 2.10 / 1.2 (1.5 flyers);
+  Corfu 0.52 / 2.08 / 0.2; Tyrol 1.15 / 2.18 / 1.5; Salzburg 1.34 / 2.52 / 2.2; Graubunden 1.84 / 2.47 / 1.9; Istria 0.70 / 0.85 / 0.9. Only Dalmatia is short: nearby number 0.6M, 0.74 to 1.17 (1.2 real). So the list holds two nearby numbers, Jeju's and Dalmatia's. What I told her first, that the list "wouldn't help"
+  small countries, was about the faraway number only. The rooms may be too strong for Corfu.
 
 ## The attractions data (her idea, 12-24)
 

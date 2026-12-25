@@ -85,8 +85,8 @@ Both kinds are built from the same constants in `longhaul.json`, one stored sum 
 - faraway: `u_ref_people`, `TH` (0.75, the draw), and `pull_off` (`market_pull.json`: who sees no resort boost).
 
 Rule to write down: *a retune of trips abroad must not move domestic trips: a constant on this list that has to change for one kind gets a value of its own for it first.* A test pins every value on the list and names the
-rule (landing C). **T-6730's landing F (step 4) separates the border weights**: its C stores sums of their own for trips abroad (`zone_wg`, `zone_wt`), F makes trips abroad read them, and the four border numbers are then
-domestic only; F and G keep them in `longhaul.json` and `market_zones.Field` (agreed). Free to move for trips abroad alone: the distance curve `G` and `D1_km` (domestic has its own 1.4), `Rt`, `THo`,
+rule (landing C). **T-6730's landing F (step 4) separates the border weights**: trips abroad then read one number a place (`near_open`) and one per country pair, and the four border numbers are domestic
+only; F and G keep them in `longhaul.json` and `market_zones.Field` (agreed). Free to move for trips abroad alone: the distance curve `G` and `D1_km` (domestic has its own 1.4), `Rt`, `THo`,
 `eps_t`, `pull_gamma_x`.
 
 ## What is stored
@@ -122,7 +122,7 @@ Order: A, then 0 (it deletes a test file A's test leans on; both may be built at
 - Seen by a player: "No intercity trips are modeled here yet." (`CityInspector.tsx:167`) would show for a city with no trips to other places: for no city today (the fewest is 33 a day each way).
 - Done when: the three `figures` lines under "Solve work" give master's "market loads hash", t1148 its 4 PASS lines, and the Rust tests pass with only the elsewhere checks gone (`tests.rs` 1646-1653, 2979-2982, 3232-3373, `t4632.rs`, `t4199.rs`).
   The loads hash can't see a shifted selection answer, so also **one game run** on the typical save (`play.mjs`), in the tree and in master: open the same selection with longer trips; its totals, places and far zones are the same.
-- T-6730 gets smaller: `zone_ag`, `zone_at` and `--abroad` were only for this number, so its B, C and F drop them. Compared: T-5998, which built half of it, 41 + 25 min.
+- T-6730 gets smaller: `zone_ag`, `zone_at` and `--abroad` were only for this number, so it drops them (its rewritten plan stores no sums per zone at all). Compared: T-5998, which built half of it, 41 + 25 min.
 
 ### A. The border fit keeps its near level (world data) - 20 min
 - `pipeline/border_fit.py#Inputs`: `NEAR_LEVEL` US 0.910, JP 0.802, open area 1.149, default 0.856, beside `FAR_LEVEL` (60-63), read by a `near_levels` like
@@ -134,7 +134,7 @@ Order: A, then 0 (it deletes a test file A's test leans on; both may be built at
 - `intercity.rs#PairRule#pair_rule#Zone#Place`: a `home` flag on the pair (domestic or abroad), and one function that gives a zone's or place's **four numbers for that pair**: leaving nearby and faraway, arriving nearby and faraway.
   In B it returns today's `g`, `t`, `a`, `ta` for both kinds. The four fields are renamed (`rate_g`, `rate_t`, `draw_a`, `draw_ta`), so the Rust compiler finds every caller that reads them directly.
 - **All four, so nobody goes through these callers twice**: C changes only the domestic faraway leaving answer (`pop`); the visitors step gives foreign travelers an arriving weight of their own (`T-6730-plan.md` L2); T-6730's F changes the two leaving
-  answers abroad (`g_ab`, `t_ab`). T-6730's landing E is not built.
+  answers abroad (nearby `g` x `near_open`, faraway `pop`). T-6730's landing E is not built.
 - Callers: `intercity/market.rs#apart#directed#eachway#eachway_split#place_residents#eachway_with#place_eachway#zone_place_eachway#zone_row_each`, `ClosedPlace`; `intercity/selection.rs#zone_longer_all`
   (its sums over far places, leaving and arriving, kept apart for domestic and abroad); `intercity/api.rs#place_trip_bands`; `intercity/corridor_file.rs#TripPrep`; `intercity/borders.rs#near_scale`, whose pairs all cross a border.
   Find them by name: landing 0 has moved the lines, and has deleted the `..._rule` copies in `borders.rs`.
