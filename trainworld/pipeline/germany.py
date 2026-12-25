@@ -25,6 +25,7 @@ from shapely.geometry import mapping, shape
 
 import build_city as b
 import england
+import row_caches
 
 VG250_URL = "https://daten.gdz.bkg.bund.de/produkte/vg/vg250-ew_ebenen_1231/aktuell/vg250-ew_12-31.utm32s.gpkg.ebenen.zip"
 VG250_IN_ZIP = "vg250-ew_12-31.utm32s.gpkg.ebenen/vg250-ew_ebenen_1231/DE_VG250.gpkg"
@@ -47,63 +48,51 @@ def _vg250(layer, kreise):
     return df
 
 
-def _cached_geojson(path, make):
-    if not os.path.exists(path):
-        feats = make()
+def _layer_file(name, layer, kreise):
+    """The path of a VG250 layer's areas in the Kreise, as a GeoJSON."""
+    path = raw(name)
+    if not row_caches.holds_units(path, lambda p: p["ars"][:5], kreise):
+        feats = [{"type": "Feature", "properties": {"ars": r.ARS, "name": r.GEN, "ewz": int(r.EWZ)},
+                  "geometry": mapping(make_valid(r.geometry))} for r in _vg250(layer, kreise).itertuples()]
         with open(path + ".part", "w", encoding="utf-8") as f:
             json.dump({"type": "FeatureCollection", "features": feats}, f)
         os.replace(path + ".part", path)
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)["features"]
+    return path
 
 
 def kreise_boundary(city, kreise):
     """Write the Kreise as one GeoJSON for tier0's `boundary_file`; its path."""
-    out = raw(f"{city}_kreise.geojson")
-
-    def make():
-        df = _vg250("vg250_krs", kreise)
-        return [{"type": "Feature", "properties": {"ars": r.ARS, "name": r.GEN, "ewz": int(r.EWZ)},
-                 "geometry": mapping(make_valid(r.geometry))} for r in df.itertuples()]
-    _cached_geojson(out, make)
-    return out
+    return _layer_file(f"{city}_kreise.geojson", "vg250_krs", kreise)
 
 
 def gemeinden(city, kreise):
     """[(ARS, name, polygon, population)] for the Gemeinden of the Kreise."""
-    def make():
-        df = _vg250("vg250_gem", kreise)
-        return [{"type": "Feature", "properties": {"ars": r.ARS, "name": r.GEN, "ewz": int(r.EWZ)},
-                 "geometry": mapping(make_valid(r.geometry))} for r in df.itertuples()]
-    feats = _cached_geojson(raw(f"{city}_gemeinden.geojson"), make)
+    with open(_layer_file(f"{city}_gemeinden.geojson", "vg250_gem", kreise), encoding="utf-8") as f:
+        feats = json.load(f)["features"]
     return [(f["properties"]["ars"], f["properties"]["name"], make_valid(shape(f["geometry"])), float(f["properties"]["ewz"]))
             for f in feats]
 
 
-def zensus_squares(city, boundary):
-    """Zensus 2022 100 m squares inside the boundary: lat, lon, residents. Cached small."""
+def zensus_squares(boundary):
+    """Zensus 2022 100 m squares inside the boundary: lat, lon, residents."""
     import zipfile
     from pyproj import Transformer
-    cache = raw(f"zensus2022_100m_{city}.npz")
-    if not os.path.exists(cache):
-        path = england._get(ZENSUS_URL, raw(os.path.basename(ZENSUS_URL)))
-        t = Transformer.from_crs("EPSG:4326", "EPSG:3035", always_xy=True)
-        w, s, e, n = boundary.bounds
-        xs, ys = t.transform([w, w, e, e], [s, n, s, n])
-        with zipfile.ZipFile(path) as z:
-            df = pd.read_csv(z.open(ZENSUS_CSV), sep=";", usecols=["x_mp_100m", "y_mp_100m", "Einwohner"])
-        df["Einwohner"] = pd.to_numeric(df["Einwohner"], errors="coerce")
-        print(f"  Zensus 2022 100 m: {len(df):,} squares in Germany, {df.Einwohner.sum():,.0f} residents, "
-              f"{df.Einwohner.isna().sum():,} without a figure", flush=True)
-        df = df[(df.x_mp_100m >= min(xs) - 100) & (df.x_mp_100m <= max(xs) + 100) &
-                (df.y_mp_100m >= min(ys) - 100) & (df.y_mp_100m <= max(ys) + 100) & (df.Einwohner > 0)]
-        lon, lat = Transformer.from_crs("EPSG:3035", "EPSG:4326", always_xy=True).transform(
-            df.x_mp_100m.to_numpy(float), df.y_mp_100m.to_numpy(float))
-        shapely.prepare(boundary)
-        ok = shapely.contains_xy(boundary, lon, lat)
-        np.savez_compressed(cache, lat=lat[ok], lon=lon[ok], pop=df.Einwohner.to_numpy(float)[ok])
-    z = np.load(cache)
-    return z["lat"], z["lon"], z["pop"]
+    path = england._get(ZENSUS_URL, raw(os.path.basename(ZENSUS_URL)))
+    t = Transformer.from_crs("EPSG:4326", "EPSG:3035", always_xy=True)
+    w, s, e, n = boundary.bounds
+    xs, ys = t.transform([w, w, e, e], [s, n, s, n])
+    with zipfile.ZipFile(path) as z:
+        df = pd.read_csv(z.open(ZENSUS_CSV), sep=";", usecols=["x_mp_100m", "y_mp_100m", "Einwohner"])
+    df["Einwohner"] = pd.to_numeric(df["Einwohner"], errors="coerce")
+    print(f"  Zensus 2022 100 m: {len(df):,} squares in Germany, {df.Einwohner.sum():,.0f} residents, "
+          f"{df.Einwohner.isna().sum():,} without a figure", flush=True)
+    df = df[(df.x_mp_100m >= min(xs) - 100) & (df.x_mp_100m <= max(xs) + 100) &
+            (df.y_mp_100m >= min(ys) - 100) & (df.y_mp_100m <= max(ys) + 100) & (df.Einwohner > 0)]
+    lon, lat = Transformer.from_crs("EPSG:3035", "EPSG:4326", always_xy=True).transform(
+        df.x_mp_100m.to_numpy(float), df.y_mp_100m.to_numpy(float))
+    shapely.prepare(boundary)
+    ok = shapely.contains_xy(boundary, lon, lat)
+    return lat[ok], lon[ok], df.Einwohner.to_numpy(float)[ok]
 
 
 def zensus_population(city, boundary, sig, kreise):
@@ -111,7 +100,7 @@ def zensus_population(city, boundary, sig, kreise):
     to the nearest signal cell), scaled to each Gemeinde's EWZ; tier0's `population` hook."""
     import h3
     from scipy.spatial import cKDTree
-    lat, lon, pop = zensus_squares(city, boundary)
+    lat, lon, pop = zensus_squares(boundary)
     index = {int(c): i for i, c in enumerate(sig["h3"])}
     cell = np.array([index.get(h3.str_to_int(h3.latlng_to_cell(la, lo, 9)), -1) for la, lo in zip(lat, lon)])
     miss = cell < 0

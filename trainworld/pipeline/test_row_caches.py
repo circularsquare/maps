@@ -3,6 +3,7 @@ lad_dec2023_uk_bgc.geojson).
 
     venv/Scripts/python.exe -m unittest trainworld/pipeline/test_row_caches.py
 """
+import json
 import os
 import sys
 import tempfile
@@ -33,6 +34,23 @@ class RowCaches(unittest.TestCase):
                 self.assertEqual(run.reused_caches("bgc", time.time()), [own.name])
                 run.clear_row_caches("bgc")
             self.assertEqual([p.exists() for p in shared + [own]], [True, True, False])
+
+    def test_pages_of_the_row_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            ca = Path(d) / "data/raw/ca"
+            ca.mkdir(parents=True)
+            for n in ("da_ott_0.json", "da_ott_2000.json", "ct_ott_0.json", "da_otta_0.json", "da_ott_x_0.json"):
+                (ca / n).write_text("x")
+            self.assertEqual(sorted(p.name for p in row_caches.existing("ott", d, d)), ["ct_ott_0.json", "da_ott_0.json", "da_ott_2000.json"])
+
+    def test_a_file_of_other_units_is_not_reused(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "dus_kreise.geojson"
+            self.assertFalse(row_caches.holds_units(p, lambda q: q["ars"], ["05111"]))
+            p.write_text(json.dumps({"features": [{"properties": {"ars": a}} for a in ("05111", "05116")]}))
+            self.assertTrue(row_caches.holds_units(p, lambda q: q["ars"], ["05116", "05111"]))
+            for units in (["05111"], ["05111", "05116", "05158"]):
+                self.assertFalse(row_caches.holds_units(p, lambda q: q["ars"], units))
 
 
 if __name__ == "__main__":

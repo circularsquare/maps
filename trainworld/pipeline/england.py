@@ -23,6 +23,7 @@ from shapely.geometry import shape
 
 import build_city as b
 import row_caches
+import shared_lock
 
 ARC = "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/{}/FeatureServer/{}/query?where=1%3D1&outFields={}&outSR=4326&f=geojson"
 ITL3_URL = ARC.format("ITL3_JAN_2025_UK_BGC_V2", 1, "ITL325CD,ITL325NM")
@@ -256,7 +257,7 @@ def bres_sectors(city, lat, lon, jobs):
 def itl3_boundary(city, units):
     """Write the city's ITL3 units (codes) as one GeoJSON for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_itl3.geojson")
-    if os.path.exists(out):
+    if row_caches.holds_units(out, lambda p: p["ITL325CD"], units):
         return out
     with open(_get(ITL3_URL, raw("itl3_jan2025_uk_bgc.geojson")), encoding="utf-8") as f:
         fc = json.load(f)
@@ -264,8 +265,7 @@ def itl3_boundary(city, units):
     missing = set(units) - {ft["properties"]["ITL325CD"] for ft in feats}
     if missing:
         raise ValueError(f"ITL3 units not found: {sorted(missing)}")
-    with open(out, "w", encoding="utf-8") as f:
-        json.dump({"type": "FeatureCollection", "features": feats}, f)
+    shared_lock.write_atomic(out, json.dumps({"type": "FeatureCollection", "features": feats}))
     return out
 
 

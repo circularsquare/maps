@@ -25,6 +25,7 @@ from shapely.geometry import mapping, shape
 
 from geom import overlay, unite
 import build_city as b
+import row_caches
 
 MOIS_URL = "https://jumin.mois.go.kr/downloadCsv.do?searchYearMonth=month&xlsStats=1"
 # Province (sido) codes and names, as OSM and the registration table write them.
@@ -91,7 +92,8 @@ def districts_file(city):
     """The districts (OSM, by name inside their province) clipped to land, as a GeoJSON with
     code, name, romanised name and people; its path."""
     out = raw(f"{city}_districts.geojson")
-    if os.path.exists(out):
+    wanted = units(city)
+    if row_caches.holds_units(out, lambda p: p["code"], [u[0] for u in wanted]):
         return out
     import pyogrio
     import routes
@@ -116,7 +118,7 @@ def districts_file(city):
     feats, missing = [], []
     w, s, e, n = unite(list(prov.values())).bounds
     sea = unite(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
-    for code, sido, name, pop in units(city):
+    for code, sido, name, pop in wanted:
         parts, srcs, latins = [], [], []
         for osm_name in REGIONS[city].get("osm_names", {}).get(code, [name.split()[-1]]):
             sel = (lower["name"].to_numpy() == osm_name) & in_prov[sido]
@@ -161,12 +163,11 @@ def districts(city):
 def boundary_file(city):
     """The districts dissolved, for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_outline.geojson")
-    if not os.path.exists(out):
-        g = unite([d[1] for d in districts(city)]).buffer(0)
-        with open(out + ".part", "w", encoding="utf-8") as f:
-            json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
-                                                                   "geometry": mapping(g)}]}, f)
-        os.replace(out + ".part", out)
+    g = unite([d[1] for d in districts(city)]).buffer(0)
+    with open(out + ".part", "w", encoding="utf-8") as f:
+        json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
+                                                               "geometry": mapping(g)}]}, f)
+    os.replace(out + ".part", out)
     return out
 
 

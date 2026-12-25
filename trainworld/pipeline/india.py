@@ -22,6 +22,7 @@ from shapely.geometry import mapping, shape
 from geom import overlay, unite
 import build_city as b
 import england
+import row_caches
 
 # OSM name -> (admin_level, label, 2011 district code, Census 2011 population). Source: Census 2011
 # PCA, DDW_PCA2721..2724_2011_MDDS (censusindia.gov.in/nada catalog 6708-6711), sub-district rows;
@@ -90,7 +91,7 @@ def units_file(city):
     label, district, 2011 and 2020 population; its path."""
     extract, wanted = b.CITIES[city]["extract"], UNITS[city]
     out = raw(f"{city}_units.geojson")
-    if os.path.exists(out):
+    if row_caches.holds_units(out, lambda p: p["name"], wanted):
         return out
     import pyogrio
     import routes
@@ -129,12 +130,11 @@ def units(city):
 def boundary_file(city):
     """The units dissolved, for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_outline.geojson")
-    if not os.path.exists(out):
-        g = unite([u[1] for u in units(city)]).buffer(0)
-        with open(out + ".part", "w", encoding="utf-8") as f:
-            json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
-                                                                   "geometry": mapping(g)}]}, f)
-        os.replace(out + ".part", out)
+    g = unite([u[1] for u in units(city)]).buffer(0)
+    with open(out + ".part", "w", encoding="utf-8") as f:
+        json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
+                                                               "geometry": mapping(g)}]}, f)
+    os.replace(out + ".part", out)
     return out
 
 

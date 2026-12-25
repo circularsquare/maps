@@ -747,6 +747,33 @@ def gb_file_units(iso, adm, pop=None, skip=(), url=None):
     return gb_read(iso, path, pop, skip)[0]
 
 
+def drawn_units(iso, src):
+    """{unit id: (name, lon/lat geometry)} of a country's plan units (`src`: its `unit_sources` entry) as the source file
+    draws them, read in seconds: no de facto lines or gap fill, no plan state. A level's missing file is left out."""
+    if src["kind"] == "Natural Earth admin 0":
+        return {uid: (name, to_ll(g)) for uid, name, g in territory_units(iso)}
+    if src["kind"] == "Census counties":
+        df = pyogrio.read_dataframe(f"zip://{COUNTIES}")
+        return {r.GEOID: (r.NAMELSAD, r.geometry) for r in df.itertuples() if COUNTY_ISO.get(r.STATEFP, "USA") == iso}
+    if src["kind"] in ("NUTS3", "ITL3"):
+        uid, name = ("NUTS_ID", "NAME_LATN") if src["kind"] == "NUTS3" else ("ITL325CD", "ITL325NM")
+        gj = json.loads((ROOT / src["file"]).read_text(encoding="utf-8"))
+        return {f["properties"][uid]: (f["properties"][name], shape(f["geometry"])) for f in gj["features"]}
+    out = {}
+    pop = Pop() if iso in GB_SPLIT_FAR else None
+    for level in sorted(set(src["urls"]) | {src["level"]}):  # Malaysia's Sabah is ADM2 under an ADM3 plan
+        path = RAW / "geoboundaries" / f"{iso}_{level}.geojson"
+        if not path.exists():
+            continue
+        for f in json.loads(path.read_text(encoding="utf-8"))["features"]:
+            if f["geometry"] is None:
+                continue
+            uid, g = f["properties"]["shapeID"], shape(f["geometry"])
+            for k, part in enumerate([g] if pop is None else [to_ll(q) for q in far_parts(to_moll(g), pop)]):
+                out[uid if k == 0 else f"{uid}~{k}"] = (f["properties"].get("shapeName") or "", part)
+    return out
+
+
 def state_lost(st, iso, have, pop=None):
     """[(unit id, name, Mollweide geometry)] of `iso`'s units at the plan state's level that state.pkl lacks
     and country_units takes today: the state predates T-2695, which takes a unit of the chosen level that the

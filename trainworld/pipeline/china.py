@@ -31,6 +31,7 @@ from shapely.geometry import mapping, shape
 from geom import overlay, unite
 import build_city as b
 import england
+import row_caches
 import tier0
 
 # Shanghai's 16 districts: OSM name -> pinyin. People come from the townships (china_totals.csv has only a Shanghai row).
@@ -263,7 +264,7 @@ def districts_file(city):
     the only one left, the province (admin_level 4) less every other district."""
     extract, wanted = b.CITIES[city]["extract"], DISTRICTS[city]
     out = raw(f"{city}_districts.geojson")
-    if os.path.exists(out):
+    if row_caches.holds_units(out, lambda p: p["name"], wanted):
         return out
     import pyogrio
     import routes
@@ -316,12 +317,11 @@ def districts(city):
 def boundary_file(city):
     """The districts dissolved, for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_outline.geojson")
-    if not os.path.exists(out):
-        g = unite([d[1] for d in districts(city)]).buffer(0)
-        with open(out + ".part", "w", encoding="utf-8") as f:
-            json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
-                                                                   "geometry": mapping(g)}]}, f)
-        os.replace(out + ".part", out)
+    g = unite([d[1] for d in districts(city)]).buffer(0)
+    with open(out + ".part", "w", encoding="utf-8") as f:
+        json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
+                                                               "geometry": mapping(g)}]}, f)
+    os.replace(out + ".part", out)
     return out
 
 

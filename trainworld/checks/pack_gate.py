@@ -28,6 +28,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 import contextlib
 import csv
 import datetime
+import functools
 import glob
 import hashlib
 import io
@@ -73,6 +74,9 @@ THRESHOLDS = {
     "pop_vs_fua_other": {"warn": (0.8, 1.3)},                    # census-built pack / the same
     "pop_vs_ghsl": {"fail": (0.7, 1.4), "warn": (0.85, 1.2)},    # GHSL-built pack / GHSL 2025 in its outline
     "pop_vs_ghsl_other": {"warn": (0.7, 1.4)},                   # census-built pack / the same
+    # the worst plan unit's GHSL people inside the outline: 0.004 where the unit was left out (Mettmann), 0.25-0.67 where
+    # the next pack or the border holds a town on the unit's edge
+    "plan_unit_people_in_pack": {"fail": (0.2, None), "warn": (0.5, None)},
     "near_main_piece_pop_share": {"fail": (0.95, None)},         # a city's people within NEAR_KM of its main piece
     "area_km2": {"warn": (None, 40000)},                         # big zones are fine (Anita, T-903); flags a runaway outline
     "jobs_per_resident": {"fail": (0.25, 0.7)},
@@ -99,6 +103,7 @@ THRESHOLDS = {
     "osm_land_share": {"warn": (None, 0.8)},
     "osm_top_place_jobs_share": {"fail": (None, 0.01)},          # tier 0 proxy jobs only
 }
+UNIT_PEOPLE_MIN = 5000        # a plan unit under this many GHSL people is a handful of 1 km pixels: not judged
 NEAR_KM = 20.0               # pieces of a city's outline this near its main one count with it
 FLEET_WIDEN = 1.5             # a figure outside the fleet's [min / 1.5, max x 1.5] WARNs
 WATER_MIN_RADIUS_M = 40.0     # a water test point is the polylabel of a polygon at least 80 m across there
@@ -437,6 +442,40 @@ def fua_people(moll, plan_row):
     return float(df.FUA_p_2015.sum()), [str(x) for x in df.eFUA_name]
 
 
+@functools.lru_cache(maxsize=4)
+def drawn_units(iso):
+    import plan_sources
+    return plan_sources.drawn_units(iso, read_json(PLAN)["unit_sources"][iso])
+
+
+def plan_unit_people(moll, plan_row):
+    """The share of its GHSL people inside the pack's outline, of the plan row's unit with the least: a unit the
+    pack was built without. In people, so water, islets and desert cut from the outline on purpose don't count."""
+    import shapely
+    import world_plan
+    if not (plan_row or {}).get("units"):
+        return {"skip": "no plan units"}
+    moll = shapely.make_valid(moll)
+    shapely.prepare(moll)
+    pop = world_plan.Pop(census=False)
+    shares, unread = [], []
+    for iso, ids in plan_row["units"].items():
+        drawn = drawn_units(iso)
+        for uid in ids:
+            if uid not in drawn:
+                unread.append(uid)
+                continue
+            name, g = drawn[uid]
+            x, y, p = pop.inside(shapely.make_valid(to_moll(g)))
+            if p.sum() >= UNIT_PEOPLE_MIN:
+                shares.append((float(p[shapely.contains_xy(moll, x, y)].sum() / p.sum()), name or uid, float(p.sum())))
+    note = f"; {len(unread)} units not in their source file: {', '.join(unread[:3])}" if unread else ""
+    if not shares:
+        return {"skip": f"no plan unit of {UNIT_PEOPLE_MIN:,} people" + note}
+    low = sorted(shares)[:3]
+    return {"value": low[0][0], "detail": f"of {len(shares)} units, least: " + ", ".join(f"{n} {s:.0%} of {p:,.0f}" for s, n, p in low) + note}
+
+
 _files = {}
 
 
@@ -554,6 +593,8 @@ def figures(city, reg, logs):
     row = plan_row(city, header)
     out["plan_people"] = row.get("people") if row else None
     out["gate_relax"] = (row or {}).get("gate_relax") or {}
+    with timed(city, "plan_unit_people_in_pack"):
+        out["plan_units"] = plan_unit_people(of["moll"], row)
     if reg.get("kind") != "zone":
         with timed(city, "pop_vs_fua"):
             out["fua"] = fua_people(of["moll"], row)
@@ -728,6 +769,8 @@ def checks_of(city, f, rates, browser, joint=None):
                   "detail": (f"{len(browser.get('checks', []))} checks" if ok else f"failed: {bad or browser.get('error', 'no result')}") + note})
     pop = f["pop"]
     c.append(judge("pop_vs_plan", pop / f["plan_people"]) if f.get("plan_people") else skip("pop_vs_plan", "no world plan row"))
+    u = f.get("plan_units") or {"skip": "no plan units"}
+    c.append(skip("plan_unit_people_in_pack", u["skip"]) if "skip" in u else judge("plan_unit_people_in_pack", u["value"], u["detail"]))
     fua = f.get("fua")
     if fua is None:
         c.append(skip("pop_vs_fua", "a zone, not a metro"))

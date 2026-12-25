@@ -186,6 +186,7 @@ each parked row:
 | `mean_commute_km` on a zone over 20,000 km² | relax |
 | `pop_vs_plan` on a row with census totals whose plan people are still GHSL's | relax with the census figure |
 | `pop_vs_plan` low, beside a metro | see whether the metro's pack holds the missing people. If so relax, and move the origin inside the zone's own outline |
+| `plan_unit_people_in_pack` | the pack was built without that unit: build the row again. Where the next pack was meant to hold the unit's people, relax, naming it |
 | `jobs_per_resident` low on every row | the World Bank's figure for the country is low: relax all, naming it |
 | `university_rate` near 0 with no national student figure to be found | relax, naming the missing figure |
 | anything else | leave parked, file a task with the reason |

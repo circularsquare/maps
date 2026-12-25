@@ -45,6 +45,7 @@ from shapely.geometry import mapping
 from geom import clip, overlay, poly_parts, unite
 import build_city as b
 import england
+import row_caches
 
 ESTAT_MESH = "https://www.e-stat.go.jp/gis/statmap-search/data?statsId={sid}&code={code}&downloadType=2"
 POP_MESH, JOBS_MESH = "T001141", "T001162"   # census 2020 and economic census 2021, 500 m, JGD2011
@@ -304,7 +305,7 @@ def boundary_file(city, prefs, far_islets=True, neighbours=None, refresh=False):
     (`osm_units.reclaimed`, T-3530), as one GeoJSON for tier0's `boundary_file`; its path.
     far_islets=False (stage 3 zones) leaves out uninhabited far islets."""
     out = raw(f"{city}_prefectures.geojson")
-    if not refresh and _has_reclaimed(out):
+    if not refresh and _has_reclaimed(out) and row_caches.holds_units(out, lambda p: p["pref"], prefs):
         return out
     if neighbours is None:
         neighbours = b.CITIES.get(city, {}).get("neighbours", ())

@@ -2,9 +2,8 @@
 local government areas; population, jobs and everything else are tier 0's.
 
 - **Outline and units**: OSM boundary=administrative relations at admin_level 6 (local government
-  areas) read from the Geofabrik extract, the units whose representative point lies in one of the
-  config's states (admin_level 4) plus named LGAs of neighbouring states, clipped to land by the OSM
-  coastline polygons and cached as a small GeoJSON (the .pbf is deleted after routes.py).
+  areas) read from the Geofabrik extract by name, clipped to land by the OSM coastline polygons and
+  cached as a small GeoJSON (the .pbf is deleted after routes.py).
 
     python pipeline/nigeria.py probe <id>    (lists the admin_level 4 and 6 relations in the config's box)
     python pipeline/nigeria.py <id>          (writes the units file, prints each unit's GHSL people)
@@ -20,12 +19,15 @@ from shapely.geometry import mapping, shape
 
 from geom import overlay, unite
 import build_city as b
+import row_caches
 
-# id -> (states whose LGAs are all taken (OSM admin_level 4 name), extra LGAs by OSM name, probe box)
+# id -> (LGAs by OSM name, the box they are read in)
 UNITS = {
     # Lagos State whole, and the three Ogun LGAs Lagos's built-up area runs into (Africapolis 2020's
     # Lagos agglomeration: Ota, Ifo, Mowe and Ibafo)
-    "lag": (["Lagos"], ["Ado Odo/Ota", "Ifo", "Obafemi Owode"], (2.6, 6.3, 4.4, 7.2)),
+    "lag": (["Agege", "Ajeromi/Ifelodun", "Alimosho", "Amuwo Odofin", "Apapa", "Badagry", "Epe", "Eti Osa", "Ibeju Lekki",
+             "Ifako/Ijaye", "Ikeja", "Ìkòròdú", "Kosofe", "Lagos Island", "Lagos Mainland", "Mushin", "Ojo", "Oshodi/Isolo",
+             "Shomolu", "Surulere", "Ado Odo/Ota", "Ifo", "Obafemi Owode"], (2.6, 6.3, 4.4, 7.2)),
 }
 
 
@@ -43,7 +45,7 @@ def _admin(city, levels):
     import pyogrio
     import routes
     pbf = routes.download(b.CITIES[city]["extract"])
-    w, s, e, n = UNITS[city][2]
+    w, s, e, n = UNITS[city][1]
     lv = ",".join(f"'{x}'" for x in levels)
     return pyogrio.read_dataframe(pbf, layer="multipolygons", columns=["osm_id", "name", "admin_level", "boundary"],
                                   where=f"boundary = 'administrative' AND admin_level IN ({lv})", bbox=(w, s, e, n))
@@ -57,24 +59,16 @@ def probe(city):
 
 
 def units_file(city):
-    out = raw(f"{city}_units.geojson")
-    if os.path.exists(out):
+    out, wanted = raw(f"{city}_units.geojson"), UNITS[city][0]
+    if row_caches.holds_units(out, lambda p: p["name"], wanted):
         return out
     import osm_water
-    states, extra, _ = UNITS[city]
-    df = _admin(city, ("4", "6"))
-    st = unite([make_valid(g) for g in df[(df.admin_level == "4") & df["name"].isin(states)].geometry])
-    if st.is_empty:
-        raise SystemExit(f"{city}: states {states} not found at admin_level 4")
-    lga = df[df.admin_level == "6"]
-    feats, picked = [], []
-    for _, r in lga.iterrows():
-        g = make_valid(r.geometry).buffer(0)
-        if r["name"] in extra or st.contains(g.representative_point()):
-            picked.append((r["name"], g, f"OSM r{r.osm_id}"))
-    missing = set(extra) - {p[0] for p in picked}
-    if missing:
-        raise SystemExit(f"{city}: LGAs {sorted(missing)} not found at admin_level 6")
+    df = _admin(city, ("6",))
+    lga = df[df["name"].isin(wanted)]
+    if sorted(lga["name"]) != sorted(wanted):
+        raise SystemExit(f"{city}: of the LGAs {sorted(wanted)}, OSM's admin_level 6 has {sorted(lga['name'])}")
+    feats = []
+    picked = [(r["name"], make_valid(r.geometry).buffer(0), f"OSM r{r.osm_id}") for _, r in lga.iterrows()]
     w, s, e, n = unite([g for _, g, _ in picked]).bounds
     sea = unite(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
     for name, g, src in picked:
@@ -97,14 +91,13 @@ def units(city):
 def boundary_file(city):
     """The units dissolved, for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_outline.geojson")
-    if not os.path.exists(out):
-        g = unite([u[1] for u in units(city)]).buffer(0)
-        # holes are lagoon no LGA relation covers (Lagos: one by Ikorodu); the water mask has them
-        g = shapely.MultiPolygon([shapely.Polygon(p.exterior) for p in getattr(g, "geoms", [g])])
-        with open(out + ".part", "w", encoding="utf-8") as f:
-            json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
-                                                                   "geometry": mapping(g)}]}, f)
-        os.replace(out + ".part", out)
+    g = unite([u[1] for u in units(city)]).buffer(0)
+    # holes are lagoon no LGA relation covers (Lagos: one by Ikorodu); the water mask has them
+    g = shapely.MultiPolygon([shapely.Polygon(p.exterior) for p in getattr(g, "geoms", [g])])
+    with open(out + ".part", "w", encoding="utf-8") as f:
+        json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
+                                                               "geometry": mapping(g)}]}, f)
+    os.replace(out + ".part", out)
     return out
 
 

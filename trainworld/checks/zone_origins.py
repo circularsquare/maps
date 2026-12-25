@@ -1,5 +1,5 @@
 """T-1762: every zone row (any status) whose plan origin lies outside the unit it leads with (source.unit_names[0]),
-with the distance; all countries whose units are geoBoundaries, NUTS3, ITL3 or Census counties.
+with the distance.
 Grouped zones (source.groups: Korea, Malaysia, Iran, Bangladesh, Ukraine, New Zealand ...) lead with their
 first unit, a ward or mukim that need not be where the zone's town is (T-4688: Wellington "194 km" and Christchurch
 "428 km" off an "Area Outside Ward"); their origin is measured from the union of the row's own units instead.
@@ -12,12 +12,14 @@ import sys
 from pathlib import Path
 
 import shapely
-from shapely.geometry import Point, shape
+from shapely.geometry import Point
 from shapely.ops import transform
 import pyproj
 
 sys.stdout.reconfigure(encoding="utf-8")
 TW = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TW / "pipeline"))
+import plan_sources  # noqa: E402
 planp = Path(sys.argv[1]) if len(sys.argv) > 1 else TW / "pipeline/world_plan.json"
 plan = json.loads(planp.read_text(encoding="utf-8"))
 real = json.loads((TW / "pipeline/world_plan.json").read_text(encoding="utf-8"))
@@ -28,22 +30,8 @@ cache = {}
 def units_of(iso):
     if iso in cache:
         return cache[iso]
-    src = real["unit_sources"][iso]
-    out = {}
-    if src["kind"] == "geoBoundaries":  # as the preflight reads them: every level, Malaysia's far parts split
-        sys.path.insert(0, str(TW / "checks"))
-        import country_preflight
-        out = country_preflight.units_of(iso, src)
-    elif src["kind"] == "NUTS3":
-        for f in json.loads((TW / src["file"]).read_text(encoding="utf-8"))["features"]:
-            pr = f["properties"]
-            out[pr.get("NUTS_ID") or pr.get("id")] = (pr.get("NAME_LATN") or pr.get("NUTS_NAME"), shape(f["geometry"]))
-    elif src["kind"] == "ITL3":
-        for f in json.loads((TW / src["file"]).read_text(encoding="utf-8"))["features"]:
-            pr = f["properties"]
-            out[pr.get("ITL325CD")] = (pr.get("ITL325NM"), shape(f["geometry"]))
-    cache[iso] = out
-    return out
+    cache[iso] = plan_sources.drawn_units(iso, real["unit_sources"][iso])
+    return cache[iso]
 
 
 rows = 0

@@ -450,7 +450,8 @@ timings: `notes/adding-a-city-history.md`; the notes of each task have the sourc
   curve before the build (it makes the signals cache). `routes.py tyo --extracts asia/japan/kanto`
   (Japan is not in `routes.EXTRACTS`). Place names need fugashi and unidic-lite in the venv
   (`japan.kanji_romaji`). A rebuilt pack's caches (`data/work/<id>.*`, the `osm_*_<id>` files under
-  `data/raw/`, `<id>_prefectures.geojson`) must go first, or the old extent's are reused. A Hokkaido
+  `data/raw/`) must go first, or the old extent's are reused; `<id>_prefectures.geojson` is made again by
+  itself when `prefectures` changes. A Hokkaido
   pack names subprefectures (`japan.SUBPREFECTURES`) or one municipality (`"01-01203"`).
   All packs use Japan's national reach. Japanese downloads go through curl
   (`japan._get`, T-441): KSJ's server, and Geofabrik's on a bad night, stall a Python request for

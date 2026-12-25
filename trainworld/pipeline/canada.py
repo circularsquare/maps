@@ -698,7 +698,7 @@ def ct_sectors(city, lat, lon, jobs):
 
 def plan_ct_sectors(city, lat, lon, jobs):
     """ct_sectors for any planned Canadian city: the tracts of every province in the pack's box."""
-    return _ct_sectors(f"{SUB}ct_{city}", "1=1", lat, lon, jobs)
+    return _ct_sectors(SUB + row_caches.CA_CT.format(city), "1=1", lat, lon, jobs)
 
 
 @functools.lru_cache(maxsize=1)
@@ -715,7 +715,7 @@ def plan_population(city, boundary, sig):
     cells in no such DA keep GHSL's people (an edge DA counted outside would pile its total on its few
     inside cells)."""
     import england
-    feats = arcgis.features(f"{SUB}da_{city}", DA_LAYER, fields="DAUID,OBJECTID", bbox=boundary.bounds)
+    feats = arcgis.features(SUB + row_caches.CA_DA.format(city), DA_LAYER, fields="DAUID,OBJECTID", bbox=boundary.bounds)
     units = []
     for f in feats:
         g = make_valid(shape(f["geometry"]))
