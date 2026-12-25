@@ -125,7 +125,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
-- T-7765 [P1] {L:loading} After lost graphics, a game loads with lighter settings
+- T-7765 [P1] {L:loading} After lost graphics, a game loads with lighter settings (taking, 2026-12-24, agent t7765)
   - Context: Landing B of notes/T-7759-plan.md, after T-7759 (landing A: plain drawing at pixel ratio 1). Laptops with big saves lose the graphics each time they open, since a computer does the same work again while a phone gets lighter settings. At least two players lost the map after trips had finished, so A may be enough for some.
   - Goal: A save whose map was lost on a computer opens with fewer cores, then without intercity trips, then without trips, and says so
   - Other: notes/T-7759-plan.md landing B, about 65 min
@@ -894,6 +894,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
   - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
   - Other: notes/checks-review-2026-12-24.md; drops and moving the full Rust tests wait for Anita
+- T-7779 [P3] {L:checks} No false moved rail alarm after a delete
+  - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
+  - Goal: That delete raises nothing, and a rail that really moves still does
+  - Other: notes/T-7762.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
