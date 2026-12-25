@@ -30,6 +30,8 @@
 
 **Call made mid-build, 12-25 14:02 (orchestrator, to t7681):** T-7739 (25a8e83e4) and T-7802 (ca36b02f1) are on master. After your two fixes and their tests, do the last rebase now instead of in a new resume: texts and docs are the overlap. Then the full Rust run, one typical edit-work count, typecheck and gates, and report Fate: done. T-7825 and T-7785 land meanwhile; no rebase for those.
 
+**Call made mid-build, 12-25 14:14 (orchestrator, answering t7681's question 1):** Yes, the app-only rebase once after the probes, check the sim hash is the same, then the typical count and typecheck, and report. If T-7785 (sim) is on master by then, leave it out as you can; if that isn't possible, take it and run the full Rust tests again. Question: "Final rebase onto f9fe296bd includes T-7739 and T-7802. WASM built. edit-work t7681 --saves typical stopped before measuring because the double click setting 659c2a6af changed app on master. No sim difference. Your message says no rebase for T-7825 and T-7785. May I rebase app-only once after the probes, verify sim hash identical, then run typical and typecheck? Alternative leave the count for landing. I recommend the app-only rebase if no new sim changes."
+
 Landing 1 (the row and the ring) is its own plan, `notes/T-7681-plan-1.md`, and goes first. This is the button, for 0.5.2 (Anita's yes, 12-24), redone after `T-7681-check2.md`, with the fixes of `T-7681-check3.md` (PASS WITH FIXES) worked in.
 Figures: probes in Node on the 17:39 build, not the running game. Scripts and output: `artifacts/trainworld/scratch/t7681/` (all/ and pay2.txt: stops set again; near/, use/ and geo.mjs: crossovers tried by hand; press.txt: the big save).
 
