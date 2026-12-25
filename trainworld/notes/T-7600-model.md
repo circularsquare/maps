@@ -51,6 +51,14 @@ Every long trip, by any way of travelling, is one of four kinds.
 
 ## For the holiday work
 
+- **Her earlier calls (12-17, T-6730.md lines 127-163, task T-6846) come first:** visitors are ADDED to a place's draw and do
+  not multiply its people ("the number of people a tourist town attracts is basically coompletely separate from its
+  actual population"), for nearby and faraway alike; each place has a share of visitors from abroad. Whether that still
+  stands was put to her 12-24. Where the lines below say multiply, that was me not having read it.
+- Data on hand: the hotel sweep she chose is done (data/work/osm_hotels, 405 files; code in tree t6846), scaled by Japan's 79
+  resort towns with real counts.
+- Trips abroad: visitors go inside the sum (moves trips, adds none); the border fit is rerun after, which is minutes and not
+  a second tuning, so either order works. Cheapest: holiday places in before the big data run of the trips abroad plan.
 - Same shape as the density boost: a place's draw x a holiday number, for nearby and faraway, domestic and (weaker or not,
   open) abroad. It moves trips, adds none.
 - **The six countries with no resort boost (US, Japan, Britain, Korea, Russia, Turkey) are a leftover**, not a choice about
