@@ -91,7 +91,7 @@ both reach 320 m (T-7675) now can, where there is room beyond them. The station'
 - **Texts:** none new, none changed. The refusals stay: track end, another station, junction, tram meeting train track, ramp, crossing, no room to spread, too tight, water, money.
 
 ## Not asked for
-- Hovering + could show on the map where the longer platform will go, and its price. Would she like that? (App work, a task of its own.)
+- No hover on + (Anita, 12-25: "no hover not really necessary").
 
 ## Edit time and derived state
 - One more walk per station, next to a trial that does several. The list of flat crossings is read once more per piece covered, as `check_anchor` does. No whole-world scan in a loop.
