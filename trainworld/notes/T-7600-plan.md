@@ -170,7 +170,7 @@ Run 2, pipeline and text:
 
 **Order around the switch** (world queue empty and no run live from step 0 to step 7: a run writes its own copy of the rule back). **All four steps are one landing**: a landing takes a tree's whole change as one commit, so they can't go in one by one from a shared tree.
 C refuses the old registry, and a landing refuses edited game files, so new rows are made in the tree and lie outside it when it lands. The shared `data/work/market_rows.inputs.json` is not touched: a tree has a
-`data/work` of its own, where that file doesn't exist, so the run makes every row. `data/packs` is the shared one, only read here.
+`data/work` of its own, where that file doesn't exist, so the run makes every row. `data/packs` is the shared one, only read here, except that step 3's `--holidays` rewrites `hol` in the holiday places' files (nothing on master reads it).
 0. In the main tree: `venv/Scripts/python.exe -I trainworld/pipeline/freeze.py`, then `-I trainworld/pipeline/run_commit.py sync`. The main tree's two files are usually uncommitted, and a tree gets the committed ones.
 1. Rebase the tree; check its `registry.json` and `market-rows.json` are the main tree's; keep a copy of both: **the state before C**. (With an older registry `--rows` would rewrite shared packs that name a gone zone.)
    The trainworld orchestrator opens a merge window (`agent-tree.mjs hold`) only for step 5, and tells world data the day before.

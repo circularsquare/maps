@@ -6,6 +6,9 @@ The two checks of 12-23 were of an earlier design that is no longer planned; the
 **Not covered:** the plan was edited once more after the fourth check (commit 81560057b). Landing B now gives the nearby rate for a pair as well as the faraway one, and landing C became
 step 1 of the joint switch. B needs a short look at that part before it is briefed. Landing 0 was covered by the fourth check.
 
+**Holiday places** (`T-7600-holidays.md`, H1 to H3b), 12-24 late, a separate reviewer: PASS WITH FIXES, nine, all in; the corrected text was not checked again. The main ones: the pass makes whole sums, not differences; no stored `extras.json`; a changed faraway number needs `hol` rewritten before rows;
+list numbers are people before the income factor (Jeju 6.3M, Dalmatia 0.9M); a bad list row is skipped and reported, never a stop; `border_fit.py` must read the new sums. Its scripts: `artifacts/trainworld/scratch/t7600/s3/check/`.
+
 # Check of notes/T-7600-plan.md (read on master e64afcebc; no commit since 46c100c76 touches the demand code or the pipeline files it cites)
 Rust paths are under trainworld/sim/src/demand/intercity/. "measured" = my read-only scripts here: kc.py, dev.py, ex.py, pairs.py.
 VERDICT: simplest

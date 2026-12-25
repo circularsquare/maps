@@ -39,7 +39,7 @@ These may be in any release or hotfix in between.
 
 - The domestic refit as a pipeline tool that knows income by region and visitors (45; today it is `final2.py` in scratch, which knows neither). It takes the folder of the tree it runs on: the refit is made in the switch's tree.
 - Trips abroad and holiday places need nothing more here (H1 and H2 are in section 1). Income per place (a table, 45).
-- **One small data pass, H2's**: the nearby extras go into a new sum (`zone_nh`; master goes on reading `zone_ng`), and the same command remakes `near_open`. Nothing faraway needs a pass.
+- **One small data pass, H2's**: the nearby extras go into a new sum (`zone_nh`; master goes on reading `zone_ng`), and the same command remakes `near_open`. A changed faraway number needs `--holidays <ids>`, then rows; a changed nearby one the pass again.
 - One shared function in `market_zones.py` makes domestic's `fh` and trips abroad's `fx` (the same with the world as the country, its Q over `ta` x `tx`, without domestic's last factor). Whoever builds first writes it; if that is A3, W and 1.4 are constants there until T-7600 C moves them to `longhaul.json`.
 - **Tell world data a few days before** the data pass and before the switch days: from about 4 January it builds Libya, Mauritania, Senegal, Mali and neighbours, and Sri Lanka, several days of queue. Countries added in
   between also need rows under the new names.
@@ -53,7 +53,7 @@ tree first**: master's market refuses to open between the landing and its rows, 
 2. Income by region: only the faraway domestic leaving weight (one factor a place, mean 1 inside each country). Country totals within 1%, trips abroad equal
    to the digit.
 3. Holiday places, H3a (sim, app) and H3b (pipeline, text; it also deletes `purpose_fit.py`, which reads files this step deletes, so T-6730 F no longer does). Every country's domestic faraway trips within 1%; the named holiday pairs move as measured. Trips abroad move too, since `ta` is shared: they are proved at step 4.
-   Then the list's numbers are made once more on the tree's rows (`T-7600-holidays.md`, risk 2).
+   Then the list's numbers are made once more on the tree's rows, `--holidays` writes the changed ones into the zone files, and rows run (`T-7600-holidays.md`, risk 2).
    Then rows in the tree and a border fit (minutes, the orchestrator's run): F lands with that table and is proved against it.
 4. T-6730 F: trips abroad, reading the same income factor for faraway trips. Domestic equal to the digit: `s2/inventory/cmp_rows.py` proves only trips abroad today and needs a domestic side
    first (the T-7600 session writes it once C's row fields exist).
@@ -62,7 +62,7 @@ tree first**: master's market refuses to open between the landing and its rows, 
 6. After-checks once, on the whole: both plans' done-whens, the pile-up test, solved pairs in the three sets, a look at ten city pairs.
 7. She plays it. Then the publish, on her word.
 
-About 5 to 6 builder hours for steps 1 to 4 (75 + 45 + 105 + 120) and half a day of checks. T-6730 G (tools follow, 20) after.
+About 5 to 6 builder hours for steps 1 to 4 (75 + 45 + 115 + 120) and half a day of checks. T-6730 G (tools follow, 20) after.
 
 ## 5. Updates and hotfixes meanwhile
 
