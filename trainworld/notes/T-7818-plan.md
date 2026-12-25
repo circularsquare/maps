@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-25 14:30 (orchestrator, to t7818):** Your test stops at its first bad row, so each run shows one setup fault. Before another run: write in notes/T-7818.md which row failed each of the last three times, expected and got, and whether it was the scene or the code. Then let the rows collect their failures (each row returns its message, one assert at the end lists them all), read rows 7 and later once against how the game lays such track (a branch or an island drawn the player's way, docs/test-scenes.md), and run once. At most two more runs of this test. If a row still fails because its scene won't build, drop that row and name it in the report; if it fails because the new platform is wrong, stop and report 'Code written' with the numbers. Rows 1 to 6 passing carry the task.
 
+**Call made mid-build, 12-25 14:36 (orchestrator, to t7818):** Good notes: row 7 found a real fault and it is fixed, the rest was scenes. The rerun limit now refuses the test, which is right: don't look for another way to run it. Move the scene as you described (row 8b's crossover at 1610..1690; if that needs anything more, drop row 8b and name it), run agent_cargo.py check, and report 'Code written' with Fate: left: this test, then the full run. I resume you for exactly that, and the resume may run it again.
+
 Anita, 12-25: "i think we should improve station length expansion. i think it currently only attempts to extend like equally in both directions? but often
 theres a barrier on one end and no barrier on the other. so we could try extending in either direction as well?"
 
