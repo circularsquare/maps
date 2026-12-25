@@ -33,6 +33,12 @@ You own `notes/T-7600*.md`, the domestic design, the plan for holiday places, an
    "no extra beyond its people and density", and Las Vegas gets plenty when rooms are counted. Show her holiday pairs both ways, in a small table.
    **No strength brings back Florida** (New York - Miami 17 to 16 of 58, Chicago - Orlando 1.1 to 1.3 of 9.5): its rooms are barely above average and trips fall steeply with distance. Hers to decide: one strength or two (nearby, faraway),
    whether "add" may mean only visitors above average, and whether holiday trips may fall more slowly with distance (against her wish for one shared curve). The map shows Brazil's missing half as zero; it should be striped as no data. New York - Miami is 58,000 a day counted, 14,000 in the settled model.
+   **Both ways at one strength, 12-24 22:15** (`s3/both.py`, `both.txt`; 100 residents a room, faraway draw only, income by region in, thousand a day both ways; the old tables compared different strengths):
+   none / every room / only rooms above the usual / counted: New York - Chicago 32.1 / 19.3 / 27.8 / 27.3; New York - Los Angeles 18.6 / 11.0 / 15.8 / 13.8; New York - Las Vegas 2.4 / 2.1 / 3.2 / 6.1;
+   San Francisco - Las Vegas 6.3 / 8.1 / 9.8 / 13.3; New York - Orlando 6.1 / 5.2 / 7.2 / 28.0; New York - Miami 17.6 / 11.8 / 16.1 / 58.4; Tokyo - Okinawa 4.2 / 4.5 / 4.8 / 15.3. The scatter over all pairs is a little
+   better with every room (US 2.02 against 2.07, Japan 1.93 against 1.97), holiday pairs against ordinary ones better with only the extra in the US (level 0.23 of 0.41, against 0.20 of 0.38), not in Japan (0.68 of 0.81, against 0.73 of 0.85).
+   Extra people at that strength: Las Vegas 8.4M, Orlando 4.6M, Okinawa 3.0M, Paris 2.6M (not zero), Miami 2.5M, New York, Chicago, Los Angeles, Tokyo 0. **Put to her 12-24 late: every room, or only the extra.**
+   Germany's `s2/short/final/DE.npz` is stale (74 places then, 73 now): `beta5`, `beta6` stop on it; `both.py` leaves its nearby part out.
 2. **Holes in the hotel data**: Brazil outside the southeast (half the country), Syria, Jordan, Lebanon. A download: say the size and ask her.
 3. **Country totals for visitors** that may be shipped: today's come from UN Tourism, whose terms may not allow it. Her idea: scale each country by a national figure; official hotel rooms x about 0.45 guests a room a day is the best lead (not China, India).
 4. **Share of foreign visitors** for the top 50 or so holiday places: the trips abroad session drafts it once the rooms rule is final; she corrects it. Hurghada 95% is hers.
