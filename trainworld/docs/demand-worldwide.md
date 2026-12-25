@@ -28,7 +28,7 @@ What Canada's data changed, rule by rule (sources in notes/T-277.md, the adapter
   24.7%), applied as "the same fraction of 2021's at-home workers commutes again" at both ends,
   Hamilton and Oshawa included (28.3% and 27.3% at home in 2021; their own current share is
   probably a little lower). US packs use ACS by tract and industry.
-- **Curve**: Canada's national reach (10 km).
+- **Curve**: Canada's national reach (see `data-register.md` "Commuting").
 - **Everyday destinations** are jobs by sector by census tract of work (98-10-0492-01, NAICS 44-45
   and 81, 71 and 72; T-453), with the lockdown caveat of the jobs above.
 - **Job places within a tract** are 80% OSM job places (with commercial and industrial land at one
@@ -181,7 +181,7 @@ Tier 0 with two INSEE upgrades; notes/T-289.md has the tables.
   well short in Paris's core, if less than in London's.
 - **Population**: the legal population by commune (geo.api.gouv.fr serves the latest), GHSL
   inside each commune. Filosofi's 200 m squares would refine it (T-384).
-- **Curve**: France's national reach (16 km).
+- **Curve**: France's national reach (see `data-register.md` "Commuting").
 - **Work from home**: France's national share (tier 0's rule above). Ile-de-France works at home
   more than France as a whole; not modelled.
 - **Schools**: tier 0's OSM sites; the ministry's files with pupils are T-385.
@@ -212,7 +212,7 @@ Tier 0 with district totals; notes/T-291.md has the tables.
   province's bulletin no. 1 has the table), the proxy inside each. Individual businesses are left
   out of that table. The proxy alone has London's old-core shortfall and overdraws the industrial
   outer districts.
-- **Curve**: China's national reach (8 km).
+- **Curve**: China's national reach (see `data-register.md` "Commuting").
 - **Work from home**: 0.
 - **Airports**: CAAC's yearly airport bulletin (passengers / 2) in place of Wikidata, for every
   Chinese zone (`pipeline/airport_passengers.csv`, the 2025 bulletin; T-2896).
@@ -236,8 +236,8 @@ Tier 0 with sub-district totals; notes/T-292.md has the tables.
 - **Jobs**: no workplace table; the proxy with population 0.5 of the blend (`job_blend`) for
   informal and home-based work. It puts Greater Mumbai's share of jobs below its share of workers
   and overdraws port and industrial talukas (T-388 would add the economic census).
-- **Curve**: India's national reach (5 km).
-- **Work from home**: Census 2011 table B-28's 'no travel' share of other workers (20.1% in Mumbai's districts).
+- **Curve**: India's national reach (see `data-register.md` "Commuting").
+- **Work from home**: Census 2011 table B-28's 'no travel' share of other workers (20.1% in Mumbai's districts; local figure, so Mumbai takes no `vulnerable_at_home` share on top). The plan rows take `vulnerable_at_home` 0.5 (T-6992, T-7041).
 - **Airports**: the operator's yearly total via the press (passengers / 2) through `boardings`.
 - **Names**: OSM `name` is usually already Latin in Maharashtra.
 - **OSM is thin**: few school sites for the pupils, one hospital with beds (the rest sized by the
@@ -261,8 +261,8 @@ Tier 0 from global sources alone, the data-poor test; notes/T-459.md has the tab
   only from the population share.
 - **Everyday destinations**: OSM maps very few errand and leisure places, so the destinations rest
   almost wholly on jobs and residents (completeness 0.02, "Everyday destinations" below).
-- **Curve**: Nigeria's national reach (5 km).
-- **Work from home**: 0 (no source); informal work near home is in the population share instead.
+- **Curve**: Nigeria's national reach (see `data-register.md` "Commuting").
+- **Work from home**: `vulnerable_at_home` 0.5 (farm share in `data-register.md`); Lagos had no neighbour in its solve unit and kept its old curve and no stay-home share until rebuilt. Informal work near home is also in the population share of the jobs blend.
 - **Universities**: the World Bank's tertiary rate is from 2011 (0.0088 a resident).
 - **Medical**: no OSM hospital carries beds; all are sized by the "Medical" rule below, to Nigeria's
   World Bank figure of 2004.
@@ -277,7 +277,7 @@ Tier 0 with census tracts and a household travel survey; notes/T-458.md has the 
 - **Jobs, work from home: a household travel survey** (the Metro's OD 2017 microdata), the
   rule for any city with one: workers by survey zone of their first job, scaled from the survey's
   population to the census's, spread inside each zone by the proxy; work from home is the share of
-  workers whose job is at home (9.1%); the curve is Brazil's national reach (5 km). Other Brazilian metros have published OD
+  workers whose job is at home (9.1%, local figure so sao takes no `vulnerable_at_home` share on top); the curve is Brazil's national reach (see `data-register.md` "Commuting"). Plan rows take PNAD 2024 work from home (7.9%) plus `vulnerable_at_home` 0.5. Other Brazilian metros have published OD
   surveys (the odbr R package gathers them); IBGE's census has no workplace table by small area.
 - **Jobs of the plan rows** (T-3747; every row but sao): RAIS's active jobs by establishment (MTE, 2025). A
   firm's jobs sit at its CEP's work addresses in IBGE's CNEFE 2022 (schools, health, farms, other non-dwellings; a CEP
@@ -307,7 +307,7 @@ Tier 0 with three national upgrades; notes/T-290.md has the tables.
   (in-commuters plus those working where they live), so civil servants and the self-employed are
   in, unlike the BA's insured employees. Spread by tier 0's blend inside each Gemeinde, so inside
   Berlin the jobs have the proxy's shape.
-- **Curve**: Germany's national reach (12 km).
+- **Curve**: Germany's national reach (see `data-register.md` "Commuting").
 - **Work from home**: Germany's national share (tier 0's rule above).
 - **Schools and universities**: tier 0 (schools are per Land in Germany). Berlin holds more than
   its share of Germany's students, so the national tertiary rate likely leaves it short (no
@@ -327,7 +327,7 @@ Tier 0 with one national upgrade; notes/T-457.md has the sources.
   district totals matter here.
 - **Jobs**: tier 0's proxy (the Census on Establishments by si-gun-gu is on KOSIS only, behind a
   key or the interactive site).
-- **Curve**: Korea's national reach (5 km).
+- **Curve**: Korea's national reach (see `data-register.md` "Commuting").
 - **Work from home**: South Korea has no entry (telework is uncommon; no figure checked), so 0.
 - **Universities**: Wikidata has student counts for few sites; the national tertiary rate scales
   the total, so only the spread by site area is weak.
@@ -340,7 +340,7 @@ Tier 0 with one national upgrade, for every row; notes/T-1857.md has the sources
 - **Jobs**: tier 0's proxy. The 2021 census's place of work and journey to work were counted in the
   Sydney, Melbourne and Canberra lockdowns (August 2021), with home workers coded at home, so they would
   empty the city centres; the flows are also behind TableBuilder's account.
-- **Curve**: Australia's national reach (15 km); **work from home** 0, as tier 0.
+- **Curve**: Australia's national reach (see `data-register.md` "Commuting"); **work from home** 0, as tier 0.
 
 ## Mexico (world plan rows, `pipeline/mexico.py`, T-2080, T-2081, 2026-11-05)
 
@@ -375,8 +375,8 @@ notes/T-420.md has the tables.
   inside each mesh by tier 0's proxy and scaled per municipality to the 2020 census's employed
   people by place of work (the economic census counts dispatched and multiple jobholders and no
   farms).
-- **Curve**: one for every Japanese pack, d^-1.0 exp(-d/10 km) with no flat near end
-  (`borders.json commute_reach_km`, T-5548 B, Anita 2026-12-09), set against MLIT's travel survey by
+- **Curve**: one for every Japanese pack, d^-1.0 exp(-d/R) with no flat near end
+  (`borders.json commute_reach_km`, T-5548 B, Anita 2026-12-09; see `data-register.md` "Commuting"), set against MLIT's travel survey by
   straight-line distance band (notes/T-5548.md H, J).
 - **Work from home**, per cell: the census's share working at home in the cell's municipality of
   work (table 4; 0.5% in Chiyoda, 21% in Suginami: shopkeepers and farmers work at home in the
@@ -385,7 +385,7 @@ notes/T-420.md has the tables.
   (Kinki's 24.4%), Chukyo 0.078 (19.6%), every other pack 0.067 (16.8% outside the three).
 - **Commutes between packs**: Japan's packs are one joint commute gravity (docs/zones.md 4), each
   pair across packs on the home pack's curve, cut at 150 km, with no cut at the lines between packs
-  (`commute_reach_km` JP 10 km, T-5548). With the curve above the solve sends
+  (`commute_reach_km`, T-5548). With the curve above the solve sends
   1.72x the 2020 census's commuters between packs (less telework; notes/T-5548.md J), shipped so.
   Prefecture lines inside a pack take no factor. Why it may not carry over: a
   symmetric crow-flies gravity misses one-way pulls (Shiga into Kyoto and Osaka) and mountain ranges.
@@ -427,10 +427,8 @@ notes/T-420.md has the tables.
 ## Commute flows (SPEC 4, docs/demand-kernel.md 4.4)
 
 - **Distance curve shape.** Builds use d^-1 exp(-d/R km), with R from the country's
-  `commute_reach_km` or `commute_reach_default_km` in `borders.json`.
-  The US uses 25 km (T-6814: Anita's round number near the sweep's 26 km, where California's commutes
-  between its 17 packs gave 3.10 per 100 residents against the ACS's 3.12, notes/T-6293-us.md; before it d^-0.8 exp(-d/30 km), T-198, from T-185,
-  notes/T-198.md). London uses the UK's 12 km reach. Check the reach against observed flows
+  `commute_reach_km` or `commute_reach_default_km` in `borders.json` (each country's reach and
+  source is in `data-register.md` "Commuting"). Check the reach against observed flows
   between packs where available.
 - **Older packs.** Readers use the curve in the pack header. Packs that had a flat end keep it
   until their next solve. In those packs a job in the home square weighs as much as one in
