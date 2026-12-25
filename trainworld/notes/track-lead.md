@@ -22,6 +22,10 @@ Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a d
 Her 12-25 evening ask, planned: T-7387 (notes/T-7387-plan.md): arrows and plus stay with a station selected, clicking an arrow picks that track the whole way, a minus beside each plus with the platform moving inward, a tooltip on the mixed
 levels icon. Two landings; I look at the screenshot of the bar before she tests.
 
+Detours (when it is done: DECISIONS.md, top of Track): a reader sorts the 95 on held saves, ten longest first, into made by our load (blocks 0.5.2), shorter way not taken, player's choice, no other way. Poland's 141 km is cured by taking Mikołów Centrum off and on, nothing built, so its saved route is out of date.
+Proposed to Anita 12-25, her answer open ("i dont erally feel that strongly about lines already in a save keeping their route"): opening a save routes only lines with a detour again, kept only if the detour goes, same stops, nothing built, never where the player picked. Its plan: what it adds to opening a big save,
+and a changelog line. After 0.5.2 unless our load makes detours. Tell the orchestrator her answer.
+
 Red strips from the orchestrator's detour tour (12-25), replayed in Node on the 14:16 build, scripts in `artifacts/trainworld/scratch/redstrips/`: Boston line 126 "routed rows apart" is real, one joint (node 8427), where two one-way
 singles meet a two-way single that starts halfway between them, about 3 m from each on the ground (3.96 in map units, which that check doesn't convert). The line runs. 4 other saves have none (7 more ran out of time), so no task unless a newer save shows it.
 Poland's "parted rails" and Boston line 233's "drawn gap" are checks on the page's drawing: the sim's rows for Poland agree with their strokes to 0.5 m. To be looked at again on the next 8800, a task only if they're still there.
