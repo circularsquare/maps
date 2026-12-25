@@ -4,3 +4,5 @@
 
 **Call made mid-build, 12-25 09:00 (orchestrator, to t7749):** The computer reset itself at 00:33 on 12-25 and stopped this run. The tree is intact: check with git status that your last edits are there, then carry on from where you were; repeat only checks that hadn't finished. The answer to your question is at the top of notes/T-7749-plan.md on master.
 
+**Call made mid-build, 12-25 09:44 (orchestrator, answering t7749b's question 1):** Stop at Code written. My takeover note was wrong to skip that: nobody has reviewed this code yet, and the review comes before the rebase and the full test run. So: read the whole diff, fix what is wrong, run the check and the filtered test, report Code written with anything you are unsure of. After the review I resume you for one rebase (T-7799 is landing now, so it is better done after that) and the closing steps. Question: "The takeover says finish closing steps and rebase once, while Code written says stop after the filtered test and check for review. Should I finish rebase and closing steps now or stop at Code written? I favor finishing given the takeover instruction."
+
