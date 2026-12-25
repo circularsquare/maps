@@ -8,3 +8,5 @@
 
 **Call made mid-build, 12-25 13:22 (orchestrator, to t7785):** The code is right; only part 4b's scene is stuck, and it isn't worth more. Place M2 the way double_line() places mid, on the same track and side, since mid serves run 1 there; insert it on run 1. If that one run fails for any reason, take part 4b out: 4a and 4c already test the kept way back, and parts 1 to 3 test stop edits. Then 4c and part 5 must pass; a setup fault of your own in them may be fixed and rerun once each. Then finish without stopping: remove the unused variable, rebase, test --full, wasm, npm run check, gates, held-saves.mjs --landing. Report ready to land with Fate: done.
 
+**Call made mid-build, 12-25 13:24 (orchestrator, to t7785):** Stop testing here; that is six. Leave the tree as it is, write in notes/T-7785.md which part fails now, the assert with expected and got, and what you changed since part 4b, and report 'Code written'. Someone else takes the test over; the fix itself is good.
+
