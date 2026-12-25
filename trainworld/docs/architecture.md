@@ -490,10 +490,15 @@ Web first, so it can be shared as a link.
   stations (capped at 75% of the network), their platform rectangles, bridges, connectors and wedges are gathered
   in ascending canonical order into small `DYNAMIC_DRAW` VAOs (`StationGather`, `PlatGather`, `BridgeGather`)
   with 0-byte static uploads while the camera is still; Pass 1 gathers only `selectedDrawn()` and selected pairs,
-  and `stationAt()` queries the same index on both flat and globe cameras. Trains are culled in two levels: line
-  AABBs (cached while the camera is still) and per-trip active time plus 16-sample `LineBlocks` for multi-block
-  lines; up to 2,048 active visible trips (75% cap) are packed into `TrainGather` with a per-frame `maxCars`
-  vertex count and a 1-instance selected-train VAO.
+  and `stationAt()` queries the same index on both flat and globe cameras. Trains test only shown lines with trips,
+  then the 16-sample blocks under running trains on those lines (the line box suffices for up to two blocks).
+  Each answer lasts until the camera or network changes. Up to 2,048 active visible trips (75% cap) are packed
+  into `TrainGather` with a per-frame `maxCars` vertex count and a 1-instance selected-train VAO.
+  Stations, trains, track, lines and the beside band share one visibility test [T-7817]. A box is out only
+  when its centre plus its full reach falls outside a single padded view edge or beyond the horizon.
+  The edges blend flat and globe positions as the shader does. The horizon applies only on the full globe.
+  On the sphere the reach uses the latitude nearest the equator in the box, since a projected edge can
+  bow into view between two hidden corners.
 - **While the camera moves** [T-1207; `map/moving.ts`]: work done for each MapLibre frame that need
   not be runs at most every 100 ms (`MOVING_PLACE_MS`) and in full on the frame after the move ends:
   the DOM placers (station names, capacity tags, attraction marks), whose marks

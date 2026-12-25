@@ -18,11 +18,12 @@ import { deleteTag } from "./toolDelete";
 import { realStationUnder } from "./realStations";
 import { world } from "../game/world";
 import { type PreviewAnswer } from "../workers/clockClient";
-import { edgeBox, toLngLat, toLocal } from "./geo";
+import { anchor, edgeBox, toLngLat, toLocal } from "./geo";
 import { pointerLocal } from "./pick";
 import { edgesNear } from "./snapIndex";
 import { screenRatio } from "./graphicsInfo";
 import { boxVisibility } from "./strokeLod";
+import { localCamera, viewPlanes } from "./gl";
 import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { keepKids, placeAt, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
@@ -62,8 +63,8 @@ export function curveTangent(tk: Tools, pv: PreviewAnswer | null) {
 const bandBoxes = new WeakMap<Float32Array, Float64Array>();
 
 export function drawBand(tk: Tools) {
-  const n = tk.overlay.renderer.net;
-  const on = tool.peek() === "track" && !reachOn.peek() && besideOn.peek() && !!n;
+  const { cam, renderer: { net: n } } = tk.overlay;
+  const on = tool.peek() === "track" && !reachOn.peek() && besideOn.peek() && !!n && !!cam;
   if (!on) {
     if (tk.bandEl) {
       tk.bandEl.style.display = "none";
@@ -97,12 +98,12 @@ export function drawBand(tk: Tools) {
   const at = tk.overlay.globe ? null : pointerLocal(tk.overlay, W / 2, H / 2);
   const reach = Math.hypot(W / 2 + BESIDE_PX, H / 2 + BESIDE_PX);
   const near = at && edgesNear(n, at[0], at[1], reach * at[2]);
-  const project = (x: number, y: number) => tk.screen(x, y);
+  const view = viewPlanes(localCamera(cam, anchor()), W, H, BESIDE_PX);
   const xy = [0, 0];
   for (const pts of near ? near.map(e => e.pts) : n.edgePts.values()) {
     let box = bandBoxes.get(pts);
     if (!box) bandBoxes.set(pts, box = edgeBox(pts));
-    if (boxVisibility(box, 0, project, W, H, BESIDE_PX) === "outside") continue;
+    if (boxVisibility(box, 0, view) === "outside") continue;
     for (let k = 0; k + 2 < pts.length; k += 3) {
       tk.overlay.toScreenInto(pts[k], pts[k + 1], xy);
       if (k === 0) g.moveTo(xy[0], xy[1]);

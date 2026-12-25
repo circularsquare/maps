@@ -234,6 +234,46 @@ export function localCamera(cam: Camera, a: Anchor): LocalCamera {
 }
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
+const FULL_GLOBE = 0.999;
+
+interface ViewPlane {
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  offset: number;
+  norm: number;
+}
+
+export interface ViewPlanes {
+  at: Float32Array;
+  edges: ViewPlane[];
+}
+
+/** Each clip edge is a half-space in local x,y and unit sphere x,y,z together.
+ * Keeping w in the inequality also handles boxes crossing the camera plane. */
+export function viewPlanes(lc: LocalCamera, w: number, h: number, margin: number): ViewPlanes {
+  const { at, m, globe, plane } = lc;
+  const edges: ViewPlane[] = [];
+  if (w <= 0 || h <= 0) return { at, edges };
+  const t = at[3] >= FULL_GLOBE ? 1 : at[3];
+  function add(x: number, y: number, sx: number, sy: number, sz: number, offset: number) {
+    edges.push({ x, y, sx, sy, sz, offset, norm: Math.hypot(sx, sy, sz) });
+  }
+  for (let axis = 0; axis < 2; axis++) {
+    const span = 1 + 2 * margin / (axis ? h : w);
+    for (const sign of [-1, 1]) {
+      const flat = (i: number) => (1 - t) * (span * m[i + 3] + sign * m[i + axis]);
+      const sphere = (i: number) => t * (span * globe[i + 3] + sign * globe[i + axis]);
+      add(flat(0), flat(4), sphere(0), sphere(4), sphere(8), flat(12) + sphere(12));
+    }
+  }
+  // During the blend the shader scales depth and mixes w, so the horizon alone cannot reject a box.
+  if (t === 1) add(0, 0, plane[0], plane[1], plane[2], plane[3]);
+  return { at, edges };
+}
+
 /** The uniforms PROJECT_GLSL reads, for `uniforms()`. */
 export const PROJECT_UNIFORMS = ["u_matrix", "u_globe", "u_globe_plane", "u_globe_at"];
 
@@ -265,7 +305,7 @@ vec4 project(vec2 p) {
   if (m.y > 2.0) s = vec3(0.0, -1.0, 0.0);
   vec4 g = u_globe * vec4(s, 1.0);
   g.z = (1.0 - (dot(s, u_globe_plane.xyz) + u_globe_plane.w)) * g.w;
-  if (t >= 0.999) return g;
+  if (t >= ${FULL_GLOBE}) return g;
   vec4 r = g;
   r.z = mix(0.0, g.z, clamp((t - ${GLOBE_Z_FROM}) / ${(1 - GLOBE_Z_FROM).toFixed(1)}, 0.0, 1.0));
   r.xyw = mix(f.xyw, g.xyw, t);

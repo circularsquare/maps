@@ -5,8 +5,7 @@
 // while the camera is still. Exact ascending canonical order preserved for 0-pixel diff.
 
 import type { NetworkBuffers } from "./networkTypes";
-import { EARTH_C, type Anchor } from "./geo";
-import { CameraKey, clipToCss, InstanceGather, mercToCss, type Camera, type LocalCamera } from "./gl";
+import { CameraKey, InstanceGather, viewPlanes, type LocalCamera } from "./gl";
 import { PLATFORM_POINTS, ST_ROOM } from "./stationGeometry";
 import { CHUNK, FAN, visibleRanges, type ChunkBoxes } from "./strokeLod";
 
@@ -75,7 +74,6 @@ export class StationIndex {
   /** Reusable scratch buffers. */
   private visIdx = new Int32Array(MIN_CAP);
   private pickIdx = new Int32Array(MIN_CAP);
-  private pt: [number, number] = [0, 0];
   private out: StationQuery = { idx: this.visIdx, count: -1, seq: 0 };
 
   /** Per-network CSR mapping `station index -> platform indices` in `n.stationPlatforms`, built lazily (its network weakly,
@@ -254,8 +252,6 @@ export class StationIndex {
 
   query(
     n: NetworkBuffers,
-    cam: Camera,
-    a: Anchor,
     lc: LocalCamera,
     w: number,
     h: number,
@@ -275,13 +271,7 @@ export class StationIndex {
     if (this.cam.same(lc, w, h, margin, isSnap ? 1 : 0, minLevel)) return this.out;
     this.seq++;
 
-    const pt = this.pt, globe = !!cam.globe, m = lc.m, ax = a.merc[0], ay = a.merc[1];
-    const proj = (x: number, y: number): [number, number] => {
-      if (globe) mercToCss(cam, ax + x / EARTH_C, ay + y / EARTH_C, w, h, pt);
-      else clipToCss(m, x, y, w, h, pt);
-      return pt;
-    };
-    const ranges = visibleRanges(this.boxes, count, proj, w, h, margin, minLevel);
+    const ranges = visibleRanges(this.boxes, count, viewPlanes(lc, w, h, margin), minLevel);
     if (!ranges) {
       this.allVisible = true;
       this.out.idx = this.visIdx;

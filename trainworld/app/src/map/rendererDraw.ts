@@ -263,7 +263,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
-  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, setup, lanes, fullPass, G, bareApart, main, at, again, cache } = c;
+  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, lc, redraw, u, setup, lanes, fullPass, G, bareApart, main, at, again, cache } = c;
   const ribbon = rnd.trafficWidths && ribbonFade(lanes.t, setup.closed) > 0; // view: paleBand
   const linesApart = lanes.t > 0 || ribbon || G >= c.narrowest;
   const picked = new Map<StrokeVao, PickedStrokes>();
@@ -274,7 +274,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     rnd.strokeRedraws++;
     for (const [s, src, isLines] of [[rnd.track, n.track, false], [rnd.lines, n.lines, true]] as const) {
       const set = isLines ? "lines" : "track", whole = !!opt.recount || !!again?.includes(set) || rnd.strokeCheck.fails(set, at);
-      const p = pickStrokes(rnd, s, src, isLines, whole, zoom, dpr, lanes.grow, project, vp[0] / dpr, vp[1] / dpr);
+      const p = pickStrokes(rnd, s, src, isLines, whole, zoom, dpr, lanes.grow, lc, vp[0] / dpr, vp[1] / dpr);
       if (s && p) picked.set(s, p);
       if (p && p.from !== "whole" && p.ranges?.length !== 0 && (!isLines || rnd.linesShown)) second.push(set);
       if (main) rnd.mapStrokesFrom[set] = isLines && opt.paint ? null : p?.from ?? null; // view: trackOverlay
@@ -528,7 +528,7 @@ function trackChevronStyle(c: Ctx3, mode: TrackPaint["mode"]) {
 }
 
 function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
-  const { cam, zoom, dpr, opt, view, gl, n, uTime, a, lc, vp, wLine, wTrack, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, u, lanes, shades, trackStrokes } = c;
+  const { zoom, dpr, opt, view, gl, n, uTime, lc, vp, wLine, wTrack, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, u, lanes, shades, trackStrokes } = c;
   rnd.stationInstances = 0;
   rnd.bridgeInstances = 0;
   rnd.crowds.shown = false;
@@ -634,7 +634,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     if (!hidden && n.stationCount > 0) {
       const margin = stationMarginPx(rnd.stationStyle);
       const minLevel = zoom < 11 ? 1 : 0;
-      const q = rnd.stationIndex.query(n, cam, a, lc, vp[0] / dpr, vp[1] / dpr, margin, minLevel, !!view);
+      const q = rnd.stationIndex.query(n, lc, vp[0] / dpr, vp[1] / dpr, margin, minLevel, !!view);
       if (q.count >= 0) {
         p0Culled = true;
         const sg = (rnd.stationGather ??= new StationGather(gl, rnd.stationProg));
@@ -1041,7 +1041,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     let gathered = false, pass0Count = rnd.tripCount, pass0Cars = rnd.maxCars, selIdx = -1, selCars = rnd.maxCars;
     const lag = rnd.follow ? rnd.guard.lag : null;
     const margin = 96 + rnd.bandReach * pxPerUnitAt(zoom) * kAtY(0);
-    const q = rnd.trainIndex.query(n, rnd.trips, rnd.tripCount, rnd.tripEnds, lag, vis.lines, uTime, cam, a, lc, wCss, hCss, margin, !!view);
+    const q = rnd.trainIndex.query(n, rnd.trips, rnd.tripCount, rnd.tripEnds, lag, vis.lines, uTime, a, lc, wCss, hCss, margin, !!view);
     if (sel) selIdx = rnd.tripIndex(sel.profile, sel.dep - rnd.tripEpoch);
     if (q.count === 0 && selIdx < 0) return;
     const cpu: TrainCpu = { trips: rnd.trips, ends: rnd.tripEnds, loads: rnd.tripLoads, stands: rnd.tripStands, lag, bays: rnd.tripBays };

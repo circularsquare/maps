@@ -5,6 +5,7 @@
 
 import { BAND_END, BAND_SHARE, BAND_STRIDE, bandDiffers, copyBands, joinBand, looksAt, newBand, placeRow, sameEnd } from "./bandConstants";
 import { pxPerUnitAt } from "./geo";
+import type { ViewPlanes } from "./gl";
 import { placeLodError } from "./linePlace";
 import { lineRampPx } from "./strokeWidth";
 import { F_EASE, type Strokes } from "./networkTypes";
@@ -96,25 +97,37 @@ export function mergeRanges(r: number[], gap: number): number[] {
   return out;
 }
 
-export function boxVisibility(b: ArrayLike<number>, k: number, project: (x: number, y: number) => [number, number], w: number, h: number, margin: number) {
-  let l = 0, r = 0, t = 0, d = 0, inside = 0;
-  for (let j = 0; j < 4; j++) {
-    const [px, py] = project(b[k * 4 + (j & 1 ? 2 : 0)], b[k * 4 + (j & 2 ? 3 : 1)]);
-    if (!(px === px && py === py)) return "partial";
-    if (px < -margin) l++;
-    if (px > w + margin) r++;
-    if (py < -margin) t++;
-    if (py > h + margin) d++;
-    if (px >= -margin && px <= w + margin && py >= -margin && py <= h + margin) inside++;
+export function boxVisibility(b: ArrayLike<number>, k: number, view: ViewPlanes, pad = 0) {
+  const i = k * 4, x = (b[i] + b[i + 2]) / 2, y = (b[i + 1] + b[i + 3]) / 2;
+  const dx = x - b[i] + pad, dy = y - b[i + 1] + pad;
+  const { at, edges } = view;
+  let sx = 0, sy = 0, sz = 0, radius = 0;
+  if (at[3] > 0) {
+    const tau = 2 * Math.PI, lon = (at[0] + x * at[2]) * tau + Math.PI;
+    const psi = (0.5 - at[1] - y * at[2]) * tau;
+    const e = Math.exp(psi), d = e * e + 1, cosLat = 2 * e / d;
+    sx = Math.sin(lon) * cosLat;
+    sy = (e * e - 1) / d;
+    sz = Math.cos(lon) * cosLat;
+    // Sphere distance per Mercator unit peaks nearest the equator, possibly inside the box.
+    const scale = tau * at[2];
+    const cosMax = 1 / Math.cosh(Math.max(0, Math.abs(psi) - dy * scale));
+    // PROJECT_GLSL snaps beyond the polar caps. Keep a box reaching either discontinuity.
+    const polar = Math.abs(psi) + dy * scale >= 1.5 * tau;
+    radius = polar ? 2 : Math.min(2, Math.hypot(dx, dy) * scale * cosMax);
   }
-  if (l === 4 || r === 4 || t === 4 || d === 4) return "outside";
-  return inside === 4 ? "inside" : "partial";
+  let inside = true;
+  for (const p of edges) {
+    const middle = p.x * x + p.y * y + p.sx * sx + p.sy * sy + p.sz * sz + p.offset;
+    const reach = Math.abs(p.x) * dx + Math.abs(p.y) * dy + p.norm * radius;
+    if (middle < -reach) return "outside";
+    if (middle < reach) inside = false;
+  }
+  return inside ? "inside" : "partial";
 }
 
-/** The instance ranges (start, count, ...) whose chunks may show on a `w` x `h` CSS px view, a box
- * counted off only when all its corners project to one side of it, `margin` px out; null: all. A box
- * wholly inside the view, or on `minLevel` or below, is drawn without testing the boxes in it. */
-export function visibleRanges(levels: ChunkBoxes, count: number, project: (x: number, y: number) => [number, number], w: number, h: number, margin: number, minLevel = 0): number[] | null {
+/** A box wholly inside the view or at minLevel needs no finer tests. Null means all instances. */
+export function visibleRanges(levels: ChunkBoxes, count: number, view: ViewPlanes, minLevel = 0): number[] | null {
   const out: number[] = [];
   let all = true;
   const emit = (start: number, end: number) => {
@@ -125,7 +138,7 @@ export function visibleRanges(levels: ChunkBoxes, count: number, project: (x: nu
   const visit = (level: number, k: number) => {
     const b = levels[level], span = CHUNK * FAN ** level, start = k * span, end = Math.min(count, start + span);
     if (start >= end) return;
-    const visibility = boxVisibility(b, k, project, w, h, margin);
+    const visibility = boxVisibility(b, k, view);
     if (visibility === "outside") { all = false; return; }
     if (level <= minLevel || visibility === "inside") emit(start, end);
     else for (let c = k * FAN; c < Math.min(levels[level - 1].length / 4, (k + 1) * FAN); c++) visit(level - 1, c);

@@ -1,7 +1,7 @@
 import { PLACE_COPY_SCALE, PLACE_TEXTURE_WIDTH } from "./linePlace";
 // The renderer's stroke buffers and their level of detail, moved out of renderer.ts (T-2374).
 
-import { type Project } from "./stationGeometry";
+import { viewPlanes, type LocalCamera } from "./gl";
 import { F_HOLE, forPieces, planPatch, slotRanges, slotShare, wholeItems, wholeLayout } from "./strokeSlots";
 import { pxPerUnitAt } from "./geo";
 import { chunkBoxes, chunkBoxesLater, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
@@ -493,7 +493,7 @@ export function checkTextures(rnd: NetworkRenderer): number {
 /** T-1639: what to draw of network stroke set `s` (made from `src`) this frame: its simplified copy
  * for the zoom band when that has fewer segments, and the instance ranges near the view (null: all).
  * T-7650: a small network, or any with `whole`, only from its own buffers. */
-export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Strokes, lines: boolean, whole: boolean, zoom: number, dpr: number, grow: number, project: Project, w: number, h: number): PickedStrokes | null {
+export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Strokes, lines: boolean, whole: boolean, zoom: number, dpr: number, grow: number, lc: LocalCamera, w: number, h: number): PickedStrokes | null {
   if (!s || !s.count) return null;
   if ((rnd.track?.count ?? 0) + (rnd.lines?.count ?? 0) <= rnd.wholeMax) {
     // (left from when it was bigger)
@@ -528,7 +528,7 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   }
   const from = used ? "copy" : "whole";
   if (zoom < CULL_ZOOM || !boxes) return { vao, ranges: null, from };
-  const cull = (margin: number) => visibleRanges(boxes, vao.count, project, w, h, margin, cullLevel(zoom));
+  const cull = (margin: number) => visibleRanges(boxes, vao.count, viewPlanes(lc, w, h, margin), cullLevel(zoom));
   const near = CULL_MARGIN_PX + (lines ? rnd.placeReach * rnd.bandPx : 0);
   const ranges = cull(near);
   if (!ranges) return { vao, ranges: null, from };

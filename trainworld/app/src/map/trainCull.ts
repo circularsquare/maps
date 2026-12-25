@@ -6,8 +6,9 @@ import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
 import { carsOf, vehicleLengthM, type NetworkBuffers } from "./networkTypes";
 import { metaAt, phaseCount, tripDrawn, tripsByLine, tripSeconds } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
-import { EARTH_C, kAtY, type Anchor } from "./geo";
-import { CameraKey, clipToCss, InstanceGather, mercToCss, type Camera, type FloatAttr, type LocalCamera } from "./gl";
+import { kAtY, type Anchor } from "./geo";
+import { CameraKey, InstanceGather, viewPlanes, type FloatAttr, type LocalCamera, type ViewPlanes } from "./gl";
+import { boxVisibility } from "./strokeLod";
 
 /** Each line's samples in blocks of LINE_BLOCK stretches (T-724): every block's box, local units,
  * and the first block of each line; `mark` is the scratch of `pick.ts`'s `markNearBlocks`. */
@@ -70,8 +71,6 @@ function buildBlocks(n: NetworkBuffers): LineBlocks {
 const TRAIN_PAD_M = 250;
 /** Above this many visible trips, fall back to the full `trainVao` to avoid gather cost. */
 const TRAIN_GATHER_MAX = 2048;
-/** On the globe, line boxes wider than this (local units, ~2000 km) pass Level 1 to Level 2 block tests. */
-const GLOBE_WIDE_U = 2e6;
 /** Floats per interleaved train instance in `TrainGather`: trip(2)+end(1)+load(2)+stand(4)+lag(1)+bay(4). */
 const STRIDE_F = 14;
 const TRAIN_ATTRS: readonly FloatAttr[] = [["a_trip", 2], ["a_end", 1], ["a_load", 2], ["a_stand", 4], ["a_lag", 1], ["a_bay", 4]];
@@ -105,24 +104,17 @@ export interface TrainQuery {
 export class TrainIndex {
   private net: NetworkBuffers | null = null;
   private lb: LineBlocks | null = null;
-  private backBase = 0;
-  private rows = 0;
-  private lineCount = 0;
   /** Per line: padded AABB `(x0, y0, x1, y1)` in local units; `x0 = Infinity` when empty. */
   private lineBoxes = new Float32Array(0);
   /** Per line: local-unit padding used for both line and block AABBs. */
   private linePad = new Float32Array(0);
-  /** Per block of `lb`: 1 if visible for the cached camera, 0 otherwise. */
-  private blockVis = new Uint8Array(0);
-
-  /** Camera cache for `visLines` and `blockVis`. */
   private cam = new CameraKey();
-  private visLines = new Int32Array(0);
-  private visLineCount = 0;
+  private view!: ViewPlanes;
+  private lineVis = new Uint8Array(0);
+  private blockVis = new Uint8Array(0);
 
   /** Reusable scratch buffers for zero-allocation queries. */
   private visTrips = new Int32Array(MIN_CAP);
-  private pt: [number, number] = [0, 0];
   private frame = { geo: 0, gr: 0, d: 0 };
   private out: TrainQuery = { idx: this.visTrips, count: 0, maxCars: 1 };
 
@@ -133,9 +125,6 @@ export class TrainIndex {
     const backBase = backBaseOf(n.lineTable, n.meta);
     const rows = (n.lineTable.length / 4) | 0;
     const lineCount = backBase > 0 ? backBase : rows;
-    this.backBase = backBase;
-    this.rows = rows;
-    this.lineCount = lineCount;
     const lineBoxes = new Float32Array(lineCount * 4);
     const linePad = new Float32Array(lineCount);
     const T = n.lineTable, b = lb.box, first = lb.first;
@@ -169,55 +158,20 @@ export class TrainIndex {
     this.lineBoxes = lineBoxes;
     this.linePad = linePad;
     this.blockVis = new Uint8Array(lb.box.length / 4);
-    if (this.visLines.length < lineCount) this.visLines = new Int32Array(lineCount);
+    this.lineVis = new Uint8Array(lineCount);
     this.cam.reset();
   }
 
-  private boxVisible(x0: number, y0: number, x1: number, y1: number, cam: Camera, a: Anchor, lc: LocalCamera, w: number, h: number, margin: number): boolean {
-    if (cam.globe && (x1 - x0 > GLOBE_WIDE_U || y1 - y0 > GLOBE_WIDE_U)) return true;
-    let left = 0, right = 0, top = 0, bot = 0;
-    const pt = this.pt, globe = !!cam.globe, m = lc.m;
-    const ax = a.merc[0], ay = a.merc[1];
-    for (let j = 0; j < 4; j++) {
-      const x = j & 1 ? x1 : x0, y = j & 2 ? y1 : y0;
-      if (globe) mercToCss(cam, ax + x / EARTH_C, ay + y / EARTH_C, w, h, pt);
-      else clipToCss(m, x, y, w, h, pt);
-      const px = pt[0], py = pt[1];
-      if (!(px === px && py === py)) return true;
-      if (px < -margin) left++;
-      if (px > w + margin) right++;
-      if (py < -margin) top++;
-      if (py > h + margin) bot++;
-    }
-    return !(left === 4 || right === 4 || top === 4 || bot === 4);
+  private updateCamera(lc: LocalCamera, w: number, h: number, margin: number, isSnap: boolean) {
+    if (this.cam.same(lc, w, h, margin, isSnap ? 1 : 0)) return;
+    this.view = viewPlanes(lc, w, h, margin);
+    this.lineVis.fill(0);
+    this.blockVis.fill(0);
   }
 
-  private updateCamera(cam: Camera, a: Anchor, lc: LocalCamera, w: number, h: number, margin: number, isSnap: boolean) {
-    if (this.cam.same(lc, w, h, margin, isSnap ? 1 : 0)) return;
-
-    const lb = this.lb!, boxes = this.lineBoxes, pads = this.linePad;
-    const visLines = this.visLines, bBox = lb.box, first = lb.first, bVis = this.blockVis;
-    const backBase = this.backBase, rows = this.rows;
-    let vc = 0;
-    const markRow = (r: number, pad: number) => {
-      if (r >= rows) return;
-      const f = first[r], e = first[r + 1];
-      if (e - f <= 2) return;
-      for (let bi = f; bi < e; bi++) {
-        const o = bi * 4;
-        bVis[bi] = this.boxVisible(bBox[o] - pad, bBox[o + 1] - pad, bBox[o + 2] + pad, bBox[o + 3] + pad, cam, a, lc, w, h, margin) ? 1 : 0;
-      }
-    };
-    for (let l = 0; l < this.lineCount; l++) {
-      const o = l * 4, x0 = boxes[o];
-      if (x0 === Infinity) continue;
-      if (!this.boxVisible(x0, boxes[o + 1], boxes[o + 2], boxes[o + 3], cam, a, lc, w, h, margin)) continue;
-      visLines[vc++] = l;
-      const pad = pads[l];
-      markRow(l, pad);
-      if (backBase > 0 && l + backBase < rows) markRow(l + backBase, pad);
-    }
-    this.visLineCount = vc;
+  private visible(boxes: Float32Array, answers: Uint8Array, i: number, pad = 0) {
+    if (!answers[i]) answers[i] = boxVisibility(boxes, i, this.view, pad) === "outside" ? 1 : 2;
+    return answers[i] === 2;
   }
 
   query(
@@ -228,7 +182,6 @@ export class TrainIndex {
     lag: Float32Array | null,
     hiddenLines: ReadonlySet<number>,
     uTime: number,
-    cam: Camera,
     a: Anchor,
     lc: LocalCamera,
     w: number,
@@ -237,7 +190,7 @@ export class TrainIndex {
     isSnap: boolean,
   ): TrainQuery {
     if (this.net !== n) this.syncNetwork(n, a);
-    this.updateCamera(cam, a, lc, w, h, margin, isSnap);
+    this.updateCamera(lc, w, h, margin, isSnap);
 
     const maxGather = Math.min(TRAIN_GATHER_MAX, Math.floor(tripCount * 0.75));
     const lb = this.lb!, first = lb.first, bVis = this.blockVis;
@@ -246,11 +199,10 @@ export class TrainIndex {
     const frame = this.frame;
     let visCount = 0, maxCars = 1;
 
-    for (let vi = 0; vi < this.visLineCount; vi++) {
-      const l = this.visLines[vi];
-      if (hiddenLines.has(l) || l >= lineOff.length - 1) continue;
+    for (let l = 0; l < this.lineVis.length && l + 1 < lineOff.length; l++) {
       const start = lineOff[l], endOff = lineOff[l + 1];
-      if (start === endOff) continue;
+      if (start === endOff || hiddenLines.has(l) || this.lineBoxes[l * 4] === Infinity) continue;
+      if (!this.visible(this.lineBoxes, this.lineVis, l)) continue;
       const rawCars = lineCars?.[l] ?? 8;
       const cars = drawnCars(rawCars);
       const blockMarginM = vehicleLengthM(rawCars) + 60;
@@ -277,7 +229,7 @@ export class TrainIndex {
             const bHi = Math.min(nb - 1, Math.floor(Math.min(Math.floor(hiD / step), count - 2) / LINE_BLOCK));
             let hit = false;
             for (let b = bLo; b <= bHi; b++) {
-              if (bVis[f + b]) { hit = true; break; }
+              if (this.visible(lb.box, bVis, f + b, this.linePad[l])) { hit = true; break; }
             }
             if (!hit) continue;
           }
