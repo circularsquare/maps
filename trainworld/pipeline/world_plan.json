@@ -11416,7 +11416,7 @@
    "order": 109,
    "id": "hon",
    "name": "Hong Kong",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "HKG"
@@ -11432,8 +11432,8 @@
    "extracts": [
     "asia/china/hong-kong"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "district_jobs",
    "units": {
     "HKG": [
      "HKG-ADM0"
@@ -16047,7 +16047,7 @@
    "order": 160,
    "id": "sin",
    "name": "Singapore",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "SGP"
@@ -16063,8 +16063,8 @@
    "extracts": [
     "asia/malaysia-singapore-brunei"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "district_jobs",
    "units": {
     "SGP": [
      "91842731B90886149673248",
