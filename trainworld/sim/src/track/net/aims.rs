@@ -180,8 +180,40 @@ impl HopBounds {
 
 }
 
+/// What one search covers (`trips`): its layers, and the least time left from each.
+pub(super) struct Trip {
+    pub layers: Vec<Layer>,
+    /// The layer of run 0's last stop: the open line's far end, or the lap's own close.
+    pub k0: usize,
+    pub lends: Vec<u8>,
+    pub aims: Vec<HopAim>,
+    /// The least the whole trip costs, s.
+    pub floor: f64,
+}
+
+impl Trip {
+    /// `c` is an open line's two runs, or one lap of a loop line (`one_way`) as a circle or a balloon. None where it
+    /// doesn't close or some hop has no way at all. `prefs`: `append_layers`.
+    pub(super) fn new(net: &Network, c: &CycleRuns, prefs: bool, circle: bool, bounds: &mut HopBounds) -> Option<Trip> {
+        let (mut layers, mut laps) = (vec![], vec![]);
+        for r in 0..if c.one_way { 1 } else { 2 } {
+            append_layers(net, c, r, prefs, &mut layers);
+            laps.push(layers.len().checked_sub(1)?);
+        }
+        let first = *c.runs[0].first()?;
+        if !matches!(layers.last(), Some(&Layer::Stop { stand: Stand { node, serves, .. }, .. }) if node == first || serves == first) || !net.node_ok(first) {
+            return None;
+        }
+        let k0 = laps[0];
+        let kind = if circle { LoopKind::Circle } else if c.one_way { LoopKind::Balloon } else { LoopKind::None };
+        let lends = stretch_lends(net, c, &layers, &laps, kind);
+        let (aims, floor) = build_aims(net, c, &layers, k0, circle, &lends, bounds)?;
+        Some(Trip { layers, k0, lends, aims, floor })
+    }
+}
+
 /// What the run ends beside each layer's stretch lend it.
-pub(super) fn stretch_lends(net: &Network, c: &CycleRuns, layers: &[Layer], laps: &[usize], kind: LoopKind) -> Vec<u8> {
+fn stretch_lends(net: &Network, c: &CycleRuns, layers: &[Layer], laps: &[usize], kind: LoopKind) -> Vec<u8> {
     let mut lends = Vec::with_capacity(layers.len());
     for (r, &last) in laps.iter().enumerate() {
         let ends = Lends::new(net, c.runs[r], kind);
@@ -207,7 +239,7 @@ pub(super) fn end_turns(prev: Option<usize>, k0: usize, circle: bool, lends: u8)
 /// A train passes a waypoint on an entry of its piece, which ends at a node on that piece (`nodes_on`), so the way there and
 /// on from the best of those nodes is never dearer than the train's. Every node on it counts, not only its two ends: a
 /// train can stop, turn or branch off partway along it.
-pub(super) fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle: bool, lends: &[u8], bounds: &mut HopBounds) -> Option<(Vec<HopAim>, f64)> {
+fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle: bool, lends: &[u8], bounds: &mut HopBounds) -> Option<(Vec<HopAim>, f64)> {
     let first = *c.runs[0].first()?;
     let stops: Vec<(usize, StopNodes)> = layers.iter().enumerate().filter_map(|(k, l)| match l {
         Layer::Stop { stand, .. } => Some((k, [stand.node, stand.serves])),
@@ -284,30 +316,22 @@ impl Network {
             step(e, k, 1, ix);
         }
     }
-    /// Never more than an open line's cycle costs, s, on existing track or over new crossovers (`build_aims`). None for
-    /// loops or disconnected stops.
+    /// Never more than a line's cycle costs, s, on existing track or over new crossovers (`build_aims`): the sum over its
+    /// trips, a loop's laps both of the cheaper kind it may run. None where some stop can't be reached.
     pub fn cycle_floor(&self, c: &CycleRuns) -> Option<f64> {
-        if c.one_way || stops_closed(c.runs[0]) {
-            return None;
-        }
-        let (mut layers, mut laps) = (vec![], vec![]);
-        for r in 0..2 {
-            append_layers(self, c, r, false, &mut layers);
-            laps.push(layers.len().checked_sub(1)?);
-        }
-        let first = *c.runs[0].first()?;
-        if !matches!(layers.last(), Some(&Layer::Stop { stand: Stand { node, serves, .. }, .. }) if node == first || serves == first) || !self.node_ok(first) {
-            return None;
-        }
-        HopBounds::with(self, |bounds| {
-            let lends = stretch_lends(self, c, &layers, &laps, LoopKind::None);
-            build_aims(self, c, &layers, laps[0], false, &lends, bounds).map(|(_, floor)| floor)
-        })
+        HopBounds::with(self, |bounds| self.cycle_floor_in(c, bounds))
+    }
+
+    pub(super) fn cycle_floor_in(&self, c: &CycleRuns, bounds: &mut HopBounds) -> Option<f64> {
+        let (trips, kinds) = trips(c);
+        kinds.iter()
+            .filter_map(|&circle| trips.iter().map(|t| Trip::new(self, t, false, circle, bounds).map(|t| t.floor)).sum::<Option<f64>>())
+            .min_by(f64::total_cmp)
     }
 
     /// `cycle_floor` for line `line` running `order` out and back with the stop `new` put in, before its runs are filled
     /// in: the least of the ways its runs may make that stop. Another stop between the ends counts only where `both_ways`
-    /// says both runs make it at its own station.
+    /// says both runs make it at its own station. None for a loop, whose floor needs its runs (`Placed::floor`).
     pub fn order_floor(&self, line: u32, order: &[u32], both_ways: impl Fn(u32) -> bool, new: &NewStop) -> Option<f64> {
         if order.len() < 2 || stops_closed(order) {
             return None;

@@ -46,7 +46,7 @@ mod propose;
 #[path = "aims.rs"]
 mod aims;
 pub use aims::{HopBounds, NewStop};
-use aims::{build_aims, distance_to, end_turns, stretch_lends, HopAim, AIM_SLACK};
+use aims::{distance_to, end_turns, HopAim, Trip, AIM_SLACK};
 pub use propose::{Candidate, Candidates, Place, Proposal};
 use propose::{CandStep, MidPieces};
 
@@ -462,20 +462,25 @@ impl CycleRuns<'_> {
     fn line_view(&self) -> LineView<'_> {
         LineView { view: self.view, own: self.own }
     }
+
+    fn is_loop(&self) -> bool {
+        self.one_way || stops_closed(self.runs[0])
+    }
 }
 
-/// What one search of `c` covers and the ways to make it, as a circle or not: an open line's whole round trip, or a loop
-/// line's first lap.
-fn first_laps<'a>(c: &CycleRuns<'a>) -> (CycleRuns<'a>, &'static [bool]) {
-    if !(c.one_way || stops_closed(c.runs[0])) {
-        return (CycleRuns { ..*c }, &[false]);
+/// The trips searched one at a time for `c`, and the ways to make them, as circles or not: an open line's whole round
+/// trip, or each lap of a loop line, all its laps one way.
+fn trips<'a>(c: &CycleRuns<'a>) -> (Vec<CycleRuns<'a>>, &'static [bool]) {
+    if !c.is_loop() {
+        return (vec![CycleRuns { ..*c }], &[false]);
     }
-    let modes: &[bool] = match c.lap {
+    let kinds: &[bool] = match c.lap {
         LapMode::Circle => &[true],
         LapMode::Balloon => &[false],
         LapMode::Either => &[true, false],
     };
-    (CycleRuns { runs: [c.runs[0], &[]], vias: [c.vias[0], &[]], exact: [c.exact[0], &[]], one_way: true, ..*c }, modes)
+    let lap = |r: usize| CycleRuns { runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
+    ((0..if c.one_way { 1 } else { 2 }).map(lap).collect(), kinds)
 }
 
 /// Which kind of lap a loop line's search may return (`Network::lap_kind` says which a lap is).
@@ -811,20 +816,7 @@ impl<'a> Pass<'a> {
     /// reverse `shunt_m` in.
     #[allow(clippy::too_many_arguments)]
     fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, any_room: bool, circle: bool, mirror: &[LapBan], fixed: &[Candidate], bounds: &mut HopBounds) -> Option<Pass<'a>> {
-        let (mut layers, mut laps) = (vec![], vec![]);
-        for r in 0..if c.one_way { 1 } else { 2 } {
-            append_layers(net, c, r, prefs, &mut layers);
-            laps.push(layers.len().checked_sub(1)?);
-        }
-        let first = *c.runs[0].first()?;
-        if !matches!(layers.last(), Some(&Layer::Stop { stand: Stand { node, serves, .. }, .. }) if node == first || serves == first) || !net.node_ok(first) {
-            return None;
-        }
-        // (run 0's last stop: the open line's far end, or the lap's own close)
-        let k0 = laps[0];
-        let kind = if circle { LoopKind::Circle } else if c.one_way { LoopKind::Balloon } else { LoopKind::None };
-        let lends = stretch_lends(net, c, &layers, &laps, kind);
-        let (aims, _) = build_aims(net, c, &layers, k0, circle, &lends, bounds)?;
+        let Trip { layers, k0, lends, aims, .. } = Trip::new(net, c, prefs, circle, bounds)?;
         let plats = bounds.plats_of(net, &layers);
         let first_stop = layers.iter().position(|l| matches!(l, Layer::Stop { .. }))?;
         let last_stretch = layers.iter().enumerate().rev().filter(|(_, l)| matches!(l, Layer::Stop { .. })).nth(1).map_or(0, |(k, _)| k + 1);
@@ -1456,11 +1448,11 @@ impl Network {
     pub fn route_reach(&self, c: &CycleRuns) -> Option<Reach> {
         let e = self.shunt_m(&c.runs);
         let starts = self.cycle_starts(*c.runs[0].first()?);
-        let (lap, modes) = first_laps(c);
+        let (trips, kinds) = trips(c);
         HopBounds::with(self, |bounds| {
             let mut deepest: Option<(usize, Reach)> = None;
-            for &circle in modes {
-                let mut pass = Pass::new(self, &lap, CYCLE_SETTLE_MAX, e, true, false, circle, &[], &[], bounds)?;
+            for &circle in kinds {
+                let mut pass = Pass::new(self, &trips[0], CYCLE_SETTLE_MAX, e, true, false, circle, &[], &[], bounds)?;
                 if pass.search(&starts, None, &[], f64::INFINITY).is_some() {
                     return Some(Reach::Closes);
                 }
@@ -1566,16 +1558,15 @@ impl Network {
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::RouteCycle);
         let base = cands.as_deref().cloned();
-        // (worked out before `lap` splits the runs: each lap alone would give its own)
+        // (worked out before `trips` splits the runs: each lap alone would give its own)
         let e = self.shunt_m(&c.runs);
         let (prop, disabled) = HopBounds::with(self, |bounds| {
-            if !(c.one_way || stops_closed(c.runs[0])) {
+            let found = if !c.is_loop() {
                 self.search_one(c, false, &[], &[], base, cap, e, ub, cut, bounds)
             } else {
-                let lap = |r: usize| CycleRuns { runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
-                let (lap0, lap1) = (lap(0), lap(1));
-                let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e, ub, cut, bounds)?;
-                if !c.one_way {
+                let (laps, _) = trips(c);
+                let (l0, d0, l0_balloon) = self.route_lap(&laps[0], c.lap, &[], &[], base.as_ref(), cap, e, ub, cut, bounds)?;
+                if let Some(lap1) = laps.get(1) {
                     if !stops_closed(c.runs[1]) {
                         return None;
                     }
@@ -1585,7 +1576,7 @@ impl Network {
                         return None;
                     }
                     let mode = if l0_balloon { LapMode::Balloon } else { LapMode::Circle };
-                    let (l1, d1, _) = self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e, rem, cut, bounds)
+                    let (l1, d1, _) = self.route_lap(lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e, rem, cut, bounds)
                         .filter(|(l1, _, _)| l1.cycle.runs[0] != l0.cycle.runs[0])?;
                     let [r0, _] = l0.cycle.runs;
                     let [r1, _] = l1.cycle.runs;
@@ -1600,7 +1591,13 @@ impl Network {
                 } else {
                     Some((l0, d0))
                 }
+            };
+            #[cfg(test)]
+            if let Some((p, _)) = found.as_ref().filter(|_| bound_mode() != Bound::On) {
+                let (floor, cost) = (self.cycle_floor_in(c, bounds), p.cycle.cost_s);
+                assert!(floor.is_some_and(|f| f <= cost + 1e-5), "floor {floor:?} over a trip of {cost} on line {:?}", c.line);
             }
+            found
         })?;
         #[cfg(test)]
         if cands.is_none() {

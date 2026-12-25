@@ -5,7 +5,7 @@ use super::platforms::{choose_slots, Choice, Slots, StopPick};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::{HopBounds, NewStop};
-use crate::track::runs::{PathHint, RunStop, Runs};
+use crate::track::runs::{stops_closed, PathHint, RunStop, Runs};
 
 #[cfg(test)]
 thread_local! {
@@ -42,21 +42,22 @@ impl<'a> StopPlaces<'a> {
         (0..self.orders.len()).map(|i| self.runs(i))
     }
 
-    /// Seconds no trip with the stop in each place can beat, 0 where unknown.
-    pub(super) fn floors(&self) -> Vec<f64> {
+    /// Seconds no trip with the stop in each place can beat, 0 where unknown. None for a loop, whose stops alone don't
+    /// tell: its ends may stand at another station of their complex, and it may be routed as an open line.
+    pub(super) fn floors(&self) -> Option<Vec<f64>> {
         let (net, d) = (self.net, self.d);
         if !d.stops.first().is_some_and(|&s| net.joined(self.new.station, s)) {
-            return vec![0.0; self.orders.len()];
+            return Some(vec![0.0; self.orders.len()]);
         }
         // A stop the line passes one way, or makes at another station of its complex, may be no part of both ways.
         let both_ways = |s: u32| d.runs.iter().all(|r| r.iter().any(|x| x.node == s && x.serves == s));
-        self.orders.iter().map(|o| net.order_floor(self.id, o, both_ways, &self.new).unwrap_or(0.0)).collect()
+        (!stops_closed(&d.stops)).then(|| self.orders.iter().map(|o| net.order_floor(self.id, o, both_ways, &self.new).unwrap_or(0.0)).collect())
     }
 
     /// The quickest place whose runs are not in `left_out`.
     pub(super) fn choose(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
         HopBounds::scoped(self.net, || {
-            let slots = Slots { n: self.orders.len(), runs: &|i| self.runs(i), floors: Some(self.floors()), left_out };
+            let slots = Slots { n: self.orders.len(), runs: &|i| self.runs(i), floors: self.floors(), left_out };
             choose_slots(self.net, self.id, self.d, &slots, auto_xo, None, None)
         })
     }

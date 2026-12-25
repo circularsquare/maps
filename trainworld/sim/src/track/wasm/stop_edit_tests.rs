@@ -189,7 +189,7 @@ fn t7618_a_bound_drops_no_winner() {
             if tag.starts_with("one-way legs") {
                 assert!(filled.contains(&won) && filled.iter().all(|&i| is_end(i)), "{tag}: won {won}, filled in {filled:?}");
             }
-            for (i, floor) in places.floors().into_iter().enumerate().filter(|&(i, _)| !is_end(i)) {
+            for (i, floor) in places.floors().unwrap().into_iter().enumerate().filter(|&(i, _)| !is_end(i)) {
                 let without = net.order_floor(s.line, &places.orders[i], |_| true, &NewStop { station: s.stop, ways: vec![[None; 2]] }).unwrap();
                 assert!(if tag.starts_with("four") { floor == without } else { floor > without + 1.0 }, "{tag}: place {i}, {floor} over {without}");
                 if let Some((_, cost, ..)) = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.runs(i)), true, None) {
@@ -208,9 +208,53 @@ fn t7618_a_bound_drops_no_winner() {
             same_pick(&mut s, &format!("{tag}, exact"));
         }
     }
+
+    let ring = |one_way: bool| {
+        let scenes::DoubleRing { a, st_a, st_b, st_c, st_d } = scenes::double_ring();
+        let mut s = one_way_line(a, &[st_a, st_b, st_d, st_a], st_c);
+        assert_eq!(s.a.set_line_one_way(s.line, one_way), 0, "{}", s.a.issues());
+        s
+    };
+    let balloon = || {
+        let (scenes::TeardropTail { mut a, .. }, line) = super::balloon_tests::end_loop();
+        let e = scenes::piece_near(&a, 3400.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 3400.0, 0.0, 120, "X".into(), scenes::TEMPLATE_SIDE, 2, 3400.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let stop = scenes::station_named(&a, "X");
+        OneWayStop { a, line, stop }
+    };
+    // The lap starts and ends at a platform of another station than the one its first stop is listed as.
+    let moved_ring = || {
+        let scenes::DoubleRing { mut a, st_b, st_c, st_d, .. } = scenes::double_ring();
+        // (trains come to P2 right before P: where they pass it elsewhere, a click adds it as a stop)
+        let [first, beside] = [(-50.0, "P"), (-300.0, "P2")].map(|(x, name)| one_track_station(&mut a, x, 1500.0, true, name));
+        assert_eq!(a.link_stations(first, beside), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let mut s = one_way_line(a, &[first, st_b, st_d, first], st_c);
+        assert_eq!(s.a.set_line_one_way(s.line, true), 0, "{}", s.a.issues());
+        let listed = |s: &OneWayStop| s.a.w.net.line_runs(s.line)[0].iter().map(|x| (x.node, x.serves)).collect::<Vec<_>>();
+        let side = s.a.w.net.line_runs(s.line)[0].last().unwrap().side;
+        assert_eq!(s.a.platform_stop(s.line, beside, side as u32, 255), 0, "{}", s.a.issues());
+        assert_eq!(listed(&s), [(beside, first), (st_b, st_b), (st_d, st_d), (beside, first)]);
+        s
+    };
+    for (tag, mut s) in [("ring both ways", ring(false)), ("ring one way", ring(true)), ("ring with its first stop moved", moved_ring()), ("balloon", balloon())] {
+        let net = &s.a.w.net;
+        let d = net.line_data(s.line).unwrap();
+        let cx = crate::track::complexes::ComplexesOnce::new();
+        let places = stop_places::StopPlaces::new(net, s.line, &d, s.stop, false, &cx);
+        assert_eq!(places.floors(), None, "{tag}: floors come from the runs");
+        let from = net.edit_from(s.line);
+        for i in 0..places.orders.len() {
+            let floor = super::platforms::Placed::new(net, s.line, &d, places.runs(i), &from).unwrap().floor(net, s.line, &from);
+            let price = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.runs(i)), true, None).map(|c| c.1.secs);
+            assert!(floor > 0.0 && price.is_none_or(|p| floor <= p + 0.001), "{tag}: place {i}, floor {floor}, price {price:?}");
+        }
+        same_pick(&mut s, tag);
+    }
 }
 
-/// A line, and a station off it whose platform serves one direction.
+/// A line, and a station off it, in most scenes one whose platform serves one direction.
 struct OneWayStop {
     a: TrackApi,
     line: u32,

@@ -744,7 +744,11 @@ fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData, view: LineView) -> 
 }
 
 fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, view: LineView, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
-    let base = routing_base(net, id, d, view);
+    route_base(net, id, routing_base(net, id, d, view), view, limit)
+}
+
+/// `route_on_track_fresh` with the line's `routing_base` found.
+fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData>, view: LineView, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
     let (cycle, cut, searched) = CycleInput::route_under(net, id, &base, view, limit);
     let result = match cycle {
         Some(cy) => {
@@ -837,11 +841,47 @@ pub(super) struct Slots<'a> {
     pub n: usize,
     /// The line's runs with the stop in place `i`, asked for only while that place can still win.
     pub runs: &'a dyn Fn(usize) -> &'a Runs,
-    /// Seconds no trip with the stop in each place can beat, where known without its runs.
+    /// Seconds no trip with the stop in each place can beat, where known without its runs; else `Placed::floor`.
     pub floors: Option<Vec<f64>>,
     /// Places picked before that couldn't be built. Where there are any, a place whose route on existing track isn't
     /// allowed goes too, since the crossovers it was priced with often can't be laid.
     pub left_out: &'a [Runs],
+}
+
+/// Line `id` with a stop in one place: as filled in, and as it is routed where that differs (`routing_base`).
+#[derive(Clone)]
+pub(super) struct Placed {
+    ld: LineData,
+    split: Option<LineData>,
+}
+
+impl Placed {
+    pub(super) fn new(net: &Network, id: u32, d0: &LineData, runs: &Runs, from: &EditFrom) -> Option<Placed> {
+        let mut ld = d0.clone();
+        ld.runs = runs.clone();
+        if !settle_edit(net, id, &mut ld, false) {
+            return None;
+        }
+        let split = match routing_base(net, id, &ld, from.see(net, &ld)) {
+            std::borrow::Cow::Owned(split) => Some(split),
+            std::borrow::Cow::Borrowed(_) => None,
+        };
+        Some(Placed { ld, split })
+    }
+
+    fn routed(&self) -> &LineData {
+        self.split.as_ref().unwrap_or(&self.ld)
+    }
+
+    /// Seconds no trip here can beat, 0 where unknown. A loop routed as an open line can still be priced as the loop,
+    /// over new crossovers.
+    pub(super) fn floor(&self, net: &Network, id: u32, from: &EditFrom) -> f64 {
+        let view = from.see(net, &self.ld);
+        std::iter::once(&self.ld).chain(&self.split)
+            .filter_map(|d| net.cycle_floor(&CycleInput::of(net, id, d, view)?.runs()))
+            .min_by(f64::total_cmp)
+            .unwrap_or(0.0)
+    }
 }
 
 /// Shared scoring loop for `choose_runs` and `one_way_slot`: prices each candidate as the cycle its commit builds
@@ -917,11 +957,9 @@ fn price_slots(
     // through any stop, and later clicks can't undo it (R49), so its route is picked without them. The commit may still
     // lay one where it saves more than 20 s (D1).
     let off = || crate::track::net::Candidates { not_partway: through.is_some(), ..Default::default() };
-    let placed = |i: usize| {
-        let mut ld = d0.clone();
-        ld.runs = (slots.runs)(i).clone();
-        settle_edit(net, id, &mut ld, false).then_some(ld)
-    };
+    // (kept: splitting a loop searches a lap)
+    let placed: Vec<std::cell::OnceCell<Option<Placed>>> = vec![Default::default(); slots.n];
+    let placed = |i: usize| placed[i].get_or_init(|| Placed::new(net, id, d0, (slots.runs)(i), &from)).as_ref();
     // What the commit of `ld` builds costs, given its route on existing track, and that route where nothing is laid. None
     // too where it can't come to `limit`.
     let price = |ld: &LineData, result: &Result<(LineData, SlotPrice), LineData>, limit: f64| -> Option<(RouteCost, Option<LineData>)> {
@@ -965,9 +1003,7 @@ fn price_slots(
             if slots.n < 2 && initial.is_none() {
                 return vec![0.0; slots.n];
             }
-            (0..slots.n).map(|i| {
-                placed(i).and_then(|ld| net.cycle_floor(&CycleInput::of(net, id, &ld, from.see(net, &ld))?.runs())).unwrap_or(0.0)
-            }).collect()
+            (0..slots.n).map(|i| placed(i).map_or(0.0, |p| p.floor(net, id, &from))).collect()
         });
         let mut order: Vec<_> = (0..slots.n).collect();
         if bounded {
@@ -983,15 +1019,17 @@ fn price_slots(
             if slots.left_out.contains(cand) {
                 continue;
             }
-            let Some(ld) = placed(i) else { continue };
-            let view = from.see(net, &ld);
-            let (mut result, cut, mut seed) = route_on_track(net, id, &ld, view, limit, None);
-            let mut priced = price(&ld, &result, limit);
+            let Some(place) = placed(i) else { continue };
+            let ld = &place.ld;
+            let view = from.see(net, ld);
+            let route = |limit| route_base(net, id, std::borrow::Cow::Borrowed(place.routed()), view, limit);
+            let (mut result, cut, mut seed) = route(limit);
+            let mut priced = price(ld, &result, limit);
             if cut && result.is_err() && priced.is_some() {
                 // It could win over new crossovers with its platforms free. The commit lays them from the platforms the
                 // line stops at on existing track, so that route is needed after all, however slow.
-                (result, _, seed) = route_on_track(net, id, &ld, view, f64::INFINITY, None);
-                priced = price(&ld, &result, limit);
+                (result, _, seed) = route(f64::INFINITY);
+                priced = price(ld, &result, limit);
             }
             let Some((cost, routed)) = priced else { continue };
             #[cfg(test)]
@@ -1005,7 +1043,7 @@ fn price_slots(
             };
             if wins {
                 let bound = best.as_ref().map_or(cost, |b| b.1.min(cost));
-                best = Some((i, bound, cost, None, routed, Some(RouteMemo { id, data: ld, result, seed })));
+                best = Some((i, bound, cost, None, routed, Some(RouteMemo { id, data: ld.clone(), result, seed })));
             }
         }
     });
