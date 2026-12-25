@@ -221,6 +221,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7848 [P2] {L:small-fixes} Cities with track but no stations can be deactivated
   - Context: Anita 12-25: zones with track and no stops have no bubble, so their upkeep can't be turned off. citiesToPick (game/pickCities.ts) counts built stations only. Found with it: a line passing an inactive city without stopping keeps running and its track there is free (edge_upkeep), and its own panel still shows that upkeep (notes/T-7505.md, Left after landing 2).
   - Goal: Every city with built track has a bubble, and track costs nothing only where no train runs
+- T-7853 [P3] {L:small-fixes} The full track hover says single track on double track
+  - Context: 8800 tester, 12-25, detour tour stop 7: the hover says 'Single track near Elmhurst is full' where there is only double track.
+  - Goal: The hover names the kind of track that is full
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -683,9 +686,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
-- T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve (taking, 2026-12-25, agent t7828)
-  - Context: Her 12-25, Manila: extended past Pasig River Ferry, the new track clips through the platform. It climbs to the bridge 490 m too early, so the station never pushes it aside. Plan: notes/T-7828-plan.md
-  - Goal: Track drawn beside a curve follows it smoothly, climbs only before the water, and bends around platforms.
 - T-7833 [P3] {L:track-rework} A line broken by one-way track keeps its waypoints
   - Context: From T-7785's review, by reading, no player report: when making track one way breaks a line, its old route stays stored, so turning Exact stops off or a loop one way or both ways then can lose a waypoint or the way back's stops. set_line_exact and set_line_one_way ask for an empty path instead of a broken line.
   - Goal: Both switches treat every broken line the same and nothing the player placed is lost
@@ -695,9 +695,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind
   - Context: Seen making the detour tour, 12-25 on 8800 bdac198c4: copy a line, then delete the copy. The group the two shared stays, with one line in it.
   - Goal: Deleting a copied line leaves no group with a single line that the player didn't make
-- T-7844 [P2] {L:track-rework} Crossing tracks that don't connect say so (taking, 2026-12-25, agent t7844)
-  - Context: Gap tour stop 3, 12-25: where a line needs two tracks that cross without connecting, the ring says 'No track here for 0.89 km' over track that exists. pair_gap (wasm/gap.rs) only starts from loose track ends and pairs a far end with the crossing. Track lead's diagnosis, for 0.5.2.
-  - Goal: The ring on such a crossing says 'These tracks don't connect', with no dots along real track
 - T-7845 [P2] {L:track-rework} A broken line says what's wrong and what to build (taking, 2026-12-25, agent t7845)
   - Context: Anita 12-25: 'gap UI is a bit confusing / people arehaving trouble understanding it'. The marks look like stations, the panel says only 'No route near', and nothing says how to fix it. Plan with all strings: notes/T-7845-plan.md
   - Goal: The panel, the alerts and the mark name the fault and one thing to try, and the mark can't be taken for a station
@@ -707,6 +704,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer
   - Context: Track lead, 12-25: of the ten longest detours, opening the save makes 3 (Rybnik - Katowice 141 km for 1.8, polska line 54 31 for 1.5, game-day-324 line 76 41 for 2.3), the same in live 0.5.1.1. Tarnow - Kielce's way back is 646.6 km in live and 736.6 now; T-7618 (8409dc2c1) suspected, not tested. Code: wasm/mend.rs, turns.rs.
   - Goal: Opening the held saves gives no line a detour it didn't have
+- T-7851 [P1] {L:track-rework} The grey detour text gives the way trains really go
+  - Context: 8800 tester, 12-25: line_detours (wasm/detour.rs ~120) adds whole track pieces with entry_len, though trains turn partway into the last one. Of 99 different grey lines on 75 saves 60 are false, overstated by 1.1 to 13.8 km (median 2.5). True distances: line_stop_s. Hong Kong LRT 610, tour stop 6: says 6.8 km for 750 m, really 1.7.
+  - Goal: A detour is reported only where trains go that way, with the right length
+- T-7852 [P2] {L:track-rework} Taking a stop off and back keeps a line's trains
+  - Context: 8800 tester, 12-25: Hong Kong LRT 610 goes from 15 rush trams to 8 when a stop is taken off and added back, because other lines take the room meanwhile (likely T-7739). Undo twice restores it. Picture: artifacts/trainworld/review/8800-cb51ccb9e/lrt610-half-its-trams.png.
+  - Goal: An edit and its reverse leave every line with the trains it had
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
