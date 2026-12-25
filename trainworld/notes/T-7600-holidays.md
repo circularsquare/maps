@@ -46,6 +46,20 @@ Typical miss over all counted far pairs: US 2.28x, 2.07x, 1.86x; Japan 2.07x, 1.
 - **Weak sizes**: Hawaii County, Atlantic City, Missoula, Honolulu rest on 2 or 3 pairs each, and only US pairs over 1,000 trips a day are listed, so small places look better than they are.
 - Trial list also holds Denver and Salt Lake City (skiing, mountains) and New Orleans: to be shown to her as part of the list. Atlanta, Nashville and Charlotte are short of trips too and are not holiday places: left out.
 
+## Second pass, the same night: flyers as the yardstick (this wins over the sizes above)
+
+Her answer to the first list: "these boosts seem fine. how did u decide what to look at? what are we still missing, potentially?" and "phu cuoc 4.9 / 0.1 / 0.6 ... why did u decide on 0.6 after instead of 4.9?"
+
+- The first world list began as places I knew. `air.py` checks every place by its arriving domestic flyers (flights project, FR24, routes of 250 km up) against the model's faraway arrivals.
+- **Half the arriving flyers agrees with the sizes from counted trips**, which never saw them (millions a year, half the flyers / counted): Miami 16.2 / 16.0, Las Vegas 13.7 / 13.9, Tampa 6.8 / 7.1, Orlando 12.7 / 15.3, New Orleans 3.6 / 4.1, Sarasota 1.7 / 1.6, Hawaii County 1.7 / 1.4,
+  Okinawa 4.8 / 4.0. Worse: Salt Lake City 7.5 / 5.7, Sapporo 5.1 / 3.3, Lee County 2.9 / 5.9, Honolulu 3.1 / 0.9 (island hops), Denver 20 / 14.3 (people changing planes).
+- So the rest of the world is sized to half the flyers (`size4.py 0.5 x 0.15`, airports given to places by hand in it), the 15% limit as before; from visitors where the flight data is thin (Mecca, Pattaya, Da Lat, Mineral Waters; Goa and Sochi keep the first list's sizes).
+- **A fault it showed:** taking half of the nearby arrivals off a visitor total dropped places people fly to. Phu Quoc's zone is mostly the mainland (Rach Gia), whose nearby trips were counted as the island's. Cancun, Sicily, Sardinia, Corsica, Boracay, Kota Kinabalu, Gran Canaria,
+  Bodrum, Natal, Foz do Iguacu, Samui, Lanzarote and Gold Coast are new for it. The list: `artifacts/trainworld/review/holiday-places.md`.
+- **Still missed by both:** places reached by car or train and without a counted pair (the Alps, Rimini, lakes, national parks, Gangneung); airports whose place is not built or far off (Ishigaki, Miyako, Bozeman, San Andres, Key West, Queenstown's own); countries with thin flight data (Russia, India, Vietnam);
+  small countries with no faraway pot (Greece, Croatia, Austria, Switzerland); seasons.
+- The scan's other names are hubs or airports in a small zone beside their city (Beibei, Gaochun, Xinzheng, Hiep Hoa, Indaiatuba): not holiday places.
+
 ## The attractions data (her idea, 12-24)
 
 It finds the theme park places and misses the beaches: visits per resident a year are Las Vegas 20.9, Honolulu 14.8, Orlando 8.8, but Okinawa 5.7 (Tokyo 5.6), Miami 2.5, Lee County 0 (Chicago 4.5). Washington has 11.3 and needs no more trips. Of its 34,017
