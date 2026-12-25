@@ -713,6 +713,90 @@ fn t5399_spread_double_to_spread_double_invariant() {
 /// lands on one side of the whole chain, with no zigzag for the ends to be eased across).
 #[test]
 fn r3_track_count_edits_keep_placed_rails() {
+    use crate::track::net::{face_blueprint, face_plan, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let first = a.route_pieces[0];
+    let joint = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), at_node(&a, joint)), &[], 2, false), 0, "{}", a.issues());
+    let back = a.route_pieces[0];
+    let joint = node_near(&a, 2000.0, 0.0);
+    // Add follows a double through plain joints, stopping at a change of kind.
+    a.set_route_hsr(true);
+    assert_eq!(a.add_route(&ends(at_node(&a, joint), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_hsr(false);
+    let pieces = [first, back, a.route_pieces[0]];
+    for side in [1, -1] {
+        assert_eq!(a.add_track(&pieces[..2], side), 0, "{}", a.issues());
+    }
+    assert_eq!(a.add_station_as(3, first, 500.0, 0.0, 120, "B".into(), super::stations::TEMPLATE_OUTER, 4, 500.0, 0.0), 0, "{}", a.issues());
+    let station = node_near(&a, 500.0, 0.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let keys = |a: &TrackApi, e: u32| a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect::<Vec<_>>();
+    let [f, b, end] = pieces.map(|e| keys(&a, e));
+    let before = [&f, &b, &end];
+    assert_eq!(before.map(Vec::len), [4, 4, 2], "{pieces:?}: {before:?}");
+    let snap = snapshot_rails(&a.w.net, 2.0);
+    for (side, last) in [(1, 4), (-1, 3)] {
+        let original = a.w.net.station_data(station).unwrap().at;
+        let report = a.outer_track_report(&pieces, side);
+        assert_eq!(&report[..2], &[0.0, 2.0], "station stays and only the widest two lose a track");
+        assert_eq!(a.w.net.station_data(station).unwrap().at, original);
+        let result = a.remove_outer_track(&pieces, side);
+        let after = pieces.map(|e| keys(&a, e));
+        let context = format!("{pieces:?}: {before:?} -> {after:?}, side {side}");
+        assert_eq!(result, 0, "{context}: {}", a.issues());
+        assert_eq!(keys(&a, first), f[1..last], "{context}");
+        assert_eq!(keys(&a, back), b[4 - last..3], "{context}");
+        assert_eq!(keys(&a, pieces[2]), end);
+        let data = a.w.net.station_data(station).unwrap();
+        assert_eq!(data.at.0.len(), 2);
+        for (k, outward) in [(f[1], FACE_LEFT), (f[last - 1], FACE_RIGHT)] {
+            assert!(data.at.all().any(|&PlatformAt::On { piece, key, face, .. }| piece == first && key == k && face == outward));
+        }
+    }
+    let kept: Vec<_> = snap.into_iter().filter(|r| keys(&a, r.0).contains(&r.1)).collect();
+    assert_rails_kept("narrow a quad", &a.w.net, &kept, 1.0);
+    for n in [3, 4] {
+        assert_eq!(a.undo(), 0);
+        assert_eq!(keys(&a, first).len(), n);
+    }
+    assert_eq!(a.add_track(&pieces, 1), 0, "{}", a.issues());
+    assert_eq!(keys(&a, first)[1..], f);
+    assert_eq!(keys(&a, back)[..4], b);
+
+    {
+        let mut a = api_rich();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "B".into(), super::stations::TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+        let m = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        for _ in 0..2 {
+            assert_eq!(a.add_track(&[e], -1), 0, "{}", a.issues());
+        }
+        let quad = keys(&a, e);
+        let right = a.station_picture(m)[0];
+        assert_eq!(a.add_station_platform(m, quad[3], right, 0, 1), 0, "{}", a.issues());
+        // Construct just the rails so trying to lay between them would move built track.
+        assert_eq!(a.construct(&[e], &[]), 0, "{}", a.issues());
+        assert_eq!(a.station_planned_slots(m), vec![3]);
+        let original = a.w.net.station_data(m).unwrap().at;
+        assert_eq!(&a.outer_track_report(&[e], -1)[..2], &[0.0, 1.0]);
+        assert_eq!(a.w.net.station_data(m).unwrap().at, original);
+        assert_eq!(a.remove_outer_track(&[e], -1), 0, "{}", a.issues());
+        assert_eq!(keys(&a, e), quad[..3]);
+        let moved = a.w.net.station_data(m).unwrap().at;
+        let &PlatformAt::On { face, .. } = moved.all().find(|p| p.place() == quad[2]).unwrap();
+        assert!(face_blueprint(face));
+        assert_eq!(face_plan(face), FACE_RIGHT);
+        assert_eq!(face & FACE_SIDES, FACE_RIGHT);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(keys(&a, e), quad);
+        assert_eq!(a.w.net.station_data(m).unwrap().at, original);
+    }
+
     for rh in [true, false] {
         for from in 1..=3u8 {
             for to in from + 1..=4 {

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{face_plan, face_planned, PlatformAt, View};
+use crate::track::net::{face_blueprint, face_plan, face_planned, PlatformAt, View};
 use crate::track::upgrades;
 
 #[wasm_bindgen]
@@ -693,33 +693,69 @@ impl TrackApi {
             Ok(t) => t,
             Err(i) => return self.refuse(i),
         };
-        let taken = self.taken_by(&targets);
-        let mut all: Vec<u32> = stations.iter().copied().chain(taken.gone).collect();
-        all.sort_unstable();
-        all.dedup();
-        self.apply_removal(taken.drops, &targets, &all)
+        self.remove_targets(&targets, stations, false)
+    }
+
+    pub fn remove_outer_track(&mut self, edges: &[u32], side: i32) -> u32 {
+        self.removal_done.clear();
+        match self.outer_targets(edges, side) {
+            Ok(targets) => self.remove_targets(&targets, &[], true),
+            Err(i) => self.refuse(i),
+        }
+    }
+
+    fn remove_targets(&mut self, targets: &[RemoveTarget], stations: &[u32], narrow: bool) -> u32 {
+        let taken = self.taken_by(targets, stations, narrow);
+        self.apply_removal(taken.drops, targets, &taken.gone)
     }
 
     /// T-6441: removal preview report for `delete_pick`, in the same format as `removal_report`.
     pub fn pick_removal_report(&mut self, edges: &[u32], slots: &[u8], stations: &[u32]) -> Vec<f64> {
         let Ok(targets) = self.pick_targets(edges, slots, stations) else { return vec![1.0] };
-        let taken = self.taken_by(&targets);
-        let mut all: Vec<u32> = stations.iter().copied().chain(taken.gone).collect();
-        all.sort_unstable();
-        all.dedup();
-        format_removal_report(self.removal_rows(&all, |a| a.delete_pick(edges, slots, stations)))
+        self.pick_report(&targets, stations, false)
+    }
+
+    pub fn outer_track_report(&mut self, edges: &[u32], side: i32) -> Vec<f64> {
+        match self.outer_targets(edges, side) {
+            Ok(targets) => self.pick_report(&targets, &[], true),
+            Err(i) => outer_refusal(&issue_kind(&self.w.net, &i)),
+        }
+    }
+
+    fn pick_report(&mut self, targets: &[RemoveTarget], stations: &[u32], narrow: bool) -> Vec<f64> {
+        let Taken { gone, drops } = self.taken_by(targets, stations, narrow);
+        let mut why = String::new();
+        let rows = self.removal_rows(&gone, |a| {
+            let result = a.apply_removal(drops, targets, &gone);
+            if narrow && result != 0 {
+                why = a.issue_kinds();
+            }
+            result
+        });
+        if !narrow {
+            return format_removal_report(rows);
+        }
+        if rows.is_none() {
+            return outer_refusal(&why);
+        }
+        // The confirmation needs the exact slots to distinguish planned from built track.
+        let mut out = vec![gone.len() as f64, targets.len() as f64];
+        out.extend(gone.into_iter().map(f64::from));
+        out.extend(targets.iter().flat_map(|t| [t.edge as f64, t.slots[0] as f64]));
+        out.extend(format_removal_report(rows));
+        out
     }
 
     /// T-6441: stations that `delete_pick` on `(edges, slots)` would remove whole; empty when the targets are refused.
     pub fn pick_stations(&self, edges: &[u32], slots: &[u8]) -> Vec<u32> {
         let Ok(targets) = self.pick_targets(edges, slots, &[]) else { return vec![] };
-        self.taken_by(&targets).gone
+        self.taken_by(&targets, &[], false).gone
     }
 
     /// T-6441: stations that `delete_pick` on `(edges, slots)` would drop some (not all) platforms from.
     pub fn pick_partial_stations(&self, edges: &[u32], slots: &[u8]) -> Vec<u32> {
         let Ok(targets) = self.pick_targets(edges, slots, &[]) else { return vec![] };
-        self.taken_by(&targets)
+        self.taken_by(&targets, &[], false)
             .drops
             .into_iter()
             .filter_map(|op| match op {
@@ -921,8 +957,37 @@ impl TrackApi {
         if pre.is_empty() {
             return self.plan_removal(targets, stations, plain);
         }
+        let mut moved = vec![];
+        for op in pre {
+            let Op::Station { node, data: Some(d) } = op else { continue };
+            for (i, &at) in d.at.all().enumerate() {
+                let PlatformAt::On { face, .. } = at;
+                if face_blueprint(face) && !self.w.net.node_platforms(*node).any(|(_, p)| p.at() == Some(at)) {
+                    moved.push((*node, i));
+                }
+            }
+        }
         let inv = self.w.sketch(Op::Batch(pre.to_vec()), false).map_err(|mut v| v.swap_remove(0))?;
-        let plan = self.plan_removal(targets, stations, plain);
+        let plan = self.plan_removal(targets, stations, plain).and_then(|mut plan| {
+            // The old outer track would make the new outside face look like an island.
+            // Sketch once for all moved platforms, including any splits under them.
+            if !moved.is_empty() {
+                let after = self.w.sketch(Op::Batch(plan.ops.clone()), false).map_err(|mut v| {
+                    self.release(&plan.fresh.0, &plan.fresh.1);
+                    v.swap_remove(0)
+                })?;
+                for (node, i) in moved {
+                    let mut data = self.w.net.station_data(node).unwrap();
+                    let before = data.at[i];
+                    self.w.net.lay_blueprint_platforms(node, &mut data.at, i..i + 1);
+                    if data.at[i] != before {
+                        plan.ops.push(Op::Station { node, data: Some(data) });
+                    }
+                }
+                self.w.unsketch(after);
+            }
+            Ok(plan)
+        });
         self.w.unsketch(inv);
         plan
     }
@@ -959,9 +1024,9 @@ impl TrackApi {
         unreachable!()
     }
 
-    /// Stations and platforms standing on track that `targets` removes: platforms on removed track are taken;
-    /// a station left with no platform goes into `gone`, and one keeping some gets a `without_platforms` edit in `drops`.
-    pub(super) fn taken_by(&self, targets: &[RemoveTarget]) -> Taken {
+    // A platform can straddle a joint. Only its own piece decides where it moves
+    // when narrowing, even when the other piece runs the opposite way.
+    fn taken_by(&self, targets: &[RemoveTarget], stations: &[u32], narrow: bool) -> Taken {
         let net = &self.w.net;
         let mut by_station: std::collections::BTreeMap<u32, Vec<PlatformAt>> = std::collections::BTreeMap::new();
         let mut whole: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
@@ -980,7 +1045,7 @@ impl TrackApi {
                     hit = true;
                     for &q in old.at.iter() {
                         let PlatformAt::On { piece, key, .. } = q;
-                        if pe == Some(piece) && key == k_own {
+                        if pe == Some(piece) && key == k_own && (!narrow || piece == e) {
                             let v = by_station.entry(p.node).or_default();
                             if !v.contains(&q) {
                                 v.push(q);
@@ -1006,6 +1071,10 @@ impl TrackApi {
                         let Some(tr) = net.piece_tracks(e).find(|&tr| net.track(tr).key == key) else { continue };
                         let Some(pid) = net.platform_on(m, tr) else { continue };
                         if let Some(pa) = net.platform(pid).and_then(|p| p.at()) {
+                            let PlatformAt::On { piece, .. } = pa;
+                            if narrow && piece != e {
+                                continue;
+                            }
                             let v = by_station.entry(m).or_default();
                             if !v.contains(&pa) {
                                 v.push(pa);
@@ -1042,12 +1111,15 @@ impl TrackApi {
                 continue;
             }
             let Some(old) = net.station_data(m) else { continue };
-            if old.at.iter().all(|x| taken.contains(x)) {
+            if narrow {
+                drops.push(narrow_platforms(net, m, old, &taken));
+            } else if old.at.iter().all(|x| taken.contains(x)) {
                 gone.push(m);
             } else if !taken.is_empty() {
                 drops.push(without_platforms(m, old, &taken));
             }
         }
+        gone.extend_from_slice(stations);
         gone.sort_unstable();
         gone.dedup();
         Taken { gone, drops }
@@ -1488,10 +1560,47 @@ pub(super) struct Taken {
     pub(super) drops: Vec<Op>,
 }
 
+fn narrow_platforms(net: &Network, node: u32, mut data: StationData, taken: &[PlatformAt]) -> Op {
+    use crate::track::net::{face_laid, face_only, with_face_plan, with_face_use, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT};
+
+    for &at in taken {
+        let PlatformAt::On { piece, key, along, face } = at;
+        let tracks = &net.edge_recs[piece as usize];
+        let right = tracks.recs()[0].key != key;
+        let next = tracks.recs()[if right { tracks.recs().len() - 2 } else { 1 }].key;
+        let side = if right { FACE_RIGHT } else { FACE_LEFT };
+        let i = data.at.all().position(|p| *p == at).unwrap();
+        let there = data.at.all().position(|p| matches!(p, PlatformAt::On { piece: e, key: k, .. } if *e == piece && *k == next));
+        if let Some(j) = there {
+            let PlatformAt::On { face: existing, .. } = &mut data.at.0[j];
+            if (*existing | face_plan(*existing)) & side == 0 {
+                if face_laid(face) {
+                    *existing |= side;
+                }
+                if face_plan(face) != 0 || face_plan(*existing) != 0 {
+                    *existing = with_face_plan(*existing, face_planned(*existing) | side);
+                }
+                *existing = with_face_use(*existing, right, face_only(face));
+            }
+            data.at.0.remove(i);
+        } else {
+            let laid = if face_laid(face) && !face_blueprint(face) { side } else { 0 };
+            let plan = if face_plan(face) != 0 { side } else { 0 };
+            let moved = with_face_use(with_face_plan(laid | (face & FACE_BLUEPRINT), plan), right, face_only(face));
+            data.at.0[i] = PlatformAt::On { piece, key: next, along, face: moved };
+        }
+    }
+    Op::Station { node, data: Some(data) }
+}
+
 pub(super) fn without_platforms(node: u32, old: StationData, gone: &[PlatformAt]) -> Op {
     let mut left = old.at.clone();
     left.retain(|x| !gone.contains(x));
     Op::Station { node, data: Some(StationData { at: left, one: 0, ..old }) }
+}
+
+fn outer_refusal(why: &str) -> Vec<f64> {
+    std::iter::once(-1.0).chain(why.encode_utf16().map(f64::from)).collect()
 }
 
 fn format_removal_report(rows: Option<Vec<RemovalRow>>) -> Vec<f64> {

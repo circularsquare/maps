@@ -8,9 +8,9 @@
 
 import { useRef } from "preact/hooks";
 import { t } from "../i18n";
-import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, pickStretch, selectPicked, tracedPick, withoutCrossovers, type BpPicked, type DirectionTarget } from "../game/blueprintPick";
-import { boundOf, isPicked, placeTracks, type Bound, type PlaceTrack } from "../game/oneTrack";
-import type { TrackEdge } from "../game/types";
+import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, pickStretch, removeOuterTrack, selectPicked, tracedPick, withoutCrossovers, type BpPicked, type DirectionTarget } from "../game/blueprintPick";
+import { edgeOf } from "../game/worldDiff";
+import { boundOf, isPicked, leftUp, placeTracks, type Bound, type PlaceTrack } from "../game/oneTrack";
 import { tool } from "../game/ui";
 import { world } from "../game/world";
 import { editsSentCount } from "../game/pending";
@@ -76,16 +76,15 @@ export function TrackPicture() {
   const place = w ? pickPlace(p, one, stretch) : null;
   const tracks = w && place ? placeTracks(w, place) : [];
   const picked = pickedTracks(p);
-  const row = (id: number) => w!.edges.find((e) => e.id === id)!;
-  // the top of the picture is a piece's left looking a to b where it heads east or north (`placeTracks`)
-  const leftUp = (e: TrackEdge) => { const b = boundOf(w!, e, 0); return b === "east" || b === "north"; };
+  const row = (id: number) => edgeOf(w!, id)!;
   const whole = tracks.length >= 1 && (one !== null || stretch !== null) && tracks.every((x) => row(x.edge).kind !== 4);
   const top = whole ? row(tracks[0].edge) : null, bottom = whole ? row(tracks[tracks.length - 1].edge) : null;
   const asStretch = !!stretch && place?.length === 1;
   const upPieces = top ? (asStretch ? stretch : [top.id]) : [];
   const downPieces = bottom ? (asStretch ? stretch : [bottom.id]) : [];
-  const up = useAddTrack(upPieces, top && leftUp(top) ? 1 : -1);
-  const down = useAddTrack(downPieces, bottom && leftUp(bottom) ? -1 : 1);
+  const upSide = top && leftUp(w!, top) ? 1 : -1, downSide = bottom && leftUp(w!, bottom) ? -1 : 1;
+  const up = useAddTrack(upPieces, upSide);
+  const down = useAddTrack(downPieces, downSide);
   if (!w || !place || tracks.length < 1) return null;
   const pickTrack = async (tr: PlaceTrack) => {
     const after = editsSentCount();
@@ -115,17 +114,27 @@ export function TrackPicture() {
     pressed: isPicked(tr, picked, p.edges),
     pick: () => pickTrack(tr),
   }));
-  const plus = (a: ReturnType<typeof useAddTrack>, pieces: number[], side: -1 | 1) => (
-    <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
-      onClick={() => void addTrackPicked(pieces, side, a.counts)}>
-      <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
-    </button>
-  );
+  const controls = (a: ReturnType<typeof useAddTrack>, pieces: number[], side: -1 | 1) => {
+    const width = row(pieces[0]).tracks;
+    const minus = width > 1 && t("trackPicture.remove", { segments: pieces.filter((id) => row(id).tracks === width).length });
+    return (
+      <span class="tp-controls">
+        {minus && <button class="btn icon tp-remove" aria-label={minus} data-tip={minus}
+          onClick={(e) => void removeOuterTrack(pieces, side, e.shiftKey)}>
+          <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7" /></svg>
+        </button>}
+        <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
+          onClick={() => void addTrackPicked(pieces, side, a.counts)}>
+          <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
+        </button>
+      </span>
+    );
+  };
   return (
     <span class={"track-picture" + (whole ? " with-add" : "")} role="group" aria-label={t("trackPicture.label")}>
-      {top && plus(up, upPieces, leftUp(top) ? 1 : -1)}
+      {top && controls(up, upPieces, upSide)}
       <TrackArrows rows={rows} />
-      {bottom && plus(down, downPieces, leftUp(bottom) ? -1 : 1)}
+      {bottom && controls(down, downPieces, downSide)}
     </span>
   );
 }

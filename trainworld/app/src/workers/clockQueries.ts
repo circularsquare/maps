@@ -94,6 +94,7 @@ const QUERY_HANDLERS: QueryHandlers = {
         ? a.pick_removal_report(new Uint32Array(q.edges), new Uint8Array(q.slots ?? []), new Uint32Array(q.stations))
         : a.removal_report(new Uint32Array(q.edges), new Uint8Array(q.slots ?? []), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations), q.at ?? 0xffffffff),
     ),
+  outerTrack: (a, q) => a.outer_track_report(new Uint32Array(q.edges), q.side),
   pickStations: (a, q) => {
     const e = new Uint32Array(q.edges), s = new Uint8Array(q.slots ?? []);
     const gone = a.pick_stations(e, s), partial = a.pick_partial_stations(e, s);

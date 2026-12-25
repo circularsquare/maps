@@ -2837,6 +2837,7 @@
   "trackPicture.twoWay": "Touch button to allow trains in both directions on this track.",
   "trackPicture.automatic": "Touch button to let the game choose this track's direction again.",
   "trackPicture.addSide": "Screen reader name of the + at the top or bottom of the selection bar's track picture, which adds one more track on that side.",
+  "trackPicture.remove": "Hover and accessible name of the minus beside each plus in the selection bar. Removes one outer track on this side. segments counts the selected pieces with the most tracks.",
   "trackPicture.addShift": "Last line of the hover tip on the + above or below a station's platform picture: Shift-clicking runs the new track out to the next junctions instead of stopping at the platform.",
   "trackPicture.reverse": "Hover line on a one-way track's stroke in the selection bar's track picture: right-clicking turns the way trains run around.",
   "trackPicture.makeTwoWay": "Hover line on a one-way track's stroke in the selection bar's track picture: Shift-clicking lets trains run both ways.",

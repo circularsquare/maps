@@ -475,9 +475,12 @@ button.save-add:hover { color: var(--text); }
 .directions-pop svg:not(.track-arrows) { width: 20px; height: 20px; }
 /* T-4024: a small + above and below the strokes adds a track on that side */
 .blueprint-bar .track-picture.with-add { flex-direction: column; gap: 1px; }
-.blueprint-bar .track-picture .btn.icon.tp-add { width: 36px; height: 12px; min-height: 0; padding: 0; border-color: transparent; background: transparent; display: flex; align-items: center; justify-content: center; }
-.blueprint-bar .track-picture .btn.icon.tp-add:hover:not(:disabled) { border-color: var(--rule); }
-.blueprint-bar .track-picture .tp-add svg { width: 10px; stroke: currentColor; stroke-width: 1.5; fill: none; }
+.blueprint-bar .tp-controls { display: flex; width: 40px; }
+.blueprint-bar .tp-controls .btn.icon { flex: 1; width: 0; height: 14px; min-height: 0; padding: 0; border-color: transparent; background: transparent; display: flex; align-items: center; justify-content: center; }
+.blueprint-bar .tp-controls .btn.icon:hover:not(:disabled) { border-color: var(--rule); }
+.blueprint-bar .track-picture .tp-controls svg { width: 10px; stroke: currentColor; stroke-width: 1.5; fill: none; }
+.track-picture:has(.tp-controls:first-child .tp-remove:hover) .tp-track:first-child,
+.track-picture:has(.tp-controls:last-child .tp-remove:hover) .tp-track:last-child { opacity: 0.25; }
 .blueprint-bar .btn.lv { min-width: 27px; }
 .blueprint-bar .bp-limit { display: inline-flex; align-items: center; gap: 6px; }
 /* the bar's buttons are 28 px: the stepper as tall, so their edges line up */

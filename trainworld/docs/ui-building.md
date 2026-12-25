@@ -1004,6 +1004,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   and the next click picks it whole again. Under a line, plain selecting's repeat click goes line, the whole, the one
   track, then the line again.
   The map highlights only the track picked, on its own track (each track of a piece of more than two picked whole).
+  On a stretch the bar shows the widest selected piece. The minus beside each plus fades the outer arrow on
+  hover and takes one track off that side of the widest selected pieces on click. The pieces stay selected.
+  The minus is hidden on single track. It uses Remove's confirmation and Shift-click shortcut [T-7387].
   The bar's **track picture** (`ui/TrackPicture.tsx`, `game/oneTrack.ts`) shows the place's tracks as short strokes
   from its north side (west for north-south track), in the order they are drawn across the place, red where trains head east (north), blue the other way, grey both
   ways, each with a small arrowhead at the end its trains head to (both ends two way; T-4848), the picked ones bold; a

@@ -10,7 +10,8 @@ import { metresBetween } from "./frame";
 import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import { setOneWays, setTrackWays } from "./oneWay";
-import { confirmRemove, hasBlueprint, isBigDelete, lineEffects } from "./remove";
+import { confirmRemove, hasBlueprint, isBigDelete, lineEffects, removalEffects, trackBuilt, type LineEffects } from "./remove";
+import { editsSentCount } from "./pending";
 import type { Level, TrackEdge, WorldView } from "./types";
 import { checkPatches, edgeOf, sameBuilt, worldDiff } from "./worldDiff";
 import { ask, asksOneTrack, buildLevel, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
@@ -646,29 +647,52 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
     if (parts?.length) opParts.push(parts[x.i] ?? WHOLE_PIECE);
   }
   const picked = take ? await pickStations(opEdges, opSlots) : { gone: [], partial: [] };
-  const taken = picked.gone;
-  const stByNum = cw ? stationsByNum(cw) : null;
-  const stationsBuilt = built || taken.some((n) => !!stByNum?.get(n)?.built);
-  const anyBuilt = stationsBuilt || picked.partial.some((n) => !!stByNum?.get(n)?.built);
   const seen = new Set<number>();
   const lengthM = goneM ?? ways.reduce((m, x) => {
     if (seen.has(x.o.edge)) return m;
     seen.add(x.o.edge);
     return m + x.e.lengthM;
   }, 0);
+  const op: EditOp = take
+    ? { op: "deleteTracks", edges: opEdges, slots: opSlots, take: true, ...(picked.gone.length ? { stations: picked.gone } : {}) }
+    : { op: "deleteTracks", edges: opEdges, slots: opSlots, ...(opParts.length ? { parts: opParts } : {}), ...(at !== undefined ? { at } : {}) };
+  const checked = now ? null : await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots, at, take);
+  return removeTrackEdit(op, lengthM, built, picked.gone, picked.partial, checked);
+}
+
+export async function removeOuterTrack(edges: number[], side: -1 | 1, now: boolean) {
+  const pick = bpPicked.peek(), after = editsSentCount();
+  const d = await queryClock({ what: "outerTrack", edges, side }).catch(() => null);
+  if (bpPicked.peek() !== pick || editsSentCount() !== after) return;
+  const cw = clickWorld();
+  if (!cw || !d) return say(t("remove.checkFailed"), true);
+  if (d[0] < 0) return say(describeIssues(String.fromCharCode(...d.subarray(1)).split("\n").filter(Boolean)) || t("remove.failed"), true);
+  const gone = [...d.subarray(2, 2 + d[0])];
+  let built = false, lengthM = 0, k = 2 + gone.length;
+  for (let i = 0; i < d[1]; i++, k += 2) {
+    const e = edgeOf(cw, d[k])!;
+    lengthM += e.lengthM;
+    built ||= trackBuilt(e, d[k + 1]);
+  }
+  const checked = now ? null : removalEffects(d.subarray(k), gone);
+  return removeTrackEdit({ op: "deleteTracks", edges, side, take: true, stations: gone }, lengthM, built, gone, [], checked);
+}
+
+function removeTrackEdit(op: Extract<EditOp, { op: "deleteTracks" }>, lengthM: number, built: boolean, taken: number[], partial: number[], checked: LineEffects | null) {
+  const cw = clickWorld(), stByNum = cw ? stationsByNum(cw) : null;
+  const stationsBuilt = built || taken.some((n) => !!stByNum?.get(n)?.built);
+  const anyBuilt = stationsBuilt || partial.some((n) => !!stByNum?.get(n)?.built);
   const big = isBigDelete(lengthM);
   const what = tList([t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }), taken.length ? t("blueprintPick.stationsPicked", { n: taken.length, built: stationsBuilt }) : ""].filter(Boolean));
   const go = async () => {
     ask.value = null;
-    const back = leaveAtConfirm(opEdges, taken);
-    const a = await edit(
-      take
-        ? { op: "deleteTracks", edges: opEdges, slots: opSlots, take: true, ...(taken.length ? { stations: taken } : {}) }
-        : { op: "deleteTracks", edges: opEdges, slots: opSlots, ...(opParts.length ? { parts: opParts } : {}), ...(at !== undefined ? { at } : {}) },
-      false,
-      false,
-      "click",
-    );
+    const narrow = "side" in op;
+    const pick = bpPicked.peek();
+    // Slot numbers change after narrowing. Keep the pieces selected for the next click.
+    const whole = narrow && pick.tracks ? { ...pick, tracks: undefined } : pick;
+    if (whole !== pick) bpPicked.value = whole;
+    const back = narrow ? () => { if (bpPicked.peek() === whole) bpPicked.value = pick; } : leaveAtConfirm(op.edges, taken);
+    const a = await edit(op, false, false, "click");
     if (a.ok) {
       say(t("remove.done", { what }));
     } else {
@@ -676,8 +700,7 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
       if (!a.issues.length) say(t("remove.failed"), true);
     }
   };
-  if (now) return void go();
-  const checked = await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots, at, take);
+  if (!checked) return void go();
   return confirmRemove(what, anyBuilt, big, checked, go);
 }
 
@@ -728,7 +751,7 @@ export function onePlace(p: BpPicked): number | null {
   return p.edges[0];
 }
 
-/** T-7157: the picked pieces with `p.edges[0]` first when they form one unbranched stretch (pieces running through
+/** T-7157: the picked pieces with the widest first when they form one unbranched stretch (pieces running through
  * each shared node, node degree at most two, all connected, no station and no busway, excluding multi-piece bundles),
  * or null. */
 export function pickStretch(p: BpPicked): number[] | null {
@@ -781,10 +804,13 @@ export function pickStretch(p: BpPicked): number[] | null {
       }
     }
   }
-  return count === rows.length ? rows.map((e) => e.id) : null;
+  if (count !== rows.length) return null;
+  // Both side buttons interpret the click in the direction of the piece shown.
+  const widest = rows.reduce((a, b) => b.tracks > a.tracks ? b : a);
+  return [widest.id, ...rows.filter((e) => e !== widest).map((e) => e.id)];
 }
 
-/** T-3956: the pieces of the one place the pick is at (its whole there when narrowed to one track), or `[first]` for
+/** T-3956: the pieces of the one place the pick is at (its whole there when narrowed to one track), or the widest piece for
  * a whole pick that forms one unbranched stretch (T-7157), or null. */
 export function pickPlace(p: BpPicked, knownOne?: number | null, knownStretch?: number[] | null): number[] | null {
   // (a traced track: the place at its first piece)

@@ -558,6 +558,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   for following a road. Ctrl held draws by hand, free to the pointer (ui-building.md "Ctrl", T-3608). A pointer
   with no road within 100 m draws an ordinary segment. Quad track on roads carries both pairs on from a loose quad
   end and ends them apart, as quad drawn through points does (T-3261, below).
+- **Remove a track** (T-7387, `TrackApi::remove_outer_track`). The selection bar's minus follows the same side as
+  Add across the selected pieces. Only the widest pieces lose a track, so 4, 4, 2 becomes 3, 3, 2 and then 2, 2, 2.
+  The last track stays. In the same edit, a platform on a removed track moves one track inward on its own piece
+  and faces outward. If that side already has a platform, including an island, the existing platform stays.
+  Planned platforms stay planned. A platform on an unselected piece keeps the track under it across a joint,
+  including the usual 4 m margin. A legacy station without platform records goes as with Remove.
+  The move is free and the track has no refund. Remove on an arrow selection still takes its platforms too.
 - **Add a track** also lays the station stretch for Passing tracks, one side per running direction. From a station's platform picture (`TrackApi::add_platform_track`, T-7175, R107), `+` lays the new track only along the station's platform box (`platform_reach + STATION_TRIM_MARGIN_M`, 4 m past each platform end, snapped to piece ends within `CUT_ROOM_M` or where a cut cannot be made) with loose ends; Shift-click runs `add_track` across the whole segment. The bar (T-4024, her 11-21 call, `TrackApi::add_track`; it replaced doubling up, T-708): one more track
   record on every piece of each picked segment (through plain joints and stations into pieces of the same track
   count and kind, stopping at a junction, a crossover's end, a track end or another count or kind); crossovers in the

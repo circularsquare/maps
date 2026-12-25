@@ -305,6 +305,7 @@ function applyInner(op: EditOp): Applied {
     case "oneWays":
       return { r: a.set_edges_oneway(new Uint32Array(op.edges), new Uint8Array(op.dirs)) };
     case "deleteTracks":
+      if ("side" in op) return { r: a.remove_outer_track(new Uint32Array(op.edges), op.side) };
       return {
         r: op.take
           ? a.delete_pick(new Uint32Array(op.edges), new Uint8Array(op.slots), new Uint32Array(0))

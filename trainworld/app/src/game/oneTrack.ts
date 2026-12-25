@@ -37,6 +37,11 @@ export function boundOf(w: WorldView, e: TrackEdge, dir: 0 | 1): Bound {
   return Math.abs(east) >= Math.abs(north) ? (east >= 0 ? "east" : "west") : north >= 0 ? "north" : "south";
 }
 
+export function leftUp(w: WorldView, e: TrackEdge): boolean {
+  const b = boundOf(w, e, 0);
+  return b === "east" || b === "north";
+}
+
 /** The tracks of `edges` (the pieces of one place, the first the reference), ordered from the north side (west for
  * north-south track) across, each track where the sim draws it, measured at the first piece's middle. */
 export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[] {
@@ -58,8 +63,7 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
   // left normal looking a to b in local units (y south), the side the sim lays a positive offset
   const nx = dy / rl, ny = -dx / rl;
   // looking along a piece's a to b, its left side is north when it heads east (west when it heads north)
-  const leftUp = (e: TrackEdge) => { const b = boundOf(w, e, 0); return b === "east" || b === "north"; };
-  const refLeftUp = leftUp(ref);
+  const refLeftUp = leftUp(w, ref);
   const out: PlaceTrack[] = [];
   for (const e of rows) {
     const d = e === ref ? refDrawn : pieceDrawn(e.id);
@@ -79,7 +83,7 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
     // break ties within one piece (busways, or a brief track-count mismatch) by slot using that piece's own heading
     if (d !== 0 || p.edge !== q.edge || p.slot === null || q.slot === null) return d;
     const e = rows.find((r) => r.id === p.edge)!;
-    return leftUp(e) ? p.slot - q.slot : q.slot - p.slot;
+    return leftUp(w, e) ? p.slot - q.slot : q.slot - p.slot;
   });
   return out;
 }

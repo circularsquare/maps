@@ -162,17 +162,8 @@ impl TrackApi {
         out
     }
 
-    /// T-4024, T-6954, T-6962: `add_track`'s plan. Tries the whole pick first (first-choice side, joined), then once
-    /// more without blamed segments; remaining segments are tried on top of what was accepted so clashing segments are
-    /// skipped instead of refusing the whole Add.
-    pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
-        let segs = self.segments_of(edges);
+    fn segment_sides(&self, edges: &[u32], side: i32, segs: &[(Vec<(u32, bool)>, Vec<u32>)]) -> Vec<bool> {
         let total = segs.len();
-        if total == 0 {
-            let edge = edges.iter().copied().find(|&e| self.w.net.edge_ok(e)).ok_or(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(0) })?;
-            self.w.net.can_add_track(edge)?;
-            return Err(Issue::AddTrack { edge, why: "NoFit" });
-        }
         // Carry the side across shared end nodes where the two segments run through (opposite port sides);
         // segments not reached start their own walk from the heading rule.
         let (first, first_rev) = segs[0].0[0];
@@ -231,7 +222,45 @@ impl TrackApi {
                 }
             }
         }
-        let lfts: Vec<bool> = walked.into_iter().map(Option::unwrap).collect();
+        walked.into_iter().map(Option::unwrap).collect()
+    }
+
+    pub(super) fn outer_targets(&self, edges: &[u32], side: i32) -> Result<Vec<super::links::RemoveTarget>, Issue> {
+        let net = &self.w.net;
+        let mut segs = Vec::with_capacity(edges.len());
+        let mut widest = 0;
+        for &e in edges {
+            if !net.edge_ok(e) {
+                return Err(Issue::NoSuchEdge { edge: e });
+            }
+            let i = e as usize;
+            widest = widest.max(net.edge_tracks[i]);
+            // A narrower piece still carries the side across a bend.
+            segs.push((vec![(e, false)], vec![net.edge_a[i], net.edge_b[i]]));
+        }
+        if segs.is_empty() {
+            return Err(Issue::NoSuchEdge { edge: u32::MAX });
+        }
+        let sides = self.segment_sides(edges, side, &segs);
+        let (pieces, slots): (Vec<_>, Vec<_>) = edges.iter().copied().zip(sides)
+            .filter(|&(e, _)| net.edge_tracks[e as usize] == widest)
+            .map(|(e, left)| (e, if left { 0 } else { widest - 1 }))
+            .unzip();
+        self.track_remove_targets(&pieces, &slots, &[])
+    }
+
+    /// T-4024, T-6954, T-6962: `add_track`'s plan. Tries the whole pick first (first-choice side, joined), then once
+    /// more without blamed segments; remaining segments are tried on top of what was accepted so clashing segments are
+    /// skipped instead of refusing the whole Add.
+    pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
+        let segs = self.segments_of(edges);
+        let total = segs.len();
+        if total == 0 {
+            let edge = edges.iter().copied().find(|&e| self.w.net.edge_ok(e)).ok_or(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(0) })?;
+            self.w.net.can_add_track(edge)?;
+            return Err(Issue::AddTrack { edge, why: "NoFit" });
+        }
+        let lfts = self.segment_sides(edges, side, &segs);
         let mut piece_to_seg: HashMap<u32, usize> = HashMap::new();
         for (idx, (run, _)) in segs.iter().enumerate() {
             for &(e, _) in run {
@@ -307,7 +336,7 @@ impl TrackApi {
 
         if !reasons.iter().any(Option::is_none) {
             let why = reasons.into_iter().flatten().next();
-            return Err(why.unwrap_or(Issue::AddTrack { edge: first, why: "NoFit" }));
+            return Err(why.unwrap_or(Issue::AddTrack { edge: segs[0].0[0].0, why: "NoFit" }));
         }
         let mut ops = batch_ops.clone();
         for (_, seg) in &step2_placed {

@@ -171,6 +171,10 @@ export async function lineEffects(edges: number[], stations: number[], parts?: n
   } catch {
     return { ok: false, lines: [] };
   }
+  return removalEffects(d, stations);
+}
+
+export function removalEffects(d: Float64Array | null, stations: number[]): LineEffects {
   const w = clickWorld();
   if (!d || !w) return { ok: false, lines: [] };
   if (d[0] === 1) return { ok: true, lines: [] };
