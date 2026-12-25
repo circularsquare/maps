@@ -66,6 +66,13 @@ Ordinary refusals (too tight, no room for a platform) still apply, judged at the
 4. `construct_ops_with_plan` calls `move_plan_ops` instead of its own copy.
 5. Save: `LMP1` keeps its format. Its reader drops entries that aren't stations and may run before joints are loaded (`save/blocks/late.rs`), so do that clean-up after the joints are read.
 
+6. **Every other reader of `MovePlan.anchors` takes joints too** (from the check; line numbers of 12-25). Each looks the entry up with `anchor_of`, which knows only stations, and would skip or drop a joint:
+   - `net/move_plan.rs:85, 121, 232, 306`, and `anchor_group` in `move_plan_rows` (`wasm/move_plan.rs`), which leaves out the joint's place;
+   - `save/blocks/mid.rs:772` (reading) and `save/frame.rs:155` (rescaling), `world/reroute.rs` `anchor_pieces` (pruning);
+   - `world/ops.rs`, which checks every moved entry as a station: joints are left out there;
+   - `app/src/ui/Blueprint.tsx` `moveGroupLabel`, which counts every entry as a station: count only stations.
+   One function on `Network` gives an entry's piece and distance for both kinds, and all of them ask it.
+
 **Test** (R3): `t7546_a_branch_follows_its_moved_track`. Draw a branch off a built curve with a running line, then move the curve.
 - The joint is on the planned rail, and the line's path is unchanged.
 - Save and load keeps both places.
@@ -79,8 +86,14 @@ Ordinary refusals (too tight, no room for a platform) still apply, judged at the
 - `trainworld/sim/src/track/wasm/links.rs`
 - `trainworld/sim/src/track/save/blocks/mid.rs`
 - `trainworld/sim/src/track/save/blocks/late.rs`
+- `trainworld/sim/src/track/save/frame.rs`
+- `trainworld/sim/src/track/world/reroute.rs`
+- `trainworld/sim/src/track/world/ops.rs`
+- `trainworld/app/src/ui/Blueprint.tsx`
 
 ## Landing 2: drawing onto a move (110-160 minutes)
+
+**Before this landing starts** (from the check, not yet worked into the steps below): the planned view is entered only where `move_plan` isn't empty, or every hover scans all nodes; `t4864_off_group_and_off_blueprint_station_not_constructed` changes with step 7; `app/src/map/trackSnap.ts` reads nodes from `clickWorld()`, not from `pickNet`; the new R37 and R78 wordings are over 30 words. Anita's two answers below are needed for it. Landing 1 needs none of this.
 
 **Sim**
 1. `preview_route` and `add_route` plan inside `try_with_planned_view` (`wasm/move_plan.rs:19`) and check the result there. The preview and the edit use the same path (R36).
@@ -128,6 +141,8 @@ R33 and R56 don't change. `docs/track-and-service.md:125` says constructed track
 **Changelog:** "You can draw track and place stations onto track with a pending move. They join it where it will be."
 
 ## Order and overlap
+
+**12-25 (track lead):** landing 1 can start. It shares no file with T-7727, T-7847 landing 1 or T-7852 as known today; T-7806 may touch `wasm/links.rs` and `wasm/edits.rs` lightly.
 
 All of this lands after 0.5.1, T-7487 and T-7508.
 - **T-7487** also edits `wasm/links.rs`, but in `turned_past`, not the Construct code. Expect a simple rebase.
