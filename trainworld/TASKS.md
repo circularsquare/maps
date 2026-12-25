@@ -774,6 +774,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7667's test: near a platform the station pushes the rail, drawn 12 m out and stored 6 m, and host_run reads the stored place, so a crossover single there ends 6 m off. Not checked what a player sees.
   - Goal: A crossover meets the rail where it is drawn, or it is shown that no player can meet this
   - Other: notes/T-7667.md; HostRun::offs
+- T-7771 [P3] {L:track-rework} Passing tracks priced, then refused, at one station
+  - Context: Al Fanniyah St on the big save (node 11397, SplitPoint): the button shows a price and the edit refuses. 1 of 4,708 stations, probably on master too.
+  - Goal: The price and the edit agree there
+  - Other: notes/T-7667.md
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet
