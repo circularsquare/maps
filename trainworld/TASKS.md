@@ -737,11 +737,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 ## Held features
 
 ## Code health
-- T-3821 [P1] {L:accounts-server} Pack idle games' backups as differences
-  - Context: You, 11-20: pack rather than drop, once closer to the limit. The games store has since moved to its own 50 GB volume (T-4159): cap 40 GiB, alert at 32 GiB. A backup stored as a difference is 6-16% of its size. 12-25: 23.1 GB, 767 MB more a day, so the alert comes about January 6.
+- T-3821 [P3] {L:accounts-server} Pack idle games' backups as differences
+  - Context: You, 11-20: pack rather than drop, once closer to the limit. The games store has since moved to its own 50 GB volume (T-4159): cap 40 GiB, alert at 32 GiB. A backup stored as a difference is 6-16% of its size. 12-25: 23.1 GB, 767 MB more a day, so the alert comes about January 6. Held 12-25, deletion first (T-7596).
   - Goal: Packing deployed before the games store reaches its 32 GiB alert
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-7596 [P2] {L:accounts-server} The account's old backups are deleted on the server
+- T-7596 [P1] {L:accounts-server} The account's old backups are deleted on the server
   - Context: In the browser, backups sit under their version and automatic ones over 30 days old are deleted. The copies kept in a player's account are not cleaned yet; that is a server deploy of its own.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md; the account's backups are a server landing of their own. After T-7593
@@ -835,7 +835,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7809 [P3] {L:checks} A merge doesn't lose to commits of notes
+- T-7809 [P3] {L:checks} A merge doesn't lose to commits of notes (taking, 2026-12-25, agent t7809)
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
