@@ -977,10 +977,6 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
   - Context: Few OSM campuses carry a Wikidata id (4 of 63 in Toronto's tier 0 test), so most are sized by area: 20% too many students there, 10.7% on the wrong campus. The 228 US rows could take IPEDS enrolments as the built US packs do (T-1019).
   - Goal: Students on the right campuses: OSM campuses matched to Wikidata universities by name, IPEDS in US rows.
   - Other: notes/T-315.md
-- T-7814 [P3] {L:jobs-places} Hong Kong and Singapore are rebuilt with published district jobs
-  - Context: T-7689 landed the rule; the game's data keeps the old estimate until both cities are built again. One queue job, about 1 h 45. Singapore's busiest cell is estimated at 79,031 jobs against the gate's 80,000; over it, the city stays as it is and Anita is asked.
-  - Goal: Both pass the gates with each district's published share; the crossings to Shenzhen and Johor Bahru are reported beside freeze 20261224-234151
-  - Other: notes/T-7689-plan.md section 10; specs notes/T-7689/; job artifacts/trainworld/scratch/orchestrator/job-t7814.json
 
 ## Someday
 Short fields; the full context is in each task's notes file.
