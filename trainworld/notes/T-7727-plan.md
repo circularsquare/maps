@@ -11,6 +11,7 @@ unless they start with `app/`, `docs/` or `checks/`. All of it is from reading; 
 - The orchestrator's call, not hers: no price on the hover.
 
 **At the top**
+- **B2, the track lead's call of 12-25** (from her 12-23 rule "if we don't need it / it doesnt save much time then we shouldn't"): with Auto-build on, the game stops offering a crossover that makes the way 1.5 times shorter but saves 20 s or less. Texts removed or changed go in the strings list. Landing C is untouched by this.
 - Three landings, one worker run each, in this order: **C** (the price is seen first), then **B1** (one search for both), then **B2** (waypoints behave as stops).
 - **C goes first, on today's master, before 0.5.2.** It needs nothing from B, and B throws none of it away: B keeps its gate, its notice and its pricing step.
 - **T-7785 lands before B2.** It keeps a waypoint on a broken line through a save, and B2 makes such lines common.
