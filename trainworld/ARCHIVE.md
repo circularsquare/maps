@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7741 [P3] {L:world-tooling} Zones building together can't trip over half-registered neighbors (2026-12-25): register.py and zones.register share one entry() that writes the country, and a new zone without one is refused, so zones building in one batch can't fail on a half-registered neighbor. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-7636 [P3] {L:world-tooling} City check tests an old commute length after country solves (2026-12-25): pack_gate.py's two gates read the trip-weighted mean commute that read_pack.py works out; St Petersburg reads 7.22 km, where the stored number said 7.84. Close check (Neon): done.
 - T-7787 [P3] {L:world-rebuild} The border fit keeps its near level by itself (2026-12-25): border_fit.py holds its near levels beside its far ones, so the domestic trips switch can't move them; --dry prints the same 241 lines before and after. Close check (Neon): done.
 - T-7804 [P2] {L:landings} Builds don't lose their cores to scripts (2026-12-25): scratch and planning scripts and world queue jobs run at idle priority, and a filtered Rust test run skips the separate compile check; an error in the start hook can't stop a script. Close check (Neon): done.
 - T-7737 [P2] {L:edit-speed} Arriving terrain only prices the ground it covers (2026-12-25): a terrain block that lands prices and reads again only the edges it moved, where the whole network was priced twice; counted on the typical save as 3.22G to 13.1M instructions; review findings fixed. Close check (Neon): done. (on the worker's report; tree unchanged).
