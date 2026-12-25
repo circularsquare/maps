@@ -1,5 +1,7 @@
 # Holiday places (T-6846): the rule, the list and the build plan
 
+**ON HOLD, hers: "none of the new long trips stuff is finalized" (12-24). No landing starts, H1 included, until she says so.**
+
 From the T-7600 planning session, 12-24 and 25. Checked 12-24 (PASS WITH FIXES, all in; the corrected text was not checked again). Settled with Anita: the rule ("i think this is fine to build"), both kinds of trips sized apart. The list is hers to change at any time. Released with domestic trips and trips abroad only (`T-7600-joint.md`, step 3 of the switch days).
 How it was reached, with her words: this file's git history (da673cb85) and the calls table in `T-7600.md`. Scripts: `artifacts/trainworld/scratch/t7600/s3/`.
 

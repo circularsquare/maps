@@ -1,5 +1,7 @@
 # T-7600 plan: domestic long trips from two rules, nothing set per country
 
+**ON HOLD, hers: "none of the new long trips stuff is finalized" (12-24). No landing starts until she says so (`T-7600-joint.md`).**
+
 SETTLED by Anita, 12-24 late ("yeah sure it's settled"). **Released only together with trips abroad (T-6730) and holiday places (T-6846)**, her words the same hour: A, 0 and B move no trip and may land; **C is held: it is step 1 of the switch days.** The joint order is `notes/T-7600-joint.md` ("the joint file"); on order and queue it wins. The model and its words:
 `notes/T-7600-model.md`. Her calls: the table at the top of `notes/T-7600.md`. Paths are from `trainworld/`; `intercity...` is under
 `sim/src/demand/`; commands run from the maps root; `s2/` is `artifacts/trainworld/scratch/t7600/s2/`. Every code line: `s2/inventory/report.md`,

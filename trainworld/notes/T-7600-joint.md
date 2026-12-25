@@ -1,5 +1,8 @@
 # One update: domestic trips, trips abroad, holiday places
 
+**ON HOLD, hers (12-24, about midnight).** "none of the new long trips stuff is finalized"; to the trips abroad session: "i dont think anything is decided. i dont think the orcchestrator should be doing anything." **Start no landing in this file until she says so**, also where it says "any time" or "lands now".
+"Settled" below means what she had agreed to on 12-24 before that, not a go. T-7787 (landing A, moves no trip) was already built and reviewed; whether it lands is the orchestrators' to square with her words.
+
 Anita, 12-24 late: "i want to have this, trips abroad, holiday places all integrated and released at once", and she doesn't want to "hold up updates /
 hotfixes". No long-lived branch (her 11-29): what moves no trip lands on master as it is ready; what moves trips is held and lands together.
 
