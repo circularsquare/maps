@@ -303,6 +303,56 @@ From reading the built tree, nothing run. No production code changes: all three 
 
 **Can it be settled today?** The third, yes. The second, yes: either result of the control has its next step. The first, yes if the run shows the first row of its table. If it shows an R44 fault, or a block never reached before fails for a reason not written here, leave T-7764 for the next update: that would be a new cause, and the cutoff is the evening of 12-27.
 
+### 12-25 late afternoon: the five failures, run and settled
+Eight single-test runs in tree t7764, with prints, both running sides each time. Where this differs from 15:40 and 15:50, this holds. T-7764 goes into the update after 0.5.2.
+
+**Four of the five are the scene. One is the code: two-way loops.** The kerbside failure is not the R44 fault that 15:50's table made of it.
+
+| Failure | Verdict | What was printed |
+|---|---|---|
+| kerbside, `an_auto_stop…` | scene | N is taken out of run 0 (`d0=true d1=false`, candidate `[P,Q] / [Q,N,P]`), then no route is found (`found=false`). The line is left broken with its old stop list |
+| single legs | scene | with the stations added inside their track piece: both runs at N before, one run after, not broken |
+| two-way loop, one-way click | **code** | clicking RM turns the loop into `[A,D,C,B,RM]` four times over, or `[A,RE,A,D,C,B,RM,B,C,D,A]` with new crossovers |
+| `t5674` drop_back | scene | the line runs, its way back passes PW, PW isn't stored. The migration gives `[W,PE] / []`: the last stop is lost before any stand-in is looked for |
+| `t5674` reversed 0.4 | scene | with the saving world's runs and way back put back after the save: `[E, PW for PE, W] / [W,PE,E]`, as expected |
+
+**Kerbside, in full.**
+- Which step leaves run 0 at N: none puts it back. The re-route after the track edit takes N out, finds no way to run the result, and leaves the line as it was, broken. No train runs, so nothing arrives at N the wrong way.
+- Why no route: the line was laid while N's track was two-way and never needed crossovers at P and Q. Once that track is one way, any split needs trains to turn there.
+- Master: its own split (S standing in for N on the other run), routed by hand in the same state, isn't found either (`found=false`), and is found once the crossovers exist. So master's line should break here too. Worked out in the tree; master itself was not run.
+- What a player sees: the line shows as broken after the track is made one way. When crossovers are laid at the ends (the scene does it with a second line), it mends by itself and stops at N in one direction only.
+- 15:50 was wrong on two points: the way back did pass N, and a line left broken was missing from its table.
+
+**The loop fault.**
+- Which step: the click finds the right lap and the right place. Then the commit rebuilds both laps from the line's single list of stops (`routing_base`, `simple_split`). One list can't say "only the other lap stops here", so RM lands in the lap that passes it the wrong way, and the router adds turns or extra laps to reach it.
+- Two more ways into the same fault: adding any two-way station to a loop that already has a one-way stop on its second lap, and taking a stop off such a loop (five times round).
+- Master: with Round 4's lap insert switched off, RE then RM gives the same reversing line, and the code that rebuilds loops is unchanged from the merge base. So master very likely has it when a loop gets one-way stations on both laps. Not run on master. The four-times-round result on a first click is Round 4's own.
+- What a player sees: one click on a one-way station makes the loop's trains reverse at stations and builds crossovers they didn't ask for, or lists every stop several times.
+
+**Tried and left in the tree: edit a loop's laps as they are stored.** Three small changes, no new rule row (R44 and D4 cover it):
+- `wasm/platforms.rs`, `routing_base`: a loop with two laps isn't rebuilt from the one list.
+- `wasm/stop_places.rs`, `loop_lap_insert`: takes any station the laps pass, where they pass it. A two-way station needs both laps to pass it; otherwise the ordinary search places it. The one-way-only condition is gone.
+- `wasm/lines.rs`, `removal_runs_in`: a loop that still closes without the stop just loses that stop.
+- Printed with all three: RE and RM in either order, then a two-way station X, take out and put back RE or RM, take out X, take out and put back C, take out A (the loop's first stop). Every step ends unbroken, once round, RE only in lap 0 and RM only in lap 1. The loop at the end is the same after save and load.
+- Tried and dropped: a rule in `autofill_in` keeping a one-way station in its lap (it gave more extra laps), and one pass for stand-ins at the end of loading (it never fired).
+- On the cleaned tree, `t7764_tmp_two_way_loop_one_way_click` and `a_loop_with_a_way_back_of_its_own_runs_both_ways` pass. No wider run was made.
+
+**Does Round 4's model hold?** Yes: a click adds only the station clicked. It holds for open lines as built. The part that changes is loops: until now they were still rebuilt from one list after the click. Now an add or a removal on a two-lap loop touches only that stop. The load code stays as it is; lines saved without a way back stay covered by the day-73 save and `t7526`.
+
+**Steps left**
+1. **Settle the scenes.** Kerbside: only a line that runs has to meet R44; let the line break, lay crossovers with a second line, and expect one run at N once it has mended. Single legs: add the stations inside their track piece. `t5674`: take out `drop_back` true and its control (15:40 said so already); in the reversed case put the runs and way back back after the save.
+2. **Merge the temporary tests.** Each `t7764_tmp_*` goes back into the test it came from or goes out, with `print_r44`. The loop part gains the clicks listed above.
+3. **One open question on loops:** a track edit beside a loop that has RE in one lap and RM in the other. That path (`resplit`) still fills from one list and was not run. If it reshapes the loop, give it the same treatment as `routing_base`: leave a two-lap loop alone unless a lap no longer runs. Compare with master in the same run.
+4. **Bring the tree up to master**, then apply `artifacts/trainworld/scratch/t7764/stopMarkers.patch` once T-7832 is in.
+5. **Checks:** the changed tests, the module tests, hover against click on a loop (`t6966_ghost_rows_are_the_clicks_rows`), held saves (11 of 11, 0 failures), Boston 50:4991 under 38 G and the four hovers.
+6. **Code review**, then landing. E25's wording still waits for Anita.
+
+**Stop rule:** a test that fails after step 2 and passes on master in the same run is printed first, as here, before any code is changed for it.
+
+**Estimate:** one builder session, about 2 to 3 hours, most of it test runs and the held saves. If step 3 shows the fault, one more hour. This is a judgement: the wider tests haven't seen the loop changes, and they are the likeliest place for a surprise.
+
+**Left changed in the tree by this diagnosis:** the three loop changes above; `stopMarkers.ts` back at its merge base and a note about it in the tree's `notes/T-7764.md`. All prints and the diagnosis test are out, checked against a diff taken before they went in.
+
 ### Is round 3 a step or a detour?
 **Mostly a detour, and skipped: she confirmed this round (12-25 13:35).** Round 3 is about choosing a good neighbor; her rule chooses none.
 - **Kept from the tree:** `path_stands`, `resplit` being given both stored paths, "does a stored path pass the clicked station" (now decides which stations go by the hop times), `hover-count.mjs` and its counts.
