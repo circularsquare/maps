@@ -34,3 +34,9 @@ times less work.
 
 **Suggested guard** (one line, not made): in `edit-work.mjs`, print the step's name before `fn()` for every step, not each 20th after it.
 Also, CLAUDE.md's "2-3 minutes" for this check is no longer true with the big save: about 10 on a free machine.
+
+**How the run ended.** At 20:23:45 all three processes went at once, exit code 127, with no error printed and the temp folder left
+behind. That looks like a stop from outside; this diagnosis did not stop them, and who did is not known. No result for the big save.
+A rerun (`--saves big` is enough) is refused until t7447 is rebased and its WASM rebuilt, since b43f4e9a3 changed sim/.
+
+The orchestrator stopped the three processes at 20:23, to free their cores for the evening.
