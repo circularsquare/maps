@@ -83,6 +83,8 @@ second run, consider whether it was sized wrong, and tell her which.
   Every `say` and `resume --note` goes at the top of each task's plan on master, oldest first.
 - **A fresh worker, not another resume,** for a task whose worker has run about 2 hours or more and now meets a rebase or a full test
   run: start one on the same tree with a short summary of where it stands.
+- **Never start or resume a worker in a tree the landing agent is running tests in** (T-7821 will make the tools refuse): a follow-up landing
+  gets a new tree, or waits until the landing agent says the full run is green.
 - **Test groundwork lands first**: when a change will trip many old tests for one shared reason (a fixture shortcut, a helper the
   change makes wrong), land the test fix as its own task before the change.
 - **Many failures go to a builder that can run tests**: a diagnosis of more than about 5 unexpected failures is a builder's (it runs the

@@ -541,7 +541,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the app and the sim each decide where a bus stop may go. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can promise a stop the click refuses.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
-- T-7749 [P3] {L:track-simplify} The sim says which drawn line a train runs on (taking, 2026-12-25, agent t7749)
+- T-7749 [P3] {L:track-simplify} The sim says which drawn line a train runs on
   - Context: From the bug fix review (T-7746): the app guesses in about 110 lines how trains' paths pair with drawn lines (matchRunRows). First check whether the sim holds both just after a stop is removed; if not, the guess is needed and this closes.
   - Goal: matchRunRows is gone and trains stay on their line just after an edit, or the check says why it can't go
   - Other: notes/T-7746-drawing.md family 3
@@ -919,7 +919,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7807 [P3] {L:checks} The code for standby orchestrators is gone
+- T-7807 [P3] {L:checks} The code for standby orchestrators is gone (taking, 2026-12-25, agent t7807)
   - Context: Anita 12-25: 'we no longer need standbys since we're just autocompacting'. next_orchestrator.py still has --standby and its test. The takeover skill's step 3b and a line in .claude/hooks/orchestrator.py say to start standbys too; edits there are refused to agents, so she gets the exact lines.
   - Goal: Nothing starts, names or describes a standby
   - Other: trainworld/tools/ops/next_orchestrator.py, test_orch_watchdog.py; the .claude lines wait for her
@@ -927,6 +927,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
+- T-7821 [P3] {L:checks} No builder starts in a tree a full run uses
+  - Context: 12-25: landing 2 of T-7801 started in tree t7801 while the full Rust run on master's landing used it; the run ended with no usable result and had to be redone. finish would also have removed the tree.
+  - Goal: Starting or resuming an agent in a tree with a landing's test run going is refused, naming the run; finish refuses while a worker runs there.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
