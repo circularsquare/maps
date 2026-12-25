@@ -3,6 +3,9 @@
 Landing S of notes/T-7581-plan.md ("Hidden until 0.6"). Written 12-24 against master c9a60f42d (T-7691 is in). Nothing here was run.
 Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.
 
+**Added 12-25 (the new modes session, T-7581 landing 19):** `agent_cargo.py figures` and a game run must both be able to take a rules set, so the balance for 0.6 can compare
+today's rules with the new ones on one build. Name how in the plan's file list before this starts.
+
 **Differs from the design**
 - The save's mark goes in the game header, not the network bytes: published builds refuse it too, and the sim's save code isn't touched.
 - The switch reuses the channel in `game/trackBuild.ts`, in place of the `?track` build, which is dead (no `tw/track` branch, no checkout, not served).

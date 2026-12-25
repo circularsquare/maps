@@ -53,7 +53,8 @@ These may be in any release or hotfix in between.
 ## 4. The switch days
 
 One tree, each step proved there against the state before it, with the world queue empty. **All four are one landing, with rows and refits done in the
-tree first**: master's market refuses to open between the landing and its rows, about 15 minutes. Freeze and corridor file come after the landing (`T-7600-plan.md`, "Order around the switch", has the commands). The order in the tree:
+tree first**: master's market refuses to open between the landing and its rows, about 15 minutes. Freeze and corridor file come after the landing (`T-7600-plan.md`, "Order around the switch", has the commands). **Before the landing, keep a build of the last commit before it, with its freeze** (T-7581 landing 19 compares
+today's rules before and after the switch, and the new rules after it). The order in the tree:
 
 1. T-7600 C: domestic. Trips abroad equal to the digit.
 2. Income by region: only the faraway domestic leaving weight (one factor a place, mean 1 inside each country). Country totals within 1%, trips abroad equal
