@@ -35,6 +35,7 @@ pub(in crate::track::wasm) struct Sent {
     pub throat: [f64; 2],
     pub ways: Vec<SentWay>,
     pub walks: Vec<SentWalk>,
+    pub drawing: Vec<Vec<[usize; 4]>>,
 }
 pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
     let v = a.line_run_rows(l);
@@ -70,13 +71,58 @@ pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
         at += n * 2;
         walks.push(SentWalk { run, end, place, s0, s1, pts });
     }
+    let drawing = (0..if back.is_empty() { 1 } else { 2 }).map(|_| {
+        let n = v[at] as usize;
+        at += 1;
+        let ranges = v[at..at + 4 * n].chunks_exact(4).map(|q| std::array::from_fn(|i| q[i] as usize)).collect();
+        at += 4 * n;
+        ranges
+    }).collect();
     assert_eq!(at, v.len());
     if !a.w.owes() {
         let mut pieces: Vec<u32> = back.iter().map(|r| (r[0] as u32) << 1 | r[4] as u32).collect();
         pieces.dedup();
         assert_eq!(a.line_back_path(l), pieces, "an edit's map patch sends the way back the settled rows have");
     }
-    Sent { flags: v[0] as u32, own, back, throat, ways, walks }
+    Sent { flags: v[0] as u32, own, back, throat, ways, walks, drawing }
+}
+
+fn t7749_first_stop_removed() {
+    use super::polylines::{LINE_STRIDE, LINE_STROKE, LINE_TURN};
+    use super::stations::TEMPLATE_SINGLE;
+    use super::test_util::{ends, free, scenes::piece_near};
+    let a = &mut api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3200.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let piece = piece_near(a, 1600.0, 0.0);
+    // Passing loops would split the piece shared by the old turn and the shortened spine.
+    for (x, name) in [(800.0, "A"), (1600.0, "B"), (2400.0, "C")] {
+        assert_eq!(a.add_station_as(3, piece, x, 0.0, 120, name.into(), TEMPLATE_SINGLE, 1, x, 0.0), 0, "{}", a.issues());
+    }
+    let stations = anchors(a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 4, 4, 30.0, 60.0, 4, 0, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    a.settle_owed();
+    a.set_answer_first(true);
+    assert_eq!(a.toggle_stop(l, stations[0]), 0, "{}", a.issues());
+    assert!(a.owes());
+    let buf = a.line_polylines_of(&[l]);
+    let rows = &buf[1..1 + buf[0] as usize * LINE_STRIDE];
+    let mut parts = vec![];
+    for [j, src, k, n] in sent(a, l).drawing[0].iter().copied() {
+        assert_eq!((j, n), (0, 1));
+        for q in rows.chunks_exact(LINE_STRIDE).filter(|q| q[8] as u32 & LINE_STROKE == 0 && q[1] == 0.0 && q[2] == k as f64) {
+            if (src == 2 && q[8] as u32 & LINE_TURN != 0) || (src == 0 && q[13] == -1.0) {
+                parts.push((src, [q[6], q[7]]));
+            }
+        }
+    }
+    // The platform walk at the new terminus can split the turn without interrupting the old run.
+    let turns = parts.iter().take_while(|(src, _)| *src == 2).count();
+    assert!(turns > 0 && turns < parts.len() && parts[turns..].iter().all(|&(src, _)| src == 0));
+    assert_eq!((parts[0].1[0], parts.last().unwrap().1[1]), (800.0, 2400.0));
+    assert!(parts.iter().all(|&(_, [start, end])| end > start));
+    assert!(parts.windows(2).all(|w| (w[1].1[0] - w[0].1[1]).abs() < 1e-6));
 }
 impl Sent {
     fn has(&self, flag: f64) -> bool {
@@ -230,6 +276,7 @@ fn t4814_by_track_return_sends_back_rows() {
     t6477_mirrored_line_run1_walk_on_run1_track();
     t6477_scissors_terminal_other_walk();
     t6477_runs_on_sends_no_walk();
+    t7749_first_stop_removed();
 }
 
 fn dist_to_rail(net: &Network, t: crate::track::compile::TrackId, pt: [f64; 2]) -> f64 {

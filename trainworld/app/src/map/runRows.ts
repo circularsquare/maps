@@ -35,6 +35,8 @@ export interface RunRows {
   /** run 0's rows, and run 1's where it is not a mirror (nor the one run of a line run one way round) */
   own: number[];
   back: number[];
+  /** Per sent run, ranges of [folded entry, spine 0/1 or turn 2/3, raw entry, count]. */
+  drawing?: number[][];
   /** throat length (m) from each run's last stop back to the outermost divergence/join node; 0 where not turning */
   throat: [number, number];
   /** partner-platform ways for spreading ends (`line_run_rows`) */
@@ -43,7 +45,7 @@ export interface RunRows {
   walks: WayPts[];
 }
 
-/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nWays, ...ways, nWalks, ...walks]`.
+/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nWays, ...ways, nWalks, ...walks, ...drawing]`.
  * Flags: 1 mirror, 2/4 runs on, 8/16 spreads, then 3 bits each from 32 and 256 for `why` at the end of run 0/1; undefined
  * for none. */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
@@ -77,12 +79,17 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
       walks.push({ run, end, place, s0, s1, pts });
     }
   }
+  const drawing: number[][] = [];
+  while (at < v.length) {
+    const n = v[at++] * 4;
+    drawing.push(Array.from({ length: n }, () => v[at++]));
+  }
   return {
     mirror: (v[0] & 1) !== 0,
     runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0],
     spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0],
     why: [(v[0] >> 5) & 7, (v[0] >> 8) & 7],
-    own, back, throat, alt, walks,
+    own, back, throat, alt, walks, drawing,
   };
 }
 

@@ -62,7 +62,7 @@ globalThis.self ??= globalThis;
 // (the bands checked here are the old drawing's; stored places need a layout worker, which Node lacks)
 globalThis.location ??= { search: '?places=0', hash: '', href: 'http://localhost/' };
 globalThis.__TW_SAVE_LEVEL__ ??= 0;
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { cs } from '@app/src/workers/clockState.ts'; export { LINE_COL, LINE_INFO_STRIDE } from '@app/src/workers/infoRows.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { matchRunRows, UNDRAWN_M } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { metaAt, profileLine, profileRun, tripSeconds } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, acrossAt } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { cs } from '@app/src/workers/clockState.ts'; export { LINE_COL, LINE_INFO_STRIDE } from '@app/src/workers/infoRows.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { drawingRows, UNDRAWN_M } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { metaAt, profileLine, profileRun, tripSeconds } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, acrossAt } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -135,7 +135,7 @@ function state(stopAt = Infinity) {
   }
 }
 /** T-6974: steady-state check on every running rail line once nothing is owed.
- * Asserts run paths, matched rows (`matchRunRows` === direct spine index), and run-row windows === spine windows. */
+ * Asserts run paths, matched rows (`drawingRows` === direct spine index), and run-row windows === spine windows. */
 function checkSteadyState() {
   if (SELF || !lastState || cur?.owes_trains()) return;
   const sameArr = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
@@ -146,7 +146,6 @@ function checkSteadyState() {
     for (const i of v) (lo = Math.min(lo, lr.rows[i].from)), (hi = Math.max(hi, lr.rows[i].to));
     return [shareOf(lo, len), shareOf(hi, len)];
   };
-  const edgeLen = { get: (id) => app.posted.edges.get(id)?.lengthM };
   const lineRails = lastState.render?.lineRails;
   for (const l of app.posted.lines.values()) {
     if (!l.ok || l.bus || !l.running || !l.runRows?.own.length) continue;
@@ -159,7 +158,7 @@ function checkSteadyState() {
       else if (lr) {
         const fwd = [];
         lr.rows.forEach((q, i) => { if (q.branch === -1 && q.appEntry >= 0 && q.run === 0) (fwd[q.appEntry] ??= []).push(i); });
-        const matched = app.matchRunRows(lr, 0, own, rrWins, edgeLen);
+        const matched = app.drawingRows(lr, l).own;
         for (let k = 0; k < own.length; k++) {
           if (!fwd[k]?.length) continue;
           if (!sameArr(matched[k], fwd[k])) {
@@ -174,7 +173,7 @@ function checkSteadyState() {
         }
       }
     } else if (lr) {
-      const matched = app.matchRunRows(lr, 0, own, rrWins, edgeLen);
+      const matched = app.drawingRows(lr, l).own;
       for (let k = 0; k < own.length; k++) {
         if (!matched[k]?.length || lr.rows[matched[k][0]].branch !== -1) {
           errors.push(`T-6974 steady-state: partly-built line ${l.id} ownPathOf entry ${k} (${own[k]}) missed sp.fwd`);
@@ -194,7 +193,7 @@ function checkSteadyState() {
       if (o < 0) errors.push(`T-6974 steady-state: line ${l.id} backPathOf (${back.length}) does not line up with sp.back`);
       else {
         const bw = app.foldedRowWindows(l.runRows.back);
-        const bm = app.matchRunRows(lr, 1, back, bw, edgeLen);
+        const bm = app.drawingRows(lr, l).back;
         for (let j = 0; j < back.length; j++) {
           if (!sameArr(bm[j], spBack[o + j])) {
             errors.push(`T-6974 steady-state: line ${l.id} run 1 entry ${j} matched ${bm[j]} vs sp.back ${spBack[o + j]}`);

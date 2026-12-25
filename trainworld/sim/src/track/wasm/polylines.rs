@@ -350,16 +350,16 @@ fn drawn_lines<'a>(api: &'a TrackApi, ids: &[u32]) -> (Vec<(u32, &'a LineSvc)>, 
 }
 
 /// One emitted spine of a rail line: its piece path, derived entries, tracks, and per-entry stretches.
-struct DrawnSpine {
+pub(super) struct DrawnSpine {
     path: Vec<PathEntry>,
-    d_entries: Vec<DEntry>,
+    pub(super) d_entries: Vec<DEntry>,
     tracks: Vec<TrackId>,
     stretches: Vec<u32>,
 }
 
 /// The spines of rail line `l` that `line_polylines` emits (`[fwd, back]`), `None` where empty, a piece or `d_entry`
 /// is missing, or `stop_places` does not match.
-fn line_spines(net: &Network, l: u32) -> [Option<DrawnSpine>; 2] {
+pub(super) fn line_spines(net: &Network, l: u32) -> [Option<DrawnSpine>; 2] {
     if !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) || net.line_broken[l as usize] {
         return [None, None];
     }
