@@ -1,5 +1,7 @@
 # T-7801 plan: one way to join drawn track to what it meets
 
+**Call made mid-build, 12-25 10:06 (orchestrator, to t7801):** The review passed everything except one spot, and it is right: a dead-end station's stub no longer starts with empty pairs (route.rs:1822, helper at 27-30), because take_node_ids returns conns_at for a node that isn't in the network yet, which can carry a deleted junction's pairs. Fix it in the helper: return an empty list when !net.node_ok(node), so the caller needs no stub case. Full review: artifacts/trainworld/review/t7801-T-7801-code-written-20261225100222942818-opus.md. T-7752 and T-7799 are on master now: rebase once, then agent_cargo.py test --full and gates.mjs --change refactor, and report ready to land.
+
 Written 12-25 against master 9cb6efd1e, by reading only: nothing was built, tested or played. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`. Source: `notes/T-7745-a.md` item 2.
 
