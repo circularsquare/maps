@@ -11,7 +11,7 @@ fitted to reality only (a final tune comes after everything, is no input to anyt
 ## The rule
 
 rule: trips abroad are what the domestic rule would give if the whole world were one country, times one number for the pair of countries;
-exceptions: none in the rule (a closed border is a pair whose number is a tenth of what it would be open).
+exceptions: none in the rule (a closed border is a pair whose number is half of what it would be open).
 
 For place or zone i in country A and j in country B, a weekday, `s` the income factor (income over the US's, at most 1, to the power 0.7):
 
@@ -144,7 +144,9 @@ ratio is held at 1; it then asserts number x ratio, with no cap.
   Before the 30% went in, 112 directions rose, 143,000 legs a day in all: US - Mexico both ways 76,000, Finland - Estonia 11,500 to 28,300, Denmark - Sweden 38,300 to 59,500 (`scratch/t6730-plan/r15/noceil47.txt`). `why()` and the "held to" texts, `targets()`'s comment and T-6730-targets.md's rules table follow.
 - **`MULTIPLIER` stays what it is: the very last step, after everything.** It is not in any figure here. `border_fit.py` prints its totals before that step, and A3's checks read those; the written table has the step in, so F's checks (game against the table) need nothing special.
 - `test_border_fit.py`: the case that reads `inp.cap` (line 228) expects the official count or nothing, not GTMD's figure; new asserts for the 0.3 in the unit trips and the multiple.
-- Unchanged: the rest of the ladder of targets, the lift, closed at a tenth, the hand table.
+- Unchanged: the rest of the ladder of targets, the lift, the hand table.
+- **Closed borders at half, not a tenth** (Anita 12-25: "we can maybe just raise the 10% to like 50%"): `CLOSED = 0.5`, and the "a tenth" in `table()`'s note and the docstrings. Not a typical open border where no count exists: that would put closed borders above open ones nobody travels over (hers, same message). About 22,000 legs a day become 110,000 over all 28 directions: Finland - Russia 1,700 to 8,700 both ways, the Koreas 270 to 1,370, India - Pakistan 3,100 to 15,700, Russia - Ukraine 7,400 to 36,900.
+- **Nothing comes after the 1.2** (Anita 12-25: "it should always be the last step. ... we really need to make this the last step"). True today with `SURVEY_FLOORS` off, but `at_level` puts those floors after it: move them inside, `MULTIPLIER * np.maximum(f + share * room, floors)`, the floors then being figures before the 1.2. **A test**: with closed pairs, hand figures and floors on, another `MULTIPLIER` scales every factor by exactly that ratio.
 - **Between H2's pass and the switch**, `near_open` belongs to `zone_nh` while the rates `g` still come from `zone_ng`, so a fit on master is off at holiday places by the ratio of the two sums. Run A3's fit before the pass; after it, only the fits in the switch tree count
   (H3b moves `border_fit.py` to `zone_nh` and `hol`).
 - A worker runs `--dry` only. The orchestrator's run writes `border_factors.json`, then `gtmdview_plan.py`. Nothing in the game reads either yet.
@@ -179,7 +181,7 @@ moves W, so compare trips. Both can run on the tree's rows because A3 takes noth
 ## Done when (set before the first run)
 
 - **B**: the rows run after the fill gives master's rows byte for byte but for the new field; `market_check.py` 0 problems.
-- **A3**: every pair with a target within 1% of target x built share + lift x room in the fit's own trips; a closed pair at a tenth of its open figure; world total within 4% of 11.88M and targets within 2% of 10.38M before the destinations' built share goes in (the what-if counted on the field), and both printed after it; unit trips on the field and as counted printed for Macau, Hong Kong, Luxembourg,
+- **A3**: every pair with a target within 1% of target x built share + lift x room in the fit's own trips; a closed pair at half of its open figure; world total within 4% of 11.88M and targets within 2% of 10.38M before the destinations' built share goes in (the what-if counted on the field), and both printed after it; unit trips on the field and as counted printed for Macau, Hong Kong, Luxembourg,
   Bahrain, Macau to China, Kinshasa to Brazzaville, Lesotho to South Africa and Cambodia to Vietnam, any gap over 30% explained; every target into Nigeria, Iceland and Palestine at most its unscaled figure x the built share; the table under "What it gives" printed again, with nothing in it a player would call obviously wrong.
 - **D**: 5 typed in a sandbox holds, survives save and reload, passes the shared-save check; undo then redo returns to it after 3 s.
 - **F**, in the tree, new rows against step 3's:
@@ -187,7 +189,7 @@ moves W, so compare trips. Both can run on the tree's rows because A3 takes noth
   2. every pair over 100 a day within 5% of the trips of F's own fit in the tree (not A3's), **read from the game on the average day**, the world within 2%; Lesotho to South Africa and Cambodia to Vietnam by name. The cut at 0.01 is in the fit, so it excuses nothing;
   3. Cairo to Tokyo and Dhaka to China under a tenth of today's;
   4. `t1148` passes (the app's copy), `longtrip_fit.py --check`, `market_check.py`;
-  5. tests show: a changed number moves only its pair; a place whose neighbors are all abroad sends number x pot and not its whole pot; domestic trips are bit-equal with and without the table; a closed pair gets a tenth of open; a rule or row lacking a key is refused.
+  5. tests show: a changed number moves only its pair; a place whose neighbors are all abroad sends number x pot and not its whole pot; domestic trips are bit-equal with and without the table; a closed pair gets half of open; a rule or row lacking a key is refused.
 - **Her look**, once, on the whole update: the five countries' top rows she picks in twtrips "Before and after", and her play.
 
 Stop rules: any difference in F 1 stops the switch. A pair off in F 2 is explained, never tuned. After the landing F is only ever reverted with the other three steps.
@@ -207,7 +209,7 @@ One game run each: D, the sandbox case above; F, the country view of Norway or G
 
 ## Tests that change (F)
 
-`tests.rs`: `RULE` and the border and closed-border tests (closed means a tenth, not 0); `t4632.rs`'s closed cases; `t1148`'s `border_floors` case becomes a border table case; `test_crossunit_borders.py`; `test_longtrip_fit.py`; `tests.rs`'s test that `longhaul.json` and the borders file match the compiled rule.
+`tests.rs`: `RULE` and the border and closed-border tests (closed means half, not 0); `t4632.rs`'s closed cases; `t1148`'s `border_floors` case becomes a border table case; `test_crossunit_borders.py`; `test_longtrip_fit.py`; `tests.rs`'s test that `longhaul.json` and the borders file match the compiled rule.
 
 ## Production files
 
@@ -224,7 +226,7 @@ Readers of what F moves were listed on 12-17 and 12-23 (`T-6730-readers.md`); T-
 ## Text (drafts; the wiki needs no review)
 
 - Wiki `between-cities.md`, "Crossing a border ...": "Crossing a border changes how many long trips people make. The game first works out the trips there would be if the whole world were one country, with the same rules as inside a country. Short hops over a border then count for less than they would inside a country. Each pair of countries has a number
-  that brings those trips close to how many people really travel, with some extra on top. Most are under 1. Some are over 1: far more Norwegians go to Spain than its size and distance would suggest. A closed border keeps a tenth of what it would have if it were open."
+  that brings those trips close to how many people really travel, with some extra on top. Most are under 1. Some are over 1: far more Norwegians go to Spain than its size and distance would suggest. A closed border keeps half of what it would have if it were open."
 - "Each country's view ...": the last clause goes; it says that a higher number means more trips (at 1 a pair doesn't have its trips with no border, since short hops count at 30%).
 - The first paragraph's sentence on the thin tail of far trips goes with the old curve; T-7600 rewrites that paragraph.
 - Changelog, area demand: "trips between countries now follow how much people really travel between them. expect fewer trips between far countries like egypt and japan, and more on pairs like the us and mexico".
