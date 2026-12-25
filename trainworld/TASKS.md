@@ -221,7 +221,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7848 [P2] {L:small-fixes} Cities with track but no stations can be deactivated
   - Context: Anita 12-25: zones with track and no stops have no bubble, so their upkeep can't be turned off. citiesToPick (game/pickCities.ts) counts built stations only. Found with it: a line passing an inactive city without stopping keeps running and its track there is free (edge_upkeep), and its own panel still shows that upkeep (notes/T-7505.md, Left after landing 2).
   - Goal: Every city with built track has a bubble, and track costs nothing only where no train runs
-- T-7853 [P3] {L:small-fixes} The full track hover says single track on double track
+- T-7853 [P3] {L:small-fixes} The full track hover says single track on double track (taking, 2026-12-25, agent t7853)
   - Context: 8800 tester, 12-25, detour tour stop 7: the hover says 'Single track near Elmhurst is full' where there is only double track.
   - Goal: The hover names the kind of track that is full
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked

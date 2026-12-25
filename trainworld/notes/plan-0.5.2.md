@@ -19,21 +19,22 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 
 ## Still wanted in it
 
-| Task | For players | State 12-25 16:33 |
+| Task | For players | State 12-25 17:44 |
 |---|---|---|
 | T-7841 | Long trips can be picked in the purpose dropdown | on master, on 8800 |
-| T-7818 | A longer platform grows to the free side | on master 580f6f136; full run going |
+| T-7818 | A longer platform grows to the free side | on master 580f6f136, full run green |
 | T-7831 | One notice with both costs when a construction buys trains | on master 4f9a08c82 |
-| T-7828 | Track drawn beside a curve follows it smoothly | last correction, then full run and Anita's Manila save |
+| T-7828 | Track drawn beside a curve follows it smoothly | on master f0c704bcf, full run green |
 | T-7851 | The grey detour text gives the way trains really go (60 of 99 were false) | being built since 17:35 |
 | T-7852 | Taking a stop off and adding it back keeps a line's trains | cause being read |
+| T-7853 | A full track hover names the right kind of track | being built since 17:44 |
 | T-7856 | Pages that can't get graphics at the start are counted | being built since 17:50 |
 | T-7847 | Opening a 0.4 save never makes a line's way longer | the track lead is finding the cause; part of her stopping condition for detours |
-| T-7844 | Crossing tracks that don't connect say so | review found a real gap could lose its mark; simpler rule being built |
-| T-7845 | A broken line says what's wrong and what to build | waits for T-7387 to land (en.json), then starts; plan, texts and icons have Anita's yes |
-| T-7387 | A minus beside each plus on selected track | landing 2 done and reviewed, landing now |
-| T-7830, T-7832 | Paler blue blueprint arrows and station circles | T-7830 on master; T-7832 starts when T-7387 frees style-main.css and t7764 frees stopMarkers.ts |
-| T-7836 | Test tour of the detour work, for Anita | 8800 is on cb51ccb9e; second pass running |
+| T-7844 | Crossing tracks that don't connect say so | on master af9cf1bb1, full run green |
+| T-7845 | A broken line says what's wrong and what to build | on master 0cb2a6cce |
+| T-7387 | A minus beside each plus on selected track | on master a6ce08990 |
+| T-7830, T-7832 | Paler blue blueprint arrows and station circles | on master |
+| T-7836 | Test tour of the detour work, for Anita | tour ready; to Anita once T-7851 is on 8800 |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
 | T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | plan ready, two landings (80 and 60 min); landing 1 starts when T-7851 is in; the price notice is dropped, Anita 12-25: "crossover cost is small. i dont really care about communicating it strictly. consistency is a higher priority" |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
