@@ -616,7 +616,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The hover and the click each work out where a station goes. 200 to 250 lines, half counted.
   - Goal: Hover and click read one place
   - Other: notes/T-7745-a.md item 4; smaller items: item 5, and T-7745-b.md items 3 and 4
-- T-7799 [P2] {L:track-simplify} Delete the old change of a track's track count (taking, 2026-12-24, agent t7799)
+- T-7799 [P2] {L:track-simplify} Delete the old change of a track's track count
   - Context: The 1/2/3 buttons went with T-7067. The app always sends 'no change', so only tests and three check tools still use the path behind them, about 850 lines in rebuild.rs and links.rs.
   - Goal: The old path is gone, and the tests that used it lay track with Add a track
   - Other: notes/T-7745-a.md item 1
@@ -808,6 +808,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7548's landing (r-20a68174): holding Shift over a station that trains reach only one way shows 'Unreachable stop' above 'Shift click to add a one way stop', which says two opposite things (stopMarkers.ts).
   - Goal: The hover says only what Shift click will do
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
+- T-7806 [P3] {L:track-rework} Rebuilding one piece beside a station says why not
+  - Context: On an old save, picking one straight piece between two stations that sit on its ends, with more track beyond, and rebuilding it to another level is refused with no reason. Seen in a test for T-7799, on master by reading only; not tried in the game.
+  - Goal: The station moves with the piece and the track beyond ramps, or the refusal says why
+  - Other: notes/T-7799.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees

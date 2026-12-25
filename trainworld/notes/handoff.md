@@ -36,13 +36,16 @@ Keep trees: t5900 (only 0.4.7.4 build with matching data), round-bench, t6846, t
 **Keep on disk (not in git):** artifacts/trainworld/scratch/t6730-plan and scratch/t7600; served.json holds an uncommitted "tourists" entry. **Planning sessions restart from** notes/T-7581-state.md, T-6730-state.md ("Hand-over"), T-7600-handover.md.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Disk:** 51 GB free at 01:10 (15.7 GB cleared, notes/T-4088.md); world data told, its next solves can start. On her yes to a-2026-12-24-2: eight old release builds, about 57 GB; delete nothing there before it.
-**Task ids:** next free T-7806 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md and her-words-orch23-2026-12-23.md (asleep since 23:33).
+**Task ids:** next free T-7807 (world data shares the range; grep first). **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-22.md and her-words-orch23-2026-12-23.md (asleep since 23:33).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-24 23:55 world data orch 22: shonei-server's three trainworld_*.json tables now have Nepal and Bhutan (T-7721), uncommitted there. Please
+  commit them with your next server work. They also add 33 Canadian regions and Haiti's Anse a Galets, which the live 0.5.1 already has (tables last made 12-18), so points
+  there probably miss the country, region and continent boards now: the server deploy you'll ask her about fixes it.
 - 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
   the seamless list (Rust part of notes/T-6656-plan.md). No rush: a missing list already reads as empty.
 - 12-10 17:55 world data orch 17: T-5885 is an app/ change, so yours (artifacts/trainworld/t5885/opus-review.md finding 1;
