@@ -494,6 +494,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
+- T-7831 [P3] {L:track-drawing} The notice for trains bought isn't overwritten
+  - Context: Seen in T-7739, 12-25: when a construction makes the game buy trains by itself, the notice 'More trains bought for $10M.' is replaced at once by the construction's own message, so the player doesn't see why more money went than quoted.
+  - Goal: After such a construction the player sees both what it cost and what the trains cost
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -668,7 +671,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7739 [P2] {L:track-rework} Trains come back when full track gets room again (taking, 2026-12-25, agent t7739)
+- T-7739 [P2] {L:track-rework} Trains come back when full track gets room again
   - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
   - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
 - T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764)
