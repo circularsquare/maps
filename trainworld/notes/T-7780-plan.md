@@ -24,7 +24,7 @@ The first plan's separate runner is dropped (its check, notes/T-7780-check.md, n
 The builder's own full run on its tree stays. **Not in it:** the gates, the number of tests, the build setting (T-7775).
 
 ## Production files
-`checks/agent-tree.mjs`, `checks/landing-checks.mjs`, `tools/agent_cargo.py`, `tools/ops/snap8800.py`, `tools/deploy.py`, `docs/orchestrator/landing.md`, `docs/orchestrator/publish.md`
+`checks/agent-tree.mjs`, `checks/landing-checks.mjs`, `tools/agent_cargo.py`, `tools/ops/snap8800.py`, `tools/deploy.py`, `checks/park.mjs`, `checks/standing.mjs`, `docs/orchestrator/landing.md`, `docs/orchestrator/publish.md`
 
 ## Done
 - The existing landing tests with new cases: the landing is on master before the full run starts; a second landing meanwhile skips the first one's run; red refuses the next sim
