@@ -156,7 +156,9 @@ be imitated, so a line that still has the detour as loaded, or serves its stop n
 - trainworld/sim/src/track/wasm/mend.rs#cycle_line
 - trainworld/sim/src/track/wasm/stop_places.rs#new_ways
 - trainworld/docs/track-rules.md (R44), trainworld/docs/track-and-service.md (one paragraph)
-- Tests: runs_tests.rs; wasm/stand_in_tests.rs and wasm/balloon_tests.rs (call shape only)
+- trainworld/sim/src/track/runs_tests.rs
+- trainworld/sim/src/track/wasm/stand_in_tests.rs (call shape only)
+- trainworld/sim/src/track/wasm/balloon_tests.rs (call shape only)
 
 Order: T-7744 lands first. In its tree `new_ways` and every `Run0` call are as on master; only `floors` and `choose` differ. Tree t7799 changes
 track-rules.md: whichever lands second rebases.
