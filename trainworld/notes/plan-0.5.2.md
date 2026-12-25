@@ -1,6 +1,6 @@
 # Plan: 0.5.2, the next update
 
-Kept by the trainworld orchestrator, rewritten in place. **No date** (Anita, 12-25: "please dont worry much about release timing"): it goes out when the tasks below are on master, the release checks are green, she has tried it and says yes. Don't bring up dates with her unless she asks. New work still goes in the update after, so the list stays closed; only a fault found in what is here is added. Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
+Kept by the trainworld orchestrator, rewritten in place. **No date** (Anita, 12-25: "please dont worry much about release timing"): it goes out when the tasks below are on master, the release checks are green, she has tried it and says yes. Don't bring up dates with her unless she asks. What isn't on master when release prep starts goes in the update after; nothing is taken out before that (Anita, 12-25 evening). Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
 
 ## The aim
 
@@ -35,12 +35,11 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7387 | A minus beside each plus on selected track | on master a6ce08990 |
 | T-7830, T-7832 | Paler blue blueprint arrows and station circles | on master |
 | T-7836 | Test tour of the detour work, for Anita | tour ready; to Anita once T-7851 is on 8800 |
-| T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
+| T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 starts when T-7852 is on master, 3 after it |
 | T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | plan ready, two landings (80 and 60 min); landing 1 starts when T-7851 is in; the price notice is dropped, Anita 12-25: "crossover cost is small. i dont really care about communicating it strictly. consistency is a higher priority" |
 | T-7764 | Clicking a one-way station adds only that station; trains the other way go past | in again (Anita, 12-25 18:35: "please try doing one way stations."); planner readies it now, builder starts when T-7727 landing 1 is in; 3 to 4 hours. E25 approved 18:37 |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
-**Out of it, 12-25 16:05: T-7764** (clicking a station adds only that station): its tests showed a real fault, a line left stopping at a one-way station its trains reach the wrong way. It goes in the update after.
 **Must be answered first:** which of the 95 detours in the held player saves (T-7835) our own load makes; the track lead has it. One of ours holds the update.
 
 In since 15:20: T-7681 L1, T-7829, T-7824, T-7387 L1, T-7821, T-7843, T-6172. In since 12:55: T-7739, T-7801, T-7806 L1, T-7802, T-7785, T-7788, T-7815, T-7816, T-7823, T-7822, T-7834, T-7825, T-7817.

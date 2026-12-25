@@ -174,6 +174,10 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
   aim, a table of what goes in and where each stands, what must happen before publishing, what comes after. Rewrite it in place
   as things land; when a version publishes, start the next one's. Read it at takeover, and answer "what's the plan for the next
   update" from it.
+- **What misses the update is decided when release prep starts, not before** (Anita, 2026-12-25: "u could have just tried doing it and if it didnt
+  make it u could have just decided to not include it like once we are actually starting the process of deploying the update. not like a whole day
+  before then"). A task that runs long or turns up faults keeps going; its risk to saves is weighed then, on what is built. Until then never tell
+  her something is out because it may take too long.
 - **Check in on blocking agents every 40 minutes**: ask each running agent that other work or a release waits on for a few lines of
   where it is (SendMessage a builder or helper; read a Codex or Gemini worker's log tail), without hurrying it; clear anything
   small that holds it.
