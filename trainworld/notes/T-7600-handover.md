@@ -21,7 +21,7 @@ You own `notes/T-7600*.md`, the domestic design, the plan for holiday places, an
 - Handed to world data (orch 22), which filed the landings: T-7787 (A, being built since 12-24), T-7788 (0), T-7789 (B), T-7790 (C, **held** for the joint switch).
 - Exact figures of the settled form: `s2/short/final2.json` and `final2.txt`, "split1.4" (today 1.96x off over 300 km, new 1.58x; 100-300 km 1.41x and 1.50x). They go stale when zone files change; the redo recipe is in final2.txt
   (changed since: Finland, Russia and Germany; new: Nepal and Bhutan).
-- `T-7600-check.md` holds the four checks. **The plan's last edit is not checked**: landing B's nearby rate and C as step 1 of the joint switch. Have that looked at before B is briefed.
+- `T-7600-check.md` holds the five checks; the fifth (12-24 22:30) looked at landing B and the switch days, and its fixes are in the plan and the joint file. B can be briefed, at 85 minutes.
 - T-6730 B and D are in the joint order but not filed as tasks: the trips abroad session or the trainworld orchestrator files them.
 
 ## Open, in the order to take it

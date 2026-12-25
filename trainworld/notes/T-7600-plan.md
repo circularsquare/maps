@@ -130,24 +130,29 @@ Order: A, then 0 (it deletes a test file A's test leans on; both may be built at
 - `test_border_fit.py:15` takes `tiny_field` from `test_country_parts.py`, which 0 deletes: copy it into `test_border_fit.py` and drop the import.
 - Before C, or the fit silently reads 1.0. Done when `border_fit.py --dry` prints the same tables before and after. Compared: T-7609 33 min, T-7577 47, both several times the size.
 
-### B. Each side of a pair asks for its own rates, nearby and faraway; no figure moves (trainworld) - 60 min
-- `intercity.rs#PairRule#pair_rule#Zone#Place`: a `home` flag on the pair (domestic or abroad), and one function that gives a zone's or place's two leaving rates for it, nearby and faraway. In B it returns today's `g` and `t` both ways.
-  The two fields are renamed (`rate_g`, `rate_t`), so the compiler finds every caller that reads them directly. The arriving weights `a`, `ta` stay as they are.
-- **Both rates, so trips abroad needs no second refactor**: C changes only the function's domestic faraway answer (`pop`), T-6730's F only its two answers abroad (`g_ab`, `t_ab`). T-6730's landing E is not built.
-  **It adds about 15 min to the 45** (a guess): the callers are the same, and new are `place_share`, the app's side and the selection's nearby sums.
+### B. Each side of a pair asks for its own rates, nearby and faraway; no figure moves (trainworld) - 85 min
+- `intercity.rs#PairRule#pair_rule#Zone#Place`: a `home` flag on the pair (domestic or abroad), and one function that gives a zone's or place's **four numbers for that pair**: leaving nearby and faraway, arriving nearby and faraway.
+  In B it returns today's `g`, `t`, `a`, `ta` for both kinds. The four fields are renamed (`rate_g`, `rate_t`, `draw_a`, `draw_ta`), so the Rust compiler finds every caller that reads them directly.
+- **All four, so nobody goes through these callers twice**: C changes only the domestic faraway leaving answer (`pop`); the visitors step gives foreign travelers an arriving weight of their own (`T-6730-plan.md` L2); T-6730's F changes the two leaving
+  answers abroad (`g_ab`, `t_ab`). T-6730's landing E is not built.
 - Callers: `intercity/market.rs#apart#directed#eachway#eachway_split#place_residents#eachway_with#place_eachway#zone_place_eachway#zone_row_each`, `ClosedPlace`; `intercity/selection.rs#zone_longer_all`
-  (the trips leaving the zone need their sums over far places kept apart, domestic and abroad); `intercity/api.rs#place_trip_bands`; `intercity/corridor_file.rs#TripPrep`; `intercity/borders.rs`, whose pairs all cross a border.
-- `market.rs#place_share` (456, called at 450, 766 and `borders.rs:218`) and `apart`'s own share (66) divide a zone's nearby rate by its place's, so they take the pair too.
-- App: `marketRule.ts#directed` (491) and `workSums`' `free` (606) ask one function the same way.
-- **Proof that every trip is bit-equal**: with the same rows, a corridor file from master's WASM and one from the tree's (every pair's sum, each place's totals and 1,024
-  pairs, as f64), then the zone-level solve's "market loads hash" on two sets. The orchestrator runs the first pair at review (a worker may not run a script there):
+  (its sums over far places, leaving and arriving, kept apart for domestic and abroad); `intercity/api.rs#place_trip_bands`; `intercity/corridor_file.rs#TripPrep`; `intercity/borders.rs#near_scale`, whose pairs all cross a border.
+  Find them by name: landing 0 has moved the lines, and has deleted the `..._rule` copies in `borders.rs`.
+- `market.rs#place_share` and `apart`'s own share divide a zone's nearby rate by its place's, so they take the pair too.
+- App: `marketRule.ts#directed` and `workSums`' `free` ask one function the same way. **No compiler help here**: `g`, `t`, `a`, `ta` are the rows' names, so grep for them; only those two read them today.
+- **Proof 1, every trip bit-equal.** With the same rows, a corridor file from master's WASM and one from the tree's (every pair's sum, each place's totals and 1,024 pairs, as f64), then the zone-level solve's "market loads hash" on two sets.
+  The orchestrator runs the first pair at review (a worker may not run a script there). The tree needs the main tree's `registry.json` and `market-rows.json`, or the file's key differs: run it after a freeze and sync, or check the two files are equal first.
 
       node trainworld/tools/corridor_file.mjs --strict --out <file>                              once in master, once in the tree
       venv/Scripts/python.exe artifacts/trainworld/scratch/t7600/s2/inventory/cmp_corridor.py <master's> <the tree's>
       the three `figures` lines under "Solve work" below, in master and in the tree: same hash
 
-  t1148 prints master's 4 PASS lines (the app's copy). A selection's sums are now added in two parts, so its answer may differ in an f64's last digits: 0's game run once more, same figures on screen.
-- Compared: T-4632 46 min in two runs on the same files, T-5958 56; T-6730's plan had 80 for its E.
+  t1148 prints master's 4 PASS lines (the app's copy).
+- **Proof 2, no caller missed.** Proof 1 can't show one: both kinds get the same numbers, so a caller that skips the function gives the same trips. So once, in the tree, the function answers domestic pairs with each of the four numbers x a different factor (1.1,
+  1.3, 1.7, 1.9), in Rust and in the app, and the views must still agree with each other: a place pair is the sum of its zone pairs, `TripPrep` = `place_eachway`, `place_trip_bands` and a selection add up to the same trips, t1148 passes. Then it is taken out. The
+  report says which checks were run with it in.
+- **One game run**, tree and master: 0's selection once more (its sums are now added in two parts, so an f64's last digits may differ; same figures on screen), and one country's panel with its trips across each border (`workSums`, which no check reads).
+- Compared: T-6730's plan had 80 for its E, the same callers; T-4632 46 min in two runs, T-5958 56. The second proof is about 10 more. A guess.
 
 ### C. The switch, step 1 of the switch days (trainworld for the code, world data for the runs) - 30 + 45 min
 Held until the joint file's sections 1 to 3 are done. Built in the one tree the four steps share.
@@ -159,27 +164,32 @@ Run 1, sim and app:
 Run 2, pipeline and text:
 - `pipeline/longhaul.json`; `pipeline/market_zones.py#domestic_rule#assign_places#_main` and a function for `fh`. The keys left out of the registry rule are listed in three places
   (`market_zones.py:850`, `longtrip_fit.py:573`, `test_longtrip_fit.py:22`): one function instead.
-- C carries step 3's L and W and leaves step 4 at 1. The refit is the joint file's step 5, with `s2/short/final.py` and `final2.py`, which first have to learn income by region and visitors. Stop and report if either moves more than 5%.
+- C carries step 3's L and W and leaves step 4 at 1. The refit is the joint file's step 5, with the pipeline tool of its section 3 (from `s2/short/final.py` and `final2.py`; it takes the folder of the tree it runs on). Stop and report if either moves more than 5%.
 - `pipeline/longtrip_fit.py#Market#directed#check`, the deletes below, `checks/market_check.py`, `checks/t1148-market-rule.mjs`, tests, docs, wiki, changelog.
 - Compared: T-5998 41 + 25 min, T-6048 42, T-4720 50; T-6732, the nearest in kind, has no minutes on record.
 
-**Order around the switch** (world data; the world queue empty and no run live from step 0 to step 6: a run writes its own copy of the rule back). C refuses the old registry, and a landing refuses
-edited game files, so new rows are made in the tree and lie outside it when a step lands. The shared `data/work/market_rows.inputs.json` is not touched: a tree has a
-`data/work` of its own (`agent-tree.mjs:73-75`), where that file doesn't exist, so the run makes every row. `data/packs` is the shared one, only read here.
+**Order around the switch** (world queue empty and no run live from step 0 to step 7: a run writes its own copy of the rule back). **All four steps are one landing**: a landing takes a tree's whole change as one commit, so they can't go in one by one from a shared tree.
+C refuses the old registry, and a landing refuses edited game files, so new rows are made in the tree and lie outside it when it lands. The shared `data/work/market_rows.inputs.json` is not touched: a tree has a
+`data/work` of its own, where that file doesn't exist, so the run makes every row. `data/packs` is the shared one, only read here.
 0. In the main tree: `venv/Scripts/python.exe -I trainworld/pipeline/freeze.py`, then `-I trainworld/pipeline/run_commit.py sync`. The main tree's two files are usually uncommitted, and a tree gets the committed ones.
 1. Rebase the tree; check its `registry.json` and `market-rows.json` are the main tree's; keep a copy of both: **the state before C**. (With an older registry `--rows` would rewrite shared packs that name a gone zone.)
-2. In the tree: `venv/Scripts/python.exe <tree>/trainworld/pipeline/market_zones.py --rows` (7-8 min on 2 cores). Stop if it prints "market packs naming a place no zone holds".
-3. In the tree, with the new files in place: `agent_cargo.py test --demand`, `agent_cargo.py wasm`, t1148, `longtrip_fit.py --check`, `market_check.py`, and "Done when" 1-4: **trips abroad equal to the digit is proved here**, against step 1's copies.
-   Copy the two new files to `artifacts/trainworld/scratch/t7600/rows/1-domestic/`: the state income by region is proved against. Steps 2 to 4 of the joint file follow in the same tree.
-4. All four proved: put the kept files back and land them the same day, C first, each with `TW_REGISTRY` and `TW_ROWS` naming its own step's copies: the 11 Rust tests that open the real world read those (`tests.rs:2244`), also when the landing runs them again.
-5. In the main tree: `market_zones.py --rows` again. Its inputs file sees new code and a new rule, so it makes every row and records it. Both files must equal the last step's copies byte for byte. Then the rest of the joint file's step 5: the refits, step 4 of "The rule", and rows once more.
-6. Demand WASM, then:
+   The trainworld orchestrator opens a merge window (`agent-tree.mjs hold`) only for step 5, and tells world data the day before.
+2. In the tree, for each of the joint file's four steps in turn: `venv/Scripts/python.exe <tree>/trainworld/pipeline/market_zones.py --rows` (7-8 min on 2 cores; stop if it prints "market packs naming a place no zone holds"), then its proof against the step before it, then a copy of the
+   two files in `artifacts/trainworld/scratch/t7600/rows/`: `1-domestic/`, `2-income/`, `3-visitors/`, `4-abroad/`. For C the proof is `agent_cargo.py test --demand`, `agent_cargo.py wasm`, t1148, `longtrip_fit.py --check`, `market_check.py` and "Done when" 1-4: **trips abroad equal to the digit is
+   proved here**, against step 1's copies.
+3. In the tree, the joint file's step 5: the refit tool on the tree's rows (L, W), the border fit, rows, the last factor (step 4 of "The rule") into `longhaul.json`, rows once more; copy to `rows/5-final/`. **Here and not after the landing**: `longhaul.json` is compiled into the sim and the
+   app, so a refit on master would need a second landing, with the market shut for over an hour.
+4. In the tree: "Done when" 5, solve work, with its stop rule. Nothing has landed yet, so a stop costs nothing.
+5. Put the kept files back and land it, one landing with all four task ids, `TW_REGISTRY` and `TW_ROWS` naming `rows/5-final/`: the 11 Rust tests that open the real world read those (`tests.rs:2244`), also when the landing runs them again.
+6. In the main tree: `market_zones.py --rows` once. Its inputs file sees new code and a new rule, so it makes every row and records it. Both files must equal `rows/5-final/` byte for byte.
+7. Demand WASM, then:
 
        node trainworld/tools/corridor_file.mjs --strict --need-drives
        venv/Scripts/python.exe -I trainworld/pipeline/freeze.py
        venv/Scripts/python.exe -I trainworld/pipeline/run_commit.py sync        puts the freeze's registry and rows on master
 
-Between 4 and 6 master's committed rows are the old ones and the market refuses to open: 15 minutes for C alone, longer for four landings, two rows runs and the refits. Nothing else lands on master meanwhile; a hotfix goes from the release branch (joint file, section 5).
+Between 5 and 7 master's committed rows are the old ones and the market refuses to open: about 15 minutes, one rows run and the rest. The freeze can't be made earlier: `data/frozen` is shared, and any sync would put the new rows on master before the code. **Nothing else lands from 5 to the sync**, and no tool holds that
+(the window ends with the landing, and a sync refuses while one is open): the trainworld orchestrator lands nothing itself and has world data's word that it won't. A hotfix goes from the release branch (joint file, section 5).
 
 ### Checks for a builder
 All allowed for a Claude worker (`worker_allowlist.py`). In C, the Rust tests that open the real world, t1148 and `--check` wait for step 3 above; C's builder reports the first by name.
@@ -195,7 +205,7 @@ All allowed for a Claude worker (`worker_allowlist.py`). In C, the Rust tests th
     venv/Scripts/python.exe trainworld/tools/wiki_build.py                                   C
     node trainworld/checks/gates.mjs --change feature                                        all
 
-### Done when, for C (1-4 in the tree, new rows against the kept ones, same zone files; 5 and 6 once, on the whole update, at the joint file's step 6)
+### Done when, for C (1-4 in the tree, new rows against the kept ones, same zone files; 5 in the tree on the whole update, before it lands; 6 at the joint file's step 6)
 1. Trips abroad equal to the digit: `s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows>` says 0 differences (every row's `g t a ta`, the 17,576 near totals
    across a border, the border numbers of the rule).
 2. `border_fit.py --dry` prints A's tables.
@@ -203,15 +213,16 @@ All allowed for a Claude worker (`worker_allowlist.py`). In C, the Rust tests th
    stale**: the file names what it was made on and a hash of the registry parts it reads; the recipe is the heads of `final.py` (after `pot0.py`) and then `final2.py`, about 40 min on one core. Countries built under 90% (Nigeria,
    Iceland, Palestine, Cambodia, the Bahamas, Laos, Israel, Luxembourg, Nepal, Suriname, Syria) are listed with their coverage, not judged.
 4. No place gets over 26 trips a day over 300 km per 1,000 of its residents, step 4 divided out (expected over 20: Chicago 24.2, New York 22.8, Kansas City 21.4, St. Louis 20.7; today 13 places, New York highest at 27.0).
-5. **Solve work**, three sets, before (master at step 0) and after (master after step 6; `figures` reads master's committed rows): riders by line, and "served zone pairs". `--player` alone runs with no market, so each names its own (the first flag wins):
+5. **Solve work**, three sets, before (master at step 0) and after (the tree with `rows/5-final/`): riders by line, and "served zone pairs". `figures` always reads master's committed rows, so the "after" runs start the tree's built
+   `sim/target/agent/demand_mem.exe` with the same flags and `TW_GAME_JSON=<tree>/trainworld/app/src/game`. `--player` alone runs with no market, so each names its own (the first flag wins):
 
        agent_cargo.py figures --parts --rounds 3 --zones nyc --market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck --player typical        New York
        agent_cargo.py figures --parts --rounds 3 --zones tyo --market tyo,ngo,osa,szo,shg --player typical                        Japan, dense
        agent_cargo.py figures --parts --rounds 3 --zones riy --market riy,jed,mec,mei,dam,byd,atf,tbu,ynb,baz,adw,waw --player big   Saudi Arabia, thinly settled
 6. A look at five countries' biggest domestic pairs in the trip explorer, with the joint file's ten.
 
-Stop rules: any difference in 1 or in step 5's byte compare stops the switch. A country more than 5% off in 3 is reported, never tuned. C brings 7-8% more served zone pairs; over 15% on the whole
-in any set, stop and ask. After landing, C is only ever reverted together with the other three steps. After-check about 40 min.
+Stop rules: any difference in 1 or in step 6's byte compare stops the switch. A country more than 5% off in 3 is reported, never tuned. C brings 7-8% more served zone pairs; over 15% on the whole
+in any set, stop and ask, before the landing. After it, C is only ever reverted together with the other three steps. After-check about 40 min.
 limits: ok. No fixed speed or memory number. One limit goes, `CurveInvariant`: it held the 300-700 km handover smooth at the US's mean row; she doesn't mind smoothness (12-23 ~18:55), and the
 handover is unchanged.
 
@@ -246,11 +257,11 @@ Docs: `docs/regional.md` 23-52 (rule, numbers, the border rule), 73-83 (resort b
 
 ## Plan-check answers not given above
 - visible: as asked. The form (how many, then where; twice as far, 60% fewer) and the density strength are her calls of 12-24.
-- the fixes of the third check (seven) and the fourth (three, on landing 0) are in. readers: inventory section 1, checked by the plan check on e64afcebc.
+- the fixes of the third check (seven), the fourth (three, on landing 0) and the fifth (nine, on B and the switch, 12-24 22:30) are in. readers: inventory section 1, checked by the plan check on e64afcebc.
 - goal D6 is not this task's; the tag should go (T-5549 and T-7559 hold it). goals: none further away.
 
 ## Risks
-1. **A caller missed in B** would keep today's weight in one view only. Guard: the renamed field, the byte compare, the loads hash, the new 600 km test.
+1. **A caller missed in B** would keep today's weight in one view only. Guard: the renamed fields (Rust), B's second proof, the new 600 km test. The byte compare and the loads hash can't show it.
 2. **An old rule written back** by a world run over the switch. Guard: the empty queue and the refusals.
 3. **Trees open across the switch** have old rows with new code after a rebase until they take master's rows.
 

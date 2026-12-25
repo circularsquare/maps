@@ -81,3 +81,15 @@ Fixes:
 If 0 lands alone and is published: whole, given fix 1. No trip changes, old rows with `dep` still load, and the corridor file is made again with the WASM. The order 0 and A, then B, then C holds with fixes 1 and 2.
 visible: as asked. goals: none further away; D6 as before.
 CHECK: PASS WITH FIXES
+
+## Fifth look, 2026-12-24 ~22:30: landing B with the faraway rate, and C as step 1 of the switch days (plan at 81560057b; read-only, nothing built or run)
+VERDICT: simplest. CHECK: PASS WITH FIXES, all nine in the plan and the joint file the same night (the changed text has not been looked at again):
+1. The four steps can't land one by one from one shared tree (a landing takes the whole tree as one commit): now one landing.
+2. B left the arriving weights out, so the visitors step would have reopened the same callers: B's function gives all four numbers.
+3. B's byte compare can't show a missed caller, since both kinds get the same numbers: a second proof with different factors, once, in the tree.
+4. Landing 0 deletes a caller B named and moves its lines; the corridor compare needs the main tree's registry and rows in the tree.
+5. Solve work was judged only after the landing, when its stop rule could only mean a revert: now in the tree, before.
+6. The refits ran on master after the landing, with the market shut for over an hour and a second landing nobody had named: now in the tree, about 15 minutes shut.
+7. The refit is the pipeline tool, given a tree's folder. 8. No tool holds "nothing else lands" from the landing to the sync: the trainworld orchestrator does.
+9. Trips abroad's 1.2 is in the border table already; "domestic equal to the digit" at step 4 had no command (cmp_rows.py needs a domestic side).
+B's minutes: 60 to 85. Not checked: any build, test or rows run, how long a landing takes, whether the refit gives the same border table.
