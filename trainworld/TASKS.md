@@ -473,9 +473,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6172 [P2] {L:track-drawing} Construct button for the selected blueprints (taking, 2026-12-25, agent t6172)
-  - Context: Asked again 12-25, with 28 pieces boxed by the 4 key: 'like there should be a contsruct button here' (picture: scratch/orchestrator/her-shots-2026-12-25/construct-selection.webp). Today only a single picked piece has it (T-7431). Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones. Takes in T-248 (constructing a whole stretch at once).
-  - Goal: With blueprints selected, one button builds only those
 - T-6187 [P3] {L:track-drawing} Ghost on a tight curve matches the track it lays
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
   - Goal: The ghost on a tight curve draws where the track will go
@@ -715,6 +712,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind
   - Context: Seen making the detour tour, 12-25 on 8800 bdac198c4: copy a line, then delete the copy. The group the two shared stays, with one line in it.
   - Goal: Deleting a copied line leaves no group with a single line that the player didn't make
+- T-7844 [P2] {L:track-rework} Crossing tracks that don't connect say so
+  - Context: Gap tour stop 3, 12-25: where a line needs two tracks that cross without connecting, the ring says 'No track here for 0.89 km' over track that exists. pair_gap (wasm/gap.rs) only starts from loose track ends and pairs a far end with the crossing. Track lead's diagnosis, for 0.5.2.
+  - Goal: The ring on such a crossing says 'These tracks don't connect', with no dots along real track
+- T-7845 [P2] {L:track-rework} A broken line says what's wrong and what to build
+  - Context: Anita 12-25: 'gap UI is a bit confusing / people arehaving trouble understanding it'. The marks look like stations, the panel says only 'No route near', and nothing says how to fix it. Plan with all strings: notes/T-7845-plan.md
+  - Goal: The panel, the alerts and the mark name the fault and one thing to try, and the mark can't be taken for a station
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees

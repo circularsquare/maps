@@ -17,7 +17,7 @@
    narrow side: 652 against 589.)
 
 A real hole stays: from the far side of a hole the nearest own track is the loose end itself, so the first step moves nothing. Crossings elsewhere are never looked for, so none can win over a hole from afar; that is why this replaced a search over all crossings
-(`notes/T-7844-check.md`, failed). Level plays no part: under a flyover the tracks don't connect either. The app needs nothing: 0 m draws one mark and says "These tracks don't connect".
+(`notes/T-7844-check1.md`, failed). Level plays no part: under a flyover the tracks don't connect either. The app needs nothing: 0 m draws one mark and says "These tracks don't connect".
 
 Left alone: a sharp crossing with a joint between it and the picked place, where 8 steps can end short of it (the mark then sits near it, with the shorter length); tracks side by side that never cross; a hole whose own track also passes over the other side close by.
 
@@ -50,4 +50,4 @@ Nothing in an edit. In the worker's `routeFaults` query, at most 8 more `nearest
 - trainworld/sim/src/track/wasm/gap_tests.rs#broken_line_marks_the_removed_piece
 - trainworld/docs/ui-building.md, trainworld/changelog/next.json
 
-No string, no rule row, no stops or waypoints. Budget row: Trip figures, sim. About 60 minutes. Second check `notes/T-7844-check2.md`: simplest, pass with fixes, all in.
+No string, no rule row, no stops or waypoints. Budget row: Trip figures, sim. About 60 minutes. Second check `notes/T-7844-check.md`: simplest, pass with fixes, all in.
