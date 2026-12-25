@@ -579,6 +579,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 ### ops/, aws/ and country/
 
 - `ops/bench_hold.ps1`: physical-core hold for timing runs
+- `ops/graphics_losses.py FOLDER` counts running graphics losses and startup refusals by build and device from `crashes.json` and `playtime.json`.
 - `perf_compare.mjs`: what `perf_bench.mjs compare` must find alike in two builds, the normal ranges and the verdict
 - `ops/laptop_bench.mjs`: the openings of `perf_bench.mjs compare --on laptop` on Anita's laptop over ssh (fit check, files, result, clean-up); `ops/own_job.mjs`: a process and all it starts end together, also when its ssh connection drops
 - `ops/snap8800.py`, `ops/snaptrack.py`, `ops/restart_serve.py`, `ops/serve-8800.cmd`: 8800 main/track rebuilds and WMI server restart

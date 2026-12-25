@@ -22,7 +22,7 @@ import { incomeByDay, moneyState } from "./money";
 import { world } from "./world";
 import { dayProfit, dayProfitByRegion } from "./profitEstimate";
 import { pointsBeforeCover, pointsPerDay, scoreSettled } from "./points";
-import { startPlaytime } from "./playtime";
+import { quiet, startPlaytime } from "./playtime";
 import { startCrashCount } from "./crashCount";
 import { startGameTime } from "./gameTime";
 import { startAchievementCounts } from "./achievementCounts";
@@ -658,6 +658,23 @@ async function dropOnce() {
 // ---------------------------------------------------------------- start
 
 let started = false;
+// Feedback can start the account while the graphics screen is still waiting for the same settings.
+let configRequest: Promise<AccountConfig> | undefined;
+function requestConfig() {
+  return configRequest ??= api<AccountConfig>("GET", "noritetsu/config", undefined, { auth: false }).then((cfg) => {
+    if (cfg.trainworldCrash) startCrashCount((r) => api("POST", "trainworld/crash", r, { auth: false }));
+    return cfg;
+  }).catch((error) => {
+    configRequest = undefined;
+    throw error;
+  });
+}
+
+/** A refusal can prevent the menu and dock from ever starting the account. */
+export function countGraphicsFailure() {
+  if (!started && BASE && !quiet()) void requestConfig().catch(() => {});
+}
+
 /** Ask the server once whether accounts are on; refresh the session; start sending. Idempotent. */
 export function startAccount() {
   startGameTime();
@@ -676,7 +693,7 @@ export function startAccount() {
   });
   const askConfig = async () => {
     try {
-      const cfg = await api<AccountConfig>("GET", "noritetsu/config", undefined, { auth: false });
+      const cfg = await requestConfig();
       lsSet(GAMES_ON_KEY, !!cfg.trainworldGames);
       accountConfig.value = cfg;
       accountState.value = cfg.signIn && cfg.trainworld ? "on" : "unavailable";
@@ -702,8 +719,6 @@ export function startAccount() {
     });
     // T-1771: plays and playtime, only against a server that says it takes them
     if (accountConfig.peek()?.trainworldPing) startPlaytime((p) => api("POST", "trainworld/ping", p));
-    // T-4409: failure counts, without the session
-    if (accountConfig.peek()?.trainworldCrash) startCrashCount((r) => api("POST", "trainworld/crash", r, { auth: false }));
     // T-3038: how many players have each achievement; sent without the session
     if (accountConfig.peek()?.trainworldAchievements) startAchievementCounts((method, path, body) => api(method, path, body, { auth: false }));
     if (accountState.peek() !== "on") { startFeedbackWatch(); return; }
