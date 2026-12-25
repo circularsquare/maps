@@ -91,6 +91,8 @@ test the Shift+1 to Shift+7 keys make in `main.ts`. A selection with nothing to 
 
 `trainworld/app/src/game/blueprintPick.ts#NOTHING_PICKED#pickedState,trainworld/app/src/game/quotes.ts#Target#lastAnswers#constructTotalNow#useConstructQuote,trainworld/app/src/game/lineActions.ts#constructPieces#constructPick,trainworld/app/src/main.ts#ACTION_KEYS,trainworld/app/src/game/pieceAhead.ts#pieceGuess,trainworld/app/src/workers/protocolEdits.ts#ClockQuery,trainworld/app/src/workers/clockQueries.ts#constructCost,trainworld/app/src/ui/Blueprint.tsx#ConstructPiece#ConstructPick#BlueprintBar#BlueprintControls,trainworld/app/src/ui/inspector/StationInspector.tsx#StationConstruct#StationInspector,trainworld/app/src/ui/inspector/BusInspector.tsx#useConstructQuote,trainworld/app/src/ui/inspector/ConstructButton.tsx#ConstructButton,trainworld/app/src/ui/inspector/MovePlanActions.tsx#MovePlanActions,trainworld/app/src/i18n/messages/en.json,trainworld/docs/ui-building.md,trainworld/notes/T-7431.md`
 
+## About those files
+
 (`constructPieces`, `constructPick` and `ConstructPick` are new. The other files under `app/src/i18n/` change only by the dropped string.)
 
 **Overlap, 12-25:** t7681's plan has `protocolEdits.ts`, `clockQueries.ts` and `en.json`, so this starts after t7681 lands. T-7806's plan names `blueprintPick.ts` and `ui-building.md`: launch checks the functions.
