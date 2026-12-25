@@ -32,7 +32,7 @@ Two landings. This plan is landing 1. Landing 2 (crossovers) is sketched below a
 - **Nothing fits:** the platform is tried as far from the nearer obstacle as `h` allows, so the refusal names the one on the other side. That is what E31 does now.
 - **Why nothing simpler works:** trying "all to one side, then all to the other" costs up to three trials a station and moves platforms further than needed.
 
-**Track rules: 0 rows added, 0 removed, E31 rewritten in place.** Wording OK'd through the orchestrator, 12-25 (`--rules-ok`). 28 words:
+**Track rules: 0 rows added, 0 removed, E31 rewritten in place.** The wording waits for Anita's own yes (`--rules-ok`), asked 12-25. 28 words:
 > A longer platform takes the place nearest to today's that fits and keeps covering all of today's; a shorter one at a loose track end keeps that end.
 
 **Goals:** no new refusal, so Track 4 and 9 are unchanged. Track 1 and 6: only the lengthened station moves, by the player's own click. Nothing differs from what she asked.
@@ -109,7 +109,7 @@ both reach 320 m (T-7675) now can, where there is room beyond them. The station'
 - Order in track-rules.md: existing things staying put (2) come before the cheapest automatic choice (3). So growing toward the free side goes first, moving a crossover second.
   It also saves the player the price of a new one.
 - `lengthen_op` first asks `platform_shift` with crossovers as obstacles, built ones under a blueprint station too. If that fits, no crossover is touched. If not, landing 1's path.
-- E32 rewritten in place, 23 words, wording OK'd the same way:
+- E32 rewritten in place, 23 words, waits for the same yes:
   > With automatic crossovers on, a longer platform that fits nowhere else removes the crossovers it reaches and re-lays the lines that used them.
 - **Why apart:** these tests lengthen over a crossover with the other side free, and must be made to need the crossover's place again. Between the landings crossovers
   behave as today. The x figures are worked out from the scenes by reading; check each by the crossover still being taken out. "Obstacle" is a built station.
