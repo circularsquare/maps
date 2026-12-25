@@ -1,9 +1,9 @@
 # T-6730 planning session: where it stands (12-24, 22:00; the older sections below are 12-23)
 
-## Now (12-24 night): design agreed, plan being rewritten
-She agreed the model (top of T-6730.md): the domestic rule as it is over the whole world, times one number per country pair, no pot size of its own for
-abroad (1 x W), countries drawing by people x income as the domestic weights already do. Open points 1 and 2 below are closed; 3 stands as told to her;
-4 waits for T-7600's rooms rule; 5 comes last. Next: T-6730-plan.md rewritten to this, checked, and T-7600 told.
+## Now (12-24, late night): design agreed, plan rewritten, checked and fixed
+Her last word: "i think domestic rule as it is times one number per country pair makes sense yes." No pot of its own for abroad; countries draw by people x income as at the domestic end. `T-6730-plan.md` is the plan, `T-6730-check.md` its check
+(PASS WITH FIXES, all in). Landings: D (sandbox values above 1), B (`near_open`), A3 (the fit), F (the switch), G (leftovers); no world-sum data pass. The holiday list for visitors from abroad is drafted and put to her:
+`artifacts/trainworld/review/holiday-places-abroad.md` (r14/abroad18.py, write18.py). Told: T-7600, world data, the trainworld orchestrator. **Open:** her look at that list; look up the four figures marked weak; her multiplier (1.2) may go up at the end.
 
 ## Hand-over (12-24, 22:00): she moves to her other account; start here
 The session that wrote this is the trips abroad planning session (she talks to it directly about the design; it builds nothing,

@@ -20,8 +20,9 @@ For place or zone i in country A and j in country B, a weekday, `s` the income f
    weekday; **domestic's last factor (1.2) must stay out of it**, or "no border", the lift and the targets held at no border all rise by it.
    `tx_B` = B's people x s / the sum of `ta` over B: density moves trips inside a country and never adds any to it (her call), and a country draws by
    its people and income. Income here is the domestic term: `a` and `ta` carry s already; inside one country it cancels.
-   **Holiday places**: `ta_j` for a traveler from abroad is people x s x density^0.75 plus the place's extra people for visitors from abroad (`T-7600-holidays.md`, rule 5). That one weight is used in all three places: the pair, Q
-   and the sum under `tx`. So holiday places move trips inside their country, like density, and never add any to it. Today's resort boost is gone by then and is in none of them.
+   **Holiday places**: a listed place gets a fixed share of B's faraway visitors from abroad, one percentage a place (Antalya 41%, Mallorca 13%; "The list" below); the other places share the rest by `ta`, with their extra hotel rooms counted
+   as people (100 a room beyond the usual number, x the share of guests from abroad; `T-7600-holidays.md`, rule 1). It is only another value of the stored `tx`, now one a place: share x (B's people x s) / `ta_j` for a listed place. The same weights are used in
+   the pair and in Q. So holiday places move visitors inside their country and never add any to it. Today's resort boost is gone by then and is in none of them.
 3. **Times n(A, B)**, the border number, from the table `pipeline/border_fit.py` writes. It may be over 1 (Norway to Spain 14, Norway to Sweden 0.87).
    n = 1.2 x (real + lift x max(0, no border - real)) / no border; lift = 0.07527 x A's income^0.5; "no border" is 1 + 2 above.
 - No distance limit of its own: as for domestic trips, nothing faraway between places whose centres are under 250 km apart.
@@ -53,6 +54,17 @@ total is put right by the fit. The old plan stored it per zone, which cost a 3 h
 "Real" is the fit's target; it moves a little with the model where an overnight count is turned into all long trips. Known misses, told to her: India to
 Bangladesh about 44,000 a day (real 3,800); Mexico City 7% of Mexico's trips abroad (17% of its people); Tokyo 35% of Japan's (really about 45%).
 The multiplier 1.2 is hers and may go up at the very end; about 1.6 would hold today's world total (1.2 x 19.40 / 14.49).
+
+## The list of holiday places for visitors from abroad
+
+A draft for Anita: `artifacts/trainworld/review/holiday-places-abroad.md`, 62 places. Made by `r14/abroad18.py` (a what-if on the fit's own pair totals; places at their centres), counts from the T-7600 session's `s3/resorts/resorts.csv` and a web search for the US, Marrakesh and Siem Reap.
+- **A share, not extra people** (the domestic list's unit): extra people runs to 9.7 billion for Bali, 676M for Hurghada, since a small country's places have little weight of their own; a share is a figure she can judge, and what-if and count agree to 1%.
+- **Rooms alone are far too weak abroad**: they give a fifth of the counted visitors at the middle place, within 2 times at one in five.
+- **Counts are used whole.** The domestic warning (published totals 2 to 3 times too high) doesn't hold here: at the middle place with its own airport, flights from abroad are 0.8 of the count. **Half** where most visitors come through another city of that
+  country (Thailand, Nha Trang, Goa), since a trip in the game goes to one place; Mecca too, whose figure counts pilgrimages. The half is a judgement, not a measurement.
+- The number is solved so the place gets its count, because distance also matters (the Canaries need 17% for 9% of Spain's visitors). It is then a plain figure in the hand list. No country's list goes over 80%.
+- Outside checks, nothing set to them: New York about 13M a year (counted 9.5M from overseas, Canada and Mexico not in it); Barcelona, Paris and Istanbul lose 20-45% of their visitors from abroad to their coasts.
+- To look up before it is final: Okinawa, Sapporo (from memory), Las Vegas, Marrakesh (part guess). No figure: Medina, Luxor, Cusco, Krabi, Costa Brava.
 
 ## What is stored
 
