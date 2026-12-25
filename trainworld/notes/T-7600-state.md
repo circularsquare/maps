@@ -538,5 +538,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   marked density places take "arrive" from s2/short/field.json (redo it first: 28 zone files changed 12-24 19:36), redraw all-trips.png, tell the trips abroad session.
 - 12-24, late: 0.7 and 0.75 decided. Running: fresh expected figures (s2/short/final.json); the search for average income by region
   (s2/income2/). Then: plan file's density places filled in, all-trips.png redrawn. Waiting on her: on its own or with trips abroad; her go.
+- 12-24, late: she did not take the plan (big pairs fall too far). The split form put to her with c 1.4. Running: its exact count (s2/short/final2.json); the income
+  test (s2/income2/). If yes: plan step 2 changes (the leaving weight holds F/q, own distance power), refit, checks, picture; density and income unchanged.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
