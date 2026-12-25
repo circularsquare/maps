@@ -235,6 +235,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7743 [P2] {L:small-fixes} Time played without trips is saved
   - Context: In a game opened without trips the clock runs, but the game only counts as unsaved when money moves, which it never does there. After Calculate trips the date jumped back a day. Phones will meet this more now (T-7717). By reading, edits do get saved. Networks opened only to look at must not start asking to be saved.
   - Goal: Calculate trips keeps the date the player had reached
+- T-7762 [P1] {L:small-fixes} Delete can take the wrong stretch beside a planned branch
+  - Context: From the bug fix review (T-7746), by reading: on built track with a station inside the piece and a planned branch or crossover on it, the page numbers the parts by stations only, while the sim has counted planned branches too since 12-16. A click past the station can delete the stretch before it.
+  - Goal: A click always deletes the stretch under it, shown first by a test: 1,000 m piece, planned branch at 200 m, station at 500 m, click at 700 m
+  - Other: notes/T-7746-app-rest.md; ask the sim's part_at, which no app code calls
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -537,10 +541,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7745 [P2] {L:track-simplify} Read the track code once for what to merge
   - Context: Track code went from 82,000 to 124,000 lines since the start of December, and reorganizing it added lines on balance. Anita's yes 12-24: two or three agents read it once, after T-7661, T-7447, T-7735, T-7691 and T-7667 have landed.
   - Goal: A short list of the biggest merges and deletions, with lines saved and what each risks, shown to Anita in plain words
-- T-7746 [P3] {L:track-simplify} Go through the bug fixes for patches
-  - Context: Anita 12-24: review the bug fixes and mark each as a patch that should be redone more generally, or as simple as it gets. 647 fixes since 12-06 changed game code, 25,000 lines net; 317 of them added 20 or more. Batches of 30, biggest first; list and verdicts in notes/fix-review.jsonl.
-  - Goal: Every fix that added 20 or more lines has a verdict, and each family of patches is a task or dropped
-  - Other: Brief: artifacts/trainworld/scratch/fix-review/brief.md
 - T-7747 [P2] {L:track-simplify} Delete the old slide where a single meets a double
   - Context: From the bug fix review (T-7746): five fixes send a number with every line point saying how far a single track slides to meet a double. Only the old drawing reads it. With or after T-7302; first the new drawing's tests get a crossover between doubles and joints of three and four tracks.
   - Goal: The shared_mid column and its tests are gone (about 900 lines) with nothing changed on the map
@@ -597,6 +597,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): that fact is handed through a dozen functions in two forms. About 55 to 85 lines fewer. An out-of-date list would fail quietly, so it is worked out where it is read or checked by a test.
   - Goal: One shared list replaces the two forms, with nothing changed for players
   - Other: notes/T-7746-stations.md family 2
+- T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops
+  - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
+  - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
+  - Other: notes/T-7746-app-rest.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
