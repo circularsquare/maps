@@ -28,9 +28,11 @@ Everything 25a8e83e4 added, by hand, reading its diff file by file; not with a p
 - trainworld/app/src/workers/clockSnapshot.ts, trainworld/app/src/workers/protocolState.ts, trainworld/app/src/workers/stateRows.ts, trainworld/app/src/workers/stateRowsParts.ts
 - trainworld/sim/src/track/capacity.rs, trainworld/sim/src/track/capacity/limits.rs, trainworld/sim/src/track/net.rs, trainworld/sim/src/track/net/service.rs, trainworld/sim/src/track/net/store.rs
 - trainworld/sim/src/track/save.rs, trainworld/sim/src/track/save/blocks/late.rs
-- trainworld/sim/src/track/wasm/edits.rs, trainworld/sim/src/track/wasm/money.rs, trainworld/sim/src/track/wasm/rebuild.rs, trainworld/sim/src/track/wasm/schedule.rs, trainworld/sim/src/track/wasm/touched.rs
+- trainworld/sim/src/track/wasm/edits.rs, trainworld/sim/src/track/wasm/money.rs, trainworld/sim/src/track/wasm/schedule.rs, trainworld/sim/src/track/wasm/touched.rs
 - trainworld/sim/src/track/world.rs, trainworld/sim/src/track/world/history.rs, trainworld/sim/src/track/world/load.rs, trainworld/sim/src/track/world/settle.rs
 - trainworld/docs/track-and-service.md, trainworld/docs/ui-inspectors.md, trainworld/wiki/line-capacity.md, trainworld/wiki/read/line-capacity.md, trainworld/changelog/next.json
+
+One word outside the list: the `settle_with` call in the rebuild module loses its last argument, as it was before T-7739. T-7806's landing 2 holds that file (its ramps, other lines); change only that call, and name it in the report.
 
 T-7853 changes `capacity.rs` (`display_kind`) and lands first: rebase on it.
 
