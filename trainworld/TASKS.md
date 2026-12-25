@@ -497,6 +497,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
+- T-7825 [P2] {L:track-drawing} A setting to split track with a double click
+  - Context: Anita 12-25: a player keeps asking for the old double click on track to split it (now P). As a setting, off by default, in Settings under Game. T-5541 took it out because Select's double click also picks the stretch. Rules and text in notes/T-7825-plan.md.
+  - Goal: With the setting on, double clicking built or blueprint track with the Select tool splits it where you click, as P does; off, nothing changes
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
