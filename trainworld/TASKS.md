@@ -217,18 +217,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7815 [P3] {L:small-fixes} Deactivating cities in theme colors, with a short list (taking, 2026-12-25, agent t7815)
-  - Context: Anita 12-25: on the map for deactivating cities the active ones are a very saturated blue, the Cities tab draws every city's row however many there are (Lines and Stations stop at a first batch), and a line's reason reads 'Inactive because it stops in {city}'.
-  - Goal: Active cities use the player's theme color and the Cities tab draws a first batch of rows like Lines does
-- T-7816 [P3] {L:small-fixes} {after:T-7815} Drag a box to deactivate or activate cities
-  - Context: Anita 12-25: picking cities one by one is slow. A box dragged on the map deactivates every city in it, or activates them if all in it are already inactive. A small button at the top right of the panel turns dragging on; Shift and drag does the same without it.
-  - Goal: A player can deactivate or activate a whole region of cities with one drag, and a line says "inactive because it stops in a deactivated city ({city})"
 - T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated
   - Context: Landing 1 is in: track, stations and trains past the globe's horizon no longer count as on screen, and a zoom 11 pan on the globe draws in about 4 ms instead of 16 on the Asia save (notes/T-7817.md). Landing 2 of notes/T-7817-plan.md, the bubbles and their names, is left; it waits for t7788.
   - Goal: With 3 cities active on a big save, a frame costs about what it costs in a game with only those 3
-- T-7823 [P2] {L:small-fixes} Terrain hexagons 30% stronger in dark mode
-  - Context: Anita 12-25: 'could we make the terrain lightening in dark mode a bit stronger? its nice on light but a bit hard to see sometimes in dark mode. maybe like 30% stronger'. She means the hexagons while building ('not the sunny side of hills. like the hexagons'): terrainTint.ts WASH.dark alpha 0.06, 0.11, 0.18 become 0.08, 0.14, 0.23; the hillshade and light mode stay.
-  - Goal: Hilly and mountain ground reads clearly while building in dark mode, light mode unchanged
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -497,12 +488,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-7825 [P2] {L:track-drawing} A setting to split track with a double click
+- T-7825 [P2] {L:track-drawing} A setting to split track with a double click (taking, 2026-12-25, agent t7825)
   - Context: Anita 12-25: a player keeps asking for the old double click on track to split it (now P). As a setting, off by default, in Settings under Game. T-5541 took it out because Select's double click also picks the stretch. Rules and text in notes/T-7825-plan.md.
   - Goal: With the setting on, double clicking built or blueprint track with the Select tool splits it where you click, as P does; off, nothing changes
-- T-7826 [P2] {L:track-drawing} Construct prices you can't pay are red (taking, 2026-12-25, agent t7826)
-  - Context: Anita 12-25, on the line panel's wrench button with its price: the number should be red without enough money. The Build tab's blueprint total does it already (T-527). Rules in notes/T-7826-plan.md.
-  - Goal: The price on a Construct button is red whenever it is more than the cash on hand
 - T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
@@ -683,7 +671,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7739 [P2] {L:track-rework} Trains come back when full track gets room again (taking, 2026-12-25, agent t7739)
   - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
   - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
-- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
+- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764)
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Leung Choi Lane: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
@@ -717,6 +705,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7819 [P3] {L:track-rework} {after:T-7818} Longer platforms take the free side before moving a crossover
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
+- T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve
+  - Context: Her 12-25, Manila: extended past Pasig River Ferry, the new track clips through the platform. It climbs to the bridge 490 m too early, so the station never pushes it aside. Plan: notes/T-7828-plan.md
+  - Goal: Track drawn beside a curve follows it smoothly, climbs only before the water, and bends around platforms.
+- T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet
+  - Context: Her 12-25: one track deleted from each of two double pieces leaves two singles that don't meet, and the diverging warning shows. Plan: notes/T-7829-plan.md
+  - Goal: The converging and diverging warnings show only where two joined tracks can't be used.
+- T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture
+  - Context: Her 12-25: 'itd be nice if like blueprinted platforms and track showed up kinda blueprint looking (blueish) in the platforms view'. Plan: notes/T-7830-plan.md
+  - Goal: The station panel's picture draws planned platforms and track in the map's blueprint look.
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
