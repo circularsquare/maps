@@ -1,0 +1,4 @@
+# T-7841 plan
+
+**Call made mid-build, 12-25 15:22 (orchestrator, answering t7841's question 1):** Right scope: Long trips behaves like every other purpose, so what ignores or hides for the others does so here too. No sim work. One check: with Long trips picked, the bubbles at the zoom where the game opens a city must not be empty or misleading; if the long trips only show zoomed out where the overview is off, say in the report what the player sees at each zoom. Question: "T-7841: station origin/transfer circles explicitly ignore every purpose in ui-demand-views.md and transfers lack purpose splits. Zoomed-out city overview also only draws on All. I would preserve both like other filters, use existing station boarding split and line figures, filter local bubbles, selection far ends and regional explorer to Long trips. Is that scope right or should I stop for sim work on station circles?"
+
