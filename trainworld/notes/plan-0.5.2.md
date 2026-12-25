@@ -1,10 +1,11 @@
-# Plan: 0.5.2, the next update (name not settled)
+# Plan: 0.5.2, the next update
 
 Kept by the trainworld orchestrator, rewritten in place. No date: Anita hasn't named one. Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
 
 ## The aim
 
 What 0.5.1 broke or left rough for players, and stop edits that don't stop a line. The new modes stay hidden until 0.6 (T-7581).
+Anita, 12-25: "the stuff we're working on now can go in as like 0.5.2 or something... and then the new long trips / demand changes should ideally go in 0.6, alongside new modes. so like, a bit longer term. itll be a big update".
 
 ## In already (56 changelog items shown, 12-25)
 
@@ -29,7 +30,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 | T-7764 | Trains skip a stop with no platform on their side | being planned; in if it is small |
 
-Not in it: new modes (0.6), trips abroad and holiday places (nothing decided, her 12-24 words).
+Not in it: new modes and the long trips switch (trips at home, abroad, holiday places, then Europe's border commutes): 0.6.
 
 ## Before publishing
 

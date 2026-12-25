@@ -2,6 +2,10 @@
 
 **Lifted, all of it (Anita, 12-25 11:08, typed in the trips abroad session, read in its record):** "yeah this seems fine. lets do it." and "and yeah things are no longer on hold. i dont see any issues with current plan". What moves no trip can go when it is ready. A3 and F wait for T-6730-plan.md's new figures (nearby trips over a border at 30%, the ceiling at GTMD's all visits dropped, the holiday list at 70%) and their check.
 
+**Goes out in 0.6, with the new modes (Anita, 12-25):** "the stuff we're working on now can go in as like 0.5.2 or something... and then the new long trips / demand changes should ideally go in 0.6, alongside new modes. so like, a bit longer term. itll be a big update". She hopes the new modes' lower upkeep for quiet lines (T-7581 landing 14) makes up for demand lost
+in some places, so the two are balanced and looked at together. The landings that move no trip still go to master as they are ready; the switch days wait until
+0.5.2 is out, and are best kept close to 0.6, so small updates can go on coming from master.
+
 Anita, 12-24 late: "i want to have this, trips abroad, holiday places all integrated and released at once", and she doesn't want to "hold up updates /
 hotfixes". No long-lived branch (her 11-29): what moves no trip lands on master as it is ready; what moves trips is held and lands together.
 
