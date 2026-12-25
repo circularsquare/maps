@@ -3,6 +3,20 @@
   "line": "",
   "items": [
     {
+      "id": "c1139",
+      "text": "You can add a track even when stations are selected. Click an arrow to select one track along the selected stretch.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7387",
+      "by": "t7387",
+      "at": "2026-12-25T20:20:20Z",
+      "rev": 2,
+      "area": "track",
+      "fix": true,
+      "reworded": "the track arrows and plus buttons stay when stations are selected, and clicking an arrow picks that track along everything selected",
+      "changed": "2026-12-25T20:21:46Z"
+    },
+    {
       "id": "c1138",
       "text": "fixed a one-way warning between two single tracks that don't meet",
       "edited": null,

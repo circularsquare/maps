@@ -624,7 +624,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
 - T-7387 [P2] {L:track-rework} Remove a track along a stretch, stations selected or not
-  - Context: Her 12-25: 'theres a way of adding track but not of deleting', and the red and blue arrows go once a station is in the selection; the mixed levels icon has no tooltip. Her 12-21 yes to the + with a station selected. Plan: notes/T-7387-plan.md
+  - Context: Landing 1 is in: the track arrows and plus buttons stay when stations are selected, an arrow picks that track along the whole selection, and mixed levels have a tooltip. Landing 2 of notes/T-7387-plan.md is left: minus buttons that remove a track along the stretch and keep the platforms.
   - Goal: A quad becomes a double in two clicks, stations kept, and the arrows show whenever one line of track is selected.
   - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
 - T-7418 [P3] {L:track-rework} {goal:T4} Branch from a station whose platform splits over a fork
@@ -847,9 +847,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
-- T-7821 [P3] {L:checks} No builder starts in a tree a full run uses
-  - Context: 12-25: landing 2 of T-7801 started in tree t7801 while the full Rust run on master's landing used it; the run ended with no usable result and had to be redone. finish would also have removed the tree.
-  - Goal: Starting or resuming an agent in a tree with a landing's test run going is refused, naming the run; finish refuses while a worker runs there.
 - T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release
   - Context: Needs T-7681: its line_detours finds lines whose trains go a long way around. Run it over all held player saves with the live version and the release candidate and list which detours are new, gone, longer or shorter, by save and line. Run by hand before a release, not per task.
   - Goal: A release that gives any player's line a new detour is noticed before it goes out
