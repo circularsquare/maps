@@ -222,6 +222,8 @@ test('early return and br to function end both restore caller cur_fn', () => {
   const res = byName();
   assert.equal(res['mod::caller'].bytes, 64);
   assert.equal(res['mod::callee'].bytes, 0);
+  assert.equal(res['mod::caller'].instrs, 13);
+  assert.equal(res['mod::callee'].instrs, 10);
 });
 
 test('hashmap_random_keys is replaced with fixed deterministic keys', () => {

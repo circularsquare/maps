@@ -48,7 +48,7 @@ export async function bundleWorker(appDir = path.resolve(here, '../../app')) {
   const map = entry.map ?? (mapAsset ? JSON.parse(String(mapAsset.source)) : null);
   const url = pathToFileURL(path.join(dir, entry.fileName)).href;
   const mod = await import(url);
-  return { mod, url, code: entry.code, map };
+  return { mod, url, code: entry.code, map, output: out };
 }
 
 /** A terrain file (sim `cost::ClassGrid`) of one class, 0 to 3, over the whole degree block round a point. */
@@ -70,8 +70,8 @@ export function terrainBlock(lon, lat, cls) {
  * `onFirst({ retimed, lines })` (how many of the lines had their times changed), the made network goes on the clear ground nearest
  * the busiest track, a waypoint is added halfway along the busiest line, the one with most stops and the loop with most stops, and
  * a stop of the busiest line is clicked, then twice in a row, its `onRows({ noted, read, left })` told
- * the lines the first of the two noted and those the second's rows state read and left. Last, a terrain block lands on a
- * blueprint piece 200 km from every line. Without it edit-size.mjs gets the
+ * the lines the first of the two noted and those the second's rows state read and left. A terrain block lands on a
+ * blueprint piece 200 km from every line before the line, platform and level edits. Without it edit-size.mjs gets the
  * steps its record was made with. */
 export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi, onPost, playerSave = null, onStep }) {
   const { StateRows, PlatformLines, movedPaths, NEED_SETTLE, railsByPiece, drawnEdge, isApart, makeFrame,
@@ -194,14 +194,18 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
     syncState(true);
     if (onStep) onStep(name, r, '');
   });
+  const editAndUndo = (name, op, afterEdit) => {
+    edit(name, op);
+    afterEdit?.();
+    edit(`${name}-undo`, a => a.undo());
+  };
   const trial = (name, hover, op) => {
     if (hover) measure(`${name}-hover`, () => {
       const res = hover(api);
       if (res !== undefined && onPost) onPost(res);
       if (onStep) onStep(`${name}-hover`, 0, '');
     });
-    edit(name, op);
-    edit(`${name}-undo`, a => a.undo());
+    editAndUndo(name, op);
     edit(`${name}-redo`, a => a.redo());
     if (rawApi.undo() !== 0) throw new Error(`${name} restore undo: ${rawApi.issue_kinds()}`);
     syncState(false);
@@ -335,8 +339,11 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
   const end = edgeB(main);
   const beside = lay(straight(30), 2);
   const stationEdge = lay(straight(60), 2);
-  if (rawApi.add_station_as(2, stationEdge, x, y + 60, 200, 'Near', 0, 2, x, y + 60) !== 0) throw new Error(rawApi.issue_kinds());
-  const near = rawApi.last_stations()[0];
+  const placeStation = (edge, sx, sy, name) => {
+    if (rawApi.add_station_as(2, edge, sx, sy, 200, name, 0, 2, sx, sy) !== 0) throw new Error(rawApi.issue_kinds());
+    return rawApi.last_stations()[0];
+  };
+  const near = placeStation(stationEdge, x, y + 60, 'Near');
   const host = lay(straight(3000), 2);
   const joint = edgeB(host);
   const tail = lay(ends(atNode(joint), free(x + 7000, y + 3000)), 1);
@@ -390,8 +397,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
       }
     }
     if (hit < 0) throw new Error(`no edge at (${sx}, ${ly})`);
-    if (rawApi.add_station_as(2, hit, sx, ly, 200, `Stop ${dx}`, 0, 2, sx, ly) !== 0) throw new Error(rawApi.issue_kinds());
-    stops.push(rawApi.last_stations()[0]);
+    stops.push(placeStation(hit, sx, ly, `Stop ${dx}`));
   }
   syncState(false);
   const line = rawApi.new_line_id();
@@ -443,8 +449,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
       const via = [id, p[i] >> 1, rawApi.line_path_tracks(id)[i] ?? 0, (w[2 * i] + w[2 * i + 1]) / 2];
       trial(name, a => a.via_path(...via), a => a.add_line_via(...via));
     }
-    // (last, since the block stays in the model)
-    lay([...free(farX, farY), ...free(farX + 3000, farY)], 2);
+    const blueprint = lay([...free(farX, farY), ...free(farX + 3000, farY)], 2);
     syncState(false);
     const block = terrainBlock(...makeFrame({ kind: 'merc', lon: 0, lat: 0 }).toLonLat(farX + 1500, farY), 3);
     // A build from before T-7737 has `blueprint_cost`, which the clock worker asked here.
@@ -455,6 +460,25 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
       if (!(unbuilt(api) > was)) throw new Error('ground: the block moved no price');
       syncState(false);
     });
+
+    const name = rawApi.line_name(busyLine), colour = rawApi.line_colour(busyLine);
+    editAndUndo('line-color', a => a.set_line_look(busyLine, name, colour ^ 0xffffff));
+    editAndUndo('line-rename', a => a.set_line_look(busyLine, name + ' 2', colour));
+
+    const changeSides = (step, node, afterEdit) => {
+      // Both test stations have one group and a single-sided platform on the first track.
+      const picture = rawApi.station_picture(node);
+      const right = picture[0], platform = picture[10], edges = picture[15];
+      if (picture[2] !== node || !(platform >= 0) || (edges !== 1 && edges !== 4)) {
+        throw new Error(`${step}: expected a single-sided platform`);
+      }
+      editAndUndo(step, a => a.set_platform_edges(node, platform, right, 1, 1), afterEdit);
+    };
+    changeSides('built-platform-sides', stops[1], () => measure('blueprint-quote', () => api.blueprint_quote()));
+    editAndUndo('blueprint-level', a => a.set_edges_level(Uint32Array.of(blueprint), 1));
+    const plannedStation = placeStation(blueprint, farX + 1500, farY, 'Far');
+    syncState(false);
+    changeSides('blueprint-platform-sides', plannedStation);
   }
 
   rawApi.free();

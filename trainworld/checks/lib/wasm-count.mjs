@@ -415,12 +415,11 @@ function decodeInstr(r, fnName) {
   return { op, sub, start, end: r.p, isMemBytes };
 }
 
-function emitAddInstrs(out, curFnGlobal, countMem, count) {
-  if (count <= 0) return;
+function emitAddInstrs(out, curFnGlobal, countMem, totalLocal) {
   out.u8(0x23); out.u32(curFnGlobal);        // global.get $cur_fn
   out.u8(0x23); out.u32(curFnGlobal);        // global.get $cur_fn
   out.u8(0x29); out.u32(0x43); out.u32(countMem); out.u32(0); // i64.load mem=countMem align=3 offset=0
-  out.u8(0x42); out.s64(count);              // i64.const count
+  out.u8(0x20); out.u32(totalLocal);
   out.u8(0x7c);                              // i64.add
   out.u8(0x37); out.u32(0x43); out.u32(countMem); out.u32(0); // i64.store mem=countMem align=3 offset=0
 }
@@ -493,14 +492,16 @@ function rewriteBody(bodyBytes, type, cls, slotOffset, fnName, curFnGlobal, coun
   const tmpLenLocal = existingLocals + (wrapCurFn ? 1 : 0);
 
   const out = new ByteBuf(bodyBytes.length * 2 + 64);
+  const totalLocal = existingLocals + addedI32;
+  out.u32(localDeclCount + Number(addedI32 > 0) + Number(countWork));
+  out.bytes(bodyBytes.subarray(localDeclsStart, codeStart));
   if (addedI32 > 0) {
-    out.u32(localDeclCount + 1);
-    out.bytes(bodyBytes.subarray(localDeclsStart, codeStart));
     out.u32(addedI32);
     out.u8(0x7f);
-  } else {
-    out.u32(localDeclCount);
-    out.bytes(bodyBytes.subarray(localDeclsStart, codeStart));
+  }
+  if (countWork) {
+    out.u32(1);
+    out.u8(0x7e);
   }
 
   if (wrapCurFn) {
@@ -508,9 +509,12 @@ function rewriteBody(bodyBytes, type, cls, slotOffset, fnName, curFnGlobal, coun
     out.u8(0x21); out.u32(prevLocal);     // local.set $prev_fn
     out.u8(0x41); out.s32(slotOffset);    // i32.const slotOffset
     out.u8(0x24); out.u32(curFnGlobal);   // global.set $cur_fn
-    out.u8(0x02);                         // block <results>
-    getBlockType(type.results, out);
   }
+  // All exits share one counter write. Nested calls (including recursion) can
+  // credit the same slot, so add this invocation's local total to it on exit.
+  out.u8(0x02);
+  getBlockType(type.results, out);
+  let depth = 0;
 
   // Group into straight-line runs so each basic block gets one counter add at its start.
   let i = 0;
@@ -528,24 +532,32 @@ function rewriteBody(bodyBytes, type, cls, slotOffset, fnName, curFnGlobal, coun
         const op = bodyInstrs[k].op;
         if (op !== 0x05 && op !== 0x0b) runCount++;
       }
-      if (runCount > 0) emitAddInstrs(out, curFnGlobal, countMem, runCount);
+      if (runCount > 0) {
+        out.u8(0x20); out.u32(totalLocal);
+        out.u8(0x42); out.s64(runCount);
+        out.u8(0x7c);
+        out.u8(0x21); out.u32(totalLocal);
+      }
     }
     for (let k = i; k < j; k++) {
       const ins = bodyInstrs[k];
       if (needTmpLen && ins.isMemBytes) {
         emitAddBytes(out, curFnGlobal, countMem, tmpLenLocal);
       }
-      if (wrapCurFn && ins.op === 0x0f) {
-        out.u8(0x20); out.u32(prevLocal);
-        out.u8(0x24); out.u32(curFnGlobal);
+      if (ins.op === 0x0f) {
+        out.u8(0x0c); out.u32(depth);
+        continue;
       }
+      if (ins.op === 0x02 || ins.op === 0x03 || ins.op === 0x04) depth++;
+      if (ins.op === 0x0b) depth--;
       out.bytes(bodyBytes.subarray(ins.start, ins.end));
     }
     i = j;
   }
 
+  out.u8(0x0b);
+  if (countWork) emitAddInstrs(out, curFnGlobal, countMem, totalLocal);
   if (wrapCurFn) {
-    out.u8(0x0b);                         // end wrapping block
     out.u8(0x20); out.u32(prevLocal);     // local.get $prev_fn
     out.u8(0x24); out.u32(curFnGlobal);   // global.set $cur_fn
   }

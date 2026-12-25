@@ -2,6 +2,7 @@
 // them, and count the lines whose times the first edit after loading changes though it is far from all of them (0 is right).
 // Run: node trainworld/checks/edit-work.mjs <tree|master> [--saves typical,big]
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -65,21 +66,50 @@ function pad(s, w, right = false) {
   return right ? s.padStart(w) : s.padEnd(w);
 }
 
-async function runChildMode(buildDir, outFile, save) {
+// App changes can alter the calls even for identical WASM. Key the baseline
+// on the actual worker bundle, glue, save and counting code used by this child.
+function baselineKey(wasmBytes, glue, savePath, output) {
+  const hash = createHash('sha256');
+  const add = (value) => hash.update(String(Buffer.byteLength(value)) + ':').update(value);
+  add(process.version);
+  add(wasmBytes);
+  for (const file of [glue, savePath, selfFile, path.join(here, 'lib/edit-steps.mjs'), path.join(here, 'lib/wasm-count.mjs')]) {
+    add(fs.readFileSync(file));
+  }
+  for (const part of output) {
+    add(part.fileName);
+    add(part.type === 'chunk' ? part.code : part.source);
+  }
+  return hash.digest('hex');
+}
+
+async function runChildMode(buildDir, outFile, save, baseline) {
   const realNow = performance.now.bind(performance);
   const t0 = realNow();
   const appDir = path.join(buildDir, 'trainworld', 'app');
   const wasmBytes = fs.readFileSync(path.join(buildDir, WASM_REL));
+  const glue = path.join(buildDir, SIM_JS_REL);
+  const { mod, output } = await bundleWorker(appDir);
+  const savePath = playerSave(save);
+  const cache = path.join(maps(), 'artifacts', 'trainworld', 'edit-work', 'cache', save + '.json');
+  const key = baseline && baselineKey(wasmBytes, glue, savePath, output);
+  if (baseline && fs.existsSync(cache)) {
+    const saved = JSON.parse(fs.readFileSync(cache, 'utf8'));
+    if (saved.key === key) {
+      console.log(`${MARK}reusing master's counts`);
+      fs.writeFileSync(outFile, JSON.stringify({ ...saved, elapsedMs: Math.round(realNow() - t0) }));
+      return;
+    }
+  }
   const { wasm: instWasm, names, slotCount } = countedWasm(wasmBytes);
   console.log(`${MARK}rewrote WASM (${slotCount - 1} fns)`);
 
-  const { mod } = await bundleWorker(appDir);
-  const { saveBytes, loadLevel } = readSaveFile(playerSave(save));
+  const { saveBytes, loadLevel } = readSaveFile(savePath);
 
   // Fix performance.now before running WASM so timing calls inside sim stay deterministic.
   Object.defineProperty(globalThis.performance, 'now', { value: () => 1000, configurable: true });
 
-  const simMod = await import(pathToFileURL(path.join(buildDir, SIM_JS_REL)).href);
+  const simMod = await import(pathToFileURL(glue).href);
   const exports = await simMod.default({ module_or_path: instWasm });
   const counts = new BigUint64Array(exports[COUNTS_EXPORT].buffer, 0, slotCount * 2);
 
@@ -111,13 +141,21 @@ async function runChildMode(buildDir, outFile, save) {
   });
 
   const elapsedMs = Math.round(realNow() - t0);
-  fs.writeFileSync(outFile, JSON.stringify({
+  const result = JSON.stringify({
+    key,
     elapsedMs,
     first,
     nextClick,
     slotNames: names.slice(1),
     steps,
-  }));
+  });
+  fs.writeFileSync(outFile, result);
+  if (baseline) {
+    fs.mkdirSync(path.dirname(cache), { recursive: true });
+    const tmp = cache + '.' + process.pid;
+    fs.writeFileSync(tmp, result);
+    fs.renameSync(tmp, cache);
+  }
 }
 
 function compareRuns(base, head) {
@@ -247,9 +285,9 @@ function printReport({ save, first, nextClick, masterCommit, treeLabel, treeComm
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args[0] === '--child') {
+  if (args[0] === '--child' || args[0] === '--master-child') {
     if (args.length !== 4) fail('Usage: edit-work.mjs --child <buildDir> <outJson> <save>');
-    return runChildMode(args[1], args[2], args[3]);
+    return runChildMode(args[1], args[2], args[3], args[0] === '--master-child');
   }
   const saves = args[1] === '--saves' && args.length === 3 ? args[2].split(',') : args.length === 1 ? Object.keys(PLAYER_SAVES) : [];
   if (!saves.length || args[0].startsWith('-') || saves.some((s) => !(s in PLAYER_SAVES))) {
@@ -335,7 +373,7 @@ async function compareOn(save, { mapsRoot, treeDir, treeLabel, masterCommit, tre
   const treeOut = path.join(tmpDir, 'tree.json');
   try {
     const [rBase, rTree] = await Promise.all([
-      runChild(`master, ${save}`, process.execPath, [selfFile, '--child', mapsRoot, baseOut, save], { cwd: mapsRoot }),
+      runChild(`master, ${save}`, process.execPath, [selfFile, '--master-child', mapsRoot, baseOut, save], { cwd: mapsRoot }),
       runChild(`${treeLabel}, ${save}`, process.execPath, [selfFile, '--child', treeDir, treeOut, save], { cwd: treeDir }),
     ]);
     if (rBase.code !== 0) fail(`master child failed (exit ${rBase.code}):\n${rBase.out.trim()}`);
