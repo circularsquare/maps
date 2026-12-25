@@ -1,0 +1,9 @@
+No missed readers found for landing 1 of [T-7738-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7738-plan.md).
+
+Checked on master:
+- `total_and_built_cost`, `commit_edit`, `commit_recorded`, `commit_with`, `trial_with_bill`, `apply`, `restore`, `make_again`, `step_paid` (all callers match the plan's table; `wasm/links.rs:336,354` and `trial_light` are already noted).
+- `EditResult` cost fields, `rise`, and `charge`: all non-trial readers are accounted for; [ops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/ops.rs#L109-L111) (`merge_results`) is only used by `step`/`make_again`, where [history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L170) zeroes `charge` and no caller of `undo`/`redo`/`step_paid` reads the cost fields or `rise`; [costs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/costs.rs#L113-L116) runs only from `blueprint_quote` via `trial_with_bill`.
+- `Kept::refresh`, `Kept::costs`, `other_cost_parts` (and `bus_road_m` / `bus::Poly::new`, `links`, `buildings`, `crossings`), `drain_priced`, and `Service::take_kept` (separate cursor from `take_changed` in [service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L976-L995)).
+- App and check readers (`clockMain.ts`, `clockGround.ts`, `clockPatch.ts`, `clockWordPieces.ts`, `clockDemand.ts`, `stateRows.ts`, `incremental-state-rows.mjs`, `reach-known.json`). On a money refusal, renewing `Kept` for the edit and again for `restore` can leave extra IDs in `flag_edges`/`flag_nodes` and bump `complex_epoch`, but [stateRows.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/stateRows.ts#L790-L798) and [clockDemand.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockDemand.ts#L842-L845) only use those to re-read current state, so they show the restored values unchanged.
+
+MISSED: none

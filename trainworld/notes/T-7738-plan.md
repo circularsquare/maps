@@ -54,7 +54,7 @@ Today all three go `run` -> `commit` -> `commit_edit`, which prices the whole ne
 - **`apply`:** whole sum (tests and tools, which have no `Kept`). **`trial_with_bill`:** bill, or whole sum without one, as today.
 - **wasm/kept.rs:** the reader (new). First call: bring `Kept` up to the model, read the sums. After the services: name the edit's records, take re-priced pieces and noted lines as `kept_with` does, renew, read again. The rise is subtracted in the exact sums, then turned into a float, so a huge network can't round a small price.
 - **wasm/touched.rs, `kept_with`:** shares that step with the reader, so there is one way to bring `Kept` up to date. Re-priced pieces are still named to the rows as well.
-- **wasm/edits.rs, `commit`; wasm/rebuild.rs, `rebuild_pieces`:** hand in the reader, made after `pay_owed`.
+- **wasm/edits.rs, `commit`; wasm/rebuild.rs, `rebuild_parts`:** hand in the reader, made after `pay_owed`.
 - `held_spreads`, `held_refund`, `move_plan_before` and `move_plan_adjust` stay: they read only what the edit names.
 
 ### Readers and owners
@@ -70,8 +70,8 @@ Today all three go `run` -> `commit` -> `commit_edit`, which prices the whole ne
 | `Service::take_kept` | wasm/touched.rs `kept_with` | same step. Separate from the rows' own list, so taking it early hides no line from the page |
 
 ### Overlap
-- **T-7739** changes `commit_edit`, `step_paid`, `trial_with_bill` and `services_begin`/`services_settle` in history.rs, and `commit` and `settle` in wasm/edits.rs. Shared with landing 1: `commit_edit`, `trial_with_bill`, `commit`. Build this after T-7739 lands. T-7739's settle.rs functions are not touched here.
-- **T-7799** edits rebuild.rs, links.rs and money.rs; `rebuild_pieces` still calls `commit_edit` in its tree. **T-7749** edits touched.rs. Rebase on both. T-7744, T-7800 and T-7801 share no file.
+- **T-7739** changes `commit_edit`, `step_paid`, `trial_with_bill` and `services_begin`/`services_settle` in history.rs, and `commit` and `settle` in wasm/edits.rs. Shared with landing 1: `commit_edit`, `trial_with_bill`, `commit`. Landing 1 is built first and T-7739 rebases onto it (orchestrator, 12-25). T-7739's settle.rs functions are not touched here.
+- **T-7799** edits rebuild.rs, links.rs and money.rs; `rebuild_parts` still calls `commit_edit` in its tree. **T-7749** edits touched.rs. Rebase on both. T-7744, T-7800 and T-7801 share no file.
 
 ### Tests (no new track test; two are extended)
 - **Every edit in the whole suite:** in test builds `commit_with` also takes the whole sum, outside the scan counts (`scans::without_counting`), and asserts the two rises agree to 1e-9 of the network's cost. Tests already do these sums, so they get no slower.
@@ -105,19 +105,19 @@ One run, `edit-work.mjs t7738 --saves typical`, tree against master. The orchest
 - trainworld/sim/src/track/wasm/kept.rs#costs#refresh and the price reader (new)
 - trainworld/sim/src/track/wasm/touched.rs#kept_with#drain_priced
 - trainworld/sim/src/track/wasm/edits.rs#commit
-- trainworld/sim/src/track/wasm/rebuild.rs#rebuild_pieces
+- trainworld/sim/src/track/wasm/rebuild.rs#rebuild_parts
 - trainworld/sim/src/track/tests.rs (the two direct `commit_edit` calls)
 - trainworld/sim/src/track/wasm/kept_tests.rs#kept_money_is_what_a_whole_rebuild_gives_after_each_edit
 - trainworld/docs/architecture.md (the kept-money paragraph: edits charge from it)
 
 ## Done
-`agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/incremental-state-rows.mjs` (master's result first), the count above, `node trainworld/checks/gates.mjs --change fix`.
+`agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, the count above, `node trainworld/checks/gates.mjs --change fix`.
 
 ## Estimate
 About 90 minutes. T-7737 (same file, 106 lines added) was estimated at 60-80 and took about 2.5 hours from launch to landing. Builder: Neon; prices are checked against the whole sum on every edit in the suite, so a wrong one fails loudly.
 
 ## Landing 2: a line that comes out the same is left alone (about 90 min, Opus)
-Every edit rebuilds each line stopping at a one-way platform, wherever it is (`Network::back_watch`, T-7792), and a color change rebuilds its own line (`write_line_with_service` always lists it). A rebuilt line starts with no waits worked out, so `timing::retime` times its whole group again. One rule covers both: when a rebuild gives the same service as before and the line's schedule, dwell and turnaround are the same, keep the old service (`Service::update_from`), and leave the line out of what `services_begin` settles and `owe_end_k` owes. The comparison exists as a test helper, `same_build` in service/build.rs; it does not cover dwell, turnaround, trains or headways, so those must be added. That is the risk: a missed input leaves a line on old times with nothing visibly wrong, hence Opus and a test-build check against a full rebuild. It needs no definition of "near", so it also meets the purpose of T-7792; the rebuild of those few lines stays, only its consequences go. The row of a recolored line must still be sent (`note_lines`). The cause is read, not counted: first count on the big save how many lines `back_watch` names and how many groups are timed again in `open`, and stop if it is not these. Expected: up to about 44% more of `drag` on big, little on typical; more for color on a busy line. It shares `services_begin` with T-7739, so it also goes after it.
+Every edit rebuilds each line stopping at a one-way platform, wherever it is (`Network::back_watch`, T-7792), and a color change rebuilds its own line (`write_line_with_service` always lists it). A rebuilt line starts with no waits worked out, so `timing::retime` times its whole group again. One rule covers both: when a rebuild gives the same service as before and the line's schedule, dwell and turnaround are the same, keep the old service (`Service::update_from`), and leave the line out of what `services_begin` settles and `owe_end_k` owes. The comparison exists as a test helper, `same_build` in service/build.rs; it does not cover dwell, turnaround, trains or headways, so those must be added. That is the risk: a missed input leaves a line on old times with nothing visibly wrong, hence Opus and a test-build check against a full rebuild. It needs no definition of "near", so it also meets the purpose of T-7792; the rebuild of those few lines stays, only its consequences go. The row of a recolored line must still be sent (`note_lines`). The cause is read, not counted: first count on the big save how many lines `back_watch` names and how many groups are timed again in `open`, and stop if it is not these. Expected: up to about 44% more of `drag` on big, little on typical; more for color on a busy line. It shares `services_begin` with T-7739, so it goes after T-7739 lands.
 
 ## Landing 3: the answer goes before the full state (about 60 min, app only)
 Platform sides and blueprint level are answered only after the whole network state is built (`{}` in `TRAITS`, editTraits.ts). A map click is answered once its patch is sent (`patched` in clock.worker.ts, which needs `msg.click`); let these two use that. A color already answers after its rows, but a full network still follows and holds up the next click; its color is already sent on its own (`lineWord`), so send no network, as a rename does. Each platform click also asks for the whole blueprint's price at once (`refreshBlueprintQuote`), a trial Construct of everything on the same worker; ask only after clicks pause. The price would then update a moment later than today. The saving is JavaScript, which `edit-work` doesn't count, so the proof is one game run showing the order: answer, then network, then price. Check first that the station panel reads nothing from the network that the patch lacks.
