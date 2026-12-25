@@ -1,0 +1,4 @@
+# T-7815 plan
+
+**Call made mid-build, 12-25 10:40 (orchestrator, answering t7815's question 1):** Yes to both: active cities first whatever the sort, the chosen sort within each group, so an active city is never past the first batch because of inactive ones; the countries list gets the same limit through the same hook. Changelog with T-7816 is right. Question: "CitiesList currently sorts by the selected column with missing values last, so name and points can interleave inactive cities despite active first as now in the brief. Should I explicitly group active first for every sort or preserve exact sorting? I recommend active first then selected sort within each group, and batch both cities and countries using showCountries as scope. I will defer changelog with text to T-7816 per touch no text file."
+
