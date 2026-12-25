@@ -1,5 +1,7 @@
 # T-7689 plan: Hong Kong and Singapore jobs in the right districts
 
+**Call made mid-build, 12-25 08:49 (orchestrator, to t7689):** The computer lost power at about 00:33 and your run stopped; it was not your doing. Your tree's files are intact. First read git diff and your new files to see where you stand, check that district_jobs.py and its test are whole, then carry on from there and run your closing checks. The core cap is 10 and other work needs most of it: one process at a time, no parallel test runs.
+
 Check finding on airport staff: the fault is real, but its fix (scale, add staff, then spread) wouldn't keep 60,000, because the spread rescales the Islands district afterwards. Staff go in after the spread, inside the airport's own district.
 
 Revised 2026-12-25 after the plan check (notes/T-7689-check.md). I only read files and ran nothing. This is one landing, then a small plan edit and one queue job of about 1 h 45.
