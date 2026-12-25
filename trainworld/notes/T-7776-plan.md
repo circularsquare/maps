@@ -12,3 +12,5 @@
 
 **Call made mid-build, 12-25 09:44 (orchestrator, to t7776b):** The takeover note is wrong on one point: stop at Code written, before the rebase and the closing steps. This code has had no review yet. Read the diff, fix what is wrong, run the gates and close check tests, report Code written with the two nightly commands. After the review I resume you for one rebase, once T-7799 is in, and the closing steps.
 
+**Call made mid-build, 12-25 10:09 (orchestrator, to t7776b):** The review passed with no findings, and both shortened nightly checks passed from your tree: t2793 lodEdit in about 3.5 minutes, t3734 nightly in 5.6, both were hitting their 15 minute limit. Put those minutes in notes/T-7776.md. T-7799 is on master now: rebase once (it changed checks/gates.mjs too), run the gates and close check tests again, then the closing steps, and report ready to land. Don't run the nightly checks again. The line in trainworld/CLAUDE.md is mine.
+
