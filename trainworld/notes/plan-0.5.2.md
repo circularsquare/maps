@@ -6,39 +6,30 @@ Kept by the trainworld orchestrator, rewritten in place. No date: Anita hasn't n
 
 What 0.5.1 broke or left rough for players, and stop edits that don't stop a line. The new modes stay hidden until 0.6 (T-7581).
 
-## In already (59 changelog items)
+## In already (56 changelog items shown, 12-25)
 
-Cities can be made inactive (T-7505), curves near stations (T-7617), stops added by quick clicks (T-7575), Expand all names the stations with no room
-(T-7675), the Vehicles list (T-7679), passing tracks next to a crossover or branch (T-7631), ferries around land (T-7622, T-5909), timetable fixes
-(T-7544, T-7586), long backups removed after 30 days (T-7596), reports that say what the map showed (T-7665), first click after Make line (T-7680).
+Editing stops doesn't stop a line (T-7618), stops added by quick clicks (T-7575) and always going in (T-7726), a loop keeps its stops (T-7661), a removed port
+leaves its lines (T-7699), quicker stop and waypoint hovers (T-7724, T-7735, T-7777 landing 1), waypoints near a dead end (T-7447), why an end uses one platform (T-7766),
+delete takes the clicked stretch (T-7762), passing tracks near a branch (T-7631, T-7667), no freeze when terrain loads around blueprints (T-7737), curves near
+stations (T-7617), lines at a junction keep their headway (T-7654), waits at the ends listed (T-7200), timetable fixes (T-7544, T-7586), cities made inactive
+(T-7505, T-7740), date kept after Calculate trips (T-7743), a game that stops opens lighter (T-7759, T-7765), lines vanishing from the map (T-7650, not proven),
+schematic picture crash (T-7716, never reproduced), corner gaps (T-7672), the Vehicles list (T-7679), advanced track settings on phones (T-6368), long
+backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). World: Nepal and Bhutan, Finnish and Russian commutes, Mettmann and Erding.
 
 ## Still wanted in it
 
-| Task | For players | State 12-24 19:40 |
+| Task | For players | State 12-25 09:50 |
 |---|---|---|
-| T-7618, T-7639 | Editing stops doesn't stop a line | landed 12-24; one line of the big save hovers slower (T-7724) |
-| T-7654 | Lines at a junction keep their own headway | landed 12-24 |
-| T-7671 | A clearer alert where a line ends on bare track | landed 12-24 |
-| T-7677 | No false "figures stopped" notice | landed 12-24 |
-| T-6368 | Advanced track settings on an upright phone | landed 12-24 |
-| T-7681 | A long detour is named in the line view, with a button that shortens it | her yes 12-24 19:48, wanted in this update; plan being finished, then its check and her OK on the texts |
-| T-7650 (P1) | Lines vanish from the map while clicking | landed 12-24; not proven on an affected computer, the reports of this release say if it happened |
-| T-7716 (P1) | Saving the schematic picture crashes | landed 12-24 (picture made in strips); the crash itself was never reproduced |
-| T-7640 (P1) | Bus lines that suddenly lose money | needs a player's answer, or T-7693's finding |
-| T-7200, T-7725 | How long trains wait at the ends; shorter hover for reversing trains | landed 12-24 |
-| T-7726 | A stop you add always goes in | landed 12-24 |
-| T-7727, T-7447 | Waypoints act like stops; crossover price shown in Edit stops | A landed; T-7447 in its tests; B next, C may wait |
-| T-7661 | A line made into a loop keeps its stops | landed 12-24 |
-| T-7699 | Removing a port takes that stop off its lines | landed 12-24 |
-| T-7672 | Gaps in drawn lines at sharp corners | landed 12-24, she saw the pictures |
-| T-7729, T-7733 | "Money stands still." out again; lasting intercity note on phones | landed 12-24 |
-| T-7628, T-7759 (P1) | Lost map graphics: a computer opens lighter next time | plan in two landings (T-7759 lower quality drawing, T-7765 fewer cores then no trips), second check running; texts asked 12-24 |
-| T-7724, T-7744 | No long waits when pointing at a stop or waypoint | T-7724 being built, T-7744 planned; both before T-7727 B |
-| T-7739 | Lines get their trains back when track is freed | her yes; after T-7661 |
-| T-7740 | Deactivating cities saves a viewed network first | landed 12-24 |
-| T-7762 | Delete takes the stretch that was clicked | being checked |
-| T-7667 | Passing tracks aren't laid where they can't join the line | being built |
-| T-7774, T-7772 | Mettmann (near Dusseldorf) and Erding (near Munich airport, 135,000 people) are in a region again | world data rebuilds both tonight; 8800 waits for that second freeze, not 20261224-212851 (Nepal, Bhutan, Finland, Russia) |
+| T-7744 | Quicker hovers on loops | review passed, last tests |
+| T-7738 | Small edits on huge games answer sooner | landing 1 of 3 being built |
+| T-7681 | A long detour is named in the line view, with a button that shortens it | landing 1 ready to start after T-7736; landing 2 (button) after it; texts OK'd |
+| T-7739 | Lines get their trains back when track is freed | next, after T-7749 and T-7738 landing 1 |
+| T-7727 B | Waypoints build the crossovers they need, like stops | after T-7744; C may wait |
+| T-7785 | A waypoint survives saving while its line is broken | after T-7800 |
+| T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
+| T-7764 | Trains skip a stop with no platform on their side | being planned; in if it is small |
+
+Not in it: new modes (0.6), trips abroad and holiday places (nothing decided, her 12-24 words).
 
 ## Before publishing
 
