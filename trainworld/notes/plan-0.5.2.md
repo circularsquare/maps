@@ -32,6 +32,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7830, T-7832 | Paler blue blueprint arrows and station circles | T-7830 on master; T-7832 starts when T-7387 frees style-main.css and t7764 frees stopMarkers.ts |
 | T-7836 | Test tour of the detour work, for Anita | 8800 is on cb51ccb9e; second pass running |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
+| T-7727 C | A crossover's price is seen before it is paid | being built since 17:15. **0.5.2 needs it**: T-7618 (in it, not published) lets a crossover that only saves time be charged unseen. It was missing from this list until 12-25 17:10 |
 | T-7727 B | Waypoints build the crossovers they need, like stops | may wait |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
