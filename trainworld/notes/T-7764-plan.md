@@ -26,6 +26,8 @@
 
 **Call made mid-build, 12-25 15:34 (orchestrator, to t7764):** The planner has settled the four tests: follow the six steps in notes/T-7764-plan.md, Round 4, section '12-25 15:40', in order. The t7618 expectation change (old [T B C D, D S C B T], new [T B C S D, D C B T]) is approved: the mirrored trip has the same track, stops and round trip. List it in the report. Remove the changes the section says go. If one of the four still fails afterwards, report its printed values and add no production code for it. When the code is written and check passes, stop and report 'Code written': your test cap is used up, so I run the changed tests for you with --force. After they pass: held saves (11 of 11, 0 failures) and the Boston 50:4991 click count (under 38 G) again, then rebase.
 
+**Call made mid-build, 12-25 15:49 (orchestrator, to t7764):** I ran the changed tests: 114 passed, 3 failed (t6972 passes). The planner has settled the three in notes/T-7764-plan.md, Round 4, section '12-25 15:50: the last three failures': they are scenes and expectations, so no production code changes. The changed expectations written there are approved: (1) the kerbside scene checks that every run listing N arrives the way N serves (R44), and the count of 1 moves to the new scene; print the values it lists; (2) t5674's control without the empty construct_all; (3) t7618's pairs, old [P2 for P, B, D, P2 for P], new [P, B, D, P2, P], with the old shape kept in a second copy of the scene. As the section says, give the blocks that never ran their own test functions, so one run answers all. When check passes, stop and report 'Code written'; I run the tests with --force. If the printed values show a run arriving the way N doesn't serve, that is a real fault: it gets reported, not fixed.
+
 **Anita's calls, 12-25 about 10:13, in chat:** "yeah that makes sense. lets do the change. in a way that doesnt introduce any weird heavy checks as usual. / for fix on open: i guess so? is that a quick / harmless change?" So: (1) R44's new meaning and wording are yes. (2) Lines that already have the detour are put right on load, as step 3 has it: one extra route search for each such line and nothing for any other; if it turns out to cost more than that, stop and report. (3) No heavy checks: the new test walks only the path the line already has in hand. If the hover count on one-way track goes up, stop and report instead of adding a second way to skip places.
 
 Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands first. One landing. The game runs behind it are in `artifacts/trainworld/scratch/t7764/` (`proof-*.txt`, `cause.mjs`,
@@ -257,6 +259,49 @@ From reading the tree, nothing run. Where this section and a bullet of Round 4 d
 - Part 2 (another eastbound platform) and part 3 start from a new scene, exactly master's: the spur to 3800, B at 3400, both its tracks eastbound, then master's lines unchanged. In the tree's scene the track set two-way is the approach, not B's own, so B's line has no way back and its stop no platform to compare with.
 
 **Step 6. Checks, in this order:** the four tests; the module tests; `held-saves.mjs --landing` (11 of 11, 0 failures); `hover-count.mjs --click` on Boston 50:4991 (under 38 G, was 36.6) and the four hovers. If one of the four tests still fails, stop and report its values: no new production code for a test.
+
+### 12-25 15:50: the last three failures
+From reading the built tree, nothing run. No production code changes: all three are test scenes or expectations. Where this section and 15:40 differ, this one holds (it replaces 15:40's verdict that the first test's number was right for its scene).
+
+| Test | Cause | Old | New |
+|---|---|---|---|
+| `an_auto_stop_stands_at_the_complex_station_serving_its_way`, track made one way | the scene can't show the rule | 1 run stops at N, on the kerbside scene | 1 run, on a new scene; on the kerbside scene, every run that stops at N arrives the way N serves (no count) |
+| `t5674_reload_resplits_and_routes_predating_line`, control | a Construct with nothing planned | returns 0 | the call goes |
+| `t7618_a_bound_drops_no_winner`, ring with its first stop moved | the approved rule itself | `[P2 for P, B, D, P2 for P]` | `[P, B, D, P2, P]` |
+
+**Step 1. `an_auto_stop…`: a scene where the stop really loses a direction.**
+- What the code does, edit by edit. If the way back passed N against its new way, its path breaks, the line reaches `affected_lines`, and both `resplit` and `rederive_ops` take N out of the way back (its stored side is known). Nothing after them puts it back: `autofill_in` keeps both only where both are listed, and no longer looks at linked stations. The result would be 1.
+- So 2 means the way back never passed N that way. On the kerbside scene N's track joins only the eastbound track of each double (by which the joins gave it its way), so a way back can stand at N only by turning round and coming through eastbound. Making the track one way eastbound changes nothing for it: the path still runs, both copies stand where N serves, and `drop_unserved_one_way` rightly leaves them. That is a detour the line already had, and Anita's answer for those is "leave them". R44 is met.
+- This is worked out from the code, not seen. The run below shows it.
+- Kerbside block: keep the two edits and the "two-way leg serves both runs" check. In place of the count of 1, assert R44 itself: for each run that lists N at its own node, its side is below 2 and `serves_way` is true for that side.
+- New block, both running sides: single track 0 to 2000 and 4000 to 6000, joined by two single legs bowed 400 m north and south, with the bend points of `split_doubles`. One-platform stations P at 500 and Q at 5500, and N at 3000 on the north leg. No links. Set both legs to both ways (3) and construct. Line P, N, Q. Assert N does not count as one way and both runs stop at it. Then set the north leg one way, west to east. Assert N is one way, the line is not broken, the run toward Q stops at N, the run toward P doesn't. The way back has the south leg, so no detour is needed.
+- Print once, in both blocks, before and after the last edit: running side, the leg's way, `serves_way` of N both ways, each run as (node, side, pin), whether each stored path runs, whether the line is broken.
+
+| What the run shows | Meaning |
+|---|---|
+| Kerbside assertion holds, new block gives 1 | settled; take the prints out |
+| Kerbside: N's side is 2 or more in a run | the stop was never settled, so the function had no side to go by: a real R44 fault. Stop and report |
+| Kerbside: the side is known and N doesn't serve it | the copy came back after the drop: a real R44 fault. Stop and report the runs before and after |
+| New block gives 2 with N one way | same as the row above. Stop and report |
+| New block: N isn't one way, or both runs didn't stop at it before the edit | the scene is wrong, not the code. Report what was printed |
+
+**Step 2. `t5674`: no Construct after the stations.**
+- The stations and track are built by the one Construct before the control. A rail line plans nothing by itself, so the next Construct has nothing to do and returns 1.
+- Take out three calls: in the control, in the `drop_back` loop, and in the reversed 0.4 case. The one after the stations stays.
+- In the control, put the line's saved runs and way back in again before it is removed, as the loop does.
+- Then 15:40's step 4 applies as written: control broken too, take out `drop_back` true, the reversed 0.4 case and the control; control runs, stop and report the printed values.
+
+**Step 3. `t7618`, ring with its first stop moved.**
+- Each pair is (station the train stands at, station it serves) for run 0, in order. It is no count of searches and no cost, so the 38 G bar has no part in it. 8 is P, 9 is P2, 5 and 7 are B and D.
+- Old: a click on P2 moved the loop's first stop from P to P2, since P2 is linked to P. New: P keeps its stop and P2 is added right before it, where trains pass it. The loop is closed, so P stands at both ends of the list: five entries.
+- None of 15:40's steps moved it. It is Round 4's rule: `stand_nodes` no longer lists linked stations, so the click no longer takes P2 for a platform of P. It only shows now because the test used to stop earlier. The new list is right: P2 is another station, and a click adds the station clicked. R67 is about another platform of the same station.
+- Expectation: old `[(beside, first), (st_b, st_b), (st_d, st_d), (beside, first)]`, new `[(first, first), (st_b, st_b), (st_d, st_d), (beside, beside), (first, first)]`.
+- The scene must still give the floor check a lap that starts and ends at another station than its first stop is listed as; older saves hold those. So use two copies of the scene. On one, click and assert the new list. On the other, don't click: write P2 for P into both ends of run 0, picked, with the last stop's side, route it on the track and apply it as `store_stand_in` does. Assert the old list there, and give that copy to the checks after it, unchanged.
+- If that copy doesn't keep the old list, stop and report it. No code for it.
+
+**Step 4. One run that answers everything.** Parts of these tests have never been reached: in `an_auto_stop…` the saved detour and the two-way loop, in `t5674` the loop and the reversed 0.4 case, in `t7618` everything after the moved ring. For this run only, put each unreached block of the first two in a test function of its own, so one failure doesn't hide the next; put them back after. Then the checks of 15:40's step 6 in their order: held saves 11 of 11 with 0 failures, Boston 50:4991 under 38 G.
+
+**Can it be settled today?** The third, yes. The second, yes: either result of the control has its next step. The first, yes if the run shows the first row of its table. If it shows an R44 fault, or a block never reached before fails for a reason not written here, leave T-7764 for the next update: that would be a new cause, and the cutoff is the evening of 12-27.
 
 ### Is round 3 a step or a detour?
 **Mostly a detour, and skipped: she confirmed this round (12-25 13:35).** Round 3 is about choosing a good neighbor; her rule chooses none.
