@@ -624,6 +624,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: About 2,400 lines of today's track code only open old saves. A copy of the game's track module, built once from a chosen version, could convert them, and today's code would read recent saves only. Risky: a mistake in the copy hits every old save. Would make T-7757, T-7758 and part of T-7750 unneeded.
   - Goal: A plan says whether it is worth it; if yes, old saves open the same and the conversion code is gone from the game
   - Other: notes/T-7745-b.md item 1; after T-7506, T-7554, T-7558, T-7469, T-7497, T-7498, T-7549, T-7287
+- T-7808 [P3] {L:track-simplify} {after:T-7802} Island station pairs are found by one function
+  - Context: The two sides of an island platform are paired up in more than one place. About 55 lines, from the T-7802 plan. Nothing a player sees.
+  - Goal: One function finds island pairs and the copies are gone
+  - Other: notes/T-7802-plan.md, 'separate tasks'
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
