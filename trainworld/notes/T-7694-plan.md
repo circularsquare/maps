@@ -3,12 +3,11 @@
 Landing S of notes/T-7581-plan.md ("Hidden until 0.6"). Written 12-24 against master c9a60f42d (T-7691 is in). Nothing here was run.
 Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.
 
-**Differs from the design in three places**
-- The save's mark goes in the game header, not the network bytes: builds already published refuse it too, and the sim's save code isn't touched.
-- The switch reuses the existing channel (`game/trackBuild.ts`), in place of the old `?track` build. That build is dead: no `tw/track` branch, no
-  `tracksnap` checkout, no `trainworld-track` in served.json.
-- One real new value goes in with it, so the switch can be seen working: tram track's smallest curve, 15 m (hers, 12-24; 18 today). It
-  leaves landing 8, whose ramps and 6 m level stay there.
+**Differs from the design**
+- The save's mark goes in the game header, not the network bytes: published builds refuse it too, and the sim's save code isn't touched.
+- The switch reuses the channel in `game/trackBuild.ts`, in place of the `?track` build, which is dead (no `tw/track` branch, no checkout, not served).
+- One real new value goes in with it, so the switch can be seen working: tram track's smallest curve, 15 m (hers, 12-24; 18 today). The rest
+  of landing 8 stays there.
 
 ## Simplest model and the invariant
 
@@ -16,24 +15,16 @@ Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app
 today's. Every number that differs is read through `TrackKind::spec()` and `TrainType::spec()`, or from the app's generated tables.
 
 - **Address**: `http://localhost:8800/trainworld/?channel=next`, the same build and WASM as the ordinary page.
-- **Why nothing simpler works**: hiding buttons leaves changed prices and speeds in players' games (her words cover both). A second build
-  would need its own rebuild on 8800, and could be published by mistake.
-
-**Where it is chosen.** `trackBuild.ts` holds one `channel` in place of `TRACK_BUILD` and `betaChannel`. The page works it out at import, from
-the code that reads `?channel=beta` today. `trackStorage.ts`, main.ts's first import, imports it, so it is set before other modules load. A worker can't see
-the page's address, so it gets the channel in its first message, as it gets `beta` now.
-
-**In the sim.** `params.rs` gets one thread-local flag, today's rules by default, and `use_next_rules()`, exported to the app. The two `spec()`
-functions read it. Thread-local because Rust tests run side by side in one process (geom.rs and bridge.rs already use one so). The flag stays on after
-a crash recovery, since `newModel` (workers/clockPanic.ts) makes a new model in the same module.
-
-**The second set, with no copy to keep in step.** Each inline row of `TRACK_SPECS` becomes a named const, as `REGULAR` is. `NEXT_TRACK_SPECS` and
-`NEXT_TRAIN_TYPES` list the same consts; a changed row is written as only its changed fields over today's row (`..TRAM`). A row or field
-added later is in both sets by itself. Today's rows stay one field a line, as `tools/wiki_build.py` needs.
-
-**In the app.** `render_ts` (app_tables.rs) reads both tables directly and writes, beside today's rows, `NEXT_CHANGES`: only the fields that differ,
-found by comparing the two. In a `next` thread, `setChannel` writes those fields over the rows of `TRACK_SPECS` and `TRAIN_TYPES` once. Rows stay the same
-objects, so comparisons like `spec === TRACK_SPECS.tram` hold. The one test and one writer (`track_specs_file_is_current`, `write_track_specs`) cover it.
+- **Why nothing simpler works**: hiding buttons leaves changed prices and speeds in players' games. A second build could be published by mistake.
+- **Where it is chosen**: `trackBuild.ts` holds one `channel` in place of `TRACK_BUILD` and `betaChannel`, worked out at import (`trackStorage.ts`, main.ts's
+  first import, imports it). A worker can't see the page's address, so it gets the channel in its first message, as it gets `beta` now.
+- **In the sim**: one thread-local flag in `params.rs`, today's rules by default, set by `use_next_rules()` (exported) and read by the two `spec()`
+  functions. Thread-local because Rust tests run side by side in one process. It stays on after a crash recovery: `newModel` (clockPanic.ts) stays in the module.
+- **The second set, with no copy to keep in step**: each inline row of `TRACK_SPECS` becomes a named const, as `REGULAR` is. `NEXT_TRACK_SPECS` and
+  `NEXT_TRAIN_TYPES` list the same consts; a changed row is only its changed fields over today's row (`..TRAM_TRACK`). `TRAM` and `MONORAIL` are
+  taken by the train rows, so the track consts are `TRAM_TRACK` and the like. Rows stay one field a line, as `tools/wiki_build.py` needs.
+- **In the app**: `render_ts` (app_tables.rs) reads both tables and writes `NEXT_CHANGES` beside today's rows: only the fields that differ. In a `next` thread
+  `setChannel` writes them over the rows once. Rows stay the same objects, so `spec === TRACK_SPECS.tram` holds. `track_specs_file_is_current` covers it.
 
 **Rule for later landings**: a changed number is a field in a `NEXT_` row; a hidden button asks `nextRules()`. No other test of the channel.
 
@@ -42,16 +33,16 @@ objects, so comparisons like `spec === TRACK_SPECS.tram` hold. The one test and 
 | Save | Opened by | Result |
 |---|---|---|
 | today's | `next` | opens as a game of its own and takes the new numbers. The page has its own database (`anitabuilder-next`), so the original can't be written over |
-| `next` | today's rules, this build or later | refused with the text a newer save gets (`clockWorker.newer`), file untouched |
+| `next` | today's rules, this build or later | refused with the text a newer save gets, file untouched |
 | `next` | any build already published | refused the same way: `headerUnread` (workers/saveFile.ts) calls an unknown header field newer |
 | `next` | 0.6 | opens |
 
 - `header()` (workers/clockSaveOpen.ts) writes `rules: "next"` in a `next` game and nothing otherwise, so today's saves keep their bytes. No save level file.
 - `isNewerSave` (saveFile.ts) gets one clause: marked `next` and this thread isn't. Files, slots, backups and account copies all pass there (`decodeSave`).
-- `readChecked` (game/sharedSave.ts) has its own header read and drops unknown fields, so it refuses the mark there.
-- **Nothing leaves the browser**: `apiChoice` (game/account.ts) returns null for `next`, as it does for the track build, so there is no account, board, community or shared
-  game. A downloaded file is the only way out.
-- She brings a game over by downloading it on the ordinary page and opening the file on the new one.
+- `readChecked` (game/sharedSave.ts) has its own header read and drops unknown fields, so it refuses the mark there. Its `FIELDS`
+  must name every header field, so `rules` goes in it too.
+- **Nothing leaves the browser**: `apiChoice` (game/account.ts) returns null for `next`: no account, board, community or shared game.
+  She moves a game over by downloading it on the ordinary page and opening the file on the new one.
 
 ## How a release can't ship with it on
 
@@ -81,21 +72,16 @@ also settles her games in `anitabuilder-next`: downloaded first, or moved in as 
 
 - realRoute.worker starts its WASM at import (`apiReady`), and of the two places that start it only one sends an `init` (map/realSnap.ts:144; map/streetSnap.ts `router` sends
   none). So it gets a `channel` message of its own, posted by both right after they start the worker, and `apiReady` starts the WASM when that arrives.
-- `pageWith` (clockSaves.ts) keeps `channel` over reloads: `CHOICE_PARAMS` doesn't list it.
-- A plain `?next=` is already taken (real starts), hence `?channel=next`.
 
 ## The loosened limit
 
-18 m was the curve every common low-floor tram takes (T-2997); the Combino takes 15. Only `next` loosens it. No track rule row is added, removed or reworded.
+18 m was the curve every common low-floor tram takes (T-2997); the Combino takes 15. Only `next` loosens it. No track rule is added, removed or
+reworded; R108 names the new test in its Check cell.
 
 ## What the player will see
 
 Nothing. On 8800's new address, she sees a separate, empty saves list, "next: " before the tab title, and tram track that bends to 15 m. No strings to review
-(the title is 8800 only) and no changelog item.
-
-## Not asked for
-
-Nothing.
+(the title is 8800 only) and no changelog item. Not asked for: nothing.
 
 ## Edit time and derived state
 
@@ -105,8 +91,8 @@ One flag read per `spec()` call; no scan, no work per edit. Derived state: none.
 
 symbols: TRACK_BUILD, setBetaChannel, copyTrackGames, trackCopy, TRACK_COPIED, __TW_TRACK__, TRACK_PREFIX
 
-Files: tools/ops/snaptrack.py and app/public/track.js, with its tag in app/index.html. `?track` and `?notrack` for play pings (game/playtime.ts) stay. Any
-old `anitabuilder-track` database in her browser is left alone; no served page lists it today either.
+Files: tools/ops/snaptrack.py and app/public/track.js, with its tag in app/index.html. `?track` and `?notrack` for play pings (game/playtime.ts) stay. An
+old `anitabuilder-track` database in her browser is left alone.
 
 ## Production files
 
@@ -119,7 +105,7 @@ old `anitabuilder-track` database in her browser is left alone; no served page l
 - trainworld/app/src/game/trackStorage.ts#*
 - trainworld/app/src/game/buildInfo.ts#CHANNEL
 - trainworld/app/src/game/account.ts#apiChoice
-- trainworld/app/src/game/sharedSave.ts#readChecked
+- trainworld/app/src/game/sharedSave.ts#FIELDS#readChecked
 - trainworld/app/src/workers/saveFile.ts#SaveHeader#HEADER_FIELDS#isNewerSave#copyTrackGames#listSlots
 - trainworld/app/src/workers/clockSaveOpen.ts#header
 - trainworld/app/src/workers/clock.worker.ts#dispatch
@@ -140,13 +126,14 @@ old `anitabuilder-track` database in her browser is left alone; no served page l
 - trainworld/docs/architecture.md
 - trainworld/docs/code-map.md
 - trainworld/docs/track-and-service.md
+- trainworld/docs/track-rules.md
 
 ## Tests
 
-- `t7694_next_rules_take_a_15_m_tram_curve` (cites docs/track-and-service.md "Trains and lines"): one tram corner that needs a curve between 15 and 18 m is refused as
+- `t7694_next_rules_take_a_15_m_tram_curve` (named in R108's Check cell in docs/track-rules.md, which has room, or the gates refuse it): one tram corner that needs a curve between 15 and 18 m is refused as
   `Geom:RadiusTooSmall` under today's rules and laid under the next. Build it the way `tram_between_rail` (same file) lays tram track. If no such corner
   comes out in 2 runs, stop and report the shape needed. The test turns the rules on through a guard that turns them off when dropped, since one-thread runs share the flag.
-- `trackBuild.test.ts`: `channelFor` for the live site, localhost and a dev server, with and without `?channel=next` and `?channel=beta`; a header marked `next` is newer
+- `trackBuild.test.ts` (its top comment cites docs/code-map.md "URL switches", where `?channel=next` is added): `channelFor` for the live site, localhost and a dev server, with and without `?channel=next` and `?channel=beta`; a header marked `next` is newer
   under `live` and not under `next`.
 - **The whole Rust suite once with the switch on**: `agent_cargo.py test --full --next`, a new flag that sets an environment variable the flag's default reads in test builds only.
   `--next` must neither read nor write the `tw-sim-tested` stamp, or a `next` run would pass for the real one (one case in tools/test_agent_cargo.py). Tests that
@@ -165,7 +152,7 @@ Budget row: "App logic", plus the Rust tests. No benchmark. No existing game che
 
 ## Beside the open work
 
-- **T-7692** shares only params.rs, in other items (see its plan). **T-7595** waits for this.
+- **T-7692** shares params.rs and docs/track-and-service.md, in other places (see its plan). **T-7595** waits for this.
 - In trees now: t7784 has edits in params.rs, t7780 in agent_cargo.py and its test, t7762 in protocolEdits.ts, t5900 in clockClient.ts. Start after t7780 lands, or expect a rebase there.
 
 ## Estimate

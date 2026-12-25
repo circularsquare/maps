@@ -14,5 +14,13 @@
     "since": "2026-12-24",
     "by": "trainworld orchestrator 22",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-111",
+    "title": "Two hover texts when a street stop can't go there",
+    "text": "When editing a line's stops on streets: 'Already a stop' under the name of a stop the line already has, and 'Too close to another stop' where a new one can't fit. OK?",
+    "since": "2026-12-24",
+    "by": "trainworld orchestrator 22",
+    "role": "main"
   }
 ]

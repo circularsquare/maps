@@ -52,7 +52,8 @@ The builder must not rearrange them.
 | `Run.tram` | service.rs:102, :278; service/build.rs:74, :761, :780 |
 | `Run::brake()` | service/build.rs:278, :279, :320, :321, :328, :330 |
 | `stand_loss` | net/cycle.rs:668; tests in profile.rs |
-| `CycleRuns { .. }` written out | net/aims.rs:331; net/cycle.rs:233, :1516, :1542; tests in cycle_tests.rs, balloon_tests.rs, cycle_price_tests.rs, order_table_tests.rs, stubturn_tests.rs |
+| `CycleRuns { .. }` written out | net/aims.rs:331; net/cycle.rs:233, :1516, :1542; tests in cycle_tests.rs, balloon_tests.rs, cycle_price_tests.rs, order_table_tests.rs, stubturn_tests.rs, tram_tests.rs:670, :1641, :1689, turns_tests.rs:260, :1417 |
+| `profile::run` outside profile.rs | tests only: tests.rs:1985, :1999; wasm/cycle_price_tests.rs:78; wasm/limits_tests.rs:61 |
 
 - The app has no copy of the bands: it draws trains from the sim's phases. So neither field is written to trackSpecs.ts, and nothing in `app/` changes.
 - Buses (`BUS_ACCEL`, bus.rs) and boats (ferry.rs) have rates of their own and stay as they are.
@@ -95,10 +96,12 @@ symbols: TRAM_BRAKE
 - trainworld/sim/src/track/net/cycle_tests.rs#CycleRuns
 - trainworld/sim/src/track/tests.rs#high_speed_acceleration_takes_the_third_band
 - trainworld/sim/src/track/wasm/balloon_tests.rs#CycleRuns
-- trainworld/sim/src/track/wasm/cycle_price_tests.rs#CycleRuns
+- trainworld/sim/src/track/wasm/cycle_price_tests.rs#CycleRuns#t6348_reversal_at_own_stop_out_of_order
+- trainworld/sim/src/track/wasm/limits_tests.rs#a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly
 - trainworld/sim/src/track/wasm/order_table_tests.rs#CycleRuns
 - trainworld/sim/src/track/wasm/stubturn_tests.rs#CycleRuns
-- trainworld/sim/src/track/wasm/tram_tests.rs#a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track
+- trainworld/sim/src/track/wasm/tram_tests.rs#CycleRuns#a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track
+- trainworld/sim/src/track/wasm/turns_tests.rs#turn_quote#planned
 - trainworld/sim/src/track/wasm/tests/fleet_tests.rs#t7691_type_rows_hold_todays_values
 - trainworld/docs/track-and-service.md
 - trainworld/wiki/train-speed.md
@@ -111,13 +114,13 @@ The wiki's tram braking marker becomes the `TRAM` row's `brake`; the page reads 
 - New in profile.rs, no fixture (the file needs no rule row, `UNKEYED` in checks/track-rules.mjs):
   - `a_factor_scales_every_band`: a 60 km run at 320 km/h with a factor of 0.8 against the time worked out by hand, as `high_speed_acceleration_takes_the_third_band` does for 1.0.
   - `stretch_retimes_match_whole_hops` gets a third case with a factor other than 1.0, so holds and slow zones use it too.
-- New in cycle_price_tests.rs, copying the scene of `t6348_reversal_at_own_stop_out_of_order`: the same cycle costs more with a slower `motion`, by what `stand_loss` says. Its comment cites
-  docs/track-and-service.md "Trains and lines".
+- `t6348_reversal_at_own_stop_out_of_order` (cycle_price_tests.rs) checks its price for a second, slower `motion` too: the braking and starting it adds is still what
+  `profile::run` gives for that `motion`. No new test there: the gates want a rule row for one, and R21's is full.
 - `t7691_type_rows_hold_todays_values` gains the two fields: 1.0 and 0.9 in all four rows.
 - Existing tests change only in how they pass the value. No expected result changes: if one does, stop and report it.
 
 **Every line runs as before, shown once**: `artifacts/trainworld/scratch/t7691/reading.mjs` (T-7691's one-off) writes stop times, stretch speeds, trips and costs of
-the two player saves as 64-bit values. Copy it to this task's scratch folder and run it by its full path (a relative one is refused for Neon) before the first edit and at the end, before any rebase. The files must be the
+the two player saves as 64-bit values. Copy it to this task's scratch folder, point `wasm` in its `read` at this task's tree (it names `.tw-trees/t7691`), and run it by its full path (a relative one is refused for Neon) before the first edit and at the end, before any rebase. The files must be the
 same bytes. It reads lines as loaded, so the route search is covered by the Rust tests and by the edits in `edit-work.mjs`.
 
 ## Done command
