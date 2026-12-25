@@ -454,9 +454,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways
-  - Context: After T-7183's two landings, 3 drawn-gap places remain on her held saves (unpacked), all line 0 on pieces 520/518 (days 77, 99, 121; 2.71 px each): a single row meeting a pair stroke, not pair to pair (T-7188's report). Cause not yet found.
-  - Goal: Those 3 places draw the line meeting its pair stroke at one point.
 - T-7628 [P1] {L:map-look} Count lost map graphics after the next release
   - Context: The fixes are in and wait for a release. Left: count the losses again after it, per version, with scratch/orchestrator/crash7628/rate.py on the server's crashes.json (0.5.1 had 8.4 per 1,000 plays on computers, 0.5.0.6 3.0). A 4-line game that lost its graphics stays unexplained.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -493,8 +490,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
 - T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code
-  - Context: Players get the new drawing in 0.5.1 (T-7362). The old code stays for that release, so it can be turned back on. Anita 12-23: no more work on the drawing itself. Delete the old drawing, its tests and the ?places switch once 0.5.1 has been out a few days without a drawing problem.
-  - Goal: One line drawing in the code, with nothing changed on the map
+  - Context: Folds in T-7747 (the shared_mid column, about 900 lines; first test the new drawing on crossovers between doubles and joints of three and four tracks) and T-7189 (3 small gaps on her saves; check whether they remain). Anita 12-23: no more work on the drawing itself. Starts once 0.5.1 has been out a few days without a drawing problem.
+  - Goal: One line drawing in the code, the ?places switch and shared_mid column gone, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
@@ -522,9 +519,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
-- T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
-  - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
-  - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
+- T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
+  - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
+  - Goal: Branches and short trips of one line show and run as one line
 - T-6615 [P3] {L:track-simplify} Three station refusals say why
   - Context: NotAtPort, PortBerth and NotAtBrtStation all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the three refusals gives its own reason in plain words. Wording goes to Anita first.
@@ -533,10 +530,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7747 [P2] {L:track-simplify} Delete the old slide where a single meets a double
-  - Context: From the bug fix review (T-7746): five fixes send a number with every line point saying how far a single track slides to meet a double. Only the old drawing reads it. With or after T-7302; first the new drawing's tests get a crossover between doubles and joints of three and four tracks.
-  - Goal: The shared_mid column and its tests are gone (about 900 lines) with nothing changed on the map
-  - Other: notes/T-7746-drawing.md family 1; family 2 lists what T-7302's delete list misses
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
   - Context: From the bug fix review (T-7746): the app and the sim each decide where a bus stop may go. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can promise a stop the click refuses.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
@@ -545,9 +538,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the game stopped making track two-way for turning on 12-04 (R12), but every load still guesses which directions to put back when a crossover goes. Track a player made two-way beside an automatic crossover may turn one-way after a reload; test that first.
   - Goal: The guess at load and the put-back are gone (about 260 lines), and a test shows a removed crossover leaves directions alone
   - Other: notes/T-7746-crossovers.md family 1
-- T-7751 [P3] {L:track-simplify} One function finds where an automatic crossover goes
-  - Context: From the bug fix review (T-7746): the route search guesses where a crossover fits and the builder works it out again, so quoted times can differ from what is built. Three patches stand on it (T-6934, T-7404, T-6705). Few lines saved, large, and could slow stop clicks on big saves.
-  - Goal: A design says whether one shared function is worth it, with its cost on Seoul's save; built only if so
+- T-7751 [P2] {L:track-simplify} One answer for where a crossover goes, and why
+  - Context: Folds in T-6898, T-6903, T-7406, T-7769, T-7338. The route search guesses where a crossover fits, the builder looks again, and they can disagree. Refusals give no real reason. Drawing track lays and offers none, so trains turn past their last station (3 players). Design first, with its cost on Seoul's save; after T-7727. What each part needs: notes/T-7751.md.
+  - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
 - T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop
   - Context: From the bug fix review (T-7746): the app has a hand-made copy of the sim's rule for what share of riders leaves at each stop, for its panels. They agree today, but no test compares them.
@@ -574,8 +567,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: One function repairs old track for a save and for a paste
   - Other: notes/T-7746-saves.md family 2
 - T-7760 [P2] {L:track-simplify} One mark says what is a crossover
-  - Context: From the bug fix review (T-7746): the game decides whether a short link is a crossover in five ways and follows a line past one in five more, though it stores a mark when it lays one. Eight fixes stand on this. First count on the players' saves how often the answers differ. After T-7667.
-  - Goal: The mark is written when track is laid or an old save loads, everything reads it, and a plain link a player draws still counts
+  - Context: Folds in T-7388 (a double click on track stops at the first crossover; her 12-21: 'yes but doesnt matter that much'). The game decides whether a short link is a crossover in five ways, though it stores a mark when it lays one. First count on the players' saves how often the answers differ.
+  - Goal: The mark is written when track is laid or an old save loads, everything reads it, and a double click carries on past a crossover
   - Other: notes/T-7746-stations.md family 1; makes T-7388 small
 - T-7761 [P3] {L:track-simplify} One list of crossovers a planned station will remove
   - Context: From the bug fix review (T-7746): that fact is handed through a dozen functions in two forms. About 55 to 85 lines fewer. An out-of-date list would fail quietly, so it is worked out where it is read or checked by a test.
@@ -585,7 +578,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets (taking, 2026-12-25, agent t7801)
+- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
   - Context: Landing 1 is in: one writer for the ids at a drawn track's ends and their joins, in draw.rs and route.rs, 81 lines fewer, no result changed. Landings 2 (fixes both rare shapes; plan it now) and 3 (not beside T-7681 landing 2) of notes/T-7801-plan.md are left.
   - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
   - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
@@ -605,11 +598,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
 - T-6873 [P3] {L:track-rework} Platforms of different lengths on one piece of track
-  - Context: Landing 2 of T-6318 (notes/T-6318-plan-L2.md, 12-14): on 4 tracks drawn as one piece, a 120 m local and a 200 m express station can't stand level, the second click takes the first's length. About 60 min, Neon. Held under her 12-16 rule until the track goals are done.
-  - Goal: A station click lays platforms of the length the bar shows, whichever piece they are on
-- T-6874 [P3] {L:track-rework} {after:T-6873} Joining a station that is already built
-  - Context: Landing 3 of T-6318 (notes/T-6318-plan-L3.md, a sketch): a station placed level with a built one is a second station with the same name; open what Construct charges for the new part. About 90 min, needs its own plan. Held under her 12-16 rule.
-  - Goal: A station placed level with a built one joins it as one station, priced as the plan settles
+  - Context: Folds in T-6874: a station placed level with a built one joins it as one station (sketch: notes/T-6318-plan-L3.md; its price is open). On 4 tracks drawn as one piece, a 120 m local and a 200 m express station can't stand level (notes/T-6318-plan-L2.md). Held under her 12-16 rule until the track goals are done.
+  - Goal: A station click lays platforms of the length the bar shows, and one level with a built station joins it
 - T-6334 [P2] {L:track-rework} {goal:T8} Track rules: the rows the rework changed, folded
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
@@ -617,21 +607,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6833 [P3] {L:track-rework} T-4149 check misreads a dropped stop's line as changed
-  - Context: Found 12-17 (T-6807 diagnosis, master too): with ?patch=check, every stop drop logs 'T-4149 check: the kept run samples of lines 5 differ'. dropStop defers the service update, so the check reads empty geometry from svc_geom while the world still owes it. Dev check only; players see nothing. Fix: skip or wait for the owed update in checkSamples.
-  - Goal: The ?patch=check run is quiet on a correct stop drop.
-  - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
 - T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load
-  - Context: Found 12-17 (play check, na640.save with ?patch=check, before any edit): T-1029 network built from cache differs from a full build (lines.seg, colour, edge, level and more), T-6077 kept line slots differ from a whole pass (lines 8, 10, 11, 21, 134), T-6673 crowding x184. NYC loads clean. 12-21 (T-7371): T-6673 crowding x70 on New York too, after copying line 62 (LinesTab.tsx cached linesPeriods against a fresh query); not compared with master. Needs a diagnosis: real drift a player could see, or a stale check.
-  - Goal: Her North America save loads with no check errors, or each remaining one is fixed or removed.
+  - Context: Folds in T-6833: with ?patch=check every stop drop logs a T-4149 failure, since the check reads geometry still owed. Players see nothing. na640.save trips three checks at load (T-1029, T-6077, T-6673; notes/play-check-2026-12-17.md). Needs a diagnosis: real drift a player could see, or stale checks.
+  - Goal: Her North America save and a stop drop run with no check errors, or each check left is fixed or removed
   - Other: trainworld/notes/play-check-2026-12-17.md
-- T-6898 [P3] {L:track-rework} A refused automatic turnback shows its real issue
-  - Context: Found 12-17 in T-6889's second diagnosis: when run_line_turnbacks_core's batch commit is refused (a NodeHeading, say), the unrouted line is committed instead and the player sees LinePath, which hides the real cause. About 30 min, Neon.
-  - Goal: A turnback the game can't lay names the real reason, not a line path fault.
-- T-6903 [P3] {L:track-rework} Say when a terminal's crossover doesn't fit
-  - Context: Her 12-17: the terminal's auto single crossover was not laid because of passing tracks in the way, with no word. She suggests 'maybe' an error like 'no room to fit crossover'. Needs a plan and new text.
-  - Goal: Building a terminal whose crossover can't be laid says so in a short message.
-  - Other: notes/her-playtest-2026-12-17-evening.md
 - T-6906 [P3] {L:track-rework} Snap beside any single track
   - Context: Her 12-17: 'you can only snap next to centerlines, it seems. i'd like to be able to snap next to any single track. really. including like passing tracks.'
   - Goal: Snap beside works next to any one track of a piece, passing tracks included.
@@ -642,96 +621,50 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7134 [P3] {L:track-rework} A platform on a two-way track serves both directions
   - Context: Her 12-19: 'i think ideally it would do both. how much complexity would that add? if its not easy lets just do whatever is simplest for now'. R17 says such a platform serves both; on a 3-track bundle's two-way middle track the code serves one. Plan first; if not simple, keep today's and reword R17, with her OK.
   - Goal: A single platform on a two-way track serves trains both ways, or R17 says what the game does
-- T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform
-  - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
-  - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7338 [P3] {L:track-rework} No room at one end keeps the other end's crossover
-  - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
-  - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
-  - Other: notes/T-7334-plan.md section 10
-- T-7388 [P3] {L:track-rework} A double click carries on past a crossover
-  - Context: Her 12-21: 'yes but doesnt matter that much'. A double click on track selects the stretch but stops at the first crossover. Needs a plan.
-  - Goal: A double click selects the whole stretch of track, crossovers included
 - T-7387 [P3] {L:track-rework} The + shows when the box catches a station
   - Context: Her 12-21: yes, 'tho feel like it should add track by the station too but not confident on that / doesnt matter much'. Today a box select with double track and a station in it shows no +, as T-7157 built it. The plan settles whether the station gets a track too, leaning yes.
   - Goal: Box selecting double track with a station in it shows the +, and it adds a track along the whole stretch
   - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
-- T-7405 [P3] {L:track-rework} Making a double single asks about blueprint branches
-  - Context: Found by T-7389 (12-21): with a one-way blueprint branch joined in the middle of a built double, Make single turns the whole piece single and ignores the branch. If the piece were really split there, the half the branch joins would be refused. single_refusal reads only the end nodes. A drawn crossover probably does the same (not tried).
-  - Goal: Making a double single treats a blueprint branch or crossover in its middle as it treats a built one
-  - Other: notes/T-7389.md 'Still untrue'
-- T-7406 [P3] {L:track-rework} A running line gets the junction crossover when quicker
-  - Context: Split from T-7401 by its plan (12-21): a two-stop line on a single off a double already runs by going the wrong way on one track. T-7401 gives the crossover only to lines with no route. This offers it to running lines too when it saves over 20 s, as D1 says. About 40 min, Opus.
-  - Goal: A running line through such a junction gets the crossover when that saves over 20 seconds
-  - Other: Plan: last section of notes/T-7401-plan.md
 - T-7418 [P3] {L:track-rework} {goal:T4} Branch from a station whose platform splits over a fork
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7434 [P2] {L:track-rework} Doubling a single between passing loops connects both ends
-  - Context: Found by T-7432's plan, by reading: stations on single track often sit on passing loops. A second track added between two loops stays loose at both ends, since the loop's tracks are already joined there, so no train can use it.
-  - Goal: A player who doubles a single between two passing loops gets a track trains can use, or is told what to join
+- T-7434 [P2] {L:track-rework} Doubling a single joins the new track at both ends
+  - Context: Folds in T-7168 (12-18 report: a main line doubled beside a double platform keeps a single gap). A second track added between two passing loops stays loose at both ends, since an added track never joins one that already has a join. Confirm it first. The rule change goes to Anita as a design with a picture.
+  - Goal: A player who doubles a single, beside loops or a double platform too, gets a track trains can use, or is told what to join
   - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
-- T-7445 [P3] {L:track-rework} A few loaded lines keep routes twice as long
-  - Context: Three lines in 2 of 40 held 0.4 saves run up to twice as long as they need to after the first load, for example Polska L24 at 6,260 s against 3,257. One more repair after the joins are converted would find the shorter routes, but the order tried made 12 other lines slower.
-  - Goal: Those three lines load on their quick route and no held line gets slower
-  - Other: notes/T-7426.md. Day 324 L16, Polska L24 and L25. After T-7436, whose pricing may explain part
-- T-7446 [P4] {L:track-rework} A whole single line, doubled, uses both its tracks
-  - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
-  - Goal: A player who doubles a line knows trains need crossovers to reach the new track
-  - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
-  - Context: Her 12-22: yes. When an older save loads, a card lists the lines that ran before and don't now. A save from the current version gets no list, so a line that stops there goes unnoticed. Show the same card for every save. Needs text she reviews. T-7429 made one place that knows which lines were built.
-  - Goal: A line that stops while any save loads is named on the card
+  - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
+  - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
 - T-7497 [P2] {L:track-rework} Lines run where the last station has no crossover room
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). 12-23: ten lines in the surveyed saves need it, so it is worth another look after 0.5.1.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
-- T-7498 [P3] {L:track-rework} {goal:S1} Stopped 0.4 lines get a stop order that runs
-  - Context: Anita 12-22, on reordering stops and listing the lines on the conversion card: 'ok we can do that for reordering.' T-7494 found no stopped line that needs it: loading itself moves the stops (T-7500, T-7502). C13 L60 is the one candidate left; look again after those land.
-  - Goal: Such a line runs after converting with all its stops, and the card lists it as reordered
-  - Other: Never exact lines. notes/T-7455.md, L60 and L101; order_table.rs quickest_runs. Card heading goes to her
-- T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1
-  - Context: The survey of 157 old saves had 178 stopped lines. On 12-23 every one is traced: 48 still stop, each with a cause in notes/old-saves-0.5.md. Left: survey all the saves again on tonight's build, and the few lines the card can't name. Anita 12-22: 'make sure not to let any just drop unintentionally.'
-  - Goal: Before 0.5.1, a fresh survey closes every row of notes/old-saves-0.5.md: the lines run, or Anita has said to leave them
-  - Other: notes/T-7494.md, notes/T-7491.md
 - T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
-- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs in a new real network game
-  - Context: On 12-23, 30 of the 1,838 lines on the 41 real networks stop when a new game opens: Berlin 6, New York 6, Osaka 4, Moscow, Fukuoka, Hong Kong 3 each, Madrid, Toronto 2 each, Saint Petersburg 1. All ran on 12-14. T-7526 mends none, and the files' missing save level isn't the cause. After 0.5.1.
-  - Goal: All 1,838 lines on the 41 real networks run when a new game opens
+- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
+  - Context: Folds in T-7591: built again from today's sources, 51 lines on eight networks stop, mostly since the builder adds a turnback and then refuses it for a curve too tight. In the files players get, 30 of 1,838 lines stop when a new game opens (12-23). All ran on 12-14. After T-7751, which may fix part.
+  - Goal: All 1,838 lines on the 41 real networks run when a new game opens, and when a network is built again
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
 - T-7554 [P2] {L:track-rework} {goal:S1} Two old lines still stop after converting
   - Context: Two of the three single lines run now. C06 L415 needs a search four to eight times longer, about ten lines of code and a slower load; its way back would be twice as long. The update card names it. The card does not name qmdm82q3 L4, partly built: that save has no record of which lines ran in 0.4.
   - Goal: C06 L415 runs after loading if that costs other saves nothing, and the card names qmdm82q3 L4
   - Other: Landing 2 of notes/T-7554-plan.md, after 0.5.1 and T-7508. notes/T-7506.md causes 11, 13, 14, 15
-- T-7556 [P3] {L:track-rework} Unreachable stop shows on already broken lines too
-  - Context: On a line that is already broken the hover can't tell a reachable station from an unreachable one, since every click there gives the same answer; platform circles don't say it either. Needs click_path to say whether the station can be reached from any stop of the line and back.
-  - Goal: Hovering an unreachable station says so on a broken line and on platform circles too
+- T-7556 [P3] {L:track-rework} The Unreachable stop hover is right everywhere
+  - Context: Folds in T-7793: with Shift held over a stop reached one way, 'Unreachable stop' shows above 'Shift click to add a one way stop'. On a broken line the hover can't tell a reachable station, and platform circles never say it. click_path must say whether the station can be reached from any stop and back.
+  - Goal: An unreachable station says so on a broken line and on platform circles, and with Shift the hover says only what the click does
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7558 [P3] {L:track-rework} {goal:S1} Thirteen old lines take unnamed long detours
-  - Context: The card names 30 of the 43 lines in 157 v0.4 saves that run over 5% longer than in 0.4. Of the other 13, twelve had a way back of their own in 0.4, and ejzetvbe L35 (9.4 times the round trip) ran against one-way track. A broader rule named 14 wrong lines.
-  - Goal: The 13 lines run within 5% of their 0.4 distance, or the card names them, and no wrong line is named
-  - Other: Plan: notes/T-7558-plan.md; seen by a player in 0.5.1 (HWTra, notes/player-bugs-2026-12-24.md); notes/T-7558.md, notes/T-7558-check.md, notes/T-7526.md, notes/old-saves-0.5.md. Reading: scratch/t7506/longer2.mjs
-- T-7570 [P3] {L:track-rework} Stopped lines on Asahikawa that no card names
-  - Context: Games converted in the first v0.5 beta keep about 100 stopped lines, and nothing at load retries them (Anita's Asahikawa copy, 12-23). Taking a stop off and on mends them. Fresh 0.4 games are fine.
-  - Goal: Opening such a game mends those lines and shows the card; no running line gets much slower
-  - Other: Save and diagnostics: artifacts/trainworld/scratch/orchestrator/orch15/asahi. Planned (notes/T-7570-plan.md): only a card, for very few games; build it if players report it after 0.5.1
-- T-7591 [P3] {L:track-rework} Lines stop when a real network is built again
-  - Context: Built again from today's sources, 51 lines on eight premade networks stop: Saint Petersburg 15, Osaka 9, Berlin 7, Toronto 6, Moscow 6, Hong Kong 5, Madrid 2, Fukuoka 1. The files players get run 49 of them. Mostly the builder adds a turnback, then refuses it for a curve too tight.
-  - Goal: Every line a premade network runs today also runs when that network is built again, so those cities can be updated
-  - Other: notes/T-7569.md; the lines left out at build, default frequencies and tram colours (from T-3255, notes/T-3225.md section 6)
 - T-7594 [P3] {L:track-rework} Deleting a line beside passing tracks settles the others immediately
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
 - T-7681 [P2] {L:track-rework} {goal:S1} A line says where trains take a long detour (taking, 2026-12-25, agent t7681)
-  - Context: Anita 12-24 on judging detours by the result: 'ok i think that detour idea makes sense'. 26 of 10,326 lines in old saves and real networks have trains going over 1.5 times and 2 km farther between two stops than the built track allows, most over 3 times. Only the update card says so, once.
+  - Context: Folds in T-7445 (3 lines) and T-7558 (13 lines), old lines on long detours no card names: before closing, check each of the 16 shows its detour. Anita 12-24: 'ok i think that detour idea makes sense'. 26 of 10,326 lines have trains going over 1.5 times and 2 km farther between two stops than the built track allows.
   - Goal: A player sees which two stops trains take a very long way between, and the way they take
   - Other: notes/T-7558-trace.md section 7
 - T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do
@@ -753,10 +686,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Seven players: two-way track meets one-way double track, trains can get in but not back, and the game says 'Unreachable stop' with no place. Its hint, set the one-way track to both ways, may not fix it; a crossover does.
   - Goal: The stop says why trains can't get back, and the joint is marked
   - Other: notes/two-way-stations-2026-12-24.md option 2; the mark is step 1 of T-7736, so build it with that or after; check the wiki's Single-lead junctions lines too. Anita 12-24 OK'd the text: 'Unreachable stop' -> 'Trains can get in but not back out. Add a crossover.', only where that is the cause.
-- T-7769 [P2] {L:track-rework} Trains stop running past a line's last station needlessly
-  - Context: At least 3 players (one on X, 12-24, London): after track is drawn on past a line's last stop, its trains turn beyond the station, on single track another line uses. A crossover before the station fixes it, but the game lays one only when the line's stops are edited, and doesn't count that the track past it is busy.
-  - Goal: A line that would turn at its last station with one crossover gets it, or an offer for it, when track is drawn past that station
-  - Other: notes/two-way-stations-2026-12-24.md, last part; turning past a station stays allowed (T-4863); see whether T-7681's button can carry it
 - T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
@@ -773,10 +702,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that isn't running, adding or removing a stop beside a waypoint leaves the waypoint's stored pair of stops no longer side by side. Its row disappears and the next save, autosave included, leaves the waypoint out. Found by reading and confirmed by a second reader, not reproduced.
   - Goal: The waypoint keeps its row and is still there after saving and loading
   - Other: notes/T-7782-check.md section 6: about 10 lines in write_lrw1, write_lrw2 and line_vias, no load change; after T-7777 frees wasm/vias.rs
-- T-7793 [P3] {L:track-rework} Shift over a one-way stop no longer says Unreachable stop
-  - Context: From T-7548's landing (r-20a68174): holding Shift over a station that trains reach only one way shows 'Unreachable stop' above 'Shift click to add a one way stop', which says two opposite things (stopMarkers.ts).
-  - Goal: The hover says only what Shift click will do
-  - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-7806 [P2] {L:track-rework} Rebuilding one piece beside a station says why not (taking, 2026-12-25, agent t7806)
   - Context: Rebuilding built track to another level or type can be refused with no reason given. On a New York save 550 of 4,092 quotes for single pieces are such refusals, on master too (counted for T-7799). One known shape: a piece between two stations that sit on its ends, with more track beyond.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
@@ -1125,8 +1050,5 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it
   - Context: After T-5647 (12-09) a bus on the same street as a rail line is drawn along it in the schematic, mostly hidden under it. Her 12-09: 'we can file buses drawing beside rail line as p4, i do want it but its not high prio'.
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
-- T-7107 [P4] {L:map-look} {goal:L3} Lines cover the tracks beside an island platform
-  - Context: T-7104 keeps a line one width past an island platform (her 12-14 T-6176 decision), so there trains sit 3.4-4.6 px outside it at a 10 m island and beside it at 20 m (notes/T-7104-plan.md). Goal L3's gap at islands; one stroke per track beside islands is the likely fix.
-  - Goal: At an island platform each track's trains run under their line's stroke while the line keeps one width
 
 ### Track and trains

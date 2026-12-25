@@ -1,6 +1,27 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7107 [P4] {L:map-look} {goal:L3} Lines cover the tracks beside an island platform (2026-12-25): closed without code: Dropped: she finds trains on their track fine as they are (12-23) (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7446 [P4] {L:track-rework} A whole single line, doubled, uses both its tracks (2026-12-25): closed without code: Dropped: she doesn't want crossovers added there, and no plan is wanted (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7498 [P3] {L:track-rework} {goal:S1} Stopped 0.4 lines get a stop order that runs (2026-12-25): closed without code: Dropped: one line was left and it needs a track link, not a new stop order (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7506 [P1] {L:track-rework} {goal:S1} No loss in converted 0.4 saves is dropped before 0.5.1 (2026-12-25): closed without code: Dropped: the survey for 0.5.1 ran; every line still stopped has a row in notes/old-saves-0.5.md (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7405 [P3] {L:track-rework} Making a double single asks about blueprint branches (2026-12-25): closed without code: Dropped: the code that turned a double into a single was deleted in b3f9289af (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-6833 [P3] {L:track-rework} T-4149 check misreads a dropped stop's line as changed (2026-12-25): closed without code: Folded into T-6838 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-6874 [P3] {L:track-rework} Joining a station that is already built (2026-12-25): closed without code: Folded into T-6873 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7591 [P3] {L:track-rework} Lines stop when a real network is built again (2026-12-25): closed without code: Folded into T-7549 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7558 [P3] {L:track-rework} {goal:S1} Thirteen old lines take unnamed long detours (2026-12-25): closed without code: Folded into T-7681 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7445 [P3] {L:track-rework} A few loaded lines keep routes twice as long (2026-12-25): closed without code: Folded into T-7681 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7570 [P3] {L:track-rework} Stopped lines on Asahikawa that no card names (2026-12-25): closed without code: Folded into T-7469 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7189 [P3] {L:map-look} A pair stroke meeting another pair stroke steps sideways (2026-12-25): closed without code: Folded into T-7302 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7747 [P2] {L:track-simplify} Delete the old slide where a single meets a double (2026-12-25): closed without code: Folded into T-7302 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7793 [P3] {L:track-rework} Shift over a one-way stop no longer says Unreachable stop (2026-12-25): closed without code: Folded into T-7556 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform (2026-12-25): closed without code: Folded into T-7434 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7388 [P3] {L:track-rework} A double click carries on past a crossover (2026-12-25): closed without code: Folded into T-7760 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7338 [P3] {L:track-rework} No room at one end keeps the other end's crossover (2026-12-25): closed without code: Folded into T-7751 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7769 [P2] {L:track-rework} Trains stop running past a line's last station needlessly (2026-12-25): closed without code: Folded into T-7751 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-7406 [P3] {L:track-rework} A running line gets the junction crossover when quicker (2026-12-25): closed without code: Folded into T-7751 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-6903 [P3] {L:track-rework} Say when a terminal's crossover doesn't fit (2026-12-25): closed without code: Folded into T-7751 (Anita 12-25: 'ok can drop those 5 and fold those 16')
+- T-6898 [P3] {L:track-rework} A refused automatic turnback shows its real issue (2026-12-25): closed without code: Folded into T-7751 (Anita 12-25: 'ok can drop those 5 and fold those 16')
 - T-7807 [P3] {L:checks} The code for standby orchestrators is gone (2026-12-25): next_orchestrator.py starts no standby and handover.md no longer describes one. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7749 [P3] {L:track-simplify} The sim says which drawn line a train runs on (2026-12-25): the sim sends which drawn line each train runs on and the app's own guess is gone. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7776 [P1] {L:checks} Checks that cost agents time get quicker (2026-12-25): the source gates take about 6 s, the quick reads run beside the main review, the two slow nightly checks take 3.5 and 5.6 minutes where both hit 15 before, and the 64 interface test files pass and run every night. Close check (Neon): done.
