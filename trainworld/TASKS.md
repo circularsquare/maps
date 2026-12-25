@@ -69,6 +69,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Driving times inside a zone follow winding roads but use flat-land speeds, so cars beat trains by more than they should in hilly places. Trips between zones already slow down on slopes. Found 12-24 planning Nepal; Switzerland and others may be affected, not measured.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-3764-himalaya.md 'Terrain'
+- T-7813 [P3] {L:world-tooling} The unused near-line fade is gone from the commute solve
+  - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
+  - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
+  - Other: notes/T-7709-plan.md 'Follow-up B'
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
@@ -794,9 +798,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7548's landing (r-20a68174): holding Shift over a station that trains reach only one way shows 'Unreachable stop' above 'Shift click to add a one way stop', which says two opposite things (stopMarkers.ts).
   - Goal: The hover says only what Shift click will do
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7806 [P3] {L:track-rework} Rebuilding one piece beside a station says why not
-  - Context: On an old save, picking one straight piece between two stations that sit on its ends, with more track beyond, and rebuilding it to another level is refused with no reason. Seen in a test for T-7799, on master by reading only; not tried in the game.
-  - Goal: The station moves with the piece and the track beyond ramps, or the refusal says why
+- T-7806 [P2] {L:track-rework} Rebuilding one piece beside a station says why not
+  - Context: Rebuilding built track to another level or type can be refused with no reason given. On a New York save 550 of 4,092 quotes for single pieces are such refusals, on master too (counted for T-7799). One known shape: a piece between two stations that sit on its ends, with more track beyond.
+  - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
