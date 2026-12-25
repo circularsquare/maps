@@ -25,6 +25,7 @@ import { language } from "../i18n";
 import type { DayLedger, MoneyState } from "../workers/protocol";
 import type { JSX } from "preact";
 import { goalWhen } from "./GoalTicks";
+import { MoreRows, useRowLimit } from "./listParts";
 import { profitPercentRow } from "./MoneyText";
 import { jumpToZone, locateAllCities, locateCountry, playerMovedCamera } from "./locate";
 import { Icon, SortHead, TransitSegs } from "./widgets";
@@ -91,6 +92,7 @@ function Star({ city, at }: { city: City; at: number }) {
 
 interface CityRow {
   id: CityId;
+  off: boolean;
   name: string;
   stations: number;
   view: DemandView | undefined;
@@ -197,6 +199,8 @@ export function countryRows(): CountryRow[] {
 }
 
 export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
+  const countries = showCountries.value;
+  const [limit, more] = useRowLimit(countries ? "countries" : "cities");
   const w = world.value, m = moneyState.value;
   void zonesLoaded.value; // boundaries arriving re-place the stations
   if (!w) return null;
@@ -211,7 +215,7 @@ export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
     { key: "money" as const, label: t("cities.colProfit"), tip: t("cities.sortProfit"), first: -1 as const, cls: "w-money c-cities c-money" },
     { key: "points" as const, label: t("cities.colPoints"), tip: t("cities.sortPoints"), first: -1 as const, cls: "w-points c-cities" },
   ];
-  if (showCountries.value) {
+  if (countries) {
     const { key, dir } = citySort.value;
     const rows = countryRows();
     const val = (r: CountryRow) => (key === "train" ? r.tot.modes?.split.train ?? null : key === "rides" ? r.tot.modes?.rides.train ?? null : key === "money" ? (r.tot.money ? net(r.tot.money.d) : null) : key === "points" ? r.tot.pointsPast : null);
@@ -229,24 +233,26 @@ export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
         <SortHead sort={citySort} cols={cols} />
         <ul class="rows pick cities">
           <TotalRow on={all} name={t("cities.allCountries")} />
-          {rows.map((r) => (
+          {rows.slice(0, limit).map((r) => (
             <SumRow key={r.cc} tot={r.tot} cls={picked === r.cc ? "on" : ""} name={r.name}
               tip={t("cities.allTip", { name: r.name, cities: r.tot.cities, stations: r.tot.stations })} moneyName={r.name}
               onClick={() => (selection.value = { kind: "country", country: r.cc })}
               onDblClick={() => { locateCountry(r.ids); selection.value = { kind: "country", country: r.cc }; }} />
           ))}
+          {rows.length > limit && <MoreRows key={limit} more={more} />}
         </ul>
       </div>
     );
   }
   const rows: CityRow[] = [...built].map(([id, stations]) => {
     const view = views.get(id);
-    return { id, name: tPlace(id, cityById(id).name), stations, view, trainShare: view ? view.split.train : null, rides: view ? view.railTripsPerDay : null, money: m ? figures(id, m) : null };
+    return { id, off: isInactive(id), name: tPlace(id, cityById(id).name), stations, view, trainShare: view ? view.split.train : null, rides: view ? view.railTripsPerDay : null, money: m ? figures(id, m) : null };
   });
   const { key, dir } = citySort.value;
   const past = pointsShown.value ?? new Map<string, number>();
   const val = (r: CityRow) => (key === "train" ? r.trainShare : key === "rides" ? r.rides : key === "money" ? (r.money ? net(r.money.d) : null) : key === "points" ? (past.get(r.id) ?? 0) : null);
   rows.sort((a, b) => {
+    if (a.off !== b.off) return a.off ? 1 : -1;
     if (key !== "name") {
       const x = val(a), y = val(b);
       // a region with no figures yet sorts last whichever way the column runs
@@ -265,11 +271,11 @@ export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
       <SortHead sort={citySort} cols={cols} />
       <ul class="rows pick cities">
         <TotalRow on={all} name={allCitiesName()} />
-        {rows.map((r) => {
+        {rows.slice(0, limit).map((r) => {
           const v = r.view, where = whereIn(r.name);
           const rides = v ? ridesOf(v) : null;
           const s = v?.split ?? { train: 0, walk: 0, drive: 0 }, shares = v ? zoneTransit(v, r.id) : null;
-          const f = r.money, off = isInactive(r.id);
+          const f = r.money, off = r.off;
           return (
             <li class={((picked ?? here) === r.id ? "on" : "") + (off ? " muted" : "")} onClick={() => (selection.value = { kind: "city", city: r.id })}
               onDblClick={() => { goToCity(cityById(r.id)); selection.value = { kind: "city", city: r.id }; }}>
@@ -289,6 +295,7 @@ export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
             </li>
           );
         })}
+        {rows.length > limit && <MoreRows key={limit} more={more} />}
       </ul>
     </div>
   );

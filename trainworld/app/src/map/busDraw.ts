@@ -772,12 +772,8 @@ export class BusDraw implements DrawTool {
       this.map.dragPan.enable();
     }
     const was = this.drag;
-    clearTimeout(this.press?.timer);
-    this.press = null;
-    this.drag = null;
-    this.map.dragPan.enable();
+    this.endDrag();
     if (!was) return;
-    setGrabbing(false);
     // MapLibre may still call a press that came back to its start a click
     this.dragEnded = true;
     setTimeout(() => (this.dragEnded = false));

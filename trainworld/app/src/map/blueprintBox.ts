@@ -44,9 +44,7 @@ import { marksLayer, onScreen, placeAt } from "./screenPlace";
 import { edgeOff, hidden, nodeOff, onBlueprintsHidden, stationOff } from "./visibility";
 import { clickTracks, narrowsAt, onePick, pickAt, traceAt, trackUnder, type TrackPick } from "./trackPick";
 import { curveLabels, CurveLabelPool, rampLabels, slowestFirst } from "./trackTagRows";
-
-/** A click, not a drag: the pointer moved less than this (px). */
-const CLICK_PX = 4;
+import { CLICK_PX, type DragBox, insideBox, type Rect } from "./dragBox";
 
 /** T-4330: the Select tool picks demand bubbles, so the left button and a finger are the bubbles' (map/commuterView.ts). */
 const pickingBubbles = () => tool.peek() === "blueprint" && selectMode.peek() === "demand";
@@ -77,12 +75,8 @@ const HOLD_SLOP_PX = 8;
 /** at most this many squares on the pick's nodes, as map/endMarkers.ts */
 const MAX_SQUARES = 400;
 
-type Rect = [number, number, number, number];
-
 export class BlueprintBox {
-  private box: HTMLDivElement;
-  private drag: { x0: number; y0: number; x: number; y: number; add: boolean; base: BpPicked; pan: boolean; moved: boolean; right?: boolean } | null = null;
-  private frame = 0;
+  private pan: { x0: number; y0: number; x: number; y: number; moved: boolean; right: boolean } | null = null;
   /** T-475: a press on a picked node or picked track moves every movable node of the pick; `px, py`
    * the pointer, `preview` the last answer (T-1869: its curve speeds and why not are shown) */
   private move: { x0: number; y0: number; nodes: number[]; at: { x: number; y: number }; dx: number; dy: number; moved: boolean; ok: boolean; issues: string[]; px?: number; py?: number; preview?: PreviewAnswer } | null = null;
@@ -95,11 +89,7 @@ export class BlueprintBox {
   private labels: CurveLabelPool;
   private tag: HTMLDivElement;
 
-  constructor(private map: MlMap, private overlay: Overlay, private client: ClockClient) {
-    this.box = document.createElement("div");
-    this.box.className = "bp-box";
-    this.box.style.display = "none";
-    map.getContainer().appendChild(this.box);
+  constructor(private map: MlMap, private overlay: Overlay, private client: ClockClient, private box: DragBox) {
     this.marks = marksLayer(map);
     this.labels = new CurveLabelPool(this.marks);
     this.tag = document.createElement("div");
@@ -114,15 +104,13 @@ export class BlueprintBox {
     addEventListener("pointermove", (e) => this.onMove(e));
     // a finger's box or pick drag over, the map pans again (T-1260)
     addEventListener("pointerup", (e) => void this.onUp(e).finally(() => {
-      if (e.pointerType === "touch" && touchInput.peek() && !this.drag && !this.move) this.map.dragPan.enable();
+      if (tool.peek() === "blueprint" && e.pointerType === "touch" && touchInput.peek() && !this.pan && !this.box.active && !this.move) this.map.dragPan.enable();
     }));
-    // the left button is the box's while the tool is on; the map's own drag would pan under it. A
-    // finger pans as everywhere, and draws a box after a hold (T-1260)
-    // (the Fare zones tool's loop too, T-3740: map/fareZoneTool.ts)
     effect(() => {
-      if ((tool.value === "blueprint" || tool.value === "fares") && !touchInput.value) map.dragPan.disable();
-      else map.dragPan.enable();
-      if (tool.value !== "blueprint") this.cancel();
+      if (tool.value !== "blueprint") {
+        this.dropHold();
+        this.cancel();
+      }
     });
     host.addEventListener("pointercancel", (e) => this.endTouch(e));
     onBlueprintsHidden(() => this.place());
@@ -263,14 +251,10 @@ export class BlueprintBox {
     this.place();
   }
 
-  /** Esc while dragging a box: the box goes away and the pick goes back. */
   cancel(): boolean {
     if (this.cancelMove()) return true;
-    const d = this.drag;
-    if (!d) return false;
-    this.drag = null;
-    this.box.style.display = "none";
-    if (!d.pan) bpPicked.value = d.base;
+    if (!this.pan) return false;
+    this.pan = null;
     return true;
   }
 
@@ -338,9 +322,14 @@ export class BlueprintBox {
     this.overlay.invalidate();
   }
 
-  private point(e: PointerEvent): [number, number] {
-    const r = this.map.getCanvasContainer().getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+  private startBox(e: PointerEvent, x: number, y: number, add: boolean) {
+    const base = add ? bpPicked.peek() : { edges: [], stations: [] };
+    const pick = (rect: Rect) => { bpPicked.value = unionPicked(base, this.within(rect)); };
+    this.box.start(e, {
+      preview: pick, finish: pick,
+      click: (up) => this.click(up, add),
+      cancel: () => { bpPicked.value = base; },
+    }, [x, y]);
   }
 
   /** T-1260, a finger: the press waiting to become a box (held still HOLD_MS) or a tap, and the fingers down */
@@ -352,8 +341,8 @@ export class BlueprintBox {
   private touchDown(e: PointerEvent) {
     this.fingers.add(e.pointerId);
     if (this.fingers.size > 1) return void this.dropHold(); // a pinch
-    if (this.drag || this.move) return;
-    const [x, y] = this.point(e);
+    if (this.pan || this.box.active || this.move) return;
+    const [x, y] = this.box.point(e);
     const grab = this.grabAt(x, y)?.nodes;
     if (grab) {
       this.map.dragPan.disable();
@@ -366,7 +355,7 @@ export class BlueprintBox {
       if (!h) return;
       this.hold = null;
       this.map.dragPan.disable();
-      this.drag = { x0: h.x0, y0: h.y0, x: h.x0, y: h.y0, add: true, base: bpPicked.peek(), pan: false, moved: false };
+      this.startBox(e, h.x0, h.y0, true);
     }, HOLD_MS) as unknown as number };
   }
 
@@ -382,7 +371,7 @@ export class BlueprintBox {
     const h = this.hold;
     if (h && e.type === "pointerup") {
       this.dropHold();
-      const [x, y] = this.point(e);
+      const [x, y] = this.box.point(e);
       const hit = this.scoped(this.under(x, y, true), this.overlay.screenToLocal(x, y), oneAsked(false));
       if (hit.edges.length || hit.stations.length) this.toggle(hit);
       return true;
@@ -396,8 +385,8 @@ export class BlueprintBox {
     if (tool.peek() !== "blueprint") return;
     if (pickingBubbles() && (e.pointerType === "touch" || e.button === 0)) return;
     if (e.pointerType === "touch") return this.touchDown(e);
-    if (this.drag || this.move) return;
-    const [x, y] = this.point(e);
+    if (this.pan || this.box.active || this.move) return;
+    const [x, y] = this.box.point(e);
     const grab = e.button === 0 && !e.shiftKey ? this.grabAt(x, y)?.nodes : null;
     if (grab) {
       e.preventDefault();
@@ -405,27 +394,28 @@ export class BlueprintBox {
       this.move = { x0: x, y0: y, nodes: grab, at: lngLatToPack(ll.lng, ll.lat), dx: 0, dy: 0, moved: false, ok: true, issues: [] };
     } else if (e.button === 0) {
       e.preventDefault();
-      this.drag = { x0: x, y0: y, x, y, add: e.shiftKey, base: e.shiftKey ? bpPicked.peek() : { edges: [], stations: [] }, pan: false, moved: false };
+      this.startBox(e, x, y, e.shiftKey);
     } else if (e.button === 1 || e.button === 2) {
       e.preventDefault();
-      this.drag = { x0: x, y0: y, x, y, add: false, base: bpPicked.peek(), pan: true, moved: false, right: e.button === 2 };
+      this.pan = { x0: x, y0: y, x, y, moved: false, right: e.button === 2 };
     }
   }
 
   private onMove(e: PointerEvent) {
     const h = this.hold;
     if (h && e.pointerType === "touch") {
-      const [x, y] = this.point(e);
+      const [x, y] = this.box.point(e);
       if (Math.hypot(x - h.x0, y - h.y0) > HOLD_SLOP_PX) this.dropHold(); // a pan
       return;
     }
     const m = this.move;
-    if (m) return this.moveTo(m, ...this.point(e));
-    const d = this.drag;
+    if (m) return this.moveTo(m, ...this.box.point(e));
+    if (this.box.active) return;
+    const d = this.pan;
     if (!d) {
       // the grab cursor over what a press would drag (T-474)
       const over = tool.peek() === "blueprint" && !pickingBubbles() && e.buttons === 0 && e.target === this.map.getCanvas();
-      const grab = over ? this.grabAt(...this.point(e)) : null;
+      const grab = over ? this.grabAt(...this.box.point(e)) : null;
       if (over) {
         const c = grab ? "grab" : "crosshair";
         if (this.map.getCanvas().style.cursor !== c) this.map.getCanvas().style.cursor = c;
@@ -437,26 +427,11 @@ export class BlueprintBox {
       }
       return;
     }
-    const [x, y] = this.point(e);
-    if (d.pan) {
-      if (!d.moved && Math.hypot(x - d.x0, y - d.y0) >= CLICK_PX) d.moved = true;
-      this.map.panBy([d.x - x, d.y - y], { animate: false });
-      d.x = x;
-      d.y = y;
-      return;
-    }
+    const [x, y] = this.box.point(e);
+    if (!d.moved && Math.hypot(x - d.x0, y - d.y0) >= CLICK_PX) d.moved = true;
+    this.map.panBy([d.x - x, d.y - y], { animate: false });
     d.x = x;
     d.y = y;
-    if (!d.moved && Math.hypot(x - d.x0, y - d.y0) < CLICK_PX) return;
-    d.moved = true;
-    const [l, t, r, b] = [Math.min(d.x0, x), Math.min(d.y0, y), Math.max(d.x0, x), Math.max(d.y0, y)];
-    Object.assign(this.box.style, { display: "", left: `${l}px`, top: `${t}px`, width: `${r - l}px`, height: `${b - t}px` });
-    // the pick follows the box, at most once a frame
-    if (!this.frame)
-      this.frame = requestAnimationFrame(() => {
-        this.frame = 0;
-        if (this.drag && !this.drag.pan && this.drag.moved) bpPicked.value = unionPicked(this.drag.base, this.within([l, t, r, b]));
-      });
   }
 
   private moveTo(m: NonNullable<BlueprintBox["move"]>, x: number, y: number) {
@@ -488,8 +463,7 @@ export class BlueprintBox {
       this.move = null;
       if (!m.moved) {
         // a press without a drag is a click, as without the pick under it (a finger's adds or takes out)
-        const add = e.pointerType === "touch";
-        this.drag = { x0: m.x0, y0: m.y0, x: m.x0, y: m.y0, add, base: add ? bpPicked.peek() : { edges: [], stations: [] }, pan: false, moved: false };
+        return this.click(e, e.pointerType === "touch");
       } else {
         this.client.dropPreview();
         const w = world.peek(), touching = w?.edges.filter((x) => m.nodes.includes(x.a) || m.nodes.includes(x.b)) ?? [];
@@ -505,32 +479,24 @@ export class BlueprintBox {
         return;
       }
     }
-    const d = this.drag;
-    if (!d) return;
-    this.drag = null;
-    this.box.style.display = "none";
-    if (d.pan) {
-      if (d.right && !d.moved) {
-        const [px, py] = this.point(e);
-        directionClick(this.overlay, px, py, true, e);
-      }
-      return;
+    const d = this.pan;
+    this.pan = null;
+    if (d?.right && !d.moved) {
+      const [px, py] = this.box.point(e);
+      directionClick(this.overlay, px, py, true, e);
     }
-    if (this.frame) cancelAnimationFrame(this.frame);
-    this.frame = 0;
-    const [x, y] = this.point(e);
-    if (d.moved) {
-      bpPicked.value = unionPicked(d.base, this.within([Math.min(d.x0, x), Math.min(d.y0, y), Math.max(d.x0, x), Math.max(d.y0, y)]));
-      return;
-    }
+  }
+
+  private click(e: PointerEvent, add: boolean) {
+    const [x, y] = this.box.point(e);
     if (directionClick(this.overlay, x, y, false, e)) return;
     // a click: the piece under the pointer
     const hit = this.under(x, y, true), ctrl = e.ctrlKey || e.metaKey;
     if (!hit.edges.length && !hit.stations.length) {
-      if (!d.add) bpPicked.value = { edges: [], stations: [] };
+      if (!add) bpPicked.value = { edges: [], stations: [] };
       return;
     }
-    if (!d.add) {
+    if (!add) {
       // T-3950: track by the shared rule, whole there; a second click on the whole pick narrows it to one track (T-3956)
       const cur = bpPicked.peek();
       // T-3957: the pick before a double click's first click decides what it traces (pointer events carry no click
@@ -617,7 +583,7 @@ export class BlueprintBox {
 
   private onDblClick(e: MouseEvent) {
     if (tool.peek() !== "blueprint" || e.button !== 0 || pickingBubbles()) return;
-    const [x, y] = this.point(e as PointerEvent);
+    const [x, y] = this.box.point(e);
     this.dblClickAt(x, y, e.shiftKey, e.ctrlKey || e.metaKey);
   }
 
@@ -641,7 +607,7 @@ export class BlueprintBox {
       for (let i = 0; i < n.stationCount; i++) {
         if (this.overlay.renderer.stationHidden(i)) continue;
         this.overlay.toScreenInto(n.stations[i * 3], n.stations[i * 3 + 1], p, 0);
-        if (p[0] >= r[0] && p[0] <= r[2] && p[1] >= r[1] && p[1] <= r[3]) out.stations.push(Number(n.stationIds[i]));
+        if (insideBox(r, p[0], p[1])) out.stations.push(Number(n.stationIds[i]));
       }
     }
     const inside = new Set(out.stations);
@@ -653,7 +619,7 @@ export class BlueprintBox {
         if (!node) v = false;
         else {
           const [x, y] = this.overlay.toScreen(...nodeHandleLocal(w, n, id, node));
-          v = x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+          v = insideBox(r, x, y);
         }
         held.set(id, v);
       }

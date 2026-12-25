@@ -3,23 +3,28 @@
 
 import { cityById } from "../game/cities";
 import { CLICK_MODE_COLOURS } from "../game/palette";
-import { pickAll, pickResult } from "../game/pickCities";
+import { cityBoxMode, pickAll, pickResult } from "../game/pickCities";
 import { t, tSeries } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { live } from "../map/live";
 import { leavingGame, reloadIntoGame } from "../workers/clockClient";
 import { watchSelectionHeight } from "./Blueprint";
-import { Chip } from "./widgets";
+import { Chip, Icon } from "./widgets";
 
 /** The most lines, or cities left without a line, named; the rest are counted. */
 const NAMED = 5;
 
 export function CitiesBar() {
   const { cities, lines, alsoActive, noLines, all, changed, list } = pickResult.value;
+  const box = cityBoxMode.value, tip = t("citiesBar.drag");
   const more = (n: number) => (n > NAMED ? t("citiesBar.more", { count: n - NAMED }) : "");
   return (
     <div ref={watchSelectionHeight} class="tool-bar cities-bar" role="group" aria-label={t("citiesBar.title")} style={{ "--mode": CLICK_MODE_COLOURS.cities }}>
-      <div>{t("citiesBar.count", { cities, lines })}</div>
+      <div class="cb-head">
+        <span>{t("citiesBar.count", { cities, lines })}</span>
+        <button type="button" class={"btn icon" + (box ? " on" : "")} aria-pressed={box} aria-label={tip} data-tip={tip}
+          onClick={() => (cityBoxMode.value = !box)}><Icon.marquee /></button>
+      </div>
       {alsoActive.length > 0 && (
         <div class="cb-lines">
           <span>{t("citiesBar.alsoServe")}</span>

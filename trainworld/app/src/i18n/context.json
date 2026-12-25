@@ -548,6 +548,7 @@
   "cities.deactivate": "Icon button at the top left of the Cities tab: opens a map where the player picks cities to make inactive, so the game uses less memory and calculates trips faster.",
   "cities.inactive": "Word for a city the player has made inactive: in its row in the Cities tab, in place of its trips bar, and in the city's panel.",
   "citiesBar.title": "Name of the map mode where the player picks cities to make inactive, at the map's bottom left as \"Placing track\" is for the track tool.",
+  "citiesBar.drag": "Hover and screen reader name of the toggle for drawing a box around cities to deactivate or reactivate them.",
   "citiesBar.count": "First row of the Deactivate cities bar, updated at each click on a city: what will be inactive once the game is saved and reloaded. cities, lines: counts, e.g. 3 and 14.",
   "citiesBar.alsoServe": "Second row of the Deactivate cities bar, before the bullets of up to five lines: they will be inactive, though they also stop in cities that stay active.",
   "citiesBar.more": "After the first five lines or cities listed in the Deactivate cities bar: how many are left out. count: 4.",

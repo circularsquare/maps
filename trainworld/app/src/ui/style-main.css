@@ -490,6 +490,7 @@ button.save-add:hover { color: var(--text); }
 .tool-bar { border-top: 2px solid var(--mode); } /* T-2446: the mode's colour, 2 px */
 /* T-7505: as wide whatever is picked, so its buttons stay put */
 .cities-bar { width: 340px; white-space: normal; }
+.cities-bar .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .cities-bar .cb-lines, .cities-bar .cb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .cities-bar .cb-actions { justify-content: flex-end; }
 .cities-bar .cb-actions .btn:first-child { margin-right: auto; }
@@ -909,7 +910,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .city-pick { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; pointer-events: auto; cursor: pointer; font-size: 12px; }
 .city-pick[hidden] { display: none; }
 #game:has(.cities-bar) .realm-button { display: none; }
-.city-pick::before { content: ""; position: absolute; inset: 4px; box-sizing: border-box; border-radius: 50%; background: #1e3ce6;
+.city-pick::before { content: ""; position: absolute; inset: 4px; box-sizing: border-box; border-radius: 50%; background: var(--accent);
   border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); }
 .city-pick.off::before { background: var(--off-fill); border-color: var(--off-rim); box-shadow: none; }
 .city-pick:hover { z-index: 1; }

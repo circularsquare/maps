@@ -92,6 +92,9 @@ import { BusStopMarkers } from "./map/busStops";
 import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
+import { DragBox } from "./map/dragBox";
+import { startCityPicks } from "./map/cityPicks";
+import { cityBoxMode } from "./game/pickCities";
 import { FareZoneTool } from "./map/fareZoneTool";
 import { bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedState, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt, trackUnder } from "./map/trackPick";
@@ -469,8 +472,19 @@ const tools = new Tools(map, overlay, client);
 // T-1260: on a touch screen a build tool's tap previews, and a control bar by it confirms
 watchInput();
 render(h(TouchBar, null), tools.touchHost);
-// The blueprint tool: a drag box picks blueprint track and stations to switch off or on (T-333).
-const blueprintBox = new BlueprintBox(map, overlay, client);
+const dragBox = new DragBox(map);
+const cityPicks = startCityPicks(map, dragBox);
+const blueprintBox = new BlueprintBox(map, overlay, client, dragBox);
+// A finger can pan in the blueprint and fare tools until a hold, but the city box takes a drag immediately.
+effect(() => {
+  const t = tool.value;
+  if ((t === "cities" && cityBoxMode.value) || ((t === "blueprint" || t === "fares") && !touchInput.value)) map.dragPan.disable();
+  else map.dragPan.enable();
+});
+effect(() => {
+  void tool.value;
+  dragBox.cancel();
+});
 // T-3740: the Fare zones tool: a click or a loop gives stations a fare zone; the tint while it is on
 const fareZoneTool = new FareZoneTool(map, overlay);
 live.tools = tools;
@@ -661,7 +675,8 @@ effect(() => {
 // ---- picking and tools ----
 map.on("click", (e) => {
   if (consumeHandledTap()) return;
-  if (tool.peek() === "trip") tripTool.click(e); // T-195
+  if (tool.peek() === "cities") cityPicks.click(e.originalEvent);
+  else if (tool.peek() === "trip") tripTool.click(e); // T-195
   else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
   else if (tool.peek() === "blueprint" || tool.peek() === "fares") return; // their pointer handlers pick (map/blueprintBox.ts, map/fareZoneTool.ts)
   else if (tool.peek() !== "select") touchInput.peek() ? tools.tap(e) : tools.click(e);
@@ -832,7 +847,7 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
-  if (e.key === "Escape" && (nodeDrag.cancel() || edgeEditor.cancel() || cancelLink() || blueprintBox.cancel() || fareZoneTool.cancel())) {
+  if (e.key === "Escape" && (nodeDrag.cancel() || edgeEditor.cancel() || cancelLink() || dragBox.cancel() || blueprintBox.cancel() || fareZoneTool.cancel())) {
     e.preventDefault();
     return;
   }

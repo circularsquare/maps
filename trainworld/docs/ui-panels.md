@@ -1046,7 +1046,9 @@ region's local time) [T-685]. The top bar's city name has the same points in its
 list keeps about six characters of each name (60 px): below that the star goes first, then the
 profit column, then (beside the city view on a phone) the points and the bar (container queries on
 `.cities-box`) [T-693, T-1438]. Sorted by rides, largest first; a click on a header sorts by that
-column (name, transit share, rides, profit, points) as in the Lines tab. A click on a row opens the
+column (name, transit share, rides, profit, points) as in the Lines tab. Active cities always come first, with each
+group sorted by the chosen column. Cities and countries show rows in the same batches as Lines, with totals over
+the whole list. A click on a row opens the
 city view ([ui-inspectors.md](ui-inspectors.md#the-city-view)) and a double click moves the camera
 to the region as search does, as the Stations tab's rows do [T-1438]; the selected city's row is
 tinted, or with no city selected the viewed region's. On a phone the inspector stands beside the
@@ -1068,9 +1070,12 @@ Hovers as a city row's with the country's name. A click opens the country view
 [track-and-service.md](track-and-service.md) 6.5]: a crossed skyline beside the flag (hover "Deactivate cities for
 performance") starts the tool `cities`. It is disabled with no built city. The map fits every built station, and each
 built city is one bubble with its name, all one size, in place of every trip bubble and region button whatever the demand
-settings and zoom: filled blue with a white outline while active, hollow and grey once picked. A name with no clear room shows on hover, or after zooming in. A click or tap on a bubble switches it. The
+settings and zoom: filled with the theme colour and outlined in white while active, hollow and grey once picked. A name with no clear room shows on hover, or after zooming in. A click or tap on a bubble switches it. The
 bubbles are page elements, so the player's bubble size and opacity leave them alone.
-The bar says, at each click, how many cities and lines will be inactive, which of those lines also stop in active cities
+The dashed box at the top right of the bar switches dragging from panning to drawing a box. Shift-drag draws one either way.
+On release, every visible bubble centred inside the box becomes inactive, or active if all inside were already inactive.
+An empty box changes nothing. Esc drops a box in progress before leaving the tool.
+The bar says how many cities and lines will be inactive, which of those lines also stop in active cities
 (five bullets, then "+4 more") and which active cities will have no running line left. "Deactivate all" turns to
 "Activate all" once every city is picked. "Save and reload" works once the pick differs from the cities inactive now, and
 is the only thing that applies it (`reloadIntoGame({ inactive })`); Cancel, Esc, the cross or another tool drops the pick.

@@ -27,7 +27,7 @@ const MAX_PX = 2048;
 const WASH = {
   light: { rgb: [150, 88, 30], alpha: [0, 0.08, 0.15, 0.24] },
   // a warm grey with little colour, so it reads as ground beside the parks' green (Anita picked it, T-2745)
-  dark: { rgb: [190, 178, 164], alpha: [0, 0.06, 0.11, 0.18] },
+  dark: { rgb: [190, 178, 164], alpha: [0, 0.08, 0.14, 0.23] },
 };
 
 const shown = computed(() => display.value.hillshade && isBuildTool(tool.value));

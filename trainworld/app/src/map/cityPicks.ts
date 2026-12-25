@@ -5,7 +5,9 @@
 import { computed, effect, untracked } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { cityById, type CityId } from "../game/cities";
-import { citiesToPick, isPicked, togglePicked } from "../game/pickCities";
+import { citiesToPick, cityBoxMode, isPicked, togglePicked, togglePickedCities } from "../game/pickCities";
+import { type DragBox, insideBox } from "./dragBox";
+import { suppressTap } from "./touch";
 import { mapShade, tool } from "../game/ui";
 import { tPlace } from "../i18n/places";
 import { locateAllCities, playerMovedCamera } from "../ui/locate";
@@ -21,25 +23,27 @@ const CONTROLS = 40;
 
 export const pickingCities = computed(() => tool.value === "cities");
 
-export function startCityPicks(map: MlMap) {
+export function startCityPicks(map: MlMap, box: DragBox) {
   const layer = document.createElement("div");
   layer.className = "city-picks";
   // inside MapLibre's own container, so a drag or a wheel turn that starts on a bubble still moves the map
   map.getCanvasContainer().appendChild(layer);
   let picks: Pick[] = [];
+  let shown: { p: Pick; x: number; y: number }[] = [];
 
   const place = () => {
     if (!picks.length) return;
     const { clientWidth: W, clientHeight: H } = map.getContainer();
     const taken = new BoxGrid();
-    const shown = picks.flatMap((p) => {
+    shown = picks.flatMap((p) => {
       const q = hiddenOnGlobe(p.at[0], p.at[1]) ? null : map.project(p.at);
       const on = !!q && q.x > -DOT_ROOM && q.y > -DOT_ROOM && q.x < W + DOT_ROOM && q.y < H + DOT_ROOM;
       p.el.hidden = !on;
       if (!on) return [];
-      p.el.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`; // i18n-ignore (CSS)
-      taken.add([q.x - DOT_ROOM, q.y - DOT_ROOM, q.x + DOT_ROOM, q.y + DOT_ROOM]);
-      return [{ p, x: q.x, y: q.y }];
+      const x = Math.round(q.x), y = Math.round(q.y);
+      p.el.style.transform = `translate(${x}px, ${y}px)`; // i18n-ignore (CSS)
+      taken.add([x - DOT_ROOM, y - DOT_ROOM, x + DOT_ROOM, y + DOT_ROOM]);
+      return [{ p, x, y }];
     });
     for (const { p, x, y } of shown) {
       const box = (side: string) => {
@@ -68,6 +72,7 @@ export function startCityPicks(map: MlMap) {
         el.append(text);
         return { id, at: cityById(id).center, el, w: 0, h: 0 };
       });
+      shown = [];
       layer.replaceChildren(...picks.map((p) => p.el));
       for (const p of picks) { const s = p.el.firstElementChild as HTMLElement; p.w = s.offsetWidth; p.h = s.offsetHeight; }
       place();
@@ -78,10 +83,19 @@ export function startCityPicks(map: MlMap) {
     layer.dataset.shade = mapShade.value;
     for (const p of picks) p.el.classList.toggle("off", isPicked(p.id));
   });
-  // the map's own click, which leaves out a press that dragged the map (the bubble goes with the pointer)
-  map.on("click", (e) => {
-    const id = (e.originalEvent.target as HTMLElement).closest<HTMLElement>(".city-pick")?.dataset.city;
-    if (id) togglePicked(id);
+  map.getCanvasContainer().addEventListener("pointerdown", (e) => {
+    if (!pickingCities.peek() || e.button !== 0 || !e.isPrimary || (!cityBoxMode.peek() && !e.shiftKey)) return;
+    box.start(e, {
+      finish(rect) {
+        suppressTap();
+        togglePickedCities(shown.filter(({ x, y }) => insideBox(rect, x, y)).map(({ p }) => p.id));
+      },
+      cancel: suppressTap,
+    });
+  });
+  // Shift can start a box while the pan tool is still enabled.
+  map.on("mousedown", (e) => {
+    if (pickingCities.peek() && box.active) e.preventDefault();
   });
   map.on("move", place);
   map.on("resize", place);
@@ -101,4 +115,11 @@ export function startCityPicks(map: MlMap) {
       if (picks.length && picks.every((p) => p.el.hidden)) map.jumpTo({ center: picks[0].at });
     });
   });
+
+  return {
+    click(e: MouseEvent) {
+      const id = (e.target as HTMLElement).closest<HTMLElement>(".city-pick")?.dataset.city;
+      if (id) togglePicked(id);
+    },
+  };
 }

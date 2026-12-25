@@ -15,19 +15,30 @@ import { zonesLoaded } from "./zones";
 
 /** The cities that will be inactive. */
 const picked = signal<ReadonlySet<CityId>>(new Set());
+export const cityBoxMode = signal(false);
 export const isPicked = (id: CityId): boolean => picked.value.has(id);
 
 export function startPickingCities() {
   inClickOrder(() => {
     picked.value = new Set(inactiveCities());
+    cityBoxMode.value = false;
     selection.value = null;
     tool.value = "cities";
   });
 }
 
 export function togglePicked(id: CityId) {
+  togglePickedCities([id]);
+}
+
+export function togglePickedCities(ids: readonly CityId[]) {
+  if (!ids.length) return;
   const next = new Set(picked.peek());
-  if (!next.delete(id)) next.add(id);
+  const activate = ids.every((id) => next.has(id));
+  for (const id of ids) {
+    if (activate) next.delete(id);
+    else next.add(id);
+  }
   picked.value = next;
 }
 
