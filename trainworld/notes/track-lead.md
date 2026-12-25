@@ -30,8 +30,15 @@ Nothing.
 
 ## Design questions passed to me
 
+- T-7727 C, Auto-build off: a place on existing track wins over one needing a crossover unless it is over 2 minutes slower, where the game asks first. The lead's call 12-25, to keep the search small; narrower than her
+  12-24 "yeah of course", and told to her as a check.
 - (At the top of T-7727's plan.) T-7727 B2, offers for a crossover that makes the way 1.5 times shorter but saves 20 s or less, with Auto-build on. Settled by the lead 12-25 from her 12-23 rule ("it doesnt save much time then we shouldn't"): the game stops offering them.
 - A waypoint clicked past the last stop: is it listed before that stop? Open. From the orchestrator, no words of hers: since T-7447 (on 8800), Shift and a click near the end of a dead end past the last station adds a waypoint that the stop list puts before the last stop. She was asked on 12-25 and hasn't answered; don't ask again before T-7782. To settle with T-7782: first read what trains do there, then compare with a stop clicked in the same place. Ask her only if the goals don't settle it.
+
+## How I write plans (her 12-25, after T-7764's hover came out 13 times as heavy)
+
+"we should just build them ther ight way to start". Work that could grow is bounded from the code with the worst save's counts. Where only a run can tell, that piece alone is step 1, counted against master before
+the rest is built, and the plan says what is built instead. T-7727 has the pattern (its section 6).
 
 ## Her decisions on track
 
