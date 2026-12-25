@@ -48,6 +48,12 @@ Dry, nothing written to the pipeline. Whole output: `artifacts/trainworld/scratc
 staying wrong. No answer yet. After her yes: rewrite T-6730-plan.md (yardstick, density, distance, regional income, landings A3, B, C, D, F, G as in
 T-7600-joint.md; E and everything for "elsewhere" gone), have it checked, send T-7600 what changed (draw by people x income: joint file section 6).
 
+**For the rewrite, from the T-7600 session (12-24 night, after its plan check; details T-7600-joint.md section 4, T-7600-plan.md landing B and "Order
+around the switch"):** its landing B gives all four numbers of a place (leaving and arriving, nearby and faraway) for a domestic or an abroad pair, so F
+changes only the answers abroad and visitors need no pass of their own (85 min). The four switches (domestic, income by region, visitors, F) are ONE
+landing, with rows, refits and the border fit done in the tree before it. F's proof "domestic equal to the digit" needs a domestic side in cmp_rows.py,
+which that session writes. The rooms rule is still open with her: hold the list of visitor shares until it sends her answer.
+
 **Loose end closed:** T-6846's task says not to build the old visitors rule; it is planned in the T-7600 session.
 
 ## (12-23, late evening, and earlier on 12-24)
