@@ -30,5 +30,13 @@
     "since": "2026-12-24",
     "by": "Players: game graphics can't be download",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-90",
+    "title": "are the two notes and the button \"Use",
+    "text": "Ask Anita: are the two notes and the button \"Use my settings again\" OK, and may a game stay on the lighter step, with the note at each opening, until the player presses the button or a new version comes? I'd say yes: going back by itself would make a weak laptop lose its map again each time. (from r-a69522d8 T-7759, report)",
+    "since": "2026-12-24",
+    "by": "Plan T-7759: lost graphics on computers",
+    "role": "main"
   }
 ]
