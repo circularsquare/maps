@@ -711,7 +711,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet
   - Context: Her 12-25: one track deleted from each of two double pieces leaves two singles that don't meet, and the diverging warning shows. Plan: notes/T-7829-plan.md
   - Goal: The converging and diverging warnings show only where two joined tracks can't be used.
-- T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture
+- T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture (taking, 2026-12-25, agent t7830)
   - Context: Her 12-25: 'itd be nice if like blueprinted platforms and track showed up kinda blueprint looking (blueish) in the platforms view'. Plan: notes/T-7830-plan.md
   - Goal: The station panel's picture draws planned platforms and track in the map's blueprint look.
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
