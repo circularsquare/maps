@@ -38,5 +38,21 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-99",
+    "title": "Line under the top bar after a game stops unexpectedly",
+    "text": "Shown at every opening while the save is on lighter settings, with the button Reload with my settings. Step 1: This game stopped unexpectedly, so it now loads with fewer cores and a lower quality map. (on one core: ...so it now loads with a lower quality map.) Step 2: This game stopped unexpectedly, so it now loads without intercity trips and with a lower quality map. Step 3: This game stopped unexpectedly, so its trips aren't calculated and it has a lower quality map. Replaces every 'ran out of memory, so it loaded again...' note and the lost graphics note. OK?",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-100",
+    "title": "Two texts for a line's end on one platform (T-7766)",
+    "text": "Set by hand or by exact stops: Trains turn on one platform. Click A in Edit stops to use both. Turning back past the station: Trains turn past the station, so they use one platform. OK?",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
   }
 ]
