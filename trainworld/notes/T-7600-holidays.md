@@ -1,8 +1,8 @@
 # Holiday places (T-6846): the rule, the list and the build plan
 
-**ON HOLD, hers: "none of the new long trips stuff is finalized" (12-24). No landing starts, H1 included, until she says so.**
+**Off hold (Anita, 12-25 11:08, in the trips abroad session: "and yeah things are no longer on hold. i dont see any issues with current plan").** H1 can be queued. H3 moves trips and waits for the switch days.
 
-From the T-7600 planning session, 12-24 and 25. Checked 12-24 (PASS WITH FIXES, all in; the corrected text was not checked again). A proposal; she had agreed to: the rule ("i think this is fine to build"), both kinds of trips sized apart. The list is hers to change at any time. Released with domestic trips and trips abroad only (`T-7600-joint.md`, step 3 of the switch days).
+From the T-7600 planning session, 12-24 and 25. Checked 12-24 (PASS WITH FIXES, all in; the corrected text was not checked again). Hers: the rule from all rooms plus a hand list ("i think this is fine to build", 12-24), both kinds of trips sized apart, the list at 70% ("maybe lets try", 12-25), the abroad list ("im pertty happy with holiday list too", 12-25 10:14, in the trips abroad session). The domestic list has no yes of its own: she called an early version of its results fine ("these boosts seem fine") and has said nothing on the 53 rows as they stand. That holds up nothing before H3; it is hers to change at any time. Released with domestic trips and trips abroad only (`T-7600-joint.md`, step 3 of the switch days).
 How it was reached, with her words: this file's git history (da673cb85) and the calls table in `T-7600.md`. Scripts: `artifacts/trainworld/scratch/t7600/s3/`.
 
 ## The rule
@@ -18,7 +18,7 @@ It replaces today's resort boost and the six countries without one.
 
 ## The list
 
-`artifacts/trainworld/review/holiday-places.md` (53 places, same country), `holiday-places-abroad.md` (59, the trips abroad session's). How the domestic numbers are set: US and Japan from counted trips, all solved together (`hand2.py`); elsewhere so that half of a year's arriving domestic flyers come as
+`artifacts/trainworld/review/holiday-places.md` (53 places, same country; ids and sizes for the build: `T-7600-list.md`), `holiday-places-abroad.md` (59, the trips abroad session's; shares: `artifacts/trainworld/scratch/t6730-plan/r16/shares70.json`, not `r15`'s). How the domestic numbers are set: US and Japan from counted trips, all solved together (`hand2.py`); elsewhere so that half of a year's arriving domestic flyers come as
 faraway trips (`size4.py 0.5 x 0.15`), from visitors where flight data is thin, and a country's list cut together where its other places would lose over 15%. Half of the flyers agrees with the counted trips in most US and Japanese places (Las Vegas 13.7M and 13.9M a year, Miami 16.2 and 16.0). The number is worked out once and written down; the pipeline solves nothing.
 
 | Thousand trips a day, both ways | Counted | No holidays | Rooms | Rooms and list at 70% (at full) |
@@ -62,6 +62,7 @@ Faraway needs no pass: every rows run makes `fh`, `fx` and `tx`. But a place's `
 
 - A place's extras are worked out by one function in `market_zones.py`, `extras()`, from the rooms file, the list and the place outlines (18 s for all 4,944 outlines, measured). `build`, `Field`, the pass and T-6730 F all call it; nothing else stores them.
 - Blank faraway or nearby = rule 1. Blank share abroad = not on the abroad list.
+- **The CSV takes `full_share` from `r16/shares70.json`, never `share_70`**: `list_strength` puts the 70% on, and with `share_70` it would count twice. `share_70` is what the code has to come out at (F's check). H1 copies the numbers into the CSV; nothing in the build reads scratch.
 - **No new row field and no second weight for visitors from abroad.** `tx` is already one number a place, so the place's whole weight abroad goes into it. Inside a place, visitors from abroad then spread over its zones as visitors from home do. That is the one approximation.
 - The mean hotel point matters: with the cell's middle, 6% of rooms fall in the sea; with hotel points 1.2%.
 - Usual rooms per resident is a fixed number per country, or adding one place would change every other place in the country.
@@ -117,7 +118,7 @@ Their number is 13 x visitors a day, as now, written out as people (9.8M in all)
 
 225 in all. All Opus: a wrong number here is quiet.
 
-**H1.** From the tree `t6846` take only `attractions_osm.py`'s hotel part and its line in `docs/data-register.md`; the rest there is the old rule. New: `hotel_rooms.py` (fills untagged hotels as `s2/tourists/work/roomsrule.py` does), `holiday_places.csv`, `test_holidays.py`.
+**H1.** From the tree `t6846` take only `attractions_osm.py`'s hotel part and its line in `docs/data-register.md`; the rest there is the old rule. New: `hotel_rooms.py` (fills untagged hotels as `s2/tourists/work/roomsrule.py` does), `holiday_places.csv` (domestic from `T-7600-list.md`, abroad from `r16/shares70.json`'s `full_share`), `test_holidays.py`.
 Done when: the rooms file gives about 25.1M rooms and 1,347 places over their usual number, and each row's point is in the place its id names.
 
 **H2.** `market_zones.py`: `extras()`, `build` writes `hol` and `zone_nh`, a `--holidays` command shaped like `parts_only`. `market_check.py`: lengths, hash, ids. The orchestrator runs the pass with the world queue empty. It rewrites `near_open` in place, which only the border fit reads before the switch; any country built in between is picked up by the command.
