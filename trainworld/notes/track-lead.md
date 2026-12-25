@@ -37,11 +37,11 @@ Poland's "parted rails" and Boston line 233's "drawn gap" are checks on the page
 
 T-7387 landing 1 (d09601be0) looked at 12-25: fine, tried in the game on a quad of 4 pieces with a station. Landing 2, the minus, is next. The T-7681 indent goes in with T-6172.
 Gaps (her 12-25: "gap UI is a bit confusing"): T-7844 (crossing tracks marked where they cross, sim) and T-7845 (icons in the flat junction style: "oh yeah those look great, the icons", new texts, app, after it), both planned and approved for 0.5.2. A line broken until a stop is taken off and on: first
-landing of T-7751, after T-7727, by the stop edit's own path (her idea). Look at both pictures before she tests.
+landing of T-7751: after a drawing the line's stops are set again, one undo with it (her idea, replayed). Look at both pictures before she tests.
 
 ## Waiting on her
 
-Nothing.
+R33's new wording (a-2026-12-25-39), for T-7751 landing 1.
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 
@@ -56,7 +56,7 @@ The update's whole list is `notes/plan-0.5.2.md` (orchestrator's), closed: only 
 2. **T-7847, opening an old save makes no detours.** Done: no held save opens with a line longer than the way it was saved with, where that way still exists. Planned and checked 12-25 (`notes/T-7847.md`, three landings: 1 after T-7851, 2 after T-7727 landing 1). Tarnow - Kielce keeps its detour: no room for its crossover.
 3. **T-7845, a broken line says what's wrong and where.** Done: she has seen the icons and texts on 8800. On master 12-25 (0cb2a6cce); she has not looked yet.
 4. **T-7851, the grey detour text is true** (60 of 99 were false; a fault in what is already in). Done: every grey length equals what trains run (`line_stop_s`).
-5. **T-7764, a click on a one-way station adds only that station** (back in, Anita 12-25 18:35: "please try doing one way stations."). Done: its plan's tests, and she has tried it. Order: T-7727 landing 1, then T-7764, then T-7727 landing 2; T-7751 landing 1 can run beside either.
+5. **T-7764, a click on a one-way station adds only that station** (back in, Anita 12-25 18:35: "please try doing one way stations."). Done: its plan's tests, and she has tried it. Order: T-7727 landing 1, then T-7764, then T-7727 landing 2; T-7751 landing 1 can run beside any (second version of its plan, being checked).
 
 Still to look at before she tests: T-7830, T-6172, T-7844. Looked at: T-7828 (new track is 10 m off the platform track at Pasig River Ferry, as at Comandante St; the outline is drawn wider than the platform, so it touches the track), T-7387 landing 2, T-7845's panel. In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7782.
 
