@@ -26,7 +26,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7831 | One notice with both costs when a construction buys trains | on master 4f9a08c82 |
 | T-7828 | Track drawn beside a curve follows it smoothly | on master f0c704bcf, full run green |
 | T-7851 | The grey detour text gives the way trains really go (60 of 99 were false) | being built since 17:35 |
-| T-7852 | Taking a stop off and adding it back keeps a line's trains | cause found (new since live, 51 of 148 lines tried lose trains); plan being written |
+| T-7852 | Taking a stop off and adding it back keeps a line's trains | waits for Anita: take T-7739 out (recommended) or fix it |
 | T-7853 | A full track hover names the right kind of track | done and reviewed, landing now |
 | T-7856 | Pages that can't get graphics at the start are counted | done and reviewed, landing now |
 | T-7847 | Opening a 0.4 save never makes a line's way longer | cause found, plan checked; three landings (60, 60, 40 min), the first starts when T-7851 is in |
