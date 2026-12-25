@@ -1,4 +1,7 @@
 # T-7766 + T-7768 plan: a line's end says why it uses one platform (2026-12-24, read-only, nothing run)
+
+**Call made mid-build, 12-24 23:05 (Anita, in chat to the orchestrator):** she wrote 'yes thats good. and maybe "Already a stop here"' about the hover on a station the line already stops at. So 'Already a stop' becomes 'Already a stop here' (stopMarkers.alreadyStop in en.json, and docs/ui-building.md), in this landing, because it already edits en.json. Written down here on 12-25.
+
 Nothing waits for Anita before building; the one new text pair goes to her after. No track rule row added, removed or reworded; no goal made less true.
 
 ## Model
