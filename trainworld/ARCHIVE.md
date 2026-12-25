@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7759 [P1] {L:loading} A computer that loses its graphics opens lighter next time (2026-12-24): A lost map is remembered in the browser: later pages draw the map and schematic in lower quality with a note, and only the player's button undoes it. Clicks on the map and schematic checked at the lower quality; review findings fixed. Left as a known edge: two tabs that both lose the map. T-7765 replaces it with one per save. Close check (Neon): done.
 - T-7730 [P3] {L:track-rework} Construct doesn't charge for a crossover that stops the line (2026-12-24): closed without code: Rare: four tracks, automatic crossovers off and a hand-drawn crossover between two tracks going the same way. By reading only, nobody reported it.
 - T-7659 [P3] {L:passing-tracks} Passing tracks button also joins loose outer tracks (2026-12-24): closed without code: Of 26 stations with loose outer tracks on the one save that has them, only 2 have room to join (T-7667's count), so a change to rule R82 would help almost nobody.
 - T-7770 [P3] {L:track-rework} Crossovers end on a station's rail where it lies (2026-12-24): closed without code: Found only in a test's made-up track; no player saw it. Known edge in notes/T-7667.md, reopen on a report.

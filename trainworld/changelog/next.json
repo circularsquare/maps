@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1112",
+      "text": "after the map's graphics stop working, the map is drawn in lower quality until you press Reload with my settings",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7759",
+      "by": "t7759",
+      "at": "2026-12-25T02:18:04Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false,
+      "note": "same area as c-item on phones losing map graphics (T-7628)"
+    },
+    {
       "id": "c1111",
       "text": "fixed a line with exact stops losing the stops of its way back when turned into a loop",
       "edited": null,
