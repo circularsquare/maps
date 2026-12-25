@@ -229,9 +229,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated (taking, 2026-12-25, agent t7817)
   - Context: Anita 12-25: on a big save with almost all cities deactivated the frame rate is still bad, so something is still drawn or worked out for the inactive part. The Cities tab's full list is T-7815.
   - Goal: With 3 cities active on a big save, a frame costs about what it costs in a game with only those 3
-- T-7822 [P2] {L:small-fixes} Clicking an attraction opens its Wikipedia page
-  - Context: Anita 12-25: 'we pull attractions from wikidata or something right? could have clicking on one open the link to the thing lol'. attractions.json's first column is the Wikidata number (33,746 of 50,378 places); the page drops it on loading. The other 16,632 are OSM places (negative ids).
-  - Goal: With no build tool open, clicking an attraction opens its Wikipedia article in the player's language, else English, in a new tab
+- T-7822 [P2] {L:small-fixes} Double clicking an attraction opens its Wikipedia page
+  - Context: Anita 12-25: 'we pull attractions from wikidata or something right? could have clicking on one open the link to the thing lol'. Then: 'yes wikipedia page if it exists. a single click probably too trigger happy', so a double click; no page, nothing happens. attractions.json's first column is the Wikidata number (33,746 of 50,378 places); the page drops it on loading. The other 16,632 are OSM places (negative ids).
+  - Goal: With no build tool open, double clicking an attraction opens its Wikipedia article (the player's language, else English) in a new tab, without zooming the map
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
