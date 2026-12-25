@@ -34,7 +34,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7830, T-7832 | Paler blue blueprint arrows and station circles | T-7830 on master; T-7832 starts when T-7387 frees style-main.css and t7764 frees stopMarkers.ts |
 | T-7836 | Test tour of the detour work, for Anita | 8800 is on cb51ccb9e; second pass running |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
-| T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | the track lead is rewriting the plan; the price notice (landing C) is dropped, Anita 12-25: "crossover cost is small. i dont really care about communicating it strictly. consistency is a higher priority" |
+| T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | plan ready, two landings (80 and 60 min); landing 1 starts when T-7851 is in; the price notice is dropped, Anita 12-25: "crossover cost is small. i dont really care about communicating it strictly. consistency is a higher priority" |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
 **Out of it, 12-25 16:05: T-7764** (clicking a station adds only that station): its tests showed a real fault, a line left stopping at a one-way station its trains reach the wrong way. It goes in the update after.
