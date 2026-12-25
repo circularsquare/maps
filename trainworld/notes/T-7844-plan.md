@@ -13,40 +13,41 @@
 - `pair_gap` (`sim/src/track/wasm/gap.rs`) finds the place where two stops' tracks come nearest, starting only from loose track ends. A crossing is not an end, so it pairs one piece's far end with the crossing: 998 m in the replay.
 - The app picks the words by length: over 50 m "No track here for", else "These tracks don't connect" (`routeMarks.ts`). So a crossing gets the wrong one, and red dots run down track that is there.
 
-## The change
+## The change (as built; the first version, a slide in steps, was thrown out after its review)
 
-`pair_gap` picks its place as it does today. Then the place **slides** to where the two sides come closest from there:
+`pair_gap` picks its place as before. Then it looks once for a crossing:
 
-1. From the point on the other side's track, take the nearest point of the loose end's own side (`nearest_on`), then the nearest back on the other side, and so on, while each step is at least 1 m on the ground (`1.0 * k0`) shorter than the one before, at most 8 steps.
-2. `nearest_on` also returns the piece it hit. When the two pieces of a step cross (`cross::intersect_alignments`, after `cross::same_copy`), the place is that crossing, gap 0; of several, the one nearest to the step's point, then the lower chainage on the first stop's piece, then on the second's.
-3. A crossing found so is taken. A slid place that is not a crossing is taken only when its score (gap plus half the extra way, today's) is lower than the picked one's; else the picked one stays. (The score alone would turn down a crossing sharper than about 37 degrees with both stops on its
-   narrow side: 652 against 589.)
+1. From the picked point on the other side's track, take the nearest point of the loose end's own side (one `nearest_on`, no distance limit). `nearest_on` also returns the piece it hit and where on it.
+2. Look for crossings between those two pieces (`cross::intersect_alignments`, after `cross::same_copy`), nearest along the track first. One counts when the two tracks keep getting closer all the way to it, measured at a quarter, half and three quarters from the projected place, and its score (gap plus half the extra way) is at most twice the picked pair's.
+3. The first that counts is the mark, at 0 m. If none does, the picked pair is returned untouched, never the projected place.
 
-A real hole stays: from the far side of a hole the nearest own track is the loose end itself, so the first step moves nothing. Crossings elsewhere are never looked for, so none can win over a hole from afar; that is why this replaced a search over all crossings
-(`notes/T-7844-check1.md`, failed). Level plays no part: under a flyover the tracks don't connect either. The app needs nothing: 0 m draws one mark and says "These tracks don't connect".
+**Why both conditions:** a ramp that flies over a line, loops round and stops 60 m short keeps its 60 m mark (it doesn't get closer all the way). Two tracks that start 100 m apart and cross 20 km later keep the 100 m mark between their ends, where a short link does fix the line (only the score turns that crossing down). Crossings on other pieces are never looked for, so none can win over a hole from afar.
 
-Left alone: a sharp crossing with a joint between it and the picked place, where 8 steps can end short of it (the mark then sits near it, with the shorter length); tracks side by side that never cross; a hole whose own track also passes over the other side close by.
+Level plays no part: under a flyover the tracks don't connect either. The app needs nothing: 0 m draws one mark and says "These tracks don't connect".
+
+Left alone, the mark stays as before: a joint between the projected place and the crossing; both stops on the narrow side of a very shallow crossing; tracks side by side that never cross.
 
 ## Work
 
-Nothing in an edit. In the worker's `routeFaults` query, at most 8 more `nearest_on` calls and 8 crossings of two pieces for each line with a gap, beside one call for each loose end today. Count `nearest_on` calls on the big save with one line broken by a removed piece, on master and in the tree: at most 8 more.
+Nothing in an edit. In the worker's `routeFaults` query, one more `nearest_on` and one crossing check of two pieces for each line with a gap.
 
 ## Test rows, all inside `gap_tests.rs` `broken_line_marks_the_removed_piece`
 
 | Shape | Mark |
 |---|---|
 | Two 2 km doubles crossing at right angles, stops near the ends | the crossing, 0 m |
-| The crossing at 30 degrees, with the stops on its wide side and on its narrow side; and one track a level up | the crossing, 0 m |
-| A real hole of 500 m between two ends in line | as on master, 500 m |
+| The crossing at 30 degrees, stops on its wide side and on its narrow side, one track a level up | the crossing, 0 m |
+| A real hole of 500 m between two ends in line | 500 m |
 | A crossing with a loose end 38 m past it | the crossing, 0 m |
-| The 500 m hole, with other track of the same two sides crossing 1 km away | the hole, as on master |
+| The 500 m hole, with other track of the same two sides crossing 1 km away | the hole, 500 m |
+| A ramp over the other line that loops round and ends 60 m short of it | 60 m |
+| Tracks 100 m apart that cross 20 km later, both stops near the start | 100 m |
+| Single tracks crossing at 5 degrees, stops on opposite sides | the crossing, 0 m |
 
 ## Done
 
-- **Step 1, on the change alone:** a script of the builder's own (it may copy `cross.mjs`) opens `player-typical.save` and `player-big.save` with master's WASM and its own (`agent_cargo.py wasm`), takes out one piece at a time under a line, 100 pieces each, and lists every line whose mark differs. Each one that differs must be nearer to the removed
-  piece or sit on a real crossing; if not, a crossing too needs the
-  lower score (point 3), sharp crossings stay as they are today, and it is run once more; if that isn't enough either, stop and report the list.
-- The rows above, `agent_cargo.py test gap_tests`, then the full Rust run the landing asks for.
+- On `player-typical.save` and `player-big.save`, master against the tree, about 100 pieces taken out one at a time in each: 227 broken lines, one mark differs, on a real crossing (158.6 m before, 0 m now).
+- The rows above, then the full Rust run at the landing.
 - `docs/ui-building.md` "The gap", one sentence. Changelog, area `track`, `--fix`: "a line's red mark now sits where two tracks cross without joining".
 - No game run: the app is unchanged. T-7845's run has a picture of this example.
 
