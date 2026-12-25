@@ -235,7 +235,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7743 [P2] {L:small-fixes} Time played without trips is saved
   - Context: In a game opened without trips the clock runs, but the game only counts as unsaved when money moves, which it never does there. After Calculate trips the date jumped back a day. Phones will meet this more now (T-7717). By reading, edits do get saved. Networks opened only to look at must not start asking to be saved.
   - Goal: Calculate trips keeps the date the player had reached
-- T-7762 [P1] {L:small-fixes} Delete can take the wrong stretch beside a planned branch
+- T-7762 [P1] {L:small-fixes} Delete can take the wrong stretch beside a planned branch (taking, 2026-12-24, agent t7762)
   - Context: From the bug fix review (T-7746), by reading: on built track with a station inside the piece and a planned branch or crossover on it, the page numbers the parts by stations only, while the sim has counted planned branches too since 12-16. A click past the station can delete the stretch before it.
   - Goal: A click always deletes the stretch under it, shown first by a test: 1,000 m piece, planned branch at 200 m, station at 500 m, click at 700 m
   - Other: notes/T-7746-app-rest.md; ask the sim's part_at, which no app code calls
@@ -753,6 +753,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7739 [P2] {L:track-rework} Trains come back when full track gets room again
   - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
   - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
+- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
+  - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Shek Pai: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
+  - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
+  - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet
