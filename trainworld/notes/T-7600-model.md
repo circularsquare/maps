@@ -80,6 +80,12 @@ Every long trip, by any way of travelling, is one of four kinds.
   from abroad), Innsbruck 0.86M. On Japan's towns it misses by 1.9x, worse than one figure for all (1.7x). Better on trial: rooms in place of hotels,
   staying visitors, no country average taken off: Las Vegas 38,000, Innsbruck 102,000, miss 1.5x. No hotel data for Jordan, Syria, Lebanon.
 
+- **Rooms, her call (12-24), tried on the map (8800/tourists, "Rooms"):** each country's hotel guests shared over its hotels by rooms (untagged ones filled by
+  type and neighbourhood). A day: New York 142,000, Paris 81,000, Las Vegas 74,000, London 64,000, Bali 36,000, Innsbruck 33,000; world 15.3M. Per town in Japan
+  1.55x off (1.71 for one figure everywhere): the gain is in the country totals. Still wrong: Goa and Leh high, small Chinese towns high,
+  Las Vegas and Orlando low, holiday homes missing (Croatia's coast). **Licence:** the country totals come from UN Tourism's 2019 tables, which the
+  trips abroad session holds to be off limits for a public project: fine to look at, another source needed to ship.
+
 ## For income by region (a later step)
 
 - What it does: richer regions make more faraway trips (income to the power 0.7), poorer ones fewer, averaged inside each country, so country
