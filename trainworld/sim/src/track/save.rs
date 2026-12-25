@@ -5,7 +5,7 @@
 //!
 //! Split into `save/{blocks,encode,decode,frame,tests}.rs` (T-5110, T-6464).
 
-use super::net::{Join, Network, PlatformAt, SavedStops, TrackRec, Tracks, Where};
+use super::net::{GroupLook, Join, Network, PlatformAt, SavedStops, TrackRec, Tracks, Where};
 use super::params::*;
 
 mod blocks;
@@ -318,26 +318,27 @@ pub fn is_newer_magic(bytes: &[u8]) -> bool {
 }
 
 /// One trailing block in `BLOCKS`: its 4-byte wire tag, optional writer (`None` for read-only
-/// legacy blocks), and reader (which also runs any between-block step that precedes the tag).
+/// legacy blocks), reader (run past the tag, where the save has the block), and a step run before it whether the save
+/// has the block or not.
 pub struct Block {
     pub tag: &'static [u8; 4],
-    write: Option<fn(&mut W, &blocks::EncodeCtx, &[u8; 4])>,
-    read: fn(&mut R, &mut blocks::DecodeCtx, &[u8; 4]) -> Result<(), String>,
+    write: Option<Writer>,
+    read: Reader,
+    before: Option<fn(&mut blocks::DecodeCtx)>,
+}
+type Writer = fn(&mut W, &blocks::EncodeCtx, &[u8; 4]);
+type Reader = fn(&mut R, &mut blocks::DecodeCtx) -> Result<(), String>;
+
+const fn rw(tag: &'static [u8; 4], write: Writer, read: Reader) -> Block {
+    Block { tag, write: Some(write), read, before: None }
 }
 
-const fn rw(
-    tag: &'static [u8; 4],
-    write: fn(&mut W, &blocks::EncodeCtx, &[u8; 4]),
-    read: fn(&mut R, &mut blocks::DecodeCtx, &[u8; 4]) -> Result<(), String>,
-) -> Block {
-    Block { tag, write: Some(write), read }
+const fn ro(tag: &'static [u8; 4], read: Reader) -> Block {
+    Block { tag, write: None, read, before: None }
 }
 
-const fn ro(
-    tag: &'static [u8; 4],
-    read: fn(&mut R, &mut blocks::DecodeCtx, &[u8; 4]) -> Result<(), String>,
-) -> Block {
-    Block { tag, write: None, read }
+const fn after(before: fn(&mut blocks::DecodeCtx), block: Block) -> Block {
+    Block { before: Some(before), ..block }
 }
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
@@ -347,24 +348,24 @@ pub const BLOCKS: [Block; 76] = [
     rw(b"LNK1", blocks::early::write_lnk1, blocks::early::read_lnk1),
     rw(b"LAU1", blocks::early::write_lau1, blocks::early::read_lau1),
     rw(b"LHS1", blocks::early::write_lhs1, blocks::early::read_lhs1),
-    ro(b"LBS1", blocks::early::read_lbs1),
-    rw(b"LBS2", blocks::early::write_lbs2, blocks::early::read_lbs2),
+    ro(b"LBS1", blocks::early::read_lbs::<false>),
+    rw(b"LBS2", blocks::early::write_lbs2, blocks::early::read_lbs::<true>),
     rw(b"LRT1", blocks::early::write_lrt1, blocks::early::read_lrt1),
     rw(b"LGR1", blocks::early::write_lgr1, blocks::early::read_lgr1),
     rw(b"LGL1", blocks::early::write_lgl1, blocks::early::read_lgl1),
     rw(b"LOR1", blocks::early::write_lor1, blocks::early::read_lor1),
     rw(b"LPH1", blocks::early::write_lph1, blocks::early::read_lph1),
     rw(b"LSP1", blocks::early::write_lsp1, blocks::early::read_lsp1),
-    ro(b"LFR1", blocks::early::read_lfr),
-    ro(b"LFR2", blocks::early::read_lfr),
-    rw(b"LFR3", blocks::early::write_lfr3, blocks::early::read_lfr),
+    ro(b"LFR1", blocks::early::read_lfr::<1>),
+    ro(b"LFR2", blocks::early::read_lfr::<2>),
+    rw(b"LFR3", blocks::early::write_lfr3, blocks::early::read_lfr::<3>),
     rw(b"BLD1", blocks::early::write_bld1, blocks::early::read_bld1),
-    rw(b"LBD1", blocks::early::write_lbd1, blocks::early::read_lbd1),
+    after(blocks::early::undate_planned, rw(b"LBD1", blocks::early::write_lbd1, blocks::early::read_lbd1)),
     rw(b"LBP1", blocks::early::write_lbp1, blocks::early::read_lbp1),
     ro(b"LHO1", blocks::early::read_lho1),
     ro(b"LMN1", blocks::early::read_lmn1),
     rw(b"LBH1", blocks::early::write_lbh1, blocks::early::read_lbh1),
-    rw(b"LOW1", blocks::early::write_low1, blocks::early::read_low1),
+    after(blocks::early::default_ways, rw(b"LOW1", blocks::early::write_low1, blocks::early::read_low1)),
     rw(b"LSL1", blocks::early::write_lsl1, blocks::early::read_lsl1),
     ro(b"LPC1", blocks::early::read_lpc1),
     ro(b"LTW1", blocks::early::read_ltw1),
@@ -397,24 +398,24 @@ pub const BLOCKS: [Block; 76] = [
     rw(b"LPX1", blocks::mid::write_lpx1, blocks::mid::read_lpx1),
     ro(b"LPF1", blocks::mid::read_lpf1),
     rw(b"LXS1", blocks::mid::write_lxs1, blocks::mid::read_lxs1),
-    rw(b"LRW1", blocks::mid::write_lrw1, blocks::mid::read_lrw1),
+    rw(b"LRW1", blocks::mid::write_lrw::<0>, blocks::mid::read_lrw::<0>),
     rw(b"LFC1", blocks::mid::write_lfc1, blocks::mid::read_lfc1),
     rw(b"LMP1", blocks::mid::write_lmp1, blocks::mid::read_lmp1),
     rw(b"LBO2", blocks::mid::write_lbo2, blocks::mid::read_lbo2),
     rw(b"LEX1", blocks::mid::write_lex1, blocks::mid::read_lex1),
-    rw(b"LRW2", blocks::mid::write_lrw2, blocks::mid::read_lrw2),
+    rw(b"LRW2", blocks::mid::write_lrw::<1>, blocks::mid::read_lrw::<1>),
     ro(b"LTW2", blocks::late::read_ltw2),
     rw(b"LSS1", blocks::late::write_lss1, blocks::late::read_lss1),
     rw(b"LPF2", blocks::late::write_lpf2, blocks::late::read_lpf2),
     ro(b"LXS2", blocks::late::read_lxs2),
-    ro(b"LTE1", blocks::late::read_lte1),
-    rw(b"LTE2", blocks::late::write_lte2, blocks::late::read_lte2),
+    ro(b"LTE1", blocks::late::read_lte::<false>),
+    rw(b"LTE2", blocks::late::write_lte2, blocks::late::read_lte::<true>),
     rw(b"LRS1", blocks::late::write_lrs1, blocks::late::read_lrs1),
     rw(b"LBZ1", blocks::late::write_lbz1, blocks::late::read_lbz1),
-    rw(b"LBL1", blocks::late::write_lbl1, blocks::late::read_lbl1),
+    after(blocks::late::default_circles, rw(b"LBL1", blocks::late::write_lbl1, blocks::late::read_lbl1)),
     rw(b"LKU1", blocks::late::write_lku1, blocks::late::read_lku1),
     rw(b"LXD1", blocks::late::write_lxd1, blocks::late::read_lxd1),
-    ro(b"LLT1", blocks::late::read_llt1),
+    after(blocks::late::share_run_ends, ro(b"LLT1", blocks::late::read_llt1)),
     rw(b"LLG1", blocks::late::write_llg1, blocks::late::read_llg1),
     rw(b"LPN1", blocks::late::write_lpn1, blocks::late::read_lpn1),
     rw(b"LEK1", blocks::late::write_lek1, blocks::late::read_lek1),
@@ -569,15 +570,65 @@ impl W {
     fn tag(&mut self, tag: &[u8; 4]) {
         self.0.extend_from_slice(tag);
     }
-    fn indices(&mut self, tag: &[u8; 4], ids: &[usize]) {
-        if ids.is_empty() {
-            return;
+    /// A counted list: how many items there are, then each as `put` writes it.
+    fn count<T>(&mut self, items: impl IntoIterator<Item = T>, mut put: impl FnMut(&mut W, T)) {
+        let items: Vec<T> = items.into_iter().collect();
+        self.u(items.len() as u64);
+        for x in items {
+            put(self, x);
         }
-        self.tag(tag);
-        self.u(ids.len() as u64);
-        for &i in ids {
-            self.u(i as u64);
+    }
+    /// The block `tag` with its counted list, left out for an empty one; whether it was written.
+    fn list<T>(&mut self, tag: &[u8; 4], items: impl IntoIterator<Item = T>, put: impl FnMut(&mut W, T)) -> bool {
+        let mut items = items.into_iter().peekable();
+        let any = items.peek().is_some();
+        if any {
+            self.tag(tag);
+            self.count(items, put);
         }
+        any
+    }
+    /// A `list` of the `ids` (`blocks::picked`) with a number, each its place in the save and the number.
+    fn numbers(&mut self, tag: &[u8; 4], ids: &[u32], of: impl Fn(u32) -> Option<u64>) -> bool {
+        self.list(tag, blocks::picked(ids, of), |w, (i, v)| w.all([i, v]))
+    }
+    /// A `list` of the places in the save of the `ids` that are `marked`.
+    fn marked(&mut self, tag: &[u8; 4], ids: &[u32], marked: impl Fn(u32) -> bool) {
+        self.list(tag, blocks::picked(ids, |id| marked(id).then_some(())), |w, (i, ())| w.u(i));
+    }
+    /// A `list` of the `ids` that have a list of their own, each its place in the save and that list, counted.
+    fn lists<T>(&mut self, tag: &[u8; 4], ids: &[u32], of: impl Fn(u32) -> Vec<T>, put: impl Fn(&mut W, T)) {
+        self.list(tag, blocks::picked(ids, |id| Some(of(id)).filter(|v| !v.is_empty())), |w, (i, v)| {
+            w.u(i);
+            w.count(v, &put);
+        });
+    }
+    /// Numbers one after another, with no count.
+    fn all(&mut self, v: impl IntoIterator<Item = impl Into<u64>>) {
+        v.into_iter().for_each(|x| self.u(x.into()));
+    }
+    /// A counted list of numbers, each as the step from the last.
+    fn deltas(&mut self, v: impl IntoIterator<Item = u32>) {
+        let mut prev = 0i64;
+        self.count(v, |w, x| {
+            w.i(x as i64 - prev);
+            prev = x as i64;
+        });
+    }
+    /// A point as the mm step from `at`, which moves to it.
+    fn step(&mut self, at: &mut [f64; 2], p: [f64; 2]) {
+        self.mm(p[0] - at[0]);
+        self.mm(p[1] - at[1]);
+        *at = p;
+    }
+    fn points(&mut self, pts: impl IntoIterator<Item = [f64; 2]>) {
+        let mut at = [0.0; 2];
+        self.count(pts, |w, p| w.step(&mut at, p));
+    }
+    /// A line group's bullet.
+    fn look(&mut self, look: &GroupLook) {
+        self.s(&look.symbol);
+        self.u(look.colour.map_or(0, |c| c as u64 + 1));
     }
     fn u(&mut self, mut v: u64) {
         loop {
@@ -624,6 +675,37 @@ impl R<'_> {
         }
         Ok(())
     }
+    /// A counted list (`W::count`).
+    fn list<T>(&mut self, mut item: impl FnMut(&mut Self) -> Result<T, String>) -> Result<Vec<T>, String> {
+        (0..self.u()?).map(|_| item(self)).collect()
+    }
+    /// `N` items one after another, with no count.
+    fn array<T: Default, const N: usize>(&mut self, item: impl Fn(&mut Self) -> Result<T, String>) -> Result<[T; N], String> {
+        let mut out = std::array::from_fn(|_| T::default());
+        for x in &mut out {
+            *x = item(self)?;
+        }
+        Ok(out)
+    }
+    /// `W::deltas`'s numbers, as written (a damaged save's can be any size).
+    fn deltas(&mut self) -> Result<Vec<u32>, String> {
+        let mut prev = 0i64;
+        self.list(|r| {
+            prev += r.i()?;
+            Ok(prev as u32)
+        })
+    }
+    fn step(&mut self, at: &mut [f64; 2]) -> Result<[f64; 2], String> {
+        *at = [quant(at[0] + self.mm()?), quant(at[1] + self.mm()?)];
+        Ok(*at)
+    }
+    fn points(&mut self) -> Result<Vec<[f64; 2]>, String> {
+        let mut at = [0.0; 2];
+        self.list(|r| r.step(&mut at))
+    }
+    fn look(&mut self) -> Result<GroupLook, String> {
+        Ok(GroupLook { symbol: self.s()?, colour: self.u()?.checked_sub(1).map(|c| (c as u32) & 0xff_ffff) })
+    }
     fn skip_rest(&mut self) {
         self.1 = self.0.len();
     }
@@ -650,6 +732,15 @@ impl R<'_> {
     }
     fn u32(&mut self) -> Result<u32, String> {
         u32::try_from(self.u()?).map_err(|_| "a number too big".to_string())
+    }
+    fn u32_capped(&mut self) -> Result<u32, String> {
+        Ok(self.u()?.min(u32::MAX as u64) as u32)
+    }
+    fn u16_capped(&mut self) -> Result<u16, String> {
+        Ok(self.u()?.min(u16::MAX as u64) as u16)
+    }
+    fn bits(&mut self) -> Result<f32, String> {
+        Ok(f32::from_bits(self.u32()?))
     }
     fn i(&mut self) -> Result<i64, String> {
         let u = self.u()?;
@@ -736,8 +827,8 @@ fn face_saveable(face: u16) -> bool {
     face != 0 && super::net::face_valid(face)
 }
 
-/// Shared `LEX1` validity check: only live rail lines hold daily schedules.
-fn daily_saveable(net: &Network, l: u32) -> bool {
+/// A line that is there and no bus or ferry line.
+fn live_rail(net: &Network, l: u32) -> bool {
     let i = l as usize;
     net.line_ok(l)
         && net.line_bus[i].is_none()

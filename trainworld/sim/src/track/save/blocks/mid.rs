@@ -1,14 +1,17 @@
 //! Trailing blocks `LGN1` through `LRW2`, each writer paired with its reader.
 
 use super::super::super::bus::keep::{KeepLink, KeptStop};
-use super::super::super::bus::HandAt;
-use super::super::super::geom::{Lv, Pi};
+use super::super::super::bus::{self, HandAt, HandStop};
+use super::super::super::daily::DailySchedule;
+use super::super::super::ferry::Boat;
 use super::super::super::moves::{self, Move, MoveKind};
-use super::super::super::net::{EdgeData, GroupLook, OuterGroup, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY};
+use super::super::super::net::{pack_only, Bundle, OuterGroup, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY};
 use super::super::super::params::*;
-use super::super::decode::lv_in;
-use super::super::{daily_saveable, face_saveable, keyed_piece, plat_place, put_place, put_slot, resolve_place, OutPlace, R, W};
-use super::{DecodeCtx, EncodeCtx};
+use super::super::super::vias::Via;
+use super::super::decode::{lv_in, pis_from};
+use super::super::encode::put_pis;
+use super::super::{face_saveable, keyed_piece, live_rail, put_place, put_slot, resolve_place, OutPlace, R, W};
+use super::{picked, DecodeCtx, EncodeCtx};
 
 // --- LGN1 ---
 
@@ -24,30 +27,19 @@ pub(crate) fn write_lgn1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
             inner = o.group;
         }
     }
-    if nested.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(nested.len() as u64);
-    for (g, o) in nested {
-        w.u(g as u64);
-        w.u(o.group as u64);
+    w.list(tag, nested, |w, (g, o)| {
+        w.all([g, o.group]);
         w.s(&o.name);
-        w.s(&o.look.symbol);
-        w.u(o.look.colour.map_or(0, |col| col as u64 + 1));
-    }
+        w.look(&o.look);
+    });
 }
 
-pub(crate) fn read_lgn1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lgn1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     let mut up: Vec<(u32, OuterGroup)> = vec![];
     for _ in 0..r.u()? {
-        let (g, group, name, symbol, col) = (r.u32()?, r.u32()?, r.s()?, r.s()?, r.u()?);
-        let look = GroupLook { symbol, colour: col.checked_sub(1).map(|v| (v as u32) & 0xff_ffff) };
-        if g != 0 && group != 0 && !up.iter().any(|x| x.0 == g) {
-            up.push((g, OuterGroup { group, name, look }));
+        let (g, o) = (r.u32()?, OuterGroup { group: r.u32()?, name: r.s()?, look: r.look()? });
+        if g != 0 && o.group != 0 && !up.iter().any(|x| x.0 == g) {
+            up.push((g, o));
         }
     }
     for i in 0..c.n_lines {
@@ -69,36 +61,13 @@ pub(crate) fn read_lgn1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LRA1 ---
 
 pub(crate) fn write_lra1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let ramped: Vec<(usize, u16)> = c
-        .edges
-        .iter()
-        .enumerate()
-        .filter(|(_, &e)| c.net.edge_ramp[e as usize] > 0)
-        .map(|(i, &e)| (i, c.net.edge_ramp[e as usize]))
-        .collect();
-    if ramped.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(ramped.len() as u64);
-    for (i, v) in ramped {
-        w.u(i as u64);
-        w.u(v as u64);
-    }
+    w.numbers(tag, c.edges, |e| Some(c.net.edge_ramp[e as usize] as u64).filter(|&v| v > 0));
 }
 
-pub(crate) fn read_lra1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lra1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
-        let i = r.ux()?;
-        let v = r.u()?.min(u16::MAX as u64) as u16;
-        if i < c.n_edges {
-            if let Some(d) = c.net.edge_data(i as u32) {
-                c.net.set_edge(i as u32, Some(EdgeData { ramp: v, ..d })).map_err(|e| format!("{e:?}"))?;
-            }
-        }
+        let (i, v) = (r.ux()?, r.u16_capped()?);
+        c.edit_edge(i, |d| d.ramp = v)?;
     }
     Ok(())
 }
@@ -112,34 +81,20 @@ pub(crate) fn write_lwp1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     w.tag(tag);
     let slots: Vec<usize> = c.net.slots().collect();
     w.u(slots.iter().map(|&s| 1u64 << s).sum());
-    let rest = |l: u32| [c.net.line_phase_rest_of(l), c.net.line_split_rest_of(l)];
-    let week = |l: u32| [c.net.line_phase_of(l), c.net.line_split_of(l)];
-    let other: Vec<(usize, u32)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|(_, &l)| {
-            let (a, b) = (rest(l), week(l));
-            slots.iter().any(|&k| (0..2).any(|j| a[j][k].to_bits() != b[j][k].to_bits()))
-        })
-        .map(|(i, &l)| (i, l))
-        .collect();
-    w.u(other.len() as u64);
-    for (i, l) in other {
-        w.u(i as u64);
-        let [phase, split] = rest(l);
+    let differs = picked(c.lines, |l| {
+        let rest = [c.net.line_phase_rest_of(l), c.net.line_split_rest_of(l)];
+        let week = [c.net.line_phase_of(l), c.net.line_split_of(l)];
+        slots.iter().any(|&k| (0..2).any(|j| rest[j][k].to_bits() != week[j][k].to_bits())).then_some(rest)
+    });
+    w.count(differs, |w, (i, [phase, split])| {
+        w.u(i);
         for &k in &slots {
-            for x in [phase[k], split[k], 0.0] {
-                w.u(x.to_bits() as u64);
-            }
+            w.all([phase[k], split[k], 0.0].map(f32::to_bits));
         }
-    }
+    });
 }
 
-pub(crate) fn read_lwp1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lwp1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     let mask = r.u()?;
     let slots: Vec<usize> = (0..64).filter(|&k| mask >> k & 1 == 1).collect();
     // every line's as on weekdays bar those listed
@@ -150,7 +105,7 @@ pub(crate) fn read_lwp1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
         // (its weekends' own, in place of the weekdays' that `LPC1` and `LPD1` give)
         c.net.held_rest_old.remove(&(i as u32));
         for &k in &slots {
-            let (p, s, held) = (f32::from_bits(r.u32()?), f32::from_bits(r.u32()?), f32::from_bits(r.u32()?));
+            let [p, s, held] = r.array(R::bits)?;
             if i < c.n_lines && k < SLOTS && c.net.slot_worked(k) {
                 (c.net.line_phase_rest[i][k], c.net.line_split_rest[i][k]) = (p, s);
                 if held != 0.0 {
@@ -165,34 +120,12 @@ pub(crate) fn read_lwp1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LFB1 ---
 
 pub(crate) fn write_lfb1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let boats: Vec<(usize, u8)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &l)| {
-            c.net.line_ferry[l as usize]
-                .as_ref()
-                .filter(|r| r.boat != super::super::super::ferry::Boat::Medium)
-                .map(|r| (i, r.boat.code()))
-        })
-        .collect();
-    if boats.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(boats.len() as u64);
-    for (i, b) in boats {
-        w.u(i as u64);
-        w.u(b as u64);
-    }
+    w.numbers(tag, c.lines, |l| c.net.line_ferry[l as usize].as_ref().filter(|r| r.boat != Boat::Medium).map(|r| r.boat.code() as u64));
 }
 
-pub(crate) fn read_lfb1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lfb1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
-        let (i, b) = (r.ux()?, super::super::super::ferry::Boat::from_code(r.u()?));
+        let (i, b) = (r.ux()?, Boat::from_code(r.u()?));
         if let (Some(Some(route)), Some(b)) = (c.net.line_ferry.get_mut(i).filter(|_| i < c.n_lines), b) {
             route.boat = b;
         }
@@ -203,20 +136,10 @@ pub(crate) fn read_lfb1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LBR1 ---
 
 pub(crate) fn write_lbr1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let brt: Vec<usize> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|(_, &l)| c.net.is_brt(l))
-        .map(|(i, _)| i)
-        .collect();
-    w.indices(tag, &brt);
+    w.marked(tag, c.lines, |l| c.net.is_brt(l));
 }
 
-pub(crate) fn read_lbr1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lbr1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     r.each_index(|i| {
         if let Some(Some(route)) = c.net.line_bus.get_mut(i).filter(|_| i < c.n_lines) {
             route.brt = true;
@@ -227,33 +150,15 @@ pub(crate) fn read_lbr1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LBT1 ---
 
 pub(crate) fn write_lbt1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let roads: Vec<(usize, f64)> = c
-        .nodes
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &n)| c.net.station_road(n).filter(|_| c.net.is_station(n)).map(|h| (i, h)))
-        .collect();
-    if roads.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(roads.len() as u64);
-    for (i, h) in roads {
-        w.u(i as u64);
-        w.u((h as f32).to_bits() as u64);
-    }
+    w.numbers(tag, c.nodes, |n| c.net.station_road(n).filter(|_| c.net.is_station(n)).map(|h| (h as f32).to_bits() as u64));
 }
 
-pub(crate) fn read_lbt1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lbt1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
-        let i = r.ux()?;
-        let h = f32::from_bits(r.u32()?) as f64;
-        if i < c.net.node_count() && c.net.is_station(i as u32) && h.is_finite() {
-            let d = StationData { road: Some(h), ..c.net.station_data(i as u32).unwrap() };
-            c.net.set_station(i as u32, Some(d)).map_err(|e| format!("{e:?}"))?;
+        let (i, h) = (r.ux()?, r.bits()? as f64);
+        if let Some(n) = c.station_at(i).filter(|_| h.is_finite()) {
+            let d = StationData { road: Some(h), ..c.net.station_data(n).unwrap() };
+            c.net.set_station(n, Some(d)).map_err(|e| format!("{e:?}"))?;
         }
     }
     Ok(())
@@ -262,20 +167,10 @@ pub(crate) fn read_lbt1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LBQ1 ---
 
 pub(crate) fn write_lbq1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let bp: Vec<usize> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|(_, &l)| c.net.brt_bp(l))
-        .map(|(i, _)| i)
-        .collect();
-    w.indices(tag, &bp);
+    w.marked(tag, c.lines, |l| c.net.brt_bp(l));
 }
 
-pub(crate) fn read_lbq1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lbq1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     r.each_index(|i| {
         if let Some(Some(route)) = c.net.line_bus.get_mut(i).filter(|_| i < c.n_lines) {
             // on a constructed route only; a planned one's BRT is its own
@@ -290,21 +185,13 @@ pub(crate) fn read_lbq1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 
 // --- LBO1 (read-only) ---
 
-pub(crate) fn read_lbo1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lbo1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
         for _ in 0..r.u()? {
             let (j, k) = (r.ux()?, r.u()?);
-            if i >= c.n_lines || c.net.line_bus[i].is_some() || c.net.line_ferry[i].is_some() || (k != BOARD_ONLY as u64 && k != ALIGHT_ONLY as u64) {
-                continue;
-            }
-            if let Some(&s) = c.net.line_stops(i as u32).get(j) {
-                if !c.net.line_only[i].iter().any(|x| x.0 == s) {
-                    c.net.line_only[i].push((s, crate::track::net::pack_only(k as u8, k as u8)));
-                }
+            if let Some(s) = c.rail_stop(i, j).filter(|_| k == BOARD_ONLY as u64 || k == ALIGHT_ONLY as u64) {
+                c.add_only(i, s, pack_only(k as u8, k as u8));
             }
         }
     }
@@ -313,47 +200,22 @@ pub(crate) fn read_lbo1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 
 // --- LBE1 ---
 
-pub(crate) fn write_lbe1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let pinned: Vec<(usize, Vec<[f64; 2]>)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &l)| {
-            let hand = c.net.line_bus[l as usize].as_ref()?.hand.as_ref()?;
-            let exact: Vec<[f64; 2]> = hand.iter().filter(|h| h.at == HandAt::Exact).map(|h| h.p).collect();
-            (!exact.is_empty()).then_some((i, exact))
-        })
-        .collect();
-    if pinned.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(pinned.len() as u64);
-    for (i, stops) in pinned {
-        w.u(i as u64);
-        w.u(stops.len() as u64);
-        let (mut px, mut py) = (0.0, 0.0);
-        for p in stops {
-            w.mm(p[0] - px);
-            w.mm(p[1] - py);
-            (px, py) = (p[0], p[1]);
-        }
-    }
+/// The stops the player placed on bus line `l`, in order; empty for any other line.
+fn hand<'a>(c: &EncodeCtx<'a>, l: u32) -> &'a [HandStop] {
+    c.net.line_bus[l as usize].as_ref().and_then(|b| b.hand.as_deref()).unwrap_or_default()
 }
 
-pub(crate) fn read_lbe1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn write_lbe1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let exact = |l: u32| -> Vec<[f64; 2]> { hand(c, l).iter().filter(|h| h.at == HandAt::Exact).map(|h| h.p).collect() };
+    w.list(tag, picked(c.lines, |l| Some(exact(l)).filter(|v| !v.is_empty())), |w, (i, stops)| {
+        w.u(i);
+        w.points(stops);
+    });
+}
+
+pub(crate) fn read_lbe1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
-        let i = r.ux()?;
-        let mut stops = vec![];
-        let (mut px, mut py) = (0.0, 0.0);
-        for _ in 0..r.u()? {
-            let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
-            (px, py) = (x, y);
-            stops.push([x, y]);
-        }
+        let (i, stops) = (r.ux()?, r.points()?);
         if let Some(Some(b)) = c.net.line_bus.get_mut(i) {
             for h in b.hand.iter_mut().flatten().filter(|h| stops.contains(&h.p)) {
                 h.at = HandAt::Exact;
@@ -366,42 +228,17 @@ pub(crate) fn read_lbe1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LBA1 ---
 
 pub(crate) fn write_lba1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let at: Vec<(usize, Vec<(usize, u32)>)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &l)| {
-            let hand = c.net.line_bus[l as usize].as_ref()?.hand.as_ref()?;
-            let at: Vec<(usize, u32)> = hand
-                .iter()
-                .enumerate()
-                .filter_map(|(k, h)| match h.at {
-                    HandAt::Station(n) if c.net.is_station(n) => Some((k, n)),
-                    _ => None,
-                })
-                .collect();
-            (!at.is_empty()).then_some((i, at))
-        })
-        .collect();
-    if at.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(at.len() as u64);
-    for (i, stops) in at {
-        w.u(i as u64);
-        w.u(stops.len() as u64);
-        for (k, n) in stops {
-            w.u(k as u64);
-            w.u(c.node_id[n as usize] as u64);
-        }
-    }
+    let at = |l: u32| -> Vec<(usize, u32)> {
+        let station = |h: &HandStop| match h.at {
+            HandAt::Station(n) if c.net.is_station(n) => Some(n),
+            _ => None,
+        };
+        hand(c, l).iter().enumerate().filter_map(|(k, h)| Some((k, station(h)?))).collect()
+    };
+    w.lists(tag, c.lines, at, |w, (k, n)| w.all([k as u64, c.node_id[n as usize] as u64]));
 }
 
-pub(crate) fn read_lba1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lba1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
         for _ in 0..r.u()? {
@@ -424,30 +261,13 @@ pub(crate) fn write_lby1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         HandAt::Station(n) if c.net.is_station(n) => c.node_id[n as usize] as u64 + 1,
         _ => 0,
     };
-    let ends: Vec<(usize, [u64; 2])> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &l)| Some((i, c.net.line_bus[l as usize].as_ref()?.ends.map(node))))
-        .filter(|(_, ends)| *ends != [0; 2])
-        .collect();
-    if ends.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(ends.len() as u64);
-    for (i, ends) in ends {
-        w.u(i as u64);
-        for n in ends {
-            w.u(n);
-        }
-    }
+    w.list(tag, picked(c.lines, |l| Some(c.net.line_bus[l as usize].as_ref()?.ends.map(node)).filter(|e| *e != [0; 2])), |w, (i, ends)| {
+        w.u(i);
+        w.all(ends);
+    });
 }
 
-pub(crate) fn read_lby1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lby1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
         for k in 0..2 {
@@ -468,46 +288,25 @@ pub(crate) fn write_lbk1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         .keep_ids()
         .filter(|&k| c.net.keep(k).is_some_and(|p| !p.name.trim().is_empty()) || !c.net.keep_links(k).is_empty())
         .collect();
-    if keeps.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(keeps.len() as u64);
-    let (mut px, mut py) = (0.0, 0.0);
-    for &k in &keeps {
+    let mut at = [0.0; 2];
+    w.list(tag, &keeps, |w, &k| {
         let p = c.net.keep(k).unwrap();
-        w.mm(p.x - px);
-        w.mm(p.y - py);
-        (px, py) = (p.x, p.y);
+        w.step(&mut at, [p.x, p.y]);
         w.s(&p.name);
-        let live: Vec<(u64, u64)> = p
-            .links
-            .iter()
-            .copied()
-            .filter(|&l| c.net.link_live(l))
-            .filter_map(|l| match l {
-                KeepLink::Station(n) => Some((0, c.node_id[n as usize] as u64)),
-                KeepLink::Keep(o) => keeps.iter().position(|&x| x == o).filter(|_| o != k).map(|i| (1, i as u64)),
-            })
-            .collect();
-        w.u(live.len() as u64);
-        for (kind, i) in live {
-            w.u(kind);
-            w.u(i);
-        }
-    }
+        let live = p.links.iter().filter(|&&l| c.net.link_live(l)).filter_map(|&l| match l {
+            KeepLink::Station(n) => Some([0, c.node_id[n as usize] as u64]),
+            KeepLink::Keep(o) => keeps.iter().position(|&x| x == o).filter(|_| o != k).map(|i| [1, i as u64]),
+        });
+        w.count(live, |w, link| w.all(link));
+    });
 }
 
-pub(crate) fn read_lbk1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lbk1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     let n = r.ux()?;
-    let (mut px, mut py) = (0.0, 0.0);
+    let mut at = [0.0; 2];
     let mut keeps = Vec::with_capacity(n.min(1 << 16));
     for j in 0..n as u64 {
-        let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
-        (px, py) = (x, y);
+        let [x, y] = r.step(&mut at)?;
         let name = r.s()?;
         let mut links = vec![];
         for _ in 0..r.u()? {
@@ -538,22 +337,10 @@ pub(crate) fn read_lbk1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LAP1 ---
 
 pub(crate) fn write_lap1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let apart: Vec<[u32; 2]> = c.net.apart_live().collect();
-    if apart.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(apart.len() as u64);
-    for [a, b] in apart {
-        w.u(c.node_id[a as usize] as u64);
-        w.u(c.node_id[b as usize] as u64);
-    }
+    w.list(tag, c.net.apart_live(), |w, pair| w.all(pair.map(|n| c.node_id[n as usize])));
 }
 
-pub(crate) fn read_lap1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lap1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let (a, b) = (r.u32()?, r.u32()?);
         // a pair naming no station is dropped rather than refusing the whole save
@@ -567,25 +354,15 @@ pub(crate) fn read_lap1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LAF1 ---
 
 pub(crate) fn write_laf1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let off: Vec<usize> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|(_, &l)| c.net.line_bus[l as usize].as_ref().is_some_and(|r| r.hand.is_some() && r.first_off))
-        .map(|(i, _)| i)
-        .collect();
-    w.indices(tag, &off);
+    w.marked(tag, c.lines, |l| c.net.line_bus[l as usize].as_ref().is_some_and(|r| r.hand.is_some() && r.first_off));
 }
 
-pub(crate) fn read_laf1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_laf1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     r.each_index(|i| {
         if let Some(Some(route)) = c.net.line_bus.get_mut(i).filter(|_| i < c.n_lines) {
             route.first_off = true;
         }
-        if c.net.line_bus.get(i).and_then(|b| b.as_ref()).is_some_and(|r| !super::super::super::bus::first_off_ok(c.net, i as u32, r)) {
+        if c.net.line_bus.get(i).and_then(|b| b.as_ref()).is_some_and(|r| !bus::first_off_ok(c.net, i as u32, r)) {
             c.net.line_bus[i].as_mut().unwrap().first_off = false;
         }
     })
@@ -594,46 +371,25 @@ pub(crate) fn read_laf1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LOF1 ---
 
 pub(crate) fn write_lof1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let held: Vec<(usize, usize, f32, Option<f32>)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .flat_map(|(i, &l)| {
-            (0..SLOTS).flat_map(move |s| {
-                let day = c.net.offset_at(l, s).map(|o| (i, s, o, None));
-                let rest = c
-                    .net
-                    .offset_rest_at(l, s)
-                    .map(|o| (i, s + SLOTS, o, Some(c.net.line_hold_rest.get(l as usize).map_or(0.0, |h| h[s]))));
-                [day, rest]
-            })
+    let held = c.lines.iter().enumerate().flat_map(|(i, &l)| {
+        (0..SLOTS).flat_map(move |s| {
+            let day = c.net.offset_at(l, s).map(|o| (i, s, o, None));
+            let hold = || c.net.line_hold_rest.get(l as usize).map_or(0.0, |h| h[s]);
+            [day, c.net.offset_rest_at(l, s).map(|o| (i, s + SLOTS, o, Some(hold())))]
         })
-        .flatten()
-        .collect();
-    if held.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(held.len() as u64);
-    for (i, s, o, p) in held {
-        w.u(i as u64);
-        w.u(s as u64);
-        w.u(o.to_bits() as u64);
-        if let Some(p) = p {
-            w.u(p.to_bits() as u64);
-        }
-    }
+    });
+    w.list(tag, held.flatten(), |w, (i, s, o, p)| {
+        w.all([i as u64, s as u64, o.to_bits() as u64]);
+        w.all(p.map(f32::to_bits));
+    });
 }
 
-pub(crate) fn read_lof1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lof1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
-        let (i, s, o) = (r.ux()?, r.ux()?, f32::from_bits(r.u32()?));
+        let (i, s, o) = (r.ux()?, r.ux()?, r.bits()?);
         // T-4510: a weekend slot has its held phase after the offset
         let rest = s >= SLOTS;
-        let (s, p) = if rest { (s - SLOTS, f32::from_bits(r.u32()?)) } else { (s, 0.0) };
+        let (s, p) = if rest { (s - SLOTS, r.bits()?) } else { (s, 0.0) };
         // a slot this build does not work out is left to the spacing, as is a line not there
         if i < c.n_lines && s < SLOTS && c.net.slot_worked(s) && o.is_finite() && p.is_finite() {
             if rest {
@@ -668,29 +424,18 @@ pub(crate) fn write_lbn1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         }
     }
     w.tag(tag);
-    w.u(order.len() as u64);
-    for id in order {
-        let p = &pieces[&id];
-        w.u(p.len() as u64);
-        for &(i, slot) in p {
-            w.u(i as u64);
-            w.u(slot as u64);
-        }
-    }
+    w.count(order, |w, id| w.count(&pieces[&id], |w, &(i, slot)| w.all([i as u64, slot as u64])));
 }
 
-pub(crate) fn read_lbn1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lbn1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     // a damaged block costs only the bundles, found again on load as for a save from before them
-    let mut read = || -> Result<Vec<(u32, super::super::super::net::Bundle)>, String> {
+    let mut read = || -> Result<Vec<(u32, Bundle)>, String> {
         let mut out = vec![];
         for id in 1..=r.u()?.min(u32::MAX as u64 - 1) as u32 {
             for _ in 0..r.u()? {
                 let (i, slot) = (r.ux()?, r.u()?.min(u8::MAX as u64) as u8);
                 if i < c.n_edges && c.net.edge_ok(i as u32) {
-                    out.push((i as u32, super::super::super::net::Bundle { id, slot }));
+                    out.push((i as u32, Bundle { id, slot }));
                 }
             }
         }
@@ -715,36 +460,18 @@ pub(crate) fn write_lmv1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     for (i, &l) in c.lines.iter().enumerate() {
         moved.extend(c.net.stored_moves(l as usize).iter().filter(|m| moves::saveable(m)).map(|&m| (i, m)));
     }
-    let spaced: Vec<usize> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|&(_, &l)| c.net.autospace(l as usize))
-        .map(|(i, _)| i)
-        .collect();
+    let spaced: Vec<_> = picked(c.lines, |l| c.net.autospace(l as usize).then_some(())).collect();
     if moved.is_empty() && spaced.is_empty() {
         return;
     }
     w.tag(tag);
-    w.u(moved.len() as u64);
-    for (i, m) in moved {
-        w.u(i as u64);
-        w.u(m.run as u64);
-        w.u((m.kind == MoveKind::With) as u64);
-        w.u(m.row as u64);
-        w.u(m.at.to_bits());
-        w.u(m.secs.to_bits() as u64);
-    }
-    w.u(spaced.len() as u64);
-    for i in spaced {
-        w.u(i as u64);
-    }
+    w.count(moved, |w, (i, m)| {
+        w.all([i as u64, m.run as u64, (m.kind == MoveKind::With) as u64, m.row as u64, m.at.to_bits(), m.secs.to_bits() as u64]);
+    });
+    w.count(spaced, |w, (i, ())| w.u(i));
 }
 
-pub(crate) fn read_lmv1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lmv1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     let mut by_line: Vec<Vec<Move>> = vec![vec![]; c.n_lines];
     for _ in 0..r.u()? {
         let (i, run, with, row) = (r.ux()?, r.u()?, r.u()?, r.u()?);
@@ -775,30 +502,13 @@ pub(crate) fn read_lmv1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LSJ1 ---
 
 pub(crate) fn write_lsj1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let joined: Vec<(u32, u32)> = c
-        .nodes
-        .iter()
-        .filter(|&&n| c.net.is_station(n))
-        .filter_map(|&n| {
-            let first = *c.net.station_nodes(c.net.station_of(n)?).iter().find(|&&m| c.net.is_station(m))?;
-            (first != n).then(|| (c.node_id[n as usize], c.node_id[first as usize]))
-        })
-        .collect();
-    if joined.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(joined.len() as u64);
-    for (i, f) in joined {
-        w.u(i as u64);
-        w.u(f as u64);
-    }
+    w.numbers(tag, c.nodes, |n| {
+        let first = *c.net.station_nodes(c.net.station_of(n)?).iter().find(|&&m| c.net.is_station(m))?;
+        (first != n && c.net.is_station(n)).then(|| c.node_id[first as usize] as u64)
+    });
 }
 
-pub(crate) fn read_lsj1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lsj1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let (i, f) = (r.u()? as u32, r.u()? as u32);
         // each stop node loaded as a station of its own, with the fields it shares (every block writes them per
@@ -816,45 +526,26 @@ pub(crate) fn read_lsj1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LPX1 ---
 
 pub(crate) fn write_lpx1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let more: Vec<(u32, Vec<OutPlace>)> = c
-        .nodes
-        .iter()
-        .filter_map(|&n| {
-            let at: Vec<OutPlace> = match c.net.load_table.stations.get(&n) {
-                Some(slots) if !slots.is_empty() => slots.iter().skip(2).copied().map(OutPlace::Slot).collect(),
-                _ => c
-                    .net
-                    .node_platforms(n)
-                    .skip(2)
-                    .filter_map(|x| x.1.at())
-                    .filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !c.net.edge_ok(*piece)))
-                    .map(OutPlace::At)
-                    .collect(),
-            };
-            (!at.is_empty()).then(|| (c.node_id[n as usize], at))
-        })
-        .collect();
-    if more.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(more.len() as u64);
-    for (i, at) in more {
-        w.u(i as u64);
-        w.u(at.len() as u64);
-        for a in at {
-            match a {
-                OutPlace::At(a) => put_place(w, c.net, c.edges, a),
-                OutPlace::Slot(s) => put_slot(w, s),
-            }
+    let more = |n: u32| -> Vec<OutPlace> {
+        match c.net.load_table.stations.get(&n) {
+            Some(slots) if !slots.is_empty() => slots.iter().skip(2).copied().map(OutPlace::Slot).collect(),
+            _ => c
+                .net
+                .node_platforms(n)
+                .skip(2)
+                .filter_map(|x| x.1.at())
+                .filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !c.net.edge_ok(*piece)))
+                .map(OutPlace::At)
+                .collect(),
         }
-    }
+    };
+    w.lists(tag, c.nodes, more, |w, a| match a {
+        OutPlace::At(a) => put_place(w, c.net, c.edges, a),
+        OutPlace::Slot(s) => put_slot(w, s),
+    });
 }
 
-pub(crate) fn read_lpx1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lpx1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let node = u32::try_from(r.u()?).ok();
         let (mut extra, mut slots) = (vec![], vec![]);
@@ -887,24 +578,14 @@ pub(crate) fn read_lpx1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 
 // --- LPF1 (read-only) ---
 
-pub(crate) fn read_lpf1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lpf1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
         for _ in 0..r.u()? {
-            let (j, side, slot) = (r.ux()?, r.u()?, r.u()?);
             // a rail line's stop, on a side 0 or 1, its place on a track there, the first for that station and side
-            let s = (i < c.n_lines && c.net.line_ok(i as u32) && c.net.line_bus[i].is_none() && c.net.line_ferry[i].is_none())
-                .then(|| c.net.line_stops(i as u32).get(j).copied())
-                .flatten();
-            match s.filter(|_| side < 2).and_then(|s| Some((s, plat_place(c.net, s, slot)?))) {
-                Some((s, place)) if !c.net.load_table.lines[i].plats.iter().any(|x| (x.0, x.1) == (s, side as u8)) => {
-                    c.net.load_table.lines[i].plats.push((s, side as u8, place));
-                }
-                _ => c.unknown += 1,
-            }
+            let (j, side, slot) = (r.ux()?, r.u()?, r.u()?);
+            let s = c.rail_stop(i, j);
+            c.add_plat(i, s, side, slot);
         }
     }
     Ok(())
@@ -913,20 +594,10 @@ pub(crate) fn read_lpf1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LXS1 ---
 
 pub(crate) fn write_lxs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let exact: Vec<usize> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|(_, &l)| c.net.line_exact[l as usize])
-        .map(|(i, _)| i)
-        .collect();
-    w.indices(tag, &exact);
+    w.marked(tag, c.lines, |l| c.net.line_exact[l as usize]);
 }
 
-pub(crate) fn read_lxs1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lxs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     r.each_index(|i| {
         // a rail line that is there and no share; any other index is data this build cannot place
         if c.whole_rail(i) {
@@ -937,66 +608,53 @@ pub(crate) fn read_lxs1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     })
 }
 
-// --- LRW1 ---
+// --- LRW1 / LRW2 ---
 
-pub(crate) fn write_lrw1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let vias: Vec<(usize, Vec<[u64; 4]>)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &l)| {
-            let st = c.net.line_stops(l);
-            let v: Vec<[u64; 4]> = c
-                .net
-                .line_vias(l)
-                .iter()
-                .filter(|v| v.run == 0)
-                .filter_map(|v| {
-                    let e = c.edge_id.get(v.piece as usize).copied().filter(|&e| e != u32::MAX && c.net.edge_ok(v.piece))?;
-                    let slot = c.net.edge_recs[v.piece as usize].slot_of(v.key)?;
-                    let idx = v.hop_idx as usize;
-                    let k = if idx + 1 < st.len() && (st[idx], st[idx + 1]) == v.hop {
-                        idx
-                    } else {
-                        st.windows(2).position(|win| (win[0], win[1]) == v.hop)?
-                    };
-                    Some([e as u64, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, k as u64])
-                })
-                .collect();
-            (!v.is_empty()).then_some((i, v))
-        })
-        .collect();
-    if vias.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(vias.len() as u64);
-    for (i, v) in vias {
-        w.u(i as u64);
-        w.u(v.len() as u64);
-        for x in v {
-            x.iter().for_each(|&n| w.u(n));
-        }
+/// The stops line `l`'s run `run` lists its waypoints' hops in.
+fn run_stops(net: &super::super::super::net::Network, l: u32, run: u8) -> Vec<u32> {
+    match &net.line_back[l as usize] {
+        _ if run == 0 => net.line_stops(l).to_vec(),
+        Some(b) => b.stops.clone(),
+        None => net.line_stops(l).iter().rev().copied().collect(),
     }
 }
 
-pub(crate) fn read_lrw1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn write_lrw<const RUN: u8>(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let vias = |l: u32| -> Vec<[u64; 4]> {
+        if !c.net.line_vias(l).iter().any(|v| v.run == RUN) {
+            return vec![];
+        }
+        let stops = run_stops(c.net, l, RUN);
+        let via = |v: &Via| {
+            let e = c.edge(v.piece)?;
+            let slot = c.net.edge_recs[v.piece as usize].slot_of(v.key)?;
+            let idx = v.hop_idx as usize;
+            // A return stop may use a picked stand-in station (`M` vs `S`), so its pair can differ from `stops`' there:
+            // the return run goes by position whenever that is in range.
+            let k = if idx + 1 < stops.len() && (RUN == 1 || (stops[idx], stops[idx + 1]) == v.hop) {
+                idx
+            } else {
+                stops.windows(2).position(|win| (win[0], win[1]) == v.hop)?
+            };
+            Some([e, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, k as u64])
+        };
+        c.net.line_vias(l).iter().filter(|v| v.run == RUN).filter_map(via).collect()
+    };
+    w.lists(tag, c.lines, vias, |w, via| w.all(via));
+}
+
+pub(crate) fn read_lrw<const RUN: u8>(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
+        // a rail line that is there and no share, a live piece's track and two stops side by side
+        let stops = if c.whole_rail(i) { run_stops(c.net, i as u32, RUN) } else { vec![] };
         for _ in 0..r.u()? {
             let (e, slot, dm, k) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
-            // a rail line that is there and no share, a live piece's track and two stops side by side
-            let rail = c.whole_rail(i);
-            let hop = rail
-                .then(|| k.checked_add(2).and_then(|end| c.net.line_stops(i as u32).get(k..end)).map(|win| (win[0], win[1])))
-                .flatten();
+            let hop = k.checked_add(2).and_then(|end| stops.get(k..end)).map(|win| (win[0], win[1]));
             let e = u32::try_from(e).ok().filter(|&e| c.net.edge_ok(e));
             let key = e.and_then(|e| c.net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
             match (hop, e.zip(key)) {
-                (Some(hop), Some((piece, key))) => c.net.line_vias[i].push(super::super::super::vias::Via { piece, key, s: dm as f32 / 10.0, hop, hop_idx: k as u32, run: 0 }),
+                (Some(hop), Some((piece, key))) => c.net.line_vias[i].push(Via { piece, key, s: dm as f32 / 10.0, hop, hop_idx: k as u32, run: RUN }),
                 _ => c.unknown += 1,
             }
         }
@@ -1007,63 +665,33 @@ pub(crate) fn read_lrw1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LFC1 ---
 
 pub(crate) fn write_lfc1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let faced: Vec<(u32, Vec<(u8, u16)>)> = c
-        .nodes
-        .iter()
-        .filter_map(|&n| {
-            let e = keyed_piece(c.net, n)?;
-            let v: Vec<(u8, u16)> = c
-                .net
-                .node_platforms(n)
-                .filter_map(|x| match x.1.at() {
-                    Some(PlatformAt::On { piece, key, face, .. }) if piece == e && face_saveable(face) => {
-                        Some((c.net.edge_recs[e as usize].slot_of(key)?, face))
-                    }
-                    _ => None,
-                })
-                .collect();
-            (!v.is_empty()).then(|| (c.node_id[n as usize], v))
-        })
-        .collect();
-    if faced.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(faced.len() as u64);
-    for (i, v) in faced {
-        w.u(i as u64);
-        w.u(v.len() as u64);
-        for (slot, f) in v {
-            w.u(slot as u64);
-            w.u(f as u64);
-        }
-    }
+    let faces = |n: u32| -> Vec<[u16; 2]> {
+        let Some(e) = keyed_piece(c.net, n) else { return vec![] };
+        let face = |at| match at {
+            PlatformAt::On { piece, key, face, .. } if piece == e && face_saveable(face) => {
+                Some([c.net.edge_recs[e as usize].slot_of(key)? as u16, face])
+            }
+            _ => None,
+        };
+        c.net.node_platforms(n).filter_map(|x| face(x.1.at()?)).collect()
+    };
+    w.lists(tag, c.nodes, faces, |w, face| w.all(face));
 }
 
-pub(crate) fn read_lfc1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lfc1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let node = u32::try_from(r.u()?).ok();
-        let mut faces = vec![];
-        for _ in 0..r.u()? {
-            faces.push((r.u()?, r.u()?));
-        }
+        let faces = r.list(|r| Ok((r.u()?, r.u()?)))?;
         let Some((n, mut d)) = node.and_then(|n| c.net.station_data(n).map(|d| (n, d))) else {
             continue;
         };
         // each on the platforms of the anchor's piece on the track at that slot (both, where two share one track)
         let e = keyed_piece(c.net, n);
         for (slot, f) in faces {
-            let Ok(f) = u16::try_from(f) else {
+            let Some(f) = u16::try_from(f).ok().filter(|f| f & !0x1ff == 0) else {
                 c.unknown += 1;
                 continue;
             };
-            if f & !0x1ff != 0 {
-                c.unknown += 1;
-                continue;
-            }
             if !face_saveable(f) {
                 continue;
             }
@@ -1086,96 +714,33 @@ pub(crate) fn read_lfc1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 /// nodes `(id, dx_mm, dy_mm, lv_fifths)`, edges `(id, kind, pi_count, [dx_mm, dy_mm, r_mm, lv_fifths])`,
 /// anchors `(id, mid_mm)`, and off-roots `(id << 1 | is_edge)`.
 pub(crate) fn write_lmp1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    if c.net.move_plan.is_empty() {
-        return;
-    }
-    let mp_nodes: Vec<(u32, u32, f64, f64, Lv)> = c
-        .net
-        .move_plan
-        .nodes
-        .iter()
-        .filter_map(|(&n, &(x, y, lv))| {
-            let id = c.node_id.get(n as usize).copied().filter(|&id| id != u32::MAX && c.net.node_ok(n))?;
-            Some((id, n, x, y, lv))
-        })
-        .collect();
-    let mp_edges: Vec<(u32, u32, &[Pi], TrackKind)> = c
-        .net
-        .move_plan
-        .edges
-        .iter()
-        .filter_map(|(&e, (pis, kind))| {
-            let id = c.edge_id.get(e as usize).copied().filter(|&id| id != u32::MAX && c.net.edge_ok(e))?;
-            Some((id, e, pis.as_slice(), *kind))
-        })
-        .collect();
-    let mp_anchors: Vec<(u32, f64)> = c
-        .net
-        .move_plan
-        .anchors
-        .iter()
-        .filter_map(|(&m, &mid)| {
-            let id = c.node_id.get(m as usize).copied().filter(|&id| id != u32::MAX && c.net.node_ok(m))?;
-            Some((id, mid))
-        })
-        .collect();
-    let mp_off: Vec<u32> = c
-        .net
-        .move_plan
-        .off
-        .iter()
-        .filter_map(|&root| {
-            let raw = root >> 1;
-            if root & 1 == 1 {
-                let id = c.edge_id.get(raw as usize).copied().filter(|&id| id != u32::MAX && c.net.edge_ok(raw))?;
-                Some((id << 1) | 1)
-            } else {
-                let id = c.node_id.get(raw as usize).copied().filter(|&id| id != u32::MAX && c.net.node_ok(raw))?;
-                Some(id << 1)
-            }
-        })
-        .collect();
-    if mp_nodes.is_empty() && mp_edges.is_empty() && mp_anchors.is_empty() {
+    let plan = &c.net.move_plan;
+    let nodes: Vec<_> = plan.nodes.iter().filter_map(|(&n, at)| Some((c.node(n)?, n as usize, at))).collect();
+    let edges: Vec<_> = plan.edges.iter().filter_map(|(&e, to)| Some((c.edge(e)?, e as usize, to))).collect();
+    let anchors: Vec<_> = plan.anchors.iter().filter_map(|(&m, mid)| Some((c.node(m)?, mid))).collect();
+    if nodes.is_empty() && edges.is_empty() && anchors.is_empty() {
         return;
     }
     w.tag(tag);
-    w.u(mp_nodes.len() as u64);
-    for (id, n, x, y, lv) in mp_nodes {
-        w.u(id as u64);
-        w.mm(x - c.net.node_x[n as usize]);
-        w.mm(y - c.net.node_y[n as usize]);
+    w.count(nodes, |w, (id, n, (x, y, lv))| {
+        w.u(id);
+        w.mm(x - c.net.node_x[n]);
+        w.mm(y - c.net.node_y[n]);
         w.i(lv.fifths() as i64);
-    }
-    w.u(mp_edges.len() as u64);
-    for (id, e, pis, kind) in mp_edges {
-        w.u(id as u64);
-        w.u(kind as u64);
-        w.u(pis.len() as u64);
-        let a = c.net.edge_a[e as usize] as usize;
-        let (mut px, mut py) = (c.net.node_x[a], c.net.node_y[a]);
-        for p in pis {
-            w.mm(p.x - px);
-            w.mm(p.y - py);
-            (px, py) = (p.x, p.y);
-            w.u((p.radius / QUANT).round().max(0.0) as u64);
-            w.i(p.level.fifths() as i64);
-        }
-    }
-    w.u(mp_anchors.len() as u64);
-    for (id, mid) in mp_anchors {
-        w.u(id as u64);
-        w.u((mid.max(0.0) / QUANT).round() as u64);
-    }
-    w.u(mp_off.len() as u64);
-    for root in mp_off {
-        w.u(root as u64);
-    }
+    });
+    w.count(edges, |w, (id, e, (pis, kind))| {
+        w.all([id, *kind as u64]);
+        put_pis(w, c.net, c.net.edge_a[e], pis, true);
+    });
+    w.count(anchors, |w, (id, mid)| w.all([id, (mid.max(0.0) / QUANT).round() as u64]));
+    let off = plan.off.iter().filter_map(|&root| {
+        let id = if root & 1 == 1 { c.edge(root >> 1) } else { c.node(root >> 1) };
+        Some(id? << 1 | (root & 1) as u64)
+    });
+    w.count(off, W::u);
 }
 
-pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let id = u32::try_from(r.u()?).ok();
         let (dx, dy) = (r.mm()?, r.mm()?);
@@ -1188,25 +753,14 @@ pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
         }
     }
     for _ in 0..r.u()? {
-        let id = u32::try_from(r.u()?).ok();
+        let id = u32::try_from(r.u()?).ok().filter(|&e| c.net.edge_ok(e));
         let kind = TrackKind::from_u8(u8::try_from(r.u()?).unwrap_or(0)).unwrap_or_default();
-        let count = usize::try_from(r.u()?).map_err(|_| "LMP1 edge PIs".to_string())?;
-        let (mut px, mut py) = id
-            .filter(|&e| c.net.edge_ok(e))
-            .map(|e| {
-                let a = c.net.edge_a[e as usize] as usize;
-                (c.net.node_x[a], c.net.node_y[a])
-            })
-            .unwrap_or((0.0, 0.0));
-        let mut pis = Vec::with_capacity(count.min(256));
-        for _ in 0..count {
-            let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
-            (px, py) = (x, y);
-            let radius = r.u()? as f64 * QUANT;
-            let level = lv_in(r, true)?;
-            pis.push(Pi { x, y, radius, level });
-        }
-        if let Some(e) = id.filter(|&e| c.net.edge_ok(e)) {
+        let at = id.map_or([0.0; 2], |e| {
+            let a = c.net.edge_a[e as usize] as usize;
+            [c.net.node_x[a], c.net.node_y[a]]
+        });
+        let pis = pis_from(r, at, 256, true)?;
+        if let Some(e) = id {
             c.net.move_plan.edges.insert(e, (pis, kind));
         } else {
             c.unknown += 1;
@@ -1237,89 +791,49 @@ pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LBO2 ---
 
 pub(crate) fn write_lbo2(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let only2: Vec<(usize, Vec<(usize, u8)>)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &l)| {
-            let lo = c.net.line_only(l);
-            if c.net.line_ferry[l as usize].is_some() {
-                return None;
+    let only = |l: u32| -> Vec<(usize, u8)> {
+        let lo = c.net.line_only(l);
+        match &c.net.line_bus[l as usize] {
+            _ if c.net.line_ferry[l as usize].is_some() => vec![],
+            Some(r) if lo.is_empty() && r.only.is_empty() => vec![],
+            Some(r) => {
+                let plan = bus::plan_route(c.net, l, r, r.built);
+                let resolved = bus::resolve_only(c.net, &plan, lo, &r.only);
+                resolved.into_iter().filter_map(|(s, k)| Some((plan.stops.iter().position(|p| p.id == s)?, k))).collect()
             }
-            let v: Vec<(usize, u8)> = if let Some(r) = c.net.line_bus[l as usize].as_ref() {
-                if lo.is_empty() && r.only.is_empty() {
-                    return None;
-                }
-                let plan = crate::track::bus::plan_route(c.net, l, r, r.built);
-                let resolved = crate::track::bus::resolve_only(c.net, &plan, lo, &r.only);
-                resolved
-                    .into_iter()
-                    .filter_map(|(s, k)| plan.stops.iter().position(|p| p.id == s).map(|j| (j, k)))
-                    .collect()
-            } else {
-                if lo.is_empty() {
-                    return None;
-                }
+            None => {
                 let st = c.net.line_stops(l);
-                lo.iter().filter_map(|&(s, k)| st.iter().position(|&x| x == s).map(|j| (j, k))).collect()
-            };
-            (!v.is_empty()).then_some((i, v))
-        })
-        .collect();
-    if only2.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(only2.len() as u64);
-    for (i, v) in only2 {
-        w.u(i as u64);
-        w.u(v.len() as u64);
-        for (j, k) in v {
-            w.u(j as u64);
-            w.u(k as u64);
+                lo.iter().filter_map(|&(s, k)| Some((st.iter().position(|&x| x == s)?, k))).collect()
+            }
         }
-    }
+    };
+    w.lists(tag, c.lines, only, |w, (j, k)| w.all([j as u64, k as u64]));
 }
 
-pub(crate) fn read_lbo2(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lbo2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
         let m = r.u()?;
-        let bus_stops: Option<Vec<(Option<u32>, [f64; 2])>> = (i < c.n_lines)
-            .then(|| {
-                c.net.line_bus[i].as_ref().map(|route| {
-                    crate::track::bus::plan_route(c.net, i as u32, route, route.built)
-                        .stops
-                        .iter()
-                        .map(|s| (s.station, [quant(s.x), quant(s.y)]))
-                        .collect()
-                })
-            })
-            .flatten();
+        let bus_stops: Option<Vec<(Option<u32>, [f64; 2])>> = c.net.line_bus.get(i).and_then(|b| b.as_ref()).filter(|_| i < c.n_lines).map(|route| {
+            bus::plan_route(c.net, i as u32, route, route.built).stops.iter().map(|s| (s.station, [quant(s.x), quant(s.y)])).collect()
+        });
         for _ in 0..m {
             let (j, k) = (r.ux()?, r.u()?);
             if i >= c.n_lines || c.net.line_ferry[i].is_some() || !u8::try_from(k).is_ok_and(crate::track::net::only_valid) {
                 continue;
             }
-            if let Some(stops) = bus_stops.as_ref() {
-                if let Some(&(station, pt)) = stops.get(j) {
-                    if let Some(s) = station {
-                        if !c.net.line_only[i].iter().any(|x| x.0 == s) {
-                            c.net.line_only[i].push((s, k as u8));
-                        }
-                    } else if let Some(b) = c.net.line_bus[i].as_mut() {
-                        if !b.only.iter().any(|x| x.0 == pt) {
-                            b.only.push((pt, k as u8));
-                        }
+            let stop = match &bus_stops {
+                Some(stops) => stops.get(j).copied(),
+                None => c.net.line_stops(i as u32).get(j).map(|&s| (Some(s), [0.0; 2])),
+            };
+            match stop {
+                Some((Some(s), _)) => c.add_only(i, s, k as u8),
+                Some((None, pt)) => {
+                    if let Some(b) = c.net.line_bus[i].as_mut().filter(|b| !b.only.iter().any(|x| x.0 == pt)) {
+                        b.only.push((pt, k as u8));
                     }
                 }
-            } else if let Some(&s) = c.net.line_stops(i as u32).get(j) {
-                if !c.net.line_only[i].iter().any(|x| x.0 == s) {
-                    c.net.line_only[i].push((s, k as u8));
-                }
+                None => {}
             }
         }
     }
@@ -1329,158 +843,31 @@ pub(crate) fn read_lbo2(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
 // --- LEX1 ---
 
 pub(crate) fn write_lex1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let daily: Vec<(usize, &crate::track::daily::DailySchedule)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|(_, &l)| daily_saveable(c.net, l))
-        .filter_map(|(i, &l)| c.net.daily_of(l as usize).map(|d| (i, d.as_ref())))
-        .collect();
-    if daily.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(daily.len() as u64);
-    for (i, d) in daily {
-        w.u(i as u64);
+    w.list(tag, picked(c.lines, |l| c.net.daily_of(l as usize).filter(|_| live_rail(c.net, l))), |w, (i, d)| {
+        w.u(i);
         w.u(d.has_weekend() as u64 | (d.marks[WEEKDAYS].even as u64) << 1 | (d.marks[WEEKEND].even as u64) << 2);
-        for run in 0..2 {
-            w.u(d.deps[run].len() as u64);
-            for &s in &d.deps[run] {
-                w.u(s as u64);
-            }
+        for run in d.deps.iter().chain(d.weekend.iter().flatten()) {
+            w.count(run, |w, &s| w.u(s as u64));
         }
-        if let Some(we) = &d.weekend {
-            for run in 0..2 {
-                w.u(we[run].len() as u64);
-                for &s in &we[run] {
-                    w.u(s as u64);
-                }
-            }
-        }
-    }
+    });
 }
 
-pub(crate) fn read_lex1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
+pub(crate) fn read_lex1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
         let flags = r.u()?;
         if flags & !7 != 0 {
             c.unknown += 1;
         }
-        let mut deps = [vec![], vec![]];
-        for run in &mut deps {
-            let n = r.ux()?;
-            run.reserve(n.min(crate::track::daily::MAX_DAILY_DEPS));
-            for _ in 0..n {
-                run.push((r.u()? % 86400) as u32);
-            }
-        }
-        let weekend = if (flags & 1) != 0 {
-            let mut we = [vec![], vec![]];
-            for run in &mut we {
-                let n = r.ux()?;
-                run.reserve(n.min(crate::track::daily::MAX_DAILY_DEPS));
-                for _ in 0..n {
-                    run.push((r.u()? % 86400) as u32);
-                }
-            }
-            Some(we)
-        } else {
-            None
-        };
-        if i < c.n_lines && daily_saveable(c.net, i as u32) {
-            let mut d = crate::track::daily::DailySchedule { deps, weekend, ..Default::default() };
+        let day = |r: &mut R| -> Result<[Vec<u32>; 2], String> { r.array(|r| r.list(|r| Ok((r.u()? % 86400) as u32))) };
+        let deps = day(r)?;
+        let weekend = if flags & 1 != 0 { Some(day(r)?) } else { None };
+        if c.live_rail(i) {
+            let mut d = DailySchedule { deps, weekend, ..Default::default() };
             d.marks[WEEKDAYS].even = flags & 2 != 0;
             d.marks[WEEKEND].even = flags & 4 != 0;
             d.normalize(false);
             c.net.set_daily(i, Some(std::rc::Rc::new(d)));
-        }
-    }
-    Ok(())
-}
-
-// --- LRW2 ---
-
-pub(crate) fn write_lrw2(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let back_vias: Vec<(usize, Vec<[u64; 4]>)> = c
-        .lines
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &l)| {
-            if !c.net.line_vias(l).iter().any(|v| v.run == 1) {
-                return None;
-            }
-            let back_stops: Vec<u32> = c.net.line_back[l as usize]
-                .as_ref()
-                .map(|b| b.stops.clone())
-                .unwrap_or_else(|| c.net.line_stops(l).iter().rev().copied().collect());
-            let v: Vec<[u64; 4]> = c
-                .net
-                .line_vias(l)
-                .iter()
-                .filter(|v| v.run == 1)
-                .filter_map(|v| {
-                    let e = c.edge_id.get(v.piece as usize).copied().filter(|&e| e != u32::MAX && c.net.edge_ok(v.piece))?;
-                    let slot = c.net.edge_recs[v.piece as usize].slot_of(v.key)?;
-                    let idx = v.hop_idx as usize;
-                    // `back_stops` and run 1's own stops have matching length and positions even when `line_back` is `None`
-                    // and a return stop uses a picked stand-in station (`M` vs `S`), so write `idx` by position
-                    // whenever it is in range and keep the pair search only as an out-of-range fallback.
-                    let k = if idx + 1 < back_stops.len() {
-                        idx
-                    } else {
-                        back_stops.windows(2).position(|win| (win[0], win[1]) == v.hop)?
-                    };
-                    Some([e as u64, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, k as u64])
-                })
-                .collect();
-            (!v.is_empty()).then_some((i, v))
-        })
-        .collect();
-    if back_vias.is_empty() {
-        return;
-    }
-    w.tag(tag);
-    w.u(back_vias.len() as u64);
-    for (i, v) in back_vias {
-        w.u(i as u64);
-        w.u(v.len() as u64);
-        for x in v {
-            x.iter().for_each(|&n| w.u(n));
-        }
-    }
-}
-
-pub(crate) fn read_lrw2(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
-    if !r.take_tag(tag) {
-        return Ok(());
-    }
-    for _ in 0..r.u()? {
-        let i = r.ux()?;
-        let rail = c.whole_rail(i);
-        let back_stops: Vec<u32> = if rail {
-            c.net.line_back[i]
-                .as_ref()
-                .map(|b| b.stops.clone())
-                .unwrap_or_else(|| c.net.line_stops(i as u32).iter().rev().copied().collect())
-        } else {
-            vec![]
-        };
-        for _ in 0..r.u()? {
-            let (e, slot, dm, k) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
-            let hop = rail
-                .then(|| k.checked_add(2).and_then(|end| back_stops.get(k..end)).map(|win| (win[0], win[1])))
-                .flatten();
-            let e = u32::try_from(e).ok().filter(|&e| c.net.edge_ok(e));
-            let key = e.and_then(|e| c.net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
-            match (hop, e.zip(key)) {
-                (Some(hop), Some((piece, key))) => c.net.line_vias[i].push(super::super::super::vias::Via { piece, key, s: dm as f32 / 10.0, hop, hop_idx: k as u32, run: 1 }),
-                _ => c.unknown += 1,
-            }
         }
     }
     Ok(())

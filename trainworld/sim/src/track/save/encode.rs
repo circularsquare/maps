@@ -2,8 +2,8 @@
 
 #[cfg(test)]
 use super::super::frame::FrameKind;
-use super::super::geom::Lv;
-use super::super::net::{path_dir, path_edge, EdgeData, Join, Network, PathEntry, PlatformAt, PlatformPlace, TrackRec};
+use super::super::geom::Pi;
+use super::super::net::{path_dir, path_edge, Join, Network, PathEntry, PlatformAt, PlatformPlace, TrackRec};
 use super::super::params::*;
 use super::blocks::EncodeCtx;
 #[cfg(test)]
@@ -19,9 +19,8 @@ use super::{
 /// there), plus 17 times its part (T-4037, `net::path_part`: 0 on a piece no anchor cuts, so every older save's
 /// bytes; an older reader takes a part as a slot past the piece and counts it unread).
 fn path_out(w: &mut W, net: &Network, path: &[PathEntry], edge_id: &[u32], spans: bool) {
-    w.u(path.len() as u64);
     let mut prev = 0i64;
-    for &p in path {
+    w.count(path, |w, &p| {
         let s = spans.then(|| net.span_of(p));
         // T-2820: a broken line's deleted edge is written as none (`edge_id`'s u32::MAX); so is an entry whose track its
         // piece no longer has (a track deleted under a broken line), since a live piece with no slot reads as a newer
@@ -33,7 +32,7 @@ fn path_out(w: &mut W, net: &Network, path: &[PathEntry], edge_id: &[u32], spans
         if let Some(s) = s {
             w.u(s.slot.map_or(0, |s| s as u64 + 1) + PART_STEP * s.part as u64);
         }
-    }
+    });
 }
 
 /// Encode the network's inputs, as TWT7.
@@ -86,8 +85,8 @@ fn dense_ids(net: &Network) -> (Vec<u32>, Vec<u32>, Vec<u32>, Vec<u32>, Vec<u32>
 }
 
 fn write_lines(w: &mut W, c: &EncodeCtx, spans: bool) {
-    w.u(c.lines.len() as u64);
-    for &l in c.lines {
+    let node = |&s: &u32| c.node_id.get(s as usize).copied().unwrap_or(u32::MAX);
+    w.count(c.lines, |w, &l| {
         let d = c.net.line_data(l).unwrap();
         w.s(&d.name);
         w.u(d.colour as u64);
@@ -103,13 +102,7 @@ fn write_lines(w: &mut W, c: &EncodeCtx, spans: bool) {
         w.tenth(d.dwell_s);
         w.tenth(d.turnaround_s);
         w.u(d.cars as u64);
-        w.u(d.stops.len() as u64);
-        let mut prev = 0i64;
-        for &s in &d.stops {
-            let v = c.node_id.get(s as usize).copied().unwrap_or(u32::MAX) as i64;
-            w.i(v - prev);
-            prev = v;
-        }
+        w.deltas(d.stops.iter().map(node));
         // T-3959, T-3960 (body level 3): 1 + stored pick count (never 0: pre-T-5677 builds read 0 as "none stored");
         // loaded/new saves write 1 (stand-ins live in `LRS1`), older saves not yet loaded write back `load_table`.
         if spans {
@@ -134,18 +127,12 @@ fn write_lines(w: &mut W, c: &EncodeCtx, spans: bool) {
                 None => w.u(0),
                 Some(b) => {
                     w.u(1);
-                    w.u(b.stops.len() as u64);
-                    let mut prev = 0i64;
-                    for &s in &b.stops {
-                        let v = c.node_id.get(s as usize).copied().unwrap_or(u32::MAX) as i64;
-                        w.i(v - prev);
-                        prev = v;
-                    }
+                    w.deltas(b.stops.iter().map(node));
                     path_out(w, c.net, &b.path, c.edge_id, true);
                 }
             }
         }
-    }
+    });
 }
 
 fn write_blocks(w: &mut W, c: &EncodeCtx) {
@@ -177,13 +164,10 @@ fn old_body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u
     w.0.extend_from_slice(&net.origin_lon.to_le_bytes());
     w.0.extend_from_slice(&net.origin_lat.to_le_bytes());
     w.u(net.right_hand as u64);
-    w.u(nodes.len() as u64);
-    let (mut px, mut py) = (0.0, 0.0);
-    for &n in nodes {
+    let mut at = [0.0; 2];
+    w.count(nodes, |w, &n| {
         let i = n as usize;
-        w.mm(net.node_x[i] - px);
-        w.mm(net.node_y[i] - py);
-        (px, py) = (net.node_x[i], net.node_y[i]);
+        w.step(&mut at, [net.node_x[i], net.node_y[i]]);
         w.i(net.node_level[i].whole() as i64);
         let plat = net.platform_len(i as u32);
         let ups = if plat > 0 { net.station_upgrades(i as u32) as u64 } else { 0 };
@@ -193,32 +177,27 @@ fn old_body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u
             w.u(plat as u64);
             w.s(&net.station_name(i as u32));
         }
-    }
-    w.u(edges.len() as u64);
+    });
     let mut prev_a = 0i64;
-    for &e in edges {
+    w.count(edges, |w, &e| {
         let d = net.edge_data(e).unwrap();
         let a = node_id[d.a as usize] as i64;
         w.i(a - prev_a);
         w.i(node_id[d.b as usize] as i64 - a);
         prev_a = a;
         w.u(d.tracks.n() as u64 | (d.built as u64) << 2 | ((d.off && !d.built) as u64) << 4 | (d.kind.is_hsr() as u64) << 6 | (d.sep as u64) << 7 | edge_kind_bits(d.kind) | (net.loaded_crossovers.contains(&e) as u64) << 5 | (if d.tracks.n() == 1 { d.tracks.single_way() as u64 | (d.tracks.single_join(0).code() as u64) << 2 | (d.tracks.single_join(1).code() as u64) << 4 } else { 0 }) << 11);
-        pis_out(w, net, &d, false);
-    }
+        put_pis(w, net, d.a, &d.pis, false);
+    });
 }
 
-/// A piece's PIs, in every body: their levels in fifths from TWT7 body level 10 (`fifths`), whole before.
-fn pis_out(w: &mut W, net: &Network, d: &EdgeData, fifths: bool) {
-    let lv = |l: Lv| if fifths { l.fifths() as i64 } else { l.whole() as i64 };
-    w.u(d.pis.len() as u64);
-    let (mut px, mut py) = (net.node_x[d.a as usize], net.node_y[d.a as usize]);
-    for p in &d.pis {
-        w.mm(p.x - px);
-        w.mm(p.y - py);
-        (px, py) = (p.x, p.y);
+/// The PIs of a piece from node `a`, in every body: their levels in fifths from TWT7 body level 10 (`fifths`), whole before.
+pub(super) fn put_pis(w: &mut W, net: &Network, a: u32, pis: &[Pi], fifths: bool) {
+    let mut at = [net.node_x[a as usize], net.node_y[a as usize]];
+    w.count(pis, |w, p| {
+        w.step(&mut at, [p.x, p.y]);
         w.u((p.radius / QUANT).round() as u64);
-        w.i(lv(p.level));
-    }
+        w.i(if fifths { p.level.fifths() as i64 } else { p.level.whole() as i64 });
+    });
 }
 
 /// Only tests request older body levels to reproduce the layout of earlier saves.
@@ -233,29 +212,25 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
     w.u(net.frame_kind as u64);
     w.u(net.right_hand as u64);
     // nodes: position, level, flags (bit 0 flying; bit 1, joins of its own, not yet written)
-    w.u(nodes.len() as u64);
-    let (mut px, mut py) = (0.0, 0.0);
-    for &n in nodes {
+    let mut at = [0.0; 2];
+    w.count(nodes, |w, &n| {
         let i = n as usize;
-        w.mm(net.node_x[i] - px);
-        w.mm(net.node_y[i] - py);
-        (px, py) = (net.node_x[i], net.node_y[i]);
+        w.step(&mut at, [net.node_x[i], net.node_y[i]]);
         w.i(if fifths { net.node_level[i].fifths() as i64 } else { net.node_level[i].whole() as i64 });
         w.u(net.node_flying[i] as u64);
-    }
+    });
     // stations, in node order: the node as a delta from the last, flags (bit 0 constructed, 1 switched off, 2 a
     // name the player typed), upgrades, name
     let stations: Vec<u32> = nodes.iter().enumerate().filter(|(_, &n)| net.platform_len(n) > 0).map(|(i, _)| i as u32).collect();
-    w.u(stations.len() as u64);
     let mut prev = 0u32;
-    for &i in &stations {
+    w.count(&stations, |w, &i| {
         let n = nodes[i as usize];
         w.u((i - prev) as u64);
         prev = i;
         w.u(net.station_built(n) as u64 | ((net.station_off(n) && !net.station_built(n)) as u64) << 1 | (net.station_named(n) as u64) << 2);
         w.u(net.station_upgrades(n) as u64);
         w.s(net.station_name(n));
-    }
+    });
     // T-3959 (body level 3): the stations' platforms, in station order: the station (its place among those above) as
     // a delta from the last platform's, flags (bit 0 beside the track against the node's axis, else along it; bits 1-3
     // 1 its track (T-4035, `PlatformAt`), 2-3 reserved for later stages, each a field after the flags: 1 its place as
@@ -289,9 +264,8 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
             }).collect()
         })
         .collect();
-    w.u(platforms.len() as u64);
     let mut prev = 0u32;
-    for (k, against, len, at) in platforms {
+    w.count(platforms, |w, (k, against, len, at)| {
         w.u((k - prev) as u64);
         prev = k;
         w.u(against as u64 | (at.is_some() as u64) << 1);
@@ -301,7 +275,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
             None => {}
         }
         w.u(len as u64);
-    }
+    });
     // line sets (track purposes, retired): none
     w.u(0);
     // bundles, one per piece: its nodes as deltas, flags (bit 0 constructed, 1 switched off, 2 drawn-through
@@ -311,9 +285,8 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
     // any line), an offset profile in bit 4 (body level 12: single track's base offset, its cm and no spread zones after
     // the joins), and its partner's slot + 1 above (0 none), then with bit 8 its joins and (body level 5) in bit 4 whether
     // it is still in the blueprint on a constructed bundle; then PIs as TWT6's
-    w.u(edges.len() as u64);
     let mut prev_a = 0i64;
-    for &e in edges {
+    w.count(edges, |w, &e| {
         let d = net.edge_data(e).unwrap();
         let a = node_id[d.a as usize] as i64;
         w.i(a - prev_a);
@@ -332,8 +305,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let crossover = level as u64 >= XO_BODY_LEVEL && d.tracks.is_crossover();
         w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8 | (auto_xo as u64) << 9 | (crossover as u64) << 10);
         let ways = file_tracks(&d.tracks, net.right_hand);
-        w.u(recs.len() as u64);
-        for (s, (t, (way, partner))) in recs.iter().zip(ways).enumerate() {
+        w.count(recs.iter().zip(ways).enumerate(), |w, (s, (t, (way, partner)))| {
             w.u(way as u64 | (offset(t).is_some() as u64) << 4 | partner.map_or(0, |p| p as u64 + 1) << 5);
             if joined {
                 let linked = |end: usize| t.join[end].is_link() as u64;
@@ -353,22 +325,17 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
                 w.i(c as i64);
                 w.u(0);
             }
-        }
-        pis_out(w, net, &d, fifths);
-    }
+        });
+        put_pis(w, net, d.a, &d.pis, fifths);
+    });
     // each node's pairs of track end ids (body level 8), those whose ends are still there
     let at = net.end_nodes();
     let sets: Vec<(u32, Vec<(u32, u32)>)> = nodes.iter().map(|&n| (node_id[n as usize], net.live_conns(n, &at))).filter(|s| ids && !s.1.is_empty()).collect();
     if !ids {
         return;
     }
-    w.u(sets.len() as u64);
-    for (n, pairs) in sets {
+    w.count(sets, |w, (n, pairs)| {
         w.u(n as u64);
-        w.u(pairs.len() as u64);
-        for (a, b) in pairs {
-            w.u(a as u64);
-            w.u(b as u64);
-        }
-    }
+        w.count(pairs, |w, (a, b)| w.all([a, b]));
+    });
 }

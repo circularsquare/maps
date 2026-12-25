@@ -83,13 +83,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         let cars = r.u()? as u8;
         // T-2820: a broken line keeps what was deleted under it, written as an id past the dense
         // ones. Those point at one dead slot, in range and never reused, as in the game that saved it
-        let mut stops = vec![];
-        let mut prev = 0i64;
-        for _ in 0..r.u()? {
-            prev += r.i()?;
-            let s = prev as u32;
-            stops.push(if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) });
-        }
+        let stops: Vec<u32> = r.deltas()?.into_iter().map(|s| if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) }).collect();
         // T-3959, T-3960 (body level 3): per stop its stored picks: 0 none stored (read as none), else 1 + their
         // count (one each way at most) and those stations; more is a later build's.
         let mut saved_picks: Vec<(u32, u32)> = vec![];
@@ -112,13 +106,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         let (mut path, path_gone) = path_in(&mut r, &net, n_edges, spans, &mut unknown)?;
         // T-3954: the return run the line keeps (body level 2)
         let (mut back, back_gone) = if spans && r.u()? == 1 {
-            let mut stops = vec![];
-            let mut prev = 0i64;
-            for _ in 0..r.u()? {
-                prev += r.i()?;
-                let s = prev as u32;
-                stops.push(if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) });
-            }
+            let stops: Vec<u32> = r.deltas()?.into_iter().map(|s| if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) }).collect();
             let (bpath, gone) = path_in(&mut r, &net, n_edges, true, &mut unknown)?;
             (Some(super::super::net::RoutedBack { stops, path: bpath }), gone)
         } else {
@@ -184,7 +172,12 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         ltw1_twins: vec![],
     };
     for b in &BLOCKS {
-        (b.read)(&mut r, &mut ctx, b.tag)?;
+        if let Some(before) = b.before {
+            before(&mut ctx);
+        }
+        if r.take_tag(b.tag) {
+            (b.read)(&mut r, &mut ctx)?;
+        }
     }
     blocks::fold_ltw(&mut ctx);
     let unknown = ctx.unknown;
@@ -214,24 +207,26 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     Ok((net, bytes.len() - r.1 + unknown))
 }
 
-/// A piece's PIs (`pis_out`); `thru` skips an old save's drawn-through points.
+/// A piece's PIs (`put_pis`); `thru` skips an old save's drawn-through points.
 pub(super) fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize, fifths: bool) -> Result<Vec<Pi>, String> {
-    let n = r.ux()?;
-    let (mut px, mut py) = (net.node_x[a], net.node_y[a]);
-    let mut pis = Vec::with_capacity(n.min(cap));
-    for _ in 0..n {
-        let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
-        (px, py) = (x, y);
-        let radius = r.u()? as f64 * QUANT;
-        let level = lv_in(r, fifths)?;
-        pis.push(Pi { x, y, radius, level });
-    }
+    let pis = pis_from(r, [net.node_x[a], net.node_y[a]], cap, fifths)?;
     if thru {
         for _ in 0..r.u()? {
             r.mm()?;
             r.mm()?;
             lv_in(r, fifths)?;
         }
+    }
+    Ok(pis)
+}
+
+/// The PIs of a piece from `at`.
+pub(super) fn pis_from(r: &mut R, mut at: [f64; 2], cap: usize, fifths: bool) -> Result<Vec<Pi>, String> {
+    let n = r.ux()?;
+    let mut pis = Vec::with_capacity(n.min(cap));
+    for _ in 0..n {
+        let [x, y] = r.step(&mut at)?;
+        pis.push(Pi { x, y, radius: r.u()? as f64 * QUANT, level: lv_in(r, fifths)? });
     }
     Ok(pis)
 }
@@ -256,11 +251,10 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
     net.unmarked_branches = true;
     net.right_hand = r.u()? == 1;
     let n_nodes = r.ux()?;
-    let (mut px, mut py) = (0.0, 0.0);
+    let mut at = [0.0; 2];
     for _ in 0..n_nodes {
         let id = net.alloc_node();
-        let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
-        (px, py) = (x, y);
+        let [x, y] = r.step(&mut at)?;
         let level = lv_in(r, false)?;
         let flags = r.u()?;
         *unknown += (flags >> 12 != 0) as usize;
@@ -363,11 +357,10 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     net.unmarked_branches = level < BRANCH_BODY_LEVEL;
     net.right_hand = r.u()? == 1;
     let n_nodes = r.ux()?;
-    let (mut px, mut py) = (0.0, 0.0);
+    let mut at = [0.0; 2];
     for _ in 0..n_nodes {
         let id = net.alloc_node();
-        let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
-        (px, py) = (x, y);
+        let [x, y] = r.step(&mut at)?;
         let level = lv_in(r, fifths)?;
         let flags = r.u()?;
         *unknown += (flags >> 1 != 0) as usize;
@@ -452,7 +445,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         }
     }
     let n_edges = r.ux()?;
-    let mut edge_ids: Vec<u32> = Vec::with_capacity(n_edges);
+    let mut edge_ids: Vec<u32> = Vec::new();
     // body level 7's links: (piece, slot, its end, the link's number)
     let mut old_links: OldLinks = vec![];
     let mut prev_a = 0i64;

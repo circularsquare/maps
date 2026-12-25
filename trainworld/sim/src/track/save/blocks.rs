@@ -1,6 +1,7 @@
 //! Per-block trailing-section readers and writers (`BLOCKS`), paired side by side.
 
-use super::super::net::Network;
+use super::super::net::{EdgeData, Network};
+use super::{live_rail, plat_place};
 
 pub(super) mod early;
 pub(super) mod late;
@@ -18,6 +19,23 @@ pub(super) struct EncodeCtx<'a> {
     pub(super) line_id: &'a [u32],
 }
 
+impl EncodeCtx<'_> {
+    /// Node `n`'s place in the save, None for one no longer there.
+    fn node(&self, n: u32) -> Option<u64> {
+        self.node_id.get(n as usize).filter(|&&id| id != u32::MAX).map(|&id| id as u64)
+    }
+
+    /// `node` for an edge.
+    fn edge(&self, e: u32) -> Option<u64> {
+        self.edge_id.get(e as usize).filter(|&&id| id != u32::MAX).map(|&id| id as u64)
+    }
+}
+
+/// The items of `ids` (an `EncodeCtx` list) that `of` gives something for, each with its place in the save.
+pub(super) fn picked<'a, T: 'a>(ids: &'a [u32], of: impl Fn(u32) -> Option<T> + 'a) -> impl Iterator<Item = (u64, T)> + 'a {
+    ids.iter().enumerate().filter_map(move |(i, &id)| Some((i as u64, of(id)?)))
+}
+
 pub(super) struct DecodeCtx<'a> {
     pub(super) net: &'a mut Network,
     pub(super) n_nodes: usize,
@@ -33,16 +51,73 @@ pub(super) struct DecodeCtx<'a> {
 }
 
 impl DecodeCtx<'_> {
-    pub(super) fn whole_rail(&self, i: usize) -> bool {
-        i < self.n_lines
-            && self.net.line_ok(i as u32)
-            && !self.net.is_bus(i as u32)
-            && !self.net.is_ferry(i as u32)
-            && self.ltw_parent.get(i).copied().flatten().is_none()
+    fn live_rail(&self, i: usize) -> bool {
+        i < self.n_lines && live_rail(self.net, i as u32)
+    }
+
+    /// A live rail line that is no hidden twin (`LTW1`, `LTW2`).
+    fn whole_rail(&self, i: usize) -> bool {
+        self.live_rail(i) && self.ltw_parent.get(i).copied().flatten().is_none()
+    }
+
+    fn make_ltw_rows(&mut self) {
+        self.ltw_parent.resize(self.n_lines, None);
+        self.ltw_counts.resize(self.n_lines, 0);
+    }
+
+    /// The station at stop `j` of rail line `i`, None where there is none.
+    fn rail_stop(&self, i: usize, j: usize) -> Option<u32> {
+        self.live_rail(i).then(|| self.net.line_stops(i as u32).get(j).copied()).flatten()
+    }
+
+    /// Node `i` where it has a station.
+    fn station_at(&self, i: usize) -> Option<u32> {
+        (i < self.net.node_count() && self.net.is_station(i as u32)).then_some(i as u32)
+    }
+
+    fn edit_edge(&mut self, i: usize, edit: impl FnOnce(&mut EdgeData)) -> Result<(), String> {
+        if let Some(mut d) = (i < self.n_edges).then(|| self.net.edge_data(i as u32)).flatten() {
+            edit(&mut d);
+            self.net.set_edge(i as u32, Some(d)).map_err(|e| format!("{e:?}"))?;
+        }
+        Ok(())
+    }
+
+    /// What riders may do at station `s` of line `i`: the first given for a station counts.
+    fn add_only(&mut self, i: usize, s: u32, kinds: u8) {
+        if !self.net.line_only[i].iter().any(|x| x.0 == s) {
+            self.net.line_only[i].push((s, kinds));
+        }
+    }
+
+    /// Line `i`'s platform pick at stop `s` on side `side`; one that cannot be placed or repeats counts as unread.
+    fn add_plat(&mut self, i: usize, s: Option<u32>, side: u64, slot: u64) {
+        match s.filter(|_| side < 2).and_then(|s| Some((s, plat_place(self.net, s, slot)?))) {
+            Some((s, place)) if !self.net.load_table.lines[i].plats.iter().any(|x| (x.0, x.1) == (s, side as u8)) => {
+                self.net.load_table.lines[i].plats.push((s, side as u8, place));
+            }
+            _ => self.unknown += 1,
+        }
     }
 
     pub(super) fn dead_node(&mut self) -> u32 {
         let net = &mut *self.net;
         *self.dead_node.get_or_insert_with(|| net.alloc_node())
+    }
+
+    /// The node a run's stop names: `u32::MAX` is one deleted under the line.
+    fn saved_node(&mut self, node: u64) -> Option<u32> {
+        if node == u32::MAX as u64 {
+            return Some(self.dead_node());
+        }
+        u32::try_from(node).ok().filter(|&n| (n as usize) < self.n_nodes)
+    }
+
+    /// The place a run's stop at `n` names: 255 is none picked; None where the slot is not there.
+    fn saved_place(&self, n: Option<u32>, slot: u64) -> Option<Option<u8>> {
+        if slot == 255 {
+            return Some(None);
+        }
+        n.filter(|&n| self.net.is_station(n)).and_then(|n| plat_place(self.net, n, slot)).map(Some)
     }
 }
