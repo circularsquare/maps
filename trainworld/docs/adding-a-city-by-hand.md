@@ -2,7 +2,7 @@
 
 Two ways to add a city: a world plan row goes through `pipeline/world_run.py` with no agent per city
 (`docs/world-run.md`; the procedure for a country is `docs/adding-a-country.md`). **By hand**, this file, is
-for a country that needs tailoring: a new country module, a typed-in table, a survey, a fitted curve (the
+for a country that needs tailoring: a new country module, a typed-in table or a survey (the
 steps in sections 1 to 12, the substitution table and worked examples under "Outside the US"). Fix this file
 wherever the next run finds it wrong; timings and older worked-example detail are in
 `notes/adding-a-city-history.md`.
@@ -71,9 +71,8 @@ pipeline code, rebuild one existing pack into a scratch folder (patch `build_cit
 ```
 
 If a county is in a state not yet in `STATES` (FIPS to LODES abbreviation), add it there, and in
-`group_quarters.PL_STATES`. A pack with its own fitted gravity curve sets `"decay_pow"` and
-`"decay_km"`; its own border factor `"border_factor"`. Outside the US also `"country"` (section
-"Outside the US").
+`group_quarters.PL_STATES`. Outside the US also set `"country"` (section "Outside the US").
+Every build takes the country's commute reach from `pipeline/borders.json`, with a 10 km default.
 
 ## 4. Build each pack
 
@@ -320,7 +319,7 @@ real pack in notes/T-287.md):
 | Home end | LODES RAC x ACS work from home | commuters by tract of residence (98-10-0480-01) plus at-home workers commuting again | population x commuters a resident |
 | Work from home | ACS 2019-2023 by tract and industry | Labour Force Survey May 2024 (24.7%, Toronto CMA), at both ends | the country's share from `pipeline/work_from_home.json` (0 with no entry; a `wfh` in the config wins) |
 | Everyday destinations | LODES retail, service, food, leisure sectors | the same sectors by census tract of work (98-10-0492-01) | each 2 km zone's jobs (errands also 25% residents) blended with its OSM shops and services, or restaurants, bars, venues and hotels, as far as the pack's OSM is complete; or a country's jobs by sector by small area that pass the plausibility check (`everyday` hook: Japan's mesh, England's BRES); set after the gravity (`tier0.everyday_pack`, T-453) |
-| Gravity curve | national reach, 25 km (T-6814: her round number near the sweep's 26; California 3.10 at 26 km against the census 3.12) | fitted on census flows between municipalities (98-10-0459-01; `pipeline/curves/t277_fit.py`) | national reach if listed, otherwise power 1.4 with the length fitted to a published median or mean commute (`tier0.fit_curve`), or with none, `"curve": "borrowed"` (`tier0.borrowed_curve`, T-314); both parameters fitted to commuters by distance band (`tier0.fit_curve_bands`, Mumbai; a travel survey's home-to-job distances, Sao Paulo) |
+| Commute reach | 25 km (T-6814) | 10 km | National reach or the default in `pipeline/borders.json` |
 | Regions, border | states, factor 1 | provinces, factor 1 | one region, factor 1; or a module's `regions` hook (`usa`: the states, factor 1) |
 | Drawn boundary | TIGER/Line counties, water included (T-352) | cartographic census subdivisions, clipped at the shore (hugs Lake Ontario) | the config's district polygons (a GeoJSON, or a callable that writes one: London's whole ITL3 units, `england.itl3_boundary`) |
 | Water | OSM: `osm_water.source(extracts)` as the config's `water_source`, the extracts read from the world plan row (the nine hand metros, T-3568) | StatCan lakes and rivers; land = cartographic municipalities plus US states | OSM: `osm_water.source([extracts])` as the config's `water_source` (below) |
@@ -398,8 +397,8 @@ the join and `dry <ISO2>` shows what it would do to built packs. Units much smal
 cell (Manila's barangays) lose their totals where no cell centre falls in them: take the level above.
 London (`lon`,
 T-288 and T-360, notes/T-288.md) is the worked example: the outline as whole ITL3 units (ONS),
-Census 2021 population by LSOA, BRES jobs by LSOA, GIAS schools, the curve fitted on the 2011
-WU01EW flows (`pipeline/curves/t360_curve.py`), work from home the country's share (`work_from_home.json`). The chain: read the
+Census 2021 population by LSOA, BRES jobs by LSOA, GIAS schools and the country's work-from-home
+share (`work_from_home.json`). The chain: read the
 extract's features and water, `build_city.py lon` (reads every OSM input from the feature cache),
 `routes.py lon --extracts europe/united-kingdom/england`, `places.py`. Measure each upgrade
 against tier 0 before switching, at the 2 km zone the game feels; use district totals and
@@ -411,8 +410,7 @@ workplace counts wherever a country has them (London's lessons: `notes/adding-a-
 timings: `notes/adding-a-city-history.md`; the notes of each task have the sources):
 
 - **Paris** (`par`, T-289, `pipeline/france.py`): one INSEE file (the 2022 flows, every flow) gives
-  both jobs by commune of work and the curve fit (`pipeline/curves/t289_curve.py`, which also makes the signals
-  cache, so the build that follows reuses it). Communes and legal populations from geo.api.gouv.fr,
+  jobs by commune of work. Communes and legal populations from geo.api.gouv.fr,
   one request a département. Take water test places from the water cache's own polygons, never
   from memory.
 - **Shanghai** (`sha`, T-291, `pipeline/china.py`): districts are the extract's OSM admin_level 6
@@ -425,12 +423,10 @@ timings: `notes/adding-a-city-history.md`; the notes of each task have the sourc
   name; the census tables (Primary Census Abstract per district, A-2, B-28) are on
   censusindia.gov.in/nada (certificate checks off for that host only). Compare GHSL with each
   unit's census total in the first build's log; where OSM's lines between units do not follow the
-  census's, scale those units as one group. A table of commuters by distance band fits both curve
-  parameters (`"curve": {"bands": ..., "road_factor": ...}`, `tier0.fit_curve_bands`).
+  census's, scale those units as one group. B-28 gives Mumbai's work-from-home share.
 - **Sao Paulo** (`sao`, T-458, `pipeline/brazil.py`): IBGE's 2022 tracts with their people are one
   GeoPackage a state; a household travel survey's microdata (the Metro's OD 2017) gives jobs by
-  zone, work from home and the curve in one file: look for a city's survey first. Merge the curve's
-  bands under 4 km (2 km zones cannot split them). The World Bank API can time out: fetch its three
+  zone and the work-from-home share. The World Bank API can time out: fetch its three
   JSON files into `data/raw/tier0/` with curl.
 - **Lagos** (`lag`, T-459, `pipeline/nigeria.py`), from global sources alone: `nigeria.py probe <id>`
   lists the admin relations in the box and `nigeria.py <id>` prints GHSL by unit before any build.
@@ -440,14 +436,14 @@ timings: `notes/adding-a-city-history.md`; the notes of each task have the sourc
 - **Berlin** (`ber`, T-290, `pipeline/germany.py`): Brandenburg's extract includes Berlin, so never
   add Geofabrik's Berlin extract beside it. BKG's VG250-EW gives Kreise, Gemeinden and their
   population in one file; the Pendleratlas's CSVs (`/data/csv/<year>/<year>_<table>_L<Land>.csv`,
-  found in its JS bundle) give jobs by Gemeinde of work and the top flows for the curve. Water test
+  found in its JS bundle) give jobs by Gemeinde of work. Water test
   points must sit on a channel's middle (polylabel on the cached polygon); a canal under 50 m wide
   is below the mask's 2-pixel width.
 - **Tokyo and Japan** (`tyo`, T-420, `pipeline/japan.py`): a Japanese pack is a config row:
   `prefectures`, `neighbours` (the land beyond the outline, for meshes it cuts) and the region's
   telework share. `python pipeline/japan.py fetch <id>` downloads the census meshes, N03, table 4 and
-  P29 first, and `japan.py outline <id>` draws the outline. Run `pipeline/curves/t420_curve.py <id>` for the
-  curve before the build (it makes the signals cache). `routes.py tyo --extracts asia/japan/kanto`
+  P29 first, and `japan.py outline <id>` draws the outline. After the build, run
+  `routes.py tyo --extracts asia/japan/kanto`
   (Japan is not in `routes.EXTRACTS`). Place names need fugashi and unidic-lite in the venv
   (`japan.kanji_romaji`). A rebuilt pack's caches (`data/work/<id>.*`, the `osm_*_<id>` files under
   `data/raw/`) must go first, or the old extent's are reused; `<id>_prefectures.geojson` is made again by
@@ -457,7 +453,7 @@ timings: `notes/adding-a-city-history.md`; the notes of each task have the sourc
   (`japan._get`, T-441): KSJ's server, and Geofabrik's on a bad night, stall a Python request for
   good. The rest of Japan (T-420 stage 3) is 38 non-city zones built as one batch by
   `pipeline/japan_zones.py`: `plan` (zones, neighbours, extracts, origin, wfh into
-  `japan_zones.json`), `build <id>` (outline, a curve fitted over a fixed grid, the pack, places,
+  `japan_zones.json`), `build <id>` (outline, the pack, places,
   routes, merge, `read_pack`, water picture) and `run <ids> --jobs 4` (a process a zone, a log and
   status line each). Build the few zones least like each other first (an island zone, a big one, a
   merged one): a batch finds a tier 0 bug 9 times over. Check table 4's municipality codes against

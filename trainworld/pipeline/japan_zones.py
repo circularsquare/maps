@@ -14,9 +14,7 @@ most populous 500 m mesh.
 scaled to the census's workers by place of work, P29 schools, OSM from the Geofabrik region
 extract whose .poly holds the outline (water from every region near the box). Work at home: the
 census's at-home share by municipality of work plus MLIT's 16.8% telework outside the three big
-metros at 2 days in 5 (`wfh` in the JSON is the zone's mean, for reference). The
-curve uses Japan's commute_reach_km in borders.json. `curve_fit` in the JSON keeps each zone's census fit
-it replaced (T-420, T-463: the lowest misplaced share of municipality flows on a grid of curves).
+metros at 2 days in 5 (`wfh` in the JSON is the zone's mean, for reference).
 A box over 150M pixels at 25 m takes 50 m water pixels.
 """
 import os
@@ -150,11 +148,6 @@ def plan():
               f"{px / 1e6:.0f}M px at 25 m, wfh {out[zid]['wfh']}, neighbours {nb}", flush=True)
     doc = {"task": "T-420 stage 3", "rule": __doc__.split("**Zones.**")[1].split("**Per zone.**")[0].strip(),
            "unit_population": {u: round(p) for u, p in pop.items()}, "zones": out}
-    if os.path.exists(OUT):  # keep the census fits' records
-        old = json.load(open(OUT, encoding="utf-8"))["zones"]
-        for zid, z in out.items():
-            if "curve_fit" in old.get(zid, {}):
-                z["curve_fit"] = old[zid]["curve_fit"]
     with open(OUT + ".part", "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     os.replace(OUT + ".part", OUT)

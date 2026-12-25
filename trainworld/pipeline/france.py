@@ -7,7 +7,6 @@
 - **Jobs**: INSEE Mobilités professionnelles 2022 (census, base flux domicile-lieu de travail,
   every flow), employed people 15+ summed by commune of work: jobs held by residents of France,
   whatever their place of residence. Teleworkers count at their usual workplace.
-- **Curve**: the same flows, commune to commune (curves/t289_curve.py).
 
 All open (Licence Ouverte / Etalab). Cached in data/raw/tier0/france/.
 """
@@ -137,7 +136,7 @@ def nuts_departements(nuts_ids):
 
 def plan_hooks(row):
     """T-555: Paris's country keys for any planned row of French NUTS-3 units (départements). Not
-    carried: the curve (Paris's own fit on the flows) and Charles de Gaulle's O&D share."""
+    carried: Charles de Gaulle's O&D share."""
     cid, units = row["id"], row["units"]["FRA"]
     deps = lambda: nuts_departements(units)  # noqa: E731
     return {

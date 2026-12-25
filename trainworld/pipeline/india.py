@@ -6,8 +6,6 @@
 - **Population**: Census 2011 Primary Census Abstract population by sub-district (UNITS below),
   grown to 2020 by each district's 2001-2011 growth (Census 2011 table A-2) carried forward,
   spread inside each unit by GHSL.
-- **Curve**: Census 2011 table B-28, 'other workers' by distance from residence to place of work,
-  for the districts the pack covers (B28 below), fitted in tier0.fit_curve_bands.
 
     python pipeline/india.py mum      (writes the units file and prints what it holds)
 """
@@ -55,18 +53,7 @@ GROUPS = {"mum": {n: "Kalyan, Bhiwandi, Ulhasnagar, Ambarnath" for n in
 # (censusindia.gov.in/nada catalog 43360). Palghar's talukas were in Thane district until 2014.
 A2 = {"517": (8131849, 11060148), "518": (8640419, 9356962), "519": (3338031, 3085411), "520": (2207929, 2634200)}
 CENSUS_DATE, TARGET_YEAR = 2011.17, 2020.5  # census reference date 2011-03-01; GHSL E2020
-# Census 2011 B-28 (DDW-2700B-28.xlsx, censusindia.gov.in/nada catalog 13981), 'other workers', all
-# modes, persons, district Total rows: no travel, then the bands 0-1, 2-5, 6-10, 11-20, 21-30,
-# 31-50, 51+ km. 'Distance not stated' left out.
-B28_EDGES_KM = [0.0, 1.5, 5.5, 10.5, 20.5, 30.5, 50.5, 1e9]  # reported whole km
-B28 = {
-    "517": (650478, [604215, 682951, 429827, 270652, 251581, 373766, 222121]),
-    "518": (649502, [593000, 677247, 619029, 455770, 247302, 161102, 43272]),
-    "519": (293602, [215783, 229702, 229120, 127347, 46135, 28176, 10757]),
-    "520": (164980, [103549, 127835, 87553, 51737, 30043, 36787, 24654]),
-}
 CENSUS_URL = "https://censusindia.gov.in/nada/index.php/catalog/6708"
-B28_URL = "https://censusindia.gov.in/nada/index.php/catalog/13981"
 
 
 def raw(name):
@@ -76,14 +63,6 @@ def raw(name):
 def grown(code, pop2011):
     p01, p11 = A2[code]
     return pop2011 * (p11 / p01) ** ((TARGET_YEAR - CENSUS_DATE) / 10.0)
-
-
-def b28_bands(city):
-    """(edges in reported km, travellers per band, no-travel share) summed over the pack's districts."""
-    codes = sorted({u[2] for u in UNITS[city].values()})
-    counts = [sum(B28[c][1][i] for c in codes) for i in range(7)]
-    none = sum(B28[c][0] for c in codes)
-    return B28_EDGES_KM, counts, none / (none + sum(counts))
 
 
 def units_file(city):
@@ -171,7 +150,7 @@ def census_population(city, boundary, sig):
 
 def plan_hooks(row):
     """T-555: none for a planned Indian row. Mumbai's Census 2011 sub-district totals, A-2 growth and
-    B-28 bands (the curve, work from home) are typed in for its four districts alone; the informal
+    B-28 work-from-home share cover its four districts alone; the informal
     jobs blend comes from plan_config's rule. The 2011 district shares (admin_totals "IN") agree with
     GHSL's within each state and only move people back from the districts grown since, so they stay
     off (T-2111)."""
@@ -189,6 +168,3 @@ if __name__ == "__main__":
     for p, geom in us:
         parts = list(getattr(geom, "geoms", [geom]))
         print(f"  {p['label']}: {len(parts)} parts, {sum(len(q.interiors) for q in parts)} holes, about {geom.area * km2:,.1f} km2")
-    edges, counts, none = b28_bands(city)
-    print(f"B-28: {sum(counts):,} travelling other workers, no travel {none:.1%}; shares "
-          + " ".join(f"{c / sum(counts):.3f}" for c in counts))

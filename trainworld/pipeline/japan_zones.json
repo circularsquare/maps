@@ -65,17 +65,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1478,
-   "wfh": 0.205,
-   "curve_fit": {
-    "pow": 1.8,
-    "km": 32.0,
-    "misplaced": 0.0599,
-    "own": 0.7697,
-    "own_census": 0.7674,
-    "commuters": 495158,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.205
   },
   "iwt": {
    "name": "Iwate",
@@ -98,16 +88,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1321,
-   "wfh": 0.19,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 16.0,
-    "misplaced": 0.0506,
-    "own": 0.7581,
-    "own_census": 0.7469,
-    "commuters": 504939,
-    "mean_km": 6.1504
-   }
+   "wfh": 0.19
   },
   "akt": {
    "name": "Akita",
@@ -131,17 +112,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.138,
-   "wfh": 0.196,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 32.0,
-    "misplaced": 0.0464,
-    "own": 0.8085,
-    "own_census": 0.8106,
-    "commuters": 389282,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.196
   },
   "ygt": {
    "name": "Yamagata",
@@ -166,16 +137,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1468,
-   "wfh": 0.204,
-   "curve_fit": {
-    "pow": 1.2,
-    "km": 16.0,
-    "misplaced": 0.055,
-    "own": 0.6719,
-    "own_census": 0.679,
-    "commuters": 446165,
-    "mean_km": 6.4334
-   }
+   "wfh": 0.204
   },
   "fks": {
    "name": "Fukushima",
@@ -203,16 +165,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1206,
-   "wfh": 0.18,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 16.0,
-    "misplaced": 0.057,
-    "own": 0.7485,
-    "own_census": 0.7488,
-    "commuters": 730897,
-    "mean_km": 6.5134
-   }
+   "wfh": 0.18
   },
   "tcg": {
    "name": "Tochigi",
@@ -237,17 +190,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1174,
-   "wfh": 0.177,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 16.0,
-    "misplaced": 0.0787,
-    "own": 0.6507,
-    "own_census": 0.6587,
-    "commuters": 729889,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.177
   },
   "gnm": {
    "name": "Gunma",
@@ -274,16 +217,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1075,
-   "wfh": 0.168,
-   "curve_fit": {
-    "pow": 2.0,
-    "km": 160.0,
-    "misplaced": 0.0582,
-    "own": 0.6247,
-    "own_census": 0.6243,
-    "commuters": 767943,
-    "mean_km": 6.1595
-   }
+   "wfh": 0.168
   },
   "nig": {
    "name": "Niigata",
@@ -310,16 +244,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1091,
-   "wfh": 0.169,
-   "curve_fit": {
-    "pow": 1.8,
-    "km": 32.0,
-    "misplaced": 0.0693,
-    "own": 0.6904,
-    "own_census": 0.678,
-    "commuters": 942008,
-    "mean_km": 6.0088
-   }
+   "wfh": 0.169
   },
   "tym": {
    "name": "Toyama",
@@ -343,16 +268,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.0884,
-   "wfh": 0.15,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 32.0,
-    "misplaced": 0.0437,
-    "own": 0.6894,
-    "own_census": 0.6843,
-    "commuters": 462805,
-    "mean_km": 6.2371
-   }
+   "wfh": 0.15
   },
   "isk": {
    "name": "Ishikawa",
@@ -375,16 +291,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.0961,
-   "wfh": 0.157,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 50.0,
-    "misplaced": 0.0539,
-    "own": 0.6755,
-    "own_census": 0.6707,
-    "commuters": 486107,
-    "mean_km": 6.1487
-   }
+   "wfh": 0.157
   },
   "fki": {
    "name": "Fukui",
@@ -409,16 +316,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1021,
-   "wfh": 0.162,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 50.0,
-    "misplaced": 0.0452,
-    "own": 0.6821,
-    "own_census": 0.6806,
-    "commuters": 342697,
-    "mean_km": 6.2903
-   }
+   "wfh": 0.162
   },
   "yns": {
    "name": "Yamanashi",
@@ -444,17 +342,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1462,
-   "wfh": 0.204,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 32.0,
-    "misplaced": 0.0817,
-    "own": 0.5234,
-    "own_census": 0.5225,
-    "commuters": 320628,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.204
   },
   "ngn": {
    "name": "Nagano",
@@ -483,16 +371,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1394,
-   "wfh": 0.197,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 16.0,
-    "misplaced": 0.0733,
-    "own": 0.661,
-    "own_census": 0.6713,
-    "commuters": 859278,
-    "mean_km": 6.3481
-   }
+   "wfh": 0.197
   },
   "szo": {
    "name": "Shizuoka",
@@ -517,16 +396,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1035,
-   "wfh": 0.164,
-   "curve_fit": {
-    "pow": 2.0,
-    "km": 160.0,
-    "misplaced": 0.0681,
-    "own": 0.683,
-    "own_census": 0.6837,
-    "commuters": 1568642,
-    "mean_km": 6.495
-   }
+   "wfh": 0.164
   },
   "shg": {
    "name": "Shiga",
@@ -551,16 +421,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.0863,
-   "wfh": 0.148,
-   "curve_fit": {
-    "pow": 1.8,
-    "km": 80.0,
-    "misplaced": 0.1114,
-    "own": 0.5958,
-    "own_census": 0.5993,
-    "commuters": 521408,
-    "mean_km": 6.4713
-   }
+   "wfh": 0.148
   },
   "wky": {
    "name": "Wakayama",
@@ -584,16 +445,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1489,
-   "wfh": 0.206,
-   "curve_fit": {
-    "pow": 1.8,
-    "km": 50.0,
-    "misplaced": 0.0785,
-    "own": 0.7166,
-    "own_census": 0.7155,
-    "commuters": 328004,
-    "mean_km": 5.6889
-   }
+   "wfh": 0.206
   },
   "ttr": {
    "name": "Tottori",
@@ -618,16 +470,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1152,
-   "wfh": 0.175,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 32.0,
-    "misplaced": 0.0552,
-    "own": 0.757,
-    "own_census": 0.7543,
-    "commuters": 223181,
-    "mean_km": 6.0563
-   }
+   "wfh": 0.175
   },
   "smn": {
    "name": "Shimane",
@@ -653,16 +496,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1094,
-   "wfh": 0.169,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 16.0,
-    "misplaced": 0.0402,
-    "own": 0.8724,
-    "own_census": 0.8677,
-    "commuters": 281056,
-    "mean_km": 5.5831
-   }
+   "wfh": 0.169
   },
   "oky": {
    "name": "Okayama",
@@ -688,17 +522,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.0983,
-   "wfh": 0.159,
-   "curve_fit": {
-    "pow": 2.0,
-    "km": 80.0,
-    "misplaced": 0.077,
-    "own": 0.6467,
-    "own_census": 0.6461,
-    "commuters": 737102,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.159
   },
   "ymg": {
    "name": "Yamaguchi",
@@ -724,16 +548,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.0888,
-   "wfh": 0.15,
-   "curve_fit": {
-    "pow": 1.8,
-    "km": 50.0,
-    "misplaced": 0.0446,
-    "own": 0.795,
-    "own_census": 0.7935,
-    "commuters": 538095,
-    "mean_km": 6.3586
-   }
+   "wfh": 0.15
   },
   "tks": {
    "name": "Tokushima",
@@ -758,17 +573,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1417,
-   "wfh": 0.199,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 50.0,
-    "misplaced": 0.0651,
-    "own": 0.5982,
-    "own_census": 0.6121,
-    "commuters": 266795,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.199
   },
   "kgw": {
    "name": "Kagawa",
@@ -793,16 +598,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1042,
-   "wfh": 0.164,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 32.0,
-    "misplaced": 0.0553,
-    "own": 0.6869,
-    "own_census": 0.6813,
-    "commuters": 378488,
-    "mean_km": 5.9186
-   }
+   "wfh": 0.164
   },
   "ehm": {
    "name": "Ehime",
@@ -829,16 +625,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1247,
-   "wfh": 0.183,
-   "curve_fit": {
-    "pow": 1.8,
-    "km": 32.0,
-    "misplaced": 0.0476,
-    "own": 0.8303,
-    "own_census": 0.828,
-    "commuters": 504762,
-    "mean_km": 5.2311
-   }
+   "wfh": 0.183
   },
   "kch": {
    "name": "Kochi",
@@ -861,16 +648,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1385,
-   "wfh": 0.196,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 50.0,
-    "misplaced": 0.0664,
-    "own": 0.7199,
-    "own_census": 0.7234,
-    "commuters": 254164,
-    "mean_km": 6.2723
-   }
+   "wfh": 0.196
   },
   "sag": {
    "name": "Saga",
@@ -892,16 +670,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1266,
-   "wfh": 0.185,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 16.0,
-    "misplaced": 0.0734,
-    "own": 0.684,
-    "own_census": 0.6856,
-    "commuters": 306976,
-    "mean_km": 5.6855
-   }
+   "wfh": 0.185
   },
   "ngs": {
    "name": "Nagasaki",
@@ -923,17 +692,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1136,
-   "wfh": 0.173,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 16.0,
-    "misplaced": 0.0424,
-    "own": 0.8092,
-    "own_census": 0.8107,
-    "commuters": 524609,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.173
   },
   "kmm": {
    "name": "Kumamoto",
@@ -957,17 +716,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1367,
-   "wfh": 0.195,
-   "curve_fit": {
-    "pow": 2.0,
-    "km": 32.0,
-    "misplaced": 0.1003,
-    "own": 0.5743,
-    "own_census": 0.5709,
-    "commuters": 670718,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.195
   },
   "oit": {
    "name": "Oita",
@@ -992,16 +741,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.107,
-   "wfh": 0.167,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 16.0,
-    "misplaced": 0.0522,
-    "own": 0.8247,
-    "own_census": 0.8339,
-    "commuters": 445909,
-    "mean_km": 5.8347
-   }
+   "wfh": 0.167
   },
   "mzk": {
    "name": "Miyazaki",
@@ -1024,16 +764,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.134,
-   "wfh": 0.192,
-   "curve_fit": {
-    "pow": 1.4,
-    "km": 16.0,
-    "misplaced": 0.048,
-    "own": 0.8288,
-    "own_census": 0.8305,
-    "commuters": 416429,
-    "mean_km": 5.216
-   }
+   "wfh": 0.192
   },
   "kgs": {
    "name": "Kagoshima",
@@ -1055,17 +786,7 @@
    ],
    "water_cell_m": 50.0,
    "census_at_home": 0.1173,
-   "wfh": 0.177,
-   "curve_fit": {
-    "pow": 1.8,
-    "km": 32.0,
-    "misplaced": 0.0447,
-    "own": 0.8475,
-    "own_census": 0.8435,
-    "commuters": 630663,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.177
   },
   "oka": {
    "name": "Okinawa",
@@ -1084,17 +805,7 @@
    ],
    "water_cell_m": 50.0,
    "census_at_home": 0.0759,
-   "wfh": 0.138,
-   "curve_fit": {
-    "pow": 1.8,
-    "km": 32.0,
-    "misplaced": 0.087,
-    "own": 0.5506,
-    "own_census": 0.5568,
-    "commuters": 507044,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.138
   },
   "kmk": {
    "name": "Asahikawa",
@@ -1122,17 +833,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1333,
-   "wfh": 0.192,
-   "curve_fit": {
-    "pow": 2.0,
-    "km": 80.0,
-    "misplaced": 0.04,
-    "own": 0.8909,
-    "own_census": 0.8955,
-    "commuters": 234336,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.192
   },
   "tkc": {
    "name": "Obihiro",
@@ -1158,17 +859,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1524,
-   "wfh": 0.209,
-   "curve_fit": {
-    "pow": 2.0,
-    "km": 80.0,
-    "misplaced": 0.0514,
-    "own": 0.8349,
-    "own_census": 0.8336,
-    "commuters": 348502,
-    "mean_km": 5.3012,
-    "task": "T-3688"
-   }
+   "wfh": 0.209
   },
   "osh": {
    "name": "Hakodate",
@@ -1192,17 +883,7 @@
    ],
    "water_cell_m": 25.0,
    "census_at_home": 0.1238,
-   "wfh": 0.183,
-   "curve_fit": {
-    "pow": 1.6,
-    "km": 32.0,
-    "misplaced": 0.0314,
-    "own": 0.8177,
-    "own_census": 0.815,
-    "commuters": 155667,
-    "mean_km": null,
-    "task": "T-463"
-   }
+   "wfh": 0.183
   }
  }
 }

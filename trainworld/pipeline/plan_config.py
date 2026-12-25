@@ -2,7 +2,7 @@
 row (pipeline/world_plan.json). Every field comes from the row or a rule (docs/world-run.md
 "A planned city"), and the row's country module (its `module`) puts its `plan_hooks(row)` keys over
 them (T-555); build_city.CITIES takes every planned row whose id it does not already have. A zone
-row (`kind` "zone", T-723) gives a zone's config: its kind and name, and the zone curve.
+row (`kind` "zone", T-723) gives a zone's kind and name.
 
     python pipeline/plan_config.py <id> [plan.json]     print the generated config
 """
@@ -165,7 +165,6 @@ def global_config(row, sources):
         "water_source": lambda bbox: __import__("osm_water").source(ex)(bbox),
         "extract": ex[0] if len(ex) == 1 else ex,
         "iso2": row["iso2"],
-        "curve": "borrowed_zone" if zone else "borrowed",  # T-723: countryside commutes are shorter than a metro's
         "region_name": row["name"],
         "utc_offset": row["utc_offset"],
         "latin_names": lambda: __import__("osm_units").latin_names(cid),

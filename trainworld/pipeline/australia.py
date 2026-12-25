@@ -57,8 +57,8 @@ def plan_population(city, boundary, sig):
 
 
 def plan_hooks(row):
-    """Any planned Australian row, metro or zone: population by SA1. Jobs, work from home and the
-    curve stay tier 0's (the 2021 census's place of work and its journey-to-work flows were taken in
+    """Any planned Australian row, metro or zone: population by SA1. Jobs and work from home
+    stay tier 0's (the 2021 census's place of work and its journey-to-work flows were taken in
     the Sydney and Melbourne lockdowns, and the flows are in TableBuilder only)."""
     return {"population": plan_population}
 

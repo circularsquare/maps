@@ -9,8 +9,6 @@
 - **Jobs**: the Länder's Pendlerrechnung (Pendleratlas, statistical offices of the Länder with the
   BA), employed people by Gemeinde of work: in-commuters plus those working in their home
   Gemeinde (EIP + IOP). All employed people, not only those insured.
-- **Curve**: the Pendlerrechnung's flows between Gemeinden, each Gemeinde's ten largest in and out
-  (curves/t290_curve.py).
 
 All open. Cached in data/raw/tier0/germany/.
 """
@@ -147,8 +145,7 @@ def nuts_kreise(nuts_ids):
 
 
 def plan_hooks(row):
-    """T-555: Berlin's country keys for any planned row of German NUTS-3 units (Kreise). Not
-    carried: the curve (Berlin's own fit on the Pendlerrechnung's flows)."""
+    """Berlin's country keys for any planned row of German NUTS-3 units (Kreise)."""
     cid, units = row["id"], row["units"]["DEU"]
     kreise = lambda: nuts_kreise(units)  # noqa: E731
     return {

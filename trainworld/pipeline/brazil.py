@@ -3,11 +3,10 @@
 - **Outline and units**: IBGE's 2022 census tracts (setores censitarios, the "malha com atributos"
   GeoPackage of the state), dissolved by municipality; the pack's municipalities by IBGE code.
 - **Population**: Census 2022 people by tract (v0001), spread inside each tract by GHSL.
-- **Jobs, work from home, curve** (a household travel survey, the general method any city with one
+- **Jobs and work from home** (a household travel survey, the general method any city with one
   can use): the Sao Paulo Metro's Pesquisa Origem-Destino 2017 microdata. Workers by survey zone of
   their first job (expanded by the person factor), scaled to the 2022 population, spread inside
-  each zone by the jobs proxy; work from home is the share of workers whose job is at home; the
-  curve is fitted to workers' home-to-job straight-line distances in bands (tier0.fit_curve_bands).
+  each zone by the jobs proxy. Work from home is the share of workers whose job is at home.
 
 - **Jobs of a planned row** (T-3747): RAIS's active jobs by establishment; a private one's at its CEP's work
   addresses in CNEFE 2022 (else its CEP prefix's, else its municipio's), a public body's spread over its municipio by the
@@ -44,9 +43,6 @@ SETORES_URL = ("https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_
                "malha_com_atributos/setores/gpkg/UF/{uf}/{uf}_setores_CD2022.gpkg")
 SURVEYS = {"sao": {"url": "https://transparencia.metrosp.com.br/sites/default/files/OD-2017.zip",
                    "name": "Metro de Sao Paulo, Pesquisa Origem-Destino 2017", "crs": "EPSG:22523"}}
-# Home-to-job straight-line distance bands (km) for the curve fit; the survey's coordinates are exact
-# to the address, so no road factor.
-BAND_EDGES_KM = [0.0, 2.0, 4.0, 7.0, 10.0, 15.0, 20.0, 30.0, 45.0, 1e9]
 
 
 def raw(city, *p):
@@ -193,8 +189,8 @@ def plan_population(city, boundary, sig, ufs):
 
 def plan_hooks(row):
     """T-555, T-3747: the country keys for any planned Brazilian row: population by census tract, jobs from RAIS
-    (plan_jobs). Work from home is the country's share in work_from_home.json. Not carried: the curve, which
-    comes from the Metro's OD 2017 survey of Sao Paulo alone, and Guarulhos's boardings and O&D share."""
+    (plan_jobs). Work from home is the country's share in work_from_home.json. Guarulhos's boardings
+    and O&D share apply only to Sao Paulo."""
     ufs = unit_states(row["units"]["BRA"])
     return {"population": lambda city, boundary, sig: plan_population(city, boundary, sig, ufs),
             "jobs": lambda city, boundary, sig, weight: plan_jobs(city, boundary, sig, weight, ufs),
@@ -493,15 +489,9 @@ def _survey_dir(city):
     return os.path.dirname(os.path.dirname(hit[0]))
 
 
-def _wmedian(v, w):
-    o = np.argsort(v)
-    c = np.cumsum(w[o])
-    return float(v[o][np.searchsorted(c, c[-1] / 2)])
-
-
 def survey(city):
     """The survey's derived tables (cached JSON): people, workers by zone of the first job, the work
-    from home share, home-to-job distance bands, and the zones as lon/lat polygons."""
+    from home share and the zones as lon/lat polygons."""
     out = raw(city, row_caches.BR_SURVEY.format(city))
     if os.path.exists(out):
         with open(out, encoding="utf-8") as f:
@@ -509,38 +499,23 @@ def survey(city):
     import pyogrio
     base = _survey_dir(city)
     df = pyogrio.read_dataframe(glob.glob(os.path.join(base, "Banco*", "OD_2017_v1.dbf"))[0], read_geometry=False,
-                                columns=["F_PESS", "FE_PESS", "CD_ATIVI", "ZONATRA1", "TRAB1_RE", "CO_DOM_X", "CO_DOM_Y",
-                                         "CO_TR1_X", "CO_TR1_Y"])
+                                columns=["F_PESS", "FE_PESS", "CD_ATIVI", "ZONATRA1", "TRAB1_RE"])
     p = df[df.F_PESS == 1]
     people = float(p.FE_PESS.sum())
     w = p[p.CD_ATIVI.isin([1, 2]) & p.ZONATRA1.between(1, 517)]
     jobs = w.groupby(w.ZONATRA1.astype(int)).FE_PESS.sum()
     home = float(w.FE_PESS[w.TRAB1_RE == 1].sum())
-    c = w[(w.TRAB1_RE == 2) & w.CO_TR1_X.notna() & w.CO_DOM_X.notna()]
-    d = np.hypot(c.CO_TR1_X - c.CO_DOM_X, c.CO_TR1_Y - c.CO_DOM_Y).to_numpy() / 1000.0
-    band = np.searchsorted(BAND_EDGES_KM, d, side="right") - 1
-    counts = np.bincount(band, weights=c.FE_PESS.to_numpy(), minlength=len(BAND_EDGES_KM) - 1)
     zf = pyogrio.read_dataframe(glob.glob(os.path.join(base, "Mapas*", "Shape*", "Zonas_2017_region.shp"))[0],
                                 columns=["NumeroZona"]).to_crs("EPSG:4326")
     zones = {int(z): mapping(make_valid(g).buffer(0)) for z, g in zip(zf.NumeroZona, zf.geometry)}
     res = {"source": SURVEYS[city]["name"], "url": SURVEYS[city]["url"], "people": people,
            "workers_in_zones": float(w.FE_PESS.sum()), "jobs_by_zone": {str(k): float(v) for k, v in jobs.items()},
-           "work_at_home": home / float(w.FE_PESS.sum()), "band_edges_km": BAND_EDGES_KM,
-           "band_counts": counts.tolist(), "commute_median_km": _wmedian(d, c.FE_PESS.to_numpy()),
-           "commute_mean_km": float(np.average(d, weights=c.FE_PESS.to_numpy())),
+           "work_at_home": home / float(w.FE_PESS.sum()),
            "zones": zones}
     with open(out + ".part", "w", encoding="utf-8") as f:
         json.dump(res, f)
     os.replace(out + ".part", out)
     return res
-
-
-def survey_bands(city):
-    """The bands with 0-2 and 2-4 km merged: between 2 km zones every neighbour pair sits at 2 or
-    2.8 km, so the model cannot split them, and fitting the split drives the power to 2.3 (T-458)."""
-    s = survey(city)
-    e, c = s["band_edges_km"], s["band_counts"]
-    return [e[0]] + e[2:], [c[0] + c[1]] + c[2:]
 
 
 def survey_jobs(city, boundary, sig, weight):
@@ -607,7 +582,5 @@ if __name__ == "__main__":
           f"{len(getattr(g, 'geoms', [g]))} parts, {sum(len(q.interiors) for q in getattr(g, 'geoms', [g]))} holes, "
           f"about {g.area * km2:,.0f} km2, bounds {tuple(round(v, 3) for v in g.bounds)}")
     s = survey(city)
-    tot = sum(s["band_counts"])
     print(f"survey: {s['people']:,.0f} people, {s['workers_in_zones']:,.0f} workers with a job zone, "
-          f"work at home {s['work_at_home']:.1%}; home-to-job bands {s['band_edges_km'][:-1]}: "
-          + " ".join(f"{c / tot:.3f}" for c in s["band_counts"]))
+          f"work at home {s['work_at_home']:.1%}")

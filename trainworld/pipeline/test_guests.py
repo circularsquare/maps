@@ -161,7 +161,7 @@ class PackTotals(Base):
                 mock.patch.object(tier0, "build_water", lambda k, bd: (None, {})), \
                 mock.patch.object(tier0, "signals", lambda *a: dict(self.sig)), \
                 mock.patch.object(tier0.os, "makedirs", lambda *a, **k: None), \
-                mock.patch.object(tier0, "choose_curve", lambda *a: None), mock.patch.object(tier0, "finish", lambda *a: None), \
+                mock.patch.object(tier0, "finish", lambda *a: None), \
                 mock.patch.object(b, "write_cells", lambda city, c, cells, totals, sources, *a: seen.update(
                     cells=cells, totals=totals, sources=sources)):
             tier0.main("hst")

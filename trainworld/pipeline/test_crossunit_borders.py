@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -279,21 +280,24 @@ class UnifiedBordersTests(unittest.TestCase):
             self.assertEqual(borders.commute_reach(cc), km)
         self.assertEqual(borders.commute_reach("ZZ"), 10)  # a code no country holds, so never listed
 
-    def test_build_uses_pack_country_before_choosing_a_local_curve(self):
-        for city, km in (("lon", 12), ("par", 16), ("ber", 12), ("tyo", 10), ("aom", 10)):
-            cfg = build_city.CITIES[city].copy()
-            self.assertEqual(build_city.listed_reach(cfg), km)
-            tier0.choose_curve(cfg, None, None, None, None)
-            self.assertNotIn("decay_km", cfg)
-            self.assertNotIn("decay_pow", cfg)
+    def test_build_uses_country_reach_or_default(self):
+        with mock.patch.dict(build_city.CITIES, {"unknown": {"iso2": "ZZ"}}), \
+                mock.patch.object(build_city.simbin, "run") as run, \
+                mock.patch.object(build_city, "open", mock.mock_open(read_data=b""), create=True):
+            for city, km in (("lon", 12), ("par", 16), ("ber", 12), ("tyo", 10), ("aom", 10), ("unknown", 10)):
+                with self.subTest(city=city):
+                    run.reset_mock()
+                    build_city.add_gravity("cells.json", city)
+                    run.assert_called_once()
+                    args = run.call_args.args[2]
+                    flags = dict(zip(args[2::2], map(float, args[3::2])))
+                    self.assertEqual(flags["--decay-pow"], 1)
+                    self.assertEqual(flags["--decay-km"], km)
+                    self.assertEqual(flags["--decay-flat-km"], 0)
+                    self.assertEqual(flags["--border-factor"], 1)
         self.assertEqual(build_city.listed_reach({"iso2": "BQ"}), 16)
         for city in ("bal", "bos", "nhv", "nyc", "phl", "pvd", "spf", "wdc", "wor"):
             self.assertEqual(build_city.listed_reach(build_city.CITIES[city]), borders.commute_reach("US"), city)
-        cfg = {"iso2": "ZZ", "curve": "borrowed"}
-        self.assertEqual(build_city.listed_reach(cfg), 10)
-        tier0.choose_curve(cfg, None, None, None, None)
-        self.assertNotIn("decay_km", cfg)
-        self.assertNotIn("decay_pow", cfg)
 
     def test_longhaul_open_area_and_border_floors(self):
         rule = borders.load_longhaul()

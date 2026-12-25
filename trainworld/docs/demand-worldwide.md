@@ -377,12 +377,7 @@ notes/T-420.md has the tables.
   farms).
 - **Curve**: one for every Japanese pack, d^-1.0 exp(-d/10 km) with no flat near end
   (`borders.json commute_reach_km`, T-5548 B, Anita 2026-12-09), set against MLIT's travel survey by
-  straight-line distance band: the census fits below sent 1.78x the survey's commutes at 2-5 km
-  and 0.72x at 10-20 km (notes/T-5548.md H, J). Before it, each pack's own fit on the census's
-  municipality flows with its own margins: Tokyo d^-2.2 exp(-d/80 km), which Keihanshin, Chukyo
-  and Sapporo shared (T-431); Fukuoka d^-2.0 exp(-d/32), Sendai d^-1.8 exp(-d/50), Hiroshima
-  d^-1.9 exp(-d/32) (T-432); each non-city zone over a grid (power 1.2-2.4, length 16-160 km),
-  most d^-1.4 exp(-d/16) (its `curve_fit` in pipeline/japan_zones.json).
+  straight-line distance band (notes/T-5548.md H, J).
 - **Work from home**, per cell: the census's share working at home in the cell's municipality of
   work (table 4; 0.5% in Chiyoda, 21% in Suginami: shopkeepers and farmers work at home in the
   suburbs, office workers do not, T-465), then MLIT's 2024 telework survey share of the region's
@@ -431,29 +426,15 @@ notes/T-420.md has the tables.
 
 ## Commute flows (SPEC 4, docs/demand-kernel.md 4.4)
 
-- **Distance curve shape.** Work gravity uses a curve d^-a exp(-d/L) carried in each pack: in every
-  country with a commute reach (`commute_reach_km`, else `commute_reach_default_km`) d^-1 exp(-d/R km),
-  the US's R being 25 km (T-6814: Anita's round number near the sweep's 26 km, where California's commutes
+- **Distance curve shape.** Builds use d^-1 exp(-d/R km), with R from the country's
+  `commute_reach_km` or `commute_reach_default_km` in `borders.json`.
+  The US uses 25 km (T-6814: Anita's round number near the sweep's 26 km, where California's commutes
   between its 17 packs gave 3.10 per 100 residents against the ACS's 3.12, notes/T-6293-us.md; before it d^-0.8 exp(-d/30 km), T-198, from T-185,
-  notes/T-198.md). London uses the UK's 12 km reach. Why it may not carry over: centre-heavy cities fit
-  steeper curves (Toronto d^-1.2 exp(-d/20 km)), and sprawling car cities (Los Angeles,
-  Houston) may need both parameters longer; informal-job cities have no workplace register to fit
-  to. Check: one commuting-flow table per new country, fit the two parameters, compare with
-  T-185's relative measures (local job ratio, nearest-job rank), not absolute density.
-- **The curve flat inside 2 km** (T-1091). The older city and zone curves were fitted
-  on units coarser than the 2 km squares (boroughs, municipalities, communes, distance bands with
-  everything under 4 km in one), so nothing fitted its near end; extended inward from there, the
-  steep ones kept two to three times the census's walking commutes in the home square (London
-  18.5% walking against the census's 9.4%, Tokyo 23.9% against 7.5%). So there a job in the home square
-  weighs as one in the next square, f(d) = f(max(d, 2 km)). National reach curves have no flat end, so only packs not solved since keep it.
-  The US's old curve, fitted on LODES block pairs, matched short commutes
-  already (3.2% in the home square against LODES's 3.5%) and kept its near end. Why it may not
-  carry over: where the units are small enough to see the near end (Japan's municipalities, the
-  Mumbai and Sao Paulo surveys' bands), the flows want more short commutes than the flat end gives
-  (2-3 points more commuters misplaced in Japan, 4-8 in Mumbai and Sao Paulo, under 1 in Europe and
-  Toronto); the gap between those flows and the census's walking is the short-trip modes the game
-  lacks (bikes, buses: T-634). Check, for a country with fine flows: its own-unit share with and
-  without the flat end.
+  notes/T-198.md). London uses the UK's 12 km reach. Check the reach against observed flows
+  between packs where available.
+- **Older packs.** Readers use the curve in the pack header. Packs that had a flat end keep it
+  until their next solve. In those packs a job in the home square weighs as much as one in
+  the next square, f(d) = f(max(d, 2 km)). National reach curves have no flat end.
 - **No trips under 500 m** (T-5980, Anita 2026-12-09). Commutes and outings shorter than 500 m
   straight line are left out of demand, after the balancing, so no farther pair gains them; for a
   commute, the share of its zone pair's even spread under 500 m (about a sixth of the home

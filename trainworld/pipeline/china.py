@@ -352,8 +352,7 @@ def print_totals():
 
 def plan_hooks(row):
     """T-555: a planned mainland row's population by township (T-1150; zone rows too, T-1185). Shanghai's district tables
-    (economic census jobs), its OSM district names and its survey's mean commute are Shanghai's
-    alone; another city needs its own tables entered first."""
+    (economic census jobs) and its OSM district names apply to Shanghai alone."""
     if row.get("iso2") != "CN":
         return {}
     return {"population": lambda city, boundary, sig: township_population(city, boundary, sig)}

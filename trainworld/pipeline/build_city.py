@@ -249,10 +249,6 @@ CITIES = {
         "origin": (-79.3832, 43.6534),  # Toronto City Hall
         "water": {"cell_m": 25.0, "min_width_px": 2},
         "boundary_notes": "notes/T-277.md",
-        "border_factor": 1.0,
-        # fitted on the 2021 census commuting flows between its 28 municipalities (curves/t277_fit.py:
-        # 5.6% of commutes misplaced between municipality pairs, against 15.1% at the US curve)
-        "decay_pow": 1.2, "decay_km": 20.0,
         "counties": {"3518": "Durham", "3519": "York", "3520": "Toronto", "3521": "Peel",
                      "3524": "Halton", "3525": "Hamilton"},
         "everyday": lambda city, lat, lon, jobs: __import__("canada").ct_sectors(city, lat, lon, jobs),
@@ -330,13 +326,11 @@ CITIES = {
         "population": lambda city, boundary, sig: __import__("india").census_population(city, boundary, sig),
         # informal and home-based work: half the proxy by population (T-292)
         "job_blend": {"nres": 0.2, "osm": 0.3, "pop": 0.5},
-        # B-28's 'no travel' share of other workers in the four districts (T-292)
+        # Census 2011 table B-28, 'no travel' share of other workers in the four districts (T-292)
         "wfh": 0.201,
         "water_source": lambda bbox: __import__("osm_water").source(["asia/india/western-zone"])(bbox),
         "extract": "asia/india/western-zone",
         "iso2": "IN",
-        # both parameters fitted to Census 2011 B-28 distance bands, taken as road distance (T-292)
-        "curve": {"bands": lambda: __import__("india").b28_bands("mum"), "road_factor": 1.3},
         # MIAL's calendar 2025 total via the press (notes/T-292.md): passengers / 2
         "boardings": {"VABB": (55500000 / 2, "2025, MIAL via press")},
         "region_name": "Mumbai",
@@ -357,8 +351,6 @@ CITIES = {
         "water_source": lambda bbox: __import__("osm_water").source(["south-america/brazil/sudeste"])(bbox),
         "extract": "south-america/brazil/sudeste",
         "iso2": "BR",
-        # both parameters fitted to OD 2017 workers' home-to-job straight-line distances (T-458)
-        "curve": {"bands": lambda: __import__("brazil").survey_bands("sao"), "road_factor": 1.0},
         # GRU Airport's 2025 total via CAPA (notes/T-458.md): passengers / 2; a hub, so O&D by judgement
         "boardings": {"SBGR": (47188000 / 2, "2025, GRU Airport via CAPA")},
         "od_share": {"SBGR": 0.75},
@@ -393,8 +385,6 @@ CITIES = {
         "water_source": lambda bbox: __import__("osm_water").source(["africa/nigeria"])(bbox),
         "extract": "africa/nigeria",
         "iso2": "NG",
-        # no commute flows or distance table: tier0.borrowed_curve (T-314)
-        "curve": "borrowed",
         # FAAN's 2024 harmonised report via Daily Trust: 3,006,102 international and 4,134,211
         # domestic passengers at Murtala Muhammed; passengers / 2
         "boardings": {"DNMM": (7140313 / 2, "2024, FAAN via Daily Trust")},
@@ -454,8 +444,7 @@ CITIES = {
         telework=0.078,
     ),
     # T-432: Japan's regional metros, whole prefectures (Sapporo: Ishikari subprefecture), Tokyo's
-    # inputs; telework is MLIT's 2024 share outside the three big metros (TELEWORK_JP); their census
-    # curve fits in notes/archive/t0001-0499/T-432.md
+    # inputs; telework is MLIT's 2024 share outside the three big metros (TELEWORK_JP).
     "fuk": _japan_metro(
         "fuk", (130.4207, 33.5897),  # Hakata Station
         ["40"],  # Fukuoka
@@ -511,7 +500,7 @@ for _cid in ("bal", "bos", "nhv", "nyc", "phl", "pvd", "spf", "wdc", "wor"):
 
 def _japan_zone(zid, z):
     """T-420 stage 3: a Japanese prefecture zone (or merged Hokkaido subprefectures) from
-    pipeline/japan_zones.json, Japan's inputs and curve as the metro packs'."""
+    pipeline/japan_zones.json, with the same inputs as the metro packs."""
     units, nb = z["units"], z["neighbours"]
     return {
         "tier0": True, "kind": "zone", "name": z["name"],

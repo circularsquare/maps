@@ -11,7 +11,6 @@ from pathlib import Path
 OSM_JOBS = "osm_jobs_{0}.csv.gz"
 OSM_EDUCATION = "osm_education_{0}.csv.gz"
 LSOAS = "lsoa2021_bgc_{0}.json"
-MSOA_POINTS = "msoa2011_pwc_{0}.json"
 # arcgis.features names, the pages of an outline's box; it adds _<offset>.json
 AU_SA1 = "sa1_{0}"
 CA_DA = "da_{0}"
@@ -42,7 +41,7 @@ def _pages(*names):
 
 
 ROW_CACHES = (
-    ("data/raw/tier0", (OSM_JOBS, OSM_EDUCATION, LSOAS, MSOA_POINTS)),
+    ("data/raw/tier0", (OSM_JOBS, OSM_EDUCATION, LSOAS)),
     ("data/raw/tier0/australia", _pages(AU_SA1)),
     ("data/raw/ca", (OSM_JOBS,) + _pages(CA_DA, CA_CT)),
     ("data/raw", tuple("{0}/" + n for n in (BR_SETORES, BR_PLAN_SETORES, BR_UNITS, BR_OUTLINE, BR_SURVEY))),

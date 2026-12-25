@@ -2012,7 +2012,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             elif name in names:  # Leipzig the city and Leipzig the Landkreis: the smaller by its two largest units
                 name = ", ".join(zone_name(u.name, iso, u.parents) for u in named[:2]) if len(named) > 1 else named[0].name
             prev = was.get(tuple(sorted(ids)))
-            # zones: global sources and the zone curve, no country module (T-779), but where the rule names one
+            # Zones use global sources unless the country rule supplies a module.
             arch, module = (ARCHETYPE[iso][0], rule["module"]) if rule.get("module") else ("D", None)
             if prev:  # T-5057: a row that keeps its units keeps its name too
                 cid, n, name = prev["id"], prev["order"], prev["name"]

@@ -1,6 +1,6 @@
 """T-288: England's inputs for a tier 0 city (London first). Stage a uses only what tier 0 takes
 from a country: the outline as whole ITL3 units and district population totals; stage b (OA
-population, BRES jobs, the curve fitted on 2011 flows, GIAS, HESA) replaces single inputs here.
+population, BRES jobs, GIAS, HESA) replaces single inputs here.
 
 - **Outline**: ONS International Territorial Level 3 (January 2025) boundaries, generalised 20 m,
   clipped to the coast (BGC), 182 UK units; the city config lists the units it takes.
@@ -117,20 +117,6 @@ def _get(url, path):
 
 
 WU01EW_URL = "https://www.nomisweb.co.uk/output/census/2011/wu01ew_msoa.zip"
-MSOA11_PWC = "MSOA_Dec_2011_PWC_in_England_and_Wales_2022"
-
-
-def msoa11_points(city, boundary):
-    """{MSOA 2011 code: (lat, lon)} of the population-weighted centroids inside the boundary."""
-    w, s, e, n = boundary.bounds
-    feats = _paged(lambda off: ARC_PAGED.format(MSOA11_PWC, w, s, e, n, "msoa11cd", off),
-                   raw(row_caches.MSOA_POINTS.format(city)), lambda r: r.json()["features"], 2000)
-    out = {}
-    for ft in feats:
-        lon, lat = ft["geometry"]["coordinates"][:2]
-        if boundary.contains(shapely.Point(lon, lat)):
-            out[ft["properties"].get("msoa11cd") or ft["properties"].get("MSOA11CD")] = (lat, lon)
-    return out
 
 
 def wu01ew():
@@ -270,8 +256,7 @@ def itl3_boundary(city, units):
 
 
 def plan_hooks(row):
-    """T-555: London's country keys for any planned row of English ITL3 units. Not carried: the
-    curve (London's own fit on WU01EW), Heathrow's O&D share and the region name."""
+    """London's country keys for planned English ITL3 units, except Heathrow's O&D share and the region name."""
     cid, units = row["id"], row["units"]["GBR"]
     return {
         "boundary_file": lambda: itl3_boundary(cid, units),
