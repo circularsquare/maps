@@ -705,8 +705,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 8800 tester, 12-25: line_detours (wasm/detour.rs ~120) adds whole track pieces with entry_len, though trains turn partway into the last one. Of 99 different grey lines on 75 saves 60 are false, overstated by 1.1 to 13.8 km (median 2.5). True distances: line_stop_s. Hong Kong LRT 610, tour stop 6: says 6.8 km for 750 m, really 1.7.
   - Goal: A detour is reported only where trains go that way, with the right length
 - T-7852 [P2] {L:track-rework} Taking a stop off and back keeps a line's trains
-  - Context: 8800 tester, 12-25: Hong Kong LRT 610 goes from 15 rush trams to 8 when a stop is taken off and added back, because other lines take the room meanwhile (likely T-7739). Undo twice restores it. Picture: artifacts/trainworld/review/8800-cb51ccb9e/lrt610-half-its-trams.png.
-  - Goal: An edit and its reverse leave every line with the trains it had
+  - Context: Cause read 12-25 (notes/T-7852.md): from T-7739, not in live. Taking a stop off gives the line's room to waiting lines at once, and the stop put back gets what is left. Replayed for 148 lines in held saves: 51 lose trains that live keeps, median 20%. Any rail line on full track. For 0.5.2; being planned.
+  - Goal: A line keeps the room it had while the player edits it; waiting lines get what is left afterward
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
