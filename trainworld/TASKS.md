@@ -30,7 +30,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Closure: delete the unmoved-data/work guard in built_dirs.py and notes/T-5933/move.py once t5933-move has run; Russia's rows' solve_region set by a queue job under the plan lock.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-6435 [P2] {L:world-tooling} One status command shows all live world state
+- T-6435 [P2] {L:world-tooling} One status command shows all live world state (taking, 2026-12-25, agent t6435)
   - Context: The inbox half is in: reports.py show, rebuildq.py status and add record a resumed session's new address. Left (notes/world-tooling-survey-2026-12-15.md item 4): the world state is spread over rebuildq.py status, stalled.py, the run locks, the STOP file and the fit board's holds.
   - Goal: handoff.py status --world shows the queue, stalled asks, run locks, STOP and fit board holds
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
@@ -229,6 +229,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated
   - Context: Anita 12-25: on a big save with almost all cities deactivated the frame rate is still bad, so something is still drawn or worked out for the inactive part. The Cities tab's full list is T-7815.
   - Goal: With 3 cities active on a big save, a frame costs about what it costs in a game with only those 3
+- T-7820 [P3] {L:small-fixes} Cores go to whoever has waited longest
+  - Context: cores.py gives free cores to whichever waiting claim looks first, so on 12-25 a 3-core check waited over 20 minutes while 2-core builds that came later went ahead of it, and the landing's full run can't be put first.
+  - Goal: A waiting claim gets its cores in order of arrival, and a landing's run can go to the front
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.

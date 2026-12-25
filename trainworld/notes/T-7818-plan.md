@@ -26,13 +26,13 @@ Two landings. This plan is landing 1. Landing 2 (crossovers) is sketched below a
 - **What each obstacle needs:** what `check_anchor` asks today (1 m, or 0 m against another station inside a piece). Two obstacles get more where there is
   room for it, and the 1 m wins where there isn't:
   - a loose track end: 3 m (`END_PAD`), as a new end station gets. With the bound `h` this gives E31's place exactly for lengthening, so E31's code goes.
-  - a junction the station's track curve closes before: the shortest curve that push may have (`throat.rs` `min_radius_s_len`, as `spread_group` takes it), only
-    where today's stored push has its curve starting at the platform's end on that side.
+  - a junction the station's track curve closes before: the shortest curve that push may have plus `SPREAD_CLEAR_M` (20 m), as `spread_group` asks. Only where today's
+    stored push has its curve starting at the platform's end on that side. One new function, `least_curve` in `net/spread.rs`, gives the shortest curve to both.
 - **A shorter platform** shrinks equally at both ends. One within 4 m of a loose end keeps that end, as today: otherwise a terminus would come off its end.
 - **Nothing fits:** the platform is tried as far from the nearer obstacle as `h` allows, so the refusal names the one on the other side. That is what E31 does now.
 - **Why nothing simpler works:** trying "all to one side, then all to the other" costs up to three trials a station and moves platforms further than needed.
 
-**Track rules: 0 rows added, 0 removed, E31 rewritten in place.** Needs Anita's OK (`--rules-ok`). 28 words:
+**Track rules: 0 rows added, 0 removed, E31 rewritten in place.** Wording OK'd through the orchestrator, 12-25 (`--rules-ok`). 28 words:
 > A longer platform takes the place nearest to today's that fits and keeps covering all of today's; a shorter one at a loose track end keeps that end.
 
 **Goals:** no new refusal, so Track 4 and 9 are unchanged. Track 1 and 6: only the lengthened station moves, by the player's own click. Nothing differs from what she asked.
@@ -55,6 +55,10 @@ Two landings. This plan is landing 1. Landing 2 (crossovers) is sketched below a
 - `resize_op`, passing loops: a loose end first, then `extend_loop_op` as today, then the shift where it has nothing to extend.
 - Unchanged: stations at a joint from old saves (they can't slide).
 
+- `wasm/edits.rs` `run_move_nodes`: a blueprint station that slides onto a built piece must have that piece's lines checked for a turn it now stands in. The edit already
+  says where the station lands: the piece in the `Op::Station` it holds for that node. Add that piece to `touched`, beside today's. This is the piece placing a new
+  station checks (`station_ops_with`). A plain move names the piece it is on, so nothing changes there. Built stations need nothing: only unbuilt ones make a turn wait.
+
 **Step 3: the price stays local** (`world/history.rs`): `has_other_cost_op` lets `Op::CarryLine` through. It renames track under a line and costs nothing.
 
 ## 3. Readers
@@ -72,6 +76,8 @@ Two landings. This plan is landing 1. Landing 2 (crossovers) is sketched below a
 | `crossing_hits_span` | net/stations.rs:1112, :1183; net/validate.rs:198, :205 | `span_obstacles`; the others stay |
 | `on_ramp` on a platform | net/stations.rs:1107, :1178 | `span_obstacles`; the first stays |
 | `has_other_cost_op` | world/history.rs:290, :1899 | `trial_light` |
+| `run_move_nodes` | wasm/edits.rs:678, :813 (moves); wasm/stations.rs:1231 (length) | unchanged for callers |
+| `min_radius_s_len` in a spread | net/spread.rs:1239 | `least_curve`, read by `spread_group` and `platform_shift` |
 | `platform_cost` | app/src/workers/clockQueries.ts:58 (Expand all) | unchanged |
 | `set_station_props` | app/src/workers/clockEdits.ts:333, :335 | unchanged |
 
@@ -99,14 +105,28 @@ both reach 320 m (T-7675) now can, where there is room beyond them. The station'
   step 3 keeps joints from bringing back whole pricing. The typical save's longest line was never measured; at the same rate 30 stations take about 2 s.
 - **Derived state: none.** The shift lives for one call.
 
-## Landing 2: a crossover stays where it is when the other side has room (own task, after this one)
+## Landing 2, T-7819: a crossover stays where it is when the other side has room (after this one)
 - Order in track-rules.md: existing things staying put (2) come before the cheapest automatic choice (3). So growing toward the free side goes first, moving a crossover second.
   It also saves the player the price of a new one.
 - `lengthen_op` first asks `platform_shift` with crossovers as obstacles, built ones under a blueprint station too. If that fits, no crossover is touched. If not, landing 1's path.
-- E32 rewritten in place, 23 words, needs her OK:
+- E32 rewritten in place, 23 words, wording OK'd the same way:
   > With automatic crossovers on, a longer platform that fits nowhere else removes the crossovers it reaches and re-lays the lines that used them.
-- Why apart: about six tests lengthen over a crossover with the other side free (five or so `t7329_...` in `wasm/tests/reach_tests.rs`, `over_a_crossover` in
-  `wasm/edit_table_tests.rs`). Each needs an obstacle on the free side to keep testing what it tests. Between the landings crossovers behave as today. 45 to 60 min, Neon.
+- **Why apart:** these tests lengthen over a crossover with the other side free, and must be made to need the crossover's place again. Between the landings crossovers
+  behave as today. The x figures are worked out from the scenes by reading; check each by the crossover still being taken out. "Obstacle" is a built station.
+
+| Test | What it needs |
+|---|---|
+| `tram_tests.rs` `t7319_lengthen_over_waited_crossover`, Mid | No obstacle: lengthen to at least 260 m. The built crossover at 620 then leaves too little room east |
+| the same, First | No obstacle: lengthen to 300 m. If the waited crossover starts past x = 302, start the track nearer First |
+| `tram_tests.rs` `t7339_moved_crossover_keeps_the_line_off_a_drawn_bypass` | Obstacle east of Mid, near edge between x = 692 and 780 |
+| `tram_tests.rs` `t7339_lengthened_station_keeps_the_line_off_a_drawn_bypass` | Obstacle east of Past, near edge between x = 1101 and 1120 |
+| `tram_tests.rs` `t7339_lengthened_terminal_builds_its_leg_again_beside_a_drawn_one` | Start the track at about x = 195, not 0: its end is the obstacle |
+| `tram_tests.rs` `t7339_two_blueprint_stations_beside_a_built_crossover` | Obstacle east of Other, near edge between x = 1081 and 1100. It would pass without one, but test nothing |
+| `reach_tests.rs`: the `t7329_...` tests with a crossover on one side only | Same as `t7339_moved_...` where they use `t7329_scene_at(360, 440, 520)`; else an obstacle on the free side |
+| `edit_table_tests.rs` `over_a_crossover` | Obstacle north of the station |
+
+- No expected result changes. E32's new case (crossover on one side, other side free: it stays, nothing is charged for it) is one more row in the `t7818_...` test.
+- 60 to 75 min, Neon.
 
 ## Left out
 - **Passing loops on single track** still grow both ways, laying more double track at each end, and are refused where one side has no room. Moving one means laying uneven track.
@@ -120,6 +140,8 @@ both reach 320 m (T-7675) now can, where there is room beyond them. The station'
 ## Production files
 - `trainworld/sim/src/track/net/stations.rs#check_anchor#span_obstacles#platform_shift`
 - `trainworld/sim/src/track/wasm/stations.rs#end_shift#end_kept_op#slide_op#end_slide#trim_terminus#reached_crossovers#clear_crossovers#lengthen_op#resize_op`
+- `trainworld/sim/src/track/net/spread.rs#spread_group#least_curve`
+- `trainworld/sim/src/track/wasm/edits.rs#run_move_nodes`
 - `trainworld/sim/src/track/world/history.rs#has_other_cost_op`
 - `trainworld/sim/src/track/wasm/tests/reach_tests.rs#t7818_a_longer_platform_takes_the_side_with_room`
 - `trainworld/sim/src/track/wasm/tests/answer_tests.rs#t7227_longer_platform_drops_blueprint_crossover`
@@ -128,7 +150,7 @@ both reach 320 m (T-7675) now can, where there is room beyond them. The station'
 - `trainworld/docs/track-and-service.md`
 - `trainworld/docs/ui-building.md`
 
-New in these files: `span_obstacles`, `platform_shift`, `slide_op` and the `t7818_...` test. No app file.
+New in these files: `least_curve`, `span_obstacles`, `platform_shift`, `slide_op` and the `t7818_...` test. No app file.
 
 ## Tests and done command
 **One new test, E31's fifth**, `t7818_a_longer_platform_takes_the_side_with_room`, on `terminus_track` and `terminus_line` in `reach_tests.rs`. Rows: another station, a branch,
@@ -137,10 +159,12 @@ a ramp, a flat crossing, a track end 10 m away, and a crossover with automatic c
 - the price quoted is the price charged, and a blueprint edit undone gives back the same save
 - one row with an island by a branch: the curve closes before the branch
 - one row where the middle crosses a joint under a running line, once toward the line and once away: the line still runs, and the quote does no `Scan::TotalCost`
+- one row where a blueprint station slides from a planned piece onto a built one, over a running line's turn: the line gets its waiting crossover, as when a station is placed there
 - one row blocked on both sides: refused, naming the far obstacle, nothing moved
 
 **Expected results this plan changes, and no others:**
 - `edit_table_tests.rs` `branch_off_a_station`, "branch and lengthen", the 30 m joint: refused today because "the fixed middle puts the longer platform 10 m past the turnout"; now taken.
+  The new end is no nearer the turnout than today's. If a shape with spread tracks is still refused there with `NoRoomToSpread`, stop and report it.
 - `answer_tests.rs` `t7227_longer_platform_drops_blueprint_crossover`, part 3 (automatic crossovers off): the other side is free, so it would now be taken. Add an obstacle there; the refusal stays as expected.
 
 Any other changed result is a question, not an edit. Must pass untouched: the four tests E31 names, and `t6315_automatic_crossovers_off_keeps_the_planned_junction`. If a row's
