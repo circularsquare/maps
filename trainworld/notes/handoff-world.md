@@ -1,10 +1,10 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 5e75257c-1431-44de-ba8b-6a355215e76e, name world data orch 22, account 1, since 2026-12-23 22:58
-Updated: 2026-12-24 22:05, winding down: Anita moves to her other account (22:00). Nothing new is started from here.
+Orchestrator: session 01a55796-4b12-4b66-9a48-23eb0ee823a2, name world data orch 22, account 1 (app), since 2026-12-24 22:04
+Updated: 2026-12-24 22:04
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
-trainworld orchestrator 23, local_7383e4a0-b929-48f1-96f4-aa8e50ac11a7 (or its successor); tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
+trainworld orchestrator 22, local_8b1baca6-c8e7-41c7-a7ad-854d966f1339 (or its successor); tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
 Successor: `reports.py register <your session id>` at takeover, else builders' reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
 
 ## Next
@@ -23,7 +23,7 @@ Successor: `reports.py register <your session id>` at takeover, else builders' r
 6. **Long trips: one update** for domestic (T-7600, settled 12-24: "oh ok. yeah sure it's settled ... it's not ok to release without trips abroad. i want to have this, trips abroad, holiday places all integrated and released at once"), abroad (T-6730) and holiday places (T-6846). Order: notes/T-7600-joint.md.
    T-7788, T-7789 are the trainworld orchestrator's (T-7789, landing B, needs one short plan look first: the plan's last edit, 81560057b, gave it the nearby rate too, after the checks; brief.py won't warn. T-6730 B and D aren't filed); T-7790 is held for the switch days. They need the world queue empty for a 3 h data pass: agree dates around Africa. Nothing that changes a trip lands alone. T-6846: don't build on tree t6846's visitors rule, but keep the tree.
    Mine in T-6730: C, G (T-6730-state.md). Run `border_fit.py` before `gtmdview_plan.py`. Files made with the UN Tourism file (scratch/t6730-plan: r7_similar_all.csv, r7_region.json, target_now in r7_similar_gtmd.csv) go nowhere public. Until the switch 0.5.1's far levels hold (longhaul.json).
-   Planning sessions talk to her directly, their reports are not relayed: Trips abroad `local_b36dd195-1aad-4e10-be88-3d83bdd9cd66`, Domestic `local_205b106f-1bed-4626-8edd-935904da69f8`. Say "domestic", not "at home", to her.
+   Planning sessions talk to her directly, their reports are not relayed: Trips abroad `local_2cc28477-83d9-4966-b04d-472df0c75f04`, Domestic `local_1b8fe9d4-cc0a-4f89-9f81-07c2f47ec267`, New modes `local_718e044f-6446-4216-9503-d6f55c6fb004`. Say "domestic", not "at home", to her.
 7. **T-7627, flights again**: 1,342 zones' direct flights name redrawn places. The `--air` job touches nearly every country and measures each after (US 17 min): a night of its own; first look whether the long measuring can be skipped. Its heal_market half lands after that job.
 8. **Smaller**: T-7722 (Indian zones give back Nepali and Bhutanese land), T-7723 (hill driving), T-7741, T-7709 (old curve code out), T-5549, T-7690 (income floor 0.02), T-7636, T-7689, T-7178, T-7217, T-4020; notes/zone-fixes-by-country.md before any country's run
    (three small places in no region since 0.4.7.4 are listed there: Sharurah, near Dalian, Formosa). The rest of the docs review: notes/docs-review/world.md. Register row 197 is stale (Chile, Saudi Arabia, Oman, Kuwait, Qatar are scaled). To question: the half share for farm and family workers (borders.json `vulnerable_at_home`).
