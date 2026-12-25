@@ -1,7 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { ownerAlive } from './cores.mjs';
+import { git } from './lib/tree-files.mjs';
 
 export const PARK_HOURS = 1;
+
+// A finish still working in a tree it has landed, after landing.lock is free. The mark goes with the tree.
+const finishMark = dir => path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'tw-finish');
+export const markFinishing = dir => fs.writeFileSync(finishMark(dir), String(process.pid));
+function finishing(dir) {
+  try {
+    const mark = finishMark(dir);
+    return ownerAlive(fs.readFileSync(mark, 'utf8'), fs.statSync(mark).mtimeMs / 1000) !== false;
+  } catch { return false; }
+}
 
 export function closedTrees(file, isArchived) {
   const latest = new Map();
@@ -66,7 +78,7 @@ export function parkTrees({ trees, live, lock, dry, fail, closed, remove }) {
     const dir = path.join(trees, name);
     const target = path.join(dir, 'trainworld', 'sim', 'target');
     if (!fs.lstatSync(path.join(dir, '.git'), { throwIfNoEntry: false })?.isFile()) continue;
-    const guard = parkVerdict(name, null, live, lock(), now);
+    const guard = parkVerdict(name, null, live, lock(), now) ?? (finishing(dir) ? 'its finish is still running' : null);
     if (guard) { if (guard !== 'seed') console.log(`keep ${name}: ${guard}`); continue; }
     try {
       if (closed(name)) {

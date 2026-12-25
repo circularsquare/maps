@@ -7,6 +7,7 @@ With no freeze given (and without --live), snap8800 builds on the newest freeze 
 may hold an in-progress, stopped or faulted run). If freezes exist and none matches, nothing is built and the message
 says so (sync master with run_commit.py sync, name a freeze, or pass --live).
 
+A commit whose sim/ has not passed the full Rust tests is refused (tools/master_tests.py).
 A named freeze whose registry lacks a zone the commit ships (and its zone-successors.json does not name) is refused too.
 
 T-5435: the build bundles the commit's registry.json and market-rows.json over the packs it links (the freeze's or
@@ -28,6 +29,7 @@ MAPS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import rebuildq  # noqa: E402  (also puts pipeline/ on the path)
 import freeze  # noqa: E402
+import master_tests  # noqa: E402
 import pack_integrity  # noqa: E402
 import shared_lock  # noqa: E402
 import win_pin  # noqa: E402
@@ -126,6 +128,9 @@ def main(argv):
     if not argv or len(argv) > 2 or (live and len(argv) > 1):
         print(__doc__)
         return 2
+    if untested := master_tests.refusal(argv[0], MAPS):
+        print(f"8800 not rebuilt: {untested}")
+        return 1
     if len(argv) == 1 and not live:
         owner = rebuildq.run_owns_packs()
         fs = freeze.freezes(MAPS / "trainworld")

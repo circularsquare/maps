@@ -60,6 +60,10 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 
 - Each tree rebases, makes its commit and runs the checks that apply by itself; `finish` prints when it runs them again and why. Use
   `--skip-checks` only for a known failure on master.
+- **A sim/ landing runs the full Rust tests after it is on master** (a trial until 12-27, T-7780), in its last tree, which `finish` removes when
+  they end; tasks, reports and the board are done by then. A failure messages the main orchestrator, and while master
+  has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
+  passed: `agent_cargo.py test --full` in the main tree.
 - **Several simulation trees in one landing** (`--and`, up to four): hold the first for at most 30 minutes to collect others; app trees and a fix
   Anita waits for never wait. No tree in a group can use `--skip-checks`; send each tree's approvals with it. A failed tree is set aside: read the final failures even when
   others landed. After publication, `finish` prints what is left to do (missing ledger rows, parked changelogs, WASM, removals); a tree

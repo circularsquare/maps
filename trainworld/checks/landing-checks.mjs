@@ -83,7 +83,8 @@ export function ruffOwn(dir, tw, ruff, into) {
   if (!added.length) return { ok: true, out: '' };
   return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
 }
-export function landingChecks({ dir, files, compile = false, base = 'master', head, tasks = [], deletes = gateDeletes(dir, tasks) }) {
+// compile: only the gates and the compile check. deferRust: every check, with the compile check in place of the Rust tests.
+export function landingChecks({ dir, files, compile = false, deferRust = false, base = 'master', head, tasks = [], deletes = gateDeletes(dir, tasks) }) {
   const present = fs.existsSync(dir);
   files ??= present ? treeFiles(dir) : [];
   const sim = files.find(simFile);
@@ -106,10 +107,12 @@ export function landingChecks({ dir, files, compile = false, base = 'master', he
   const gate = row('gates', 'preparing to report', present && 'every landing',
     [`node ${gates.join(' ')}`], process.execPath, base === 'master' ? gates : [...gates, '--into', base]);
   const script = path.join(dir, cargo);
-  if (compile) return [gate, row('rust compile', '', sim, [], pythonExe(), [script, 'check'])];
+  const compiles = row('rust compile', '', sim, [], pythonExe(), [script, 'check']);
+  if (compile) return [gate, compiles];
   return [
     gate,
-    row('rust tests', 'sim/ changed', sim, [`${py} ${rust.join(' ')}`], pythonExe(), [script, ...rust.slice(1), '--force']),
+    deferRust ? compiles
+      : row('rust tests', 'sim/ changed', sim, [`${py} ${rust.join(' ')}`], pythonExe(), [script, ...rust.slice(1), '--force']),
     row('typecheck', 'app/ changed (build WASM first if sim/ also changed)', app,
       [...(sim ? [wasm] : []), 'npm run check --prefix trainworld/app'],
       process.execPath, [path.join(appDir, 'node_modules/typescript/bin/tsc'), '--noEmit'], appDir),

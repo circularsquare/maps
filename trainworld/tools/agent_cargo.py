@@ -10,8 +10,9 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    summarizes passing output by default (full output in target/agent-test.log;
                                                    --verbose/-v streams full output).
                                                    T-5781: without --full, only the tests of the modules whose files the tree
-                                                   changed (changed_test_filters); the landing runs --full on the rebased tree.
-                                                   --full stamps tw-sim-tested and is skipped when the stamp holds this sim/
+                                                   changed (changed_test_filters); the landing runs --full once it is on master.
+                                                   --full is skipped when it passed on this sim/ before: a worker's by its tree's stamp
+                                                   tw-sim-tested, others (every suite, whatever changed) by master_tests.py's record
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--save <path>] [--skip <name>] [--ignored] [--nocapture] [--secs N]
                                                    Astra runs a command with a bare -- inside the sandbox. Pass test flags directly.
                                                    a filtered run (names: letters, digits, _ and :: only)
@@ -77,6 +78,7 @@ _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 import twpaths  # noqa: E402
+import master_tests  # noqa: E402
 import progress  # noqa: E402
 import win_pin  # noqa: E402
 
@@ -700,6 +702,14 @@ def bin_tests(sim=None):
     return found
 
 
+def still_on(sim_hash):
+    """Whether sim/ is as it was when a run began: a landing or an edit during the run mixes two versions in one result."""
+    if sim_hash and sim_tree() == sim_hash:
+        return True
+    print("result not recorded: trainworld/sim/ changed during the run, or could not be hashed", file=sys.stderr)
+    return False
+
+
 def compile_check(extra_args=(), *, checks=CHECKS):
     """Only a complete pass certifies the sim/ hash taken before the checks started."""
     bad = bin_tests()
@@ -721,7 +731,7 @@ def compile_check(extra_args=(), *, checks=CHECKS):
             rc = subprocess.call([cargo_exe(env), "check", "--profile", "agent"] + extra + list(extra_args), cwd=SIM, env=env)
             if rc:
                 return rc
-    if checked_on and checks == CHECKS:
+    if checked_on and checks == CHECKS and still_on(checked_on):
         write_stamp(CHECKED, checked_on)
     return 0
 
@@ -1751,9 +1761,8 @@ def _run(cmd, rest, diagnosis=False):
                 harness.append("--exact")
         else:
             if full:
-                # before the run: sim/ edited while it runs leaves a stamp that no longer matches
                 tested_on = sim_tree()
-                if tested_on and stamp_matches(TESTED, tested_on):
+                if tested_on and (stamp_matches(TESTED, tested_on) if twpaths.worker_run() else master_tests.passed(tested_on)):
                     print("the full Rust tests (and the compile check before them) already passed on this sim/: not run again")
                     sys.exit(0)
             elif key == "(changed)":
@@ -1788,13 +1797,15 @@ def _run(cmd, rest, diagnosis=False):
             seed_target(wasm=cmd == "wasm")
     if cmd in ("check", "test"):
         if cmd == "test":
-            suites, skip_note = test_suites(force_demand, changed)
+            suites, skip_note = test_suites(force_demand or (full and not twpaths.worker_run()), changed)
             # CHECKS begins with the test suites in order, followed by demand-only WASM.
             rc = compile_check(checks=CHECKS if full else CHECKS[:len(suites)])
         else:
             rc = compile_check(rest)
         if rc and cmd == "test":
             print("compile errors (above): no test was built or run", file=sys.stderr)
+            if full and still_on(tested_on):
+                master_tests.record(tested_on, ["it does not compile"])
         if rc or cmd == "check":
             sys.exit(rc)
         if harness is None:
@@ -1847,11 +1858,10 @@ def _run(cmd, rest, diagnosis=False):
                 ahead = note_refusal(entries + [rec], text)
                 if ahead:
                     print("Note: " + ahead.replace("Not run: ", "", 1))
-            if rc == 0 and full:
-                if tested_on:
+            if full and run_covers(harness) == [] and still_on(tested_on):   # --ignored and --exact run only some of the suite
+                if rc == 0:
                     write_stamp(TESTED, tested_on)
-                else:
-                    print("warning: tests passed, but could not hash trainworld/sim/ to write tw-sim-tested", file=sys.stderr)
+                master_tests.record(tested_on, (all_failed or ["no test named"]) if rc else [])
         elif cmd == "wasm" or landing:
             if landing:
                 built_from = None

@@ -348,6 +348,9 @@ class Publishable(Scratch):
             sys.modules["web_wrap"] = type(sys)("web_wrap")
         sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
         import deploy
+        root = mock.patch.dict(os.environ, TW_TEST_ROOT=self.tmp.name)  # preflight asks for master's test record
+        root.start()
+        self.addCleanup(root.stop)
         return deploy
 
     def dist(self, frozen=None):
@@ -506,6 +509,7 @@ class Publishable(Scratch):
         self.inside(app)
         problems = self.deploy().preflight(str(self.dist()), allow_dirty=True, app=str(app))[0]
         self.assertTrue(any(p.startswith("the build's registry lacks zones once shipped: D in IQ is being rebuilt") for p in problems), problems)
+        self.assertTrue(any("passed the full Rust tests" in p for p in problems), problems)
         self.r.registry(["a", "b", "c", "d"])
         problems = self.deploy().preflight(str(self.r.p / "dist"), allow_dirty=True, app=str(app))[0]
         self.assertFalse(any("once shipped" in p for p in problems), problems)

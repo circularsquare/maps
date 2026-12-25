@@ -74,6 +74,7 @@ sys.path.insert(0, os.path.join(MAPS, "religiondots", "tools"))
 import web_wrap  # noqa: E402  front matter and the site's analytics include
 sys.path.insert(0, HERE)
 import keep_assets  # noqa: E402  T-2962: the previous build's hashed files stay beside the new ones
+import master_tests  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "release"))
 import builds as builds_table  # noqa: E402  T-3770: build id -> release
 sys.path.insert(0, os.path.join(HERE, "ops"))
@@ -198,6 +199,8 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
     dirty = git("status", "--porcelain", "--", "trainworld", cwd=app)
     if dirty and not allow_dirty:
         problems.append(f"{repo} has uncommitted trainworld changes; publish a build of a commit (the .tw-snap tree), or --allow-dirty")
+    if untested := master_tests.refusal(head, repo):
+        problems.append(untested)
     commit_t = int(git("log", "-1", "--format=%ct", cwd=app) or 0)
     built_t = os.path.getmtime(os.path.join(dist, "index.html"))
     if built_t < commit_t:

@@ -14,6 +14,7 @@ import { liveHolder, mainWasmFresh } from './agent-tree.mjs';
 import { MACHINE_EXIT, ownerAlive, pythonExe } from './cores.mjs';
 import { maps } from './twpaths.mjs';
 import { startHidden } from './lib/hidden.mjs';
+import { masterTests } from './lib/master-tests.mjs';
 import { playerSave } from './lib/player-saves.mjs';
 import { progress, runChild } from './lib/progress.mjs';
 
@@ -139,6 +140,7 @@ function due() {
   const commit = git('rev-parse', 'HEAD');
   if (state.checked && !git('diff', '--name-only', state.checked, commit, '--',
     'trainworld/app', 'trainworld/sim', 'trainworld/checks')) return console.log('unchanged');
+  if (masterTests().state !== 'green') return console.log("waiting for master's sim/ to pass the full Rust tests");
   // The new tree copies the main tree's WASM and game json. A merge window has no pid: master stands still in it.
   if (liveHolder()?.pid || !mainWasmFresh()) return console.log("waiting for a landing or the main tree's WASM");
   mkdirSync(home, { recursive: true });

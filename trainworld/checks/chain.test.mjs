@@ -58,7 +58,8 @@ function scripts(main) {
     for (const [, rel] of text.matchAll(/from ['"](\.[^'"]+\.mjs)['"]/g)) copy(path.resolve(path.dirname(file), rel));
   }
   copy(path.join(checks, 'agent-tree.mjs'));
-  copy(path.join(checks, '../tools/worker_models.py'));
+  for (const tool of ['worker_models', 'twpaths', 'master_tests']) copy(path.join(checks, `../tools/${tool}.py`));
+  for (const lib of ['shared_lock', 'checkout']) copy(path.join(checks, `../pipeline/${lib}.py`));
   write(main, 'trainworld/checks/finish.mjs', `import { main } from './agent-tree.mjs';
 await main(() => [{ ProcessId: 1, CommandLine: 'unrelated' }]);`);
   write(main, 'trainworld/checks/gates.mjs', `export const GATE_FLAGS = {}, gateProblem = () => null;
@@ -84,8 +85,17 @@ cmd = sys.argv[1]
 if cmd == 'check' and Path.cwd().name == os.getenv('FAIL_CHECK'):
     sys.exit(1)
 if cmd == 'test':
-    assert Path.cwd().name == 'round-bench' and '--full' in sys.argv
-    assert not (root / 'trainworld/data/work/landing.lock').exists()
+    assert '--full' in sys.argv and Path.cwd().name != 'round-bench'
+    assert not (root / 'trainworld/data/work/landing.lock').exists() and not (root / '.tw-trees/round-bench.lock').exists()
+    sim = lambda ref: subprocess.check_output(['git', 'rev-parse', ref + ':trainworld/sim'], text=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).strip()
+    assert sim('HEAD') == sim('master')
+    archived = root / 'archived'
+    with open(root / 'tested', 'a') as out:
+        print(Path.cwd().name, *(archived.read_text().split() if archived.exists() else []), file=out)
+    import master_tests
+    failed = ['track::failure'] if os.getenv('FAIL_TESTS') else []
+    master_tests.record(sim('HEAD'), failed)
+    sys.exit(1 if failed else 0)
 if cmd == 'wasm':
     sim = subprocess.check_output(['git', 'rev-parse', 'HEAD:trainworld/sim'], text=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).strip()
     wasm = Path('trainworld/app/src/wasm')
@@ -95,9 +105,17 @@ if cmd == 'wasm':
         future = os.path.getmtime(wasm / module / 'sim_bg.wasm') + 1
         os.utime(wasm / module / 'sim_bg.wasm', (future, future))
     (wasm / '.sim-tree').write_text(sim)`);
+  write(main, 'trainworld/tools/inbox.py', `import os
+def send(text, roles):
+    with open(os.environ['TW_TEST_ROOT'] + '/sent', 'a') as out:
+        print(text, file=out)`);
   write(main, 'trainworld/tools/corridor_file.mjs', `import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-if (!fs.existsSync('.tw-trees/round-bench.lock')) throw Error('bench released before WASM copy');
+if (process.env.NEWER) {
+  fs.writeFileSync('trainworld/sim/newer', 'another landing');
+  for (const args of [['add', 'trainworld/sim'], ['commit', '-qm', 'newer']]) execFileSync('git', args, { windowsHide: true });
+}
+else if (!fs.existsSync('.tw-trees/round-bench.lock')) throw Error('bench released before WASM copy');
 if (process.env.LATE_EDIT) fs.writeFileSync('.tw-trees/t0/trainworld/sim/late', 'keep me');
 fs.writeFileSync('copied', 'yes');`);
   write(main, 'trainworld/app/node_modules/typescript/bin/tsc', `const fs = require('fs');
@@ -106,11 +124,13 @@ if (fs.readFileSync('src/wasm/.sim-tree', 'utf8') !== sim) throw Error('stale bi
 if (process.env.BAD_TYPES && fs.existsSync('../sim/t1')) process.exit(1);`);
 }
 
-async function finish(t, { bad, late, ledgerFailure } = {}) {
+const tested = main => fs.readFileSync(path.join(main, 'tested'), 'utf8').trim().split(/\r?\n/);
+
+async function finish(t, { bad, late, newer, ledgerFailure } = {}) {
   const { main, tree, dir, advance } = repo(t);
   scripts(main);
   advance();
-  const workers = (ledgerFailure ? [0] : bad == null ? [0, 1] : [0, 1, 2]).map(i => tree('t' + i));
+  const workers = (ledgerFailure || newer ? [0] : bad == null ? [0, 1] : [0, 1, 2]).map(i => tree('t' + i));
   if (ledgerFailure) {
     fs.mkdirSync(path.join(main, 'trainworld/notes/landings.jsonl'));
     fs.unlinkSync(path.join(workers[0].dir, 'trainworld/sim/t0'));
@@ -124,6 +144,7 @@ async function finish(t, { bad, late, ledgerFailure } = {}) {
     env.ARCHIVE_FAIL = 'T-1';
   } else if (bad != null) env.FAIL_CHECK = 't' + bad;
   if (late) env.LATE_EDIT = '1';
+  if (newer) env.NEWER = '1';
   const log = path.join(main, 'finish.log');
   const result = await runChild('fixture finish', process.execPath,
     ['trainworld/checks/finish.mjs', 'finish', ...args, '--log', log], { cwd: main, env });
@@ -147,6 +168,60 @@ test('late edits during WASM copy keep the tree, name the files and still archiv
   assert.equal(fs.readFileSync(path.join(workers[0].dir, 'trainworld/sim/late'), 'utf8'), 'keep me');
   assert.equal(fs.existsSync(workers[1].dir), false);
   assert.deepEqual(fs.readFileSync(path.join(main, 'archived'), 'utf8').trim().split(/\r?\n/), ['T-1', 'T-2']);
+  assert.deepEqual(tested(main), ['t1 T-1 T-2'], 'one run, in the last tree, after both tasks are archived');
+});
+
+test('a newer sim/ landing takes over the full tests', async t => {
+  const { result, detail, main, workers } = await finish(t, { newer: true });
+  assert.equal(result.code, 0, detail);
+  assert.match(result.out, /full Rust tests skipped: a newer sim/);
+  assert.equal(fs.existsSync(path.join(main, 'tested')), false);
+  for (const s of workers) assert.equal(fs.existsSync(s.dir), false);
+});
+
+function redRepo(t) {
+  const { main, tree, advance } = repo(t);
+  scripts(main);
+  advance();
+  const s = tree('t0');
+  const land = (env, ...more) => runChild('fixture finish', process.execPath, ['trainworld/checks/finish.mjs', 'finish', s.name, s.message, '--no-task', ...more],
+    { cwd: main, env: { ...workerEnv(s.dir), TW_TEST_ROOT: main, TW_WORKER_RUN: '', ...env } });
+  return { main, s, land, record: path.join(main, 'trainworld/data/work/master-tests.json') };
+}
+
+test('an unreadable record refuses a landing, and a failed run after one leaves master red and tells the orchestrator', async t => {
+  const { main, s, land, record } = redRepo(t);
+  fs.mkdirSync(path.dirname(record), { recursive: true });
+  fs.writeFileSync(record, '{half');
+  const unread = await land({}, '--fixes-master');
+  assert.equal(unread.code, 1, unread.out);
+  assert.match(unread.out, /can't tell whether/);
+  fs.unlinkSync(record);
+
+  const red = await land({ FAIL_TESTS: '1' });
+  assert.equal(red.code, 1, red.out);
+  assert.match(red.out, /on master, but the full Rust tests failed on the sim\/ of master \(track::failure\)/);
+  assert.equal(fs.existsSync(s.dir), false);
+  assert.match(fs.readFileSync(path.join(main, 'sent'), 'utf8'), /track::failure/);
+  assert.match(git(main, 'log', '-1', '--format=%s'), /Land t0/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')), { [simAt(main, 'master')]: ['track::failure'] });
+});
+
+test('red master refuses the next sim/ landing until --fixes-master passes', async t => {
+  const { main, land, record } = redRepo(t);
+  const tip = head(main);
+  fs.mkdirSync(path.dirname(record), { recursive: true });
+  fs.writeFileSync(record, JSON.stringify({ [simAt(main, 'master')]: ['track::failure'] }));
+
+  const refused = await land({});
+  assert.equal(refused.code, 1, refused.out);
+  assert.match(refused.out, /no other sim\/ change lands/);
+  assert.equal(head(main), tip);
+
+  const fixed = await land({}, '--fixes-master');
+  assert.equal(fixed.code, 0, fixed.out);
+  assert.match(fixed.out, /full Rust tests passed/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8'))[simAt(main, 'master')], []);
 });
 
 for (const bad of [0, 1, 2]) test('finish sets aside t' + bad + ' and continues through archiving', async t => {
@@ -158,9 +233,10 @@ for (const bad of [0, 1, 2]) test('finish sets aside t' + bad + ' and continues 
     assert.ok(builds.every(line => line.endsWith('wasm --all')), builds.join('\n'));
   }
   assert.match(result.out, new RegExp('FAILED .* for t' + bad), detail);
-  assert.equal(trace.match(/quick check rust tests/g)?.length, bad === 1 ? 2 : 1, detail);
+  assert.equal(trace.includes('quick check rust tests'), false, detail);
+  assert.equal(tested(main).length, 1, detail);
   assert.equal(trace.match(/master is now/g)?.length, 1, detail);
-  assert.equal(trace.slice(0, trace.indexOf('landing.lock held')).match(/quick check rust compile/g)?.length, workers.length, detail);
+  assert.equal(trace.slice(0, trace.indexOf('landing.lock held')).match(/quick check rust compile/g)?.length, workers.length + (bad === 1 ? 2 : 1), detail);
   assert.equal(fs.existsSync(dir + '.lock'), false);
   assert.ok(fs.existsSync(path.join(main, 'copied')), detail);
   const ledger = fs.readFileSync(path.join(main, 'trainworld/notes/landings.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));

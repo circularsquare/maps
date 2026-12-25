@@ -117,7 +117,7 @@ class TestPlanTests(unittest.TestCase):
         self.assertIn(["--all-targets", "--features", "demand"], agent_cargo.CHECKS)
         self.assertIn(["--lib", "--bins", "--no-default-features", "--features", "demand"], agent_cargo.CHECKS)
 
-    def _run_main(self, argv, changed=(), stamped=False, checks=1):
+    def _run_main(self, argv, changed=(), stamped=False, checks=1, worker="", passed=False, check_rc=0, after="abc123"):
         testroot.make(self)   # the run record goes under the maps root's artifacts/ when git is mocked
         orig_sim = agent_cargo.SIM
         with tempfile.TemporaryDirectory() as tmp:
@@ -129,12 +129,15 @@ class TestPlanTests(unittest.TestCase):
                      mock.patch.object(agent_cargo.win_pin, "pin_self"), \
                      mock.patch.object(agent_cargo.win_pin, "pin_claimed"), \
                      mock.patch.object(agent_cargo.win_pin, "release_claimed"), \
-                     mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
+                     mock.patch.object(agent_cargo, "sim_tree", side_effect=lambda: after if m_run.called or m_check.called and check_rc else "abc123"), \
                      mock.patch.object(agent_cargo, "sim_changed_files", return_value=list(changed)), \
                      mock.patch.object(agent_cargo, "stamp_matches", return_value=stamped), \
+                     mock.patch.object(agent_cargo.twpaths, "worker_run", return_value=worker), \
+                     mock.patch.object(agent_cargo.master_tests, "passed", return_value=passed), \
                      mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
-                     mock.patch.object(agent_cargo.subprocess, "call", return_value=0) as m_check, \
+                     mock.patch.object(agent_cargo.subprocess, "call", return_value=check_rc) as m_check, \
                      mock.patch.object(agent_cargo, "write_stamp") as m_write, \
+                     mock.patch.object(agent_cargo.master_tests, "record") as self.m_record, \
                      mock.patch.object(agent_cargo.subprocess, "run", return_value=done), \
                      mock.patch.object(agent_cargo.progress, "run_child", return_value=done) as m_run, \
                      mock.patch("builtins.print"), \
@@ -142,7 +145,7 @@ class TestPlanTests(unittest.TestCase):
                     agent_cargo.main(argv)
             finally:
                 agent_cargo.SIM = orig_sim
-        self.assertEqual(ex.exception.code, 0)
+        self.assertEqual(ex.exception.code, check_rc)
         self.assertEqual([c.args[0][4:] for c in m_check.call_args_list], list(agent_cargo.CHECKS[:checks]))
         return m_write, [c.args[0] for c in m_run.call_args_list if c.args and c.args[0][:2] == ["cargo", "test"]]
 
@@ -181,7 +184,8 @@ class TestPlanTests(unittest.TestCase):
             self._run_main(["test", "--full"], (), checks=3)
 
     def test_main_full_run_stamps_tested(self):
-        full = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]]
+        full = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"],
+                ["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--", "--test-threads=2"]]
         for argv, changed in ((["test", "--full"], ()), (["test"], ["trainworld/sim/src/lib.rs"]),
                               (["test"], ["trainworld/sim/build.rs"])):
             with self.subTest(argv=argv, changed=changed):
@@ -189,10 +193,25 @@ class TestPlanTests(unittest.TestCase):
                 self.assertEqual(m_write.call_args_list, [mock.call(agent_cargo.CHECKED, "abc123"),
                                                           mock.call(agent_cargo.TESTED, "abc123")])
                 self.assertEqual(cmds, full)
-        # T-5781: the landing's --full on a sim/ the full suite already passed on runs nothing, the check included
-        m_write, cmds = self._run_main(["test", "--full"], stamped=True, checks=0)
-        m_write.assert_not_called()
-        self.assertEqual(cmds, [])
+                self.assertEqual(self.m_record.call_args_list, [mock.call("abc123", [])])
+        self._run_main(["test", "--full", "--ignored"], checks=3)[0].assert_called_once_with(agent_cargo.CHECKED, "abc123")
+        self.m_record.assert_not_called()
+        # A worker's run leaves out the demand suite when it changed nothing there, so its stamp doesn't stand in for a recorded run.
+        self.assertEqual(self._run_main(["test", "--full"], checks=3, worker="run-a")[1], full[:1])
+        self.assertEqual(self._run_main(["test", "--full"], stamped=True, checks=0)[1], full)
+        # T-5781: --full on a sim/ the full suite already passed on runs nothing, the check included
+        for done in ({"passed": True}, {"stamped": True, "worker": "run-a"}):
+            m_write, cmds = self._run_main(["test", "--full"], checks=0, **done)
+            m_write.assert_not_called()
+            self.assertEqual(cmds, [])
+        self._run_main(["test", "--full"], check_rc=101)
+        self.m_record.assert_called_once_with("abc123", ["it does not compile"])
+
+    def test_a_run_during_which_sim_changed_counts_for_neither_version(self):
+        self._run_main(["test", "--full"], checks=3, after="newer")[0].assert_called_once_with(agent_cargo.CHECKED, "abc123")
+        self.m_record.assert_not_called()
+        self._run_main(["test", "--full"], check_rc=101, after="newer")
+        self.m_record.assert_not_called()
 
     def test_main_runs_the_changed_modules_tests(self):
         """T-5781: no test names -> the changed modules' tests, never stamped; no sim/src change -> only the check."""

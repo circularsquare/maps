@@ -542,6 +542,7 @@ Run from maps root (`node trainworld/checks/<file>`). Retired one-offs are delet
 - `agent-tree.mjs`, `dev-nowatch.mjs`, `static-serve.mjs`: worktrees and per-agent Vite/static servers (`static-serve.mjs` also exports `serveStatic`, `safePath`, and `assertPortFree`, with optional `mounts` and `127.0.0.1` URL output, and `serveRelease`, a build with noritetsu's files beside it, for `smoke.mjs`)
 - `landing-checks.mjs` selects the checks for a tree and supplies the commands for landing, briefs and resumes.
 - `lib/landing.mjs` tests a finished commit, decides when its checks still apply and verifies the simulation hash before publication.
+- `lib/master-tests.mjs` runs the full Rust tests on master after a sim/ landing and refuses other sim/ landings while they fail; `tools/master_tests.py` keeps the record, and says whether a commit may be built or released.
 - `lib/chain.mjs` reserves the detached simulation worktree, stacks commits and locates a failing change by testing prefixes.
 - `overlap.mjs`: which open tree or the main tree holds each changed file (or named function/item/`use` of `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` via `path#fn`, T-6061); the launch refusal, the watch's `clash:` lines and a landing's main-tree blockers (T-5761); `work` names the trees a landing would take something from, for the watch's `land together:` line (T-5841)
 - `snapbuild.cmd`, `snapbuild-frozen.cmd`: rebuilds 8800 keeping recent asset hashes (`tools/keep_assets.py`)

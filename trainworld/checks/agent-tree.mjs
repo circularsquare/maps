@@ -3,7 +3,7 @@
 //   node trainworld/checks/agent-tree.mjs list [--json]
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
-//        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>] [--no-close-check "<why>" | --goal-ok <ask id>]
+//        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--fixes-master] [--dry-run] [--log <file>] [--no-close-check "<why>" | --goal-ok <ask id>]
 //        [--rules-ok "<Anita's words>"|<answered ask id>]   needed when the tree adds, rewords or drops a docs/track-rules.md row
 //        [--pin|--stopped "<held.save>:<id,id,...>" --why "<decision and reason>"] (repeat per save)
 //        [--rail-loss "<held.save>" --why "<decision and reason>"] (repeat per save)
@@ -28,8 +28,9 @@
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]   refuses without --force while a worker runs in the tree
 //        (or the run folders can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
 //
-// finish = land + archive: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 remove the tree,
-// 5 tasks.py done or left per task. A failed tree is set aside and reported last. A landing takes everything
+// finish = land + archive: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 tasks.py done or left per task,
+// 5 the full Rust tests of the sim/ now on master, in the last sim/ tree (lib/master-tests.mjs), and each tree removed. While those
+// tests fail on master, no sim/ change lands but the fix, alone, with --fixes-master. A failed tree is set aside and reported last. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
 // agent_cargo.py wasm, when app/ is to be typechecked), rebuilds the wiki and tests the finished commit before taking
@@ -61,7 +62,8 @@ import { mergeRuleRows, ruleChanges, TRACK_RULES } from './track-rules.mjs';
 import { gateDeletes, landingChecks, ruffOwn, touchesSim, worldTables } from './landing-checks.mjs';
 import { alignBranch, benchName, freeBench, takeBench } from './lib/chain.mjs';
 import { landing } from './lib/landing.mjs';
-import { closedTrees, parkTrees, parkVerdict, targetUse } from './park.mjs';
+import { RUST_AFTER, redRefusal, testMaster } from './lib/master-tests.mjs';
+import { closedTrees, markFinishing, parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
 import { checkoutFiles, deleteAdded, deletedReport, dropDeleted, git, gitRaw, isLink, parseTakeDeleted, rebasing, unmergedIn } from './lib/tree-files.mjs';
@@ -701,7 +703,7 @@ function runStep({ label, cmd, args, cwd, review }, dir, into, prefix) {
   if (r.error || r.status !== 0) {
     let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
     // the compile errors among the warnings, or the failing tests' panics and names (summarize_test_output keeps those)
-    if (label === 'rust tests') {
+    if (label.startsWith('rust ')) {
       all = all.filter((l) => !l.startsWith(MARK));
       all = [...all.filter((l) => /\berror\b|panicked|^ {4}\S+::\S+$/.test(l)).slice(0, 37), ...all.slice(-3)];
     }
@@ -1064,7 +1066,7 @@ function treeLanding(s) {
       } catch (e) { say(e.message); return true; }
     },
     check(base, files, approvalsOnly, review) {
-      const rows = landingChecks({ dir, files, base, deletes: s.gate?.deletes });
+      const rows = landingChecks({ dir, files, base, deferRust: RUST_AFTER, deletes: s.gate?.deletes });
       let checks;
       if (!approvalsOnly) {
         say(`wasm before the checks: ${refreshWasm(dir, base)}`);
@@ -1100,7 +1102,7 @@ function treeLanding(s) {
       }
       fail(`master did not fast-forward to ${branch} (git refused for another reason; see the log): the commit waits on the branch; land again`);
     },
-    jobRefusal, tables: () => worldTables(maps), simAt, wantsMainWasm, waitWasm, othersRebuilding, releaseLanding, tell,
+    jobRefusal: files => redRefusal(s, files) || jobRefusal(files), tables: () => worldTables(maps), simAt, wantsMainWasm, waitWasm, othersRebuilding, releaseLanding, tell,
   });
 }
 
@@ -1324,7 +1326,7 @@ function pythonExe() {
   const v = path.join(maps, 'venv', 'Scripts', 'python.exe');
   return fs.existsSync(v) ? v : 'python';
 }
-// The agent leaves the board and its taking marks clear only once its tree is removed and tasks are archived/left (tasks.py release); a failure only warns.
+// The agent leaves the board and its taking marks clear once its tasks are archived or left (tasks.py release); a failure only warns.
 function releaseBoard(name) {
   if (process.env.TW_NO_BOARD) return;
   const r = spawnSync(pythonExe(), [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'release', name], { cwd: maps, encoding: 'utf8', windowsHide: true });
@@ -1465,6 +1467,7 @@ function parseFinish(args) {
       i += 3;
     }
     else if (a === '--skip-checks') o.skipChecks = true;
+    else if (a === '--fixes-master') o.fixesMaster = true;
     else if (a === '--dry-run') o.dry = true;
     else if (a === '--into') bad('--into is gone: long-lived branches are retired (DECISIONS 2026-11-29); every tree lands on master');
     else if (a === '--coauthor') {
@@ -1525,7 +1528,10 @@ function parseFinish(args) {
 
 function finishLanding(s, res, line, failAt) {
   const entries = res.entries ?? [{ ...res, s }];
-  for (const item of entries) item.s.state.landed = true;
+  for (const item of entries) {
+    Object.assign(item.s.state, { landed: true, commit: item.commit });
+    markFinishing(item.s.dir);
+  }
   const each = (step, work) => {
     for (const entry of entries) {
       try { work(entry, entry.s); }
@@ -1563,6 +1569,7 @@ async function finishRound(specs, listProcesses) {
   const dry = specs.some((s) => s.dry);
   const names = specs.map((s) => s.name);
   if (new Set(names).size !== names.length) { console.error('a tree is named twice in the round'); process.exit(2); }
+  if (specs.length > 1 && specs.some(s => s.fixesMaster)) { console.error('--fixes-master lands alone, without --and'); process.exit(2); }
   for (const s of specs) {
     s.dir = treeOf(s.name).dir; s.branch = treeOf(s.name).branch;
     if (!fs.existsSync(s.dir)) { console.error(`no tree ${s.dir}`); process.exit(1); }
@@ -1591,7 +1598,7 @@ async function finishRound(specs, listProcesses) {
   const tag = dry ? '(dry run) ' : '';
   const line = (s, n, text) => console.log(`[${specs.length > 1 ? `${s.name} ` : ''}${n}/5] ${tag}${text}`);
   const failures = [];
-  const stepNames = ['quick checks', 'changelog', 'land', 'wasm', 'remove tree', 'tasks'];
+  const stepNames = ['quick checks', 'changelog', 'land', 'wasm', 'tasks', 'full Rust tests and tree removal'];
   const failAt = (s, step, e) => { failures.push({ s, step, e }); };
   const aside = (s, e, step = 2) => {
     s.aside = true;
@@ -1605,7 +1612,7 @@ async function finishRound(specs, listProcesses) {
       const cl = treeChangelog(s.dir);
       s.pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : []);
       if (s.pre.error) throw new Error(s.pre.error);
-      const refusal = jobRefusal(s.pre.tw);
+      const refusal = redRefusal(s, s.pre.tw) || jobRefusal(s.pre.tw);
       if (refusal && !dry) throw new Error(refusal);
       if (refusal) { console.log(`      WARNING ${refusal}`); warn(refusal); }
     } catch (e) { aside(s, e); }
@@ -1621,7 +1628,7 @@ async function finishRound(specs, listProcesses) {
       const parked = readPending(s.dir).length;
       const fresh = cl.exists && cl.differs ? cl.items.length : 0;
       if (dry) {
-        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, landingChecks({ dir: s.dir, deletes: s.gate.deletes, compile: grouped && s.sim }))} (on the tree as it is; the landing runs them again after the rebase)`);
+        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, landingChecks({ dir: s.dir, deletes: s.gate.deletes, compile: grouped && s.sim, deferRust: RUST_AFTER }))} (on the tree as it is; the landing runs them again after the rebase)`);
         step = 1;
         line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
       } else {
@@ -1689,46 +1696,50 @@ async function finishRound(specs, listProcesses) {
     } else line(specs[0], 3, 'wasm: sim/ unchanged, no rebuild');
   } finally { if (taken) freeBench(bench.dir); }
 
-  // 4-5 per landed tree (in a dry run, per tree that passed)
-  for (const s of order) {
-    if (failures.some(f => f.s === s || f.step === 3)) continue;
-    if (!dry && !s.state.landed) continue;
-    let step = 4;
-    try {
-      const edits = !dry && !s.keep && removeRefusal(s.name, s.dir);
-      if (edits) s.keep = true;
-      if (s.keep) line(s, 4, `tree kept: ${s.dir}${edits ? ' — ' + edits : ''}`);
-      else {
-        if (!dry) { removeTree(s.dir, s.branch); s.state.removed = true; }
-        line(s, 4, `tree ${dry ? 'would be removed' : 'removed'}: ${s.name}`);
+  // 4-5 per landed tree (in a dry run, per tree that passed). Only the tree the tests run in is kept until they end.
+  const done = order.filter(s => (dry || s.state.landed) && !failures.some(f => f.s === s || f.step === 3));
+  const tested = RUST_AFTER && sims.filter(s => (dry ? !s.aside : s.state.landed)).at(-1);
+  const each = (step, list, work) => { for (const s of list) try { work(s); } catch (e) { failAt(s, step, e); } };
+  const kept = s => {
+    const edits = !dry && !s.keep && removeRefusal(s.name, s.dir);
+    if (edits) Object.assign(s, { keep: true, edits: ' — ' + edits });
+    return s.keep;
+  };
+  const drop = s => {
+    if (kept(s)) return line(s, 5, `tree kept: ${s.dir}${s.edits ?? ''}`);
+    if (!dry) { removeTree(s.dir, s.branch); s.state.removed = true; }
+    line(s, 5, `tree ${dry ? 'would be removed' : 'removed'}: ${s.name}`);
+  };
+  each(4, done, s => {
+    if (s.left.length) {
+      for (const l of s.left) {
+        if (dry) continue;
+        run(pythonExe(), leftArgs(l, false), { cwd: maps });
+        s.state.leftDone.push(l.id);
       }
-      step = 5;
-      if (s.left.length) {
-        for (const l of s.left) {
-          if (dry) continue;
-          run(pythonExe(), leftArgs(l, false), { cwd: maps });
-          s.state.leftDone.push(l.id);
-        }
-        line(s, 5, `tasks left open: ${s.left.map((l) => l.id).join(', ')} ${dry ? 'would get' : 'got'} the new Context`);
+      line(s, 4, `tasks left open: ${s.left.map((l) => l.id).join(', ')} ${dry ? 'would get' : 'got'} the new Context`);
+    }
+    if (!s.tasks.length) line(s, 4, s.noTask ? 'tasks: none (--no-task)' : 'tasks: none to archive');
+    else {
+      const already = [];
+      for (const t of s.tasks) {
+        if (dry) continue;
+        if (isArchived(t)) { already.push(t); s.state.doneTasks.push(t); continue; }
+        run(pythonExe(), doneArgs(s, t, null), { cwd: maps });
+        s.state.doneTasks.push(t);
       }
-      if (!s.tasks.length) line(s, 5, s.noTask ? 'tasks: none (--no-task)' : 'tasks: none to archive');
-      else {
-        const already = [];
-        for (const t of s.tasks) {
-          if (dry) continue;
-          if (isArchived(t)) { already.push(t); s.state.doneTasks.push(t); continue; }
-          run(pythonExe(), doneArgs(s, t, null), { cwd: maps });
-          s.state.doneTasks.push(t);
-        }
-        line(s, 5, `tasks: ${s.tasks.join(', ')} ${dry ? 'would be archived' : 'archived'}${already.length ? ` (${already.join(', ')} already archived)` : ''}`);
-      }
-      if (!dry) {
-        run(pythonExe(), [path.join(maps, 'trainworld', 'tools', 'reports.py'), 'read', '--tree', s.name, '--by', 'agent-tree finish'], { cwd: maps });
-        if (!s.keep) releaseBoard(s.name);
-      }
-    } catch (e) { failAt(s, step, e); }
-  }
+      line(s, 4, `tasks: ${s.tasks.join(', ')} ${dry ? 'would be archived' : 'archived'}${already.length ? ` (${already.join(', ')} already archived)` : ''}`);
+    }
+    if (dry) return;
+    run(pythonExe(), [path.join(maps, 'trainworld', 'tools', 'reports.py'), 'read', '--tree', s.name, '--by', 'agent-tree finish'], { cwd: maps });
+    if (!kept(s)) releaseBoard(s.name);
+  });
+  each(5, done.filter(s => s !== tested), drop);
   if (!dry && specs.some((s) => s.state.landed)) afterLanding();
+  if (tested) {
+    each(5, [tested], s => line(s, 5, dry ? 'the full Rust tests would run on master after the landing' : testMaster(s.dir, s.state.commit, { run, tell })));
+    each(5, done.filter(s => s === tested), drop);
+  }
   if (!failures.length) {
     if (!dry && wasm.todo) maybeWarmSeed();
     if (!dry) console.log(`log: ${LOG}${warned ? ` (${warned} warning(s) in it)` : ''}`);
@@ -1844,13 +1855,13 @@ if (cmd === 'delete') {
     if (pre.error) fail(pre.error);
     if (!skipChecks) {
       try {
-        console.log(`${quickChecks(dir, landingChecks({ dir }))} (on the tree as it is; the landing runs them again after the rebase)`);
+        console.log(`${quickChecks(dir, landingChecks({ dir, deferRust: RUST_AFTER }))} (on the tree as it is; the landing runs them again after the rebase)`);
       } catch (e) { fail(e.message); }
     }
     const nm = mergesOnBranch(dir);
     if (nm) console.log(`${nm} merge commit(s) on the branch: the real land squashes its net diff first`);
     for (const w of overlaps(name, pre.tw, dir)) console.log(`WARNING overlap: ${w}`);
-    const refusal = jobRefusal(pre.tw);
+    const refusal = redRefusal({}, pre.tw) || jobRefusal(pre.tw);
     if (refusal) console.log(`WARNING ${refusal}`);
     const wikiTrig = wikiTriggers(dir, pre.tw);
     const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
@@ -1861,24 +1872,29 @@ if (cmd === 'delete') {
   if (!message) fail('land needs a commit message');
   const pre = preflight(dir);
   if (pre.error) fail(pre.error);
-  const refusal = jobRefusal(pre.tw);
+  const refusal = redRefusal({}, pre.tw) || jobRefusal(pre.tw);
   if (refusal) fail(refusal);
+  let commit;
   runLandingRound([name], {
     names: [name],
     onTree: (_n, turn) => {
       const spec = { name, dir, branch, message, skipChecks };
       const res = landTree(spec, turn);
       console.log(res.checks);
+      if (res.simChanged) commit = res.commit;
       return { simChanged: res.simChanged };
     },
   });
-  if (owing) {
+  if (commit) {
     try { console.log(`wasm: sim/ changed, main tree's WASM ${payWasm()}`); } catch (e) {
       fail(`the commit is on master, but the main tree's WASM rebuild failed: ${e.message.split('\n')[0]}\nRebuild it with: node trainworld/checks/agent-tree.mjs wasm`);
     }
-    maybeWarmSeed();
   }
   afterLanding();
+  if (commit) {
+    if (RUST_AFTER) try { console.log(testMaster(dir, commit, { run, tell })); } catch (e) { fail(e.message); }
+    maybeWarmSeed();
+  }
 } else if (cmd === 'rebase') {
   const { dir } = treeOf(name);
   let dry = false;

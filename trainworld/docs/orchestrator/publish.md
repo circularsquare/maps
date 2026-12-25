@@ -10,7 +10,8 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
   If the batch raises the save level, tell her a save made there may not load if a change is reverted.
 - **How**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> --log <scratch>\snapbuild.log` from the maps root. By default it builds on
   the freeze matching the commit's game json (using that freeze's own packs and `market-drives.bin`); if none matches, sync master
-  (`run_commit.py sync`), name a freeze, or pass `--live`. A load-invariants failure after a build arrives as a `[load-invariants, automatic]`
+  (`run_commit.py sync`), name a freeze, or pass `--live`. A commit whose sim/ hasn't passed the full Rust tests is refused, with the
+  command that tests it (deploy.py's preflight does the same). A load-invariants failure after a build arrives as a `[load-invariants, automatic]`
   message (`load-invariants.mjs status`).
 - Build number = `git rev-list --count`. Restart 8800's `serve.py` any time with `tools/ops/restart_serve.py` (no prompt).
 - **A landing's commit is on master before its WASM rebuild** (landing.lock is let go then): start the trees that wait on it at once, not after

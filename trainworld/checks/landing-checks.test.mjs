@@ -19,6 +19,14 @@ test('only grouped preparation substitutes compile for the full suite', () => {
   assert.equal(landingChecks(options).some(row => row.label === 'rust compile'), false);
 });
 
+test('a landing that tests afterwards swaps only the Rust tests for the compile check', () => {
+  const options = { dir, files: ['trainworld/sim/lib.rs', 'trainworld/app/main.ts', 'trainworld/pipeline/freeze.py'], base: 'HEAD' };
+  const labels = rows => rows.map(r => r.label + (r.why ? '' : ' (off)'));
+  const before = labels(landingChecks(options));
+  assert.equal(before[1], 'rust tests');
+  assert.deepEqual(labels(landingChecks({ ...options, deferRust: true })), before.with(1, 'rust compile'));
+});
+
 function at(head) {
   const base = head + '^';
   const files = git(dir, 'diff', '--name-only', base, head).split('\n');

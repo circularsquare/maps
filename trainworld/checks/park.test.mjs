@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parkVerdict, targetUse } from './agent-tree.mjs';
-import { closedTrees, parkTrees } from './park.mjs';
+import { git } from './lib/tree-files.mjs';
+import { closedTrees, markFinishing, parkTrees } from './park.mjs';
 
 const H = 3600e3;
 const now = Date.parse('2026-12-07T12:00:00Z');
@@ -69,6 +70,24 @@ test('parking removes only the idle target and leaves both open trees', (t) => {
   parkTrees({ trees, closed: () => false, live: new Map(), lock: () => null, remove: assert.fail });
   assert.ok(!fs.existsSync(idle) && fs.existsSync(warm));
   assert.deepEqual(fs.readdirSync(trees).sort(), ['idle', 'warm']);
+});
+
+test('a closed tree stays while its finish is alive, and goes once it has died', (t) => {
+  const trees = fs.mkdtempSync(path.join(os.tmpdir(), 'park-'));
+  t.after(() => fs.rmSync(trees, { recursive: true, force: true }));
+  const main = path.join(trees, 'main'), dir = path.join(trees, 'closed'), removed = [];
+  fs.mkdirSync(main);
+  git(main, 'init', '-q');
+  git(main, '-c', 'user.name=t', '-c', 'user.email=t@example.org', 'commit', '-q', '--allow-empty', '-m', 'one');
+  git(main, 'worktree', 'add', '-q', '--detach', dir);
+  const park = () => parkTrees({ trees, closed: () => true, live: new Map(), lock: () => null, remove: name => { removed.push(name); return null; } });
+  markFinishing(dir);
+  park();
+  assert.deepEqual(removed, []);
+  const mark = path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'tw-finish');
+  fs.utimesSync(mark, 1e9, 1e9);   // written long before this process started: another owner's
+  park();
+  assert.deepEqual(removed, ['closed']);
 });
 
 test('targetUse sees a new file deep in the folder, not only the folder itself', () => {

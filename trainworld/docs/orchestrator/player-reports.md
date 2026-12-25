@@ -31,5 +31,5 @@ orchestrator's only.
 - **Recurring** (the code health review): the table in tools/recurring.py; the hourly watchdog files each as a task
   when due. `venv\Scripts\python.exe trainworld/tools/recurring.py` lists them.
 - **Nightly master checks** include the settings matrix. The board calls `node trainworld/checks/standing.mjs due` hourly,
-  which starts a run between 01:00 and 05:00 when app, sim or checks changed. `plan` lists the checks. Results and logs live in
+  which starts a run between 01:00 and 05:00 when app, sim or checks changed and master's sim/ has passed the full Rust tests. `plan` lists the checks. Results and logs live in
   `artifacts/trainworld/standing/`. A check that fails twice files its own task. A run past 60 minutes means drop or shorten the slowest check.
