@@ -119,7 +119,9 @@ Everything else you decide. Say in your report what you chose and why when someo
 
   Benchmarks are the orchestrator's to run: ask in your report. No standing checks in your tree, except the save checks near a
   change to how saves are written or loaded. A new standing check only for a bug that really happened and could quietly come
-  back; grep `checks/INDEX.md` first. End your report with one line: benchmark runs and minutes of game checks used.
+  back; grep `checks/INDEX.md` first. Before adding a check, or steps to one, time it on the biggest save it runs on, and say in
+  your report how many minutes it adds to each task and what it would catch. If a run takes over 2 minutes, make it faster
+  before any task has to run it. End your report with one line: benchmark runs and minutes of game checks used.
 - **Question what looks wrong**: check what an agent, an old note or a number claims against the code before you build on it.
   When a rule, test, step or penalty seems pointless or wrong, ask whether it is right before working around it, and say so in
   your report. In a diagnosis, say where your sources disagree.
