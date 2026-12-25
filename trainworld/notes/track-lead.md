@@ -53,11 +53,11 @@ Two other things keep their own names: a line that **got longer** on opening (ag
 The update's whole list is `notes/plan-0.5.2.md` (orchestrator's), closed: only a fault in something already on it is added. The track part, each with when it is done:
 
 1. **T-7727, crossovers the same everywhere.** Done: the table in its plan has one answer per row, and a waypoint in the game builds what a stop there builds.
-2. **T-7847, opening an old save makes no detours.** Done: no held save opens with a line longer than the way it was saved with, where that way still exists.
-3. **T-7845, a broken line says what's wrong and where.** Done: she has seen the icons and texts on 8800.
+2. **T-7847, opening an old save makes no detours.** Done: no held save opens with a line longer than the way it was saved with, where that way still exists. Planned and checked 12-25 (`notes/T-7847.md`, three landings: 1 after T-7851, 2 after T-7727 landing 1). Tarnow - Kielce keeps its detour: no room for its crossover.
+3. **T-7845, a broken line says what's wrong and where.** Done: she has seen the icons and texts on 8800. On master 12-25 (0cb2a6cce); she has not looked yet.
 4. **T-7851, the grey detour text is true** (60 of 99 were false; a fault in what is already in). Done: every grey length equals what trains run (`line_stop_s`).
 
-Still to look at before she tests: Comandante St from the landed T-7828 (does the platform outline cross the new pair?), T-7387 landing 2, T-7830, T-6172, T-7844.
+Still to look at before she tests: T-7830, T-6172, T-7844. Looked at: T-7828 (new track is 10 m off the platform track at Pasig River Ferry, as at Comandante St; the outline is drawn wider than the platform, so it touches the track), T-7387 landing 2, T-7845's panel.
 In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7764, then T-7782.
 
 How I keep to it:
@@ -134,7 +134,7 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 ## Order of work (shown to her 12-25, no objection)
 
-1. What is building or planned now, T-7727 and T-7767 included.
+1. What is building or planned now. T-7767 is covered (12-25, `scratch/livevsnew/twoway.mjs`): with automatic crossovers the stop goes in; without, the click offers them and the hover gives no warning.
 2. One answer for crossovers: design now, build after T-7727 (same files). First step: what it costs on the Seoul save. T-7750 can go first.
 3. Doubling a single joins at both ends (T-7434, needs her word), then T-6660 and T-7418.
 4. Waypoints as stops, after 0.5.2: T-7782, T-7781, T-7783.
