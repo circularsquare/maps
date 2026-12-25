@@ -708,14 +708,14 @@ fn t5399_spread_double_to_spread_double_invariant() {
     }
 }
 
-/// R3 (I3): Rebuild changing a stretch's track count keeps every rail that stays where it lay, for every count from 1
-/// to 4 to every other, either running side, on a chain whose middle piece runs the other way (so an odd new track or a
-/// single's kept track lands on one side of the whole chain, with no zigzag for the ends to be eased across).
+/// R3 (I3): Add a track keeps every rail where it lay, from every count from 1 to 3 to every higher one up to 4, either
+/// running side, on a chain whose middle piece runs the other way (so an odd new track
+/// lands on one side of the whole chain, with no zigzag for the ends to be eased across).
 #[test]
 fn r3_track_count_edits_keep_placed_rails() {
     for rh in [true, false] {
-        for from in 1..=4u8 {
-            for to in (1..=4u8).filter(|&t| t != from) {
+        for from in 1..=3u8 {
+            for to in from + 1..=4 {
                 let label = format!("{from} -> {to}, right hand {rh}");
                 let mut a = TrackApi::new(-73.985, 40.758, rh);
                 a.set_cash(1e9);
@@ -730,11 +730,11 @@ fn r3_track_count_edits_keep_placed_rails() {
                 let x = |n: u32| net.node_x[n as usize];
                 assert!(pieces.iter().any(|&e| x(net.edge_a[e as usize]) > x(net.edge_b[e as usize])), "{label}: a reversed piece");
                 let snap = snapshot_rails(net, 2.0);
-                let r = a.rebuild_pieces(&pieces, &[], 99.0, 0, i32::from(to));
-                assert_eq!(r, 0, "{label}: {}", a.issue_kinds());
+                for _ in from..to {
+                    assert_eq!(a.add_track(&pieces, 0), 0, "{label}: {}", a.issue_kinds());
+                }
                 let net = &a.w.net;
                 assert!(pieces.iter().all(|&e| net.edge_tracks[e as usize] == to), "{label}");
-                // (a track the edit took off took its rail with it, E3)
                 let kept: Vec<_> = snap.into_iter().filter(|r| net.edge_ok(r.0) && net.edge_recs[r.0 as usize].slot_of(r.1).is_some()).collect();
                 assert!(!kept.is_empty(), "{label}");
                 assert_rails_kept(&label, net, &kept, 1.0);

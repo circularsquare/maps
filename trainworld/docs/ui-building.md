@@ -1116,7 +1116,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   track model refuses (no room to ramp to unpicked track or beyond a station, a crossing, a curve too tight for
   trains, track under a train line that would then run on tram track, one side of a station only) is **refused**: the quote names it, the map outlines it in red over the pick's band,
   and the hover and the question count it ("3 of 12 pieces can't change"); it stays as it was, and the rest
-  ramps to it (T-3087). While choices stand, the changed pieces are drawn on the map at their new track type, count
+  ramps to it (T-3087). While choices stand, the changed pieces are drawn on the map at their new track type
   and level (T-3060; `TrackApi::rebuild_quote_looks`, `game/pending.ts` `setPreview`): a piece that would end on a ramp keeps its
   look until rebuilt, and stations are not redrawn. When nothing can change, Rebuild asks nothing and says why (the track model's refusal, such
   as "Trains can't run on tram track."). The price is the full price of the changed track, and of the

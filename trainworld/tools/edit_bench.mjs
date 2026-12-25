@@ -644,7 +644,7 @@ async function play(g, runs, only, acc, note, records, list) {
     await g.act.key('Escape');
     await g.act.camera(site.pts[1], 14.5);
     const was = await page.evaluate(() => { const w = window.tw.world.value; return { e: w.edges.map((x) => x.id), s: w.save.stations.map((x) => x.num) }; });
-    await setTrack();
+    await setTrack({ tracks: 2 });
     await g.act.drawTrack([a, b]); await settle();
     await g.act.drawTrack([b, c]); await settle();
     await g.act.tool('station');
@@ -654,21 +654,20 @@ async function play(g, runs, only, acc, note, records, list) {
     const F = await page.evaluate((was) => { const w = window.tw.world.value; return { edges: w.edges.filter((e) => !was.e.includes(e.id)).map((e) => e.id), stations: w.save.stations.filter((s) => !was.s.includes(s.num)).map((s) => s.num) }; }, was);
     if (!F.edges.length) { note('  pieces ' + (k + 1) + ': no new edges'); continue; }
     const plain = async (op) => { await mark('pieces ' + op.op + ' ' + (k + 1)); await doEdit(op); await settle(); };
-    await plain({ op: 'edgesTracks', edges: F.edges, tracks: 2 });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'edgesKind', edges: F.edges, kind: 2 }, 'kind') : doEdit({ op: 'edgesKind', edges: F.edges, kind: 2 })), ['edgesKind'], { shows: 'track type: shows', built: 'track type: built' }, 'track type ' + (k + 1));
     await plain({ op: 'edgesKind', edges: F.edges, kind: 1 });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'addTrack', edges: [F.edges[0]], side: 0 }, 'double') : doEdit({ op: 'addTrack', edges: [F.edges[0]], side: 0 })), ['addTrack'], { shows: 'double up: shows', built: 'double up: built' }, 'double up ' + (k + 1));
     await undo();
-    await plain({ op: 'edgesTracks', edges: F.edges, tracks: 1 });
+    await plain({ op: 'deleteTracks', edges: F.edges, slots: F.edges.map(() => 0) });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 1) }, 'oneway') : doEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 1) })), ['oneWays'], { shows: 'one way on: shows', built: 'one way on: built' }, 'one way on ' + (k + 1));
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 0) }, 'oneway-off') : doEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 0) })), ['oneWays'], { shows: 'one way off: shows', built: 'one way off: built' }, 'one way off ' + (k + 1));
-    await plain({ op: 'edgesTracks', edges: F.edges, tracks: 2 });
+    await plain({ op: 'addTrack', edges: F.edges, side: 0 });
     if (F.stations.length) {
       await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'blueprintOff', edges: [], stations: F.stations, off: true }, 'stationoff') : doEdit({ op: 'blueprintOff', edges: [], stations: F.stations, off: true })), ['blueprintOff'], { shows: 'station off: shows', built: 'station off: built' }, 'station off ' + (k + 1));
       await plain({ op: 'blueprintOff', edges: [], stations: F.stations, off: false });
     }
     await plain({ op: 'construct', edges: F.edges, stations: F.stations });
-    await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'rebuild', edges: F.edges, stations: [], level: null, kind: 2, tracks: 0 }, 'rebuild') : doEdit({ op: 'rebuild', edges: F.edges, stations: [], level: null, kind: 2, tracks: 0 })), ['rebuild'], { shows: 'rebuild: shows', built: 'rebuild: built' }, 'rebuild ' + (k + 1));
+    await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'rebuild', edges: F.edges, stations: [], level: null, kind: 2 }, 'rebuild') : doEdit({ op: 'rebuild', edges: F.edges, stations: [], level: null, kind: 2 })), ['rebuild'], { shows: 'rebuild: shows', built: 'rebuild: built' }, 'rebuild ' + (k + 1));
   }
 
   // T-6959: the Rebuild quote of the 500 built pieces nearest Tokyo, level +1 on the selection bar. Only on request: it is

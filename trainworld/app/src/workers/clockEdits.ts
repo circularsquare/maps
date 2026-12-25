@@ -96,7 +96,7 @@ function withClickTier(a: TrackApi, out: Applied): Applied {
 const refusedAs = (r: number, why: () => string[]): Applied => (r === 0 ? { r } : { r, why: why() });
 const dropWhy = () => ["DropStop"];
 
-/** T-3321, T-5439: a picked blueprint change (level, type, track count) and why the pieces it left out stayed, for
+/** T-5439: a picked blueprint change (level, type) and why the pieces it left out stayed, for
  * the notice (`sayPicked` in game/blueprintPick.ts). */
 function pickChanged(a: TrackApi, r: number): Applied {
   const skipped = a.last_skipped();
@@ -266,8 +266,6 @@ function applyInner(op: EditOp): Applied {
       return pickChanged(a, a.set_edges_level(new Uint32Array(op.edges), op.level));
     case "edgesKind":
       return pickChanged(a, a.set_edges_kind(new Uint32Array(op.edges), op.kind));
-    case "edgesTracks":
-      return pickChanged(a, a.set_edges_tracks(new Uint32Array(op.edges), op.tracks));
     case "rebuild": {
       const r = a.rebuild_pieces(...rebuildArgs(op));
       return { r, skipped: a.last_skipped() };
@@ -709,7 +707,7 @@ export function paidFor(op: EditOp): PaidFor | undefined {
     case "joinStation": nodes.push(op.node, op.to); break;
     case "flying": case "stationTracks": case "stationWay": case "platformEdges": case "upgradeLegacyStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
     case "edgePis": edges.push(op.edge); break;
-    case "edgesLevel": case "edgesKind": case "edgesTracks": case "addTrack": edges.push(...op.edges); break;
+    case "edgesLevel": case "edgesKind": case "addTrack": edges.push(...op.edges); break;
     case "rebuild": edges.push(...op.edges); nodes.push(...op.stations); break;
   }
   if (nodes.length) paid.nodes = nodes;
@@ -774,15 +772,13 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
   return new Float64Array([...q, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
-export function rebuildArgs({ edges, stations, level, kind, tracks }: {
-  edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number;
-}) {
-  return [new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, tracks] as const;
+export function rebuildArgs({ edges, stations, level, kind }: { edges: number[]; stations: number[]; level: number | null; kind: number }) {
+  return [new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind] as const;
 }
 
 /** The quote and its length prefix, refusal codes, then edge looks and their length suffix. */
-export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number): Float64Array {
-  const q = cs.api!.rebuild_quote(...rebuildArgs({ edges, stations, level, kind, tracks }));
+export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number): Float64Array {
+  const q = cs.api!.rebuild_quote(...rebuildArgs({ edges, stations, level, kind }));
   const kinds = cs.api!.issue_kinds();
   const looks = cs.api!.rebuild_quote_looks();
   const out = new Float64Array(2 + q.length + kinds.length + looks.length);

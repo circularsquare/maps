@@ -16,7 +16,6 @@ export const RULES = {
   "line.empty-run": { level: "error", means: "running or fine by the sim, but with no track to run or fewer than two stops" },
   "pack.unreachable": { level: "error", means: "a pack could not be downloaded or opened (a 404 is a pack the registry lists but the data lacks)" },
   "edit.refused-no-reason": { level: "warn", means: "an edit was refused with no reason to show the player" },
-  "edit.skipped-no-reason": { level: "warn", means: "an edit left pieces out with no reason to show the player" },
 } as const satisfies Record<string, { level: "warn" | "error"; means: string }>;
 export type Rule = keyof typeof RULES;
 
@@ -102,17 +101,10 @@ function line(l: StateRows["lines"][number], put: (v: Violation) => void) {
   put({ rule: "line.empty-run", id, cause: `${l.running ? "running" : "fine"} with ${l.stops.length} stops and ${l.path.length} path entries` });
 }
 
-/** The ops whose answer says why pieces were left out (clockEdits `edgesTracks`, T-3321). The others' notices give only
- * the count (`blueprintPick.setSome`, `rebuild.doneSome`): a level, kind, rebuild or legacy upgrade passing over pieces
- * already so or out of reach is normal play. */
-const SKIPS_EXPLAINED: ReadonlySet<string> = new Set(["edgesTracks"]);
-
-/** what an edit's answer breaks: refused (`r` not 0), or pieces left out by an op that says why, and no reason given */
-export function editViolations(op: string, seq: number, r: number, issues: readonly string[], skipped = 0): readonly Violation[] {
-  if (issues.length) return NONE;
-  const id = `edit ${op}`;
-  if (r !== 0) return [{ rule: "edit.refused-no-reason", id, cause: `code ${r} (edit ${seq})` }];
-  return skipped > 0 && SKIPS_EXPLAINED.has(op) ? [{ rule: "edit.skipped-no-reason", id, cause: `${skipped} pieces left out (edit ${seq})` }] : NONE;
+/** what a refused edit's answer (`r` not 0) breaks: no reason given. Pieces left out are normal play: the notice gives
+ * the count (`blueprintPick.setSome`, `rebuild.doneSome`). */
+export function editViolations(op: string, seq: number, r: number, issues: readonly string[]): readonly Violation[] {
+  return r !== 0 && !issues.length ? [{ rule: "edit.refused-no-reason", id: `edit ${op}`, cause: `code ${r} (edit ${seq})` }] : NONE;
 }
 
 type Sink = Pick<Console, "warn" | "error">;

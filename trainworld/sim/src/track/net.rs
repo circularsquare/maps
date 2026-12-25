@@ -1052,12 +1052,8 @@ pub enum Issue {
     OutsideWorld { x: f64, y: f64 },
     /// T-4024: Add a track refused on piece `edge`'s segment: `why`
     /// "Tight" (a curve too tight for the new outer track), "NoFit" (anything else, the most tracks a piece holds
-    /// among them, T-4085). T-5439: also a track count change refused (`rebuild.rs` `unfit`): "OneWay" (a one-way
-    /// flyover leg or lane beside double track), "Planned" (a track still in the blueprint).
+    /// among them, T-4085), "Crossover" (a crossover's own track).
     AddTrack { edge: u32, why: &'static str },
-    /// T-3321: double track that cannot be rebuilt as single, and the thing that needs it double
-    /// (`rebuild.rs` `single_refusal`; T-5439: "Passing", a station with passing tracks, `passing_cuts`).
-    NoSingle { edge: u32, why: &'static str },
     /// Construct with nothing left to construct (T-849).
     NothingToConstruct,
     /// A station building (T-2217, `building.rs`) with fewer than 3 or more than 24 corners, two

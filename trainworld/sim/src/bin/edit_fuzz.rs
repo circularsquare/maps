@@ -195,9 +195,8 @@ fn gen(a: &TrackApi, vw: &View, r: &mut Rng) -> Option<Op> {
         41..=43 => Op::new("deleteEdge", vec![f(ed?.0)]),
         44..=45 => Op::new("deletePieces", vec![f(ed?.0)]),
         46..=49 => Op::new("addTrack", vec![f(ed?.0), [1.0, -1.0, 0.0][r.below(3)]]),
-        50..=51 => Op::new("deleteTrack", vec![f(ed?.0), r.below(3) as f64]),
-        52 => Op::new("edgesTracks", vec![f(ed?.0), (1 + r.below(2)) as f64]),
-        53..=54 => Op::new("rebuild", vec![f(ed?.0), [99.0, -1.0, 0.0, 1.0][r.below(4)], r.below(4) as f64, r.below(3) as f64]),
+        50..=52 => Op::new("deleteTrack", vec![f(ed?.0), r.below(3) as f64]),
+        53..=54 => Op::new("rebuild", vec![f(ed?.0), [99.0, -1.0, 0.0, 1.0][r.below(4)], r.below(4) as f64]),
         55..=57 => Op::new("construct", vec![f(ed?.0)]),
         58 => Op::new("constructAll", vec![]),
         59..=64 => {
@@ -353,11 +352,8 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
         "deleteTrack" => {
             a.delete_tracks(&[u(0)], &[v[1] as u8]);
         }
-        "edgesTracks" => {
-            a.set_edges_tracks(&[u(0)], v[1] as u8);
-        }
         "rebuild" => {
-            a.rebuild_pieces(&[u(0)], &[], v[1] as f64, v[2] as i32, v[3] as i32);
+            a.rebuild_pieces(&[u(0)], &[], v[1] as f64, v[2] as i32);
         }
         "construct" => {
             let e = u(0);

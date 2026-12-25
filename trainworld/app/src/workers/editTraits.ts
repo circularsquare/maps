@@ -67,7 +67,6 @@ export const TRAITS: Record<OpName, Traits> = {
   moveNodes: { replayable: true },
   edgesLevel: {},
   edgesKind: {},
-  edgesTracks: {},
   rebuild: BUILD,
   removePieces: { replayable: true },
   pasteClip: {},

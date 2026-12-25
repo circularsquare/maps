@@ -196,42 +196,37 @@ fn runs(a: &TrackApi, l: u32) -> bool {
 fn t6612_add_track_beside_a_single_keeps_its_joins() {
     use super::offset_tests::{assert_rails_kept, snapshot_rails};
 
-    for panel in [false, true] {
-        let sc = test_util::scenes::single_off_double(None);
-        let (mut a, e, j, l) = (sc.a, sc.single, sc.joint, sc.line);
-        let label = if panel { "panel" } else { "Add a track" };
-        let net = &a.w.net;
-        let rails = snapshot_rails(net, 1.0);
-        let path = net.line_path(l).to_vec();
-        let old = net.node_ends(j).into_iter().find(|x| x.edge == e).unwrap().at.id;
-        let key = net.edge_recs[e as usize].recs()[0].key;
-        let pairs = net.conns_at(j).to_vec();
-        assert_eq!(pairs.len(), 2);
-        assert!(pairs.iter().all(|&(u, v)| u == old || v == old));
+    let sc = test_util::scenes::single_off_double(None);
+    let (mut a, e, j, l) = (sc.a, sc.single, sc.joint, sc.line);
+    let label = "Add a track";
+    let net = &a.w.net;
+    let rails = snapshot_rails(net, 1.0);
+    let path = net.line_path(l).to_vec();
+    let old = net.node_ends(j).into_iter().find(|x| x.edge == e).unwrap().at.id;
+    let key = net.edge_recs[e as usize].recs()[0].key;
+    let pairs = net.conns_at(j).to_vec();
+    assert_eq!(pairs.len(), 2);
+    assert!(pairs.iter().all(|&(u, v)| u == old || v == old));
 
-        let result = if panel { a.rebuild_pieces(&[e], &[], 99.0, 0, 2) } else { a.add_track(&[e], 0) };
-        assert_eq!(result, 0, "{label}: {}", a.issues());
-        let check = |a: &TrackApi| {
-            let net = &a.w.net;
-            let ends = net.node_ends(j);
-            let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
-            assert!(ends.iter().any(|x| x.edge == e && x.slot == slot && x.at.id == old), "{label}");
-            assert_eq!(net.slot_way(e, slot), WAY_AB | WAY_BA, "{label}");
-            let new = ends.iter().find(|x| x.edge == e && x.at.id != old).unwrap().at.id;
-            assert_ne!(new, 0, "{label}");
-            assert_eq!(net.conns_at(j), pairs.as_slice(), "{label}");
-            assert!(net.conns_at(j).iter().all(|&(u, v)| u != new && v != new), "{label}");
-            assert!(net.off_track_pairs(j).is_empty(), "{label}");
-            assert_rails_kept(label, net, &rails, 1.0);
-            assert!(runs(a, l), "{label}");
-            assert_eq!(net.line_path(l), path.as_slice(), "{label}");
-        };
-        check(&a);
-        if !panel {
-            assert_eq!(a.construct_all(), 0, "{}", a.issues());
-            check(&a);
-        }
-    }
+    assert_eq!(a.add_track(&[e], 0), 0, "{label}: {}", a.issues());
+    let check = |a: &TrackApi| {
+        let net = &a.w.net;
+        let ends = net.node_ends(j);
+        let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
+        assert!(ends.iter().any(|x| x.edge == e && x.slot == slot && x.at.id == old), "{label}");
+        assert_eq!(net.slot_way(e, slot), WAY_AB | WAY_BA, "{label}");
+        let new = ends.iter().find(|x| x.edge == e && x.at.id != old).unwrap().at.id;
+        assert_ne!(new, 0, "{label}");
+        assert_eq!(net.conns_at(j), pairs.as_slice(), "{label}");
+        assert!(net.conns_at(j).iter().all(|&(u, v)| u != new && v != new), "{label}");
+        assert!(net.off_track_pairs(j).is_empty(), "{label}");
+        assert_rails_kept(label, net, &rails, 1.0);
+        assert!(runs(a, l), "{label}");
+        assert_eq!(net.line_path(l), path.as_slice(), "{label}");
+    };
+    check(&a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    check(&a);
 }
 
 /// The keys of piece `e`'s tracks not among `old`, with their slots.
@@ -1064,7 +1059,7 @@ fn flyover_as_split_twin(branch: f64) -> u32 {
 
 #[test]
 fn t7389_edits_near_blueprint_node_keep_all_track() {
-    let cases: [(&str, fn()); 16] = [
+    let cases: [(&str, fn()); 15] = [
         ("windows neither snap nor merge across a branch", || {
             let kept = |x: f64, windows: fn(f64) -> Vec<(f64, f64)>| {
                 let a = single_with_branch(x);
@@ -1096,34 +1091,9 @@ fn t7389_edits_near_blueprint_node_keep_all_track() {
             draw_branch(&mut a, 1230.0);
             edits_as_split_twin(a, true, |a| a.add_passing_tracks(&st[..1]));
         }),
-        ("rebuild between stations", || {
+        ("rebuild", || {
             let (a, _) = double_with_crossover();
-            edits_as_split_twin(a, false, |a| {
-                let (mut edges, mut parts) = (vec![], vec![]);
-                for e in mains(a) {
-                    let from = a.w.net.node_x[a.w.net.edge_a[e as usize] as usize];
-                    let marks = a.part_marks(e);
-                    let mut at: Vec<f64> = marks[1..].iter().map(|s| from + s).collect();
-                    at.insert(0, from);
-                    at.push(from + marks[0]);
-                    for (k, w) in at.windows(2).enumerate() {
-                        if (1000.0..3000.0).contains(&((w[0] + w[1]) / 2.0)) {
-                            edges.push(e);
-                            parts.push(k as u32);
-                        }
-                    }
-                }
-                a.rebuild_parts(&edges, &parts, &[], 99.0, 2, 0)
-            });
-        }),
-        ("double to single past passing stations", || {
-            let (mut a, _) = built_double();
-            // (away from the middle, where the track beside a piece chooses the side it keeps, `roomier_left`)
-            draw_branch(&mut a, 2400.0);
-            // (a one-way branch would keep the split twin's west half double, `single_refusal`)
-            let branch = a.route_pieces[0];
-            assert_eq!(a.set_edge_oneway(branch, 3), 0, "{}", a.issues());
-            edits_as_split_twin(a, false, |a| a.rebuild_pieces(&mains(a), &[], 99.0, 0, 1));
+            edits_as_split_twin(a, false, |a| a.rebuild_pieces(&mains(a), &[], 99.0, 2));
         }),
         ("one track of a stretch deleted", || {
             let (a, _) = double_with_crossover();

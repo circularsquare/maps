@@ -1,5 +1,5 @@
 // T-4148: Construct and the select tool's edits drawn at the click (game/pending.ts): the pieces built, switched off,
-// raised, made single or double, or removed, and the track panel's speed limit and one way. Guessed from the op and the
+// raised or removed, and the track panel's speed limit and one way. Guessed from the op and the
 // world when it is sent (game/editGuess.ts); the worker's word (workers/clockWordPieces.ts) replaces the guess with what
 // the model did.
 
@@ -8,7 +8,6 @@ import type { NetworkBuffers, Strokes } from "../map/networkTypes";
 import { drawnEdgesOf, type RawStations } from "../map/lineAhead";
 import { PLATFORM_POINTS } from "../map/stationGeometry";
 import type { EdgeLook, EditOp } from "../workers/protocol";
-import { tracksLook } from "../workers/protocolState";
 import { ahead, shown, type Show } from "./pending";
 import { blueprintTotalNow, constructTotalNow } from "./quotes";
 import { LIMIT_MIN } from "./pieceLimit";
@@ -115,11 +114,6 @@ export function pieceGuess(op: EditOp): Show | null {
     case "edgesLevel": {
       const b = byId(), edges = new Map<number, { level: [number, number] }>();
       for (const id of op.edges) { const e = b.get(id); if (e && !e.built) edges.set(id, { level: [op.level, op.level] }); }
-      return edges.size ? { edges } : null;
-    }
-    case "edgesTracks": {
-      const b = byId(), edges = new Map<number, { tracks: number }>();
-      for (const id of op.edges) { const e = b.get(id), tracks = e && tracksLook(e.tracks, op.tracks); if (e && !e.built && tracks !== undefined) edges.set(id, { tracks }); }
       return edges.size ? { edges } : null;
     }
     case "removePieces": {

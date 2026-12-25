@@ -154,7 +154,7 @@ function trackWriteGate(dir, files, into) {
   const bad = sourcePairs(dir, files, into, test).filter((p) => rawTrackWrites(p.after) > rawTrackWrites(p.before));
   if (bad.length) {
     throw new Error('New raw track write in ' + bad.map((p) => p.file).join(', ')
-      + '. Lay track with test_util::lay_piece(&net, id, data) or the player tools (add_route, set_tracks_way, set_parts_tracks, add_track).'
+      + '. Lay track with test_util::lay_piece(&net, id, data) or the player tools (add_route, set_tracks_way, add_track).'
       + ' For an older save shape use test_util::from_old_save(id, data).');
   }
 }

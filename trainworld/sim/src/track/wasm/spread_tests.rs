@@ -2292,27 +2292,29 @@ fn t6554_platform_edit_after_add_or_middle_delete() {
 }
 
 #[test]
-fn t6554_panel_widen_and_narrow_at_side_platform() {
+fn t6554_widen_and_narrow_at_side_platform() {
     use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     let mut a = api();
     let e = route(&mut a, 4);
     assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 4, 0.0), 0, "{}", a.issues());
     let before_widen = snapshot_rails(&a.w.net, 10.0);
-    assert_eq!(a.set_edges_tracks(&[e], 6), 0, "{}", a.issues());
-    assert_rails_kept("t6554 panel 4->6", &a.w.net, &before_widen, 1.0);
+    for side in [1, -1] {
+        assert_eq!(a.add_track(&[e], side), 0, "{}", a.issues());
+    }
+    assert_rails_kept("t6554 4->6", &a.w.net, &before_widen, 1.0);
     let recs = a.w.net.edge_recs[e as usize].recs();
     let gap_l = (a.w.net.rail(e, recs[0].key).off_at(2000.0).own_line_m() - a.w.net.rail(e, recs[1].key).off_at(2000.0).own_line_m()).abs();
     let gap_r = (a.w.net.rail(e, recs[4].key).off_at(2000.0).own_line_m() - a.w.net.rail(e, recs[5].key).off_at(2000.0).own_line_m()).abs();
     assert!((gap_l - 10.0).abs() < 0.05 && (gap_r - 10.0).abs() < 0.05, "gaps: left={gap_l:.3} right={gap_r:.3}");
 
-    // Narrow 6 -> 4 via panel: staying tracks must not move.
+    // Narrow 6 -> 4: staying tracks must not move.
     let kept_keys: Vec<u8> = recs[1..5].iter().map(|r| r.key).collect();
     let before_narrow: Vec<_> = snapshot_rails(&a.w.net, 10.0)
         .into_iter()
         .filter(|&(pe, k, _)| pe != e || kept_keys.contains(&k))
         .collect();
-    assert_eq!(a.set_edges_tracks(&[e], 4), 0, "{}", a.issues());
-    assert_rails_kept("t6554 panel 6->4", &a.w.net, &before_narrow, 1.0);
+    assert_eq!(a.delete_tracks(&[e, e], &[0, 5]), 0, "{}", a.issues());
+    assert_rails_kept("t6554 6->4", &a.w.net, &before_narrow, 1.0);
 }
 
 fn outer_gap(a: &TrackApi, e: u32, side: i32, s: f64) -> f64 {
@@ -2513,14 +2515,12 @@ fn t6769_added_track_bends_back_across_joints() {
     };
     assert_eq!(place(&mut a, e1, 300.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
     let before = snapshot_rails(&a.w.net, 10.0);
-    for panel in [false, true] {
-        if panel {
-            assert_eq!(a.set_edges_tracks(&[e1, e2, e3], 4), 0, "{}", a.issues());
-        } else {
-            assert_eq!(a.add_track(&[e1], 1), 0, "{}", a.issues());
+    for sides in [&[1][..], &[1, -1]] {
+        for &side in sides {
+            assert_eq!(a.add_track(&[e1], side), 0, "{}", a.issues());
         }
         assert_rails_kept("short piece", &a.w.net, &before, 1.0);
-        for &side in if panel { &[1, -1][..] } else { &[1][..] } {
+        for &side in sides {
             let slot = if side == 1 { 0 } else { 3 };
             for (e, f) in [(e1, e2), (e2, e3)] {
                 assert_eq!(a.w.net.joined_ends(e, 1, slot), vec![(f, 0, slot)]);
@@ -2534,7 +2534,9 @@ fn t6769_added_track_bends_back_across_joints() {
             }
             assert!((outer_gap(&a, e3, side, 350.0) - 4.0).abs() < 0.05);
         }
-        assert_eq!(a.undo(), 0);
+        for _ in sides {
+            assert_eq!(a.undo(), 0);
+        }
     }
 }
 

@@ -1,7 +1,7 @@
-// T-3059: rebuilding constructed track in place. The Select tool's pick of built pieces gets a level, a
-// track type and a track count to choose, a Rebuild button and a question; the track model (`TrackApi::rebuild_quote`,
+// T-3059: rebuilding constructed track in place. The Select tool's pick of built pieces gets a level and a
+// track type to choose, a Rebuild button and a question; the track model (`TrackApi::rebuild_quote`,
 // `rebuild_pieces`) changes the same edges and stations to the new settings, so lines and names stay, and
-// charges the full price of what changed (nothing for double track made single, T-3321). The pieces it would refuse are named in the quote and drawn in red
+// charges the full price of what changed. The pieces it would refuse are named in the quote and drawn in red
 // on the map (map/blueprintBox.ts) before anything is spent. Main thread only, not saved.
 
 import { computed, effect, signal, untracked } from "@preact/signals";
@@ -32,7 +32,7 @@ export interface RebuildQuote {
   stations: number;
   /** picked edges the track model would refuse */
   refused: number[];
-  /** T-3321: why double track stays double, in words ("" for no such reason) */
+  /** T-5439: why picked pieces keep what they have, in words ("" for no such reason) */
   why: string;
   /** of those, the ones refused for their own sake, drawn red; the rest would only change family alone (T-3088) */
   red: number[];
@@ -58,10 +58,10 @@ export interface RebuildTarget { edges: number[]; stations: number[] }
 export interface RebuildChoice { level: Level | null; kind: RebuildKind | null }
 
 const opOf = (p: RebuildTarget, c: RebuildChoice) =>
-  ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: 0 });
+  ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const });
 
 /** T-5439: the quote's issues that say why a picked piece keeps what it has (`plan_edges` in sim/src/track/wasm/rebuild.rs) */
-const REFUSALS = ["NoSingle:", "AddTrack:", "KeepsKind:", "FlatCrossing"]; // i18n-ignore
+const REFUSALS = ["KeepsKind:", "FlatCrossing"]; // i18n-ignore
 
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live?: () => boolean): Promise<RebuildQuote | null> {
@@ -170,8 +170,7 @@ export function rebuildTipFor(q: RebuildQuote | null, c: RebuildChoice, n: numbe
   if (!q.changed.length && !q.stations) return q.refused.length ? [t("rebuild.cantChange", { all: true, one: n === 1, n: q.refused.length, total: n }), q.why].filter(Boolean).join("\n") : t("rebuild.pickTip");
   return [
     t("rebuild.tip", { length: distance(quoteLength(q)), to: rebuildTo(c.level, c.kind) }),
-    // T-3321: double track made single, and nothing else, costs nothing
-    q.price > 0 ? money(q.price * 1e6) : t("rebuild.free"),
+    money(q.price * 1e6),
     ...(q.refused.length ? [t("rebuild.cantChange", { all: false, one: false, n: q.refused.length, total: n }), q.why] : []),
   ].filter(Boolean).join("\n");
 }
@@ -228,8 +227,7 @@ export function rebuildPieces(p: RebuildTarget, c: RebuildChoice, q: RebuildQuot
     say(skipped ? t("rebuild.doneSome", { done: n - skipped, n, to, skipped }) : t("rebuild.done", { n, to }));
   };
   ask.value = {
-    text: q.price > 0 ? t("rebuild.question", { some: q.refused.length > 0, what, to, price: money(q.price * 1e6), n: q.refused.length, total: n })
-      : t("rebuild.questionFree", { some: q.refused.length > 0, what, to, n: q.refused.length, total: n }),
+    text: t("rebuild.question", { some: q.refused.length > 0, what, to, price: money(q.price * 1e6), n: q.refused.length, total: n }),
     yes: t("rebuild.yes"),
     no: t("rebuild.no"),
     run: () => void go(),

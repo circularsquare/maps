@@ -33,7 +33,7 @@ pub(crate) fn lay_piece(net: &Network, id: u32, data: EdgeData) -> Op {
                 let same_eases = stored.eases().iter().filter(|e| e.key == r.key)
                     .eq(data.tracks.eases().iter().filter(|e| e.key == r.key));
                 assert!(old.end == r.end && old.off == r.off && same_eases,
-                    "piece {id} changed ends, offset or eases of kept key {}. Edit edge_data with recs_mut or use set_tracks_way, set_parts_tracks or add_track", r.key);
+                    "piece {id} changed ends, offset or eases of kept key {}. Edit edge_data with recs_mut or use set_tracks_way or add_track", r.key);
             }
         }
     }

@@ -1,5 +1,5 @@
 // T-4148: Construct and the select tool's part of an applied edit's word (workers/clockWord.ts): the pieces it built,
-// switched off, raised, made single or double, or removed (or took tracks from), read incrementally from touched edges and
+// switched off, raised or removed (or took tracks from), read incrementally from touched edges and
 // `posted.edges`.
 
 import type { TrackApi } from "../wasm/track/sim";
@@ -15,7 +15,7 @@ const ALL = 0xffffffff;
  * changed or left alone, and hidden when it is gone; its word's `hideEdges` is said even when empty, so it replaces the
  * guess's (an op whose show is exact from its op alone, and a type change or one way's, which read their pieces only, do
  * not) */
-const READS = new Set<EditOp["op"]>(["construct", "constructAll", "constructLine", "edgesLevel", "edgesTracks", "blueprintOff"]);
+const READS = new Set<EditOp["op"]>(["construct", "constructAll", "constructLine", "edgesLevel", "blueprintOff"]);
 /** removals, which draw what their plan took (`removalWord`) */
 const REMOVALS = new Set<EditOp["op"]>(["removePieces", "deleteTracks"]);
 

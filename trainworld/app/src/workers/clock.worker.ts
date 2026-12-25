@@ -758,7 +758,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const op = msg.op, seq = msg.seq;
   // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
   const editIssues = why ?? (r === 0 ? [] : issues());
-  for (const v of editViolations(msg.op.op, msg.seq, r, editIssues, skipped)) invariants.event(v);
+  for (const v of editViolations(msg.op.op, msg.seq, r, editIssues)) invariants.event(v);
   // The first read can search for a shorter route. Post the line first, but read before yielding to another edit.
   const readOffer = () => {
     if (r !== 0 && !editIssues.some((k) => k.startsWith("NeedCrossovers:"))) return;

@@ -503,7 +503,7 @@ function ops(api, rnd) {
     trains: (m) => { const l = pick(m.lines); return api.set_train_counts(l.id, 1 + Math.floor(rnd() * 12), 1 + Math.floor(rnd() * 8), 1 + Math.floor(rnd() * 4)); },
     construct: (m) => { const es = m.edges.filter((e) => !e.built).slice(0, 4); return es.length ? api.construct(Uint32Array.from(es.map((x) => x.id)), new Uint32Array()) : -1; },
     constructLine: (m) => { const l = pick(m.rail); return l ? api.construct_line(l.id) : -1; },
-    doubleUp: (m) => { const es = m.edges.filter((e) => !e.built && e.tracks === 1); return es.length ? api.set_edges_tracks(Uint32Array.from([pick(es).id]), 2) : -1; },
+    doubleUp: (m) => { const es = m.edges.filter((e) => !e.built && e.tracks === 1); return es.length ? api.add_track(Uint32Array.from([pick(es).id]), 0) : -1; },
     deleteEdge: (m) => { const es = m.edges.filter((e) => !e.built); return api.delete_edge(pick(es.length ? es : m.edges).id); },
     breakLine: (m) => { const l = pick(m.rail); if (!l) return -1; const p = api.line_path(l.id); return p.length ? api.delete_edge(p[Math.floor(rnd() * p.length)] >> 1) : -1; },
     moveNode: (m) => { const n = pick(m.nodes); return api.move_node(n.id, n.x + (rnd() - 0.5) * 120, n.y + (rnd() - 0.5) * 120); },
@@ -556,7 +556,7 @@ function ops(api, rnd) {
         if (hop) { node = at.get(e.a === node.id ? e.b : e.a) ?? node; continue; }
         const a = at.get(e.a), b = at.get(e.b), far = e.a === node.id ? b : a, what = pick(['station', 'station', 'delete', 'double', 'oneway', 'node']);
         if (what === 'delete') return api.delete_edge(e.id);
-        if (what === 'double') return api.set_edges_tracks(Uint32Array.from([e.id]), 2);
+        if (what === 'double') return e.tracks === 1 ? api.add_track(Uint32Array.from([e.id]), 0) : -1;
         if (what === 'oneway') return e.tracks === 1 ? api.set_edge_oneway(e.id, pick([0, 1, 2, 3])) : -1;
         if (what === 'node') return far && far.ports === 2 && !far.platform ? addNodeStation(api, far, m.edges, pick([120, 200, 300]), 'Ash') : -1;
         return a && b ? api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, 'Oak') : -1;
@@ -898,6 +898,18 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     state();
     checkTraffic(false);
     if (errors.length) { console.log(`FAIL  seed ${seed}, a station between a planned line's stops: ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; }
+    // (Add a track on that planned track, the series' own needing single track it rarely has; undone, for the same series)
+    for (const [step, run] of [['addTrack', () => ops(api, rng(seed * 15485863)).doubleUp(o.model())],['addTrack undone', () => api.undo()]]) {
+      if (failures) break;
+      const did = run();
+      if (did === 0) applied[step] = (applied[step] ?? 0) + 1;
+      app.forget();
+      state();
+      checkSteadyState();
+      checkTraffic(false);
+      if (did !== 0) errors.push(`refused (${did}) ${api.issue_kinds()}`);
+      if (errors.length) { console.log(`FAIL  seed ${seed}, ${step}: ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; }
+    }
   }
   if (SELF === 'strokes' || SELF === 'speeds') {
     // (a station on track the longest line shares, in its middle: the knots of its band after it move a little)

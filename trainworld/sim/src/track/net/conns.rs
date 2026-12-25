@@ -264,9 +264,8 @@ impl Network {
         self.next_end = self.next_end.max(self.edge_recs[e as usize].max_end().saturating_add(1));
     }
 
-    /// Node `n`'s track ends in port order, each piece's tracks in slot order; `over` supplies a rebuilt piece end's new
-    /// end ids in slot order (replacing its stored records for pre-op callers like `rebuild`).
-    pub fn node_ends_with<'a>(&self, n: u32, over: impl Fn(u32, usize) -> Option<&'a [u32]>) -> Vec<NodeEnd> {
+    /// Node `n`'s track ends in port order, each piece's tracks in slot order.
+    pub fn node_ends(&self, n: u32) -> Vec<NodeEnd> {
         let p = &self.ports_at(n);
         let mut out = vec![];
         for j in 0..p.n as usize {
@@ -278,15 +277,6 @@ impl Network {
             // as `compile_node` lays them: a track's place across the node is `sign` times its offset, which falls with the slot
             let sign = if (w == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 };
             let host = self.host_at(n, e);
-            if let Some(ids) = over(e, w).filter(|_| host.is_none()) {
-                let len = ids.len();
-                for (slot, &id) in ids.iter().enumerate() {
-                    let off = (len - 1 - slot) as f32 - (len - 1) as f32 / 2.0;
-                    let at = EndAt { port: j as u16, pos: sign * off, id, loose: false, linked: false };
-                    out.push(NodeEnd { at, edge: e, slot, w });
-                }
-                continue;
-            }
             let recs = self.edge_recs[e as usize].recs();
             for (slot, t) in recs.iter().enumerate() {
                 let off = (recs.len() - 1 - slot) as f32 - (recs.len() - 1) as f32 / 2.0;
@@ -297,11 +287,6 @@ impl Network {
             }
         }
         out
-    }
-
-    /// Node `n`'s track ends in port order, each piece's tracks in slot order.
-    pub fn node_ends(&self, n: u32) -> Vec<NodeEnd> {
-        self.node_ends_with(n, |_, _| None)
     }
 
     /// T-6111 / T-6146 / T-6150 (R13): the window rule governing opposite-side distinct ports `pa` and `pb` at `p`,
@@ -361,7 +346,7 @@ impl Network {
             let (pw, w, m) = if cw >= cn { (pw, cw, cn) } else { (pn, cn, cw) };
             let extra = w - m;
             // Fixed in `pw`'s own a->b frame so an odd extra stays on the same physical side at both ends of `pw`:
-            // `a_to_b_pos` is true iff `pos` grows to `pw`'s left looking a->b (`node_ends_with`'s `sign > 0`), so the
+            // `a_to_b_pos` is true iff `pos` grows to `pw`'s left looking a->b (`node_ends`' `sign > 0`), so the
             // running side looking a->b is toward +pos iff `a_to_b_pos != right_hand`.
             let a_to_b_pos = (p.end[pw] & 1 == 0) == (p.side[pw] == 1);
             let high = a_to_b_pos != self.right_hand;
@@ -594,7 +579,7 @@ impl Network {
         a.linked && b.linked && self.ends_meet_at_point(p, target, a) && self.ends_meet_at_point(p, target, b)
     }
 
-    /// T-6146 / T-6150 (R13): drop from `pairs` exactly what `off_track_in` refuses at `p` (used by `route` and `rebuild`).
+    /// T-6146 / T-6150 (R13): drop from `pairs` exactly what `off_track_in` refuses at `p` (used by `route`).
     pub fn keep_on_track(&self, p: &Ports, ends: &[EndAt], pairs: &mut Vec<(u32, u32)>) {
         for pr in pairs.iter_mut() {
             *pr = pair(pr.0, pr.1);

@@ -66,11 +66,6 @@ assert(stateViolations(good()) === stateViolations(good()), "a sound state retur
 
 assert(editViolations("removeEdge", 1, 3, ["Cash"]).length === 0, "a refusal with a reason is sound");
 assert(editViolations("removeEdge", 1, 3, [])[0]?.rule === "edit.refused-no-reason", "a refusal with no reason is flagged");
-assert(editViolations("edgesTracks", 2, 0, [], 4)[0]?.rule === "edit.skipped-no-reason", "edgesTracks leaving pieces out with no reason is flagged");
-assert(editViolations("edgesTracks", 2, 0, ["Station"], 4).length === 0, "edgesTracks saying why is sound");
-for (const op of ["edgesLevel", "edgesKind", "rebuild", "upgradeAllLegacyStations"]) {
-  assert(editViolations(op, 2, 0, [], 4).length === 0, `${op} passing over pieces is normal play (its notice gives the count)`);
-}
 assert(editViolations("edgesLevel", 2, 0, []).length === 0, "an accepted edit is sound");
 assert(editViolations("removeEdge", 1, 3, [])[0].id === editViolations("removeEdge", 9, 4, [])[0].id, "an edit's id leaves out its seq");
 

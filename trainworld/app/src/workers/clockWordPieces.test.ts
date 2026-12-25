@@ -1,5 +1,5 @@
 // Pure TS tests for `pieceWord` incremental `knownEdges` tracking across rapid unposted edits:
-// Draw -> Construct, Tracks -> Undo, repeated Construct, Create -> Delete under touched === ALL, and resync on post.
+// Draw -> Construct, Level -> Undo, repeated Construct, Create -> Delete under touched === ALL, and resync on post.
 // Run with: npx vite-node src/workers/clockWordPieces.test.ts
 import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
@@ -95,27 +95,27 @@ const dummyApplied = {} as Applied;
   assert(JSON.stringify(r3) === JSON.stringify({ edges: [], hideEdges: [] }), `repeated construct: ${JSON.stringify(r3)}`);
 }
 
-// 3. Tracks -> Undo (and Tracks -> Tracks back) within one unposted window
+// 3. Level -> Undo (and Level -> Level back) within one unposted window
 {
   const e1: FakeEdge = { id: 1, tracks: 1, built: false, levelMin: 0, levelMax: 0 };
   const posted = { posts: 3, edges: new Map([[1, makeClockEdge(e1)]]) };
 
-  // Set tracks 1 -> 2
-  const e1Two: FakeEdge = { ...e1, tracks: 2 };
-  const r1 = pieceWord(makeFakeApi({ live: [e1Two], touched: [1] }), { op: "edgesTracks", edges: [1], tracks: 2 } as EditOp, dummyApplied, posted);
-  assert(JSON.stringify(r1) === JSON.stringify({ edges: [{ edge: 1, tracks: 2 }], hideEdges: [] }), `tracks 1->2: ${JSON.stringify(r1)}`);
+  // Set level 0 -> 1
+  const e1Up: FakeEdge = { ...e1, levelMin: 1, levelMax: 1 };
+  const r1 = pieceWord(makeFakeApi({ live: [e1Up], touched: [1] }), { op: "edgesLevel", edges: [1], level: 1 } as EditOp, dummyApplied, posted);
+  assert(JSON.stringify(r1) === JSON.stringify({ edges: [{ edge: 1, level: [1, 1] }], hideEdges: [] }), `level 0->1: ${JSON.stringify(r1)}`);
 
-  // Change tracks back 2 -> 1 while posted.edges still has tracks=1
-  const r2 = pieceWord(makeFakeApi({ live: [e1], touched: [1] }), { op: "edgesTracks", edges: [1], tracks: 1 } as EditOp, dummyApplied, posted);
-  assert(JSON.stringify(r2) === JSON.stringify({ edges: [{ edge: 1, tracks: 1 }], hideEdges: [] }), `tracks 2->1: ${JSON.stringify(r2)}`);
+  // Change level back 1 -> 0 while posted.edges still has level 0
+  const r2 = pieceWord(makeFakeApi({ live: [e1], touched: [1] }), { op: "edgesLevel", edges: [1], level: 0 } as EditOp, dummyApplied, posted);
+  assert(JSON.stringify(r2) === JSON.stringify({ edges: [{ edge: 1, level: [0, 0] }], hideEdges: [] }), `level 1->0: ${JSON.stringify(r2)}`);
 
-  // Set tracks 1 -> 2, then Undo op (non-READS) takes it back to 1, then set tracks 1 -> 2 again
-  const r3 = pieceWord(makeFakeApi({ live: [e1Two], touched: [1] }), { op: "edgesTracks", edges: [1], tracks: 2 } as EditOp, dummyApplied, posted);
-  assert(JSON.stringify(r3) === JSON.stringify({ edges: [{ edge: 1, tracks: 2 }], hideEdges: [] }), `tracks 1->2 again: ${JSON.stringify(r3)}`);
+  // Set level 0 -> 1, then Undo op (non-READS) takes it back to 0, then set level 0 -> 1 again
+  const r3 = pieceWord(makeFakeApi({ live: [e1Up], touched: [1] }), { op: "edgesLevel", edges: [1], level: 1 } as EditOp, dummyApplied, posted);
+  assert(JSON.stringify(r3) === JSON.stringify({ edges: [{ edge: 1, level: [1, 1] }], hideEdges: [] }), `level 0->1 again: ${JSON.stringify(r3)}`);
   const undoRes = pieceWord(makeFakeApi({ live: [e1], touched: [1] }), { op: "undo" } as EditOp, dummyApplied, posted);
   assert(undoRes === undefined, `undo returns undefined, got ${JSON.stringify(undoRes)}`);
-  const r4 = pieceWord(makeFakeApi({ live: [e1Two], touched: [1] }), { op: "edgesTracks", edges: [1], tracks: 2 } as EditOp, dummyApplied, posted);
-  assert(JSON.stringify(r4) === JSON.stringify({ edges: [{ edge: 1, tracks: 2 }], hideEdges: [] }), `tracks after undo: ${JSON.stringify(r4)}`);
+  const r4 = pieceWord(makeFakeApi({ live: [e1Up], touched: [1] }), { op: "edgesLevel", edges: [1], level: 1 } as EditOp, dummyApplied, posted);
+  assert(JSON.stringify(r4) === JSON.stringify({ edges: [{ edge: 1, level: [1, 1] }], hideEdges: [] }), `level after undo: ${JSON.stringify(r4)}`);
 }
 
 // 4. Create -> Delete under touched === ALL within one unposted window

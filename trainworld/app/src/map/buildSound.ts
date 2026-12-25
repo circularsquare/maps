@@ -31,7 +31,7 @@ function soundOf(i: Intent): BuildSound | null {
     case "setTrainCount": case "setHeadway": case "nudgeRow": case "resetMoves": case "lineCars": case "lineFast": case "lineOneWay": case "lineExact": case "lineLimit":
     case "setStops": case "toggleStop": case "oneWayStop": case "platformStop": case "dropExactStop": case "addExactStopAfter": case "dropStop": case "endLineAt": case "stopPassed": case "turnEnd": case "openLoop": case "removeLine": case "copyLine": case "groupMembers":
     case "busSpacing": case "busHand": case "busHandStop": case "busBrt": case "busSize": // T-2940: a bus line's stops, as a train line's
-    case "addTrack": case "addPoint": case "edgesLevel": case "edgesKind": case "edgesTracks": case "flying": case "discardMoveGroup":
+    case "addTrack": case "addPoint": case "edgesLevel": case "edgesKind": case "flying": case "discardMoveGroup":
       return "pop";
     case "rebuild": return null; // sounds once the worker has accepted it (afterEditSound)
     default:

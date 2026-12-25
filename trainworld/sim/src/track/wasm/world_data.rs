@@ -162,12 +162,10 @@ impl TrackApi {
         self.build_ground(self.move_group_ops(root).0, vec![], vec![])
     }
 
-    pub fn rebuild_ground(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> Vec<f64> {
-        let (plan, mut changed, _, charged) = self.rebuild_plan(edges, &[], stations, level, kind, tracks);
+    pub fn rebuild_ground(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32) -> Vec<f64> {
+        let (plan, mut changed, charged) = self.rebuild_plan(edges, stations, level, kind);
         changed.extend(plan.beyond.iter().map(|x| x.0));
-        let ground = self.build_ground(plan.take, changed, charged);
-        self.release(&plan.fresh.0, &plan.fresh.1);
-        ground
+        self.build_ground(plan.take, changed, charged)
     }
     /// Add a pack's street speeds (T-1577, `streets::StreetGrid::from_zones`): a bus runs at its
     /// share of the car's street speed where zones say so, and the bus lines are timed again. The

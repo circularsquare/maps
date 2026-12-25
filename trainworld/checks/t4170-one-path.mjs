@@ -441,21 +441,35 @@ try {
     }
     // Rebuild as the select bar sends it: what the quote refuses is not drawn, what it changes is charged as quoted
     {
-      const w = wm.world.peek(), lineEdges = new Set(w.save.lines.find((l) => l.num === site.line)?.path?.map((p) => p >> 1) ?? []);
-      const pick = w.edges.filter((e) => e.built && (lineEdges.size ? lineEdges.has(e.id) : true)).slice(0, 4).map((e) => e.id);
-      for (const ch of [{ level: 1, kind: null, tracks: null }, { level: null, kind: null, tracks: 1 }]) {
-        const q = await rb.fetchRebuildQuote({ edges: pick, stations: [] }, ch);
-        if (!q) continue;
-        const c0 = cash();
+      // a plain piece it can change (the longest have room for the ramps), with two at a station that it refuses
+      const w = wm.world.peek(), ch = { level: 1, kind: null }, quoteOf = (edges) => rb.fetchRebuildQuote({ edges, stations: [] }, ch);
+      const built = w.edges.filter((e) => e.built && !e.kind).sort((a, b) => b.lengthM - a.lengthM || a.id - b.id);
+      let plain = null, no = [];
+      for (const e of built.slice(0, 12)) if ((await quoteOf([e.id]))?.changed.length) { plain = e.id; break; }
+      for (const e of built.slice(-12)) if (no.length < 2 && (await quoteOf([e.id]))?.refused.length) no.push(e.id);
+      const pick = [plain, ...no].filter((id) => id !== null), q = await quoteOf(pick);
+      if (!q?.changed.includes(plain) || !q.refused.length) bad('no pick with a piece Rebuild changes and one it refuses: ' + JSON.stringify({ plain, no, changed: q?.changed, refused: q?.refused }));
+      else {
+        const levels = () => { const e = wm.world.peek().edges.find((x) => x.id === plain); return [e?.levelMin, e?.levelMax]; };
+        // (long track costs more than this save has: a rebuild the cash cannot pay is refused and not drawn)
+        c.debugCash(cash() + 2 * q.price);
+        const t0 = performance.now();
+        while (cash() < q.price && performance.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20));
+        const c0 = cash(), was = levels();
         rb.rebuildPieces({ edges: pick, stations: [] }, ch, q);
         const asked = ui.ask.peek();
         const before = c.pending.size;
         asked?.run();
         const looks = [...R.ahead.edges.keys()], taken = c0 - pm.cashShown(c0);
-        out.notes['rebuild' + (ch.level !== null ? 'Level' : 'Single')] = { changed: q.changed.length, refused: q.refused.length, price: q.price, looks: looks.length, taken, sent: c.pending.size > before || !asked };
+        out.notes.rebuildLevel = { changed: q.changed.length, refused: q.refused.length, price: q.price, looks: looks.length, taken, sent: c.pending.size > before };
         if (looks.some((id) => q.refused.includes(id))) bad('Rebuild drew pieces its quote refuses');
-        if (q.changed.length && !near(taken, q.price)) bad('Rebuild took ' + taken + ' at its click, quoted ' + q.price);
+        if (!looks.includes(plain)) bad('Rebuild did not draw the piece it changes at its click');
+        if (!near(taken, q.price)) bad('Rebuild took ' + taken + ' at its click, quoted ' + q.price);
         await idle();
+        const now = levels(), paid = c0 - cash();
+        Object.assign(out.notes.rebuildLevel, { pick, was, now, paid });
+        if (was[1] === ch.level || now[1] !== ch.level) bad('the rebuilt piece did not go to level ' + ch.level + ': levels ' + was + ' before, ' + now + ' after');
+        if (!near(paid, q.price)) bad('Rebuild charged ' + paid + ', quoted ' + q.price);
       }
     }
     return out;

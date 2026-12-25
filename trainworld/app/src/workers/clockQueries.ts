@@ -103,7 +103,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   // T-7762: the part of each piece a delete at `at` names, or with `slot` the parts of that one track of the first piece
   partsAt: (a, q) => Float64Array.from(q.slot === undefined ? q.edges.map((e) => a.part_at(e, ...q.at)) : a.track_parts_at(q.edges[0], q.slot, ...q.at)),
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
-  rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks),
+  rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind),
   blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_quote()]),
   blueprintPieces: (a) => Float64Array.from(a.blueprint_piece_costs()),
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),

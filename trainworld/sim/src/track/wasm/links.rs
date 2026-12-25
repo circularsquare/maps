@@ -609,13 +609,6 @@ impl TrackApi {
     /// refuses stay and are counted in `last_skipped`; pieces already that kind are not. Returns 1 when
     /// nothing changed (the issues of the last refusal, if any).
     pub fn set_edges_kind(&mut self, ids: &[u32], kind: i32) -> u32 {
-        self.set_parts_kind(ids, &[], kind)
-    }
-
-    /// T-4518: `set_edges_kind` with parts of pieces picked between stations: `parts[k]` the part of `ids[k]`
-    /// (`Network::part_nodes`), `u32::MAX` or none the whole piece. Each part is cut out of its piece in the same edit
-    /// (`windows`).
-    pub fn set_parts_kind(&mut self, ids: &[u32], parts: &[u32], kind: i32) -> u32 {
         let kind = match kind {
             1 => TrackKind::Regular,
             2 => TrackKind::HighSpeed,
@@ -625,28 +618,7 @@ impl TrackApi {
                 return 1;
             }
         };
-        let plan = self.plan_pick(ids, parts, None, Some(kind), None, false, &[]);
-        self.run_plan(plan)
-    }
-
-    /// Make blueprint track `tracks` 2 (single made double, T-3296; or 3+ tracks reduced to 2, T-5009) or 1 (2+
-    /// tracks made single, T-3321, T-5009), shape and level unchanged, by the rules of rebuilding built track
-    /// (`rebuild_pieces`). Pieces that cannot (a one-way flyover leg or lane beside double track, T-5439: other one-way
-    /// single track goes plain double; track `single_refusal` or a station's passing tracks keep wider;
-    /// a reduction that would leave a line with no way), constructed track and pieces the track model refuses stay
-    /// and are counted in `last_skipped`; pieces that have the count already are not. One undoable edit, free.
-    /// Returns 1 when nothing changed. Either way the issues say why pieces stayed, if any did.
-    pub fn set_edges_tracks(&mut self, ids: &[u32], tracks: u8) -> u32 {
-        self.set_parts_tracks(ids, &[], tracks)
-    }
-
-    /// T-4518, T-5220: `set_edges_tracks` with parts of pieces picked between stations, as `set_parts_kind`.
-    pub fn set_parts_tracks(&mut self, ids: &[u32], parts: &[u32], tracks: u8) -> u32 {
-        if !(1..=crate::track::tracks::MAX_TRACKS as u8).contains(&tracks) {
-            self.issues = vec![];
-            return 1;
-        }
-        let plan = self.plan_pick(ids, parts, None, None, Some(tracks), false, &[]);
+        let plan = self.plan_edges(ids, None, Some(kind), false, &[]);
         self.run_plan(plan)
     }
 
@@ -662,29 +634,20 @@ impl TrackApi {
     /// tried last one by one with their ends kept. Pieces already on the level are not counted. 1 when
     /// nothing changed (the issues of the last refusal, if any).
     pub fn set_edges_level(&mut self, ids: &[u32], level: f64) -> u32 {
-        self.set_parts_level(ids, &[], level)
-    }
-
-    /// T-4518: `set_edges_level` with parts of pieces picked between stations, as `set_parts_kind`: a station at an
-    /// end of a part goes to the level with it and ramps beyond.
-    pub fn set_parts_level(&mut self, ids: &[u32], parts: &[u32], level: f64) -> u32 {
-        let plan = self.plan_pick(ids, parts, Some(Lv::of_levels(level)), None, None, false, &[]);
+        let plan = self.plan_edges(ids, Some(Lv::of_levels(level)), None, false, &[]);
         self.run_plan(plan)
     }
 
-    /// A blueprint plan applied as one undoable edit, free; the pieces it left out counted in `last_skipped`, and the
-    /// ids it did not take given back (`release` skips live ones). 1 when nothing changed; either way with the plan's
-    /// problems (T-5439: why pieces stayed, for the notice).
+    /// A blueprint plan applied as one undoable edit, free; the pieces it left out counted in `last_skipped`. 1 when
+    /// nothing changed; either way with the plan's problems (T-5439: why pieces stayed, for the notice).
     fn run_plan(&mut self, plan: super::rebuild::Plan) -> u32 {
         self.skipped = plan.refused.len() as u32;
         if plan.take.is_empty() {
-            self.release(&plan.fresh.0, &plan.fresh.1);
             self.money_short = None;
             self.issues = plan.issues;
             return 1;
         }
         let r = self.run(Op::Batch(plan.take));
-        self.release(&plan.fresh.0, &plan.fresh.1);
         self.skipped = plan.refused.len() as u32;
         if r == 0 {
             self.issues = plan.issues;
@@ -1434,7 +1397,7 @@ impl TrackApi {
             let ri = edge_edits.iter().position(|x| x.0 == right_e);
             let (Some(li), Some(ri)) = (li, ri) else { continue };
             let [left, right] = edge_edits.get_disjoint_mut([li, ri]).unwrap();
-            conn_ops.push(net.pick_pairs(node, [left_e, right_e], [&mut left.1.tracks, &mut right.1.tracks], &mut next_end, false));
+            conn_ops.push(net.pick_pairs(node, [left_e, right_e], [&mut left.1.tracks, &mut right.1.tracks], &mut next_end));
         }
 
         let start = ops.len();

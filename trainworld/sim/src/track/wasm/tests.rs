@@ -155,8 +155,6 @@ mod station_sweep_tests;
 mod pick_removal_tests;
 #[path = "rebuild_tests.rs"]
 mod rebuild_tests;
-#[path = "double_tests.rs"]
-mod double_tests;
 #[path = "onetrack_tests.rs"]
 mod onetrack_tests;
 #[path = "passloop_tests.rs"]

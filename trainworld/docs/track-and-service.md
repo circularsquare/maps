@@ -2620,56 +2620,11 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the pick as far as it changes (its track and road crossings over that stretch), as if built new at the new
   settings, with nothing back for the old (`TrackWorld::apply_priced` sets the charge), plus the trains the lines
   then need. The Select tool's bar does it ([ui-building.md](ui-building.md) "The Select tool").
-  **Single track as double** (T-3296, Anita 2026-11-12; `Want.tracks`, `wider_ok` in `rebuild.rs`, `rebuild_pieces`'s
-  `tracks` 2; no UI control sends a track count since T-7067, and the track model keeps it for tests and `edit_bench`): the same pick makes every single-track piece of regular rail double in place (same centre line, ids,
-  stations and lines). The old track keeps its direction and joins. Each added track takes its slot's default
-  direction. A piece set to run one way can also widen unless it is a one-way leg (`one_way_leg`: joined at an end to one track of
-  wider track, a flyover's leg or a lane beside double track; `Issue::AddTrack` "OneWay"). That leg, high-speed track
-  (single only as a flyover's leg), a crossover (a piece laid as one, `Tracks::is_crossover`, even while its host
-  is single, `Issue::AddTrack` "Crossover"), a built piece with a track still in the blueprint (Add a track,
-  "Planned") and a piece the track model refuses (a new flat crossing, `Issue::FlatCrossing`; a curve too tight) stay
-  single and are refused as in any rebuild, each with its reason. Stations on the doubled track become
-  double-track stations (platforms both sides, priced as such, `node_tracks`), and the quote charges every built station
-  at an end of a doubled piece. The price is the full price of the double track and those stations, nothing back for
-  the single, as for a level. The ends need nothing of their own: a doubled stretch meets the single track beside it
-  in a plain joint (no join, so that single runs both ways unless its other end's join says otherwise, as drawing a
-  double beside single makes it), and a junction keeps its single legs' joins. Trains that still share the original
-  two-way track keep the single-track margin until the two directions run on separate tracks. Single track made double on blueprint
-  (`set_edges_tracks` 2) is free and one undoable edit; built is final as every rebuild is.
-  **Double track as single** (T-3321, Anita 2026-11-12: "maybe that direction can be free"; `double_ok`,
-  `single_refusal` in `rebuild.rs`, `tracks` 1): the same pick makes every double piece of regular rail single in
-  place, both ways (no stored way, no joins), free: built track costs nothing and nothing is refunded, so the quote is
-  0 (`rebuild_plan`'s `priced` leaves out a piece whose only change is its count); with a level or type change too,
-  that change is paid as usual at the single track's price. A station with a platform each way keeps its passing loop
-  (T-3971), as a station with passing tracks does below; a one-track station goes single with the rest, uncharged. Lines keep running
-  over it at once, now with a shared `SingleTrack` section. Nothing that cannot work on single track is taken away:
-  the piece is refused, with its reason (`Issue::NoSingle`), when it meets a flying junction, or has a one-way single piece
-  joined to one of its two tracks at an end (a flyover's leg, a lane beside double track). A two-way single piece
-  joined to it is no reason: the join stays stored and counts again if the track is made double again
-  (`join_applies`). A piece refused for its count keeps its level and type too. Quad track is two doubles (T-3339,
-  Anita 2026-11-12): each picked pair goes single on its own, so quad picked whole becomes two singles side by side
-  and one pair picked leaves single beside double; a station on a pair becomes a single-track station. A station with
-  passing tracks (T-3339) or a platform each way (T-3971) stays a double-track passing place: each picked piece at it keeps double track along the
-  platform's reach and `loop_run_out` past it (a station on a piece, T-4518: along its platform and `loop_run_out`
-  either side), split there in the same edit (`passing_cuts`, `Op::Split`, free), and goes single beyond; a piece too short to split that way (under 10 m of single left), one that will not
-  split there (a ramp), or one whose level or type changes in the same rebuild stays double whole; one left with
-  nothing else to change is refused with its reason (T-5439, `Issue::NoSingle` "Passing").
-  Blueprint double track made single (`set_edges_tracks` 1) is free and one undoable edit; built is final.
-  **Parts between stations** (T-4518, `windows` in
-  `rebuild.rs`, the `*_parts` exports). An anchored station leaves its piece whole. The sim can still edit
-  a part of a piece, the stretch between two cuts or between one and the piece's end (`part_at`); stations on it and
-  planned branches and crossovers joined to it are its cuts (`pick_cuts`). Each edit
-  above, blueprint or built, cuts the parts named out of their pieces in the same edit (`Op::Split`, free, one undo).
-  A station at an end of a part goes with it when it is picked too, or when the change takes the track to another level
-  or makes it double, as a split station at the pick's end did: the cut falls 2 m past its platform for a level change
-  (the ramp beyond starts there, as above), otherwise past it and any station whose platform the cut would
-  fall on. A station left out keeps its track and the cut falls short of its platform. On either side of the pick,
-  `loops::run_out` leaves `loop_run_out` (tram 21 m, rail 25 m, high speed 35 m) beyond the platform or its spread, extended to fit a turnback between the station's
-  outer tracks when the count changes and at least two tracks continue on both sides. Parts side by side are one stretch, the stations between them changing with it; a part with
-  under 10 m left between kept platforms is refused. A station on a picked piece changes with it, charged as a station
-  at a picked piece's end is, and a ramp beyond keeps off the platforms of stations on that track. One way needs no
-  part: a way set on single track spreads to the nearest branch points past stations, as before (`track_trace`).
-  In the app, selections and edits of a selection use whole pieces (see `ui-building.md`). Only the Delete tool names parts.
+  A rebuild takes whole pieces and never changes how many tracks they have: that is Add a track's and Delete's. A
+  station on a picked piece changes with it, charged as a station at a picked piece's end is, and a ramp beyond keeps
+  off the platforms of stations on that track. Only the Delete tool names a part of a piece: the stretch between two
+  cuts or between one and the piece's end (`part_at`, T-4518), where stations on the piece and planned branches and
+  crossovers joined to it are its cuts (`pick_cuts`).
   An unused blueprint extension leaves a constructed line's endpoint stopping position, run
   time and capacity unchanged. Planned lines preview the full planned station geometry (T-108).
   **Disabled blueprint** (T-333, T-6362): a blueprint edge or station can be switched off (`off` on

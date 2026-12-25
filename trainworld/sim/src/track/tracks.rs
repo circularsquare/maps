@@ -508,6 +508,7 @@ impl Tracks {
         recs
     }
 
+    #[cfg(test)]
     pub fn widened(&self, left: usize, right: usize, net: &super::net::Network, e: u32) -> Tracks {
         let right_hand = net.right_hand;
         let (n, m) = (self.0.len(), self.0.len() + left + right);
@@ -521,8 +522,7 @@ impl Tracks {
         t
     }
 
-    /// The slots nearest the centre line, leftmost and rightmost (the same slot where one is nearest): where a piece
-    /// going single keeps its track (R3).
+    /// The slots nearest the centre line, leftmost and rightmost (the same slot where one is nearest).
     pub fn middle(&self) -> [usize; 2] {
         let d: Vec<i32> = (0..self.0.len()).map(|s| (self.slot_off_m(s).out() * 100.0).round() as i32).collect();
         let near = d.iter().copied().min().unwrap_or(0);
@@ -634,14 +634,6 @@ impl Tracks {
         let off = Self::own_off(1, 0, self.slot_off_m(slot));
         let eases = self.1.iter().copied().filter(|e| e.key == key).collect();
         Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }], eases, self.2, self.nodes_for(|k| k == key), self.4))
-    }
-
-    /// R3: the track in `slot` left alone as single track (a piece rebuilt single), where it lies (`keep_one`), its way
-    /// unset, and its end ids cleared so the rebuild pairs its joints again (`keep_rebuild_conns` skips an end with ids).
-    pub fn single_at(&self, slot: usize) -> Tracks {
-        let mut t = self.keep_one(self.0[slot.min(self.0.len() - 1)].key, 0).expect("the slot's own key");
-        t.0[0].end = [0; 2];
-        t
     }
 
     /// T-4797, T-5230: these tracks with the ones in slots `gone` taken out, two or more left: each keeps its record,
