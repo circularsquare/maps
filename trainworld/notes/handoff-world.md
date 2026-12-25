@@ -69,8 +69,8 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
   listed but not shipped? Yours if it is in the freeze or registry.
   (12-21: Niigata; its files and registry row are there, and the cited runs folder doesn't mention it. Look again on a fresh dist.)
 - **Lost districts (12-24, a player's report)**: Mettmann (0.47M, should be in dus) and Erding (0.135M, in mun) are in no region since 0.5: both packs were built from outlines saved 10-17.
-  The saved files are in artifacts/trainworld/scratch/t7772/old-caches. Queued behind t7634-solve: t7774-dus (T-7774: rebuild dus,mun, solve DE, freeze). Then tell the main orchestrator the freeze's name (for 0.5.2).
-  T-7772, the code half, is with builder t7772 (saved outlines remade when a region's units change; a gate check). No other region has it: checked against 0.4.7.4's packs and every saved outline.
-- **T-7634, her yes 12-24** ("yes, raise commutes to 18 km in Finland and 10 km in Russia"). borders.json has both. Queued behind t7721-np-gate: t7634-solve (NP, BT, FI, RU, then a freeze; 3-4 h).
-  Then show_fit.py, tell her the change. Russia's two small zone fixes (Lesosibirsk, Sakhalin) need a rebuild and stay in zone-fixes-by-country.md.
+  The saved files are in artifacts/trainworld/scratch/t7772/old-caches. Running since 12-24 21:46: t7774-dus (T-7774: rebuild dus,mun, solve DE, freeze). Then tell the main orchestrator the freeze's name (for 0.5.2).
+  T-7772, the code half, landed (aa1dd7200). No other region has it: checked against 0.4.7.4's packs and every saved outline.
+- **Nepal, Bhutan, Finland 18 km, Russia 10 km are solved** (freeze 20261224-212851, figures in no-cut-plan.md). Playbook section 8 is done but for: start tiers (`start_difficulty.py --fresh`, after t7774-dus),
+  leaderboard tables (`country_table.mjs`, then tell the main orchestrator the server needs a deploy), a look at Kathmandu and Thimphu on 8800. Then close T-7721.
 - **Car cost question** (hers, 12-24): answered by hand estimate (share goes as cost ratio cubed: +5-8% on cars everywhere gives back all riders lost since 0.4), then by the Swiss check: not needed.

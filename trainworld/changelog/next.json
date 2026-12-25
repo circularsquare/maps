@@ -3,6 +3,45 @@
   "line": "",
   "items": [
     {
+      "id": "c1116",
+      "text": "commutes in Finland are longer, closer to real ones. also slightly longer in Russia",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7634",
+      "by": "world-data",
+      "at": "2026-12-25T02:50:04Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false,
+      "note": "reach FI 10 to 18 km, RU 8 to 10 km"
+    },
+    {
+      "id": "c1115",
+      "text": "fixed two places in Germany having no trips: around Mettmann, near Düsseldorf, and Erding, near Munich airport",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7774",
+      "by": "world-data",
+      "at": "2026-12-25T02:50:04Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true,
+      "note": "in no zone since v0.5; in the freeze after 20261224-212851"
+    },
+    {
+      "id": "c1114",
+      "text": "added Nepal and Bhutan",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7721",
+      "by": "world-data",
+      "at": "2026-12-25T02:50:03Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false,
+      "note": "19 zones, freeze 20261224-212851"
+    },
+    {
       "id": "c1113",
       "text": "fixed waypoints near the end of a dead end track being refused",
       "edited": null,

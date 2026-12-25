@@ -910,7 +910,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7784 [P1] {L:checks} The number of track tests stops growing
+- T-7784 [P1] {L:checks} The number of track tests stops growing (taking, 2026-12-24, agent t7784)
   - Context: Anita 12-24: 'how do we have 1450 track tests again?'. The cut to 1,058 on 12-17 grew back since nothing takes a test out: a rule row with five tests just drops an old one's name. One test, t3651, alone takes 384 s of a core.
   - Goal: A landing can't raise the number of track tests no rule names, the 8 listed tests are gone, and no single test takes over a minute
   - Other: notes/test-growth-2026-12-24.md; her yes 12-24, with 15 random orders in t3651
@@ -955,9 +955,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Nine borders use official worker counts; open Europe shares 0.07 from four borders, most of the world takes 0.05. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows only the long trip multiplier beside trips that include commutes. Her 12-23: a lot of work before showing it.
   - Goal: Each border's multiplier has a stated source, and the country view shows commutes and long trips separately.
   - Other: notes/T-6174.md
-- T-7634 [P2] {L:borders} Helsinki commutes too short, Moscow and St Petersburg probably
-  - Context: Straight-line mean, 0.5.1 against real: Helsinki area 7.0 km against 9.3; Moscow 7.8 against about 12.8 (mostly drivers); St Petersburg 6.5 against about 13 (one weak source). Mexico City, Berlin match; Los Angeles runs long. Finland is at reach 10, Russia at 8; Rostov already fits 8. Sources: artifacts/trainworld/scratch/commute-check/findings.md
-  - Goal: Finland's and Russia's reach set from trial fits against real figures, and re-solved with her yes
 - T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land
   - Context: Zones in north India were drawn before Nepal and Bhutan were planned, so they hold about 208,000 people of Nepal and the Bhutanese town of Samdrup Jongkhar. Seven Indian zones, plus one needing a fix by hand.
   - Goal: Every town in Nepal and Bhutan belongs to its own country
