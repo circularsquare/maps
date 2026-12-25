@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7780 [P1] {L:landings} Full track tests run right after a landing (2026-12-24): the full Rust tests run right after a sim landing, one result is kept per sim/ hash, and 8800 builds and deploys refuse any that has not passed; a trial until 12-27, undone by one switch; review findings fixed. Close check (Neon): done.
 - T-7774 [P3] {L:world-rebuild} Düsseldorf gets Mettmann and Munich gets Erding (2026-12-24): Dusseldorf now holds Mettmann (2.09M people) and Munich holds Erding (2.84M), Germany solved with them: trips 2.853, far share 0.222, trips between regions 6.663. In freeze 20261224-234151.
 - T-7784 [P1] {L:checks} The number of track tests stops growing (2026-12-24): a landing can't raise the number of track tests no rule row names; seven of the eight listed tests are deleted and t6452 stays, the orchestrator's call, as the only test of some drawing cases; t3651 is three short tests (33 s together, from 384 s of a core) Close check (Neon): done.
 - T-7745 [P2] {L:track-simplify} Read the track code once for what to merge (2026-12-24): Two readers went over all 124,000 lines of track code. Nine merges or deletions, about 5,400 lines (4%); no second big model left. Splitting it for build speed isn't worth it now. Filed as T-7799 to T-7803. notes/T-7745-a.md.

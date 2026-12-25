@@ -932,11 +932,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Rust test builds take 5 to 19 minutes since a one line change rebuilds all the track code, and edit-work takes 10 to 30 on the big save. The landing refusal part is done. See notes/build-waits-2026-12-24.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
-- T-7780 [P1] {L:landings} Full track tests run right after a landing
-  - Context: Anita 12-24: 'was there a good reason we didnt do it? if not we can try it.' Every sim landing waits 10 to 35 minutes for a second full run that failed 5 of 312 times. A three-day trial.
-  - Goal: A sim landing doesn't wait for the full Rust run, and nothing is built or released from a master whose run isn't green
-  - Other: notes/T-7780-plan.md
-- T-7804 [P2] {L:landings} {after:T-7780} Builds don't lose their cores to scripts
+- T-7804 [P2] {L:landings} Builds don't lose their cores to scripts
   - Context: Measured 12-24: the track compiler had 34 s of work and waited 146 s more, mostly for a core. Planning scripts and probes run at normal priority on the cores builds claimed, without claiming any. A separate compile check before each filtered test run costs 30 to 42 s and is thrown away.
   - Goal: World, planning and scratch scripts run at idle priority and claim their cores, and a filtered test run has no separate check before it
   - Other: notes/T-7775.md; notes/build-waits-2026-12-24.md fixes B, D and F; the full check before a report stays
