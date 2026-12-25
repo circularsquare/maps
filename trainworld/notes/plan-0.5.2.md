@@ -49,3 +49,5 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 - The server deploy (T-7293, T-7296, T-5868, T-7596's server part) waits for her word.
 - `release-findings.md`, the loading benchmark against 0.5.1.1, held saves in full.
 - Held saves in full: `trainsworld-game-day-324.save` lines 16, 32, 33, 36, 55, 125 load on other routes since T-7618. Accepted 12-24 (L16 runs its saved 50 km where the old search limit gave 105; the others change by 10 s or less; notes/T-7618.md): approve with `--pin "trainsworld-game-day-324.save:16,32,33,36,55,125"`.
+
+**Before the update is built:** one `edit-work.mjs master --saves big` run against the last release's figures, since builders no longer run the big save (12-24, until T-7775). Allow 10 to 30 minutes.
