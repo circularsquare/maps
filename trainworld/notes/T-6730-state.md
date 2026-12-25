@@ -1,6 +1,9 @@
 # T-6730 planning session: where it stands (12-24, 22:00; the older sections below are 12-23)
 
-## Now (12-24, late night): design agreed, plan rewritten, checked and fixed
+## Now (12-24, late night): NOT DECIDED, everything stopped
+**Her words, last thing: "i dont think anything is decided. i dont think the orcchestrator should be doing anything."** Both orchestrators and T-7600 told to start nothing. Below, "agreed" and "free to build" are this session's reading, now withdrawn. What to do next: wait for her,
+and go through it with her one plain point at a time.
+
 Her last word: "i think domestic rule as it is times one number per country pair makes sense yes." No pot of its own for abroad; countries draw by people x income as at the domestic end. `T-6730-plan.md` is the plan, `T-6730-check.md` its check
 (PASS WITH FIXES, all in). Landings: D (sandbox values above 1), B (`near_open`), A3 (the fit), F (the switch), G (leftovers); no world-sum data pass. The holiday list for visitors from abroad is drafted and put to her:
 `artifacts/trainworld/review/holiday-places-abroad.md` (r14/abroad18.py, write18.py). Told: T-7600, world data, the trainworld orchestrator. **Open:** her look at that list; look up the four figures marked weak; her multiplier (1.2) may go up at the end.

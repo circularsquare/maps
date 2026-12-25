@@ -1,6 +1,8 @@
 # T-6730 plan: trips abroad are the domestic rule over the whole world, times one number per country pair
 
-Rewritten 12-24 (night) after Anita agreed the model; it replaces every earlier version (this file's git history). Her calls: the first block of
+**NOT DECIDED (Anita, 12-24, late): "i dont think anything is decided. i dont think the orcchestrator should be doing anything." A draft. Build nothing from it until she says so herself.**
+
+Rewritten 12-24 (night) after a talk with Anita that this session took for a yes; it replaces every earlier version (this file's git history). Her calls: the first block of
 `T-6730.md`. How each pair's real figure is set, with sources, tests and what was tried: `T-6730-targets.md` (built, in master). The domestic side:
 `T-7600-plan.md`; holiday places: `T-7600-holidays.md`. Check: `T-6730-check.md`, its fixes are in. The one update both go out in: `T-7600-joint.md`. Figures are one-way trips by residents of the first country on the average day,
 x1.2 included, from what-if runs on the 12-24 rows (`artifacts/trainworld/scratch/t6730-plan/r14/`: nopot11.txt, column "pot"; one10.txt, "x1").
