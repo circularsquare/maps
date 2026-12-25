@@ -701,7 +701,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that isn't running, adding or removing a stop beside a waypoint leaves the waypoint's stored pair of stops no longer side by side. Its row disappears and the next save, autosave included, leaves the waypoint out. Found by reading and confirmed by a second reader, not reproduced.
   - Goal: The waypoint keeps its row and is still there after saving and loading
   - Other: notes/T-7782-check.md section 6: about 10 lines in write_lrw1, write_lrw2 and line_vias, no load change; after T-7777 frees wasm/vias.rs
-- T-7806 [P2] {L:track-rework} Rebuilding one piece beside a station says why not (taking, 2026-12-25, agent t7806)
+- T-7806 [P2] {L:track-rework} Rebuilding one piece beside a station says why not
   - Context: Rebuilding built track to another level or type can be refused with no reason given. On a New York save 550 of 4,092 quotes for single pieces are such refusals, on master too (counted for T-7799). One known shape: a piece between two stations that sit on its ends, with more track beyond.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
