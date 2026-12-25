@@ -45,7 +45,7 @@ Auto-build off: a stop goes in on existing track where it can. No string is adde
 ## Production files
 
 - trainworld/sim/src/track/wasm/turns.rs, trainworld/sim/src/track/wasm/crossovers.rs, trainworld/sim/src/track/wasm/vias.rs, trainworld/sim/src/track/wasm/platforms.rs
-- trainworld/sim/src/track/wasm/stop_places.rs, trainworld/sim/src/track/wasm/lines.rs, trainworld/sim/src/track/wasm/order_table.rs, trainworld/sim/src/track/wasm/detour.rs
+- trainworld/sim/src/track/wasm/stop_places.rs, trainworld/sim/src/track/wasm/lines.rs, trainworld/sim/src/track/wasm/order_table.rs, trainworld/sim/src/track/wasm/detour.rs#DETOUR_TIME_S
 - trainworld/app/src/workers/editTraits.ts, trainworld/docs/track-and-service.md, trainworld/docs/track-rules.md, trainworld/changelog/next.json
 
 ## 3. Landing 2: a waypoint that can't be reached goes in (about 60 min, after landing 1)
