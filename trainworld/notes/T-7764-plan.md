@@ -26,7 +26,104 @@ Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands f
   nearest station of the stop's complex whose platform its trains pass on their own track". The code doesn't check the passing.
 - No goal is made less true, and there is no new refusal or rollback.
 
-## Round 2: after the code review (builder: do these on the tree as it stands)
+## Round 4: a click adds only the station clicked (replaces rounds 1 to 3 and the rule and steps below them)
+Read only, nothing run. Anita, 12-25 13:10: "clicking it should probably just add that one way stop at one way station ... you have to click again if u want it to use some othe runrelated one way station."
+
+**Rule: clicking a station adds that station, for the directions its own platforms serve.** No other station of the complex is taken unless the player clicks or picks it.
+- A one-way station is one where no platform of the station itself serves the other way: a station on one-way track, or one platform on one track of a pair. A four-track station with its two ways on
+  different tracks is one station and still gets both (`station_nodes`, `t4909_tap_on_the_other_nodes_moves_the_forward_run`).
+- Exceptions: a line's end (both runs stop there, trains turn, as today), and stand-ins already stored.
+- R44 becomes (22 words): "An Auto stop serves the directions its own station has platforms for; a neighbor serves the other only as a stored stand-in." R67 drops "or its R44 partner". Rules: 0 added.
+- **This reverses an earlier decision of hers, 11-21** (T-3960 "decision 3", in the comment of `t3348_split_legs_stop_each_way_on_its_own_leg`: one click makes a two-way stop with the other
+  track's station). It goes back to her words of 11-17 (notes/T-3565.md: separate one-way stations, each stopped at once per round trip). She should hear that before t3348's expected result changes.
+
+### What goes
+- Rounds 1 to 3 in the tree, but for what the last section keeps.
+- `autofill_in`: the search for a neighbor (`serving_members`, `listed`, nearest first). A run gets its own station, else its stored stand-in, else another node of the same station, else passes.
+- `new_ways`' partner; `no_pick` everywhere (a plain click now does what a shift-click on a one-way station does today); `serving_station`; `served_both_ways` for a neighbor; `way_group`'s `legs`
+  switch and its use in `stand_nodes`.
+- A line no longer changes because a station is built or linked beside its stop (today it takes the new one, `t3348_one_track_pair_on_double_stops_both_ways`).
+- What stays: `serving_members` for the stop list's track chip, where the player picks a neighbor for one direction (`stop_ways`, `set_stop_pick`), and the stand-in as stored state. `settle_auto` is unchanged.
+- **Simpler than rounds 1 to 3: yes.** Two things are added: placing a one-way stop directly (hover, below) and keeping what lines have (saves, below).
+
+### The second click
+Clicking the neighbor adds a second stop, served the other way. That is today's behavior for two listed stations (T-3605).
+- **List:** two rows, each with a half dot, "Trains stop here one way only."
+- **Timetable, riders:** each run stops at its own station and passes the other: no wait, riders or departures there (`Run::away`). Riders board and leave at each station for its own direction. The complex still joins them.
+- **The track chip** still offers the neighbor on the first row, which gives one row served both ways.
+- A click on a neighbor that is a stored stand-in makes it a stop of its own for that run. `one_way_stop_in` has this already ("standing in for another station in one run only"); a plain click uses the same branch.
+
+### Cases
+| Case | Today | After |
+|---|---|---|
+| Line passes both stations of a pair, one each way | one click, both ways | one click, one way; second click, the other |
+| One-way station past the line's end | end moves there | same |
+| Station with platforms both ways | both ways | same |
+| Whole list set, new line, line dragged onto a station | same fill | same rule, since all go through `autofill_in` or `best_runs` |
+| Two-way loop past a pair | each lap its own, one click | two clicks |
+| Shift-click on a one-way station | adds it one way; on the line, toggles the neighbor | same as a click; on the line it is refused, "Trains stop here only going the other way." |
+
+- **How common:** the station tool lays platforms for both ways on double track. One-way stations come from tracks laid apart, each one way, or from the Single platform button. I found nothing in the game that lays
+  whole lines: a new line from a track starts at that track's own stations. How many such stops saves hold is not counted.
+- **"Add every station the selected line passes" (G)** reads only the way out (`passed_stations`, `stopped_at` use `d.path`). Today the return's stations come along as stand-ins; after this they'd be missed.
+  So both also read the way back for one-way stations. Without this, G gives one direction on tracks laid apart.
+- **Loops:** `autofill_in` sends lap 0 through every stop, so a station only lap 1 passes could pull lap 0 off its way. Where a stored lap passes the clicked one-way station, it is put into that lap directly. Test both clicks.
+
+### Lines in saves and lines already built
+- A stand-in is stored on the run's stop (`RunStop.node` differs from `serves`), in saves too. It goes only when the player takes the stop off, picks another, or clicks the neighbor, or when the
+  neighbor is removed, leaves the complex or stops serving that way (then the run passes).
+- **Both runs listed at the same one-way station** (the detour lines, and shift-clicks to both ways): with no neighbor to propose, today's re-split would drop one direction on load. So `autofill_in` keeps
+  both where the old runs have both. `resplit` first takes out a run's copy where its stored path no longer stands there (`path_stands`), which is the case of track just made one way.
+- **Saves from before stand-ins were stored** can list the station in both runs while the way back stands at the neighbor. On load of a save older than this change, that neighbor is written as the stand-in: read
+  from the stored path, no search (`t5674_reload_resplits_and_routes_predating_line` keeps its result).
+- **So saved detours are not put right on opening**, though Anita said "i guess so?" to that at 10:13. Hong Kong 610 and the five trams keep theirs until the player takes the stop off and adds it again.
+
+### The hover
+- **Stations the line's trains pass:** the tree's floor there is the one this rule needs (the other run may pass), and its counts are all under master's, `autofill_in` and `rcs`: Hong Kong 61:1527 8 and 28
+  to 1 and 6; St Petersburg 60:3581 14 and 45 to 2 and 9; 62:3828 23 and 75 to 2 and 9. Instructions 27 to 56% down.
+- **Stations no train of the line passes (Boston 50:4991): pricing every place that could win can't be made cheap.** 23 places have a floor under the answer's price, 108.8 G against 8.3 G. The floor can't
+  be tightened: it lets trains turn anywhere, since a new crossover could go there (`cycle_floor`'s promise).
+- **So those places are not all priced:**
+  1. For a one-way station on an open line, a place between two stops is two candidates: the line's stored runs with the stop put into run 0, or into run 1. No `autofill_in`, no `search_cycle` (60 of the 125
+     searches were those, with no price limit). Each has its own floor, so the number of floors stays master's: 90 on Boston.
+  2. Where neither stored path passes the station (`path_serves`, no search), only the candidate with the least floor of each run and the line's two ends are priced, in floor order, stopping as today. **At most 4.**
+  3. No usable stored paths: the same, as if not passed. Exact lines keep today's way.
+- **Expected on Boston:** `autofill_in` 0 to 2 (master 1), `plain` 0 (0), `floor` 90 (90), `rcs` about 3 per candidate priced (tree: 65 for 23), so 3 to 12 against 5. Instructions can't be settled by reading.
+- **Step 1, before anything else is built:** this piece alone, with the WASM counts on the four stops against master. **If any count or the instructions are over master's, build this instead:** for a
+  station no train passes, only the one candidate with the least floor of all is priced, the next only where it has no route. That is one place priced, as on master, over no more floors than master's.
+  If that is over too, stop and report both.
+- **What is lost:** the place can be a stop or two off the quickest. On the click, R77 then compares up to three orders and takes a quicker one; the hover leaves that out already (E25).
+- **Boston's answer:** 34th St between two stops, served by the way back only. The quickest such place is 11 (+2,077 s, a 62 km detour one way); the short list may give one near it. Today: at the line's end, +7,107 s, both ways.
+- D4's row gets one exception: such a station takes the place that looks quickest. Count its words. R44's "unless" goes, so the rules don't grow.
+
+### What the player sees
+- After the click: the half dot and "Trains stop here one way only." are there already.
+- Before the click nothing says it: the tag shows the name, "Click to add a stop" and "Shift click to add a one way stop". On a one-way station that last line now says the same as a click, so it goes there.
+  Showing "One way stop" (`stopMarkers.oneWay`, used for buses) under the name would say it. **That row wasn't asked for, so it waits for her yes.**
+- Changelog, raw: "Clicking a one-way station adds only that station. Click the station on the other track to stop there too."
+
+### Tests (none added by name)
+- Change with Anita's yes: `t3348_split_legs_stop_each_way_on_its_own_leg` (one click one way, second click the other), `t3348_one_track_pair_on_double_stops_both_ways`, R44's test, the `kerbside_complex` tests in
+  `runs_tests.rs`, `t7618_a_bound_drops_no_winner` (one-way legs: at most 4 priced). Tests that need a stand-in get it from the track chip (`set_stop_pick`). Any other test that changes: stop and report old and new.
+- Must hold: `t4909`, `t5674_reload_resplits_and_routes_predating_line`, `t7526_a_04_stop_on_one_way_track_stays_one_way`, the `t7661` tests, and `same_pick` in `t7618` (the short list is the same with bounds on and off).
+- Add to R44's test: a stored stand-in and a both-ways stop each survive another stop added, a track edit elsewhere on the line, and save and load; track made one way under a stop drops the run that can't serve it; a loop, both clicks.
+- `proof.mjs` C22 and S35: as loaded, unchanged from the save. After taking the stop off and on: one way, no detour. `edit-work.mjs` typical and big: no more work than master.
+
+### Order, time, 0.5.2
+Step 1 the hover (45 minutes), 2 the rule and deletes (45), 3 saves (30), 4 G and loops (30), 5 tests, docs, proofs (45): **about 3 and a quarter hours**, plus review. It fits before the evening of 12-27 if Anita confirms in time.
+**Smaller part of this round:** none alone. The rule without 3 drops directions in saves, and without 4 G misses stations.
+
+### Is round 3 a step or a detour?
+**Mostly a detour: skip it if she confirms this round in time.** Round 3 is about choosing a good neighbor; her rule chooses none.
+- **Kept from the tree:** `path_stands`, `resplit` being given both stored paths, "does a stored path pass the clicked station" (now used for the hover's short list), `hover-count.mjs` and its counts.
+- **Changed:** `new_ways` (the other run may always pass), R44, the docs paragraph, expected test results.
+- **Deleted:** the function that picks a neighbor, the unpassed flag from `search_cycle`, the way-back search for stand-ins, the loop laps' passing test, the stored pick of round 2 B, the fresh-route repair.
+- **Round 3 can go out first if this misses 0.5.2.** On a click it does nothing she'd dislike more than today: a stop trains pass no longer pulls them onto a detour, a neighbor they pass still comes with the same
+  click, a station they don't pass is filled as today. One thing it does that this round doesn't: it puts saved detours right on opening, where such a stop goes from two directions to one.
+  Left on it: the loop part, two scenes, R44's two cases, docs, the full suite, review. Its cost is code deleted later and R44 worded twice.
+- **Deciding point:** if she hasn't confirmed by midday on 12-26, or step 1 misses both ways, finish round 3 for 0.5.2 and take this one after.
+
+## Round 2: after the code review (replaced by round 4, kept for the record)
 Both findings hold. Neither needs a new search on a hover, a new saved field or a save level.
 
 **A. A loop's second lap (finding 1).** The line's stored return path is the way without the stop, so use that.
@@ -74,7 +171,7 @@ station doesn't serve stops at its stand-in, or passes where it has none"; add t
 
 **Added time**: about 45 minutes. The hover count on the Boston save is still owed before landing.
 
-## Round 3: the floor (replaces step 5; read only, nothing was run for it)
+## Round 3: the floor (replaced by round 4 unless its last section says otherwise)
 **Decided: a neighbor has to be passed only where the line's trains already pass the stop itself. A stop that neither run passes is filled as on master.**
 Then `new_ways` can ask for the partner there again, Boston 50:4991 keeps master's answer and work, and `t7618_a_bound_drops_no_winner` keeps its expected fill.
 
@@ -124,7 +221,7 @@ Nothing else of rounds 1 and 2 changes.
   added and after a save and load; a two-way loop entered in the reversed order keeps both laps' stops.
 - `proof.mjs` C22 and S35 again: same results as the builder's last run.
 
-**Ask Anita:** when you click a one-way station the line doesn't run past in either direction, should trains keep going there both ways, as today? The other choice sends only one direction there. On the
+**Asked and answered 12-25 (round 4):** when you click a one-way station the line doesn't run past in either direction, should trains keep going there both ways, as today? The other choice sends only one direction there. On the
 Boston save that adds 35 minutes to line C's round trip where today's answer adds 118, but one direction makes a 62 km detour, and hovering gets 13 times as heavy. I'd keep today's.
 
 **Added time**: about 40 minutes.
@@ -155,7 +252,7 @@ Test: in memory, set the stop's station apart from its neighbors, take the stop 
 - **T-7764.md was wrong on two points**: the cause is not a failed match against the route, and 610's stop is Leung Choi Lane, not
   Shek Pai (Shek Pai has platforms both ways). TASKS.md's context names Shek Pai too.
 
-## The rule
+## The rule (replaced by round 4, as are "What changes", "Deletes", "What the player will see", "Tests" and "Estimate" below)
 **A run gets a new stand-in only at a platform its trains already pass on their way, or at another platform of the same station; otherwise
 that run passes the stop.** Round 3 adds: where neither run passes the stop itself, the nearest will do, as on master.
 
