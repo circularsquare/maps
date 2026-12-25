@@ -936,7 +936,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-7762.md
 - T-7784 [P1] {L:checks} The number of track tests stops growing (taking, 2026-12-24, agent t7784)
   - Context: Anita 12-24: 'how do we have 1450 track tests again?'. The cut to 1,058 on 12-17 grew back since nothing takes a test out: a rule row with five tests just drops an old one's name. One test, t3651, alone takes 384 s of a core.
-  - Goal: A landing can't raise the number of track tests no rule names, the 8 listed tests are gone, and no single test takes over a minute
+  - Goal: A landing can't raise the number of track tests no rule names, 7 of the 8 listed tests are gone (the orchestrator kept t6452 on 12-24: the only test of some drawing cases, Anita told), and no single test takes over a minute
   - Other: notes/test-growth-2026-12-24.md; her yes 12-24, with 15 random orders in t3651
 
 ## Waits on a rebuild
