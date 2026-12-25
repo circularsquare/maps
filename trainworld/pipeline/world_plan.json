@@ -3937,32 +3937,34 @@
      "task": "T-5571",
      "why": "Munich airport lies in Landkreis Erding, which sat in Rosenheim's zone (rse); Erding is in Munich's commuter belt and borders Freising and Ebersberg, both already Munich's."
     },
-    "rebuilt_for": "T-5571"
+    "rebuilt_for": "T-7774"
    },
    "run": {
-    "run_batch": "20261214-134953",
-    "built": "2026-12-14T14:08:52",
-    "shipped": "2026-12-14T17:35:02",
+    "run_batch": "20261224-214701",
+    "built": "2026-12-24T22:19:52",
+    "shipped": "2026-12-24T23:31:59",
+    "claim": "20261224-214701",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 129.2,
-     "stations": 7.4,
-     "places": 10.5,
-     "routes": 101.2,
-     "merge": 1.2,
+     "build": 184.2,
+     "stations": 8.8,
+     "places": 11.7,
+     "routes": 119.6,
+     "merge": 1.6,
      "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "e22a09bb41dca761c82cb081a07152bacb815c4d7fbe06412820ce4a4b6408aa",
-     "bin_sha256": "d0c2fb47399e9fcf2ca126fbcba9642d1fad1c12741cd5843ae8fa796e4df65c"
+     "json_sha256": "cc121778379c30ee04e09b66c08d66a7661915d02f96c9bc77d1485bcebef325",
+     "bin_sha256": "306e17f7af2858723ce18b19f88d2e7fb30d51cbe9c753590920b37cbad40109"
     },
-    "built_on": "c1d51b196d801bbb",
-    "gated": "2026-12-14T14:11:31",
+    "built_on": "2ca2c2d034958a7e",
+    "gated": "2026-12-24T22:22:23",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "c4ab668b02793bd41de61bfacb0671f03a04c5e926193a12e909cce9b869949f",
-     "bin_sha256": "b3db6388b84cf34a0641fe1f5ae9c4c4be4f82c420f0b95a0abbafda99a7479a"
+     "json_sha256": "fb32760fef7fa2fbc670ec74bfbd0af9a32e00a8921a87afd80555deb048564f",
+     "bin_sha256": "0ff7a259dbdad73c607fb91729af06f9e1844bfbd08916638cc26ad58fb46698"
     }
    }
   },
@@ -7106,29 +7108,39 @@
     "hand_edit": {
      "task": "T-4364",
      "why": "Kreis Mettmann (0.47M: Ratingen, Velbert, Hilden, Langenfeld, Monheim) is the ring of towns between Düsseldorf and Wuppertal, both in Düsseldorf's metro, which wraps most of it; 60% of its commutes cross its line (20th worst of 4,830). It is one NUTS-3 unit, so it cannot be split between neighbours; it joins Düsseldorf's metro whole. Wuppertal's FUA (1178), whose city the metro already holds, joins Düsseldorf's in source.fua, so pop_vs_fua reads about 1.12 instead of 2.07 (today 1.59 under a relaxation, which can then go)."
-    }
+    },
+    "rebuilt_for": "T-7774"
    },
    "gate_relax": {
     "pop_vs_fua": "the plan's four units hold 1.66M against a 1.0M FUA, a real difference (Anita, DECISIONS 2026-10-19)"
    },
    "run": {
-    "run_batch": "20261126-104833",
-    "built": "2026-11-26T10:53:33",
-    "shipped": "2026-11-26T11:51:40",
+    "run_batch": "20261224-214701",
+    "built": "2026-12-24T22:26:44",
+    "shipped": "2026-12-24T23:32:00",
+    "claim": "20261224-214701",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 42.5,
-     "stations": 0.6,
-     "places": 3.7,
-     "routes": 20.3,
-     "merge": 0.5,
-     "everyday": 0.7
+     "build": 80.8,
+     "stations": 7.7,
+     "places": 6.7,
+     "routes": 43.7,
+     "merge": 1.3,
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "4920ced6b67ad25ac701f20449af45c7ce893bc3263138bec56fd4bdb217bce6",
+     "bin_sha256": "f392fee0e61c1d0a79ea800b540f0e9d383e066bcf9e428047e0ef2bb464abfd"
+    },
+    "built_on": "95c474c8ed988c8f",
+    "gated": "2026-12-24T22:29:10",
     "gate": {
-     "warn": [
-      "pop_vs_plan 0.7493123250925434"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-26T10:55:05"
+    "gate_sha": {
+     "json_sha256": "080394cb31b20b2c5c1d5a4d5cbe04c31e4660304c5c9ad8c47ce2a632491c7d",
+     "bin_sha256": "963e493af589e8a9362f0f6a117b69c8fef43b8fe8cd498986fbc31eb9a3294e"
+    }
    }
   },
   {
