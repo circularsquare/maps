@@ -105,7 +105,7 @@ unfinished features players don't get.
    riskiest first, on 8800. An update once went out too hastily without one. Only at this point, not throughout.
 6. **New zones image** (T-3614): before the publish, if it adds ground no zone covered before, run
    `venv\Scripts\python.exe trainworld/tools/release/new_zones_map.py --version vX.Y.Z --after trainworld/data/frozen/<stamp>/packs/outlines.json`
-   (add `--channel beta` for a beta). It compares the outlines that channel's page serves now with the freeze
+   (add `--channel beta` for a beta, `--world` when the new zones are spread wide). It compares the outlines that channel's page serves now with the freeze
    being built, so run it before the publish: afterwards nothing shows as added. Give her
    `artifacts/trainworld/review/<version>-new-zones.png`. No new ground, no image. Add `--world` when it adds in many
    places or across a wide area (the default layout tears a very wide map).
