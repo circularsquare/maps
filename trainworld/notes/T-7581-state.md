@@ -18,7 +18,8 @@ players, and how a mode is picked. This session owns the design and the plan and
   order.
 - Everything that changes a number is behind a rules switch, hidden until 0.6 (plan, "Hidden until 0.6").
 - 12-25: 0.6 also carries the long trips changes (notes/T-7600-joint.md), and upkeep by use is judged on trips after
-  that switch: plan, "Judged on the new long trips", new landing 19. Read by no check yet.
+  that switch: plan, "Judged on the new long trips", new landing 19. **Owed: a plan check of
+  that section before 19 is used** (the orchestrator's ask, 12-25; no hurry).
 - Nothing of this session's is running. No helpers, no scripts, no servers.
 
 ## Open questions

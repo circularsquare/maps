@@ -262,8 +262,10 @@ The long trips switch is not under the rules set (it changes the shipped trip da
 
 B against A is the loss, C against B is what the new rules give back or take, C against A is what a player meets.
 
-**Saves**: the typical and the big one (`checks/player-saves.json`), plus one player's save where long trips fall most,
-picked from the Community saves we hold once the switch's rows exist: neither of the two was chosen for that.
+**Saves**: the typical and the big one (`checks/player-saves.json`), plus two from the Community saves we hold,
+since neither of those was chosen for this: one where long trips fall most, picked once the switch's rows exist, and
+one with many quiet lines (the largest share of its track under 400 trains a day), which is where her hope is tested
+(the orchestrator's, 12-25).
 
 **Figures**, a day, for each save and run:
 - Rides and fare income, long trips apart from the rest.
@@ -282,7 +284,8 @@ that also loses long trips is hit twice, and is what the 10 worst lines are ther
 not at 6, as it works against the same relief). The figures go to her with a proposal; the yes is hers.
 
 **Needs**: landing S must let the figures tool (`tools/agent_cargo.py figures`) and a game run take the rules set, so B
-and C come from one build. A build of A is kept from before the switch.
+and C come from one build. A build and freeze of A are kept from before the switch. Both are written down, in T-7694's
+plan and in notes/T-7600-joint.md. This section is still to be read by a plan check before landing 19 is used.
 
 ## Old games
 
