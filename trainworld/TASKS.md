@@ -217,13 +217,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7815 [P3] {L:small-fixes} Deactivating cities in theme colors, with a short list
+- T-7815 [P3] {L:small-fixes} Deactivating cities in theme colors, with a short list (taking, 2026-12-25, agent t7815)
   - Context: Anita 12-25: on the map for deactivating cities the active ones are a very saturated blue, the Cities tab draws every city's row however many there are (Lines and Stations stop at a first batch), and a line's reason reads 'Inactive because it stops in {city}'.
   - Goal: Active cities use the player's theme color and the Cities tab draws a first batch of rows like Lines does
 - T-7816 [P3] {L:small-fixes} {after:T-7815} Drag a box to deactivate or activate cities
   - Context: Anita 12-25: picking cities one by one is slow. A box dragged on the map deactivates every city in it, or activates them if all in it are already inactive. A small button at the top right of the panel turns dragging on; Shift and drag does the same without it.
   - Goal: A player can deactivate or activate a whole region of cities with one drag, and a line says "inactive because it stops in a deactivated city ({city})"
-- T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated (taking, 2026-12-25, agent t7817)
+- T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated
   - Context: Anita 12-25: on a big save with almost all cities deactivated the frame rate is still bad, so something is still drawn or worked out for the inactive part. The Cities tab's full list is T-7815.
   - Goal: With 3 cities active on a big save, a frame costs about what it costs in a game with only those 3
 - T-7822 [P2] {L:small-fixes} Double clicking an attraction opens its Wikipedia page
@@ -482,8 +482,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6172 [P3] {L:track-drawing} Construct button for the selected blueprints
-  - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones. Takes in T-248 (constructing a whole stretch at once).
+- T-6172 [P2] {L:track-drawing} Construct button for the selected blueprints
+  - Context: Asked again 12-25, with 28 pieces boxed by the 4 key: 'like there should be a contsruct button here' (picture: scratch/orchestrator/her-shots-2026-12-25/construct-selection.webp). Today only a single picked piece has it (T-7431). Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones. Takes in T-248 (constructing a whole stretch at once).
   - Goal: With blueprints selected, one button builds only those
 - T-6187 [P3] {L:track-drawing} Ghost on a tight curve matches the track it lays
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
@@ -846,6 +846,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7821 [P3] {L:checks} No builder starts in a tree a full run uses
   - Context: 12-25: landing 2 of T-7801 started in tree t7801 while the full Rust run on master's landing used it; the run ended with no usable result and had to be redone. finish would also have removed the tree.
   - Goal: Starting or resuming an agent in a tree with a landing's test run going is refused, naming the run; finish refuses while a worker runs there.
+- T-7824 [P3] {L:checks} The edit size check can warn again or goes
+  - Context: 12-25: edit-size.mjs on T-7738's tree lists 3,779 cases of work that grows with the network and isn't on its list, most in files that landing didn't touch, so nobody can see a new one. 50 are kept.rs refresh. Not run on master to compare. edit-work.mjs counts real edits on two saves already.
+  - Goal: Decide with figures whether it finds anything edit-work misses: if so its list is right and short, if not it is deleted
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
