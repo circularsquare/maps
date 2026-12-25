@@ -75,6 +75,11 @@ Every long trip, by any way of travelling, is one of four kinds.
   airport's), hotel rooms or nights (Eurostat by region), attraction visits (attractions.json). The trips abroad session was
   asked 12-24 how it would do holidays abroad.
 
+- **Counting hotels does not work as T-6846 has it** (map 8800/tourists, scratch t7600/s2/tourists/check.md, 12-24): Paris, London, New York, Las
+  Vegas, Benidorm, Macau and Reykjavik get 0 visitors (only hotels above the country's usual number per resident count), Bali 1.0M a day (real about 45,000
+  from abroad), Innsbruck 0.86M. On Japan's towns it misses by 1.9x, worse than one figure for all (1.7x). Better on trial: rooms in place of hotels,
+  staying visitors, no country average taken off: Las Vegas 38,000, Innsbruck 102,000, miss 1.5x. No hotel data for Jordan, Syria, Lebanon.
+
 ## How close it is (exact count, 126 countries)
 
 | Typical country is off by | Today | New model |
