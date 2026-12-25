@@ -413,7 +413,7 @@ impl TrackApi {
                     None if cap.wire_kind(r) == 11 || x.node == u32::MAX => -1.0,
                     None => x.node as f64,
                 };
-                [cap.wire_kind(r) as f64, node, x.x, x.y, d]
+                [cap.display_kind(net, r) as f64, node, x.x, x.y, d]
             })
             .collect()
     }
@@ -475,7 +475,7 @@ impl TrackApi {
     fn limit_place(&self, r: u32) -> (f64, f64, f64, f64) {
         let cap = &self.w.svc.cap;
         let res = &cap.res[r as usize];
-        (cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y)
+        (cap.display_kind(&self.w.net, r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y)
     }
 
     /// Per level (high, medium, low), `HELD_STRIDE` numbers each: held `[wait, kind, node or -1,
@@ -517,10 +517,10 @@ impl TrackApi {
                 (rho >= FULL_RHO && r != u32::MAX && w > 0.0).then_some((s, w, rho, r))
             }).max_by(|a, b| a.1.total_cmp(&b.1));
             if let Some((lev, wait, rho, r)) = held {
-                let res = &cap.res[r as usize];
+                let (kind, node, x, y) = self.limit_place(r);
                 let tph = cap.trains(net, r as usize, lev);
                 let base = row * HELD_STRIDE;
-                out[base..base + HELD_LIMIT].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph / rho, cap.cross_turn(r as usize) as u8 as f64, EndWhy::code(cap.end_why(r as usize))]);
+                out[base..base + HELD_LIMIT].copy_from_slice(&[wait, kind, node, x, y, tph / rho, cap.cross_turn(r as usize) as u8 as f64, EndWhy::code(cap.end_why(r as usize))]);
             }
         }
         out
@@ -751,7 +751,7 @@ impl TrackApi {
             let (res, rho, d) = (&cap.res[r], cap.rho[r][level], cap.delay[r][level]);
             // T-2935: a whole train, as the line panel counts them; a part train still runs some of the time
             let held = rho >= FULL_RHO && cap.limits(r) && cap.users_of(r).iter().any(|u| cap.caps(r, u) && self.waiting(u.line, level) >= 0.99);
-            [res.x, res.y, rho, d, cap.wire_kind(r) as f64, cap.trains(net, r, level), held as u8 as f64, EndWhy::code(cap.end_why(r))]
+            [res.x, res.y, rho, d, cap.display_kind(net, r) as f64, cap.trains(net, r, level), held as u8 as f64, EndWhy::code(cap.end_why(r))]
         })
         .collect()
     }

@@ -159,6 +159,7 @@ fn two_km_of_two_way_single_track_takes_about_eight_trains_an_hour_each_way() {
     set_counts(&mut w, only, [2, 0, 0]);
     let cap = &w.svc.cap;
     let r = cap.res.iter().position(|r| r.kind == ResKind::SingleTrack).expect("a single-track stretch");
+    assert_eq!(cap.display_kind(&w.net, r), 1);
     let users = cap.users_of(r);
     assert_eq!(users.len(), 2, "one user per direction");
     let occ = users[0].occ;

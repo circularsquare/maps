@@ -190,7 +190,18 @@ impl Capacity {
         }
     }
 
-    /// The kind the app words alerts by (`ResKind as u8` for 0 to 5), finer where the cause differs:
+    /// A long turnback or shunt can hold one of several tracks both ways. It has single-track
+    /// occupancy, but the piece at the marker already has another track.
+    pub fn display_kind(&self, net: &Network, r: usize) -> u8 {
+        let res = &self.res[r];
+        if res.kind == ResKind::SingleTrack && net.edge_tracks[res.edge as usize] > 1 {
+            17
+        } else {
+            self.wire_kind(r)
+        }
+    }
+
+    /// The resource kind before `display_kind` distinguishes the physical track (`ResKind as u8` for 0 to 5):
     /// 7 track several lines run over, 11 a faster line held behind slower ones (T-1924; never a
     /// map dot, its utilisation is 0), 12 track several lines join from different edges at its
     /// start, a merge, where they wait for it (T-2185; `Resource::node` is that node), 13 a slower

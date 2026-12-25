@@ -79,6 +79,9 @@ fn t6124_train_runs_wrong_way_at_40_past_450() {
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     assert_eq!(singles(&a), 2, "no auto-crossover laid; line uses the drawn crossover 1,200 m behind E");
+    let cap = &a.w.svc.cap;
+    let r = cap.res.iter().position(|r| r.kind == crate::track::capacity::ResKind::SingleTrack).expect("two-way stub");
+    assert_eq!(cap.display_kind(&a.w.net, r), 17);
     let run = &a.w.svc.lines[l as usize].runs[1];
     let near_v = profile::v_max(&run.free.phases, 0.0, 450.0);
     let far_v = profile::v_max(&run.free.phases, 450.0, 1200.0);

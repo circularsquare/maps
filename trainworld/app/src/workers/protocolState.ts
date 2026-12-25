@@ -540,9 +540,8 @@ export interface ClockRender {
   bends?: Float32Array;
 }
 
-/** A busy resource (SPEC 6.2: 75% and up), local units. `kind`: 0 track, 1 single track,
- * 2 platform, 3 terminus, 4 junction, 5 flat crossing, 7 track several lines share, 12 merge
- * (`Capacity::wire_kind` in sim/src/track/capacity.rs; words in game/capacityKinds.ts). */
+/** A busy resource (SPEC 6.2: 75% and up), local units. `kind` comes from
+ * `Capacity::display_kind` in sim/src/track/capacity.rs, with words in game/capacityKinds.ts. */
 export interface CapacityMarker {
   x: number;
   y: number;

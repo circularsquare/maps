@@ -1,5 +1,5 @@
 // What limits each kind of capacity resource, in words, for the map's dots, the Trouble list and
-// the line panel's alert (T-627). The kind numbers are `Capacity::wire_kind` in sim/src/track/capacity.rs.
+// the line panel's alert (T-627). The kind numbers are `Capacity::display_kind` in sim/src/track/capacity.rs.
 
 import { t, type MessageKey } from "../i18n";
 import { endWhyAdvice } from "./endWhy";
@@ -66,6 +66,8 @@ KINDS[14] = kind("terminusOne", "at", "");
 KINDS[15] = kind("trackEnd", "near", "", "terminus", false);
 // a tram's plain advice never names a terminal, and the advice for a station with one is worded for trains only
 KINDS[16] = (vehicle, _terminal, cross) => KINDS[3](vehicle, vehicle !== "tram", cross);
+// Both directions share one of several tracks, so advice to build a second track would mislead.
+KINDS[17] = kind("single", "near", "both", "track", false);
 
 /** A kind's words for a train's or a tram's track; `terminal`: the station has a terminal; `cross`: CROSS_TURN_S applied;
  * `why`: `END_WHY`. */
