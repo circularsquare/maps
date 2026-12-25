@@ -537,4 +537,24 @@ fn t6081_opposite_ways_join_shows_unusable_badge() {
     let lid = b.new_line_id();
     assert_ne!(b.set_line_with_trains(lid, &[st_w, st_e], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "line across dead 2+ join refused");
     assert!(b.issue_kinds().contains("OneWayReach"), "dead 2+ join reports OneWayReach, got: {}", b.issue_kinds());
+
+    // 3. T-7829: two double pieces with one track deleted from each on opposite sides leave two unjoined singles and no badge
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let mid_c = node_near(&c, 2000.0, 0.0);
+    assert_eq!(c.add_route(&ends(at_node(&c, mid_c), free(4000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let pieces = alive(&c);
+    assert_eq!(pieces.len(), 2, "two double pieces meet at mid_c");
+    let (e_w, e_e) = if c.w.net.node_x[c.w.net.end_node(pieces[0], 0) as usize] < 1000.0
+        || c.w.net.node_x[c.w.net.end_node(pieces[0], 1) as usize] < 1000.0
+    {
+        (pieces[0], pieces[1])
+    } else {
+        (pieces[1], pieces[0])
+    };
+    assert_eq!(c.delete_tracks(&[e_w], &[0]), 0, "delete one track from west double: {}", c.issues());
+    assert_eq!(c.delete_tracks(&[e_e], &[1]), 0, "delete opposite track from east double: {}", c.issues());
+    assert!(!c.w.net.one_sided(mid_c), "mid_c remains two-sided");
+    assert!(c.w.net.one_way_single(e_w) && c.w.net.one_way_single(e_e), "both remaining pieces are one-way singles");
+    assert_eq!(c.w.net.node_unusable(mid_c), 0, "unjoined opposite-side singles show no converging/diverging badge");
 }

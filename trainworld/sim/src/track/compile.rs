@@ -1606,22 +1606,7 @@ impl Network {
         (1..self.port_count(n) as usize).all(|k| p.side[k] == p.side[0])
     }
 
-    /// T-6081: whether compiled ends `x` and `y` lie on opposite sides of node `n` and have a live pair in `conns_at(n)`.
-    /// Shared by `node_unusable` (R58) and `track_steps`'s `unusable` fallback so line routing crosses the same dead joins.
-    pub(crate) fn ends_paired(&self, n: u32, x: &TrackEnd, y: &TrackEnd) -> bool {
-        if self.compiled_port_side(n, x.port) == self.compiled_port_side(n, y.port) {
-            return false;
-        }
-        let pairs = self.conns_at(n);
-        if pairs.is_empty() {
-            return false;
-        }
-        let ix = self.end_at(n, x).id;
-        let iy = self.end_at(n, y).id;
-        ix != 0 && iy != 0 && pairs.binary_search(&(ix.min(iy), ix.max(iy))).is_ok()
-    }
-
-    /// The entries over the joins (`ends_paired`) at the end of path entry `p`, or past the cut there, whichever way
+    /// The entries over the joins (`connector`) at the end of path entry `p`, or past the cut there, whichever way
     /// `p`'s track and theirs run.
     pub(super) fn joined_ahead(&self, p: PathEntry) -> Vec<PathEntry> {
         if self.at_cut(p) {
@@ -1630,10 +1615,13 @@ impl Network {
         }
         let (n, port) = self.arrive_at(p);
         let nt = self.node_compiled(n);
-        let Some(x) = nt.ends.iter().find(|x| port == Some(x.port.0 as usize) && self.track(x.track).key == path_key(p)) else {
+        let Some(a) = nt.ends.iter().position(|x| port == Some(x.port.0 as usize) && self.track(x.track).key == path_key(p)) else {
             return vec![];
         };
-        nt.ends.iter().filter(|y| self.ends_paired(n, x, y)).flat_map(|y| self.windows_ahead(self.end_entry(n, y, true))).collect()
+        let ports = self.ports_at(n);
+        let at: Vec<EndAt> = nt.ends.iter().map(|x| self.end_at(n, x)).collect();
+        let connect = self.connector(n, &ports, &at, true);
+        nt.ends.iter().enumerate().filter(|&(b, _)| connect(a, b)).flat_map(|(_, y)| self.windows_ahead(self.end_entry(n, y, true))).collect()
     }
 
     /// Path entry arriving at (`leave_dir = false`) or leaving (`leave_dir = true`) node `n` on compiled end `y`.
@@ -1678,31 +1666,40 @@ impl Network {
         })
     }
 
-    /// R58 (T-3164 / T-6081 / T-6141 / T-6251): whether compiled end `k` at two-sided non-station node `n` is unusable —
-    /// eligible (one-way single or paired across `n` in `conns_at(n)`) and no train move through `n` (`end_moves`) starts
-    /// or ends on it. Returns `UNUSABLE_IN` when it carries trains in, `UNUSABLE_OUT` when it carries them out (both on an
-    /// unused two-way end), or 0.
-    pub(crate) fn end_unusable(&self, n: u32, k: usize) -> u8 {
+    fn end_unusable_with(&self, n: u32, k: usize, connect: impl Fn(usize, usize) -> bool) -> u8 {
         let nt = self.node_compiled(n);
-        let x = &nt.ends[k];
-        let e = self.port_end(n, x.port).0 >> 1;
-        if !self.one_way_single(e) && !nt.ends.iter().any(|y| self.ends_paired(n, x, y)) {
+        if !(0..nt.ends.len()).any(|b| connect(k, b)) {
             return 0;
         }
         if self.end_moves(n, k).next().is_some() {
             return 0;
         }
+        let x = &nt.ends[k];
         (if x.arrive { UNUSABLE_IN } else { 0 }) | (if x.leave { UNUSABLE_OUT } else { 0 })
     }
 
-    /// R58 (T-3164 / T-6081 / T-6141 / T-6251): track end that node `n` should connect (a one-way single, or an end paired
-    /// across `n` in `conns_at(n)`) that no train move through `n` (`end_moves`) starts or ends on. Bit `UNUSABLE_IN` if
-    /// its track carries trains in, `UNUSABLE_OUT` if it carries them out (both on an unused two-way end). A loose end
-    /// (`one_sided`), an unpaired end (e.g. a narrowing's stubs), and a station (a line may end there) say nothing.
+    /// R58: whether compiled end `k` at two-sided non-station node `n` is unusable — joined across `n` (`connector`)
+    /// with no train move through `n` (`end_moves`) starting or ending on it. Returns `UNUSABLE_IN` when it carries
+    /// trains in, `UNUSABLE_OUT` when it carries them out (both on an unused two-way end), or 0.
+    #[cfg(test)]
+    pub(crate) fn end_unusable(&self, n: u32, k: usize) -> u8 {
+        let nt = self.node_compiled(n);
+        let p = self.ports_at(n);
+        let at: Vec<EndAt> = nt.ends.iter().map(|x| self.end_at(n, x)).collect();
+        self.end_unusable_with(n, k, self.connector(n, &p, &at, true))
+    }
+
+    /// R58: any track end joined across non-station node `n` (`connector`) that no train move through `n` (`end_moves`)
+    /// starts or ends on. Bit `UNUSABLE_IN` if its track carries trains in, `UNUSABLE_OUT` if it carries them out
+    /// (both on an unused two-way end). Unjoined ends, one-sided nodes and stations say nothing.
     pub fn node_unusable(&self, n: u32) -> u8 {
         if self.one_sided(n) || self.platform_len(n) > 0 {
             return 0;
         }
-        (0..self.node_compiled(n).ends.len()).fold(0, |out, k| out | self.end_unusable(n, k))
+        let nt = self.node_compiled(n);
+        let p = self.ports_at(n);
+        let at: Vec<EndAt> = nt.ends.iter().map(|x| self.end_at(n, x)).collect();
+        let connect = self.connector(n, &p, &at, true);
+        (0..nt.ends.len()).fold(0, |out, k| out | self.end_unusable_with(n, k, &connect))
     }
 }

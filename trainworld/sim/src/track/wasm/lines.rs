@@ -1291,8 +1291,8 @@ impl TrackApi {
 
     /// Tracks reachable from `t` across node `u`: stored `moves`, plus `turns` when `turns` is set
     /// (at a `turn_end` in `hop_way`, plus same-track reversal on `one_way_single` with `with_ways = false`
-    /// so ignoring track ways recovers the turn `compile.rs` stripped), plus opposite-side `one_way_single`
-    /// links at an unusable node (`with_ways = false`). `visit` receives `(next_track, end_w, with_ways)`.
+    /// so ignoring track ways recovers the turn `compile.rs` stripped), plus joined ends across an unusable
+    /// node (`with_ways = false`). `visit` receives `(next_track, end_w, with_ways)`.
     fn track_steps(
         &self,
         t: crate::track::compile::TrackId,
@@ -1331,14 +1331,12 @@ impl TrackApi {
             }
         }
         if net.node_unusable(u) != 0 {
-            for x in nt.ends.iter().filter(|x| mine(x)) {
-                for y in &nt.ends {
-                    if net.compiled_port_side(u, y.port) != net.compiled_port_side(u, x.port)
-                        && (net.one_way_single(net.track(x.track).piece)
-                            || net.one_way_single(net.track(y.track).piece)
-                            || net.ends_paired(u, x, y))
-                        && track_ok(y.track)
-                    {
+            let p = net.ports_at(u);
+            let at: Vec<_> = nt.ends.iter().map(|x| net.end_at(u, x)).collect();
+            let connect = net.connector(u, &p, &at, true);
+            for (a, _) in nt.ends.iter().enumerate().filter(|(_, x)| mine(x)) {
+                for (b, y) in nt.ends.iter().enumerate() {
+                    if connect(a, b) && track_ok(y.track) {
                         visit(y.track, code(y) & 1, false);
                     }
                 }

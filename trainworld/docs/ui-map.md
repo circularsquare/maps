@@ -561,12 +561,12 @@ packing and S-curves (`lineBands.ts`, `ribbonSlots.ts`, `trafficBands.ts`) runs 
     on a ramp less than a level apart" [T-2226]. Where tram track crosses rail, the X's tram stroke stops short
     either side of the rail's, and where two tram tracks cross both stop short of the centre (hover "Trams yield
     here") (`Network::crossing_trams`) [T-3062, T-3535].
-  - **One-way track no train can use** [T-3164, T-6081, T-6141, `Network::node_unusable`]: at a node with no station
-    and two or more track ends, a one-way single or a track end paired across the node (T-6081) that
+  - **One-way track no train can use** [T-3164, T-6081, T-6141, T-7829, `Network::node_unusable`]: at a node with no station
+    and two or more track ends, a track end joined to another across the node (`Network::connector`) that
     no move (including reversing via a stub turn) uses at all gets a red badge with two arrows, pointing at each other or apart, sized
     as the junction badge (big on blueprint, a node counting as built once all its ends are). Hover
     "Unusable converging one-way track" or "Unusable diverging one-way track"; where a node has both,
-    converging. Bare ends (a stub being drawn) and stations (a line may end there) get none.
+    converging. Unjoined ends, bare ends (a stub being drawn), and stations (a line may end there) get none.
   - A **ramp** (a trapezoid, its narrow end a quarter of its wide end, so it does not read as a
     one-way arrow, T-3189) for every change of level along track, 0 to +3, 0 to -3, 1 to 2, -1 to -2
     and the rest. One mark per ramp (a stretch where the height keeps rising or keeps falling), at its
