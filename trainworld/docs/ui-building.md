@@ -1008,7 +1008,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   The bar's **track picture** (`ui/TrackPicture.tsx`, `game/oneTrack.ts`) shows the place's tracks as short strokes
   from its north side (west for north-south track), in the order they are drawn across the place, red where trains head east (north), blue the other way, grey both
   ways, each with a small arrowhead at the end its trains head to (both ends two way; T-4848), the picked ones bold; a
-  click on a stroke picks that track, on the picked one the whole again. Right-click flips a one-way track or turns a
+  click on a stroke follows that track through the selected pieces until the track count changes or the trace ends.
+  Until the next edit or undo, another arrow follows its track within the original selection and clicking the picked arrow again restores that selection, including any stations [T-7387]. Right-click flips a one-way track or turns a
   two-way track one way (taking the way its one-way neighbours agree on, R65 [T-6135]); Shift-click toggles one-way and
   two-way; Alt-click (Option-click on Mac) makes a set track automatic again. With one track of a double picked, Remove
   takes that track alone (`TrackApi::delete_tracks`, by slot, on any count; T-4797): a double becomes single track running the other track's way, set as the player's, joined to that track at nodes of double track, and staying at that track's offset (`TrackRec::off`, T-5006); a piece of 3 or more keeps the other tracks' keys, ways and joins, and a station across it keeps its surviving platforms by key; its lines take
@@ -1050,7 +1051,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   constructed and lists track and stations), the picked track's total length (its hover: "Length of the selected
   track", then the picked track's upkeep a day, once built for blueprint [T-3746]), and the
   actions in two rows [T-7067].
-  Top row: count, length, the track picture (with a + above and below whenever one whole place or one unbranched stretch is picked — a double-click, or Shift-click or box pieces running through each shared node, single track included, with crossovers left out of mixed selections — adding a track along every segment of it on that side as blueprint, on built track too, paid on Construct, with its price in the hover [T-4024, T-4085, T-7067, T-7157]), the seven level buttons tinted as in the track bar (the one all the picked
+  Top row: count, length, the track picture (with a + above and below whenever one whole place or one unbranched stretch is picked — a double-click, or Shift-click or box pieces running through each shared node, single track included, with stations and crossovers left out when finding the stretch — adding a track along every segment of it on that side as blueprint, on built track too, paid on Construct, with its price in the hover [T-4024, T-4085, T-7067, T-7157]), the seven level buttons tinted as in the track bar (the one all the picked
   track is on solid), coloured mode icons (`ModeIcons`) for **Regular**, **High speed** and **Tram**
   [T-1898, T-3108, T-7067; `kindPicked`, `TrackApi::set_edges_kind`] (the kind all of it is solid, none when
   mixed; High speed's hover gives its name and 1.5x price): every picked piece to that kind in one

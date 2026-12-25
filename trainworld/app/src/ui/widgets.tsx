@@ -364,7 +364,7 @@ function LevelStepper({ value, onPick, tip }: { value: Level | null; onPick: (l:
     <div ref={box} class="group levels level-step" onAnimationEnd={() => box.current?.classList.remove("shake")}>
       <button class="btn icon" aria-label={down} data-tip={downTip} onClick={(e) => step(-1, e)}><Icon.arrowDown /></button>
       {draft === null ? (
-        <button class={c ? "btn lv on" : "btn"} style={c ? { "--lc": c, "--lk": inkOn(c) } : undefined} data-tip={value === null ? undefined : tip(value)}
+        <button class={c ? "btn lv on" : "btn"} style={c ? { "--lc": c, "--lk": inkOn(c) } : undefined} data-tip={value === null ? t("blueprint.levelMixed") : tip(value)}
           aria-label={value === null ? t("widgets.type", { label: levelAria }) : t("widgets.level", { level: levelLabel(value) })}
           onClick={() => { done.current = false; fresh.current = true; setDraft(value === null ? "" : String(fifths(value))); }}>
           {value === null ? <Icon.autoLevel /> : levelLabel(value)}

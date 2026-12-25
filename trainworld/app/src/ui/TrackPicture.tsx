@@ -8,11 +8,12 @@
 
 import { useRef } from "preact/hooks";
 import { t } from "../i18n";
-import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, pickStretch, selectPicked, withoutCrossovers, type DirectionTarget } from "../game/blueprintPick";
+import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, pickStretch, selectPicked, tracedPick, withoutCrossovers, type BpPicked, type DirectionTarget } from "../game/blueprintPick";
 import { boundOf, isPicked, placeTracks, type Bound, type PlaceTrack } from "../game/oneTrack";
 import type { TrackEdge } from "../game/types";
 import { tool } from "../game/ui";
 import { world } from "../game/world";
+import { editsSentCount } from "../game/pending";
 import { describeIssues } from "../game/issues";
 import { money } from "../game/format";
 import { useLatestAnswer } from "./useClockQuery";
@@ -58,15 +59,18 @@ export function directionRow(key: string, bound: Bound | "both", num: number | n
   };
 }
 
-export function pickPictureTrack(edge: number, slot: number | null, whole?: number[]) {
-  bpPicked.value = onlyOneKind(whole ? { edges: whole, stations: [] }
-    : { edges: [edge], stations: [], ...(slot !== null ? { tracks: [{ edge, slot }] } : {}) });
+export function pickPictureTrack(edge: number, slot: number | null, pick?: BpPicked) {
+  const next = onlyOneKind(pick ?? { edges: [edge], stations: [], ...(slot !== null ? { tracks: [{ edge, slot }] } : {}) });
+  bpPicked.value = next;
   if (tool.peek() === "select") selectPicked();
+  return next;
 }
 
 export function TrackPicture() {
   const w = world.value, pick = bpPicked.value;
-  const p = w ? withoutCrossovers(w, pick) : pick;
+  const previous = useRef<{ narrowed: BpPicked; whole: BpPicked; within?: ReadonlySet<number>; after: number } | null>(null);
+  if (previous.current?.narrowed !== pick) previous.current = null;
+  const p = w ? withoutCrossovers(w, { ...pick, stations: [] }) : pick;
   const one = w ? onePlace(p) : null;
   const stretch = w && one === null ? pickStretch(p) : null;
   const place = w ? pickPlace(p, one, stretch) : null;
@@ -83,9 +87,20 @@ export function TrackPicture() {
   const up = useAddTrack(upPieces, top && leftUp(top) ? 1 : -1);
   const down = useAddTrack(downPieces, bottom && leftUp(bottom) ? -1 : 1);
   if (!w || !place || tracks.length < 1) return null;
-  const pickTrack = (tr: PlaceTrack) => {
-    const again = !!picked && picked.length === 1 && isPicked(tr, picked, []);
-    pickPictureTrack(tr.edge, tr.slot, again ? place : undefined);
+  const pickTrack = async (tr: PlaceTrack) => {
+    const after = editsSentCount();
+    const prior = previous.current?.after === after ? previous.current : null;
+    const restore = prior?.whole ?? { edges: stretch ?? place, stations: [] };
+    if (isPicked(tr, picked, prior ? p.edges : [])) {
+      pickPictureTrack(tr.edge, tr.slot, restore);
+      return;
+    }
+    // A loose end can shorten the first trace without limiting the next arrow.
+    const within = prior ? prior.within : asStretch ? new Set(stretch) : undefined;
+    const found = within ? await tracedPick(tr, within) : undefined;
+    if (bpPicked.peek() !== pick || editsSentCount() !== after || (within && !found)) return;
+    const narrowed = pickPictureTrack(tr.edge, tr.slot, found);
+    previous.current = { narrowed, whole: picked || prior ? restore : pick, within, after };
   };
   const targetsFor = (tr: PlaceTrack): DirectionTarget => {
     if (tr.slot === null) {

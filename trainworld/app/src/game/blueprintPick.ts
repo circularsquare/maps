@@ -111,16 +111,22 @@ export const pickedTrack = (p: BpPicked): OneTrack | null => pickedTracks(p)?.[0
 export const oneAsked = (ctrl: boolean) => asksOneTrack(selectScope.peek(), ctrl);
 
 /** T-3957: the pick made the track `one` traced out to the junctions both ways (the sim's `trace_track`), one track of
- * each piece; on single track (`slot` null) the pieces themselves. One kind kept, as every pick. */
-export async function traceTrack(one: { edge: number; slot: number | null }, add: boolean) {
+ * each piece; on single track (`slot` null) the pieces themselves. Only the caller knows which pieces were selected. */
+export async function tracedPick(one: { edge: number; slot: number | null }, within?: ReadonlySet<number>): Promise<BpPicked | undefined> {
   const d = await queryClock({ what: "traceTrack", edge: one.edge, slot: one.slot ?? 0 });
   if (!d || !d.length) return;
   const edges: number[] = [], tracks: OneTrack[] = [];
   for (let k = 0; k + 2 < d.length; k += 3) {
+    if (within && !within.has(d[k])) continue;
     edges.push(d[k]);
     tracks.push({ edge: d[k], slot: d[k + 1] });
   }
-  const found: BpPicked = { edges, stations: [], ...(one.slot === null ? {} : { tracks }) };
+  return { edges, stations: [], ...(one.slot === null ? {} : { tracks }) };
+}
+
+export async function traceTrack(one: { edge: number; slot: number | null }, add: boolean) {
+  const found = await tracedPick(one);
+  if (!found) return;
   bpPicked.value = add ? unionPicked(bpPicked.peek(), found) : onlyOneKind(found);
   if (tool.peek() === "select") selectPicked();
 }

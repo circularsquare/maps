@@ -251,7 +251,7 @@
   "blueprint.selectedTip": "Selected: {piece}",
   "blueprint.selected": "{count} selected",
   "blueprint.lengthTip": "Length of the selected track",
-  "blueprint.levelMixed": "Level of the selected track: mixed",
+  "blueprint.levelMixed": "Multiple track levels selected",
   "blueprint.level": "Level",
   "blueprint.speedLimit": "Speed limit",
   "blueprint.limitMixed": "Mixed",
