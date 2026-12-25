@@ -113,10 +113,12 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
       passing from stopping. `t5674_reload_resplits_and_routes_predating_line` is this case (both runs list N, the way back stands at S) and keeps its result.
     - The save holds no runs, so `migrate_runs` made them: every listed stop, for both runs, but those marked one way (`ones`) and, in a 0.4 save, stations on one-way track (0.4 served them once, `keep_leg_stops`).
       `migrate_runs` returns those lines with their saved picks, instead of a yes or no. This covers a stored return whose stop `derive_run_exact_stops` skipped.
-  - **Which path:** the way out as stored. The way back as stored; if none is, the other tracks of the way out, which `partner_back` already works out (the mapping becomes a function of its own; only its "stops fit"
-    test fails today). Run 1 then starts from what it stands at, and the fill keeps those as stored stand-ins.
-  - **No way back by either** (tracks laid apart, nothing stored): the fill in `reload_with` routes one, as today. That route is read the same way, and the line is routed again only if a stand-in came out of it.
+  - **Which path:** the way out as stored, the way back as stored. **Never the other tracks of the way out** (changed 12-25 14:20): stand-ins put into an empty run 1 made it look filled in.
+  - **No stored way back** (every 0.4 save): run 1 stays empty in this block, so the fill in `reload_with` gives it all its stops and `keep_leg_stops` runs. The way back it routes is read by `stops_on_route`, and the line is
+    routed again only if a stand-in came out of it. Those stand-ins stay in the line's runs even where the routed line isn't accepted (today they are dropped with it).
   - A pick saved in such a file is used where the path stands at it; else the nearest, as today.
+  - **`resplit` reads the way back too** (changed 12-25 14:20): `PathHint::Run0` carries the stored way back again where it runs, as master's `BackHint::Path` did. Without it a one-way stop only the way back stands at counts as
+    reached by neither run, both runs get it, and run 0 leaves its way for it. `autofill_in` uses it for that one question, never to look for a neighbor. All callers that have a way back give it: `resplit`, `impact.rs`, `onetrack.rs`.
   - A second load changes nothing: the runs are stored by then. Work: a walk along each path of an open line that lists a one-way station, at load only.
 - **So saved detours are not put right on opening**, as Anita decided ("leave them", 13:35). Hong Kong 610 and the five trams keep theirs until the player takes the stop off and adds it again.
 
@@ -141,6 +143,8 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
   3. **The click** puts the stop in the first place, with no pricing before it. If that is refused, the second; then the line's ends as on master. Not 8. R77 then compares orders, as on every click.
   4. **The hover:** where the place is a line's end, the dry run as today (master prices an end there too). Where it is between two stops, or nothing is found within the limit, no dry run: `click_path` answers
      -1 with no rows, which the app already takes as "keep the marker's tier, draw nothing". If an end is refused and the next place is between stops, the same.
+  - **The click does nothing twice** (12-25 14:20): a line end's runs are filled only when that end is tried, and once. `quickest_runs` hands back the route it priced for the runs it returns, or for the clicked runs where no
+    order wins, and `commit_line_in` gives it to `commit_order` as the known route, under the same `fresh` test as the pick's. Nothing is priced earlier than today: many clicks need no price at all.
   - `plan_click` and `platform_reach_at` (the platform button) take the place from the same function and leave out the dry run in the same case.
   - No stored round trip (new or broken line): as in the tree, with the two ends only. Loops and exact lines: as today.
 - **What the player sees:** pointing at such a station past the line's end: the new line drawn, as today. Between stops: "One way stop", "Click to add a stop", and no line drawn; a refusal is told on the click. The
@@ -172,17 +176,17 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 - Must hold: `t4909`, `t6392_migration_keeps_partner_when_neither_run_serves_a_stop`, `t5674_reload_resplits_and_routes_predating_line`, `t7526_a_04_stop_on_one_way_track_stays_one_way`, the `t7661` tests, `same_pick` in `t7618`, and `t5685_click_path_is_the_commit` (an end; add to it: between stops the hover answers -1 with no rows and the click still adds the stop).
 - Add to R44's test: a stored stand-in and a both-ways stop each survive another stop added, a track edit elsewhere on the line, and save and load; track made one way under a stop drops the run that can't serve it; a loop, both clicks; a click on a stored stand-in, alone and in a batch of two
   clicks, and on its platform button, for one-way track and for one platform on double track; each row of the shift-click table.
-- Add to the `t5674` reload test: the same line saved without runs, with a stored return and without one (one platform on each track of a pair); a run that passes a neighbor it never listed still passes it after a load.
+- Add to the `t5674` reload test: the same line saved without runs, with a stored return and without one (one platform on each track of a pair); a run that passes a neighbor it never listed still passes it after a load; a 0.4 line whose one-way stop only the way back stands at keeps both ways as the file's way out has them.
 - `proof.mjs` C22 and S35: as loaded, unchanged from the save. After taking the stop off and on: one way, no detour. `edit-work.mjs` typical and big: no more work than master.
 
 ### Production files (the current list)
 - `sim/src/track/runs.rs`: `autofill_in`, `resplit`, `resplit_routed`, `PathHint`, `seed_empty_lap1`; `path_stands`, `stand_in_to_stop`, `stops_on_route` (new)
-- `sim/src/track/perdir.rs`: `one_way_station` (new); `way_group`, `serving_members`, `stand_nodes`; `serving_station` goes; `partner_back`'s mapping split out
+- `sim/src/track/perdir.rs`: `one_way_station` (new); `way_group`, `serving_members`, `stand_nodes`; `serving_station` goes; `partner_back` as on master (`partner_path` goes)
 - `sim/src/track/wasm/stop_places.rs`: `StopPlaces` (`short_list` goes), `new_ways`, `best_runs`, `add_stop_with`; the place by hop times (new)
-- `sim/src/track/wasm/order_table.rs`: `HopTable`, its two searches from one station made callable
+- `sim/src/track/wasm/order_table.rs`: `HopTable`, its two searches from one station made callable; `quickest_runs` returns the route too
 - `sim/src/track/wasm/lines.rs`: `click_path`, `add_stop_in`, `one_way_stop_in`, `served_both_ways`, `slot_cand`, `toggle_stops` (reads only), `passed_stations`, `stopped_at`, `tiers_in`, `loop_tiers`, `search_hint` goes
-- `sim/src/track/wasm/platforms.rs`: `click_visit` (reader of `stand_nodes`), `plan_click`, `platform_reach_at`, the tree's `search_hint` call goes
-- `sim/src/track/save/migrate_runs.rs`: `migrate_runs`; `sim/src/track/world/load.rs`: `reload_with`; `sim/src/track/world/impact.rs`: the `resplit` call
+- `sim/src/track/wasm/platforms.rs`: `click_visit` (reader of `stand_nodes`), `commit_line_in`, `commit_order` (the known route), `plan_click`, `platform_reach_at`, the tree's `search_hint` call goes
+- `sim/src/track/save/migrate_runs.rs`: `migrate_runs`; `sim/src/track/world/load.rs`: `reload_with`; `sim/src/track/world/impact.rs` and `wasm/onetrack.rs`: the way back given to `autofill_in`
 - `app/src/map/stopMarkers.ts`: `tiersFrom`, the tag
 - `docs/track-rules.md` R44, R67, D4, E25; `docs/track-and-service.md` "Per-direction stops" and "Stations on one-way track"; `docs/ui-building.md`, the shift-click paragraph; `changelog/next.json` by `changelog.py`
 - Tests: `runs_tests.rs`, `wasm/perdir_tests.rs`, `wasm/stop_edit_tests.rs`, `wasm/station_join_tests.rs`
