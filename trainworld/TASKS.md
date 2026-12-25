@@ -218,12 +218,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7848 [P2] {L:small-fixes} Cities with track but no stations can be deactivated
-  - Context: Anita 12-25: zones with track and no stops have no bubble, so their upkeep can't be turned off. citiesToPick (game/pickCities.ts) counts built stations only. Found with it: a line passing an inactive city without stopping keeps running and its track there is free (edge_upkeep), and its own panel still shows that upkeep (notes/T-7505.md, Left after landing 2).
-  - Goal: Every city with built track has a bubble, and track costs nothing only where no train runs
-- T-7853 [P3] {L:small-fixes} The full track hover says single track on double track (taking, 2026-12-25, agent t7853)
-  - Context: 8800 tester, 12-25, detour tour stop 7: the hover says 'Single track near Elmhurst is full' where there is only double track.
-  - Goal: The hover names the kind of track that is full
+- T-7848 [P2] {L:small-fixes} Any city with track can be deactivated, with its lines
+  - Context: Anita 12-25: cities with track but no stops have no bubble, so their upkeep can't be turned off. Hers on the board: "if a line runs on track in a deactivated city, it should deactiate the line." Today only lines that stop there go inactive. Being planned: notes/T-7848-plan.md.
+  - Goal: Every city with built track can be deactivated; a line with track or a stop in a deactivated city is inactive
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -656,7 +653,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do
+- T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do (taking, 2026-12-25, agent t7727)
   - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
@@ -676,7 +673,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7806 [P2] {L:track-rework} Rebuild straight pieces, taking stations at the ends along
+- T-7806 [P2] {L:track-rework} Rebuild straight pieces, taking stations at the ends along (taking, 2026-12-25, agent t7806)
   - Context: Landing 1 is in: every refused rebuild says why, on hover and click. Straight pieces are still refused when ramps would fit, and stations beside joints can be missed. Landings 2 and 3 fit ramps inside picked pieces, move and charge stations at the ends, and preview ramps beyond the pick.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
@@ -701,7 +698,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7851 [P1] {L:track-rework} The grey detour text gives the way trains really go (taking, 2026-12-25, agent t7851)
   - Context: 8800 tester, 12-25: line_detours (wasm/detour.rs ~120) adds whole track pieces with entry_len, though trains turn partway into the last one. Of 99 different grey lines on 75 saves 60 are false, overstated by 1.1 to 13.8 km (median 2.5). True distances: line_stop_s. Hong Kong LRT 610, tour stop 6: says 6.8 km for 750 m, really 1.7.
   - Goal: A detour is reported only where trains go that way, with the right length
-- T-7852 [P2] {L:track-rework} Trains no longer come back by themselves
+- T-7852 [P2] {L:track-rework} Trains no longer come back by themselves (taking, 2026-12-25, agent t7852)
   - Context: Anita 12-25: 'lets take out trains come back by themselvves.' T-7739 (on master, never released) gives a line's room to waiting lines, so a stop taken off and put back cost 51 of 148 lines trains that live keeps (notes/T-7852.md). It comes out by hand; T-7517, first come first served, stays. Saves made on 8800 must still open.
   - Goal: No line gets trains because of an edit to another line, as in live 0.5.1.1
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
