@@ -26,6 +26,7 @@ import { edit, linesAt, linesAtMap, say, stationNames, stationsById, stopLabel, 
 import { platformRefusal } from "../../game/issues";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
+import { constructPieces } from "../../game/lineActions";
 import { heldPlatformVersion, refreshBlueprintQuote, useConstructQuote } from "../../game/quotes";
 import { ConstructTotal } from "../Blueprint";
 import { heldStationBox, shownStation } from "../../map/stationAhead";
@@ -211,7 +212,7 @@ export function BoardingsToday({ lines, stations }: { lines: LineInput[]; statio
 }
 
 function StationConstruct({ s, construct }: { s: StationInput; construct: () => void }) {
-  const q = useConstructQuote("station", s.num);
+  const q = useConstructQuote({ kind: "pick", edges: [], stations: [s.num] });
   return (
     <Actions>
       <button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button>
@@ -280,11 +281,8 @@ export function StationInspector({ id }: { id: string }) {
     }
   };
   const construct = async () => {
-    const a = await edit({ op: "construct", edges: [], stations: [s.num] }, false, false, "click");
+    const a = await constructPieces([], [s.num]);
     if (a.ok) {
-      for (const n of nodeNums) live.overlay?.renderer.setHeldStation(n, null);
-      live.overlay?.invalidate();
-      refreshBlueprintQuote();
       say(tr("stationInspector.constructed", { name: (world.peek() && stationNames(world.peek()!).get(s.id)) || s.name, price: money(a.charge * 1e6) }));
     }
   };

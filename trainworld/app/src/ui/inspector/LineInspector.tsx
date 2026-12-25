@@ -917,7 +917,7 @@ function RailLineInspector({ id }: { id: string }) {
         <span class="line-summary">{tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
       {!broken && detours?.line === l.num && detours.rows.map(d => (
-        <div class="sub muted">
+        <div class="sub muted flush">
           <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => locatePoints(d.points, 15)}><Icon.locate /></button>
           {detourText(w, d, st.tram)}
         </div>

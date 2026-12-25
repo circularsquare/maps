@@ -32,7 +32,7 @@ import { BAY_STRIDE } from "./map/terminalBays";
 import { hot, onHot } from "./map/hovered";
 import { cancelLink, linkHolds, linkPicked, linkTarget, linking } from "./game/links";
 import { ACTION_KEYS, DEMAND_KEY, levelBumpOfKeyCode, levelOfKeyCode, pickTool, TAB_KEYS, TOOL_KEYS, MAP_KEYS } from "./ui/toolKeys";
-import { addAllPassedSelected, constructBlueprints, newLineKey, toggleEditStopsSelected } from "./game/lineActions";
+import { addAllPassedSelected, constructBlueprints, constructPick, newLineKey, toggleEditStopsSelected } from "./game/lineActions";
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
 import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./game/keys";
@@ -96,7 +96,7 @@ import { DragBox } from "./map/dragBox";
 import { startCityPicks } from "./map/cityPicks";
 import { cityBoxMode } from "./game/pickCities";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedState, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
+import { barPick, bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt, trackUnder } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -828,8 +828,8 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   e.stopPropagation();
   if (e.repeat) return;
-  const ps = pickedState.peek(), t = tool.peek();
-  if ((t === "blueprint" || t === "select") && !ps.built && ps.edges > 0) {
+  const ps = barPick.peek();
+  if (ps && !ps.built && ps.edges > 0) {
     const to = offeredLevel(fifths((ps.level ?? 0) + delta));
     if (to !== ps.level) void levelPicked(to);
   } else {
@@ -871,7 +871,11 @@ window.addEventListener("keydown", (e) => {
     if (act === "newLine") void newLineKey();
     else if (act === "editStops") toggleEditStopsSelected();
     else if (act === "addPassed") void addAllPassedSelected();
-    else void constructBlueprints();
+    else {
+      const pick = barPick.peek()?.construct;
+      if (pick) void constructPick(pick);
+      else void constructBlueprints();
+    }
     return;
   }
   // Shift+1 to Shift+7: the drawing elevation (T-1701), from any tab
@@ -880,8 +884,8 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (e.repeat) return;
     // T-2285: while the selection bar shows a blueprint pick with its level buttons, the keys re-level the pick
-    const ps = pickedState.peek(), t = tool.peek();
-    if ((t === "blueprint" || t === "select") && !ps.built && ps.edges > 0) void levelPicked(lvKey);
+    const ps = barPick.peek();
+    if (ps && !ps.built && ps.edges > 0) void levelPicked(lvKey);
     else buildLevel.value = lvKey;
     return;
   }

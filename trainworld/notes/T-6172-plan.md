@@ -28,7 +28,7 @@ and R81 ("Construct all builds what is switched on; Construct builds the selecte
 - **Half inside the box:** nothing new. A box picks only pieces with both ends inside (T-2019, hers) and the stations inside; the white outline is what gets built. Crossovers are pieces like
   any other. A station whose track is outside the pick is built without it, and the other way round (R78). Zoomed out past where stations are drawn a box picks no stations, as for Remove and Disable.
 - **Lines:** a line starts running once all it needs is built, as with any Construct. Crossovers a running line then needs come along and are in the price, since the price trials the same edit.
-- **Price:** in the hover, "Construct for $77M", as for one piece.
+- **Price:** in the button, red when the player cannot pay, and in the hover, "Construct for $77M (C)". On narrow and touch screens the price hides with the button label.
 - **Built and blueprint together:** a pick is one kind (`onlyOneKind`, hers, T-829): any blueprint in it drops the built track. So Construct and Rebuild show side by side only on a pick of built
   track where some piece has added tracks, as T-7431 does for one piece. A built piece's added tracks still drop out of a pick that also holds blueprint pieces; they aren't outlined either.
 - **One track of each piece picked:** Construct builds every blueprint track on those pieces, as for one piece today (the sim builds by piece).
@@ -72,7 +72,7 @@ and R81 ("Construct all builds what is switched on; Construct builds the selecte
 
 ## What the player will see
 
-Box, Shift-click or double-click some blueprints, and the bar has Construct before Disable and Remove. Its hover gives the price for all of them. Clicking it builds only those. The rest of the
+Box, Shift-click or double-click some blueprints, and the bar has Construct before Disable and Remove. Its label and hover give the price for all of them. Clicking it builds only those. The rest of the
 blueprint stays. C does the same while the button shows. The message says "Constructed for $77M." Pieces that were built leave the selection, as they do now.
 
 Strings: no new ones. `blueprint.constructTip` loses its "({key})", which `dock.tabTip` adds back, so it reads the same. After constructing one piece the message changes from "Track constructed for {price}." to "Constructed for {cost}." (reused), since a selection can hold stations.

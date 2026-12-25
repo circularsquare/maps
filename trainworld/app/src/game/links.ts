@@ -133,10 +133,15 @@ export async function linkPicked(picked: Selection): Promise<void> {
 
 /** T-3964: the stop nodes of station `id`'s station (`save.joins`), itself included: just [id] unless it was joined. */
 export function stationNodes(id: StationId): StationId[] {
+  return nodesOfStations([id]);
+}
+
+export function nodesOfStations(ids: StationId[]): StationId[] {
   const joins = world.value?.save.joins;
-  if (!joins?.length) return [id];
-  const first = joins.find(([, m]) => m === id)?.[0] ?? id;
-  return [first, ...joins.filter(([f]) => f === first).map(([, m]) => m)];
+  if (!joins?.length) return ids;
+  const heads = new Set(ids);
+  for (const [first, member] of joins) if (heads.delete(member)) heads.add(first);
+  return [...heads, ...joins.filter(([first]) => heads.has(first)).map(([, member]) => member)];
 }
 
 /** T-3964: one stop node of each station in `list` (the first met): a price asked through a stop node is its whole

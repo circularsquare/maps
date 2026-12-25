@@ -9,7 +9,7 @@ import { Price } from "../MoneyText";
 import { Actions } from "../widgets";
 
 export function MovePlanActions({ root }: { root: number }) {
-  const q = useConstructQuote("move", root);
+  const q = useConstructQuote({ kind: "move", id: root });
   const construct = async () => {
     const a = await edit({ op: "constructMoveGroup", root }, false, false, "click");
     if (a.ok) say(t("movePlan.constructed", { price: money(a.charge * 1e6) }));

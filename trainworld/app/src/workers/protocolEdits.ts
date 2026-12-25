@@ -641,6 +641,6 @@ export type ToClock =
         | { what: "blueprintQuote" }
         | { what: "blueprintPieces" }
         | { what: "movePlanGroups" }
-        | { what: "constructCost"; target: "line" | "piece" | "station" | "move"; id: number }
+        | { what: "constructCost"; target: { kind: "line" | "move"; id: number } | { kind: "pick"; edges: EdgeId[]; stations: NodeId[] } }
         | { what: "buildingQuote"; id: number | null; corners: number[] };
     };

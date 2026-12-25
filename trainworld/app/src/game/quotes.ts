@@ -22,7 +22,9 @@ function lastAnswers<T>() {
     /** `quote` null: there is nothing to price any more */
     take(game: number, key: string, quote: T | null) {
       if (game !== numberedAt.peek()) return;
-      const was = last.peek(), by = new Map(was.game === game ? was.by : []);
+      const was = last.peek();
+      if (!quote && (was.game !== game || !was.by.has(key))) return;
+      const by = new Map(was.game === game ? was.by : []);
       if (quote) by.set(key, quote); else by.delete(key);
       last.value = { game, by };
     },
@@ -120,32 +122,56 @@ export function blueprintTotalNow(v: number): number | undefined {
   return got && !got.estimate ? got.items.reduce((s, r) => s + r.cost, 0) : undefined;
 }
 
+function constructKey(target: Target, bar = false): string {
+  // Clearing the bar must leave an open station panel's price intact.
+  return target.kind === "pick" ? `${bar ? "bar" : "pick"}:${target.edges}:${target.stations}` : `${target.kind}:${target.id}`;
+}
+
 /** A Construct button's price at world version `v`, US$, when final; else undefined */
-export function constructTotalNow(target: Target, id: number, v: number): number | undefined {
-  const q = quotes.get(`${target}:${id}`), got = q?.v === v ? q.got : undefined;
-  return got && !got.estimate ? got.total : undefined;
+export function constructTotalNow(target: Target, v: number): number | undefined {
+  const total = (bar: boolean) => {
+    const q = quotes.get(constructKey(target, bar));
+    return q?.v === v && q.got && !q.got.estimate ? q.got.total : undefined;
+  };
+  return (target.kind === "pick" ? total(true) : undefined) ?? total(false);
 }
 
 /** The price on a Construct button, asked again as the world changes; this selection's last one meanwhile, never another's. */
-export function useConstructQuote(target: Target, id: number | null): ConstructQuote | null {
+export function useConstructQuote(target: Target | null, waitForPick = false): ConstructQuote | null {
   const v = world.value?.version ?? -1;
-  const key = `${target}:${id}`;
+  const key = target ? constructKey(target, waitForPick) : "";
+  // Box previews replace the pick every frame, even between crossings of piece boundaries.
+  const preview = waitForPick && target?.kind === "pick" ? target.edges : null;
   useEffect(() => {
-    if (id === null || quotes.get(key)?.v === v) return;
+    if (!waitForPick) return;
+    const game = numberedAt.peek();
+    return () => {
+      quotes.delete(key);
+      constructPrices.take(game, key, null);
+    };
+  }, [key, waitForPick]);
+  useEffect(() => {
+    if (!target || quotes.get(key)?.v === v) return;
     const game = numberedAt.peek(), q: Answer = { v };
-    quotes.set(key, q);
-    // The button label skips the panels' poll rest (T-5432).
-    void settled(v, () => queryClock({ what: "constructCost", target, id }, true)).then((d) => {
-      if (!d?.length) {
-        if (quotes.get(key) === q) quotes.delete(key);
-        if (d) constructPrices.take(game, key, null);
-        return;
-      }
-      const [, build, trains = 0] = d;
-      q.got = { estimate: !d[0], total: (build + trains) * 1e6, build: build * 1e6, trains: trains * 1e6, crossovers: d[4] === 1 };
-      constructPrices.take(game, key, q.got);
-    });
-  }, [key, v, quoteTick.value]);
+    const ask = () => {
+      if (world.peek()?.version !== v || quotes.get(key)?.v === v) return;
+      quotes.set(key, q);
+      void settled(v, () => queryClock({ what: "constructCost", target }, true)).then((d) => {
+        if (quotes.get(key) !== q) return;
+        if (!d?.length) {
+          quotes.delete(key);
+          if (d) constructPrices.take(game, key, null);
+          return;
+        }
+        const [, build, trains = 0] = d;
+        q.got = { estimate: !d[0], total: (build + trains) * 1e6, build: build * 1e6, trains: trains * 1e6, crossovers: d[4] === 1 };
+        constructPrices.take(game, key, q.got);
+      });
+    };
+    if (!preview) return ask();
+    const timer = setTimeout(ask, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [key, v, preview, quoteTick.value]);
   return constructPrices.shown(key);
 }
 

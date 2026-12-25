@@ -27,8 +27,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   switch here: Settings > Show > Terrain is the one ([ui-map.md](ui-map.md)) [T-1394, T-2282].
   The tool letters work from any tab and open the Build tab; the key of the tool already on does
   nothing. Each button shows its key. Three more letter keys work from any tab [T-670, `ACTION_KEYS` in
-  `ui/toolKeys.ts`]: C constructs all blueprints (the same as "Construct blueprints" below, nothing when
-  there is nothing to build), N makes a new line and S starts or finishes editing the selected line's
+  `ui/toolKeys.ts`]: C presses Construct on the selection bar when shown, otherwise Construct blueprints [T-6172], N makes a new line and S starts or finishes editing the selected line's
   stops; none fires while a text field has focus or a question is open. Full key list: Keys and focus in
   [ui-panels.md](ui-panels.md#keys-and-focus). There is no button for plain selecting: clicking the active tool again,
   leaving it with Esc or the descriptor's cross returns to selecting. The trip tool (key T) is in
@@ -1063,7 +1062,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   (its key too) becomes the track tool's as well, as if picked in the track bar (High speed with its top design
   speed, Regular with the speed before it), so the next track placed is laid the same way [T-2474]; a level
   no picked piece could take leaves the tool as it was. Then Add a point, the speedometer icon for **Speed limit**, and **Copy** ([below](#the-select-tool) "Copy", with `Icon.copyToSave`).
-  Bottom row: **Construct** with a wrench for a single piece with blueprint track in it (a blueprint piece, or a built one with tracks added, where it builds and prices only those [T-7431; `construct` in `pickedState`]; its price in the hover, "Construct for $77M" [T-7067]), **Rebuild** with a wrench for built track, **Enable** (when any picked blueprint piece is off) or **Disable** (when none is off; one button matching the E key, T-2338, T-7067), and **Remove** (key Delete or Backspace). Clicking empty map or pressing Esc clears the selection. E acts on the pick with the Select tool only, so
+  Bottom row: **Construct** with a wrench and one price for the selected blueprint stations and track, disabled ones included (on built pieces only the tracks added, even when one track is picked). The price is red if short of money. The hover reads "Construct for $77M (C)" and the Build tab drops its C while this button shows [T-7431, T-6172]. Then **Rebuild** with a wrench for built track, **Enable** (when any picked blueprint piece is off) or **Disable** (when none is off; one button matching the E key, T-2338, T-7067), and **Remove** (key Delete or Backspace). Clicking empty map or pressing Esc clears the selection. E acts on the pick with the Select tool only, so
   while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
   and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
   disabled"; hover: the pieces and the exact sum, left out of the total, then "Double click to enable
@@ -1214,7 +1213,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   junctions (T-3957, [track-and-service.md](track-and-service.md) 6.1). When it went
   past the pieces picked the notice says how far: "Set one way for 1.7 km, out to the junctions." ("Reversed 1.7 km
   of track, ...", "Set both ways for ...", "Set the automatic way for ..."). Any pick containing track adds **Add point**
-  (hover "Add a point to split a track segment (P)"). One piece with blueprint track in it also gets **Construct** (that piece alone, at its own price).
+  (hover "Add a point to split a track segment (P)"). The same **Construct** button prices and builds the blueprint in the selection, one piece or many.
 - **Shift+click while plain selecting** [T-3746; `selectAt` in `main.ts`, `BlueprintBox.shiftClick`]: with anything
   picked, Shift+click adds to the pick by the Select tool's own rule (the track between, a station, a picked piece
   taken out; [below](#the-select-tool) "Runs"), a line on the track or not; a Shift+click on nothing pickable keeps

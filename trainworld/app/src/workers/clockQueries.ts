@@ -108,18 +108,17 @@ const QUERY_HANDLERS: QueryHandlers = {
   blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_quote()]),
   blueprintPieces: (a) => Float64Array.from(a.blueprint_piece_costs()),
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),
-  constructCost: (a, { target, id }) => {
-    switch (target) {
-      case "line": return Float64Array.of(+quoteGroundIn(a.line_ground(id)), ...a.line_costs(id), ...a.line_plan_info(id));
-      case "piece":
-      case "station": {
-        const edges = target === "piece" ? Uint32Array.of(id) : new Uint32Array();
-        const stations = target === "station" ? Uint32Array.of(id) : new Uint32Array();
+  constructCost: (a, { target }) => {
+    switch (target.kind) {
+      case "line": return Float64Array.of(+quoteGroundIn(a.line_ground(target.id)), ...a.line_costs(target.id), ...a.line_plan_info(target.id));
+      case "pick": {
+        const edges = Uint32Array.from(target.edges);
+        const stations = Uint32Array.from(target.stations);
         const ready = quoteGroundIn(a.selection_ground(edges, stations));
         const cost = a.construct_cost(edges, stations);
         return cost === undefined ? new Float64Array() : Float64Array.of(+ready, cost);
       }
-      case "move": return Float64Array.of(+quoteGroundIn(a.move_group_ground(id)), a.move_plan_group_cost(id));
+      case "move": return Float64Array.of(+quoteGroundIn(a.move_group_ground(target.id)), a.move_plan_group_cost(target.id));
     }
   },
   buildingQuote: (_a, q) => buildingQuoteAnswer(q.id, q.corners),

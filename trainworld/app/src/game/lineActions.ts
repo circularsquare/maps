@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { edit, lineById, linesById, queueStopEdit, refusalText, say, stationsById, world } from "./world";
+import { edit, lineById, linesById, queueStopEdit, refusalText, say, stationsById, stationsByNum, world } from "./world";
 import { gameStamp, type EditAnswer } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
 import { closeNetworkView, inClickOrder, lineDraft, newLine, renameLinePrompt, selection, tool } from "./ui";
@@ -11,6 +11,8 @@ import { money } from "./format";
 import { metresBetween } from "./frame";
 import { viewedZone, type CityId } from "./cities";
 import { stationZone } from "./listScope";
+import { nodesOfStations } from "./links";
+import type { ConstructSelection } from "./blueprintPick";
 import { refreshBlueprintQuote } from "./quotes";
 import { pickColour } from "./colourPick";
 import { rememberPicked, settleNewLineColour } from "./lineColour";
@@ -241,7 +243,32 @@ export async function addAllPassedSelected() {
   if (s?.kind === "line") await addPassedStops(s.line);
 }
 
-/** Construct every blueprint piece (the Build tab's button and the C key); nothing to build does nothing. */
+export async function constructPieces(edges: number[], stations: number[]) {
+  const a = await edit({ op: "construct", edges, stations }, false, false, "click");
+  const w = world.peek();
+  if (a.ok && stations.length && w) {
+    const byNum = stationsByNum(w), byId = stationsById(w);
+    const ids = stations.flatMap(n => byNum.get(n)?.id ?? []);
+    for (const id of nodesOfStations(ids)) {
+      const s = byId.get(id);
+      if (s) live.overlay?.renderer.setHeldStation(s.num, null);
+    }
+    live.overlay?.invalidate();
+    refreshBlueprintQuote();
+  }
+  return a;
+}
+
+function sayConstructed(a: EditAnswer) {
+  say(t("lineActions.constructed", { cost: money(a.charge * 1e6) }));
+}
+
+export async function constructPick({ edges, stations }: ConstructSelection) {
+  const a = await constructPieces(edges, stations);
+  if (a.ok) sayConstructed(a);
+}
+
+/** Construct every enabled blueprint piece. */
 export async function constructBlueprints() {
   if (!world.peek()) return;
   const hadFree = freeStarted();
@@ -253,7 +280,7 @@ export async function constructBlueprints() {
     live.overlay?.renderer.clearHeldStations();
     live.overlay?.invalidate();
     refreshBlueprintQuote();
-    say(t("lineActions.constructed", { cost: money(a.charge * 1e6) }));
+    sayConstructed(a);
   } else if (a.issues.length && !(a.issues.length === 1 && a.issues[0] === "NothingToConstruct")) {
     say(refusalText(op, a.issues), true);
   }

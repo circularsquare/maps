@@ -1,7 +1,7 @@
 // The pieces picked with the Select tool's drag box (T-333), or by a click and Shift+click while plain
 // selecting (T-3746): blueprint, or constructed track when the pick holds no blueprint at all (T-829).
 // Switching blueprint off or on, its elevation (T-815) and removing the lot (T-829). Main thread only, not saved; the off switch itself lives on the
-// pieces in the track model (`off`, saved with the game) and Construct and the quote skip what is off.
+// pieces in the track model (`off`, saved with the game) and Construct all and its quote skip what is off.
 
 import { isTram, specOf, TRACK_SPECS } from "./trackKinds";
 import { computed, effect, signal } from "@preact/signals";
@@ -429,10 +429,8 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
   return { all: ts.length > 0 && ts.every((x) => x.dir !== null), some: ts.some((x) => x.dir !== null) };
 }
 
-/** What the picked pieces are now: how many are switched off, their track's length, the one elevation all of it is on
- * (null when mixed or ramped), and `construct`, the piece the bar's Construct builds: a pick of one piece with
- * blueprint track in it, itself built or not. */
-const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, level: null as Level | null, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0, construct: null as number | null };
+export type ConstructSelection = Pick<BpPicked, "edges" | "stations">;
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, level: null as Level | null, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0, construct: null as ConstructSelection | null };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
@@ -458,22 +456,30 @@ export const pickedState = computed(() => {
     placeM += m;
   }
   const stations = stationsByNum(w);
+  const build: ConstructSelection = { edges: [], stations: [] };
   let off = 0, hsr = 0, regular = 0, tram = 0;
   let level: Level | null | undefined;
   for (const id of p.edges) {
     const e = edges.get(id);
     if (!e) continue;
+    if (hasBlueprint(e)) build.edges.push(id);
     if (e.off) off++;
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
     if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
     else if (isTram(e)) tram++;
   }
-  for (const id of p.stations) if (stations.get(id)?.off) off++;
-  const only = p.edges.length === 1 && !p.stations.length ? edges.get(p.edges[0]) : undefined;
-  const construct = only && hasBlueprint(only) ? only.id : null;
+  for (const id of p.stations) {
+    const s = stations.get(id);
+    if (s && !s.built) build.stations.push(id);
+    if (s?.off) off++;
+  }
+  const construct = build.edges.length || build.stations.length ? build : null;
   return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM, construct };
 });
+
+export const barPick = computed(() => tool.value === "blueprint" || tool.value === "select" ? pickedState.value : null);
+export const constructAllKeyed = computed(() => !barPick.value?.construct);
 
 /** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track).
  * Tram track (`tram` in `pickedState`) can become either, and rail tram (T-3088, T-3108). */

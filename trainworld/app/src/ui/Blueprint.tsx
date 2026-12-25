@@ -4,15 +4,15 @@ import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMoney";
-import { bpPicked, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, removePicked, switchPicked } from "../game/blueprintPick";
+import { barPick, bpPicked, constructAllKeyed, type ConstructSelection, enableAll, limitPieces, kindPicked, levelPicked, offTotals, removePicked, switchPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, tramOffered } from "../game/rebuild";
 import { busUpkeepDay, moneyState } from "../game/money";
 import { Price } from "./MoneyText";
 import { tool } from "../game/ui";
 import type { BlueprintItem } from "../game/types";
-import { constructBlueprints } from "../game/lineActions";
-import { edit, say, world } from "../game/world";
+import { constructBlueprints, constructPick } from "../game/lineActions";
+import { edit, world } from "../game/world";
 import { tipGrid, tipKeys } from "./tip";
 import { heldPlatformVersion, quoteMoney, useConstructQuote, useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
 import { blueprintParts, bpHover, switchRow, type BpPart } from "../game/blueprintStretches";
@@ -149,8 +149,12 @@ export function ConstructTotal({ total, estimate }: { total: number; estimate: b
   return <b class="num" data-tip={tip}><Price dollars={total}>{quoteMoney(total, estimate)}</Price></b>;
 }
 
+const constructTip = (name: string) => tipKeys(t("dock.tabTip", { name, key: "C" }));
+
 /** Build's quote and undo controls. Every item is priced by the clock worker's track model. */
 export function BlueprintControls() {
+  const keyed = constructAllKeyed.value;
+  const tip = t("blueprint.constructTip");
   const w = world.value;
   const quote = useBlueprintQuote(), items = quote?.items ?? [];
   const total = items.reduce((sum, r) => sum + r.cost, 0);
@@ -186,7 +190,7 @@ export function BlueprintControls() {
         </p>
       )}
       <BlueprintBreakdown items={items} />
-      <button class="btn text blueprint-construct" data-guide="construct" data-tip={tipKeys(t("blueprint.constructTip", { key: "C" }))} disabled={!items.length && heldPlatformVersion.value !== w?.version} onClick={() => void constructBlueprints()}>{t("blueprint.construct")}<span class="key muted">C</span></button>
+      <button class="btn text blueprint-construct" data-guide="construct" data-tip={keyed ? constructTip(tip) : tip} disabled={!items.length && heldPlatformVersion.value !== w?.version} onClick={() => void constructBlueprints()}>{t("blueprint.construct")}{keyed && <span class="key muted">C</span>}</button>
     </div>
   );
 }
@@ -212,15 +216,13 @@ export function BlueprintPick() {
   );
 }
 
-function ConstructPiece({ id }: { id: number }) {
-  const q = useConstructQuote("piece", id);
-  const construct = async () => {
-    const a = await edit({ op: "construct", edges: [id], stations: [] }, false, false, "click");
-    if (a.ok) say(t("trackInspector.constructed", { price: money(a.charge * 1e6) }));
-  };
+function ConstructPick({ pick }: { pick: ConstructSelection }) {
+  const q = useConstructQuote({ kind: "pick", ...pick }, true);
+  const price = q && quoteMoney(q.total, q.estimate);
+  const label = t("constructButton.plain");
   return (
-    <button class="btn text" data-tip={q ? t("trackInspector.construct", { price: quoteMoney(q.total, q.estimate) }) : undefined} onClick={() => void construct()}>
-      <Icon.wrench /><span class="bp-label">{t("constructButton.plain")}</span>
+    <button class="btn text" data-tip={constructTip(price ? t("trackInspector.construct", { price }) : label)} onClick={() => void constructPick(pick)}>
+      <Icon.wrench /><span class="bp-label">{label}{q && price && <> <Price dollars={q.total}>{price}</Price></>}</span>
     </button>
   );
 }
@@ -244,13 +246,11 @@ function PickLimit() {
 /** T-353, T-815, T-829: while the pick holds anything, a two-row bar at the map's top centre, the selection's
  * inspector and the one place its track is changed (T-3746: the track panel only informs). Appears and goes in one step. */
 export function BlueprintBar() {
-  const s = pickedState.value;
-  const n = s.edges + s.stations;
+  const s = barPick.value;
+  const n = s ? s.edges + s.stations : 0;
   const [levels, setLevels] = useState(false);
   useEffect(() => { if (n === 0) setLevels(false); }, [n]);
-  // T-2283, T-3746: plain selecting's pick is the track clicked and Shift+clicked (game/blueprintPick.ts)
-  const shownBar = (tool.value === "blueprint" || tool.value === "select") && n > 0;
-  if (!shownBar) return null;
+  if (!s || !n) return null;
   // T-3950: the count and length by the shared pick (4 tracks picked whole: one piece, its stretch's length)
   const shown = s.places + s.stations;
   const piece = t("blueprint.piece", { built: s.built, pieces: pieces(s.places, s.stations) });
@@ -310,7 +310,7 @@ export function BlueprintBar() {
           <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copyToSave /><span class="bp-label">{t("blueprint.copy")}</span></button>
         </div>
         <div class="bp-row bp-actions">
-          {s.construct !== null && <ConstructPiece id={s.construct} />}
+          {s.construct && <ConstructPick pick={s.construct} />}
           {s.built && (
             <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
           )}
