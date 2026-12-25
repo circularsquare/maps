@@ -46,12 +46,22 @@ landing of T-7751, after T-7727, by the stop edit's own path (her idea). Look at
 
 Nothing.
 
-## Under way (from the orchestrator, 2026-12-25), left with it until each lands
+## What is left for 0.5.2, track (told to her 12-25; she asked "how will we stick to this?")
 
-- Landed today: T-7801 landing 1, T-7749, T-7744, T-7799, T-7800, T-7752.
-- Building: T-7801 landing 2, T-7764, T-7785, T-7802, T-7681 landing 1, T-7806 landing 1. T-7736 is ready to land.
-- Planned and checked, waiting for files: T-7727 C, then B; T-7818, then T-7819; T-7806 landings 2 and 3; T-7681 landing 2.
-- Their plans stay as they are; design questions on them come here. Speed work stays with the orchestrator, in track code too (T-7738, T-7817).
+The update's whole list is `notes/plan-0.5.2.md` (orchestrator's), closed: only a fault in something already on it is added. The track part, each with when it is done:
+
+1. **T-7727, crossovers the same everywhere.** Done: the table in its plan has one answer per row, and a waypoint in the game builds what a stop there builds.
+2. **T-7847, opening an old save makes no detours.** Done: no held save opens with a line longer than the way it was saved with, where that way still exists.
+3. **T-7845, a broken line says what's wrong and where.** Done: she has seen the icons and texts on 8800.
+4. **T-7851, the grey detour text is true** (60 of 99 were false; a fault in what is already in). Done: every grey length equals what trains run (`line_stop_s`).
+
+In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7764, then T-7782.
+
+How I keep to it:
+- A new find goes on the list for after, unless it breaks one of the four or she says otherwise. Tell her in one line, with what a player sees.
+- What she has answered is not asked again: grep `asks-log.jsonl` and `DECISIONS.md` for the topic first. A new case under an answered topic is mine to decide by that answer.
+- A plan being built changes only for her word or a count or test that fails. A second rewrite of the same plan: tell her why in two lines before writing it.
+- Every report to her on this uses these four in this order, with done or what is left. An item leaves the list by being done, or by her yes to a stated reason it doesn't matter.
 
 ## Design questions passed to me
 
