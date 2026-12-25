@@ -30,5 +30,29 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-104",
+    "title": "\"Find a shorter route\" (button)",
+    "text": "Ask Anita: \"Find a shorter route\" (button) (from r-cf2296f8 T-7681, report)",
+    "since": "2026-12-24",
+    "by": "T-7681: a button that shortens detours",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-105",
+    "title": "\"A new route would save {line} {time} here.\"",
+    "text": "Ask Anita: \"A new route would save {line} {time} here.\" (question when nothing is built) (from r-cf2296f8 T-7681, report)",
+    "since": "2026-12-24",
+    "by": "T-7681: a button that shortens detours",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-106",
+    "title": "\"Change route\" (its yes)",
+    "text": "Ask Anita: \"Change route\" (its yes) (from r-cf2296f8 T-7681, report)",
+    "since": "2026-12-24",
+    "by": "T-7681: a button that shortens detours",
+    "role": "main"
   }
 ]
