@@ -540,7 +540,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7745 [P2] {L:track-simplify} Read the track code once for what to merge
+- T-7745 [P2] {L:track-simplify} Read the track code once for what to merge (taking, 2026-12-24, agent t7745-a)
   - Context: Track code went from 82,000 to 124,000 lines since the start of December, and reorganizing it added lines on balance. Anita's yes 12-24: two or three agents read it once, after T-7661, T-7447, T-7735, T-7691 and T-7667 have landed.
   - Goal: A short list of the biggest merges and deletions, with lines saved and what each risks, shown to Anita in plain words
 - T-7747 [P2] {L:track-simplify} Delete the old slide where a single meets a double
