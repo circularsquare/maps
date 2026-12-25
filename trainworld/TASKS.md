@@ -302,6 +302,12 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
+- T-7841 [P2] {L:demand-ideas} Long trips back in the purpose dropdown, dark green (taking, 2026-12-25, agent t7841)
+  - Context: Anita 12-25: 'im also confused why long trips dont show up in this drop down', then 'ok yeah lets add them back ... long trips as darkish green'. T-305 took them out at her ask, so FILTER_PURPOSES and asFilter drop them and other lists build on that.
+  - Goal: Long trips can be picked in the map's purpose dropdown like any purpose, in dark green everywhere
+- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
+  - Context: Anita 12-25: split long trips 'so that we can see where resort towns are', 'we can do holidays as yellow'. Goes with the long trips switch in 0.6. Each zone needs the holiday share of its draw stored before H2 and H3 run, or it costs another run. Needs a plan; notes/T-7842.md.
+  - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -657,7 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
 - T-7681 [P2] {L:track-rework} {goal:S1} A line says where trains take a long detour
-  - Context: Folds in T-7445 (3 lines) and T-7558 (13 lines), old lines on long detours no card names: before closing, check each of the 16 shows its detour. Anita 12-24: 'ok i think that detour idea makes sense'. 26 of 10,326 lines have trains going over 1.5 times and 2 km farther between two stops than the built track allows.
+  - Context: Landing 1 is in: a line's view names the two stops its trains take a long way between, dots the shorter way and rings where switching tracks would help. The 16 folded lines were checked (notes/T-7681.md). Landing 2 of notes/T-7681-plan.md is left: the button that finds a shorter route.
   - Goal: A player sees which two stops trains take a very long way between, and the way they take
   - Other: notes/T-7558-trace.md section 7
 - T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do
@@ -694,12 +700,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7819 [P3] {L:track-rework} {after:T-7818} Longer platforms take the free side before moving a crossover
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
-- T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve
+- T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve (taking, 2026-12-25, agent t7828)
   - Context: Her 12-25, Manila: extended past Pasig River Ferry, the new track clips through the platform. It climbs to the bridge 490 m too early, so the station never pushes it aside. Plan: notes/T-7828-plan.md
   - Goal: Track drawn beside a curve follows it smoothly, climbs only before the water, and bends around platforms.
-- T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet
-  - Context: Her 12-25: one track deleted from each of two double pieces leaves two singles that don't meet, and the diverging warning shows. Plan: notes/T-7829-plan.md
-  - Goal: The converging and diverging warnings show only where two joined tracks can't be used.
 - T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture
   - Context: Her 12-25: 'itd be nice if like blueprinted platforms and track showed up kinda blueprint looking (blueish) in the platforms view'. Plan: notes/T-7830-plan.md
   - Goal: The station panel's picture draws planned platforms and track in the map's blueprint look.
@@ -847,9 +850,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7821 [P3] {L:checks} No builder starts in a tree a full run uses
   - Context: 12-25: landing 2 of T-7801 started in tree t7801 while the full Rust run on master's landing used it; the run ended with no usable result and had to be redone. finish would also have removed the tree.
   - Goal: Starting or resuming an agent in a tree with a landing's test run going is refused, naming the run; finish refuses while a worker runs there.
-- T-7824 [P3] {L:checks} The edit size check can warn again or goes
-  - Context: 12-25: edit-size.mjs on T-7738's tree lists 3,779 cases of work that grows with the network and isn't on its list, most in files that landing didn't touch, so nobody can see a new one. 50 are kept.rs refresh. Not run on master to compare. edit-work.mjs counts real edits on two saves already.
-  - Goal: Decide with figures whether it finds anything edit-work misses: if so its list is right and short, if not it is deleted
 - T-7835 [P2] {L:checks} Every detour in our player saves, counted before a release
   - Context: Needs T-7681: its line_detours finds lines whose trains go a long way around. Run it over all held player saves with the live version and the release candidate and list which detours are new, gone, longer or shorter, by save and line. Run by hand before a release, not per task.
   - Goal: A release that gives any player's line a new detour is noticed before it goes out

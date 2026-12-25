@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1138",
+      "text": "fixed a one-way warning between two single tracks that don't meet",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7829",
+      "by": "t7829",
+      "at": "2026-12-25T20:17:55Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c1137",
+      "text": "a line's view says when its trains go a long way around and marks where they can't switch tracks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7681",
+      "by": "t7681",
+      "at": "2026-12-25T20:17:54Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
       "id": "c1136",
       "text": "fixed waypoints on broken lines disappearing from the stop list and being lost on save after adding or removing a stop beside them",
       "edited": null,
