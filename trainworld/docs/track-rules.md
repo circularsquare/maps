@@ -32,7 +32,7 @@ Single model of track, stations and lines; `docs/track-and-service.md` §6.1 hol
 
 ## Part B: The rules table
 
-One plain sentence per row, max 30 words, max one condition. Paths are under `trainworld/sim/src/track/` unless `app/` or `checks/`.
+One plain sentence per row, max 30 words, max one condition. A new or changed row uses words a player knows, not Part A's (Anita, 12-25), and leaves out cases only old saves have. Paths are under `trainworld/sim/src/track/` unless `app/` or `checks/`.
 
 ### Track placement, offsets and spread
 

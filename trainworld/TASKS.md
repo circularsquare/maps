@@ -217,7 +217,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated
+- T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated (taking, 2026-12-25, agent t7817)
   - Context: Landing 1 is in: track, stations and trains past the globe's horizon no longer count as on screen, and a zoom 11 pan on the globe draws in about 4 ms instead of 16 on the Asia save (notes/T-7817.md). Landing 2 of notes/T-7817-plan.md, the bubbles and their names, is left; it waits for t7788.
   - Goal: With 3 cities active on a big save, a frame costs about what it costs in a game with only those 3
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -493,6 +493,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7831 [P3] {L:track-drawing} The notice for trains bought isn't overwritten
   - Context: Seen in T-7739, 12-25: when a construction makes the game buy trains by itself, the notice 'More trains bought for $10M.' is replaced at once by the construction's own message, so the player doesn't see why more money went than quoted.
   - Goal: After such a construction the player sees both what it cost and what the trains cost
+- T-7832 [P2] {L:track-drawing} Blueprint stations look blueprint while editing stops
+  - Context: Anita 12-25, with a screenshot: while adding stops she can't tell blueprint stations from constructed ones, so not whether a stop costs construction money. The white part of the circle becomes a light blueprint blue, for stations to add and for stops of the line. Plan: notes/T-7832-plan.md.
+  - Goal: While editing a line's stops, a station that still has to be constructed is told apart at a glance
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.

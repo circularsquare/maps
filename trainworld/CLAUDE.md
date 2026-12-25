@@ -17,6 +17,9 @@ in and ends with the doc section and code that own the rule), then the docs. Whe
 - **Anything meant for Anita assumes she has seen nothing**: plain English, each item standing on its own, no section
   numbers, code attributes or folder globs without saying what they are and why they matter.
 - **Track is track**: never "street" for track, in talk, plans or reports (her 12-25; asked twice). A street is a road on the base map.
+- **A track rule shown to her** (her 12-25: "please improve how u present rules to me"): the full new wording, the full old wording, and one
+  plain sentence on what changes for a player. No term she'd have to look up, defined or not: hop, run, stand-in, neighbor, free click, complex,
+  Auto stop, slot, pass. A case only old saves have stays out of the rule.
 - **A time saving as a percent** of the whole wait it belongs to, seconds after ("about 10% off an edit's wait, 11 of 105 s").
 
 ## What waits for her word

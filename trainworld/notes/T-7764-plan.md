@@ -31,6 +31,11 @@ Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands f
 - No goal is made less true, and there is no new refusal or rollback.
 
 ## Round 4: a click adds only the station clicked (replaces rounds 1 to 3 and the rule and steps below them)
+**Rule wording, 12-25 14:00 (replaces every R44, D4 and R67 wording below).** Anita turned down the first wordings: undefined terms, and old-save cases don't belong in a rule. Proposed to her, not yet approved, so they wait in the notes:
+- R44: "A line stops at a station only in the directions that station's own platforms serve; the game never adds another station to cover the other direction."
+- D4: "Clicking a station adds it where the round trip is quickest; adding one after a waypoint puts it right after that waypoint instead."
+- R67: "Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop."
+What the rows leave out (kept pairs in old saves, the hover's estimate for a one-way station no train passes, a second pass through the same platform, later waypoints following the new stop) goes in docs/track-and-service.md.
 **Anita, 12-25 13:35, on the three questions:** one click per station also where the line passes both ("yes i said this"); saved lines with a detour: "leave them"; the hover over a one-way station says "One way stop" before the click: "yes". So this round is what gets built; round 3 is not finished on its own.
 **A builder reads this section only**; everything outside it is the record. Read only, nothing run. Anita, 12-25 13:10: "clicking it should probably just add that one way stop at one way station ... you have to click again if u want it to use some othe runrelated one way station."
 
