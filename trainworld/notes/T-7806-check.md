@@ -1,0 +1,32 @@
+1.
+VERDICT: simplest
+
+The plan replaces split refusal tracking (`Plan.refused`, `Plan.root`, `Plan.issues`, `keeps`, `whys`, `RebuildQuote.red`, `REFUSALS`) with one `Refusal { edge, why }` record, unifies straight and cornered pieces under `ramp_in` (deleting `cornerless`, `no_room`, `why`, `stayed`), and reuses `station_at_end`'s reach check for modern anchor stations with no old-path fallback kept.
+rule: Rebuilding picked track to another level moves it there and ramps inside each picked piece to any end that stays, with every refusal saying why; exceptions: a station at a pick's end moves with its picked track and ramps on the track beyond (keep — without it, rebuilding track next to a station at a joint would be refused or put the platform on a ramp).
+
+2. edit time ok
+- Landing 1 runs the same trials as master and merges reasons once per quote ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L726-L870)).
+- Landing 2 adds only per-piece local `ramp_in` fits and at most one solo trial for a refused straight piece (matching cornered pieces today), with no whole-world scan inside a loop; Landing 3 checks only `stops_cut_on` at the pick's end pieces. Both run `edit-work.mjs` (`blueprint-level` calls `set_edges_level` -> `plan_edges`, [edit-steps.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/lib/edit-steps.mjs#L478)) on typical then big saves and stop if worse than master.
+
+3. derived state: none
+- No new cache or synced copy is added; duplicate/synced state (`Plan.root`, `Plan.issues`, `RebuildQuote.red`, `Beyond.no_room`, `why`, `stayed`) is deleted.
+
+4. visible: as asked
+- Showing all refusal reasons in the Rebuild hover, fixing curve-radius/tram wording for the requested kind, letting straight pieces ramp inside themselves, and highlighting `quote.beyond` in plain select mode ([blueprintBox.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/blueprintBox.ts#L310-L328)) all serve `T-7806`'s goal. Cornered pieces ramping right after a staying joint instead of mid-leg is the direct consequence of unifying on one rule rather than keeping `cornerless`. The unasked level-colour preview idea is explicitly excluded ([T-7806-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7806-plan.md#L154)).
+
+5. limits: ok
+- Stop rules compare against master in the same run (`edit-work.mjs` and the NYC rebuild comparison), with no fixed speed/memory numbers.
+- Removed gates (`REFUSALS` in [rebuild.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/rebuild.ts#L64), `cornerless` in [rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L427-L469)) name what they held up; no `edit_table_tests.rs` row covers rebuild; 0 track rule rows are added or rewritten.
+
+6. gaps: three fixes needed before launch
+- **Landing 3 `beyond` built-check and platform reach for anchor stations ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L271), [rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L353)):** At L271, `built_ok || !net.station_built(n)` checks the plain joint `n` (always `false`), not the anchor station on the picked piece, so a blueprint pick (`built_ok = false`) would move a built anchor station (violating R78). At L353, `net.platform_reach(s)` is `0.0` for a plain joint `s` even when a station placed on `s` (`tool_station` / `scenes::joint_station`) has half its platform extending onto the piece beyond; `ramp_in_at` ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L213)) would then start the ramp at `2.0 m` (inside the platform) and reject it at L180 (`platforms_on`). Check `built_ok || !net.station_built(st)` on the anchor, and start `ramp_in` past any platform reaching in from `p` (via `platforms_on` / anchor reach, matching Landing 2's rule).
+- **Anchor-station pricing when only one end moves ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L920-L927)):** `rebuild_plan` charges an anchor station on `e` only if `releveled || ends_moved || retyped`, where `ends_moved` requires both `edge_a` and `edge_b` in `moved_nodes`. On a straight piece with an anchor station where one end moves (e.g. via `beyond` in Landing 3) and the other end is already at `l` (no `Op::Node`, no ramp `Op::Edge`), both flags are `false` and the moved built station is not charged. Charge whenever either end moves (or the anchor's level changes).
+- **`cmp_rebuild.mjs` path and stale interface ([T-7806-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7806-plan.md#L126), [cmp_rebuild.mjs](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7799/cmp_rebuild.mjs#L6-L35)):** `worker_allowlist.py` ([worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L338), [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L697)) refuses running `node` on another tree's scratch folder (`artifacts/trainworld/scratch/t7799/`), and that script hardcodes `.tw-trees/t7799/` paths and passes the removed 5th `tracks` arg to master. Instruct the worker to copy and adapt it in its own scratch folder using `trainworld/T-007-real-nyc.save` and the current 4-arg signature (ignoring `q[4]` in Landing 1's diff).
+- Verified ok: all readers of `plan_edges`, `rebuild_plan`, `Plan`, `blamed_pieces`, `station_at_end`, `rebuild_quote` (including [bridge_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridge_tests.rs#L736) which reads only `q[1], q[3]`), `REFUSALS`, and `RebuildQuote.red`; changelog area `track --fix`; testing budget; extending existing `rebuild_tests.rs` tests with existing fixtures (0 unnamed track tests added); and all other commands against [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py).
+
+## Goals
+
+- No goal id is tagged on `T-7806` in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L784).
+- goals: none further away (no new refusal is introduced; Landing 2 keeps ramps inside the picked piece, upholding Track 1, and Landing 3 extends existing station-ramp behaviour to modern anchor stations without changing Track 4, 8 or 9).
+
+CHECK: PASS WITH FIXES
