@@ -332,7 +332,7 @@ fn main() {
             }).collect();
             let tph: Vec<f32> = ml["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
             let tram = l["kind"].as_str() == Some("tram");
-            let (cars, dwell_s, turnaround_s) = (if tram { TrackKind::Tram } else { TrackKind::Regular }).line_params(l["cars"].as_u64().unwrap());
+            let (cars, dwell_s, turnaround_s) = TrainType::of_line(tram as u8, false).line_params(l["cars"].as_u64().unwrap());
             let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
             let id = net.alloc_line();
             let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
@@ -363,7 +363,7 @@ fn main() {
         let hsr = !tram && l["hsr"].as_bool().unwrap_or(false);
         let kind = TrackKind::of_real_line(hsr, tram);
         let (r_min, design) = kind.trace_radii();
-        let (cars, dwell_s, turnaround_s) = kind.line_params(l["cars"].as_u64().unwrap());
+        let (cars, dwell_s, turnaround_s) = TrainType::of_line(tram as u8, hsr).line_params(l["cars"].as_u64().unwrap());
         let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
         let (pmin, pmax) = kind.spec().platform;
         let platform = ((cars as u16 * CAR_LEN as u16).clamp(pmin, pmax) / PLATFORM_STEP) * PLATFORM_STEP;

@@ -21,6 +21,17 @@ export const TRACK_SPECS = {
     platform: [40, 120], quoteRows: [10, 13] },
 } as const;
 
+export const TRAIN_TYPES = {
+  train: { topKmh: 160, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 20, newCars: null,
+    runTrainKm: 4, runCarKm: 2, carPrice: 2.5 },
+  highSpeed: { topKmh: 320, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 20, newCars: null,
+    runTrainKm: 5, runCarKm: 3, carPrice: 3.75 },
+  tram: { topKmh: 75, dwellS: 30, turnaroundS: 120, ridersScale: 0.75, maxCars: 4, newCars: 2,
+    runTrainKm: 4, runCarKm: 2, carPrice: 2 },
+  monorail: { topKmh: 80, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 6, newCars: null,
+    runTrainKm: 4, runCarKm: 2, carPrice: 3 },
+} as const;
+
 export const BASE_M_PER_KM = 75;
 export const SINGLE_TRACK_COST = 0.6;
 export const STATION_FIXED_M = 50;

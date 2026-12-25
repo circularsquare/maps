@@ -112,8 +112,6 @@ function syncRows(): boolean {
 }
 /** A line's kind of each local day, weekdays or weekends (game/holidayCalendar.ts `rowOfIn`). */
 export const rowOfLine = (id: number) => rowOfIn(holidayData, lineCountries.get(id));
-/** T-2926: a new tram line's sections, and the most a tram has (an 80 m platform) */
-export const TRAM_NEW_CARS = 2, TRAM_MAX_CARS = 4;
 /** T-3413: this game's lineage (`SaveHeader.lineage`): random origin id, ancestor Community shares, optional real id */
 export let lineage: SaveLineage | undefined;
 /** T-3115, T-3413: the immediate Community share this game is a copy of (derived from `lineage.hops`); undefined: the player's own */

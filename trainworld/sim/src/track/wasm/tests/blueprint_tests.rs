@@ -277,7 +277,8 @@ fn blueprint_construct_run() {
     let cars = a.lines_info()[21];
     // (a train every 2 minutes asked; one platform at each end turns 15 an hour, T-517)
     let train_km = a.lines_info()[5] * 2.0 * len_km;
-    assert_eq!((RUN_COST_TRAIN_KM, RUN_COST_CAR_KM), (4.0, 2.0));
+    let train = TrainType::Train.spec();
+    assert_eq!((train.run_train_km, train.run_car_km), (4.0, 2.0));
     assert_eq!(a.money_params(), vec![CAR_PRICE, 2.0, ECONOMY, 4.0, 3.75, 3.0, 5.0, 350.0, 500.0, 0.6, 1.5, 0.6, 6.0, 30.0, BUS_ROUTE_COST_PER_KM, 500.0, 1000.0, 1300.0, 8.0, 30.0, 100.0, 10.0, 2000.0, 0.6, 15.0, 30.0, 50.0, 75.0, BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true), 0.002, 0.9, 8.0]);
     assert!((run_hour(&a, 0) - (4.0 * train_km + 2.0 * train_km * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // Upkeep (T-867, T-1931, T-2619): $35k a km of double track on the ground and $50k a station at

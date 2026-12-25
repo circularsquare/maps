@@ -64,7 +64,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `net/validate.rs`: geometry validation and turn checks
 - `nudge.rs`: departure phase nudges (weekday/weekend)
 - `overtake.rs`: passing-track overtakes and following losses
-- `params.rs`: track model tuning constants
+- `params.rs`: track model tuning constants, the kinds of track (`TRACK_SPECS`) and the types of train (`TRAIN_TYPES`)
 - `passing.rs`: passing tracks as real track (sides, cuts, platforms, old-save conversion)
 - `perdir.rs`: per-direction stops (one-track/one-way)
 - `places/mod.rs`, `places/near.rs`, `places/bundle.rs`: `place_lines` (from packed rows to the place table); redraw 1a line tracks, segment-level grid search, `wander`, and each zoom's bundles (`find_bundles`)
@@ -321,7 +321,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `nudge.ts`, `trainMove.ts`: departure nudge and single-train move helpers
 - `vehicle.ts`, `boats.ts`, `trackKinds.ts`: vehicle and track metadata
 - `fleets.ts`: the kinds of vehicle owned, which one a line draws on, and each one's stock
-- `trackSpecs.ts` comes from the simulation's `TRACK_SPECS`. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
+- `trackSpecs.ts` comes from the simulation's `TRACK_SPECS` and `TRAIN_TYPES`. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
 - `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`: single/one-way track, speed limits
 - `blueprintPick.ts`, `rebuild.ts`, `clips.ts`: Select pick, rebuild checks, copy clipboard
 - `remove.ts`, `deleteHint.ts`, `issues.ts`: item removal, hints, refusal text

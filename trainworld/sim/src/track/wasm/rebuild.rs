@@ -1049,7 +1049,7 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
         let Some(mut d) = net.line_data(l) else { continue };
         let was = net.line_tram(l);
         let tram = d.stops.iter().any(|&n| stop_after(n));
-        let (from, now) = (if was { TrackKind::Tram } else { TrackKind::Regular }.spec(), if tram { TrackKind::Tram } else { TrackKind::Regular }.spec());
+        let [from, now] = [was, tram].map(|tram| TrainType::of_line(tram as u8, false).spec());
         if tram {
             d.fast = false;
         }

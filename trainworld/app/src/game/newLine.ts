@@ -8,8 +8,9 @@ type Levels = [number, number, number];
 
 export const NEW_LINE = {
   /** Trains on the whole line at high, medium and low demand: none, so a line can be made first and
-   * its trains decided later (T-2123; Anita, 2026-11-09). */
-  train: { trains: [0, 0, 0] as Levels, dwellS: 30, turnaroundS: 180 },
+   * its trains decided later (T-2123; Anita, 2026-11-09). Its dwell, turnaround and cars are its train
+   * type's (`TRAIN_TYPES`). */
+  train: { trains: [0, 0, 0] as Levels },
   /** A bus every 8, 15 and 30 minutes (Anita, 2026-11-09; 8, 10 and 20 before); the dwell is stood at
    * train stations only. */
   bus: { headwayS: [480, 900, 1800] as Levels, dwellS: 30, turnaroundS: 120 },

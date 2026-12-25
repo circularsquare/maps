@@ -162,13 +162,11 @@ impl Network {
     pub fn line_tram(&self, l: u32) -> bool {
         self.stops_tram(self.line_stops(l))
     }
-    /// The track kind whose car line `l` runs (`HighSpeed` when `line_fast`, else `FAMILY_CAR[stops_family]`).
-    pub fn line_car(&self, l: u32) -> TrackKind {
-        if self.line_fast[l as usize] {
-            TrackKind::HighSpeed
-        } else {
-            FAMILY_CAR[self.stops_family(self.line_stops(l)) as usize]
-        }
+    /// The type of train line `l` runs. A bus or ferry line has none; ask only for a rail line.
+    pub fn line_type(&self, l: u32) -> TrainType {
+        // a high-speed line's type doesn't depend on its stops, so they are not read
+        let fast = self.line_fast[l as usize];
+        TrainType::of_line(if fast { 0 } else { self.stops_family(self.line_stops(l)) }, fast)
     }
     /// The edge is high-speed track.
     pub fn edge_hsr(&self, e: u32) -> bool {
@@ -228,9 +226,9 @@ impl Network {
         let l = self.edge_len[i];
         (d > 0.5).then(|| geom::s_speed(l, d))
     }
-    /// A line's trains' top speed, m/s (`line_car`'s `v_cap`).
+    /// A line's trains' top speed, m/s.
     pub fn line_top(&self, l: u32) -> f64 {
-        self.line_car(l).v_cap()
+        self.line_type(l).spec().top_kmh / 3.6
     }
     /// A line's trains' top speed under the player's limit for the line (T-2987), m/s.
     pub fn line_run_top(&self, l: u32) -> f64 {
@@ -451,19 +449,19 @@ impl Network {
     }
 
     /// T-3889: `d`, the new data of line `id`, made fit its kind where a stop edit adds the line's first
-    /// tram stop or takes its last (a tram line or a train line now): high-speed trains go, over 4
-    /// cars become 2 (the app's TRAM_MAX_CARS, TRAM_NEW_CARS), and the dwell and turnaround follow where
-    /// they were the old kind's defaults. Not on undo, which puts the old data back as it was.
+    /// tram stop or takes its last (a tram line or a train line now): high-speed trains go, more cars than
+    /// the new type runs become what a new line of it starts with, and the dwell and turnaround follow where
+    /// they were the old type's defaults. Not on undo, which puts the old data back as it was.
     pub fn fit_kind(&self, id: u32, d: &mut LineData) {
         let Some(o) = self.line_data(id).filter(|o| o.bus.is_none() && o.ferry.is_none() && d.bus.is_none() && d.ferry.is_none()) else { return };
         let (was, now) = (self.stops_family(&o.stops), self.stops_family(&d.stops));
         if was == now {
             return;
         }
-        let (from, to) = (FAMILY_CAR[was as usize].spec(), FAMILY_CAR[now as usize].spec());
+        let (from, to) = (TrainType::of_line(was, false).spec(), TrainType::of_line(now, false).spec());
         d.fast &= now == 0;
-        if now == 1 && d.cars > 4 {
-            d.cars = 2;
+        if let Some(cars) = to.new_cars.filter(|_| d.cars > to.max_cars) {
+            d.cars = cars;
         }
         if (d.dwell_s, d.turnaround_s) == (from.dwell_s, from.turnaround_s) {
             (d.dwell_s, d.turnaround_s) = (to.dwell_s, to.turnaround_s);

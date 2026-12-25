@@ -527,8 +527,9 @@ mod flyover;
 use draw::Ramp;
 use money::{
     bus_upkeep_with, cars_needed, edge_upkeep, fleet_kind,
-    port_upkeep, station_upkeep, trains_to_buy, upkept_port, upkept_station, FLEET_ROWS, FLEETS,
+    port_upkeep, station_upkeep, trains_to_buy, upkept_port, upkept_station, FLEETS,
 };
+pub(crate) use money::FLEET_ROWS;
 use route_search::*;
 #[cfg(test)]
 use saves::ERAS_TAG;

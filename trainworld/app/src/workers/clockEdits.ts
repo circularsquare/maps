@@ -1,6 +1,7 @@
 // Edits: `apply` and its helpers (T-2374).
 
 import { specOf, TRACK_SPECS } from "../game/trackKinds";
+import { TRAIN_TYPES } from "../game/trackSpecs";
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { isCity } from "../game/cities";
 import { headwaysFor, NEW_LINE } from "../game/newLine";
@@ -21,7 +22,7 @@ import { cityFares, goneLineFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
 import { gameNow, renumberLineDays } from "./clockMoney";
-import { cs, freezeCheckpoint, loanOp, send, TRAM_MAX_CARS, TRAM_NEW_CARS } from "./clockState";
+import { cs, freezeCheckpoint, loanOp, send } from "./clockState";
 import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 import { TRAITS } from "./editTraits";
 
@@ -407,11 +408,10 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_ferry_boat(op.line, op.boat) };
     case "addLine": {
       const id = a.new_line_id();
-      const { trains: [h, m, l], dwellS, turnaroundS } = NEW_LINE.train;
-      // T-2926: a line on tram track starts with the tram's dwell and turnaround and 2 cars
+      const [h, m, l] = NEW_LINE.train.trains;
       const tram = a.stops_tram(new Uint32Array(op.stops)); // T-3889: any tram stop
-      const [tramDwell, tramTurn] = tram ? TrackApi.kind_defaults(3) : [dwellS, turnaroundS];
-      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, tramDwell, tramTurn, tram ? TRAM_NEW_CARS : cs.newLineCars, hexInt(op.colour), op.name || a.next_line_name()));
+      const type = tram ? TRAIN_TYPES.tram : TRAIN_TYPES.train;
+      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, type.dwellS, type.turnaroundS, type.newCars ?? cs.newLineCars, hexInt(op.colour), op.name || a.next_line_name()));
       if (r !== 0) return { r, line: id };
       // T-1899: a line started on high-speed track (a track's New line) runs high-speed trains
       let charge = a.last_charge(), trainCharge = a.last_train_charge();
@@ -587,7 +587,7 @@ function applyInner(op: EditOp): Applied {
       return { r: a.remove_line(op.line) };
     case "lineCars": {
       const tram = a.line_tram(op.line);
-      const cars = Math.max(0, Math.min(tram ? TRAM_MAX_CARS : 255, Math.round(op.cars)));
+      const cars = Math.max(0, Math.min(tram ? TRAIN_TYPES.tram.maxCars : 255, Math.round(op.cars)));
       const r = a.set_line_cars(op.line, cars);
       if (r === 0 && !tram) cs.newLineCars = cars;
       return { r };

@@ -257,7 +257,7 @@ code_idents = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", code_blob))
 # code paths only: a data file (a pack's json) is made by a run, not kept in the tree
 PATH_RE = re.compile(r"^([\w./\-*{}]+\.(?:ts|tsx|rs|py|mjs|js|cmd|toml|css|html))(?:[: ].*)?$")
 IDENT_RE = re.compile(r"(?<![\w.?=-])([a-z]+[A-Z]\w*|[a-z]+_[a-z_0-9]+|[A-Z][a-z]+[A-Z]\w*|[A-Z]+_[A-Z_0-9]*[A-Z0-9])(?![\w.])")
-# a name ending in an underscore is a prefix (NEAR_BAR_, HS_RUN_COST_)
+# a name ending in an underscore is a prefix (NEAR_BAR_)
 DEAD_NAME_OK_PREFIX = ("NEAR_BAR_",)
 for p in doc_paths:
     infence = False

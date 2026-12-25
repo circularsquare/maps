@@ -11,8 +11,8 @@ A line's panel shows how long it takes to reach each stop, what sets the speed b
 **The round trip.** Below the stops sits the round trip at the demand level running now, split into its parts:
 
 - **Running**: time moving between stops.
-- **Dwell**: time standing at stops along the way. Rail stops default to {{sim/src/track/params.rs:DEFAULT_DWELL_S|0}} seconds; a bus stands its dwell at train stations and {{sim/src/track/bus.rs:STREET_DWELL_S|0}} seconds at street stops.
-- **Turning at the ends** counts only the ends where trains turn back (default {{sim/src/track/params.rs:DEFAULT_TURNAROUND_S/60|0}} minutes each). If they carry on around a loop, the stop counts toward **Dwell**. If they never turn back at either end, the turning row disappears. **Reversing** counts changes of direction partway along the line, at a stop or a bare track end.
+- **Dwell**: time standing at stops along the way. Rail stops default to {{sim/src/track/params.rs:TRAIN.dwell_s|0}} seconds; a bus stands its dwell at train stations and {{sim/src/track/bus.rs:STREET_DWELL_S|0}} seconds at street stops.
+- **Turning at the ends** counts only the ends where trains turn back (default {{sim/src/track/params.rs:TRAIN.turnaround_s/60|0}} minutes each). If they carry on around a loop, the stop counts toward **Dwell**. If they never turn back at either end, the turning row disappears. **Reversing** counts changes of direction partway along the line, at a stop or a bare track end.
 - **Waiting**: up to four separate rows when present, each naming its biggest spots, three at most: waiting at busy track or busy single track ([[line-capacity]]), time spent behind slower trains, time waiting at passing tracks for faster trains, and extra time waiting at the ends of the line because of them ([[slower-trains]]).
 
 A loop shows its **Lap** (once around, or the longer direction's lap when run both ways) in place of a round trip.
@@ -20,4 +20,4 @@ A loop shows its **Lap** (once around, or the longer direction's lap when run bo
 **Average speed.** The game adds up the distance the train travels on the way out and on the way back, even if it takes a longer route home. A one-way loop counts once around. Divide that distance by the round trip time minus the time spent turning back at the ends. Stops and waiting along the way count toward the time.
 
 Exact rule: `docs/ui-inspectors.md` "Stops" and "The round trip" for what the line panel shows, and `docs/track-and-service.md` "Trains and lines" for stretch speeds and speed limits.
-In the code: **main** `app/src/ui/inspector/LineInspector.tsx` `RoundTrip`, `stretchTip`, also `app/src/game/northUp.ts` `drawnReversed` `app/src/ui/inspector/schedule.tsx` `AverageSpeed` `sim/src/track/wasm/service.rs` `stop_times` `sim/src/track/wasm/money.rs` `line_stretch_speeds` `sim/src/track/params.rs` `DEFAULT_DWELL_S`, `DEFAULT_TURNAROUND_S` `sim/src/track/bus.rs` `STREET_DWELL_S`
+In the code: **main** `app/src/ui/inspector/LineInspector.tsx` `RoundTrip`, `stretchTip`, also `app/src/game/northUp.ts` `drawnReversed` `app/src/ui/inspector/schedule.tsx` `AverageSpeed` `sim/src/track/wasm/service.rs` `stop_times` `sim/src/track/wasm/money.rs` `line_stretch_speeds` `sim/src/track/params.rs` `TRAIN` `sim/src/track/bus.rs` `STREET_DWELL_S`

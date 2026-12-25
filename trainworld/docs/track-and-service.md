@@ -503,7 +503,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a bus station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "Trains and trams can't stop at bus stations."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
   edit that adds a line's first tram stop or takes its last changes its kind (`Network::fit_kind`, not on undo):
   high-speed trains go, over 4 cars become 2, and the dwell and turnaround follow where they were the old kind's
-  defaults. A tram line
+  defaults. A tram line (its figures are the `TRAM` row of `TRAIN_TYPES`)
   starts with a train's 30 s dwell (T-3921; a saved tram line at the old 15 s and 120 s loads at 30 s, any other
   value stays, `save::bump_tram_dwell`), 120 s turnaround and 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
   like a train (`TRAM_BRAKE`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
@@ -1694,8 +1694,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 #### Trains and lines
 
 - **Two train kinds, chosen per line** (T-817; Anita 2026-10-21): **normal** (top speed 160
-  km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). They differ by top speed
-  and cost (6.4), never by urban vs intercity; a line's choice is saved with it (`LineData::fast`,
+  km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
+  dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
+  these two, tram and monorail (`Network::line_type` gives a line's); a kind of track's row says only what the track
+  does. These two differ by top speed and cost (6.4), never by urban vs intercity; a line's choice is saved with it (`LineData::fast`,
   old saves ordinary). Both accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
   (a power-limited EMU, kept as constant rates so motion stays exact; only high-speed trains reach
   the third band: 0 to 320 in 206 s and 11 km) and brake at 0.9 m/s²: a 1 km stop-to-stop run
@@ -2707,8 +2709,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   back and counting a one-way loop once, `LineSvc::lap_m`,
   times 4 + 2 x cars: a 4-car train US$12 a train-km, 9 cars US$22, 12 cars US$28; under real
   figures so fares can cover it, T-805, T-807, real figures in research/running-costs.md;
-  `RUN_COST_TRAIN_KM` and `RUN_COST_CAR_KM`; high-speed trains US$5 a train-km plus US$3 a car-km,
-  `HS_RUN_COST_*`, T-817, T-867). **Running costs follow the country** (T-2669, Anita 2026-11-06,
+  each train type's in `TRAIN_TYPES`; high-speed trains US$5 a train-km plus US$3 a car-km,
+  T-817, T-867). **Running costs follow the country** (T-2669, Anita 2026-11-06,
   notes/T-2668.md option N): these are US prices; a country's are them times (its GDP per head over
   the US's)^0.5 to a hundredth (`runScale`, game/income.ts: Mexico 0.39x, India 0.17x, Japan 0.63x;
   1 outside every zone), since running trains is mostly wages. A line pays the mean of its km's
@@ -3448,7 +3450,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   no added track (`can_add_track`), and the tool lays it double whatever track count is remembered.
 - A new bus line starts at a bus every 8, 15 and 30 minutes by level (Anita, 2026-11-09; the bus default for new lines instead once set, T-3703), 30 s dwell at
   train stations and 120 s turnaround (`NEW_LINE` in app/src/game/newLine.ts, the one place for what a new
-  line of each mode starts with). A copy is planned.
+  line of each mode starts with, but for a train or tram line's dwell, turnaround and cars, its type's in `TRAIN_TYPES`). A copy is planned.
 - **Loops** (T-2899; `bus::is_closed`): a route of four points or more whose last point is its first is a loop.
   A loop is a circle (T-798): its service kind is
   `LoopKind::Circle`, so everything a train circle does follows: one way or both ways (6.3, T-2981; a new bus

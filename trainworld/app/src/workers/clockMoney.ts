@@ -1,6 +1,7 @@
 // Money and the ledger: the day and hour entries, regions, settling, and what the Money panel reads (T-2374).
 
-import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
+import type { TrackApi } from "../wasm/track/sim";
+import { TRAIN_TYPES } from "../game/trackSpecs";
 import { PERIODS } from "../game/periods";
 import { boardedBy, QUEUE_STRIDE, readBoardHour } from "../game/boarding";
 import { loanDrain } from "../game/loan";
@@ -246,7 +247,7 @@ export function moneyState(): MoneyBody {
     fleetFerrySmall, boatsNeededSmall,
     fleetFerryLarge, boatsNeededLarge,
     fleetTram, tramsNeeded,
-    tramPrice: TrackApi.kind_defaults(3)[4],
+    tramPrice: TRAIN_TYPES.tram.carPrice,
     ...cs.prices,
     upkeep: { total: a.upkeep()[0] },
     loan: cs.loan && { ...cs.loan },

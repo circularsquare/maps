@@ -17,6 +17,15 @@ fn render_ts() -> String {
             s.level_mult.map(|m| m / scale), s.terrain_mult / scale, s.water_mult / scale, s.upkeep).unwrap();
         writeln!(out, "    platform: {:?}, quoteRows: {:?} }},", [s.platform.0, s.platform.1], [s.quote_rows.0, s.quote_rows.1]).unwrap();
     }
+    out.push_str("} as const;\n\nexport const TRAIN_TYPES = {\n");
+    for kind in TrainType::ALL {
+        let s = kind.spec();
+        let mut name = format!("{kind:?}");
+        name[..1].make_ascii_lowercase();
+        writeln!(out, "  {name}: {{ topKmh: {}, dwellS: {}, turnaroundS: {}, ridersScale: {}, maxCars: {}, newCars: {},",
+            s.top_kmh, s.dwell_s, s.turnaround_s, s.riders_scale, s.max_cars, s.new_cars.map_or("null".into(), |n| n.to_string())).unwrap();
+        writeln!(out, "    runTrainKm: {}, runCarKm: {}, carPrice: {} }},", s.run_train_km, s.run_car_km, crate::track::wasm::FLEET_ROWS[s.fleet].price).unwrap();
+    }
     writeln!(out, "}} as const;\n\nexport const BASE_M_PER_KM = {BASE_COST_PER_KM};\n\
         export const SINGLE_TRACK_COST = {SINGLE_TRACK_COST};\n\
         export const STATION_FIXED_M = {STATION_FIXED_200};\n\

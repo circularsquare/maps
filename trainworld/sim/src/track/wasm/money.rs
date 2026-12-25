@@ -42,13 +42,6 @@ impl TrackApi {
     pub fn line_tram(&self, line: u32) -> bool {
         self.w.net.line_ok(line) && self.w.net.line_tram(line)
     }
-    /// What a new line of a kind starts with: [dwell s, turnaround s, platform min m, platform max m,
-    /// car price US$M, whether stations on it are a flat price (1) or the rail formula (0)].
-    pub fn kind_defaults(kind: u8) -> Vec<f64> {
-        let k = TrackKind::from_u8(kind).unwrap_or_default();
-        let s = k.spec();
-        vec![s.dwell_s as f64, s.turnaround_s as f64, s.platform.0 as f64, s.platform.1 as f64, FLEET_ROWS[s.car.fleet].price, s.station_flat.is_some() as u8 as f64]
-    }
     /// Vehicles the running lines need now, by fleet number (`FLEET_ROWS`).
     pub fn fleet_needed(&mut self) -> Vec<u32> {
         self.kept_now();
@@ -60,8 +53,9 @@ impl TrackApi {
     /// track's (T-867)] (params.rs). The real running costs; the game counts them, and fares,
     /// `ECONOMY` times (T-081).
     pub fn money_params(&self) -> Vec<f64> {
+        let (train, high_speed) = (TrainType::Train.spec(), TrainType::HighSpeed.spec());
         vec![
-            CAR_PRICE, RUN_COST_CAR_KM, ECONOMY, RUN_COST_TRAIN_KM, HS_CAR_PRICE, HS_RUN_COST_CAR_KM, HS_RUN_COST_TRAIN_KM,
+            CAR_PRICE, train.run_car_km, ECONOMY, train.run_train_km, HS_CAR_PRICE, high_speed.run_car_km, high_speed.run_train_km,
             UPKEEP_GROUND_KM, UPKEEP_STATION, crate::track::cost::track_factor(1, TrackKind::Regular), crate::track::cost::track_factor(2, TrackKind::HighSpeed),
             // T-1464: a bus's price US$M, running cost per bus-km and a route's upkeep a day per
             // road-km US$, a route's price per road-km US$M
@@ -96,8 +90,8 @@ impl TrackApi {
     pub fn line_run_rates(&self, line: u32) -> Vec<f64> {
         let (n, l) = (&self.w.net, line as usize);
         let Some(s) = self.w.svc_any(line).filter(|s| s.running) else { return vec![0.0; DAY_ROWS * PERIOD_HOURS.len()] };
-        let fleet = &FLEET_ROWS[fleet_kind(n, l)];
-        let trip = s.lap_m() / 1000.0 * (fleet.run_train_km + s.cars as f64 * fleet.run_car_km) * ECONOMY;
+        let (train_km, car_km) = run_costs(n, l);
+        let trip = s.lap_m() / 1000.0 * (train_km + s.cars as f64 * car_km) * ECONOMY;
         let (lead_h, slots) = (s.lead(n, l) / 3600.0, n.period_slot());
         (0..DAY_ROWS).flat_map(|row| {
             let tph = move |q: usize| n.line_tph_on(l, row, slots[q]) as f64;
@@ -544,27 +538,26 @@ pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
     out
 }
 
-/// One fleet: price per car/vehicle (US$M), running cost per train-km and per car-km (real US$),
-/// and vehicle noun (1 trains, 2 trams, 3 buses, 4 boats).
-pub(super) struct FleetRow {
+/// One fleet: price per car/vehicle (US$M), a bus's or boat's running cost per km (real US$; None for cars, whose
+/// train type has it), and vehicle noun (1 trains, 2 trams, 3 buses, 4 boats).
+pub(crate) struct FleetRow {
     pub price: f64,
-    pub run_train_km: f64,
-    pub run_car_km: f64,
+    pub run_km: Option<f64>,
     pub vehicle: u32,
 }
 
 /// Every fleet, by fleet number: 0 ordinary cars, 1 high-speed cars, 2 Standard buses, 3 Medium boats,
 /// 4 trams, 5 Small boats, 6 Large boats, 7 Articulated buses, 8 monorail cars.
-pub(super) const FLEET_ROWS: [FleetRow; 9] = [
-    FleetRow { price: CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, vehicle: 1 },
-    FleetRow { price: HS_CAR_PRICE, run_train_km: HS_RUN_COST_TRAIN_KM, run_car_km: HS_RUN_COST_CAR_KM, vehicle: 1 },
-    FleetRow { price: BUS_PRICE, run_train_km: RUN_COST_BUS_KM, run_car_km: 0.0, vehicle: 3 },
-    FleetRow { price: BOAT_PRICE, run_train_km: RUN_COST_BOAT_KM, run_car_km: 0.0, vehicle: 4 },
-    FleetRow { price: TRAM_CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, vehicle: 2 },
-    FleetRow { price: SMALL_BOAT_PRICE, run_train_km: SMALL_RUN_COST_BOAT_KM, run_car_km: 0.0, vehicle: 4 },
-    FleetRow { price: LARGE_BOAT_PRICE, run_train_km: LARGE_RUN_COST_BOAT_KM, run_car_km: 0.0, vehicle: 4 },
-    FleetRow { price: ART_BUS_PRICE, run_train_km: ART_RUN_COST_BUS_KM, run_car_km: 0.0, vehicle: 3 },
-    FleetRow { price: MONORAIL_CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, vehicle: 1 },
+pub(crate) const FLEET_ROWS: [FleetRow; 9] = [
+    FleetRow { price: CAR_PRICE, run_km: None, vehicle: 1 },
+    FleetRow { price: HS_CAR_PRICE, run_km: None, vehicle: 1 },
+    FleetRow { price: BUS_PRICE, run_km: Some(RUN_COST_BUS_KM), vehicle: 3 },
+    FleetRow { price: BOAT_PRICE, run_km: Some(RUN_COST_BOAT_KM), vehicle: 4 },
+    FleetRow { price: TRAM_CAR_PRICE, run_km: None, vehicle: 2 },
+    FleetRow { price: SMALL_BOAT_PRICE, run_km: Some(SMALL_RUN_COST_BOAT_KM), vehicle: 4 },
+    FleetRow { price: LARGE_BOAT_PRICE, run_km: Some(LARGE_RUN_COST_BOAT_KM), vehicle: 4 },
+    FleetRow { price: ART_BUS_PRICE, run_km: Some(ART_RUN_COST_BUS_KM), vehicle: 3 },
+    FleetRow { price: MONORAIL_CAR_PRICE, run_km: None, vehicle: 1 },
 ];
 
 pub(super) const FLEETS: usize = FLEET_ROWS.len();
@@ -576,7 +569,18 @@ pub(super) fn fleet_kind(n: &Network, l: usize) -> usize {
     } else if let Some(r) = n.line_ferry[l].as_ref() {
         r.boat.fleet()
     } else {
-        n.line_car(l as u32).spec().car.fleet
+        n.line_type(l as u32).spec().fleet
+    }
+}
+
+/// What a line's vehicles cost to run, real US$: per train-km, and per car-km on top.
+fn run_costs(n: &Network, l: usize) -> (f64, f64) {
+    match FLEET_ROWS[fleet_kind(n, l)].run_km {
+        Some(km) => (km, 0.0),
+        None => {
+            let t = n.line_type(l as u32).spec();
+            (t.run_train_km, t.run_car_km)
+        }
     }
 }
 

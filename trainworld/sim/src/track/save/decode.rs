@@ -712,7 +712,7 @@ pub(crate) fn fold_links(net: &mut Network, links: &[(u32, usize, usize, u16)]) 
 /// T-3921: a tram line standing the old tram default (15 s dwell, 120 s turnaround) stands the
 /// new one; players cannot set dwell, so only lines made before stand 15 s. Any other value stays.
 fn bump_tram_dwell(net: &mut Network) {
-    let now = TrackKind::Tram.spec();
+    let now = TrainType::Tram.spec();
     for l in 0..net.line_count() {
         let i = l as u32;
         if net.line_ok(i) && net.line_bus[l].is_none() && net.line_ferry[l].is_none() && (net.line_dwell[l], net.line_turn[l]) == (15.0, now.turnaround_s) && net.line_tram(i) {
