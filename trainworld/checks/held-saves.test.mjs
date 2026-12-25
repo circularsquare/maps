@@ -6,7 +6,27 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptedRoutes, approveFailures, checkPinSource, compare, loadSaveLayout, parseApproval, parseHeldArgs, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
+import { acceptedRoutes, approveFailures, checkPinSource, compare, compareDetours, loadSaveLayout, parseApproval, parseHeldArgs, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
+
+test('detours match the same directed hop on the same line and save, preserving repeat visits', () => {
+  const hop = (from, to, extraKm) => ({ from, to, extraKm });
+  const save = detours => ({ sha1: 'a', lines: { 1: { name: 'A', detours }, 2: { name: 'B', detours: [] } } });
+  const a = save([hop(1, 2, 3), hop(1, 2, 5), hop(2, 3, 6), hop(3, 4, 7)]);
+  const b = save([hop(1, 2, 4), hop(1, 2, 3), hop(2, 3, 8), hop(4, 3, 7)]);
+  const diff = compareDetours({ x: a, y: a }, { x: b, y: { ...b, sha1: 'b' } });
+  assert.deepEqual(diff.unpaired, ['y']);
+  assert.equal(diff.unchanged, 1);
+  assert.deepEqual(diff.changes.map(d => [d.kind, d.before?.extraKm, d.after?.extraKm]), [
+    ['shorter', 5, 4], ['longer', 6, 8], ['new', undefined, 7], ['gone', 7, undefined],
+  ]);
+});
+
+test('detours are separate from landing and pinning', () => {
+  assert.equal(parseHeldArgs(['--detours', '--against', 'old.json']).args.against, 'old.json');
+  assert.throws(() => parseHeldArgs(['--against', 'old.json']), /require --detours/);
+  assert.throws(() => parseHeldArgs(['--detours', '--landing']), /all saves/);
+  assert.throws(() => parseHeldArgs(['pin', '--detours']), /without pinning/);
+});
 
 test('Polska day 15922 lost passing track without changing running routes', () => {
   const lines = { 12: { stops: 3, length: 700, runs: [[], []] } };

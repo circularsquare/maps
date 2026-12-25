@@ -45,6 +45,7 @@ unfinished features players don't get.
    Both checks block publish. File a fix task for a failure. For an approved change, use
    `node trainworld/checks/held-saves.mjs pin --wasm trainworld/app/src/wasm/track` with
    `--lines`, `--stopped` or `--rail-loss` and `--why` as in [landing](landing.md), then rerun the full check.
+   Before release, manually review `node trainworld/checks/held-saves.mjs --detours --against artifacts/trainworld/detours/<previous-commit>.json` (omit `--against` for the first baseline). This review does not block publish.
 3. Release fixes after the cut (wording, translations, changelog) land on a short-lived release branch at the tested commit, built on that
    commit's freeze, merged back to master right after the deploy, so world data's syncs to master don't move it. Build it in its own worktree
    (agent-tree style), never checked out in the main tree: run_commit.py refuses any branch but master there, so every freeze and queue job

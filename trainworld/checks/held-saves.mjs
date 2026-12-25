@@ -1,5 +1,6 @@
 // Save conversions and repairs must preserve rail length and running routes, and leave no diagonal links, on every held save.
 // node trainworld/checks/held-saves.mjs [--landing] [--new <track WASM directory>] [--root <held folder>]
+// node trainworld/checks/held-saves.mjs --detours [--against <previous JSON>] [--out <folder>] [--new <track WASM directory>]
 // pin --wasm <dir> --why "<answer>" (--rail | --all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
 // pin --wasm <dir> (--rail-loss <save> --why "<answer>")...
 // The reference holds the routes from before T-6551 plus the approved changes in its pin history. Approve only what Anita or a decision covers.
@@ -185,7 +186,21 @@ export function compare(old, lines, railMetres, leads = { count: 0, nodes: [] },
   return failures;
 }
 
-async function extract({ wasm, track, level, convert, layout, old, railOnly }) {
+async function afterLoad(api, { LINE_COL, LINE_INFO_STRIDE }) {
+  const { decodeDetours } = await import('../app/src/workers/infoRows.ts');
+  const lines = {}, info = api.lines_info();
+  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
+    const id = info[i + LINE_COL.id];
+    const detours = decodeDetours(api.line_detours(id)).map(({ from, to, real, short, place }) => ({
+      from, to, fromName: api.node_name(from), toName: api.node_name(to), place,
+      real, short, extraKm: Math.round(real - short) / 1000,
+    }));
+    lines[id] = { name: api.line_name(id), detours };
+  }
+  return lines;
+}
+
+async function extract({ wasm, track, level, convert, layout, old, railOnly, detours }) {
   const { initSync, TrackApi } = await import(pathToFileURL(join(wasm, 'sim.js')));
   initSync({ module: readFileSync(join(wasm, 'sim_bg.wasm')) });
   const api = new TrackApi(0, 0, true);
@@ -197,6 +212,7 @@ async function extract({ wasm, track, level, convert, layout, old, railOnly }) {
     api.set_load_level(level);
     const start = performance.now();
     if (!api.load(track)) throw new Error('load returned false');
+    if (detours) return await afterLoad(api, layout);
     const seconds = (performance.now() - start) / 1000;
     const edges = api.edges_info(), railMetres = railLength(edges, layout);
     if (railOnly) return { railMetres };
@@ -242,7 +258,7 @@ export function acceptedRoutes(before, after, ids) {
   return lines;
 }
 
-async function run(names, saves, folder, wasm, pin) {
+async function run(names, saves, folder, wasm, pin, after) {
   const n = corePlan()?.n ?? 3;
   const { isMercTrack, MERC_FRAME_KIND, ...layout } = await loadSaveLayout();
   const queue = [...names].sort((a, b) => (saves[b].seconds ?? 0) - (saves[a].seconds ?? 0));
@@ -258,8 +274,9 @@ async function run(names, saves, folder, wasm, pin) {
       const end = 8 + raw.readUInt32LE(4), track = raw.subarray(end);
       const level = JSON.parse(raw.subarray(8, end)).level ?? 0;
       const convert = isMercTrack(track) ? null : MERC_FRAME_KIND;
-      const result = await child({ wasm, track, level, convert, layout, old: pin ? null : old, railOnly: pin?.rail });
+      const result = await child({ wasm, track, level, convert, layout, old: pin || after ? null : old, railOnly: pin?.rail, detours: !!after });
       if (result.error) failures.push({ save, reasons: ['save no longer loads: ' + result.error] });
+      else if (after) after[save] = { sha1: old.sha1, lines: result };
       else if (pin?.lines) old.lines = acceptedRoutes(old.lines, result.lines, pin.lines);
       else if (pin) Object.assign(old, result);
       else for (const failure of result) failures.push({ save, ...failure });
@@ -436,10 +453,12 @@ function parseRailLosses(tokens) {
 export function parseHeldArgs(argv) {
   const string = { type: 'string' }, multiple = { ...string, multiple: true, default: [] };
   const { values: args, positionals, tokens } = parseArgs({ args: argv, allowPositionals: true, tokens: true, options: {
-    'rail-loss': multiple, landing: { type: 'boolean' },
+    'rail-loss': multiple, landing: { type: 'boolean' }, detours: { type: 'boolean' }, against: string, out: string,
     root: string, new: string, wasm: string, why: string, lines: string, stopped: string, all: { type: 'boolean' }, rail: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
   } });
   const pin = positionals[0] === 'pin';
+  if (args.detours && (pin || args.landing)) throw new Error('--detours requires all saves without pinning');
+  if (!args.detours && (args.against != null || args.out != null)) throw new Error('--against and --out require --detours');
   if (pin && args.landing) throw new Error('pin cannot be combined with --landing');
   const modes = [args.all, args.rail, args['rail-loss'].length, args.lines != null, args.stopped != null, args.add.length || args['add-list'].length].filter(Boolean);
   if (positionals.length !== Number(pin) || modes.length !== Number(pin) ||
@@ -449,6 +468,71 @@ export function parseHeldArgs(argv) {
   const reviews = args['rail-loss'].length ? parseRailLosses(tokens) : [];
   if (args.stopped != null) reviews.push(parseApproval('--stopped', args.stopped, '--why', args.why));
   return { args, pin, reviews };
+}
+
+export function compareDetours(before, after) {
+  const changes = [], unpaired = [];
+  let unchanged = 0;
+  for (const save of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const a = before[save], b = after[save];
+    if (!a || !b || a.sha1 !== b.sha1) {
+      unpaired.push(save);
+      continue;
+    }
+    for (const id of new Set([...Object.keys(a.lines), ...Object.keys(b.lines)])) {
+      const old = a.lines[id], line = b.lines[id];
+      const remaining = [...(old?.detours ?? [])], unmatched = [];
+      const sameHop = d => other => other.from === d.from && other.to === d.to;
+      // A line can visit the same pair more than once. Reserve exact matches first.
+      for (const d of line?.detours ?? []) {
+        const i = remaining.findIndex(p => sameHop(d)(p) && p.extraKm === d.extraKm);
+        if (i < 0) unmatched.push(d);
+        else remaining.splice(i, 1);
+      }
+      if (!remaining.length && !unmatched.length) unchanged++;
+      const add = (kind, from, to) => changes.push({ save, id, name: (line ?? old).name, kind, before: from, after: to });
+      for (const d of unmatched) {
+        const i = remaining.findIndex(sameHop(d));
+        if (i < 0) add('new', null, d);
+        else {
+          const [p] = remaining.splice(i, 1);
+          add(d.extraKm > p.extraKm ? 'longer' : 'shorter', p, d);
+        }
+      }
+      for (const p of remaining) add('gone', p, null);
+    }
+  }
+  return { changes, unchanged, unpaired };
+}
+
+async function reportDetours(args, names, saves, folder, wasm, hash) {
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: wasm, windowsHide: true, encoding: 'utf8' }).trim();
+  const file = resolve(args.out ?? join(maps(), 'artifacts/trainworld/detours'), commit + '.json');
+  const previous = args.against ? JSON.parse(readFileSync(args.against)) : null;
+  if (args.against && !previous?.after) throw new Error('Expected a detours report for --against');
+  const after = {};
+  const failures = await run(names, saves, folder, wasm, null, after);
+  if (failures.length) throw new Error(JSON.stringify(failures));
+  if (sha(readFileSync(join(wasm, 'sim_bg.wasm'))) !== hash) throw new Error('WASM changed during survey');
+  const comparison = previous && { against: previous.commit, ...compareDetours(previous.after, after) };
+  write(file, { commit, wasm: hash, after, comparison });
+  const rows = Object.entries(after).flatMap(([save, s]) => Object.entries(s.lines).flatMap(([id, line]) =>
+    line.detours.map(d => ({ save, id, name: line.name, kind: 'present', after: d }))));
+  console.log(names.length + ' saves, ' + rows.length + ' detours after load');
+  if (!comparison) {
+    console.log('No pre-load routes available. Baseline only.');
+    rows.sort((a, b) => b.after.extraKm - a.after.extraKm);
+  }
+  for (const { save, id, name, kind, before, after } of comparison?.changes ?? rows) {
+    const d = after ?? before;
+    const km = [before, after].filter(Boolean).map(p => p.extraKm).join(' -> ');
+    console.log(save, 'L' + id, JSON.stringify(name), kind, d.fromName || d.from, '->', d.toName || d.to, km, 'extra km');
+  }
+  if (comparison) {
+    for (const save of comparison.unpaired) console.warn('Unmatched save, skipped comparison:', save);
+    console.log(comparison.unchanged + ' lines unchanged');
+  }
+  console.log(file);
 }
 
 async function main() {
@@ -477,6 +561,7 @@ async function main() {
   } else if (pin && !args.all) names = add(files, folder, saves);
   for (const name of names) if (!Object.hasOwn(saves, name)) throw new Error('Unknown held save: ' + name);
   if (!names.length) throw new Error('No saves to check or add');
+  if (args.detours) return reportDetours(args, names, saves, folder, wasm, hash);
   if (!pin) for (const name of missing) console.warn(name + ': no pinned rail total');
   const memo = pin ? null : verdict(root, hash, bytes, script, args.landing ? 'landing' : 'all');
   const cached = memo && existsSync(memo);

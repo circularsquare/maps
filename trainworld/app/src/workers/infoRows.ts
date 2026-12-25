@@ -31,6 +31,21 @@ export const NODE_COL = {
   heading: 9,
 } as const;
 
+type Point = { lng: number; lat: number };
+export type Detour = { from: number; to: number; real: number; short: number; place?: Point; points: Point[] };
+
+export function decodeDetours(d: Float64Array): Detour[] {
+  const rows: Detour[] = [];
+  for (let i = 0; i < d.length;) {
+    const from = d[i++], to = d[i++], real = d[i++], short = d[i++];
+    const lng = d[i++], lat = d[i++], count = d[i++];
+    const points: Point[] = [];
+    for (let j = 0; j < count; j++) points.push({ lng: d[i++], lat: d[i++] });
+    rows.push({ from, to, real, short, place: Number.isNaN(lng) ? undefined : { lng, lat }, points });
+  }
+  return rows;
+}
+
 /** `TrackApi::lines_info`: 26 numbers per live line. */
 export const LINE_INFO_STRIDE = 26;
 export const LINE_COL = {

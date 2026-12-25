@@ -4,6 +4,7 @@ import { live } from "../map/live";
 import { STATIONS_ZOOM } from "../map/stationGeometry";
 import { locatePoints } from "../ui/locate";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
+import { decodeDetours, type Detour } from "../workers/infoRows";
 import { display, lineDraft, selection, stopEditing, tool, troubleOpen } from "./ui";
 import { greatCircleM } from "./frame";
 import { shortDistance } from "./format";
@@ -18,7 +19,6 @@ const empty: Answer = { lines: new Map() };
 const answer = signal(empty);
 export const routeFaults = computed(() => answer.value.lines);
 const markedLine = signal<number | null>(null);
-type Detour = { from: number; to: number; real: number; short: number; place?: Point; points: Point[] };
 export const lineDetours = signal<{ line: number; rows: Detour[] } | null>(null);
 export const visibleDetours = computed(() => {
   const d = lineDetours.value;
@@ -140,15 +140,7 @@ export function startRouteFaults() {
     let current = true;
     void queryClock({ what: "lineDetours", line }, false, () => current).then(d => {
       if (!current || !d || d === SKIPPED_QUERY) return;
-      const rows: Detour[] = [];
-      for (let i = 0; i < d.length;) {
-        const from = d[i++], to = d[i++], real = d[i++], short = d[i++];
-        const lng = d[i++], lat = d[i++], count = d[i++];
-        const points: Point[] = [];
-        for (let j = 0; j < count; j++) points.push({ lng: d[i++], lat: d[i++] });
-        rows.push({ from, to, real, short, place: Number.isNaN(lng) ? undefined : { lng, lat }, points });
-      }
-      lineDetours.value = { line, rows };
+      lineDetours.value = { line, rows: decodeDetours(d) };
     });
     return () => { current = false; };
   });
