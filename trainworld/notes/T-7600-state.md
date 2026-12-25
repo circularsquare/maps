@@ -544,5 +544,8 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   all-trips.png on final2.json (the "closer" dot for faraway domestic becomes a full one), her go; tell the trips abroad session.
 - 12-24, late: the income test is in (T-7600-model.md "For income by region"): helps, faraway makers only. Put to her: build the main model now, income as the
   next step, both in one update; her go; alone or with trips abroad. Running: a check of the plan's landing 0.
+- 12-24, late: **the plan is finished and checked four times** (notes/T-7600-plan.md). Nothing is running. Waiting on her words that the design is settled, and
+  alone or with trips abroad. On her yes: message the world data orchestrator (id on the "World data" line of notes/handoff.md) with the plan, the check, the
+  landings 0, A, B, C and income by region as the step after; tell the trips abroad session that zone_ag, zone_at and --abroad are not needed.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.

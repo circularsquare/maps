@@ -7,7 +7,6 @@ written for an earlier form (`th`, `tah`, country sums): where the two differ, *
 First plan check: pass with fixes (`s2/plancheck/report.md`), the fixes are in. Landings A, B, C get task ids from the orchestrators.
 
 ## What the player will see
-
 Domestic long trips change everywhere. Trips abroad, commutes and everyday trips don't. Figures are at the fitted level: step 4 of "The rule" is
 applied after, equally to every new figure. "Today" is the game now.
 
@@ -31,7 +30,7 @@ applied after, equally to every new figure. "Today" is the game now.
   World 16.6 to 18.0 a year; faraway 2.0 to 1.7.
 - **Far-off territories make nearly a full pot**, since almost their whole country is far away. Over 300 km, made there and going there, per resident per year: Bonaire 0.1 to 5.6, Martinique and Guadeloupe
   0.7 to 2.3, French Guiana 0.7 to 2.4. Honolulu 5.2 to 4.3.
-- No label changes; one line shows a little more often (landing 0).
+- No label changes.
 
 **Under real** (she fits totals, not pairs; named so nobody is surprised): over 300 km Norway 47%, Finland 47%, Sweden 51%, Australia 77%; at 100-300 km the Netherlands 52%, Switzerland 59%, Denmark 61%,
 Sweden 71%, Finland 72%, Korea 81%. Pairs: Beijing - Shanghai above, New York - Miami 14,400 (58,400), New York - Orlando 5,800 (28,000), Madrid - Barcelona 23,900 (38,200), Paris - Lyon 11,200 (24,300 by rail),
@@ -70,7 +69,7 @@ For zones or places i and j of country c, a weekday, `s` the income factor, `u` 
 | The levels of 9 named countries, the open area's 32 and the default | **drop** | what this plan replaces |
 
 Trips abroad keep today's budget, sums, border weights, distance curve (0.703), density on both sides and resort boost: equal to the digit.
-**Income by region is a later step of its own**: it changes only `s` in P, averaged inside each country.
+**Income by region is the next step after C** (`notes/T-7600-model.md`, "For income by region"): it changes only a place's leaving weight (`s` in P, so `fh`), averaged inside each country. Anita has been asked to ship both in one update.
 
 **One value a place is enough** for F and Q (`s2/inventory/split.txt`): against sampled zones, 90% of faraway trips leave places whose centre is within 1.3% of their zones' mean; the most trips moved are Osaka's, 8%; larger ratios only where F is near 0. Destinations are at the
 centres' distance anyway. A pass for every zone would take about 40 min on one core and is not needed.
@@ -91,7 +90,6 @@ domestic only. T-6730's plan has to say that F and G keep them in `longhaul.json
 `eps_t`, `pull_gamma_x`.
 
 ## What is stored
-
 | Number | How many | Where | Written by | Rewritten when |
 |---|---|---|---|---|
 | L, W, 1.4, the last step | 4 | `pipeline/longhaul.json` | by hand | a refit |
@@ -109,23 +107,27 @@ edit time ok: no loop, cache or scan added; the leaving weight is picked once a 
 step 4 is in (`s2/plancheck/pairs.py`, at an L 1.5% lower). Memory: nothing a zone, about 0.1 MB on the 14.5 MB rows file.
 
 ## Landings
-
-Order: 0 and A side by side, then B, then C. A, B and C are all in before a publish that carries any of them.
+Order: 0 and A are built side by side and A lands first (0 deletes a test file A's test leans on), then B, then C. A, B and C are all in before a publish that carries any of them; 0 may go out alone.
 
 ### 0. "Elsewhere" goes (trainworld, with its pipeline readers) - 45 min
 "Elsewhere" is a place's departures minus the mean of its trips out and in. In the new form places send and draw very different numbers, so it would invent trips to nowhere (23% of Brazil's faraway trips, all of Uruguay's).
 **Dropped, not corrected**: a correction needs each direction of every pair in four places and keeps all this for a number no player sees; without it C has no departures to work out and stores one number a place, not two.
-- Sim: `dep`, `leaving_by` (the corridor file gets a new version), `IntercityApi::elsewhere`, `place_elsewhere_split`, `known_trips`, `known_shift`, `near_was` and the copies in `borders.rs` that only they use (`near_scale` and `rule_b` stay). App:
-  `elsewhere` in `demandSums.ts`, `demandWorkerMarket.ts`, `demand.ts`, `intercityView.ts`. Pipeline: `country_parts.py` and its test; `market_zones.build` stops writing `zone_dg`, `zone_dt` (files that have them stay valid).
+- Sim: `dep`, `leaving_by` (the corridor file gets a new version), `IntercityApi::elsewhere`, `place_elsewhere_split`, `known_trips`, `known_shift`, `near_was` and the copies in `borders.rs` that only they use (`near_scale` and `rule_b` stay); reading and refusing on `zone_dg`, `zone_dt`
+  (`build.rs` 194-203, 267); `info()[4]` (`exports.rs:232`) and its print (`market_pack.rs:91`); a selection's last two head numbers (`selection.rs` 427-448, 476, 711-724).
+  App: `intercityHead` (`demandSums.ts:27`, "icSel" 3 + 12 a place becomes 1 + 12) and 153, which find those by position; `elsewhere` in `demandSums.ts`, `demandWorkerMarket.ts`, `demandProtocol.ts:518`, `demand.ts`, `intercityView.ts`.
+  Pipeline: `country_parts.py` and its test. Docs: `demand-market.md` 14-16, `regional.md` 45-47, `data-register.md` 320, `code-map.md` 636.
+- **`market_zones.build` goes on writing `zone_dg`, `zone_dt` until C**: a world run freezes `sim/` but not `pipeline/`, so its older sim would refuse files without them. So 0 needs no empty world queue, and C has one anyway.
 - **Who loses it**: `trip_bands` (its elsewhere lines and `--country-parts`), `survey_targets.py compare` (its three elsewhere lines, and the part added to rows of every distance), the demandview explorer's "Elsewhere" and departures. The
   fit board and the pack gate never read it. In its place `compare` prints how much of the country is built (the rows' people over the field's), so a low figure in a partly built country is explained.
-- Seen by a player: "No intercity trips are modeled here yet." (`CityInspector.tsx:167`) shows whenever a city has no trips with other places, no longer only when it has none to unbuilt ones either.
-- Done when: the three `figures` lines under "Solve work" give master's "market loads hash", t1148 its 4 PASS lines, and the Rust tests pass with only the elsewhere checks gone (`tests.rs` 1646-1653, 3232-3373, `t4632.rs`, `t4199.rs`).
+- Seen by a player: "No intercity trips are modeled here yet." (`CityInspector.tsx:167`) would show for a city with no trips to other places: for no city today (the fewest is 33 a day each way).
+- Done when: the three `figures` lines under "Solve work" give master's "market loads hash", t1148 its 4 PASS lines, and the Rust tests pass with only the elsewhere checks gone (`tests.rs` 1646-1653, 2979-2982, 3232-3373, `t4632.rs`, `t4199.rs`).
+  The loads hash can't see a shifted selection answer, so also **one game run** on the typical save (`play.mjs`), in the tree and in master: open the same selection with longer trips; its totals, places and far zones are the same.
 - T-6730 gets smaller: `zone_ag`, `zone_at` and `--abroad` were only for this number, so its B, C and F drop them. Compared: T-5998, which built half of it, 41 + 25 min.
 
 ### A. The border fit keeps its near level (world data) - 20 min
 - `pipeline/border_fit.py#Inputs`: `NEAR_LEVEL` US 0.910, JP 0.802, open area 1.149, default 0.856, beside `FAR_LEVEL` (60-63), read by a `near_levels` like
   `far_levels` (146-148) in place of 242-244. `open_area` is still read from the rule. One test beside `test_the_far_level_is_the_fits_own`.
+- `test_border_fit.py:15` takes `tiny_field` from `test_country_parts.py`, which 0 deletes: copy it into `test_border_fit.py` and drop the import.
 - Before C, or the fit silently reads 1.0. Done when `border_fit.py --dry` prints the same tables before and after. Compared: T-7609 33 min, T-7577 47, both several times the size.
 
 ### B. Domestic pairs ask for their own leaving weight; no figure moves (trainworld) - 45 min
@@ -213,12 +215,11 @@ limits: ok. No fixed speed or memory number. One limit goes, `CurveInvariant`: i
 handover is unchanged.
 
 ## Deleted in C (landing 0 lists its own)
-- `longhaul.json`: the `domestic` block with every level. `domestic_by_country` in the registry rule, Rust and TypeScript. No second model stays; saves hold none of this.
+- `market_zones.build`: `zone_dg`, `zone_dt` (and in `checks/market_check.py:69`); files that have them stay valid. `longhaul.json`: the `domestic` block with every level. `domestic_by_country` in the registry rule, Rust and TypeScript. No second model stays; saves hold none of this.
 - `longtrip_fit.py`: `fit_level`, `europe_pair`, `fit_levels`, `level_table`, `group_of`, `members`, `domestic_by_group`, `level_groups`, `national_rows`, `band_parts`, `group_rates`, `at`, `spread`,
   `as_total`, `scenario(levels=)`, `--fit`, `--levels`, `--out`, `LEVEL_BANDS`, `TRUST`, `SIDES`, `MIN_DAY`, `MIN_VOTES`, `VOTE_KM`; `--fit` in `tools/worker_allowlist.py:61`. `--check` and `Market` stay.
 
 ## Tests that change
-
 | Test | Now | After |
 |---|---|---|
 | `tests.rs:718` `RULE` | no `domestic` | `domestic` 1 and `domestic_fall` 1.4; every made-up world shares it |
@@ -231,7 +232,6 @@ handover is unchanged.
 | `test_market_zones.py` (new) | - | `fh` doesn't change with the zone list; F is 0 where nobody lives 300 km off; a changed W redoes no row, a changed L every row |
 
 ## Text
-
 Wiki `wiki/between-cities.md` line 5, last two sentences ("Domestic trip levels are set per region: ... a lower level for the longest trips.") become: "Trips inside a country follow the same two rules
 everywhere. For nearby trips it counts how many of the people around you live in your country: nearly all of them in the middle of the US, about one in ten in Luxembourg. For trips of 300 km and up it
 counts how much of the country lives that far away, so a big spread-out country has many and a small one has none. Those trips are then shared out: bigger and denser places get more, and a place twice as
@@ -245,7 +245,7 @@ Docs: `docs/regional.md` 23-52 (rule, numbers, the border rule), 73-83 (resort b
 
 ## Plan-check answers not given above
 - visible: as asked. The form (how many, then where; twice as far, 60% fewer) and the density strength are her calls of 12-24.
-- the third plan check's seven fixes are in; landing 0 is new since then. readers: inventory section 1, checked by the plan check on e64afcebc.
+- the fixes of the third check (seven) and the fourth (three, on landing 0) are in. readers: inventory section 1, checked by the plan check on e64afcebc.
 - goal D6 is not this task's; the tag should go (T-5549 and T-7559 hold it). goals: none further away.
 
 ## Risks
