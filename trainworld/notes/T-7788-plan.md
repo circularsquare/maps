@@ -1,0 +1,4 @@
+# T-7788 plan
+
+**Call made mid-build, 12-25 11:23 (orchestrator, answering t7788's question 1):** Leave market-rows.json: world data's running job rewrites it and has it uncommitted in the main tree. The reader must accept rows with and without dep (an unknown key ignored, no fallback path), so either order works. Whatever writes the rows stops writing dep now, unless an older frozen sim still needs it, as with zone_dg and zone_dt: check that, and if it does, leave it written until C and say so in the report. Question: "Landing 0 drops dep. Tracked market-rows.json still has dep in every row. Should I strip just that key in place or leave this generated file to the next rows run on master? I would leave it for regeneration to avoid conflicting with world runs unless the no-data goal requires stripping now."
+
