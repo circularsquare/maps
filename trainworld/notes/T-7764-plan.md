@@ -17,7 +17,7 @@
 Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands first. One landing. The game runs behind it are in `artifacts/trainworld/scratch/t7764/` (`proof-*.txt`, `cause.mjs`,
 `mates-*.txt`, `reload.mjs`: r1.txt, r2.txt, r1f.txt, r2f.txt), on master's built WASM.
 
-## At the top
+## At the top (rounds 1 to 3; round 4 replaces it: saved detours are left as they are)
 - **No line on the two player saves changes** (typical: 44 open two-way lines, 533 middle stops; big: 320 lines, 5,404 middle stops).
 - **Other saves with the detour do change when loaded, with no edit by the player**, saves from current builds included: loading already
   re-splits lines whose stops serve one way (`settle_lines`, R44). On two shared networks that is 7 stops on 6 lines: Hong Kong 610;
@@ -30,7 +30,7 @@ Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands f
 
 ## Round 4: a click adds only the station clicked (replaces rounds 1 to 3 and the rule and steps below them)
 **Anita, 12-25 13:35, on the three questions:** one click per station also where the line passes both ("yes i said this"); saved lines with a detour: "leave them"; the hover over a one-way station says "One way stop" before the click: "yes". So this round is what gets built; round 3 is not finished on its own.
-Read only, nothing run. Anita, 12-25 13:10: "clicking it should probably just add that one way stop at one way station ... you have to click again if u want it to use some othe runrelated one way station."
+**A builder reads this section only**; everything outside it is the record. Read only, nothing run. Anita, 12-25 13:10: "clicking it should probably just add that one way stop at one way station ... you have to click again if u want it to use some othe runrelated one way station."
 
 **Rule: clicking a station adds that station, for the directions its own platforms serve.** No other station of the complex is taken unless the player clicks or picks it.
 - A one-way station is one where no platform of the station itself serves the other way: a station on one-way track, or one platform on one track of a pair. A four-track station with its two ways on
@@ -38,7 +38,7 @@ Read only, nothing run. Anita, 12-25 13:10: "clicking it should probably just ad
 - Exceptions: a line's end (both runs stop there, trains turn, as today), and stand-ins already stored.
 - R44 becomes (22 words): "An Auto stop serves the directions its own station has platforms for; a neighbor serves the other only as a stored stand-in." R67 drops "or its R44 partner". Rules: 0 added.
 - **This reverses an earlier decision of hers, 11-21** (T-3960 "decision 3", in the comment of `t3348_split_legs_stop_each_way_on_its_own_leg`: one click makes a two-way stop with the other
-  track's station). It goes back to her words of 11-17 (notes/T-3565.md: separate one-way stations, each stopped at once per round trip). She should hear that before t3348's expected result changes.
+  track's station). It goes back to her words of 11-17 (notes/T-3565.md: separate one-way stations, each stopped at once per round trip). She confirmed it 12-25 13:35, so t3348's expected result changes.
 
 ### What goes
 - Rounds 1 to 3 in the tree, but for what the last section keeps.
@@ -54,7 +54,24 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 - **List:** two rows, each with a half dot, "Trains stop here one way only."
 - **Timetable, riders:** each run stops at its own station and passes the other: no wait, riders or departures there (`Run::away`). Riders board and leave at each station for its own direction. The complex still joins them.
 - **The track chip** still offers the neighbor on the first row, which gives one row served both ways.
-- A click on a neighbor that is a stored stand-in makes it a stop of its own for that run. `one_way_stop_in` has this already ("standing in for another station in one run only"); a plain click uses the same branch.
+- **A click on a station that stands in for another** (from a save or the track chip). One function, `stand_in_to_stop(runs, station)`: the run's stop there becomes a stop of its own, in the same place in that run;
+  the station it stood in for keeps its other run. No search, no pricing.
+  - `best_runs` calls it first, when the clicked station is a one-way station. The hover, `add_stop` and the batched `toggle_stops` all get their runs from `best_runs`, so neither goes around it.
+  - The platform button of a one-way station (`plan_click`) calls it too, before it pins the platform. Without that the station counts as on the line (`on_line`) and gets a second visit.
+  - A station with platforms both ways is added as usual, for both runs, and the stand-in drops as it is now listed (`autofill_in` does that today). Another node of the same station is still the same stop: `tapped_stop` takes it out (`t4909`).
+  - `one_way_stop_in` calls the same function for a shift-click, and keeps setting `one` where the station could serve both ways. Its own copy of the code goes.
+
+### Shift-click
+**One rule: a shift-click switches a stop between both ways and one way. A one-way station can't be switched to both ways.** For a one-way station:
+| The station is | Shift-click | Tag |
+|---|---|---|
+| not on the line | adds it by `add_stop_in`, as a click does (today only stations on one-way track) | "One way stop", "Click to add a stop"; no shift line |
+| on the line, one run | refused: "Trains stop here only going the other way." (`OneTrackStop`) | no shift line (`oneRun` has it, as today) |
+| on the line in both runs, by a stand-in or a kept detour | becomes one way: a stand-in drops; at its own node, the quicker of the two runs keeps it (today's code) | "Shift click to stop one way only", which is true |
+| standing in for another station | becomes its own stop (above) | as a station not on the line |
+| an end of the line | as today (`one_way_end`) | as today |
+- The early return for a station that is neither `can_one_stop` nor `leg_stop` goes, so one platform on double track follows the same table. `one` is set only where `can_one_stop` holds.
+- Loops and exact lines: as today. The game offers no shift-click on a loop's stops, and on an exact line it is a waypoint. Stations with platforms both ways: as today.
 
 ### Cases
 | Case | Today | After |
@@ -64,7 +81,7 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 | Station with platforms both ways | both ways | same |
 | Whole list set, new line, line dragged onto a station | same fill | same rule, since all go through `autofill_in` or `best_runs` |
 | Two-way loop past a pair | each lap its own, one click | two clicks |
-| Shift-click on a one-way station | adds it one way; on the line, toggles the neighbor | same as a click; on the line it is refused, "Trains stop here only going the other way." |
+| Shift-click on a one-way station | adds it one way; on the line, toggles the neighbor | the table above |
 
 - **How common:** the station tool lays platforms for both ways on double track. One-way stations come from tracks laid apart, each one way, or from the Single platform button. I found nothing in the game that lays
   whole lines: a new line from a track starts at that track's own stations. How many such stops saves hold is not counted.
@@ -75,11 +92,22 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 ### Lines in saves and lines already built
 - A stand-in is stored on the run's stop (`RunStop.node` differs from `serves`), in saves too. It goes only when the player takes the stop off, picks another, or clicks the neighbor, or when the
   neighbor is removed, leaves the complex or stops serving that way (then the run passes).
-- **Both runs listed at the same one-way station** (the detour lines, and shift-clicks to both ways): with no neighbor to propose, today's re-split would drop one direction on load. So `autofill_in` keeps
-  both where the old runs have both. `resplit` first takes out a run's copy where its stored path no longer stands there (`path_stands`), which is the case of track just made one way.
-- **Saves from before stand-ins were stored** can list the station in both runs while the way back stands at the neighbor. On load of a save older than this change, that neighbor is written as the stand-in: read
-  from the stored path, no search (`t5674_reload_resplits_and_routes_predating_line` keeps its result).
-- **So saved detours are not put right on opening**, though Anita said "i guess so?" to that at 10:13. Hong Kong 610 and the five trams keep theirs until the player takes the stop off and adds it again.
+- **Both runs listed at the same one-way station** (the detour lines, and shift-clicks to both ways): `autofill_in` keeps both where the old runs have both. Before that, `resplit` takes out a run's copy where the
+  run's stored path still runs but no longer stands there (`path_stands`): track just made one way. It never looks for a neighbor.
+- **Old saves. Rule: a line keeps every stop its stored route makes.** One function, `stops_on_route(net, runs, path of the run, stops that run should make)`: for each such stop between the ends, on an open simple
+  line, that the path doesn't stand at, take the nearest station of the complex that serves that way and that the path does stand at, unless it is listed or taken, and store it as the stand-in. It only adds or moves, never drops.
+  - **Where, once:** at load only, in the loop over lines in `reload_with` right after `migrate_runs`, before `keep_backs`, the fills and `settle_lines`. So before any `autofill_in`.
+  - **Which stops a run should make**, with no save level asked:
+    - The save holds runs: the stops that run lists. A stop it doesn't list is one it passes, and stays so. That matters: in a new save a run may pass a neighbor the player never clicked, and the path alone can't tell
+      passing from stopping. `t5674_reload_resplits_and_routes_predating_line` is this case (both runs list N, the way back stands at S) and keeps its result.
+    - The save holds no runs, so `migrate_runs` made them: every listed stop, for both runs, but those marked one way (`ones`) and, in a 0.4 save, stations on one-way track (0.4 served them once, `keep_leg_stops`).
+      `migrate_runs` returns those lines with their saved picks, instead of a yes or no. This covers a stored return whose stop `derive_run_exact_stops` skipped.
+  - **Which path:** the way out as stored. The way back as stored; if none is, the other tracks of the way out, which `partner_back` already works out (the mapping becomes a function of its own; only its "stops fit"
+    test fails today). Run 1 then starts from what it stands at, and the fill keeps those as stored stand-ins.
+  - **No way back by either** (tracks laid apart, nothing stored): the fill in `reload_with` routes one, as today. That route is read the same way, and the line is routed again only if a stand-in came out of it.
+  - A pick saved in such a file is used where the path stands at it; else the nearest, as today.
+  - A second load changes nothing: the runs are stored by then. Work: a walk along each path of an open line that lists a one-way station, at load only.
+- **So saved detours are not put right on opening**, as Anita decided ("leave them", 13:35). Hong Kong 610 and the five trams keep theirs until the player takes the stop off and adds it again.
 
 ### The hover
 - **Stations the line's trains pass:** the tree's floor there is the one this rule needs (the other run may pass), and its counts are all under master's, `autofill_in` and `rcs`: Hong Kong 61:1527 8 and 28
@@ -97,34 +125,60 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
   If that is over too, stop and report both.
 - **What is lost:** the place can be a stop or two off the quickest. On the click, R77 then compares up to three orders and takes a quicker one; the hover leaves that out already (E25).
 - **Boston's answer:** 34th St between two stops, served by the way back only. The quickest such place is 11 (+2,077 s, a 62 km detour one way); the short list may give one near it. Today: at the line's end, +7,107 s, both ways.
-- D4's row gets one exception: such a station takes the place that looks quickest. Count its words. R44's "unless" goes, so the rules don't grow.
+- **D4 becomes (30 words):** "A free click picks the quickest slot and platform, by estimate where no train passes a one-way station; after a waypoint it keeps the requested order, splitting the hop's waypoints."
+  (One `;` and no when, if or unless, so `checks/track-rules.mjs` takes it.)
 
 ### What the player sees
 - After the click: the half dot and "Trains stop here one way only." are there already.
-- Before the click nothing says it: the tag shows the name, "Click to add a stop" and "Shift click to add a one way stop". On a one-way station that last line now says the same as a click, so it goes there.
-  Showing "One way stop" (`stopMarkers.oneWay`, used for buses) under the name would say it. **That row wasn't asked for, so it waits for her yes.**
-- Changelog, raw: "Clicking a one-way station adds only that station. Click the station on the other track to stop there too."
+- **Before the click (Anita: yes):** the tag shows the name, "One way stop" (`stopMarkers.oneWay`), then "Click to add a stop". The line "Shift click to add a one way stop" goes there, as it is the same as a click.
+  - **Signal:** the third number of each `marker_tiers` row. It is always -1 today and the app skips it. It becomes 1 for a one-way station, by `one_way_station(n)`: the node is `way_limited` and no other node of its
+    station serves the other way. The click, the hover's places and the tag all ask that one function.
+  - `tiersFrom` also returns those stations, and `stopMarkers.ts` keeps them with the tiers from the same answer. No new query, nothing stored in the game.
+  - `stop_tiers` and `loop_tiers` write rows with the same small helper, so `stop_tiers` stays equal to the other two together. In their comments "in-use stand-in" becomes "another node of the same station in use", and "stand-in pick or swap" goes.
+  - Shown where the station can be added; not on refused stations or on stops of the line, which have the half dot.
+- Changelog, `--area track --task T-7764`, raw: "Clicking a one-way station adds only that station. Click the station on the other track to stop there too." The tree's round 3 line goes.
 
 ### Tests (none added by name)
 - Change with Anita's yes: `t3348_split_legs_stop_each_way_on_its_own_leg` (one click one way, second click the other), `t3348_one_track_pair_on_double_stops_both_ways`, R44's test, the `kerbside_complex` tests in
-  `runs_tests.rs`, `t7618_a_bound_drops_no_winner` (one-way legs: at most 4 priced). Tests that need a stand-in get it from the track chip (`set_stop_pick`). Any other test that changes: stop and report old and new.
-- Must hold: `t4909`, `t5674_reload_resplits_and_routes_predating_line`, `t7526_a_04_stop_on_one_way_track_stays_one_way`, the `t7661` tests, and `same_pick` in `t7618` (the short list is the same with bounds on and off).
-- Add to R44's test: a stored stand-in and a both-ways stop each survive another stop added, a track edit elsewhere on the line, and save and load; track made one way under a stop drops the run that can't serve it; a loop, both clicks.
+  `runs_tests.rs`, `t7618_a_bound_drops_no_winner` (one-way legs: at most 4 priced). Any other test that changes: stop and report old and new.
+- **Tests that only need a stand-in to exist** write it into the line's runs as a save would hold it (an Auto `RunStop` with `node` the neighbor), through one helper. `t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct`
+  is one: all its assertions stay. Its last one wants both runs at M1 after Construct, so M2 can't come from `set_stop_pick`: that pins it, and a picked platform stays (goal Track 6).
+- Must hold: `t4909`, `t6392_migration_keeps_partner_when_neither_run_serves_a_stop`, `t5674_reload_resplits_and_routes_predating_line`, `t7526_a_04_stop_on_one_way_track_stays_one_way`, the `t7661` tests, and `same_pick` in `t7618` (the short list is the same with bounds on and off).
+- Add to R44's test: a stored stand-in and a both-ways stop each survive another stop added, a track edit elsewhere on the line, and save and load; track made one way under a stop drops the run that can't serve it; a loop, both clicks; a click on a stored stand-in, alone and in a batch of two
+  clicks, and on its platform button, for one-way track and for one platform on double track; each row of the shift-click table.
+- Add to the `t5674` reload test: the same line saved without runs, with a stored return and without one (one platform on each track of a pair); a run that passes a neighbor it never listed still passes it after a load.
 - `proof.mjs` C22 and S35: as loaded, unchanged from the save. After taking the stop off and on: one way, no detour. `edit-work.mjs` typical and big: no more work than master.
 
+### Production files (the current list)
+- `sim/src/track/runs.rs`: `autofill_in`, `resplit`, `resplit_routed`, `PathHint`, `seed_empty_lap1`; `path_stands`, `stand_in_to_stop`, `stops_on_route` (new)
+- `sim/src/track/perdir.rs`: `one_way_station` (new); `way_group`, `serving_members`, `stand_nodes`; `serving_station` goes; `partner_back`'s mapping split out
+- `sim/src/track/wasm/stop_places.rs`: `StopPlaces`, `new_ways`, `best_runs`
+- `sim/src/track/wasm/lines.rs`: `add_stop_in`, `add_stop_with`, `one_way_stop_in`, `served_both_ways`, `slot_cand`, `toggle_stops` (reads only), `passed_stations`, `stopped_at`, `tiers_in`, `loop_tiers`, `search_hint` goes
+- `sim/src/track/wasm/platforms.rs`: `click_visit` (reader of `stand_nodes`), `plan_click`, the tree's `search_hint` call goes
+- `sim/src/track/save/migrate_runs.rs`: `migrate_runs`; `sim/src/track/world/load.rs`: `reload_with`; `sim/src/track/world/impact.rs`: the `resplit` call
+- `app/src/map/stopMarkers.ts`: `tiersFrom`, the tag
+- `docs/track-rules.md` R44, R67, D4; `docs/track-and-service.md` "Per-direction stops" and "Stations on one-way track"; `docs/ui-building.md`, the shift-click paragraph; `changelog/next.json` by `changelog.py`
+- Tests: `runs_tests.rs`, `wasm/perdir_tests.rs`, `wasm/stop_edit_tests.rs`, `wasm/station_join_tests.rs`
+
+### Done
+`agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `hover-count.mjs` on the four stops, `proof.mjs` C22 and S35, `edit-work.mjs` typical and big, one look at the tag in the
+running game, `node trainworld/checks/gates.mjs --change fix`.
+
 ### Order, time, 0.5.2
-Step 1 the hover (45 minutes), 2 the rule and deletes (45), 3 saves (30), 4 G and loops (30), 5 tests, docs, proofs (45): **about 3 and a quarter hours**, plus review. It fits before the evening of 12-27 if Anita confirms in time.
+Step 1 the hover (45 minutes, being built), 2 the rule, deletes and shift-click (60), 3 saves (60), 4 G and loops (30), 5 the tag (20), 6 tests, docs, proofs (55): **about 4 and a half hours**, plus review (it was 3 and a quarter).
+It still fits before the evening of 12-27.
+**Step 1 as being built stands.** One detail for step 2: in the tree `StopPlaces::new` and `new_ways` ask `way_limited`; that becomes `one_way_station(n)`, so a four-track station still gets both ways. `one_way_kept` beside it stays.
 **Smaller part of this round:** none alone. The rule without 3 drops directions in saves, and without 4 G misses stations.
 
 ### Is round 3 a step or a detour?
-**Mostly a detour: skip it if she confirms this round in time.** Round 3 is about choosing a good neighbor; her rule chooses none.
+**Mostly a detour, and skipped: she confirmed this round (12-25 13:35).** Round 3 is about choosing a good neighbor; her rule chooses none.
 - **Kept from the tree:** `path_stands`, `resplit` being given both stored paths, "does a stored path pass the clicked station" (now used for the hover's short list), `hover-count.mjs` and its counts.
 - **Changed:** `new_ways` (the other run may always pass), R44, the docs paragraph, expected test results.
 - **Deleted:** the function that picks a neighbor, the unpassed flag from `search_cycle`, the way-back search for stand-ins, the loop laps' passing test, the stored pick of round 2 B, the fresh-route repair.
 - **Round 3 can go out first if this misses 0.5.2.** On a click it does nothing she'd dislike more than today: a stop trains pass no longer pulls them onto a detour, a neighbor they pass still comes with the same
   click, a station they don't pass is filled as today. One thing it does that this round doesn't: it puts saved detours right on opening, where such a stop goes from two directions to one.
   Left on it: the loop part, two scenes, R44's two cases, docs, the full suite, review. Its cost is code deleted later and R44 worded twice.
-- **Deciding point:** if she hasn't confirmed by midday on 12-26, or step 1 misses both ways, finish round 3 for 0.5.2 and take this one after.
+- **Deciding point:** only if step 1 misses both ways: then finish round 3 for 0.5.2 and take this one after.
 
 ## Round 2: after the code review (replaced by round 4, kept for the record)
 Both findings hold. Neither needs a new search on a hover, a new saved field or a save level.
@@ -294,7 +348,7 @@ listed stop serves it."
 `served_both_ways` (shift-click) still finds the nearest serving station, passed or not: there the player asked (round 2 B). `stop_ways` is unchanged:
 it offers the complex's platforms, but shows no chip where run 0 neither passes the stop nor has a stand-in (as on master). Waypoints have no stand-ins, so nothing changes for them.
 
-## Readers (grep, master)
+## Readers (grep, master; of the older rounds)
 Owner of the stand-in choice: `autofill_in`.
 - `serving_members`: runs.rs:801 (owner), perdir.rs:135 (`serving_station`), perdir.rs:519 (`stop_ways`, choices), wasm/stop_places.rs:81 (`new_ways`,
   stays, round 3); test runs_tests.rs:756. `serving_station`: wasm/lines.rs:1529 (`served_both_ways`). `one_way_kept`: wasm/stop_places.rs:71
@@ -355,7 +409,7 @@ Then one game run in the tree, by full path (`proof.mjs` now takes the WASM fold
 Each line's first row (as loaded) should already be without the detour; master's figures are in the table above. The conversion itself could only
 be imitated, so a line that still has the detour as loaded, or serves its stop neither way, is a stop-and-report.
 
-## Production files
+## Production files (replaced by round 4)
 - trainworld/sim/src/track/runs.rs#autofill_in#resplit#resplit_routed#seed_empty_lap1#PathHint and the pass helper (new)
 - trainworld/sim/src/track/world/impact.rs (stale check, refill, `seed_empty_lap1` call)
 - trainworld/sim/src/track/world/load.rs (the old-return fill; the two `seed_empty_lap1` calls)
@@ -372,7 +426,7 @@ be imitated, so a line that still has the detour as loaded, or serves its stop n
 Order: T-7744 lands first. In its tree `new_ways` and every `Run0` call are as on master; only `floors` and `choose` differ. Tree t7799 changes
 track-rules.md: whichever lands second rebases.
 
-## Done
+## Done (replaced by round 4)
 `agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, the two counts and the game run above,
 `node trainworld/checks/gates.mjs --change fix`.
 
