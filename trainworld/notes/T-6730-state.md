@@ -76,6 +76,16 @@ finalized, we aren't looking at that yet. just go ahead with resolving with no c
      - What assumes levels: border_fit.py's read of the rule's near level and open-area list, and its domestic legs in
        "today's legs"; in the unbuilt landings, the text "at home: today's rule, untouched", the border weight kept as
        the weight at home, E's helper and G's "a scenario is levels only". B, C, D, F do not.
+   - 12-24, late: T-7600's session asked, at her request, how holiday places would work for trips abroad (its lean: a
+     boost that multiplies a place's draw, same shape as the density boost, nearby and faraway). My answers, a view:
+     - Her 12-17 calls already cover it and say "add", not "multiply" (T-6730.md "Her 12-17, on resorts"; this plan's
+       "L2. Visitors"; T-6846): visitors added to a place's draw, nearby and faraway both, one count per place with a
+       share from abroad. Asked that session to show her those words, since she may want something different now.
+     - Inside the sharing, so it moves trips and adds none. Between two counted countries the total is the real count
+       either way; holiday places decide where in the country the trips land. Border numbers into holiday countries
+       fall after a refit; only uncounted pairs and the lift move in trips. Not measured.
+     - Order: any, as long as the border fit is rerun in the same update as a change to the weights abroad. A rerun
+       is not a second round of design. She had doubted the "tuning abroad twice" claim; I agree with her doubt.
    Reruns: scratch `r11_levels.py <tag> <near, or -1 to keep> <far>` then `r11_compare.py`, about 10 s each; output
    r11_compare.txt. The ninth pass's own files are untouched.
 
