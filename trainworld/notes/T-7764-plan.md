@@ -1,5 +1,7 @@
 # T-7764 plan: a line only borrows a neighboring platform its trains already pass
 
+**Anita's calls, 12-25 about 10:13, in chat:** "yeah that makes sense. lets do the change. in a way that doesnt introduce any weird heavy checks as usual. / for fix on open: i guess so? is that a quick / harmless change?" So: (1) R44's new meaning and wording are yes. (2) Lines that already have the detour are put right on load, as step 3 has it: one extra route search for each such line and nothing for any other; if it turns out to cost more than that, stop and report. (3) No heavy checks: the new test walks only the path the line already has in hand. If the hover count on one-way track goes up, stop and report instead of adding a second way to skip places.
+
 Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands first. One landing. The game runs behind it are in `artifacts/trainworld/scratch/t7764/` (`proof-*.txt`, `cause.mjs`,
 `mates-*.txt`, `reload.mjs`: r1.txt, r2.txt, r1f.txt, r2f.txt), on master's built WASM.
 

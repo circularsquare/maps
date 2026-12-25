@@ -115,7 +115,7 @@ Everything else you decide. Say in your report what you chose and why when someo
   |---|---|
   | UI, text, CSS | typecheck + 1 screenshot (about 5 min); no benchmarks |
   | App logic | typecheck + 1 game run showing the fix; no benchmarks |
-  | Edit speed | the above + 1 count of the edits' work, `node trainworld/checks/edit-work.mjs <tree> --saves typical` (about a minute, the tree against master; the big save takes 10-30 and is left out until T-7775 makes it quick; build the tree's WASM first), verdict in the report; no timed run |
+  | Edit speed | the above + 1 count of the edits' work, `node trainworld/checks/edit-work.mjs <tree> --saves typical` (about a minute, the tree against master; build the tree's WASM first), then once with `--saves big` before the report (about 4 minutes), verdict in the report; no timed run |
   | Trip figures, sim | Rust tests (`agent_cargo.py test --full` when the change moves routes or capacity); no figure diff, the landing runs it; a speedup adds the same `edit-work.mjs` count, no timed run |
   | Loading, memory | the above + 1 `perf_bench` run, judged on bytes and memory, never on seconds |
 
