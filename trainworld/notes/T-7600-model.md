@@ -74,11 +74,16 @@ Every long trip, by any way of travelling, is one of four kinds.
   airport's), hotel rooms or nights (Eurostat by region), attraction visits (attractions.json). The trips abroad session was
   asked 12-24 how it would do holidays abroad.
 
-## Known misses
+## How close it is (exact count, 126 countries)
 
-- Norway, Sweden, Finland make less than half the real faraway trips. Russia and Brazil make about twice as many.
-- Nearby trips: Ireland and Austria too high, the Netherlands too low, Turkey, India and Brazil about double.
-- Beijing to Shanghai falls well under real.
+| Typical country is off by | Today | New model |
+|---|---|---|
+| Trips over 300 km | 1.96x | 1.55x |
+| Trips of 100-300 km | 1.41x | 1.51x |
+
+Known misses: Norway, Sweden and Finland make about half the real trips over 300 km; Russia and Brazil about twice too many or
+near it. At 100-300 km the Netherlands and Switzerland are at about half, Turkey, India and Brazil at more than double. Beijing to
+Shanghai falls well under real.
 
 ## Inconsistencies (12-24: she agreed 1 to 3 are to be fixed: 1 and 3 with trips abroad, 2 with the holiday work;
 4 is solved by the size of the nearby domestic pot, her call)
@@ -95,8 +100,7 @@ abroad (one income per country, her call).
 
 ## Open
 
-1. The exact run of the whole model (running 12-24). The figures so far are a quick version.
-2. The build plan and its check. 3. Her go.
+1. The build plan and its check (being drafted 12-24, night). 2. Her go.
 
 ## When it is built
 

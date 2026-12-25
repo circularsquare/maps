@@ -522,5 +522,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   numbers, one check. Machine time: faraway only about 1 h (rows 8 min, corridor file, checks; the exact count 45 min
   beside it); with nearby too, the zone files as well (5,912 s on 4 jobs), about 3 h. Trips abroad must be refitted
   after it, so I suggested the order: this model, holiday places, then trips abroad.
+- 12-24, night: the chosen model is counted exactly and all-trips.png is on it (exact.py rewired the drawing scripts to pot.json).
+  Running: the plan draft (s2/inventory/plan-draft.md). Then: review it, move it to notes/T-7600-plan.md, plan check, show her.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
