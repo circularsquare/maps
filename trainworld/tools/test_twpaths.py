@@ -162,6 +162,25 @@ class WriteGuard(unittest.TestCase):
                                creationflags=subprocess.CREATE_NO_WINDOW)
             self.assertIn(want, r.stdout, r.stderr)
 
+    def test_scratch_and_planning_scripts_start_idle(self):
+        site = self.base / "site"
+        site.mkdir()
+        # sitecustomize loads after the venv's .pth, whose guard is the main tree's copy
+        (site / "sitecustomize.py").write_text(f"import sys\nsys.tw_write_guard = False\n{twpaths.pth_line(TWPATHS)}\n", encoding="utf-8")
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("TW_")}
+        ask = "import ctypes\nprint(ctypes.windll.kernel32.GetPriorityClass(ctypes.c_void_p(-1)))\n"
+        for folder, idle, body in (("artifacts/trainworld/scratch/t1", True, ask), ("trainworld/notes/T-1", True, ask),
+                                   ("trainworld/tools", False, ask), ("artifacts/trainworld/scratch/broken", False, "print(0)\n")):
+            script = self.base / folder / "probe.py"
+            script.parent.mkdir(parents=True)
+            script.write_text(body, encoding="utf-8")
+            if body != ask:   # the script's folder comes first on sys.path; the hook's failed import must not stop the script
+                (script.parent / "ctypes.py").write_text("raise RuntimeError('broken')\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(script)], env={**clean, "PYTHONPATH": str(site)}, capture_output=True, text=True,
+                               timeout=60, creationflags=subprocess.CREATE_NO_WINDOW | subprocess.NORMAL_PRIORITY_CLASS)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(int(r.stdout) == subprocess.IDLE_PRIORITY_CLASS, idle, folder)
+
     def test_a_worker_run_stays_one(self):
         got = self.run_child([("write", "tree/a.txt"), ("forget", ""), ("write", "outside/a.txt")],
                              TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))

@@ -3,14 +3,14 @@ cores claimed in the ledger for the run and released after (not for `check`, bel
 Diagnosis workers may rerun only failing tests by full path (automatic --exact), at most three runs in total.
 
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--demand|--all-features] [--verbose|-v|-q|--quiet]
-                                                   check the selected suites before claiming cores (all checks for full runs),
-                                                   refusing any #[test] or #[cfg(test)] under sim/src/bin/ (tests live only in the lib);
-                                                   then cargo test --profile agent --lib; also --features demand --lib when
+                                                   cargo test --profile agent --lib; also --features demand --lib when
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
                                                    --verbose/-v streams full output).
                                                    T-5781: without --full, only the tests of the modules whose files the tree
                                                    changed (changed_test_filters); the landing runs --full once it is on master.
+                                                   --full runs `check` (below) before it claims cores; a filtered run doesn't: its own
+                                                   build finds the same errors
                                                    --full is skipped when it passed on this sim/ before: a worker's by its tree's stamp
                                                    tw-sim-tested, others (every suite, whatever changed) by master_tests.py's record
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--save <path>] [--skip <name>] [--ignored] [--nocapture] [--secs N]
@@ -34,10 +34,11 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
     python trainworld/tools/agent_cargo.py [--tree <name>] check
                                                    cargo check of everything the two suites and the two WASM modules compile (T-4996):
                                                    no code generation (lib tests after an edit: 17 s, where the test build takes
-                                                   minutes, T-5738); run once before reporting a sim/ change.
+                                                   minutes, T-5738); run once before reporting a sim/ change. Refuses any
+                                                   #[test] or #[cfg(test)] under sim/src/bin/ (tests live only in the lib).
                                                    It claims no cores and so never waits for them (T-5753): CHECK_JOBS jobs at
                                                    the below-normal priority of every agent build. A pass with no extra
-                                                   arguments stamps tw-sim-checked; tests and checks reuse it for unchanged sim/
+                                                   arguments stamps tw-sim-checked; full tests and checks reuse it for unchanged sim/
     python trainworld/tools/agent_cargo.py [--tree <name>] checked
                                                    whether sim/ is as on the merge-base with master or as the last passing
                                                    `check` saw it; a worker's runner asks it before taking a report (T-5755)
@@ -710,7 +711,7 @@ def still_on(sim_hash):
     return False
 
 
-def compile_check(extra_args=(), *, checks=CHECKS):
+def compile_check(extra_args=()):
     """Only a complete pass certifies the sim/ hash taken before the checks started."""
     bad = bin_tests()
     if bad:
@@ -725,13 +726,13 @@ def compile_check(extra_args=(), *, checks=CHECKS):
         print("compile check already passed on this sim/")
         return 0
     env = _cargo_env(CHECK_JOBS)
-    with progress.Progress("cargo check", len(checks)) as status:
-        for extra in checks:
+    with progress.Progress("cargo check", len(CHECKS)) as status:
+        for extra in CHECKS:
             status.step(" ".join(extra))
             rc = subprocess.call([cargo_exe(env), "check", "--profile", "agent"] + extra + list(extra_args), cwd=SIM, env=env)
             if rc:
                 return rc
-    if checked_on and checks == CHECKS and still_on(checked_on):
+    if checked_on and still_on(checked_on):
         write_stamp(CHECKED, checked_on)
     return 0
 
@@ -1105,6 +1106,7 @@ DIAGNOSIS_RUNS = 3
 RERUN_HARD = int(os.environ.get("TW_CARGO_RERUN_HARD", "6"))
 RERUN_WINDOW_MIN = 90
 _FAILED_TEST = re.compile(r"^test (\S+) \.\.\. FAILED", re.M)
+_TESTS_BEGAN = re.compile(r"^(?:running \d+ tests?$|test \S+ \.\.\. )", re.M)
 
 
 def runs_log(sim=None):
@@ -1792,25 +1794,21 @@ def _run(cmd, rest, diagnosis=False):
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
-    if not landing:
-        with progress.Progress("preparing build folder"):
-            seed_target(wasm=cmd == "wasm")
-    if cmd in ("check", "test"):
-        if cmd == "test":
-            suites, skip_note = test_suites(force_demand or (full and not twpaths.worker_run()), changed)
-            # CHECKS begins with the test suites in order, followed by demand-only WASM.
-            rc = compile_check(checks=CHECKS if full else CHECKS[:len(suites)])
-        else:
-            rc = compile_check(rest)
-        if rc and cmd == "test":
-            print("compile errors (above): no test was built or run", file=sys.stderr)
-            if full and still_on(tested_on):
-                master_tests.record(tested_on, ["it does not compile"])
-        if rc or cmd == "check":
-            sys.exit(rc)
+    if cmd == "test":
         if harness is None:
             print("no sim/src module changed against master: no test to run (--full runs them all)")
             sys.exit(0)
+        suites, skip_note = test_suites(force_demand or (full and not twpaths.worker_run()), changed)
+    if not landing:
+        with progress.Progress("preparing build folder"):
+            seed_target(wasm=cmd == "wasm")
+    if cmd == "check":
+        sys.exit(compile_check(rest))
+    if cmd == "test" and full and (rc := compile_check()):
+        print("compile errors (above): no test was built or run", file=sys.stderr)
+        if still_on(tested_on):
+            master_tests.record(tested_on, ["it does not compile"])
+        sys.exit(rc)
     name = f"landing-wasm-{os.getpid()}" if landing else "rust-" + os.path.basename(TREE)
     with progress.Progress("waiting for cores"):
         granted = claim(name, landing=landing)
@@ -1844,6 +1842,9 @@ def _run(cmd, rest, diagnosis=False):
                 if summary:
                     print(summary)
                 print(f"full output: {os.path.relpath(log_path, TREE)}")
+            if rc and not full and not _TESTS_BEGAN.search(chunks[-1]):   # not a test run: rerun limits and notes don't count it
+                print("compile errors (above): no test was run", file=sys.stderr)
+                sys.exit(rc)
             all_failed = sorted(set(_FAILED_TEST.findall(combined)))
             failed = all_failed[:20]
             times = {"compile_s": round(timing.compile_s, 2), "run_s": round(timing.run_s, 2)}

@@ -105,7 +105,10 @@ class BuilderGuardTests(unittest.TestCase):
         args, kwargs = start.call_args
         self.assertEqual(args[0], [builder.git_bash(), "-c", cmd])
         self.assertEqual(kwargs["cwd"], self.tree)
-        self.assertTrue(kwargs["creationflags"] & subprocess.CREATE_NO_WINDOW)
+        self.assertEqual(kwargs["creationflags"], subprocess.CREATE_NO_WINDOW)
+        with mock.patch.object(subprocess, "run") as start:
+            builder.launch(self.run.name, f"node {builder.twpaths.scratch(self.tree).as_posix()}/probe.mjs")
+        self.assertEqual(start.call_args.kwargs["creationflags"], subprocess.CREATE_NO_WINDOW | subprocess.IDLE_PRIORITY_CLASS)
         env = kwargs["env"]
         self.assertFalse(set(gemini_agent.STRIPPED_ENV).intersection(env))
         self.assertEqual(env["TW_WORKER_RUN"], self.run.name)

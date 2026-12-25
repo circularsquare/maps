@@ -220,14 +220,19 @@ def check_launch(data, run, tree, diagnosis=False):
     return bash_refusal(inner, tree, diagnosis)
 
 
+# twpaths.lower_probe does the same for the venv's Python; node has no start-up hook of ours.
+NODE_PROBE = re.compile(r"\bnode(\.exe)?\s+(-\S+\s+)*[\"']?\S*%s" % twpaths.SCRATCH, re.I)
+
+
 def launch(name, command):
     import gemini_agent
     run, state, tree = run_paths(name)
     env = gemini_agent.worker_env(run, tree, task=state.get("task"), diagnosis="diagnosis" in state)
     env.pop(NO_PATHCONV, None)
+    flags = subprocess.CREATE_NO_WINDOW | (subprocess.IDLE_PRIORITY_CLASS if NODE_PROBE.search(command) else 0)
     # Windows needs explicit handles here or the nested Git Bash can lose the tool's output pipes.
     return subprocess.run([git_bash(), "-c", command], cwd=tree, env=env, stdout=sys.stdout, stderr=sys.stderr,
-                          **gemini_agent.hidden()).returncode
+                          creationflags=flags).returncode
 
 
 def _local(path):

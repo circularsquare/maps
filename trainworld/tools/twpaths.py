@@ -15,7 +15,8 @@ sets it). Without it, Refused is raised instead of handing out the real tree
 The write guard (T-5727): every start of the venv's Python, -I too, loads the main tree's copy of this file through
 tw_write_guard.pth in the venv's site-packages and calls guard(), an audit hook refusing (PermissionError) a delete,
 rename, link, truncate or write-open outside writable(). Python only:
-node, git and cmd are not checked. TW_WORKER_RUN and TW_WORKER_TREE are read at import and stay set (worker_run()).
+node, git and cmd are not checked. The same hook starts scratch and planning scripts at idle priority (lower_probe).
+TW_WORKER_RUN and TW_WORKER_TREE are read at import and stay set (worker_run()).
 
     venv/Scripts/python.exe trainworld/tools/twpaths.py install    writes the .pth (once per venv)
 
@@ -165,9 +166,20 @@ def ledgers():
             "pins": m / "artifacts" / "trainworld" / "check-cores.json"}
 
 
+SCRATCH = "artifacts/trainworld/scratch/"
+
+
 def scratch(tree):
     """A worker's folder for the files it writes: artifacts/trainworld/scratch/<tree name>."""
-    return maps() / "artifacts" / "trainworld" / "scratch" / Path(tree).name
+    return maps() / SCRATCH / Path(tree).name
+
+
+def lower_probe(script):
+    """A scratch or notes/ script claims no cores, so it and all it starts run at idle priority, under the claimed builds."""
+    path = os.path.abspath(script).replace("\\", "/").lower()
+    if os.name == "nt" and ("/" + SCRATCH in path or "/trainworld/notes/" in path):
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x40)   # this process, IDLE_PRIORITY_CLASS
 
 
 def _prefix(path, folder=True):
@@ -288,6 +300,12 @@ def guard():
     seen = {"key": None, "roots": None, "busy": set()}   # busy: threads inside writable(), whose own writes pass
 
     def hook(event, args):
+        if event == "cpython.run_file":   # before the script's first line, so no import or tempfile call is under way
+            try:
+                lower_probe(args[0])
+            except Exception:   # an error here would stop the script, and the priority is only a courtesy
+                pass
+            return
         tid = _thread.get_ident()
         if tid in seen["busy"] or (not args[2] & _WRITE_FLAGS if event == "open"
                                                    else event not in _EVENTS):

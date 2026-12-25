@@ -1032,7 +1032,7 @@ def run_logged(cmd, out, env):
     if run_report.stop_by(env=env):
         return run_report.STOPPED
     rc = subprocess.run(cmd, cwd=str(paths().MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                        env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
+                        env=env, creationflags=NO_WINDOW | subprocess.IDLE_PRIORITY_CLASS if os.name == "nt" else 0).returncode
     return run_report.STOPPED if run_report.stop_by(env=env) else rc
 
 

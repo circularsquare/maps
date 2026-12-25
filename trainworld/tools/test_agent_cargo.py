@@ -117,7 +117,7 @@ class TestPlanTests(unittest.TestCase):
         self.assertIn(["--all-targets", "--features", "demand"], agent_cargo.CHECKS)
         self.assertIn(["--lib", "--bins", "--no-default-features", "--features", "demand"], agent_cargo.CHECKS)
 
-    def _run_main(self, argv, changed=(), stamped=False, checks=1, worker="", passed=False, check_rc=0, after="abc123"):
+    def _run_main(self, argv, changed=(), stamped=False, checks=0, worker="", passed=False, check_rc=0, after="abc123", code=None):
         testroot.make(self)   # the run record goes under the maps root's artifacts/ when git is mocked
         orig_sim = agent_cargo.SIM
         with tempfile.TemporaryDirectory() as tmp:
@@ -145,7 +145,7 @@ class TestPlanTests(unittest.TestCase):
                     agent_cargo.main(argv)
             finally:
                 agent_cargo.SIM = orig_sim
-        self.assertEqual(ex.exception.code, check_rc)
+        self.assertEqual(ex.exception.code, check_rc if code is None else code)
         self.assertEqual([c.args[0][4:] for c in m_check.call_args_list], list(agent_cargo.CHECKS[:checks]))
         return m_write, [c.args[0] for c in m_run.call_args_list if c.args and c.args[0][:2] == ["cargo", "test"]]
 
@@ -204,17 +204,17 @@ class TestPlanTests(unittest.TestCase):
             m_write, cmds = self._run_main(["test", "--full"], checks=0, **done)
             m_write.assert_not_called()
             self.assertEqual(cmds, [])
-        self._run_main(["test", "--full"], check_rc=101)
+        self._run_main(["test", "--full"], checks=1, check_rc=101)
         self.m_record.assert_called_once_with("abc123", ["it does not compile"])
 
     def test_a_run_during_which_sim_changed_counts_for_neither_version(self):
         self._run_main(["test", "--full"], checks=3, after="newer")[0].assert_called_once_with(agent_cargo.CHECKED, "abc123")
         self.m_record.assert_not_called()
-        self._run_main(["test", "--full"], check_rc=101, after="newer")
+        self._run_main(["test", "--full"], checks=1, check_rc=101, after="newer")
         self.m_record.assert_not_called()
 
     def test_main_runs_the_changed_modules_tests(self):
-        """T-5781: no test names -> the changed modules' tests, never stamped; no sim/src change -> only the check."""
+        """T-5781: no test names -> the changed modules' tests, never stamped; no sim/src change -> nothing runs."""
         base = ["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]
         mods = {"track/wasm/across.rs": "track::wasm::across", "track/wasm/across_tests.rs": "track::wasm::tests::across_tests"}
         with mock.patch.object(agent_cargo, "sim_modules", return_value=mods):
@@ -263,7 +263,7 @@ class TestPlanTests(unittest.TestCase):
                          ["track::tests::route::", "track::wasm::tests::edit_table_tests::"])
 
     def test_check_first_and_unclaimed(self):
-        """T-5753/T-5755: a compile error ends `test` before any claim or test build; `check` never claims, and stamps
+        """T-5753/T-5755: a compile error ends a full `test` before any claim or test build; `check` never claims, and stamps
         tw-sim-checked (with the hash from before it ran) only when all of CHECKS passed with no extra arguments."""
         testroot.make(self)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agent_cargo, "SIM", tmp), \
@@ -289,7 +289,6 @@ class TestPlanTests(unittest.TestCase):
             self.assertTrue(agent_cargo.stamp_matches(agent_cargo.CHECKED, "abc123"))
             with mock.patch.object(agent_cargo.subprocess, "call") as call:
                 self.assertEqual(agent_cargo.compile_check(), 0)
-                self.assertEqual(agent_cargo.compile_check(checks=agent_cargo.CHECKS[:1]), 0)
                 call.assert_not_called()
             for changed, want in (([], 0), (["trainworld/sim/src/lib.rs"], 0)):
                 with mock.patch.object(agent_cargo, "sim_changed_files", return_value=changed):
@@ -348,8 +347,16 @@ class TestPlanTests(unittest.TestCase):
                 m_write.assert_not_called()
                 self.assertEqual(cmds, [want])
 
-    def test_filtered_demand_checks_both_suites_without_stamping(self):
-        write, cmds = self._run_main(["test", "--demand", "t5418_"], checks=2)
+    def test_filtered_run_with_compile_errors_is_not_logged_as_a_test_run(self):
+        for out, logged in (("error[E0425]: cannot find value `nope`\n", 0), ("running 1 test\ntest a ... FAILED\n", 1)):
+            failed = subprocess.CompletedProcess([], 101, stdout=out)
+            with self.subTest(out=out), mock.patch.object(agent_cargo, "run_cargo_captured", return_value=failed), \
+                    mock.patch.object(agent_cargo, "log_run") as log:
+                self._run_main(["test", "t5418_"], code=101)
+            self.assertEqual(log.call_count, logged)
+
+    def test_filtered_demand_runs_both_suites_without_stamping(self):
+        write, cmds = self._run_main(["test", "--demand", "t5418_"])
         write.assert_not_called()
         self.assertEqual(len(cmds), 2)
 
