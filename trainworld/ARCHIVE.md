@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops (2026-12-24): A loop that changes direction, goes both ways or comes from a 0.4 save keeps its stops on each lap, at any platform facing that lap's way. Full suite 1433 passed, three reviews. Stop edits drawn on loops stay with T-7669. Close check (Neon): done.
 - T-7746 [P3] {L:track-simplify} Go through the bug fixes for patches (2026-12-24): closed without code: 180 of the biggest fixes are marked (notes/fix-review.jsonl, notes/T-7746-*.md): 104 simple, 29 needed, 24 gone, 23 patches, and 16 tasks came of it, T-7747 to T-7763 without T-7759. The 137 left are small and gave little per fix, so they are not read one by one; both late finds were places where the page repeats a rule of the sim, which T-7745 looks for.
 - T-7735 [P2] {L:edit-speed} Adding a waypoint on a long line is quick (2026-12-24): A lower bound on each place's round trip lets the waypoint search skip most places: about 40% less work on long lines, 60% on busy ones. Every route on two player saves is the same as before. Loops follow with T-7744. Close check (Neon): done.
 - T-6306 [P3] {L:trams} Check tram curves against the Vienna report (2026-12-24): closed without code: Checked: 0.5 kept the 18 m curve. Tighter tram curves go in the modes update (T-7581), Anita 12-24.

@@ -28,7 +28,7 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 | T-7200, T-7725 | How long trains wait at the ends; shorter hover for reversing trains | landed 12-24 |
 | T-7726 | A stop you add always goes in | landed 12-24 |
 | T-7727, T-7447 | Waypoints act like stops; crossover price shown in Edit stops | A landed; T-7447 in its tests; B next, C may wait |
-| T-7661 | A line made into a loop keeps its stops | landing |
+| T-7661 | A line made into a loop keeps its stops | landed 12-24 |
 | T-7699 | Removing a port takes that stop off its lines | landed 12-24 |
 | T-7672 | Gaps in drawn lines at sharp corners | landed 12-24, she saw the pictures |
 | T-7729, T-7733 | "Money stands still." out again; lasting intercity note on phones | landed 12-24 |

@@ -214,11 +214,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7647 [P3] {L:small-fixes} The trip explorer's distance fits the points clicked
   - Context: On a long trip the distance and drive are to the whole far zone, while the map draws a line between the two points: Reggio to Messina says 102 km (they are about 15 apart), Cosenza to Reggio 100 (about 144). Seen by world data, no player report.
   - Goal: Distance, drive and the drawn line are about the same two places, or the panel says which zones they are for
-- T-7661 [P2] {L:small-fixes} Making a line loop keeps all its stops
-  - Context: Found from one player's racket-shaped tram (in-game report 1798113797). Right-clicking a stop to make a line with exact stops turn into a loop drops every stop made only on the way back, with no message: 7 of 16 in the scene. In 0.5.1 and on master.
-  - Goal: A line turned into a loop keeps every stop it made in either direction
-  - Other: notes/player-bugs-2026-12-24.md
-- T-7669 [P3] {L:small-fixes} {after:T-7661} Loop stop edits respect one-sided platforms
+- T-7669 [P3] {L:small-fixes} Loop stop edits respect one-sided platforms
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading. Part b must not land without part d: replacing every_pass alone loses a one-sided stop on the stem. A loop drawn stop by stop gets its second lap from autofill_in, not return_lap (T-7661).
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
@@ -761,6 +757,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Shek Pai: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md
+- T-7766 [P2] {L:track-rework} {waits:Anita} A line's end says why it uses one platform
+  - Need from Anita: a-2026-12-24-93: keep the Terminal rule, and the text
+  - Context: Up to 17 player reports from 12-16 to 12-24: a line ends at a station with two platforms and trains use one, though 'Any platform' is lit. Only a Terminal uses both (her 11-30 decision, row E30), and the game says so only once the end is full.
+  - Goal: A player whose line ends on one of several platforms reads why, and what makes trains use both
+  - Other: notes/two-way-stations-2026-12-24.md option 1; read the reason from the route, never guess it
+- T-7767 [P2] {L:track-rework} {waits:Anita} Unreachable stop says when a crossover is what's missing
+  - Need from Anita: OK on the text
+  - Context: Seven players: two-way track meets one-way double track, trains can get in but not back, and the game says 'Unreachable stop' with no place. Its hint, set the one-way track to both ways, may not fix it; a crossover does.
+  - Goal: The stop says why trains can't get back, and the joint is marked
+  - Other: notes/two-way-stations-2026-12-24.md option 2; the mark is step 1 of T-7736, so build it with that or after; check the wiki's Single-lead junctions lines too
+- T-7768 [P2] {L:track-rework} Terminals that still turn trains on one platform
+  - Context: Three reports from 12-19 and 12-20 (1797772809, 1583919420516864131, 1584334823282184302) have a Terminal and still one platform or 15 trains an hour. A picked platform, a missing crossover, a route kept from an older version (as T-6965), or a bug.
+  - Goal: The cause is known, and a Terminal's line end uses both platforms unless the player picked one
+  - Other: notes/two-way-stations-2026-12-24.md 'Left over'; row E30; start from the code, reports have no saves
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet
