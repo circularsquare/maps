@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { buildLanding, commitWipAndFlattenMerges, ffMerge, wantsMainWasm } from './agent-tree.mjs';
+import { buildLanding, commitWipAndFlattenMerges, ffMerge, rebaseOnto, wantsMainWasm } from './agent-tree.mjs';
 import { worldTables } from './landing-checks.mjs';
 import { landing } from './lib/landing.mjs';
 import { progress } from './lib/progress.mjs';
@@ -54,6 +54,7 @@ function fixture(t) {
         commitWipAndFlattenMerges(dir);
         return git(dir, 'diff', '--name-only', 'master...HEAD').split('\n');
       },
+      rebaseOnto,
       build: onto => buildLanding(spec, onto),
       check(onto, files, approvalsOnly) {
         ops.onCheck?.();
@@ -85,6 +86,23 @@ function fixture(t) {
   return { root, main, tree, turn, calls, logs, base, advance, note };
 }
 
+test('notes before the lock and at fast-forward keep the generated wiki and checks', t => {
+  const f = fixture(t), a = f.tree('one', { file: 'wiki/index.md' });
+  write(a.dir, 'wiki/index.md', '# Index');
+  write(a.dir, 'wiki/.gitignore', 'html/');
+  write(a.dir, 'tools/wiki_build.py', fs.readFileSync(new URL('../tools/wiki_build.py', import.meta.url), 'utf8'));
+  const tested = a.testCommit();
+  assert.match(tested.wiki, /wiki rebuilt/);
+  f.advance('notes/other.md');
+  let next;
+  a.ops.race = () => { next ??= f.advance('notes/late.md'); };
+  const result = a.publish(f.turn, tested);
+  assert.equal(result.wiki, tested.wiki);
+  assert.equal(f.calls.length, 1);
+  assert.equal(git(f.main, 'rev-parse', 'HEAD^'), next);
+  assert.equal(git(f.main, 'show', 'HEAD:trainworld/wiki/read/index.md'), '# Index');
+});
+
 test('the checked squash is published once with no checks under the lock', t => {
   const f = fixture(t), a = f.tree();
   const result = a.publish(f.turn);
@@ -114,7 +132,7 @@ for (const failure of ['failed suite', 'interruption after testing']) {
 }
 
 for (const [file, locks] of [
-  ['notes/other.md', [false]], ['notes/shared.md', [false, true]],
+  ['notes/other.md', [false]], ['notes/shared.md', [false]],
   ['pipeline/borders.json', [false]], ['../.claude/x', [false]],
   ['app/main.ts', [false, true]], ['sim/other.rs', [false, false]],
 ]) {
@@ -125,6 +143,8 @@ for (const [file, locks] of [
     const next = f.advance(file, f.note.replace('ten', 'master'));
     a.publish(f.turn, tested);
     assert.deepEqual(f.calls.map(c => c.locked), locks);
+    if (file === 'notes/shared.md')
+      assert.equal(git(f.main, 'show', 'HEAD:trainworld/notes/shared.md'), f.note.replace('one', 'tree').replace('ten', 'master'));
     if (locks.length > 1) assert.ok(f.logs.some(line => line.includes('checks do not stand: master changed trainworld/' + file)));
     assert.equal(git(f.main, 'rev-parse', 'HEAD^'), next);
     assert.equal(simAt(f.main, 'HEAD'), f.calls.at(-1).sim);
@@ -231,16 +251,16 @@ test('a refused rebase cannot squash the old base even with --skip-checks', t =>
   assert.equal(git(f.main, 'show', 'HEAD:trainworld/notes/shared.md'), 'late edit');
 });
 
-test('a real rebase conflict leaves both sides available for resolution', t => {
+for (const file of ['sim/base.rs', 'notes/shared.md']) test('a real rebase conflict keeps both sides of ' + file, t => {
   const f = fixture(t), a = f.tree();
-  write(a.dir, 'sim/base.rs', 'worker');
+  write(a.dir, file, 'worker');
   a.ops.stage();
-  const before = head(a.dir), next = f.advance('sim/base.rs', 'other');
-  assert.match(refusedBuild(a.dir, f.main), /stopped on a conflict .*trainworld\/sim\/base.rs.*continue one/);
+  const before = head(a.dir), next = f.advance(file, 'other');
+  assert.match(refusedBuild(a.dir, f.main), new RegExp('stopped on a conflict .*trainworld/' + file + '.*continue one'));
   assert.equal(head(f.main), next);
   assert.equal(git(a.dir, 'rev-parse', 'tw/one'), before);
-  assert.equal(git(a.dir, 'show', ':2:trainworld/sim/base.rs'), 'other');
-  assert.equal(git(a.dir, 'show', ':3:trainworld/sim/base.rs'), 'worker');
+  assert.equal(git(a.dir, 'show', ':2:trainworld/' + file), 'other');
+  assert.equal(git(a.dir, 'show', ':3:trainworld/' + file), 'worker');
 });
 
 test('a round tests a simulation after an app landing with the lock free, and its failure leaves master at the app commit', async t => {

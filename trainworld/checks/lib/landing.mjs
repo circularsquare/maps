@@ -6,6 +6,9 @@ import { treeFiles } from '../overlap.mjs';
 
 const LAND_ATTEMPTS = 4;
 const short = id => id.slice(0, 9);
+const recordOnly = file => file.startsWith('trainworld/')
+  ? /^trainworld\/(?:notes\/|(?:TASKS|ARCHIVE|DECISIONS|LINES)\.md$)/.test(file)
+  : file.includes('/');
 
 function recordStands(dir, tested, base, tables, deletes) {
   for (const entry of tested.entries ?? []) requireSource(entry);
@@ -14,12 +17,13 @@ function recordStands(dir, tested, base, tables, deletes) {
   // A net diff hides reverts, and rename detection hides moves out of code.
   const paths = gitRaw(dir, 'log', '-m', '--format=', '--name-only', '-z', '--no-renames', `${tested.base}..${base}`).split('\0').filter(Boolean);
   if (git(dir, 'merge-base', tested.base, base) !== tested.base) return { reason: 'master history changed' };
+  if (paths.every(recordOnly)) return { reuse: true, reason: 'only records or other projects moved', rebase: true };
   const file = restarts(paths, tested.tw, tables(), deletes);
   return file ? { reason: 'master changed ' + file } : { reuse: true, reason: 'only unrelated files moved' };
 }
 
 export function landing({ dir, branch, skipChecks, pins, members, gate, name = path.basename(dir) }, {
-  stage, build, check, aside, probe, beforeMerge, merge, jobRefusal, tables, simAt,
+  stage, build, rebaseOnto, check, aside, probe, beforeMerge, merge, jobRefusal, tables, simAt,
   wantsMainWasm, waitWasm, othersRebuilding, releaseLanding, tell,
 }) {
   let searched = false;
@@ -29,6 +33,23 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
     const wiki = entries ? entries.map(x => x.wiki).filter(Boolean).join(', ') : build(base);
     const commit = git(dir, 'rev-parse', 'HEAD');
     return { commit, base, tw: filesBetween(dir, base, commit), wiki, entries };
+  }
+
+  function rebaseTested(tested, base) {
+    rebaseOnto(dir, base);
+    // The ledger and worker branches need one new commit per tested tree, in the same order.
+    const commits = git(dir, 'rev-list', '--reverse', base + '..HEAD').split('\n').filter(Boolean);
+    if (commits.length !== (tested.entries?.length ?? 1))
+      throw new Error(`${name}: rebase changed the number of landing commits, land again`);
+    const commit = commits.at(-1);
+    // A worker rename can carry a master's notes edit into a checked file.
+    if (!filesBetween(dir, tested.commit, commit).every(recordOnly))
+      throw new Error(`${name}: rebase changed checked files, land again`);
+    const entries = tested.entries?.map((entry, i) => {
+      const parent = i ? commits[i - 1] : base;
+      return { ...entry, base: parent, commit: commits[i], tw: filesBetween(dir, parent, commits[i]) };
+    });
+    return { ...tested, base, commit, entries, tw: filesBetween(dir, base, commit) };
   }
 
   function requireClean(commit) {
@@ -102,7 +123,7 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
       }
       const base = git(dir, 'rev-parse', 'master');
       tell(`${name}: landing.lock held, master at ${short(base)}`);
-      const { reuse, reason } = recordStands(dir, tested, base, tables, Boolean(gate?.deletes));
+      const { reuse, reason, rebase } = recordStands(dir, tested, base, tables, Boolean(gate?.deletes));
       tell(skipChecks ? `${name}: checks skipped (--skip-checks)` : `${name}: checks ${reuse ? 'stand' : 'do not stand'}: ${reason}`);
       if (!members && !reuse && wantsMainWasm(files, skipChecks) && othersRebuilding()) {
         releaseLanding();
@@ -110,7 +131,7 @@ export function landing({ dir, branch, skipChecks, pins, members, gate, name = p
         continue;
       }
       attempt++;
-      const candidate = reuse && base === tested.base ? tested : prepare(base);
+      const candidate = rebase ? rebaseTested(tested, base) : reuse && base === tested.base ? tested : prepare(base);
       if (members && (!reuse || candidate.entries.length !== tested.entries.length)) {
         releaseLanding();
         tell(`${name}: landing.lock let go for chain checks`);

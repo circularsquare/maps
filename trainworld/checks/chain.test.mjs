@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildLanding, commitWipAndFlattenMerges, ffMerge, holders, pidAlive, stageResolved, targetUse, workerRefusal } from './agent-tree.mjs';
+import { buildLanding, commitWipAndFlattenMerges, ffMerge, holders, pidAlive, rebaseOnto, stageResolved, targetUse, workerRefusal } from './agent-tree.mjs';
 import { deletedReport, dropDeleted, git, unmergedIn } from './lib/tree-files.mjs';
 import { alignBranch, benchName, buildChain, freeBench, takeBench } from './lib/chain.mjs';
 import { landing } from './lib/landing.mjs';
@@ -266,7 +266,7 @@ function fixture(t, n = 2) {
       commitWipAndFlattenMerges(s.dir);
       return git(s.dir, 'diff', '--name-only', 'master...HEAD').split('\n');
     },
-    build: buildLanding,
+    build: buildLanding, rebaseOnto,
     check(base, files, approvalsOnly, review) {
       if (approvalsOnly) return { publish: () => review.pins };
       assert.equal(locked, false);
@@ -481,6 +481,25 @@ for (const mode of ['unsteady', 'old row', 'second failure', 'compile']) {
     }
   });
 }
+
+test('records rebase the checked chain once and keep the ledger aligned', t => {
+  const f = fixture(t);
+  const tested = f.check();
+  for (const file of ['TASKS.md', 'ARCHIVE.md', 'DECISIONS.md', 'LINES.md', 'notes/plan.md'])
+    write(f.main, 'trainworld/' + file);
+  let parent = f.advance();
+  f.ops.build = () => assert.fail('rebuilt the tested chain');
+  const result = f.publish(tested);
+  assert.equal(f.calls.length, 1);
+  assert.equal(result.entries.length, f.members.length);
+  for (const entry of result.entries) {
+    assert.equal(entry.base, parent);
+    assert.equal(git(f.main, 'rev-parse', entry.commit + '^'), parent);
+    assert.equal(git(f.main, 'log', '-1', '--format=%s', entry.commit), 'Land ' + entry.s.name);
+    parent = entry.commit;
+  }
+  assert.equal(parent, head(f.main));
+});
 
 test('master simulation movement releases the lock for a fresh suite', t => {
   const f = fixture(t);

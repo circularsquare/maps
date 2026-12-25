@@ -1054,7 +1054,7 @@ function treeLanding(s) {
   return landing(s, {
     stage: item => stageLanding(s.members ? item.dir : dir),
     build: s.members ? buildLanding : base => buildLanding(s, base),
-    aside: s.asideTree,
+    rebaseOnto, aside: s.asideTree,
     probe({ label, base, files, names, pins, args }) {
       const row = landingChecks({ dir, base, files, compile: label === 'rust compile' }).find(r => r.label === label);
       if (!row.why) return false;
