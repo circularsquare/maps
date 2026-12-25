@@ -14,7 +14,7 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 
 ## Still wanted in it
 
-| Task | For players | State 12-24 20:45 |
+| Task | For players | State 12-24 19:40 |
 |---|---|---|
 | T-7618, T-7639 | Editing stops doesn't stop a line | landed 12-24; one line of the big save hovers slower (T-7724) |
 | T-7654 | Lines at a junction keep their own headway | landed 12-24 |
