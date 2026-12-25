@@ -35,7 +35,7 @@ Every long trip, by any way of travelling, is one of four kinds.
 | domestic, abroad | where the trip goes | inside, at home, stay home |
 | attractions | museums, parks and the like, part of everyday trips | sights |
 | pot | how many trips a person has to give out | budget, normaliser |
-| density boost | people in dense places make more faraway trips, and dense places draw more. Dense = many people in the same hexagon of about 250 square km | crowding (that is full trains), big-city pull |
+| density boost | dense places draw more faraway trips (people in them do not make more). Dense = many people in the same hexagon of about 250 square km | crowding (that is full trains), big-city pull |
 | resort boost | holiday places draw more faraway trips; in the game today for most countries, more later | |
 | income factor | trips by income, dampened | |
 | country level | the number per country in the game today, gone in the new model | knob, multiplier, patch |
@@ -44,7 +44,8 @@ Every long trip, by any way of travelling, is one of four kinds.
 ## Decided (her words are in the table at the top of `T-7600.md`)
 
 - This model (12-24). Fit to country totals, never to single pairs. Over and under real weigh the same.
-- Density boost at half today's strength, domestic only. Income stays dampened as today.
+- **Rich places make trips, dense places draw trips.** Income to the power 0.7 (twice the income, 1.6x the trips), density to the power
+  0.75 on where faraway trips go (twice as dense, 1.7x the draw). Both are today's numbers and match the US survey and Japan's table.
 - Nothing per country, no caps, no guards. No rule meant for a whole country may land on a few pairs.
 - Trips abroad stay exactly as they are; they are their own project (T-6730).
 - Today's resort boost stays. Better holiday places (Las Vegas, Jeju, Florida) come later.
