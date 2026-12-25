@@ -919,8 +919,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
 - T-7775 [P1] {L:landings} Builders wait far less for Rust builds
-  - Context: Landings refused by a world job and the build setting (codegen-units 4096 in the agent profile) are done: about half the processor time after an edit. Still left: on a full machine a one-line edit takes about 5.4 minutes from asking to the first test, and edit-work.mjs takes 10 to 30 minutes on the big save. notes/build-waits-2026-12-24.md, notes/T-7775.md.
-  - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
+  - Context: Landings refused by a world job, the build setting (codegen-units 4096, half the processor time after an edit) and the check before filtered runs (T-7804) are done. Left: judge on a normal evening how long a one-line edit takes from asking to the first test (it was 5.4 minutes on a full machine). notes/build-waits-2026-12-24.md, notes/T-7775.md.
+  - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening
   - Other: notes/build-waits-2026-12-24.md (being written)
 - T-7776 [P1] {L:checks} Checks that cost agents time get quicker (taking, 2026-12-25, agent t7776)
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
@@ -942,6 +942,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Comparing trip figures on the big save runs about half an hour on 0.8 of a core, but agent_cargo.py always claims 3 (WANT = 3). On 12-25 it held 3 of 14 while two builders waited.
   - Goal: The figures command claims 3 cores for its build and 1 for its run
   - Other: trainworld/tools/agent_cargo.py; notes/build-waits-2026-12-24.md
+- T-7812 [P1] {L:checks} Counting edit work on the big save takes minutes (taking, 2026-12-25, agent t7812)
+  - Context: Split from T-7775. edit-work.mjs counts what each edit costs on a player's save. The typical save takes about a minute, the big one 10 to 30, so speed work isn't judged on the save players complain about.
+  - Goal: The big save's count takes under about 4 minutes with the same steps and the same answers
+  - Other: trainworld/checks/edit-work.mjs, checks/lib/edit-steps.mjs; master's counts for one sim/ can be kept and reused
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
