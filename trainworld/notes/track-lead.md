@@ -29,6 +29,9 @@ Poland's "parted rails" and Boston line 233's "drawn gap" are checks on the page
 Landed 12-25, looked at: T-7829 (e68b24531; the row is her wording, her day 70 save loses its one false badge, other saves unchanged; no game run) and T-7681 landing 1 (c3aa5a197; the row, the dots and the ring show on C19, the row is
 indented 40 px by `.sub`, sent back). The full run over both was still going. `anchor_cut` in `wasm/stations.rs` breaks ties on distance alone when a new station lands level with another on the same piece: rare, no task.
 
+T-7387 landing 1 (d09601be0) looked at 12-25: fine, tried in the game on a quad of 4 pieces with a station. Landing 2, the minus, is next. The T-7681 indent goes in with T-6172.
+Coming: the orchestrator's list of what confuses people about gaps and the red rings (her 12-25: "gap UI is a bit confusing / people arehaving trouble understanding it"). The design is the lead's.
+
 ## Waiting on her
 
 Nothing.
