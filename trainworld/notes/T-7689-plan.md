@@ -1,6 +1,8 @@
 # T-7689 plan: Hong Kong and Singapore jobs in the right districts
 
-Written 2026-12-25 against master c576cd2a6. I only read files and ran nothing. This is one landing, then a small plan edit and one queue job of about 1 h 45.
+Check finding on airport staff: the fault is real, but its fix (scale, add staff, then spread) wouldn't keep 60,000, because the spread rescales the Islands district afterwards. Staff go in after the spread, inside the airport's own district.
+
+Revised 2026-12-25 after the plan check (notes/T-7689-check.md). I only read files and ran nothing. This is one landing, then a small plan edit and one queue job of about 1 h 45.
 
 **Differs from the task's words**
 - The task says "match both censuses". For Hong Kong I use the Planning Department's 2021 jobs table (TPEDM), not census table C125.
@@ -17,7 +19,7 @@ Written 2026-12-25 against master c576cd2a6. I only read files and ran nothing. 
 
 ## 1. Simplest model
 - **Invariant: in a city with a published jobs table, each district's share of the pack's jobs is its share of that table.**
-- The total stays as now: people x the World Bank's jobs per resident. Inside a district, jobs spread as now, by buildings, places and people.
+- The total stays as now: people x the World Bank's jobs per resident. Inside a district, jobs spread as now (buildings, map places, people), and an airport gets its staff from its own district's jobs.
 - It uses tier 0's existing `jobs` hook and `england.spread_totals`, as Shanghai's `china.census_jobs` does. The new parts are one small table and one short module.
 - **Why not New Zealand's `admin_totals` jobs table:**
   - Its hook also rescales people to the census. T-4656 decided against that for both cities, and Singapore's census leaves out about 1.8M non-residents.
@@ -28,13 +30,12 @@ Written 2026-12-25 against master c576cd2a6. I only read files and ran nothing. 
 
 ## 2. Tables
 
-| City | Table | On disk |
+| City | Table | On disk (under `artifacts/trainworld/scratch/hksg-commute/`) |
 |---|---|---|
-| Hong Kong | Planning Department, "2021-based Territorial Population and Employment Data Matrix", employment 2021 by District Council district (3,758,900 jobs) | yes: `artifacts/trainworld/scratch/hksg-commute/fetched/tpedm21.pdf`, readable as `tpedm-1.png` beside it |
-| Singapore | SingStat Census 2020, employed residents by planning area of workplace, data.gov.sg `d_5b38192e9c6f8d2c5f38c70939c76e71` | yes: `fetched/sg_wpa_mode_region.json`, totals in `sg_pub.log` |
-| Hong Kong outlines | `religiondots/data/geo/hk/hk_districts.gpkg`, field `district`, 18 units | yes |
-| Singapore outlines | `religiondots/data/geo/sg/sg_subzones.gpkg`, 332 subzones joined by `planning_area` | yes |
+| Hong Kong | Planning Department, "2021-based Territorial Population and Employment Data Matrix", employment 2021 by District Council district (3,758,900 jobs) | yes: `fetched/tpedm21.pdf`; the page as an image is `tpedm-1.png`, one folder up |
+| Singapore | SingStat Census 2020, employed residents by planning area of workplace, data.gov.sg `d_5b38192e9c6f8d2c5f38c70939c76e71` | yes: `fetched/sg_wpa_mode_region.json`; totals in `sg_pub.log` |
 
+- **Outlines, both on disk:** `religiondots/data/geo/hk/hk_districts.gpkg` (field `district`, 18 units) and `religiondots/data/geo/sg/sg_subzones.gpkg` (332 subzones, joined by `planning_area`).
 - **Nothing to fetch.** The queue job downloads its own map extracts, as every rebuild does.
 - The figures go into a tracked CSV, so the scratch folder can be deleted later.
 - **Singapore rows:** 44 named planning areas, plus one row "Other planning areas" with 22,721. That row covers the 11 areas the census doesn't name (River Valley and Mandai among them) and includes a few people working abroad.
@@ -44,32 +45,40 @@ Written 2026-12-25 against master c576cd2a6. I only read files and ran nothing. 
 - **`pipeline/district_jobs.csv` (new):** iso2, unit, jobs, with source and url on each country's first line, as `guests.csv` does.
 - **`pipeline/district_jobs.py` (new):**
   - `table`: reads the CSV.
-  - `units`: district polygons, joined by name. An outline name with no row goes to "Other planning areas" in Singapore and stops the build in Hong Kong. A row with no outline always stops the build. Match names without regard to case. Find the religiondots files through `admin_totals.MAPS`, so it works in an agent tree.
+  - `units`: district polygons, joined by name without regard to case. An outline name with no row goes to "Other planning areas" in Singapore and stops the build in Hong Kong. A row with no outline always stops the build. Find the religiondots files through `admin_totals.MAPS`, so it works in an agent tree.
   - `jobs`: the hook.
     1. Total = people x `tier0.worldbank`.
-    2. Put airport staff on the incoming weight with `enrich_airports.airport_staff`.
-    3. Spread each district's share with `england.spread_totals`.
+    2. Spread each district's share of the total with `england.spread_totals`, using the incoming weight.
+    3. For each district that holds an airport's point (`enrich_airports.airports_in` on the whole city), call `enrich_airports.airport_staff` on that district alone: its polygon, its cells (`tier0.cells_of`) and its jobs.
     4. Print each district's share before and after, as `census_jobs` does.
+  - The source text names the publisher first. It must not start with "tier 0 proxy", or the pack gate judges the pack as a guess.
   - `plan_hooks`: returns `jobs` and `jobs_url` only, never `admin_totals`.
-  - `check <ids>`: read-only, modelled on `brazil.check`. For a built pack, using its own jobs as the weight, it prints each district's share now and after, the densest cell and the largest 2 km zone. Read the res-9 copy if there is one, else the live pack (`hon` has no copy).
-- **Why airport staff goes in the weight:** tier 0 calls `airport_staff` only when a pack has no `jobs` hook. Without this step Hong Kong airport would lose its published 60,000 staff figure. Applied before the spread, it leaves the district shares exact.
+  - `check <ids>`: read-only, modelled on `brazil.check`, on the live packs (neither city has a res-9 copy, and both packs are already res 9). With the pack's own jobs as the weight, it prints each district's share now and after, the densest cell and the largest 2 km zone.
+- **Why the staff step is needed, and why there:**
+  - Tier 0 calls `airport_staff` only when a pack has no `jobs` hook, so Hong Kong airport would lose its published 60,000.
+  - The function works in real job counts. The hook's incoming weight sums to 1, so calling it on the weight would silently do nothing.
+  - The hook isn't given the city's config, so it reads `build_city.CITIES[city]`.
+  - Inside one district the top-up comes from that district's other cells, so its share doesn't move. Islands gets about 112,600 jobs, so 60,000 always fits.
+  - Today's shipped packs don't mention airport staff in their jobs source, so the figure arrives with this rebuild.
 - **`pipeline/country_rules.py`, `ARCHETYPE`:** add HKG and SGP as `("C", "district_jobs")`, so a later replan keeps the module.
 - **`notes/T-7689/HKG.json` and `SGP.json` (new):** plan edits setting `module` and `archetype` on `hon` and `sin`, in the shape of `notes/T-4656/plan_edit_KWT.json`.
 - **Docs:**
   - `data-register.md`: both cities' archetype and jobs cells. Hong Kong has no row in "Countries and their procedure" or "Jobs", so add them. Take Singapore out of the shared Jobs row.
   - `world-run.md` "A planned city": one row in the module table.
+  - `demand-worldwide.md` "Airport staff": it now also applies in a city with a district jobs table, inside the airport's district.
   - `code-map.md`: one line.
 
 ## 4. Readers (from a search)
 
 | What | Readers | Owner |
 |---|---|---|
-| a config's `jobs` hook | tier0.py:716 (place cap off), :1268-1270 | `tier0.host_people_and_jobs` |
-| `jobs_url` | tier0.py:1324 | same |
-| jobs source text | pack_gate.py:553, then :790 and :812: a table's pack skips the two guess-only limits | same |
-| `ARCHETYPE` | plan_sources.py:368, plan_zones.py:1775 and :2016, world_plan.py:671 | `country_rules.py` |
-| a row's `module` | plan_config.py:43-48, :120-126 | the plan row |
-| `airport_staff` | tier0.py:1281, now also `district_jobs.jobs` | `enrich_airports.py` |
+| a config's `jobs` hook | pipeline/tier0.py:716 (place cap off), :1268-1270 | `tier0.host_people_and_jobs` |
+| `jobs_url` | pipeline/tier0.py:1324 | same |
+| jobs source text | checks/pack_gate.py:553, then :790 and :812: a table's pack skips the two guess-only limits | same |
+| `ARCHETYPE` | pipeline/plan_sources.py:368, plan_zones.py:1775 and :2016, world_plan.py:671 | `country_rules.py` |
+| a row's `module` | pipeline/plan_config.py:43-48, :118-126 | the plan row |
+| `airport_staff` | pipeline/tier0.py:1281, test_guests.py:109 and :112, now also `district_jobs.jobs` | `enrich_airports.py` |
+| `airports_in` | pipeline/airport_jobs.py:29, enrich_airports.py:342 and :562, tier0.py:1877, now also `district_jobs.jobs` | `enrich_airports.py` |
 
 `census_isos` (plan_sources.py:361) skips both countries because neither has an `ADMIN_TOTALS_CONFIGS` entry. No plan people change.
 
@@ -92,7 +101,7 @@ None. The CSV is the one copy, read at build time.
 
 ## 8. Expected shares
 
-Commute model at today's 20 km reach, with the game's jobs and then the census's (`tables.md`):
+Commute model at today's 20 km reach, with the game's jobs and then the census's (`tables.md` in the scratch folder):
 
 | | Now | After | Census |
 |---|---|---|---|
@@ -135,23 +144,27 @@ Commute model at today's 20 km reach, with the game's jobs and then the census's
 - `trainworld/notes/T-7689/SGP.json` (new)
 - `trainworld/docs/data-register.md`
 - `trainworld/docs/world-run.md`
+- `trainworld/docs/demand-worldwide.md`
 - `trainworld/docs/code-map.md`
 
 No `.rs` or `.ts` files. Add one changelog item, area `demand`.
 
 ## 10. Tests and running it
-**Worker** (no game run, no benchmark):
-- `venv/Scripts/python.exe -m unittest` on `test_district_jobs.py`, run from `trainworld/pipeline`. Copy the made-up signals and mocks from `test_guests.py`. It must show:
-  - each district's share of the jobs equals its share of the table, and the total is people x rate;
-  - an airport raises its own district's cells without moving any district's share;
-  - every CSV name matches an outline, and the hooks hold no `admin_totals`.
+**Worker** (no game run, no benchmark), from the tree's root:
+- `venv/Scripts/python.exe trainworld/pipeline/test_district_jobs.py`
 - `node trainworld/checks/gates.mjs --change feature`
 
+The test's comment cites docs/world-run.md "A planned city". Copy the made-up signals and mocks from `test_guests.py`. It must show:
+- each district's share of the jobs equals its share of the table, and the total is people x rate;
+- **Hong Kong airport's staff are placed:** with the hook given a weight that sums to 1, as tier 0 gives it, and the real `AIRPORT_STAFF` figure for VHHH, the cells within the staff radius hold 60,000 jobs where the plain spread gives fewer, and every district's share is unchanged;
+- the airport's point lies in the Islands outline;
+- every CSV name matches an outline, the hooks hold no `admin_totals`, and the source text doesn't start with "tier 0 proxy".
+
 **Orchestrator, after landing** (no queue job may be running while it lands):
-1. Run `district_jobs.py check hon sin`.
+1. Run `trainworld/pipeline/district_jobs.py check hon sin`.
    - **Stop if the densest cell passes the pack gate's `top_cell_jobs` limit.** This is a real risk. Singapore's densest cell held about 0.84% of 3.53M jobs, some 29,600 (T-3376). If it is in the Downtown Core, it grows about 2.8 times, to roughly 83,000 against the limit of 80,000.
    - Don't relax the limit without asking Anita; she set it on 12-15.
-2. Dry-run both specs with `notes/T-3688/kit/plan_edit.py`, then `--go`. T-4364's copy refuses `--go`.
+2. Dry-run both specs with `trainworld/notes/T-3688/kit/plan_edit.py`, then `--go`. T-4364's copy refuses `--go`.
 3. Queue `world_run.py rebuild T-7689 hon,sin --jobs {cores}` with writes packs and registry, locks own, backup true, `est_min` 105.
 
 **What the job does:**
@@ -160,8 +173,8 @@ No `.rs` or `.ts` files. Add one changelog item, area `demand`.
 - **Time:** the same two groups' solve took 73 min on 12-24, and builds, map reads and gates add about 30. So about 1 h 45 at 4 cores.
 
 **Done when:**
-- The build log's "after" shares equal the CSV's.
-- Both packs pass the gate; both passed the joint gate on master on 12-24.
+- The build log's "after" shares equal the CSV's, and its airport line gives Hong Kong 60,000.
+- Both packs pass the pack gate and the joint gate (both passed the joint gate on master on 12-24).
 - The Hong Kong - Shenzhen and Singapore - Johor Bahru crossings are reported beside the 12-24 freeze. Report any change; tune nothing here.
 
 ## 11. Estimate and builder
