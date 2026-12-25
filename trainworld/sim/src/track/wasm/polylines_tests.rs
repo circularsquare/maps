@@ -700,7 +700,7 @@ fn t6004_double_with_a_planned_track_keeps_a_stroke_per_track() {
     check_i5(&a, "t6004-planned");
 }
 
-/// T-5857 (R37): `station_slot_offs` and `station_pick`'s offset column match the drawn rails from `rail_polylines_of`
+/// T-5857 (R37): `station_slot_offs` and `preview_station_pick`'s offset column match the drawn rails from `rail_polylines_of`
 /// within 1 cm on eased track, node stations, and pushed-apart four-track stations.
 #[test]
 fn t5857_station_offsets_are_the_drawn_rails() {
@@ -725,8 +725,8 @@ fn t5857_station_offsets_are_the_drawn_rails() {
         })
         .expect("an eased chainage on narrow_piece clear of the taper joint with spacing between 5 and 11 m");
     let (mx, my, th) = crate::track::geom::pos_at(a.w.net.edge_pieces(piece), s_mid);
-    let pick = a.station_pick(piece, mx, my, plat, TEMPLATE_SIDE, 2, mx, my);
-    assert!(!pick.is_empty(), "station_pick accepted on eased double at s={s_mid}");
+    let pick = crate::track::wasm::test_util::pick_rows(&mut a, piece, mx, my, plat, TEMPLATE_SIDE, 2, mx, my);
+    assert!(!pick.is_empty(), "preview_station_pick accepted on eased double at s={s_mid}");
     let pick_offs: Vec<f64> = pick[STATION_PICK_HEADER..].chunks(STATION_PICK_STRIDE).map(|r| r[6]).collect();
     assert_eq!(pick_offs.len(), 2, "two pick rows: {pick_offs:?}");
 

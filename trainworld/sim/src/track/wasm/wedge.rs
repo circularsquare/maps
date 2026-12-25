@@ -5,7 +5,7 @@
 
 use super::super::draw::{Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::super::*;
-use super::{Part, PlannedPiece};
+use super::{Place, PlannedPiece};
 use crate::track::building;
 use crate::track::frame::wrap_dx;
 use crate::track::net::{face_blueprint, face_planned, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
@@ -28,7 +28,7 @@ pub const WEDGE_LEVEL_M: f64 = 2.0;
 
 /// Result of Island auto-wedge detection at a Y.
 pub(in super::super) enum WedgePick {
-    Parts(Vec<Part>),
+    Parts(Vec<(u32, f64, Vec<PlatformAt>)>),
     TooNarrow,
 }
 
@@ -474,7 +474,7 @@ impl TrackApi {
         let bbox = [x - reach, y - reach, x + reach, y + reach];
         let cand = net.grid.in_box(bbox).unwrap_or_else(|| (0..net.edge_count() as u32).collect());
 
-        let mut best: Option<(f64, Vec<Part>)> = None;
+        let mut best: Option<(f64, u32, f64, usize, u16, usize, u16)> = None;
         let mut saw_too_narrow = false;
         for f in cand {
             if f == e || !net.edge_ok(f) || lanes_e.iter().any(|l| l.piece == f) {
@@ -516,14 +516,20 @@ impl TrackApi {
             if let Some(st) = self.island_stretch(e, s, slot_e, face_e, plat, f, sf, slot_f, face_f, plat, false) {
                 let score = (st.min_gap + st.max_gap) * 0.5;
                 if best.as_ref().is_none_or(|b| score < b.0) {
-                    let (fe, ff) = if pick.room { (face_e as u32, face_f as u32) } else { (0, 0) };
-                    best = Some((score, vec![(e, s, 1 << slot_e, fe << (2 * slot_e)), (f, sf, 1 << slot_f, ff << (2 * slot_f))]));
+                    best = Some((score, f, sf, slot_e, face_e, slot_f, face_f));
                 }
             } else if self.is_narrow_wedge(e, s, slot_e, plat, f, sf, slot_f, plat) {
                 saw_too_narrow = true;
             }
         }
-        if let Some((_, parts)) = best {
+        if let Some((_, f, sf, slot_e, face_e, slot_f, face_f)) = best {
+            let key_e = recs_e[slot_e].key;
+            let key_f = net.edge_recs[f as usize].recs()[slot_f].key;
+            let (fe, ff) = if pick.room { (face_e, face_f) } else { (0, 0) };
+            let parts = vec![
+                (e, s, vec![PlatformAt::On { piece: e, key: key_e, along: Where::Mid(s), face: fe }]),
+                (f, sf, vec![PlatformAt::On { piece: f, key: key_f, along: Where::Mid(sf), face: ff }]),
+            ];
             Some(WedgePick::Parts(parts))
         } else if saw_too_narrow {
             Some(WedgePick::TooNarrow)
@@ -543,15 +549,16 @@ impl TrackApi {
         let plat_a = platform as f64;
         let mut best: Option<(f64, FacingJoin)> = None;
 
-        for (pe, mid_a, plats) in planned {
-            let (pe, mid_a) = (*pe, *mid_a);
-            if !net.edge_ok(pe) || self.anchor_joined(pe, mid_a, platform).is_some() {
+        for part in planned {
+            let Place::Here { mid: mid_a } = part.place else { continue };
+            let pe = part.piece;
+            if !net.edge_ok(pe) {
                 continue;
             }
             let recs_a = &net.edge_recs[pe as usize];
             let n_a = recs_a.recs().len();
             let mut slots_a: Vec<(usize, u8, u16)> = vec![];
-            for p in plats {
+            for p in &part.plats {
                 let PlatformAt::On { piece, key, face, .. } = *p;
                 if piece != pe {
                     continue;
@@ -641,9 +648,7 @@ impl TrackApi {
                 }
             }
         }
-        best.map(|x| x.1).filter(|fj| {
-            planned.iter().all(|&(e, s, _)| e != fj.our_piece || self.bare_end_at(e, s, platform).is_none())
-        })
+        best.map(|x| x.1)
     }
 
     /// T-5166: pairs of stop nodes `(na, sa, face_a, nb, sb, face_b)` between station A's nodes `na_list` and station B's
@@ -702,85 +707,6 @@ impl TrackApi {
                 if let Some((_, sa, face_a, sb, face_b)) = best {
                     out.push((*na, sa, face_a, *nb, sb, face_b));
                 }
-            }
-        }
-        out
-    }
-
-    /// T-3979, T-5253: `station_pick`'s row format for a wedge (`[joined, count, x0, y0, x1, y1, way, state, off, face, ...]`)
-    /// over all tracks of the two wedge legs, aligned in `e`'s direction.
-    pub(in super::super) fn station_pick_wedge(&self, e: u32, s: f64, platform: u16, parts: &[Part], pick: Pick) -> Vec<f64> {
-        let net = &self.w.net;
-        let sc = s.clamp(0.0, net.edge_len[e as usize]);
-        let (ex, ey, eth) = geom::pos_at(net.edge_pieces(e), sc);
-        let kh = net.k_at(ey);
-
-        let key_of = |p: &PlatformAt| {
-            let PlatformAt::On { key, .. } = p;
-            Some(*key)
-        };
-        let mut joined = -1.0;
-        let mut plan: Vec<(u32, f64, u16, Vec<u8>, Vec<u8>, u32)> = vec![];
-        for &(p, sp, mask, faces) in parts {
-            let pm = self.planned_mid(p, sp, platform, false);
-            if joined < 0.0 {
-                if let Some(m) = pm.joined {
-                    joined = m as f64;
-                }
-            }
-            let have = match pm.anchor {
-                Some(m) => {
-                    let Some(d) = net.station_data(m) else { return vec![] };
-                    d.at.all().filter_map(key_of).collect()
-                }
-                None => vec![],
-            };
-            let (mid, plat) = (pm.mid, pm.platform);
-            let want = self.part_to_planned((p, mid, mask, faces), pick.room).2.iter().filter_map(key_of).collect();
-            plan.push((p, mid, plat, have, want, faces));
-        }
-
-        let total_tracks: usize = plan.iter().map(|q| net.edge_recs[q.0 as usize].recs().len()).sum();
-        let mut out = vec![joined, total_tracks as f64, 0.0];
-        for &(p, mid, plat, ref have, ref want, faces) in &plan {
-            let len = net.edge_len[p as usize];
-            let half = plat as f64 / 2.0;
-            let at = |c: f64| geom::pos_at(net.edge_pieces(p), c.clamp(0.0, len));
-            let mid_pos = at(mid);
-            let turned = p != e && (mid_pos.2 - eth).cos() < 0.0;
-            let recs = net.edge_recs[p as usize].recs();
-            let ways = net.slot_ways(p);
-            let ends = super::super::polylines::platform_ends_in(net, p, mid, plat, &[]);
-            for (slot, r) in recs.iter().enumerate() {
-                let k = net.k_at(mid_pos.1);
-                let own = net.track_off_at(p, r.key, mid).own_line_m() * k;
-                let (mut pa, mut pb) = ends
-                    .iter()
-                    .find(|x| x.0 == r.key)
-                    .map(|x| (x.1, x.2))
-                    .unwrap_or_else(|| {
-                        let (a, b) = (at(mid - half), at(mid + half));
-                        ((a.0 - own * a.2.sin(), a.1 + own * a.2.cos()), (b.0 - own * b.2.sin(), b.1 + own * b.2.cos()))
-                    });
-                if turned {
-                    (pa, pb) = (pb, pa);
-                }
-                let (ax, ay) = pa;
-                let (bx, by) = pb;
-                let (mx, my) = ((ax + bx) * 0.5, (ay + by) * 0.5);
-                let off_m = (wrap_dx(mx - ex) * -eth.sin() + (my - ey) * eth.cos()) / kh;
-                let w = ways.get(slot).copied().unwrap_or(0);
-                let (ab, ba) = if turned {
-                    (crate::track::compile::WAY_BA, crate::track::compile::WAY_AB)
-                } else {
-                    (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA)
-                };
-                let way = (w & ab != 0) as u8 + 2 * (w & ba != 0) as u8;
-                let state = if have.contains(&r.key) { 2.0 } else if want.contains(&r.key) { 1.0 } else { 0.0 };
-                let raw_face = ((faces >> (2 * slot)) & 3) as u16;
-                let face = if turned { crate::track::net::spread_face_swap(raw_face) } else { raw_face };
-                let row: [f64; super::super::stations::STATION_PICK_STRIDE] = [ax, ay, bx, by, way as f64, state, off_m, face as f64];
-                out.extend(row);
             }
         }
         out

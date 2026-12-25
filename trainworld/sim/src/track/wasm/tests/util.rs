@@ -781,3 +781,165 @@ pub(crate) fn copied_city(copies: usize) -> TrackApi {
     let _ = std::fs::write(&path, &saved);
     api
 }
+
+/// Station tool preview rows past `ok` (`preview_station_pick[1..]`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn pick_rows(a: &mut TrackApi, edge: u32, x: f64, y: f64, platform: u16, template: u8, count: u8, px: f64, py: f64) -> Vec<f64> {
+    let v = a.preview_station_pick(edge, x, y, platform, template, count, px, py);
+    if v.len() > 1 { v[1..].to_vec() } else { vec![] }
+}
+
+/// Hover (`preview_station_pick`) then click (`add_station_as`) the same spot, assert the click succeeds and matches
+/// the hover's new platforms (same tracks and middles) and joined station, and return the hover's rows past `ok`.
+#[track_caller]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn hover_is_click(
+    a: &mut TrackApi,
+    edge: u32,
+    x: f64,
+    y: f64,
+    platform: u16,
+    template: u8,
+    count: u8,
+    px: f64,
+    py: f64,
+    name: &str,
+) -> Vec<f64> {
+    let preview = a.preview_station_pick(edge, x, y, platform, template, count, px, py);
+    assert_eq!(preview.first().copied(), Some(1.0), "hover refused: {}", a.issue_kinds());
+    let way = a.preview_platform_way();
+    let rows = preview[1..].to_vec();
+    let h = super::stations::STATION_PICK_HEADER;
+    let st = super::stations::STATION_PICK_STRIDE;
+    let hover_joined = rows[0];
+    let hover_new: Vec<(f64, f64)> = rows[h..]
+        .chunks_exact(st)
+        .filter(|r| r[5] == 1.0)
+        .map(|r| ((r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5))
+        .collect();
+    assert!(!hover_new.is_empty(), "hover drew no new platforms: {rows:?}");
+    let hover_tracks: Vec<(u32, u8, f64)> = hover_new
+        .iter()
+        .map(|&(hx, hy)| {
+            let net = &a.w.net;
+            let mut best: Option<(f64, u32, u8, f64)> = None;
+            for pe in 0..net.edge_count() as u32 {
+                if !net.edge_ok(pe) {
+                    continue;
+                }
+                let (ps, _) = net.project(pe, hx, hy);
+                let (cx, cy, th) = crate::track::geom::pos_at(net.edge_pieces(pe), ps);
+                let k = net.k_at(cy);
+                for r in net.edge_recs[pe as usize].recs() {
+                    let off = net.rail(pe, r.key).off_at(ps).own_line_m() * k;
+                    let d = crate::track::frame::wrap_dx(hx - (cx - off * th.sin())).hypot(hy - (cy + off * th.cos())) / k;
+                    if best.is_none_or(|b| d < b.0) {
+                        best = Some((d, pe, r.key, ps));
+                    }
+                }
+            }
+            let (d, pe, key, ps) = best.expect("hover row must lie on a live track");
+            assert!(d < 0.25, "hover row ({hx}, {hy}) not on any track (nearest piece {pe} key {key}, d={d})");
+            (pe, key, ps)
+        })
+        .collect();
+    let before_have: Vec<(u32, Vec<(u32, u8)>)> = (0..a.w.net.node_count() as u32)
+        .filter(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0)
+        .map(|n| {
+            let ks = a.w.net.station_data(n).map_or(vec![], |d| {
+                d.at.all().map(|&crate::track::net::PlatformAt::On { piece, key, .. }| (piece, key)).collect()
+            });
+            (n, ks)
+        })
+        .collect();
+
+    assert_eq!(a.add_station_as(3, edge, x, y, platform, name.into(), template, count, px, py), 0, "click refused: {}", a.issues());
+    let placed = a.last_stations();
+    assert!(!placed.is_empty(), "click placed no stations");
+
+    // `preview_platform_way` middle (half arc length of the first track's polyline) must match the placed anchor on the
+    // hovered piece (or `placed[0]` after a hop).
+    let n_rows = way.first().copied().unwrap_or(0.0) as usize;
+    let pt_base = 1 + n_rows * 4;
+    if n_rows >= 1 && way.len() >= pt_base + 3 {
+        let first_pt = way[3] as usize;
+        let pt_count = way[4] as usize;
+        if pt_count >= 2 && way.len() >= pt_base + (first_pt + pt_count) * 3 {
+            let pt = |i: usize| {
+                let b = pt_base + (first_pt + i) * 3;
+                (way[b], way[b + 1])
+            };
+            let total: f64 = (1..pt_count)
+                .map(|i| {
+                    let (ax, ay) = pt(i - 1);
+                    let (bx, by) = pt(i);
+                    crate::track::frame::wrap_dx(bx - ax).hypot(by - ay)
+                })
+                .sum();
+            let mut acc = 0.0;
+            let (mut wx, mut wy) = pt(0);
+            for i in 1..pt_count {
+                let (ax, ay) = pt(i - 1);
+                let (bx, by) = pt(i);
+                let seg = crate::track::frame::wrap_dx(bx - ax).hypot(by - ay);
+                if acc + seg >= total * 0.5 && seg > 0.0 {
+                    let t = (total * 0.5 - acc) / seg;
+                    wx = ax + crate::track::frame::wrap_dx(bx - ax) * t;
+                    wy = ay + (by - ay) * t;
+                    break;
+                }
+                acc += seg;
+            }
+            let primary = placed
+                .iter()
+                .copied()
+                .find(|&m| a.w.net.anchor_of(m).is_some_and(|(pe, _)| pe == edge))
+                .unwrap_or(placed[0]);
+            if let Some((home, mid)) = a.w.net.anchor_of(primary) {
+                let (proj_s, _) = a.w.net.project(home, wx, wy);
+                assert!((proj_s - mid).abs() < 0.2, "preview_platform_way mid {proj_s} != placed mid {mid} on piece {home}");
+            }
+        }
+    }
+
+    if hover_joined >= 0.0 {
+        let j = hover_joined as u32;
+        let j_sid = a.w.net.station_of(j);
+        assert!(
+            placed.iter().any(|&m| m == j || a.w.net.station_of(m) == j_sid),
+            "hover joined {j} ({j_sid:?}) but click placed {placed:?}"
+        );
+    } else {
+        for &m in &placed {
+            assert!(!before_have.iter().any(|&(n, _)| n == m), "hover said new station (-1), but click joined existing {m}");
+        }
+    }
+
+    let net = &a.w.net;
+    let mut click_new: Vec<(u32, u8, f64)> = vec![];
+    for &m in &placed {
+        let prev = before_have.iter().find(|&&(n, _)| n == m).map(|x| x.1.as_slice()).unwrap_or(&[]);
+        let Some((_, mid)) = net.anchor_of(m) else { continue };
+        let Some(d) = net.station_data(m) else { continue };
+        for &crate::track::net::PlatformAt::On { piece, key, .. } in d.at.all() {
+            if !prev.contains(&(piece, key)) {
+                click_new.push((piece, key, mid));
+            }
+        }
+    }
+    assert_eq!(hover_tracks.len(), click_new.len(), "hover new count {} != click new count {}", hover_tracks.len(), click_new.len());
+    let mut used = vec![false; hover_tracks.len()];
+    for &(piece, key, mid) in &click_new {
+        let idx = hover_tracks
+            .iter()
+            .enumerate()
+            .find(|&(i, &(hp, hk, hs))| !used[i] && hp == piece && hk == key && (hs - mid).abs() < 0.05)
+            .map(|(i, _)| i);
+        assert!(
+            idx.is_some(),
+            "no hover row matched click platform on piece {piece} key {key} mid {mid}; hover_tracks={hover_tracks:?}"
+        );
+        used[idx.unwrap()] = true;
+    }
+    rows
+}

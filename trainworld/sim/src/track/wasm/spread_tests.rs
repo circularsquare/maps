@@ -58,12 +58,12 @@ fn t6566_island_on_built_double_holds_until_construct() {
     assert!(!twin.w.net.station_planned(t));
     assert_eq!(a.station_faces(m), twin.station_faces(t));
     assert_eq!(edges_of(&a, m), edges_of(&twin, t));
-    let pick = |a: &TrackApi| {
-        let rows = a.station_pick(e, 1500.0, 0.0, 120, TEMPLATE_ISLAND, 2, 1500.0, 0.0);
+    let pick = |a: &mut TrackApi| {
+        let rows = crate::track::wasm::test_util::pick_rows(a, e, 1500.0, 0.0, 120, TEMPLATE_ISLAND, 2, 1500.0, 0.0);
         rows[super::stations::STATION_PICK_HEADER..].chunks_exact(super::stations::STATION_PICK_STRIDE)
             .map(|r| (r[5], r[7])).collect::<Vec<_>>()
     };
-    assert_eq!(pick(&a), pick(&twin));
+    assert_eq!(pick(&mut a), pick(&mut twin));
     let clip = a.clip(&[e], &[m]);
     let mut pasted = api();
     assert_eq!(pasted.paste(&clip, crate::track::save::LEVEL), 0, "{}", pasted.issues());

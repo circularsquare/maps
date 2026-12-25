@@ -326,7 +326,7 @@ export function placeMarks(tk: Tools) {
     const mark = t === "station" && v?.ok === false ? v.mark : undefined;
     tk.ring.style.display = t === "station" ? "none" : "";
     if (t === "station") {
-      stationRings(tk, boxSpot(tk, h, v) ?? h);
+      stationRings(tk, boxSpot(h, v) ?? h);
       stationGhost(tk, h);
       if (mark) {
         tk.ring.className = "snap-ring branch"; // i18n-ignore: class names

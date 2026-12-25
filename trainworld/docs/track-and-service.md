@@ -897,8 +897,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   set equal to `face_plan` at once when taking their room moves no built track and left at 0 otherwise),
   undoable and free to place, drawn as blueprint boxes beside the built station (`station_planned_slots`), quoted and
   charged at Construct for the added tracks and any spread; trains on them wait for Construct too. The ghost previews the
-  tracks along the platform, each with a chevron its way (`station_pick`), snapped to the existing station's
-  position while within the 12% merge window (`mergeSpot`): newly added platforms in blue and already-placed platforms
+  tracks along the platform, each with a chevron its way (`preview_station_pick`), snapped to the existing station's
+  position while within the 12% merge window (`preview_platform_way`): newly added platforms in blue and already-placed platforms
   joining the merged station in a lighter blue (T-5069), drawing one separate box per contiguous run of covered tracks on
   both the ghost and the placed station so uncovered middle tracks remain visible (T-5063).
   **Across pieces** (T-4827, T-5062, T-6318, `wasm/across.rs`): the tracks side by side (`lanes_around`) include every

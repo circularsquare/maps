@@ -1133,14 +1133,14 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       const res = a.preview_station_pick(at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y);
       const ok = res.length > 0 && res[0] === 1;
       const pick = res.length > 1 ? stationPickLocal(res.subarray(1)) : undefined;
-      const way = platformWayLocal(a.preview_platform_way());
-      send({ kind: "stationCheck", seq: msg.seq, ok, issues: ok ? [] : issues(), cost: 0, ...(pick ? { pick } : {}), ...(way ? { way } : {}) });
+      const wl = platformWayLocal(a.preview_platform_way());
+      send({ kind: "stationCheck", seq: msg.seq, ok, issues: ok ? [] : issues(), cost: 0, ...(pick ? { pick } : {}), ...(wl ? { way: wl.way, wayAt: wl.wayAt } : {}) });
       return;
     }
     const r = at.kind === "node" ? (p ? a.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : a.preview_station(1, at.node, 0, 0, msg.platform))
       : at.kind === "edge" ? a.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
       : a.preview_free_station(freeEnds(a, at), at.tracks, msg.platform);
-    const way = at.kind === "edge" ? platformWayLocal(a.preview_platform_way()) : undefined;
+    const wl = at.kind === "edge" ? platformWayLocal(a.preview_platform_way()) : undefined;
     let drawn: { rails: Float32Array[]; offs: Float64Array } | undefined;
     if (at.kind === "free" && r === 0) {
       const rails: Float32Array[] = [];
@@ -1150,7 +1150,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       }
       if (rails.length) drawn = { rails, offs: a.preview_slot_offs() };
     }
-    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(way ? { way } : {}), ...(drawn ? { drawn, anchor: anchor().version } : {}) });
+    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(wl ? { way: wl.way, wayAt: wl.wayAt } : {}), ...(drawn ? { drawn, anchor: anchor().version } : {}) });
   },
   previewNode: handlePreviewMove,
   previewNodes: handlePreviewMove,
@@ -1223,7 +1223,7 @@ function sendNodePreview(seq: number, out: Float64Array) {
 // T-2710: the script has loaded (every import with it); the page posts its held messages on this
 send({ kind: "booted" });
 
-/** T-3963: `TrackApi::station_pick` with each track's platform ends in local units (8 numbers a track after header: ends, way, state, offset, face). */
+/** T-3963: `TrackApi::preview_station_pick` rows with each track's platform ends in local units (8 numbers a track after header: ends, way, state, offset, face). */
 function stationPickLocal(v: Float64Array): number[] | undefined {
   if (v.length < STATION_PICK_HEADER) return undefined;
   const out = Array.from(v);
@@ -1234,8 +1234,8 @@ function stationPickLocal(v: Float64Array): number[] | undefined {
   return out;
 }
 
-/** T-5770: convert `TrackApi::preview_platform_way` (world frame) to `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station's middle. */
-function platformWayLocal(raw: Float64Array): Float32Array | undefined {
+/** T-5770: convert `TrackApi::preview_platform_way` (world frame) to `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station's middle, plus that middle `[mx, my]` in local units. */
+function platformWayLocal(raw: Float64Array): { way: Float32Array; wayAt: [number, number] } | undefined {
   const ptBase = 1 + Math.round(raw[0] ?? 0) * PLATFORM_WAY_STRIDE;
   if (raw.length <= ptBase + 1) return undefined;
   // T-5827: offsets from a point of the way itself, as world positions (millions of m) lose 0.5 m in float32
@@ -1250,5 +1250,5 @@ function platformWayLocal(raw: Float64Array): Float32Array | undefined {
     out[i] = qx - mx;
     out[i + 1] = qy - my;
   }
-  return out;
+  return { way: out, wayAt: [mx, my] };
 }

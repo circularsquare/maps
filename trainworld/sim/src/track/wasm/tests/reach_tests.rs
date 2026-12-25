@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, hover_is_click, scenes};
 
 fn terminus_track(first: f64) -> (TrackApi, Vec<u32>) {
     let mut a = api_rich();
@@ -673,13 +673,12 @@ fn t6485_end_node_click_is_the_edge_click() {
 fn t6485_picked_track_carries_across_a_joint() {
     let (mut a, drawn) = terminus_track(30.0);
     let py = -10.0 * a.w.net.k_at(0.0);
-    let preview = a.preview_station_pick(drawn[0], 10.0, 0.0, 200, scenes::TEMPLATE_SINGLE, 1, 10.0, py);
-    assert_eq!(preview[0], 1.0, "preview refused: {}", a.issue_kinds());
-    assert!(((preview[4] + preview[6]) / 2.0 - 103.0).abs() < 0.001, "hover box mid must match placed x=103: {preview:?}");
+    let preview = hover_is_click(&mut a, drawn[0], 10.0, 0.0, 200, scenes::TEMPLATE_SINGLE, 1, 10.0, py, "End");
+    let h = crate::track::wasm::stations::STATION_PICK_HEADER;
+    assert!(((preview[h] + preview[h + 2]) / 2.0 - 103.0).abs() < 0.001, "hover box mid must match placed x=103: {preview:?}");
     let way = a.preview_platform_way();
     assert!(way.len() >= 11, "{way:?}");
     assert!(((way[5] + way[way.len() - 3]) / 2.0 - 103.0).abs() < 0.001, "preview way mid must match placed x=103: {way:?}");
-    assert_eq!(a.add_station_as(3, drawn[0], 10.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SINGLE, 1, 10.0, py), 0, "{}", a.issues());
     let n = a.last_stations()[0];
     let (home, mid) = a.w.net.anchor_of(n).expect("end station must be an anchor");
     assert_eq!(home, drawn[1]);
@@ -692,6 +691,16 @@ fn t6485_picked_track_carries_across_a_joint() {
     assert_eq!(piece, drawn[1]);
     assert_eq!(a.w.net.edge_recs[drawn[1] as usize].slot_of(key), Some(1), "expected right-hand track (slot 1)");
     assert_eq!(face & crate::track::net::FACE_SIDES, crate::track::net::FACE_RIGHT, "expected FACE_RIGHT, got {face}");
+
+    // Crossover on the unpicked track (y = +2) within a platform length of the loose end: hover and click both slide
+    // with the picked track (y = -2, clear past 206 m) to x = 103.
+    let (mut b, _) = terminus_track(3000.0);
+    draw_xo(&mut b, 140.0, 2.0, 260.0, -2.0);
+    let eb = edge_under(&b, 10.0, 0.0);
+    let py_b = -10.0 * b.w.net.k_at(0.0);
+    hover_is_click(&mut b, eb, 10.0, 0.0, 200, scenes::TEMPLATE_SINGLE, 1, 10.0, py_b, "EndXo");
+    let nb = b.last_stations()[0];
+    assert!((b.w.net.node_x[nb as usize] - 103.0).abs() < 0.001, "x={}", b.w.net.node_x[nb as usize]);
 }
 
 #[test]
@@ -708,9 +717,7 @@ fn t6485_one_track_of_each_double_ending_together() {
     let gap = a.beside_gap(e0, e0, 1.0, 2);
     let mid_y = gap / 2.0;
 
-    let preview = a.preview_station_pick(e0, 10.0, 0.0, 200, scenes::TEMPLATE_SIDE, 2, 10.0, mid_y);
-    assert_eq!(preview[0], 1.0, "preview refused: {}", a.issue_kinds());
-    assert_eq!(a.add_station_as(3, e0, 10.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, 10.0, mid_y), 0, "{}", a.issues());
+    hover_is_click(&mut a, e0, 10.0, 0.0, 200, scenes::TEMPLATE_SIDE, 2, 10.0, mid_y, "End");
 
     let placed = a.last_stations();
     assert_eq!(placed.len(), 2, "expected one anchor per double, got {placed:?}");

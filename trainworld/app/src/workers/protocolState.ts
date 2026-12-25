@@ -984,7 +984,7 @@ export type FromClock =
   | { kind: "room" }
   /** a station placement's check (T-311): `issues` as an edit's; `cost` what it adds to the
    * blueprint, US$M */
-  | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::station_pick`, its ends in local units */ pick?: number[]; /** T-5770: platform centre line from `TrackApi::platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station middle */ way?: Float32Array; /** T-5858: open-ground station's sim rails (in slot order, local units) and its station's `station_slot_offs` */ drawn?: { rails: Float32Array[]; offs: Float64Array }; /** the draw anchor version `drawn.rails` are relative to */ anchor?: number }
+  | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::preview_station_pick` rows, ends in local units */ pick?: number[]; /** T-5770: platform centre line from `TrackApi::preview_platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station middle */ way?: Float32Array; /** local `[lx, ly]` middle of `way`, where the hover box is drawn */ wayAt?: [number, number]; /** T-5858: open-ground station's sim rails (in slot order, local units) and its station's `station_slot_offs` */ drawn?: { rails: Float32Array[]; offs: Float64Array }; /** the draw anchor version `drawn.rails` are relative to */ anchor?: number }
   /** a query's answer, in the track model's flat layout (pack metres); `ms`, the worker's own time for it (T-3801) */
   | { kind: "answer"; seq: number; data: Float64Array; ms?: number; skipped?: true }
   /** an autosave was written (Date.now()), its size, and worker ms to encode and to write */

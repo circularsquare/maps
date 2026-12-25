@@ -6,20 +6,61 @@ use super::*;
 use crate::track::net::{face_planned, spread_face_swap, Lane, PlatformAt, Push, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::MAX_TRACKS;
 
-/// A covered piece's part of a wedge or drawn-platform pick: the piece, the chainage its platforms are centred on, its
-/// slots (bit i: slot i) and their faces (T-3976: two bits a slot from bit 2i, the piece's own left and right).
-pub(super) type Part = (u32, f64, u32, u32);
+/// Where a planned piece's station stands along its piece, resolved once by `TrackApi::resolve_place`.
+#[derive(Clone, Debug)]
+pub(super) enum Place {
+    /// Joins existing anchor `node` on this piece at its middle (`mid`), keeping its `platform` length.
+    Join { node: u32, mid: f64, platform: u16 },
+    /// Slides against a loose end (`end_node`, `dist` m from click to end); `mid` is on `piece` (after any hop).
+    End { end_node: u32, dist: f64, mid: f64, away_stop: Option<(u32, u32, f64, crate::track::net::Meets)> },
+    /// Level with station `node` on a piece beside, at chainage `mid`.
+    Beside { node: u32, mid: f64 },
+    /// Where clicked (`mid`).
+    Here { mid: f64 },
+}
 
-/// T-5062: one piece's planned platforms from the unified picker: `(piece, mid, platforms)`, with faces already applied
-/// in the piece's fixed-axis frame.
-pub(super) type PlannedPiece = (u32, f64, Vec<PlatformAt>);
+impl Place {
+    pub(super) fn mid(&self) -> f64 {
+        match *self {
+            Self::Join { mid, .. } | Self::End { mid, .. } | Self::Beside { mid, .. } | Self::Here { mid } => mid,
+        }
+    }
+    pub(super) fn platform(&self, default: u16) -> u16 {
+        match *self {
+            Self::Join { platform, .. } => platform,
+            _ => default,
+        }
+    }
+    pub(super) fn anchor(&self) -> Option<u32> {
+        match *self {
+            Self::Join { node, .. } => Some(node),
+            _ => None,
+        }
+    }
+    pub(super) fn snapped(&self) -> Option<u32> {
+        match *self {
+            Self::Join { node, .. } | Self::Beside { node, .. } => Some(node),
+            _ => None,
+        }
+    }
+}
 
-/// Result of resolving a station tool hover or click on an edge.
-pub(super) enum EdgePlan {
-    /// Parallel or single-piece plan from `lanes_around` + `lane_window`, keeping `lanes` for `station_pick`.
-    Lanes { lanes: Vec<Lane>, parts: Vec<PlannedPiece> },
-    /// Diverging Y auto-wedge plan (`wedge_parts`).
-    Wedge(Vec<Part>),
+/// One piece's planned platforms and resolved place, with faces applied in the piece's fixed-axis frame.
+#[derive(Clone, Debug)]
+pub(super) struct PlannedPiece {
+    pub piece: u32,
+    /// Piece the pick started on before any loose-end hop (checked for pending moves).
+    pub from: u32,
+    pub place: Place,
+    pub plats: Vec<PlatformAt>,
+}
+
+/// Result of resolving a station tool hover or click on an edge: tracks side by side (`lanes`), one `PlannedPiece`
+/// per covered piece, and any facing island partner across a qualifying gap.
+pub(super) struct StationPlan {
+    pub lanes: Vec<Lane>,
+    pub parts: Vec<PlannedPiece>,
+    pub facing: Option<wedge::FacingJoin>,
 }
 
 pub(super) fn key_of(p: &PlatformAt) -> Option<u8> {
@@ -36,11 +77,6 @@ pub(super) fn slot_at(offs: &[f64], lp: f64, pitch: f64) -> f64 {
         Some(j) => j as f64 - 1.0 + (offs[j - 1] - lp) / (offs[j - 1] - offs[j]),
         None => m as f64 - 1.0 + (offs[m.saturating_sub(1)] - lp) / pitch,
     }
-}
-
-/// The slots of `mask`, ascending.
-pub(super) fn slots_of(mask: u32) -> Vec<usize> {
-    (0..MAX_TRACKS).filter(|&i| mask >> i & 1 != 0).collect()
 }
 
 impl TrackApi {
@@ -118,7 +154,7 @@ impl TrackApi {
         }
     }
 
-    /// Track shift `(piece, key, d)` and cluster nodes for `station_pick`: skips `spread_clear` when `fast` is true
+    /// Track shift `(piece, key, d)` and cluster nodes for `preview_station_pick`: skips `spread_clear` when `fast` is true
     /// (caller already validated the placement via `trial_check`).
     pub(super) fn pick_shifts(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16, fast: bool) -> (Vec<(u32, u8, f64)>, Vec<u32>) {
         if fast {
@@ -199,36 +235,11 @@ impl TrackApi {
         (first, c, u)
     }
 
-    /// Convert a wedge or drawn-platform `Part` `(piece, mid, mask, faces)` into a `PlannedPiece`, applying faces
-    /// uniformly in the piece's fixed-axis frame.
-    pub(super) fn part_to_planned(&self, (e, mid, mask, faces): Part, room: bool) -> PlannedPiece {
-        let net = &self.w.net;
-        let plats = if net.edge_ok(e) {
-            let recs = net.edge_recs[e as usize].recs();
-            slots_of(mask)
-                .into_iter()
-                .filter_map(|slot| {
-                    let key = recs.get(slot)?.key;
-                    let face = if room { ((faces >> (2 * slot)) & 3) as u16 } else { 0 };
-                    Some(PlatformAt::On { piece: e, key, along: Where::Mid(mid), face })
-                })
-                .collect()
-        } else {
-            vec![]
-        };
-        (e, mid, plats)
-    }
-
-    /// Convert a slice of `Part`s (wedge or drawn polygon) into `Vec<PlannedPiece>`.
-    pub(super) fn parts_to_planned(&self, parts: &[Part], room: bool) -> Vec<PlannedPiece> {
-        parts.iter().map(|&p| self.part_to_planned(p, room)).collect()
-    }
-
     /// T-5062: unified single-track planner over `lanes` (single piece or parallel bundle). Returns one
     /// `(piece, mid, Vec<PlatformAt>)` per covered piece with faces applied uniformly in each piece's fixed-axis frame.
     /// Refuses `IslandHere` on standalone single track (`lanes.len() == 1`); keeps two-way single-track passing loops
     /// (two platforms on the one track so `with_loops` doubles it).
-    pub(super) fn pick_plan(&self, e: u32, s: f64, lanes: &[Lane], pick: Pick) -> Result<Vec<PlannedPiece>, Issue> {
+    pub(super) fn pick_plan(&self, e: u32, s: f64, lanes: &[Lane], pick: Pick) -> Result<Vec<(u32, f64, Vec<PlatformAt>)>, Issue> {
         let net = &self.w.net;
         if !net.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
@@ -291,7 +302,7 @@ impl TrackApi {
             let f = template_faces(pick.template, c);
             if pick.room { f } else { f.into_iter().map(|o| o.map(|_| 0)).collect() }
         };
-        let mut parts: Vec<PlannedPiece> = vec![];
+        let mut parts: Vec<(u32, f64, Vec<PlatformAt>)> = vec![];
         for (l, &f) in lanes[first..first + c].iter().zip(&faces) {
             let Some(f) = f else { continue };
             let face = if l.turned { spread_face_swap(f) } else { f };
@@ -304,13 +315,58 @@ impl TrackApi {
         Ok(parts)
     }
 
-    /// T-5062: resolve a station tool hover or click on piece `e` at chainage `s` into either a parallel/single-piece
-    /// lane plan or a diverging Y auto-wedge plan. Parallel across-piece windows take precedence over a Y wedge.
-    pub(super) fn resolve_edge_pick(&self, e: u32, s: f64, platform: u16, pick: Pick) -> Result<EdgePlan, Issue> {
+    /// Build `Lane`s once from the resolved `parts`, left to right in the hovered piece's direction:
+    /// one piece uses its own lanes; multi-piece parallel picks use `lanes_at` when it covers every part;
+    /// diverging Y legs (or a part that hopped past `lanes_at`) offset each part's `own_lanes` from the reference leg's
+    /// resolved middle.
+    fn plan_lanes(&self, ref_e: u32, ref_s: f64, parts: &[PlannedPiece], platform: u16, pick: Pick) -> Vec<Lane> {
+        let net = &self.w.net;
+        if parts.is_empty() {
+            return vec![];
+        }
+        if parts.len() == 1 {
+            return self.own_lanes(parts[0].piece, parts[0].place.mid());
+        }
+        let (re, rs) = parts.iter().find(|p| p.piece == ref_e || p.from == ref_e).map_or((ref_e, ref_s), |p| (p.piece, p.place.mid()));
+        let parallel = if pick.room && pick.pt.is_some() { self.lanes_at(re, rs, platform) } else { self.own_lanes(re, rs) };
+        if parts.iter().all(|p| parallel.iter().any(|l| l.piece == p.piece)) {
+            return parallel;
+        }
+        let rs_c = rs.clamp(0.0, net.edge_len[re as usize]);
+        let (ex, ey, eth) = geom::pos_at(net.edge_pieces(re), rs_c);
+        let mut by_piece: Vec<(f64, Vec<Lane>)> = Vec::with_capacity(parts.len());
+        for part in parts {
+            let p = part.piece;
+            let mid = part.place.mid().clamp(0.0, net.edge_len[p as usize]);
+            if p == re {
+                by_piece.push((0.0, self.own_lanes(p, mid)));
+                continue;
+            }
+            let (px, py, thp) = geom::pos_at(net.edge_pieces(p), mid);
+            let lat_mid = crate::track::frame::wrap_dx(px - ex) * -eth.sin() + (py - ey) * eth.cos();
+            let turned = (thp - eth).cos() < 0.0;
+            let mut pl = self.own_lanes(p, mid);
+            for l in &mut pl {
+                l.off = if turned { lat_mid - l.off } else { lat_mid + l.off };
+                l.turned = turned;
+            }
+            if turned {
+                pl.reverse();
+            }
+            by_piece.push((lat_mid, pl));
+        }
+        by_piece.sort_by(|a, b| b.0.total_cmp(&a.0));
+        by_piece.into_iter().flat_map(|(_, ls)| ls).collect()
+    }
+
+    /// T-5062: resolve a station tool hover or click on piece `e` at chainage `s` into one `StationPlan` (tracks side
+    /// by side, each covered piece's platforms and resolved place, and any facing island partner). Parallel
+    /// across-piece windows take precedence over a Y wedge.
+    pub(super) fn resolve_edge_pick(&self, e: u32, s: f64, platform: u16, pick: Pick) -> Result<StationPlan, Issue> {
         if !self.w.net.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }
-        let (pick_e, pick_s, slid, lanes) = if let Some((at_b, _, dist)) = self.bare_end_at(e, s, platform) {
+        let (pick_e, pick_s, slid, pick_lanes) = if let Some((at_b, _, dist)) = self.bare_end_at(e, s, platform) {
             let keys: Vec<_> = self.w.net.edge_recs[e as usize].recs().iter().map(|t| t.key).collect();
             let (he, hs) = self.end_slide(e, s, at_b, dist, &keys, platform).map_or((e, s), |sl| (sl.home, sl.s));
             let lanes = if pick.room && pick.pt.is_some() { self.lanes_at(he, hs, platform) } else { self.own_lanes(he, hs) };
@@ -320,66 +376,71 @@ impl TrackApi {
         } else {
             (e, s, false, self.own_lanes(e, s))
         };
-        let mut plan = self.pick_plan(pick_e, pick_s, &lanes, pick);
-        if slid && pick_e == e {
-            if let Ok(parts) = &mut plan {
-                for part in parts.iter_mut() {
-                    if part.0 == e {
-                        part.1 = s;
-                    }
-                }
-            }
-        }
+        let plan = self.pick_plan(pick_e, pick_s, &pick_lanes, pick);
         let stays_on_e = match &plan {
             Ok(parts) => parts.len() == 1 && parts[0].0 == pick_e,
             Err(Issue::IslandHere { .. }) => true,
             Err(_) => false,
         };
-        if pick.template == TEMPLATE_ISLAND && pick.pt.is_some() && stays_on_e {
+        let raw_parts = if pick.template == TEMPLATE_ISLAND && pick.pt.is_some() && stays_on_e {
             if let Some(w) = self.wedge_parts(e, s, platform, pick) {
-                return match w {
-                    wedge::WedgePick::Parts(parts) => Ok(EdgePlan::Wedge(parts)),
-                    wedge::WedgePick::TooNarrow => Err(Issue::NoRoomToSpread { node: u32::MAX, split: false }),
-                };
+                match w {
+                    wedge::WedgePick::Parts(parts) => parts,
+                    wedge::WedgePick::TooNarrow => return Err(Issue::NoRoomToSpread { node: u32::MAX, split: false }),
+                }
+            } else {
+                plan?
             }
+        } else {
+            plan?
+        };
+        let mut parts = Vec::with_capacity(raw_parts.len());
+        for (p, sp, plats) in raw_parts {
+            let part_s = if slid && p == e { s } else { sp };
+            parts.push(self.resolve_place(p, part_s, plats, platform, true)?);
         }
-        plan.map(|parts| EdgePlan::Lanes { lanes, parts })
+        let lanes = self.plan_lanes(pick_e, pick_s, &parts, platform, pick);
+        let facing = self.facing_island_partner(&parts, platform, pick);
+        Ok(StationPlan { lanes, parts, facing })
     }
 
-    /// T-4827, T-5062: place one station over `parts` (one piece or several pieces across a bundle / wedge / drawn
-    /// polygon). Where a covered piece has an aligned station (`anchor_joined`), its platforms are added to it
-    /// (`join_op`, as priced blueprints when built: T-5066); on a multi-piece pick, pieces whose station already has
-    /// all picked tracks are left out, and new anchors join that station while it is a blueprint with no upgrades
-    /// (`joins_into`), else form a station of their own named alike. One undoable edit.
-    pub(super) fn place_planned(&mut self, parts: &[PlannedPiece], st: &StationData, dry: bool, fast_check: bool, pick: Pick) -> u32 {
-        if parts.len() <= 1 {
-            return self.station_ops_with(None, parts, st, dry, fast_check, pick, &[]);
+    /// T-4827, T-5062: place one station over `plan` (one piece or several pieces across a bundle / wedge). Where a
+    /// covered piece has an aligned station (`Place::Join`), its platforms are added to it (`join_op`, as priced
+    /// blueprints when built: T-5066); on a multi-piece pick, pieces whose station already has all picked tracks are
+    /// left out, and new anchors join that station while it is a blueprint with no upgrades (`joins_into`), else form
+    /// a station of their own named alike. One undoable edit.
+    pub(super) fn place_planned(&mut self, plan: &StationPlan, st: &StationData, dry: bool, fast_check: bool, pick: Pick) -> u32 {
+        if plan.parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.from) || self.w.net.move_plan.touches_edge(&self.w.net, p.piece)) {
+            return self.refuse(Issue::PendingMove);
+        }
+        if plan.parts.len() <= 1 {
+            return self.station_ops_with(None, &plan.parts, plan.facing, st, dry, fast_check, pick, &[]);
         }
         let net = &self.w.net;
         let mut parts_in: Vec<PlannedPiece> = vec![];
         let (mut joined, mut full) = (None, None);
-        for (p, s, plats) in parts {
-            if let Some(m) = self.anchor_joined(*p, *s, st.platform) {
+        for part in &plan.parts {
+            if let Some(m) = part.place.anchor() {
                 joined = joined.or(Some(m));
                 let Some(d) = net.station_data(m) else { continue };
                 let have: Vec<u8> = d.at.all().filter_map(key_of).collect();
-                if plats.iter().filter_map(key_of).all(|k| have.contains(&k)) {
+                if part.plats.iter().filter_map(key_of).all(|k| have.contains(&k)) {
                     full = Some(m);
                     continue;
                 }
             }
-            parts_in.push((*p, *s, plats.clone()));
+            parts_in.push(part.clone());
         }
         if parts_in.is_empty() {
             return self.refuse(Issue::PlatformsThere { node: full.unwrap_or(u32::MAX) });
         }
         let st = StationData { id: Some(net.next_station_id()), ..st.clone() };
-        let join_target = joined.or_else(|| self.facing_island_partner(&parts_in, st.platform, pick).map(|fj| fj.partner));
+        let join_target = joined.or_else(|| plan.facing.map(|fj| fj.partner));
         let st = match join_target {
             Some(m) => self.joining(m, &st),
             None => st,
         };
-        self.station_ops_with(None, &parts_in, &st, dry, fast_check, pick, &[])
+        self.station_ops_with(None, &parts_in, plan.facing, &st, dry, fast_check, pick, &[])
     }
 
     /// T-4827, T-5034: whether new platforms joining station `m`'s go in that station: while it is a blueprint with no
@@ -398,14 +459,15 @@ impl TrackApi {
         }
     }
 
-    /// T-3963, T-4827, T-5062, T-5253: unified `station_pick` row builder for single-piece and across-piece picks:
-    /// `[joined, count, x0, y0, x1, y1, way, state, off, face, ...]`. When `planned` stays wholly on `e`, emits `e`'s
-    /// tracks only; when it covers another piece, emits every track side by side in `lanes`, left to right in `e`'s direction.
-    pub(super) fn station_pick_with(&self, e: u32, s: f64, platform: u16, lanes: &[Lane], planned: &[PlannedPiece], fast_spread: bool, pick: Pick) -> Vec<f64> {
+    /// T-3963, T-4827, T-5062, T-5253: unified preview row builder for single-piece, across-piece, and Y-wedge picks:
+    /// `[joined, count, island, x0, y0, x1, y1, way, state, off, face, ...]`. When `plan.parts` stays wholly on one
+    /// piece, emits that piece's tracks only; when it covers multiple pieces, emits every track side by side in
+    /// `plan.lanes`, left to right in `e`'s direction.
+    pub(super) fn station_pick_with(&self, e: u32, s: f64, platform: u16, plan: &StationPlan, fast_spread: bool) -> Vec<f64> {
         let net = &self.w.net;
         let mut joined = -1.0;
         let mut snapped: Option<u32> = None;
-        let mut plan: Vec<(u32, f64, u16, Vec<(u8, u16)>, Vec<(u8, u16)>)> = vec![];
+        let mut rows_plan: Vec<(u32, f64, u16, Vec<(u8, u16)>, Vec<(u8, u16)>)> = vec![];
         let mut added: Vec<PlatformAt> = vec![];
         let collect_faces = |piece: u32, items: &[PlatformAt]| -> Vec<(u8, u16)> {
             let recs = &net.edge_recs[piece as usize];
@@ -430,62 +492,60 @@ impl TrackApi {
             }
             out
         };
-        for (p, sp, plats) in planned {
-            let pm = self.planned_mid(*p, *sp, platform, true);
+        for part in &plan.parts {
             if joined < 0.0 {
-                if let Some(m) = pm.joined {
+                if let Some(m) = match part.place {
+                    Place::Join { node, .. } => Some(node),
+                    Place::Beside { node, .. } => self.joins_into(node).then_some(node),
+                    _ => None,
+                } {
                     joined = m as f64;
                 }
             }
-            snapped = snapped.or(pm.snapped);
-            let have = match pm.anchor {
+            snapped = snapped.or(part.place.snapped());
+            let have = match part.place.anchor() {
                 Some(m) => {
                     let Some(d) = net.station_data(m) else { return vec![] };
                     let existing: Vec<PlatformAt> = d.at.all().copied().collect();
-                    collect_faces(*p, &existing)
+                    collect_faces(part.piece, &existing)
                 }
                 None => vec![],
             };
-            let (mid, plat) = (pm.mid, pm.platform);
-            let want = collect_faces(*p, plats);
-            for &at in plats {
+            let mid = part.place.mid();
+            let plat = part.place.platform(platform);
+            let want = collect_faces(part.piece, &part.plats);
+            for &at in &part.plats {
                 if let Some(k) = key_of(&at) {
                     if !have.iter().any(|h| h.0 == k) {
                         added.push(at.at_mid(mid));
                     }
                 }
             }
-            plan.push((*p, mid, plat, have, want));
+            rows_plan.push((part.piece, mid, plat, have, want));
         }
         let mut is_island = false;
         if joined < 0.0 {
-            if let Some(fj) = self.facing_island_partner(planned, platform, pick) {
+            if let Some(fj) = plan.facing {
                 if self.joins_into(fj.partner) {
                     joined = fj.partner as f64;
                     is_island = true;
                 }
             }
         }
-        let rows_lanes: Vec<Lane> = if planned.len() == 1 && lanes.iter().any(|l| l.piece == planned[0].0) {
-            lanes.iter().copied().filter(|l| l.piece == planned[0].0).collect()
-        } else {
-            lanes.to_vec()
-        };
         let (shifts, joined_nodes) = self.pick_shifts((joined >= 0.0).then_some(joined as u32), &added, platform, fast_spread);
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
-        let header: [f64; super::stations::STATION_PICK_HEADER] = [joined, rows_lanes.len() as f64, is_island as u8 as f64];
+        let header: [f64; super::stations::STATION_PICK_HEADER] = [joined, plan.lanes.len() as f64, is_island as u8 as f64];
         let mut out = header.to_vec();
         let mut ends_cache: Vec<(u32, u64, u16, Vec<(u8, (f64, f64), (f64, f64))>)> = vec![];
-        for l in &rows_lanes {
+        for l in &plan.lanes {
             let fallback = snapped.map_or(l.chain, |m| net.project(l.piece, net.node_x[m as usize], net.node_y[m as usize]).0);
-            let (mid, plat, have, want) = plan.iter().find(|q| q.0 == l.piece).map_or((fallback, platform, &[][..], &[][..]), |q| (q.1, q.2, q.3.as_slice(), q.4.as_slice()));
+            let (mid, plat, have, want) = rows_plan.iter().find(|q| q.0 == l.piece).map_or((fallback, platform, &[][..], &[][..]), |q| (q.1, q.2, q.3.as_slice(), q.4.as_slice()));
             let half = plat as f64 / 2.0;
             let len = net.edge_len[l.piece as usize];
             let at = |c: f64| geom::pos_at(net.edge_pieces(l.piece), c.clamp(0.0, len));
             let k = net.k_at(at(mid).1);
             // arrow ends stay at each track's current (pre-spread) drawn position; the 7th value is the track's
-            // offset as drawn there (eased, ramped, then pushed) for the ghost box (`wedge::station_pick_wedge` writes
-            // the wedge's side of the same column)
+            // offset as drawn there (eased, ramped, then pushed) for the ghost box
             let rail = net.rail(l.piece, l.key);
             let own = rail.off_at(mid).own_line_m() * k;
             let ease = rail.unpushed_at(mid).gap(rail.own);

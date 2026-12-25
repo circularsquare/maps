@@ -5,7 +5,7 @@ use super::draw::{TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::*;
 use crate::track::geom;
 use crate::track::net::PlatformAt;
-use crate::track::wasm::test_util::api_rich as api;
+use crate::track::wasm::test_util::{api_rich as api, hover_is_click, pick_rows};
 
 /// A straight piece of `tracks` along y = `y` (ground m left of y = 0) from x = 0 to 4,000, its id.
 fn route(a: &mut TrackApi, tracks: u8, y: f64) -> u32 {
@@ -21,9 +21,9 @@ fn side(a: &mut TrackApi, e: u32, x: f64, left: f64, name: &str) -> u32 {
 }
 /// What the station tool's preview gives each track of piece `e` for that pick: 0 nothing, 1 a new platform, 2 one the
 /// station it joins has.
-fn states(a: &TrackApi, e: u32, x: f64, left: f64) -> Vec<f64> {
+fn states(a: &mut TrackApi, e: u32, x: f64, left: f64) -> Vec<f64> {
     let k = a.w.net.k_at(0.0);
-    a.station_pick(e, x, 0.0, 200, TEMPLATE_SIDE, 2, x, left * k)[super::stations::STATION_PICK_HEADER..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect()
+    pick_rows(a, e, x, 0.0, 200, TEMPLATE_SIDE, 2, x, left * k)[super::stations::STATION_PICK_HEADER..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect()
 }
 fn anchors(a: &TrackApi) -> Vec<u32> {
     let n = &a.w.net;
@@ -45,8 +45,8 @@ fn t5034_a_second_pick_on_five_tracks_goes_on_the_tracks_clicked() {
     let mut a = api();
     let e = route(&mut a, 5, 0.0);
     assert_eq!(side(&mut a, e, 2000.0, 6.0, "A"), 0, "{}", a.issues());
-    assert_eq!(states(&a, e, 2000.0, -8.0), vec![2.0, 2.0, 1.0, 1.0, 0.0]);
-    assert_eq!(states(&a, e, 2020.0, -12.0), vec![2.0, 2.0, 0.0, 1.0, 1.0]);
+    assert_eq!(states(&mut a, e, 2000.0, -8.0), vec![2.0, 2.0, 1.0, 1.0, 0.0]);
+    assert_eq!(states(&mut a, e, 2020.0, -12.0), vec![2.0, 2.0, 0.0, 1.0, 1.0]);
     assert_eq!(side(&mut a, e, 2020.0, -12.0, "B"), 0, "{}", a.issues());
     let m = anchors(&a);
     assert_eq!(m.len(), 1, "one station");
@@ -70,7 +70,7 @@ fn t5034_on_a_curve_the_pointer_is_read_where_it_is() {
     let (x, y, px, py) = at(&a, sm, 6.0);
     assert_eq!(a.add_station_as(3, e, x, y, 200, "A".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", a.issues());
     let (x, y, px, py) = at(&a, sm + 20.0, -8.0);
-    let v = a.station_pick(e, x, y, 200, TEMPLATE_SIDE, 2, px, py);
+    let v = pick_rows(&mut a, e, x, y, 200, TEMPLATE_SIDE, 2, px, py);
     assert_eq!(v[super::stations::STATION_PICK_HEADER..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect::<Vec<_>>(), vec![2.0, 2.0, 1.0, 1.0, 0.0]);
 }
 
@@ -84,7 +84,8 @@ fn t5034_a_pick_beside_a_station_on_another_piece_joins_it_level() {
     assert_ne!(d, t);
     assert_eq!(side(&mut a, d, 2000.0, 0.0, "A"), 0, "{}", a.issues());
     // (A's platform between the double and the 3 moves the 3 out 2 m: its tracks drawn at -12, -16 and -20)
-    assert_eq!(side(&mut a, t, 2020.0, -18.0, "B"), 0, "{}", a.issues());
+    let k = a.w.net.k_at(0.0);
+    hover_is_click(&mut a, t, 2020.0, 0.0, 200, TEMPLATE_SIDE, 2, 2020.0, -18.0 * k, "B");
     let m = anchors(&a);
     assert_eq!(m.len(), 2, "an anchor on each piece");
     assert_eq!(a.w.net.station_of(m[0]), a.w.net.station_of(m[1]), "one station");
@@ -92,6 +93,24 @@ fn t5034_a_pick_beside_a_station_on_another_piece_joins_it_level() {
     assert_eq!(slots(&a, on_t), vec![1, 2]);
     let xs: Vec<f64> = m.iter().map(|&n| a.w.net.node_x[n as usize]).collect();
     assert!((xs[0] - xs[1]).abs() < 1.0, "level: {xs:?}");
+
+    // One-piece Side pick level with a constructed station on one side and facing a blueprint station across an island
+    // gap on the other: hover must not promise an island join that the click ignores.
+    let mut b = api();
+    let kb = b.w.net.k_at(0.0);
+    let built_e = route(&mut b, 2, 0.0);
+    let mid_e = route(&mut b, 2, -10.0);
+    let face_e = route(&mut b, 2, -32.0);
+    assert_eq!(b.add_station_as(3, built_e, 2000.0, 0.0, 200, "Built".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert_eq!(b.add_station_as(3, face_e, 2000.0, -32.0 * kb, 200, "Plan".into(), TEMPLATE_SIDE, 2, 2000.0, -32.0 * kb), 0, "{}", b.issues());
+    let plan_m = b.last_stations()[0];
+    let rows_b = hover_is_click(&mut b, mid_e, 2010.0, -10.0 * kb, 200, TEMPLATE_SIDE, 2, 2010.0, -14.0 * kb, "Mid");
+    assert_eq!(rows_b[0], -1.0, "beside built station must not promise island join: {rows_b:?}");
+    assert_eq!(rows_b[2], 0.0, "not an island join: {rows_b:?}");
+    let placed_m = b.last_stations()[0];
+    assert_ne!(b.w.net.station_of(placed_m), b.w.net.station_of(plan_m));
+    assert_eq!(b.w.net.station_name(placed_m), "Built");
 }
 
 /// T-5034: a Single platform on the other track of a double beside a one-platform station (within 12% of 200 m) makes
@@ -112,7 +131,7 @@ fn t5034_a_single_platform_on_a_doubles_other_track_joins_the_station() {
 }
 
 /// T-5067: stations merge only when aligned within 12% of platform length (24 m for 200 m); further offset stays a
-/// separate station, both on disjoint tracks of one piece and on pieces beside. Within 12%, `station_pick` snaps the
+/// separate station, both on disjoint tracks of one piece and on pieces beside. Within 12%, `preview_station_pick` snaps the
 /// platform ends to the existing station's actual position rather than the cursor.
 #[test]
 fn t5067_merge_only_within_twelve_percent_and_snap_pick_to_station() {
@@ -123,9 +142,9 @@ fn t5067_merge_only_within_twelve_percent_and_snap_pick_to_station() {
     assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "A".into(), TEMPLATE_SINGLE, 2, 2000.0, 3.0 * k), 0, "{}", a.issues());
     let s0 = anchors(&a)[0];
     let x0 = a.w.net.node_x[s0 as usize];
-    // At 24 m (12%): merges, and station_pick's platform ends are centred on x0 rather than the cursor at x0 + 24*k
+    // At 24 m (12%): merges, and preview_station_pick's platform ends are centred on x0 rather than the cursor at x0 + 24*k
     let x_in = x0 + 24.0 * k;
-    let pick_in = a.station_pick(e, x_in, 0.0, 200, TEMPLATE_SINGLE, 2, x_in, -3.0 * k);
+    let pick_in = pick_rows(&mut a, e, x_in, 0.0, 200, TEMPLATE_SINGLE, 2, x_in, -3.0 * k);
     assert_eq!(pick_in[0], s0 as f64, "merges at 12%");
     let h = super::stations::STATION_PICK_HEADER;
     let s = super::stations::STATION_PICK_STRIDE;
@@ -133,7 +152,7 @@ fn t5067_merge_only_within_twelve_percent_and_snap_pick_to_station() {
     assert!((mid_in - x0).abs() < 1e-3, "pick snaps to existing station {x0}, got {mid_in}");
     // At 25 m (12.5%): does not merge; stays a separate station on track 1 at the cursor
     let x_out = x0 + 25.0 * k;
-    let pick_out = a.station_pick(e, x_out, 0.0, 200, TEMPLATE_SINGLE, 2, x_out, -3.0 * k);
+    let pick_out = pick_rows(&mut a, e, x_out, 0.0, 200, TEMPLATE_SINGLE, 2, x_out, -3.0 * k);
     assert_eq!(pick_out[0], -1.0, "no merge past 12%");
     let mid_out = (pick_out[h + s] + pick_out[h + s + 2]) / 2.0;
     assert!((mid_out - x_out).abs() < 1.0, "pick stays at cursor {x_out}, got {mid_out}");
@@ -406,7 +425,7 @@ fn t6318_click_stays_in_its_kind() {
     assert_ne!(train, tram);
 
     // Pointer on the train track nearest the tram (-2 m): Side, 2 tracks picks only train tracks in both ghost and placement.
-    let pick = a.station_pick(train, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, -2.0 * k);
+    let pick = pick_rows(&mut a, train, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, -2.0 * k);
     let rows: Vec<&[f64]> = pick[super::stations::STATION_PICK_HEADER..].chunks(super::stations::STATION_PICK_STRIDE).collect();
     assert_eq!(rows.len(), 2, "ghost has only the 2 train tracks: {rows:?}");
     assert!(rows.iter().all(|r| r[5] == 1.0), "both train tracks get platforms: {rows:?}");

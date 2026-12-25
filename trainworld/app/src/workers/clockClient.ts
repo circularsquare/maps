@@ -279,7 +279,7 @@ export function flipSide(): Promise<Float64Array | null> {
 
 /** T-5011: preview a station or port with the live clock worker (`ClockClient.checkStation`).
  * False before the worker is there. */
-export function checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }) => void): boolean {
+export function checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }, wayAt?: [number, number]) => void): boolean {
   if (!current) return false;
   current.checkStation(at, platform, cb);
   return true;
@@ -380,7 +380,7 @@ export class ClockClient {
     if (!first) return "nothing unanswered"; // i18n-ignore
     return `unanswered ${first.what}${this.sent.size > 1 ? ", others waiting" : ""}`; // i18n-ignore
   }
-  private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }]>();
+  private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }, wayAt?: [number, number]]>();
   private previews = new Newest<{ msg: (seq: number) => ToClock; ghostWaits: boolean }, [a: PreviewAnswer]>();
   private pickReads = new WeakMap<object, Newest<PickRequest, [Float64Array | null]>>();
   /** whether a preview is in flight (read by checks) */
@@ -1388,7 +1388,7 @@ export class ClockClient {
         if (msg.drawn) {
           for (const r of msg.drawn.rails) this.toCurrentAnchor(msg.anchor, new Float64Array(0), r);
         }
-        this.stations.answered((cb) => cb?.(msg.ok, msg.issues, msg.cost, msg.pick, msg.way, msg.drawn), (q, cb) => this.checkStation(q.at, q.platform, cb));
+        this.stations.answered((cb) => cb?.(msg.ok, msg.issues, msg.cost, msg.pick, msg.way, msg.drawn, msg.wayAt), (q, cb) => this.checkStation(q.at, q.platform, cb));
         break;
       }
       case "snapshot":
@@ -1595,7 +1595,7 @@ export class ClockClient {
   /** Whether a station could be placed here (T-311): the worker tries `addStation` and rolls it
    * back, `cost` (US$M) what it would add to the blueprint. One request in flight; a newer one
    * replaces a waiting one. */
-  checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }) => void) {
+  checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }, wayAt?: [number, number]) => void) {
     this.lastPreviewAt = performance.now();
     if (!this.stations.ask({ at, platform }, cb)) return;
     this.post({ kind: "previewStation", seq: ++this.seq, at, platform });

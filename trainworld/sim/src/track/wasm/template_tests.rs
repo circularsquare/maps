@@ -95,8 +95,9 @@ fn t6619_side_station_passing_tracks() {
     assert_eq!(a.station_layout(s.mid), [TEMPLATE_ISLAND as f64, 4.0]);
 
     let (x, y, px, py) = beside(&a, e, net.slot_offs_m(e, mid)[3]);
+    let k_y = net.k_at(y);
     for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
-        let rows = a.station_pick(e, x, y, len, template, 2, px, py);
+        let rows = crate::track::wasm::test_util::pick_rows(&mut a, e, x, y, len, template, 2, px, py);
         assert_eq!(rows.get(1), Some(&4.0), "template {template}: {rows:?}");
     }
     // All four rows show existing platforms, so read the planned keys to distinguish the clicked track.
@@ -110,7 +111,7 @@ fn t6619_side_station_passing_tracks() {
     assert!(out != 0 && back != 0 && out != back, "{islands:?}");
 
     // The island width check alone would also refuse a join, so verify the neighbour is in Mid's lane set.
-    let near_y = py - 6.0 * net.k_at(y);
+    let near_y = py - 6.0 * k_y;
     let route = ends(free(x - 500.0, near_y), free(x + 500.0, near_y));
     assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
     let f = scenes::piece_near(&a, x, near_y);
@@ -167,7 +168,7 @@ fn t5413_deleted_inner_tracks_clamp_lane_gap() {
     assert!(out.iter().filter(|o| o.is_some()).count() == 1, "the other track is the nearest past the run: {out:?}");
 }
 
-/// The slots of the piece's tracks `station_pick` gives a new platform (state 1), from the left.
+/// The slots of the piece's tracks `preview_station_pick` gives a new platform (state 1), from the left.
 fn picked(pick: &[f64]) -> Vec<usize> {
     (0..pick[1] as usize).filter(|&s| pick[super::STATION_PICK_HEADER + s * super::STATION_PICK_STRIDE + 5] == 1.0).collect()
 }
@@ -182,7 +183,7 @@ fn t5186_two_track_island_on_4_track_follows_hover() {
         let mut a = api();
         let e = route(&mut a, 4);
         let (x, y, px, py) = beside(&a, e, left_m);
-        let pick = a.station_pick(e, x, y, 200, TEMPLATE_ISLAND, 2, px, py);
+        let pick = crate::track::wasm::test_util::pick_rows(&mut a, e, x, y, 200, TEMPLATE_ISLAND, 2, px, py);
         assert_eq!(picked(&pick), want, "{label}: preview picks {want:?}");
         assert_eq!(a.add_station_as(3, e, x, y, 200, label.into(), TEMPLATE_ISLAND, 2, px, py), 0, "{label}: {}", a.issues());
         let m = anchors(&a)[0];
@@ -238,7 +239,7 @@ fn t6316_outer_template_on_wide_track() {
         let mut a = api();
         let e = route(&mut a, tracks);
         let (x, y, px, py) = beside(&a, e, left_m);
-        let pick = a.station_pick(e, x, y, 200, TEMPLATE_OUTER, count, px, py);
+        let pick = crate::track::wasm::test_util::pick_rows(&mut a, e, x, y, 200, TEMPLATE_OUTER, count, px, py);
         assert_eq!(picked(&pick), want, "{tracks}t count {count}: preview picks {want:?}");
         assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_OUTER, count, px, py), 0, "{tracks}t count {count}: {}", a.issues());
         let m = anchors(&a)[0];
