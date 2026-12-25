@@ -11463,7 +11463,6 @@
     "run_batch": "20261225-100838",
     "built": "2026-12-25T10:38:25",
     "shipped": "2026-12-25T11:33:54",
-    "claim": "20261225-100838",
     "again": "T-7689: their jobs by district now come from published tables",
     "steps": {
      "build": 300.6,
@@ -16158,7 +16157,6 @@
     "run_batch": "20261225-100838",
     "built": "2026-12-25T10:47:48",
     "shipped": "2026-12-25T11:33:55",
-    "claim": "20261225-100838",
     "again": "T-7689: their jobs by district now come from published tables",
     "steps": {
      "build": 42.5,
