@@ -15,8 +15,9 @@ Every long trip, by any way of travelling, is one of four kinds.
 | **Nearby** (25 km up, fades out 300-700 km) | The pot shrinks where many of the people around you are foreign. Closer and bigger places get more. | As in the game today |
 | **Faraway** (fades in 300-700 km) | The more of the country is far away, the more trips. A place gets trips by its share of the country, denser and holiday places more, closer ones slightly more (twice as far, about 40% fewer). | As in the game today |
 
-- **Domestic and abroad have separate pots, for both kinds.** Neither takes trips from the other, so either can be retuned
-  without moving the other.
+- **Domestic and abroad have separate pots, for both kinds.** Neither takes trips from the other, so either's number of
+  trips can be retuned without moving the other. Not so the constants both are built from (income, how trips fall with
+  distance, the draw of dense places, the border numbers): one that changes for one kind only needs a value of its own first.
 - **Geography sizes the domestic pot.** Nearby: a full pot (the same for everyone, by income) x the share of the people around
   you who are in your country; closer people count more, people across a border less (people behind a
   closed one too: Armenia loses 4% by it). Dutch 72%, Swiss 61%, Luxembourg 11%, US and North Korea 99%. Faraway: how much of the country is far away.
