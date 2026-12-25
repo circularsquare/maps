@@ -3,7 +3,7 @@
 DRAFT, 2026-12-24 night. **Not to be built or scheduled until Anita says so in her own words.** The model and its words:
 `notes/T-7600-model.md`. Her calls: the table at the top of `notes/T-7600.md`. Paths are from `trainworld/`; `intercity...` is under
 `sim/src/demand/`; commands run from the maps root; `s2/` is `artifacts/trainworld/scratch/t7600/s2/`. Every code line: `s2/inventory/report.md`,
-written for an earlier form (`th`, `tah`, two country sums): where the two differ, **this plan wins**.
+written for an earlier form (`th`, `tah`, country sums): where the two differ, **this plan wins**.
 First plan check: pass with fixes (`s2/plancheck/report.md`), the fixes are in. Landings A, B, C get task ids from the orchestrators.
 
 ## What the player will see
@@ -13,99 +13,104 @@ applied after, equally to every new figure. "Today" is the game now.
 
 | | Today | New | Real |
 |---|---|---|---|
-| China, faraway trips (over 300 km) per person per year | 2.9 | 2.4 | 1.9 |
-| US, the same | 5.5 | 4.4 | 4.5 |
-| Norway, the same | 0.9 | 1.4 | 3.1 |
-| Tokyo - Osaka, trips a day both ways | 213,000 | 107,000 | 138,000 |
-| Beijing - Shanghai, the same | 34,200 | 8,600 | 23,600 by air alone |
-| Moscow - St Petersburg, the same | 84,700 | 31,700 | 38,100 by rail and air |
-| Los Angeles - New York, the same | 78,600 | 16,600 | 13,800 |
+| China, faraway trips (over 300 km) per person per year | 2.9 | 2.5 | 1.9 |
+| US, the same | 5.5 | 5.0 | 4.5 |
+| Norway, the same | 0.9 | 1.5 | 3.1 |
+| San Francisco - Los Angeles, trips a day both ways | 42,200 | 39,300 | 40,900 |
+| New York - Chicago, the same | 66,100 | 27,300 | 27,300 |
+| New York - Los Angeles, the same | 78,600 | 15,300 | 13,800 |
+| Tokyo - Osaka, the same | 213,000 | 115,000 | 138,000 |
+| Moscow - St Petersburg, the same | 84,700 | 42,700 | 38,100 by rail and air |
+| Beijing - Shanghai, the same | 34,200 | 8,200 | 23,600 by air alone |
 
-- **The longest trips between a big country's biggest cities fall a lot.** Shanghai - Guangzhou 35,500 to 7,600, Hanoi - Ho Chi Minh City 61,000 to 17,200
-  (real 10,100), Chicago - New York 66,000 to 19,100 (27,300). Players will notice this first, on long high-speed lines.
-- **Thinly settled rich countries get more faraway trips**: Australia 1.5 to 2.4 a year, Canada 1.5 to 2.3, Sweden 1.0 to 1.7 (Stockholm - Skane 2,200 to 10,400 a day).
+- **The longest trips between a big country's biggest cities fall**, mostly to about real: Hanoi - Ho Chi Minh City 61,000 to 15,800 (10,100). China's fall below real: Shanghai - Guangzhou
+  35,500 to 7,400. Players will notice this first, on long high-speed lines.
+- **Thinly settled rich countries get more faraway trips**: Australia 1.5 to 2.4 a year, Canada 1.5 to 2.7, Sweden 1.0 to 1.5 (Stockholm - Skane 2,200 to 6,700 a day).
 - **All domestic long trips** (25 km up, per person per year) move by group, since nearby trips go from today's levels to one number: Europe's open area
-  13-15% down (Germany 41 to 35, the Netherlands 38 to 33), the US +3%, China +9%, Japan +19%, most others +8 to +18%, Kazakhstan +22%.
-  World 16.6 to 17.6 a year; faraway 2.0 to 1.6.
+  11-14% down (Germany 41 to 35, the Netherlands 38 to 33), the US +7%, China +11%, Japan +22%, most others +10 to +20%, Kazakhstan +24%.
+  World 16.6 to 18.0 a year; faraway 2.0 to 1.7.
+- **Far-off territories make nearly a full pot**, since almost their whole country is far away. Over 300 km, made there and going there, per resident per year: Bonaire 0.1 to 5.6, Martinique and Guadeloupe
+  0.7 to 2.3, French Guiana 0.7 to 2.4. Honolulu 5.2 to 4.3.
 - No label or screen in the game changes.
 
-**Under real** (she fits totals, not pairs; named so nobody is surprised): over 300 km Norway 44%, Finland 52%, Sweden 59%, Australia 76%; at 100-300 km the Netherlands 51%,
-Switzerland 58%, Denmark 60%, Sweden 69%, Finland 70%, Korea 80%. Pairs: Beijing - Shanghai above, Tokyo - Osaka 77%, Madrid - Barcelona 30,700 (38,200), Paris - Lyon 11,600 (24,300 by
-rail), Berlin - Munich 8,200 (14,700 by rail and air), and most US pairs past 500 km (the middle one at 28%). **Over real**: Brazil 2.5x, Russia 1.9x, India 1.6x, Turkey 1.5x over 300 km;
-Brazil 3.1x, Turkey 2.5x, India 2.4x, Israel 1.9x, Ireland 1.5x at 100-300; Rio - Sao Paulo 28,700 (20,000), Istanbul - Ankara 48,700 (27,400 by rail and air).
+**Under real** (she fits totals, not pairs; named so nobody is surprised): over 300 km Norway 47%, Finland 47%, Sweden 51%, Australia 77%; at 100-300 km the Netherlands 52%, Switzerland 59%, Denmark 61%,
+Sweden 71%, Finland 72%, Korea 81%. Pairs: Beijing - Shanghai above, New York - Miami 14,400 (58,400), New York - Orlando 5,800 (28,000), Madrid - Barcelona 23,900 (38,200), Paris - Lyon 11,200 (24,300 by rail),
+Berlin - Munich 5,100 (14,700 by rail and air), Tokyo - Fukuoka 18,900 (26,500); the middle US pair past 500 km at 44%, elsewhere 72%. **Over real**: over 300 km Brazil 2.6x, Russia 2.0x, India 1.6x, Turkey 1.5x;
+at 100-300 Brazil 3.1x, Turkey and India 2.5x, Israel 2.0x, Russia 1.8x, Ireland 1.5x; Los Angeles - Las Vegas 71,500 (43,500), Istanbul - Ankara 52,400 (27,400 by rail and air), Rio - Sao Paulo 33,800 (20,000).
 
-Figures: `s2/short/final.txt` and `final.json` (126 countries, 4,944 zones), totals by `s2/inventory/afterdensity.py`; a year = 0.365 x trips per 1,000 a day.
+Figures: `s2/short/final2.txt` and `final2.json`, "split1.4" (126 countries, 4,944 zones), totals by `s2/inventory/split.py`; a year = 0.365 x trips per 1,000 a day.
 
 ## The rule
 
-rule: a person's domestic long trips go by income; nearby ones by the share of the people around them who are in their own country, faraway
-ones by how much of the country lives far away.
+rule: a person's domestic long trips go by income; nearby ones by the share of the people around them who are in their own country, faraway ones by the share of their country that
+lives far away, and then more of them go to the closer, bigger and denser places.
 
 For zones or places i and j of country c, a weekday, `s` the income factor, `u` people in the 250 km2 hexagon over 100,000:
 
 1. **Nearby** = L x g_i x ground(d) x a_j. Only L is new: `g_i` = people x 0.107 x s / `zone_ng`, and `zone_ng` counts foreign people at the border
    weights. So foreign people around you shrink the domestic pot, and trips abroad take nothing from it.
-2. **Faraway**, between places whose centres are 250 km or more apart = k_c x th_i x tail(d) x ta_j x (1 + resort boost of j).
-   `th_i` = people x s: **no density on the leaving side** (Anita, 12-24). `ta_j` is the arriving weight the game has already, attraction x u^0.75, untouched.
-   `tail` = today's fade-in over 300-700 km x max(d, 171.2)^-0.703. `k_c` = W / (the country's sum of people x s x u^0.75 x resort boost).
-   **The sum runs over the world field, never over the rows**: packs hold 9% of Nigeria's people, 62-89% in ten more countries.
-   `k_c` is worked out from geography, for every country on the field (236), so a country's first zone needs nothing new.
-3. **Fit**: L and W to country totals in two bands (100-300 and over 300 km), over and under weighing the same, on the stored sums: **L 0.9775, W 0.7556** (11.2 per 1,000 a day at
-   500 km). Typical miss 1.50 at 100-300 km and 1.55 over 300 (today 1.41 and 1.96). Made by `s2/short/final.py`; landing C refits both on the zone files of the day.
-4. **Last**: both fitted numbers x 1.2 (Anita's standing call, 2026-12-23). `longhaul.json` keeps the fitted numbers and this one
-   apart; `domestic_rule` multiplies. Never part of a comparison with real.
+2. **Faraway: how many, then where**, between places whose centres are 250 km or more apart.
+   How many: people x `fh_i`, with `fh_i` = W x s x F_i; F_i = the share of the country's people far from i, faded in over 300-700 km. No density on the leaving side.
+   Where: shared by `ta_j` x (1 + resort boost of j) x fade-in(d) x d^-1.4, over `fq_i`, the same product summed over the country. `ta_j` is the arriving weight the game has already
+   (attraction x s x u^0.75), untouched. So distance, density and resorts move trips and never change how many a person makes.
+   **F_i and `fq_i` run over the world field, never over the rows**: packs hold 9% of Nigeria's people, 62-89% in ten more countries.
+3. **Fit**: L and W to country totals in two bands (100-300 and over 300 km), over and under weighing the same, on the stored sums: **L 0.9993, W 5.51 per 1,000 residents a weekday** (6.43 on the average day, 2.3 a
+   year, at US income with the whole country far away). The power 1.4 was picked on counted pairs against 1.0; totals don't depend on it. Typical miss 1.50 at 100-300 km and 1.58 over 300 (today 1.41 and 1.96).
+   Made by `s2/short/final2.py`; landing C refits L and W on the zone files of the day.
+4. **Last**: both fitted numbers x 1.2 (Anita's standing call, 2026-12-23). `longhaul.json` keeps the fitted numbers and this one apart; `market_zones` multiplies. Never part of a comparison with real.
 
 | Exception | Keep or drop | Why |
 |---|---|---|
-| No faraway domestic trips between places whose centres are under 250 km apart | keep | 0.03% of the world's (measured on an earlier form, `s2/inventory/nearfar.txt`), but **all of Uruguay's (1,077 a day), Croatia's (148) and the UAE's (73), and a third of Paraguay's (137 of 405)**. Their nearby trips past 300 km stay. Keeping it for such countries alone would be a rule per country and put `k_c` back into their stored rows. The exception keeps `k_c` and W out of every row |
+| No faraway domestic trips between places whose centres are under 250 km apart | keep | 0.03% of the world's (measured on an earlier form, `s2/inventory/nearfar.txt`), but **all of Uruguay's, Croatia's and the UAE's (about 1,100, 150 and 70 a day) and a third of Paraguay's**. Their nearby trips past 300 km stay. It keeps W, F and `fq` out of every stored near total, and lets the distance curve be one factor a pair of places |
+| Far-off territories (Bonaire, Guadeloupe, Martinique, French Guiana, Honolulu) get nearly a full pot | keep | the rule as it stands; a rule for them would be one per country |
 | No resort boost for residents of the US, Japan, Britain, Korea, Russia, Turkey | keep | as today; ends with the holiday work (T-6846) |
 | Japan's 79 resort towns draw nearby trips by their visitors | keep | as today (T-3280) |
 | People behind a closed border still count as foreign neighbours | keep | the stored sums count them; it lowers nearby domestic by 4.1% in Armenia, 2.9% in Finland, under 2% elsewhere |
 | Zone pairs under 0.01 trips a day are not solved | keep | as today |
 | The levels of 9 named countries, the open area's 32 and the default | **drop** | what this plan replaces |
 
-Trips abroad keep today's budget, sums, border weights, density on both sides and resort boost: equal to the digit.
-**Income by region is a later step of its own**: it changes only `s` in `th` (a richer region's people leave more), averaged inside each country.
+Trips abroad keep today's budget, sums, border weights, distance curve (0.703), density on both sides and resort boost: equal to the digit.
+**Income by region is a later step of its own**: it changes only `s` in `fh`, averaged inside each country.
 
-**Other zones' trips when one is added.** An ordinary new zone moves none. A zone with a resort boost that is redrawn or retired moves its whole country's
-faraway trips, since the boost is part of the country's sum: Riga's is 32% of Latvia's, Lisbon's 23% of Portugal's, over 1% for 63 of 318.
-
-**A country's shares don't add up to exactly 1, and that stays.** The packs' weights over the field's come to 1.16 in Sweden, 1.18 in Finland, 1.37 in Bolivia; the mean gap over the
-80 countries built 95-105% is 8% (`s2/inventory/sharesum.txt`, "full"). The cause is not that a place counts jobs: rescaling each pack to its people leaves 7%. The packs have census people and the field
-satellite people, so they sit in different hexagons. Today's sums have the same gap (demand-worldwide.md "Attraction inside a pack"), and the fit and every figure above include it. Adding up the packs, with
-the field only for the unbuilt part, would close it, but then every rebuilt zone would move its country's trips a little, and totals are off by a factor of 1.55 anyway.
+**One value a place is enough** for F and `fq` (`s2/inventory/split.txt`): against sampled zones, 90% of faraway trips leave places whose centre is within 1.3% of their zones' mean; the most trips moved are Osaka's, 8%; larger ratios only where F is near 0. Destinations are at the
+centres' distance anyway. A pass for every zone would take about 40 min on one core and is not needed.
+**When a zone is added** no other trip moves. A resort zone redrawn or retired moves where its country's faraway trips go, not how many there are.
+**A place can hand out a little more or less than its pot, and that stays.** Built places weigh by census people at one centre, the field by satellite people in their hexagons: 104% on average, 9% off in the middle of the 44
+countries built 95-105% (Bolivia 1.40, Saudi Arabia 1.16, Austria 0.86). 7 places in Bolivia and Paraguay go over 1.5 times, 0.02% of the trips; values per zone wouldn't change that, since the gap is at the arriving end. The fit and every
+figure above include it. Summing over built places would close it, but then every rebuilt zone would move its country's trips a little.
 
 ### What domestic shares with trips abroad
 Both kinds are built from the same constants in `longhaul.json`, one stored sum and one stored `ta`, so today **retuning any of these for trips abroad would move domestic trips too**:
 - both kinds: `eps` and `y_us` (income), `tail_onset_km` (the 300-700 km handover);
 - nearby: `R`, `A`, `onset_km`, `d0_km`, and the four border numbers `border`, `border_eps`, `open_area`, `open_area_border` (the weights in the domestic share);
-- faraway: `G`, `D1_km`, `u_ref_people`, `TH` (0.75, the draw), and `pull_off` (`market_pull.json`: who sees no resort boost).
+- faraway: `u_ref_people`, `TH` (0.75, the draw), and `pull_off` (`market_pull.json`: who sees no resort boost).
 
-Rule to write down: *a retune of trips abroad must not move domestic trips: a constant on this list that has to change for one kind gets a value of its own for it first.* No second setting and no second array now;
-a test pins every value on the list and names the rule (landing C). **T-6730's landing F separates the border weights**: its C stores sums of their own for trips abroad (`zone_wg`, `zone_wt`), F makes trips abroad
-read them, and the four border numbers are then domestic only. T-6730's plan has to say that F and G keep them in `longhaul.json` and `market_zones.Field`. Free to move for trips abroad alone: `Rt`, `THo`, `eps_t`, `pull_gamma_x`.
+Rule to write down: *a retune of trips abroad must not move domestic trips: a constant on this list that has to change for one kind gets a value of its own for it first.* A test pins every value on the list and names the
+rule (landing C). **T-6730's landing F separates the border weights**: its C stores sums of their own for trips abroad (`zone_wg`, `zone_wt`), F makes trips abroad read them, and the four border numbers are then
+domestic only. T-6730's plan has to say that F and G keep them in `longhaul.json` and `market_zones.Field`. Free to move for trips abroad alone: the distance curve `G` and `D1_km` (domestic has its own 1.4), `Rt`, `THo`,
+`eps_t`, `pull_gamma_x`.
 
 ## What is stored
 
 | Number | How many | Where | Written by | Rewritten when |
 |---|---|---|---|---|
-| L, W, the last step | 3 | `pipeline/longhaul.json` | by hand | a refit |
-| L; `k_c` as `far_home` | 1; 236 | registry `market.rule` | `market_zones.assign_places` | every `market_zones` run (12 s to load the field) |
-| `fh`: faraway domestic trips a resident makes a weekday | 1 a place | rows | the rows step, for every row on every run (1.1 s) | every run |
+| L, W, 1.4, the last step | 4 | `pipeline/longhaul.json` | by hand | a refit |
+| L x step 4 as `domestic`, 1.4 as `domestic_fall` | 2 | registry `market.rule` | `market_zones.assign_places` | a refit |
+| `fh` (faraway domestic trips a resident makes a weekday, step 4 in) and `fq` | 2 a place | rows | the rows step, for every row on every run (12 s to load the field, about 2 s more) | every run |
 
-- **`th` and the arriving weight need no field.** `ta` is the same number to the digit (`build.rs:262`; checked against the rows, `s2/inventory/afterdensity.txt`), and `th` is `pop` x the income factor, both on every zone,
-  place and row already (`intercity.rs:632, 711, 1008`). Against the plan before this decision that saves two numbers a row, 16 bytes a zone, two constants, the country's second sum, and half of landing B.
-- **`far_home` stays out of the rule's hash** (`market_zones.py:759`, one line). No row holds anything made from `k_c` or W, so a changed `k_c` or a new W redoes no row, only `fh` and the corridor
-  file (10 s). L is in the hash: a new L redoes every row, as for any rule change.
+- **The country constant is gone, and with it two holes of the first check.** C1 (one resort zone redoing every row): neither W nor anything made from the field is in the rule, so nothing has to be kept out of its hash; a new W, F or resort
+  outline rewrites `fh`, `fq` and the corridor file (10 s) and redoes no row. L and 1.4 are in the hash. C2 (a new country): its first zone gets its two numbers in the run that adds it.
+- **No second distance curve in the code.** Faraway domestic trips only ever run at the distance between two places' centres, so the pair's factor holds the difference: `fh / fq` x max(d, D1_km)^`G` / d^1.4, times today's `tail`. It is set
+  once a pair in `pair_trip_rule` and in its two copies (`TripPrep`, `marketRule.ts`). The leaving weight is then `pop`, on every zone, place and row already; `ta` arrives as before.
 - **`dep` in a row is all departures but the faraway domestic ones.** The sim adds `pop x fh` to places and open zones after the rows are read (a zone's `dep` is summed before, `build.rs:269, 402`);
   `tools/demandview/helper.py:81, 181` adds it too. Python never adds into `dep`, so a partial run can't add it twice.
-- A row with no `fh` reads 0 (`market_pack` opens its rows before Python has written it): only "elsewhere" comes out short. `checks/market_check.py` fails on a row without it.
+- A row without `fh` or `fq` makes no faraway domestic trips (`market_pack` opens its rows before Python has written them); `checks/market_check.py` fails on one.
 - **"Elsewhere" (trips to places with no zone) stays** because the agents' `trip_bands` and fit boards need it to compare partly built countries with surveys. Players never
-  see the number. Follow-up, own task: drop it with `dep`, `zone_dg`, `zone_dt`, `fh` and `country_parts.py`, before T-6730's C adds two more arrays for it.
+  see the number. Follow-up, own task: drop it with `dep`, `zone_dg`, `zone_dt` and `country_parts.py`, before T-6730's C adds two more arrays for it.
 
-derived state: `far_home` and `fh`, one command writes both; nothing refreshed in the game or after an edit. `fh` at a place's centre stands for its zones (within 0.5% in 22 of 27 places tried, 5% in Oslo).
+derived state: `fh` and `fq`, written by the command that writes the rows; nothing refreshed in the game or after an edit.
 edit time ok: no loop, cache or scan added; the leaving weight is picked once a pair of places. More zone pairs pass the 0.01 cut: about 7-8% from nearby trips in New York, Tokyo and Riyadh once
-step 4 is in (`s2/plancheck/pairs.py`). Memory: nothing a zone, about 0.1 MB on the 14.5 MB rows file.
+step 4 is in (`s2/plancheck/pairs.py`, at an L 1.5% lower). Memory: nothing a zone, about 0.2 MB on the 14.5 MB rows file.
 
 ## Landings
 
@@ -135,17 +140,16 @@ Order: A, then B, then C; A and B may run side by side. All three are in before 
 
 ### C. The switch (trainworld for the code, world data for the runs) - 40 + 50 min
 Run 1, sim and app:
-- `intercity.rs#Rule`: `domestic` becomes L; `far_home`. `Row`, `Place`: `fh`. B's function returns `pop` for a domestic pair, whose faraway factor is `far_home` x the leaving place's income factor, and 0 between
-  near places (`pair_trip_rule`, `TripPrep`).
+- `intercity.rs#Rule`: `domestic` becomes one number, L; `domestic_fall`. `Row`, `Place`: `fh`, `fq`. B's function returns `pop` for a domestic pair; `pair_trip_rule` and `TripPrep` give it the faraway factor above, 0 between
+  near places or with `fq` 0.
 - `intercity/build.rs#build_for#world_rows_for`: `dep` as under "What is stored", with faraway abroad `x (1 - zone_dt)`.
-- **Refused**: a world whose rule has no `far_home` for a country it holds, a pack with no `zone_dg` ("run pipeline/market_zones.py --rows"). Rows keep their shape, so old rows can't be told by themselves; the same
-  command writes them and `far_home`.
-- `intercity/api.rs#place_elsewhere_split`: domestic faraway from `pop x fh`, still equal to the departures within 1e-6. `app/src/game/marketRule.ts#Rule#pairFactors#directed` (its rows have `pop`).
+- **Refused**: today's registry, by itself (its `domestic` is a pair, not a number), and a pack with no `zone_dg` ("run pipeline/market_zones.py --rows"). The same command writes rule and rows.
+- `intercity/api.rs#place_elsewhere_split`: domestic faraway from `pop x fh`, still equal to the departures within 1e-6. `app/src/game/marketRule.ts#MarketRow#Rule#pairFactors#directed`.
 
 Run 2, pipeline and text:
-- `pipeline/longhaul.json`; `pipeline/market_zones.py#domestic_rule#assign_places#plan_rows#_main` and a function for the country sums and `fh`. The keys left out of the registry rule are listed in three places
+- `pipeline/longhaul.json`; `pipeline/market_zones.py#domestic_rule#assign_places#_main` and a function for `fh` and `fq`. The keys left out of the registry rule are listed in three places
   (`market_zones.py:850`, `longtrip_fit.py:573`, `test_longtrip_fit.py:22`): one function instead.
-- L and W refitted with `s2/short/final.py` on the zone files of the day. Stop and report if either moves more than 5% from step 3.
+- L and W refitted with `s2/short/final.py` and `final2.py` on the zone files of the day. Stop and report if either moves more than 5% from step 3.
 - `pipeline/longtrip_fit.py#Market#directed#check`, the deletes below, `tools/demandview/helper.py`, `checks/market_check.py`, `checks/t1148-market-rule.mjs`, tests, docs, wiki, changelog.
 - Compared: T-5998 41 + 25 min, T-6048 42, T-4720 50; T-6732, the nearest in kind, has no minutes on record.
 
@@ -185,10 +189,10 @@ All allowed for a Claude worker (`worker_allowlist.py`). In C, the Rust tests th
 1. Trips abroad equal to the digit: `s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows>` says 0 differences (every row's `g t a ta`, the 17,576 near totals
    across a border, the border numbers of the rule).
 2. `border_fit.py --dry` prints A's tables.
-3. Domestic, step 4 divided out: each country's trips of 100-300 km and of over 300 km (both kinds together: `trip_bands` counts by distance, not by kind) within 5% of `s2/short/final.json`'s. **Redo it first if it is stale**: `final.txt` names the files it was made on and a hash of the
-   registry parts it reads; the recipe is the head of `final.py` (after `pot0.py`; about 35 min on one core). Countries built under 90% (Nigeria, Iceland, Palestine, Cambodia, the Bahamas, Laos, Israel, Luxembourg,
-   Nepal, Suriname, Syria) are listed with their coverage, not judged.
-4. No place gets over 22 trips a day over 300 km per 1,000 of its residents, step 4 divided out (expected: New York 20.9, the only one over 20; today 13 are, New York highest at 27.0).
+3. Domestic, step 4 divided out: each country's trips of 100-300 km and of over 300 km (both kinds together: `trip_bands` counts by distance, not by kind) within 5% of "split1.4" in `s2/short/final2.json`. **Redo it first if it is
+   stale**: the file names what it was made on and a hash of the registry parts it reads; the recipe is the heads of `final.py` (after `pot0.py`) and then `final2.py`, about 40 min on one core. Countries built under 90% (Nigeria,
+   Iceland, Palestine, Cambodia, the Bahamas, Laos, Israel, Luxembourg, Nepal, Suriname, Syria) are listed with their coverage, not judged.
+4. No place gets over 26 trips a day over 300 km per 1,000 of its residents, step 4 divided out (expected over 20: Chicago 24.2, New York 22.8, Kansas City 21.4, St. Louis 20.7; today 13 places, New York highest at 27.0).
 5. **Solve work**, three sets, before and after: riders by line, and "served zone pairs". `--player` alone runs with no market, so each names its own (the first flag wins):
 
        agent_cargo.py figures --parts --rounds 3 --zones nyc --market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck --player typical        New York
@@ -213,32 +217,31 @@ handover is unchanged.
 
 | Test | Now | After |
 |---|---|---|
-| `intercity/tests.rs:718` `RULE` | no `far_home` | has it for every code the made-up worlds use: AA, BB, CC and the names swapped in (FR GB CH DE LI US MA TR FI RU). t4199, t4632 and drives.rs share it |
-| `tests.rs:2940` | levels [1.2, 3.5] and [0.85, 1.9] scale domestic trips | L and `k_c` do; "abroad untouched to the bit" stays; no `far_home` or `zone_dg`: refused |
+| `tests.rs:2940` | levels [1.2, 3.5] and [0.85, 1.9] scale domestic trips | L scales nearby ones, `fh` faraway ones; "abroad untouched to the bit" stays; a `domestic` pair or no `zone_dg`: refused. `RULE` (718) needs no new key |
 | `tests.rs:2924-2925` | domestic resort boost on `t` | on `pop`, same exp(0.8) |
-| `tests.rs:913-935, 962` | flattens `domestic` by hand | reads the new keys, adds `far_home`; pins every shared constant listed under "What domestic shares with trips abroad" |
+| `tests.rs:913-935, 962` | flattens `domestic` by hand | reads the new keys; pins every shared constant listed under "What domestic shares with trips abroad" |
 | `tests.rs:3321` `elsewhere_split_by_country` | domestic faraway from `zz.t` x parts | from `pop x fh` |
-| new, beside `tests.rs:748` | no made-up domestic pair over 250 km | a fifth place 600 km off in AA: place pair = sum of its zone pairs, `TripPrep` = `place_eachway`, rows round trip |
+| new, beside `tests.rs:748` | no made-up domestic pair over 250 km | a fifth place 600 km off in AA with `fh` and `fq` in the rows: place pair = sum of its zone pairs, `TripPrep` = `place_eachway`, rows round trip; at twice the distance (past 700 km) 2^-1.4 of the trips |
 | `test_longtrip_fit.py:22, 129-177, 180-206` | level tests, skip list, `CurveInvariant` | one test: domestic numbers leave trips abroad alone; the rest go |
 | `t1148:102-115` | levels block, 4 PASS lines | gone (the first compare runs on the registry's rule), 3 PASS lines |
-| `test_market_zones.py` (new) | - | country sums don't change with the zone list; a changed `far_home` redoes no row, a changed L every row |
+| `test_market_zones.py` (new) | - | `fh` and `fq` don't change with the zone list; F is 0 where nobody lives 300 km off; a changed W redoes no row, a changed L every row |
 
 ## Text
 
 Wiki `wiki/between-cities.md` line 5, last two sentences ("Domestic trip levels are set per region: ... a lower level for the longest trips.") become: "Trips inside a country follow the same two rules
 everywhere. For nearby trips it counts how many of the people around you live in your country: nearly all of them in the middle of the US, about one in ten in Luxembourg. For trips of 300 km and up it
-counts how much of the country lives that far away, so a big spread-out country has many and a small one has none. Places get those trips by their people, dense places more than their share, and a place twice as
-far gets about 40% fewer." Line 7, "People don't travel more because of it: each place sends the same number of far trips, just more of them to resort destinations." becomes "It moves trips more than it adds
-them: the resort towns' share goes up and every other place's goes down." Line 34: "how many trips and per-country domestic levels" becomes "how many trips".
+counts how much of the country lives that far away, so a big spread-out country has many and a small one has none. Those trips are then shared out: bigger and denser places get more, and a place twice as
+far gets about 60% fewer." Line 7 (resort towns: each place sends the same number of far trips) stays: it is true in both kinds. Line 34: "how many trips and per-country domestic levels" becomes "how many trips".
 
 Changelog (one item, area demand): "long trips inside a country now follow one rule everywhere. spread-out countries like Australia and Canada get more of the longest trips, and pairs like Beijing and
-Shanghai get a lot fewer".
+Shanghai get fewer".
 
 Docs: `docs/regional.md` 23-52 (rule, numbers, the border rule), 73-83 (resort boost, longtrip_fit), 118-122 (row fields); `docs/demand-worldwide.md` 1296-1330; `docs/demand-market.md` 10-16; `docs/code-map.md`
 639; `docs/world-run.md` (what redoes every row; the queue empty). `DECISIONS.md` 350 and 352 get a line that replaces them.
 
 ## Plan-check answers not given above
-- visible: as asked. The density strength is decided (none leaving, 0.75 arriving).
+- visible: as asked. The form (how many, then where; twice as far, 60% fewer) and the density strength are her calls of 12-24.
+- this form is new since the second plan check, which read the earlier faraway rule: "The rule", "What is stored" and C need a third look.
 - readers: inventory section 1, checked by the plan check on e64afcebc.
 - goal D6 is not this task's; the tag should go (T-5549 and T-7559 hold it). goals: none further away.
 
