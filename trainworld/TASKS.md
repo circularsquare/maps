@@ -30,7 +30,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Closure: delete the unmoved-data/work guard in built_dirs.py and notes/T-5933/move.py once t5933-move has run; Russia's rows' solve_region set by a queue job under the plan lock.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-6435 [P2] {L:world-tooling} An orchestrator's inbox is recorded again when its session resumes
+- T-6435 [P2] {L:world-tooling} An orchestrator's inbox is recorded again when its session resumes (taking, 2026-12-25, agent t6435)
   - Context: The app resumes a session per message with a new pipe; inbox.py records it only at handoff.py status, so queue lines fall back to the main orchestrator. Fix: the SessionStart hook calls inbox.record on resume (through the settings changer). Also (notes/world-tooling-survey-2026-12-15.md item 4): handoff.py status --world shows queue, stalled asks, run locks, STOP and fit board holds.
   - Goal: Queue and board lines reach the world-data orchestrator after every resume, and one status command shows all live world state
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
@@ -161,9 +161,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: One player with about 573 lines timed small edits on 0.5.1.1: platform sides 2.3 to 3.6 s, line color 1.9 s, blueprint level 3.4 to 5 s. Master may already be faster in part (3737fc986, cc993f3ce), not measured. Few saves are this big.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/T-7738-plan.md, three landings: 1 every edit priced from kept figures, 2 a line with the same service is not settled again (also does T-7792), 3 the answer goes first; notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
-- T-7744 [P2] {L:edit-speed} Hovering a waypoint on a loop is quick
-  - Context: On the big player save a waypoint hover on loops costs 117 to 285 billion instructions (30 s and more). Loops have no floor, so every place is fully priced, and mirror_of compares every stretch of a lap with every other. Planned (notes/T-7744-plan.md); after T-7724, before T-7727 landing B.
-  - Goal: Pointing at a stop for a loop takes less than half the work on ordinary loops, with the same answer; the lap search on the biggest loop is T-7811
 - T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
   - Context: Landing 1 is in: a waypoint hover on the big save's four longest lines costs 3 to 8 G instructions instead of 28 to 406. Landings 2 and 3 of notes/T-7777-plan.md are left. The typical save's edit-work count was never taken for landing 1. Track the line doesn't use is T-7805.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
@@ -180,7 +177,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On the big save, pointing at track the line doesn't use still takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075), on master too. It holds up clicks. T-7777 made track the line uses quick.
   - Goal: Such a hover answers in under about 2 seconds, with the same answer
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
-- T-7811 [P3] {L:edit-speed} {after:T-7744} Loop hovers search a lap only where it could win
+- T-7811 [P3] {L:edit-speed} Loop hovers search a lap only where it could win
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
@@ -223,6 +220,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
+- T-7815 [P3] {L:small-fixes} Deactivating cities in theme colors, with a short list (taking, 2026-12-25, agent t7815)
+  - Context: Anita 12-25: on the map for deactivating cities the active ones are a very saturated blue, the Cities tab draws every city's row however many there are (Lines and Stations stop at a first batch), and a line's reason reads 'Inactive because it stops in {city}'.
+  - Goal: Active cities use the player's theme color and the Cities tab draws a first batch of rows like Lines does
+- T-7816 [P3] {L:small-fixes} {after:T-7815} Drag a box to deactivate or activate cities
+  - Context: Anita 12-25: picking cities one by one is slow. A box dragged on the map deactivates every city in it, or activates them if all in it are already inactive. A small button at the top right of the panel turns dragging on; Shift and drag does the same without it.
+  - Goal: A player can deactivate or activate a whole region of cities with one drag, and a line says "inactive because it stops in a deactivated city ({city})"
+- T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated
+  - Context: Anita 12-25: on a big save with almost all cities deactivated the frame rate is still bad, so something is still drawn or worked out for the inactive part. The Cities tab's full list is T-7815.
+  - Goal: With 3 cities active on a big save, a frame costs about what it costs in a game with only those 3
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -547,10 +553,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the route search guesses where a crossover fits and the builder works it out again, so quoted times can differ from what is built. Three patches stand on it (T-6934, T-7404, T-6705). Few lines saved, large, and could slow stop clicks on big saves.
   - Goal: A design says whether one shared function is worth it, with its cost on Seoul's save; built only if so
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
-- T-7752 [P2] {L:track-simplify} Fare rules are written once for local and intercity trips
-  - Context: From the bug fix review (T-7746): the two demand models each have a near copy of eight functions that take in fares, so every fare rule is written twice. About 60 lines fewer, low risk.
-  - Goal: One shared piece takes in fares for both models, with every figure unchanged
-  - Other: notes/T-7746-app-state.md family 1
 - T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop
   - Context: From the bug fix review (T-7746): the app has a hand-made copy of the sim's rule for what share of riders leaves at each stop, for its panels. They agree today, but no test compares them.
   - Goal: The app's copy is gone and panels show the same shares
@@ -587,22 +589,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-7800 [P2] {L:track-simplify} One helper reads and writes a save's lists
-  - Context: The save code writes and reads each list by hand, about 700 lines more than one shared helper would need. Low risk: the bytes stay the same.
-  - Goal: Every list in a save goes through one helper, and saves are the same byte for byte
-  - Other: notes/T-7745-b.md item 2
-- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets (taking, 2026-12-25, agent t7801)
+- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
   - Context: Joining a drawn track's ends to existing track is written about five ways. The rings, or where the line is aimed, can name other tracks than the ones joined, in two rare shapes (both by reading, no player report). About 300 to 330 lines.
   - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
   - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
-- T-7802 [P3] {L:track-simplify} The station tool chooses its place once
+- T-7802 [P3] {L:track-simplify} The station tool chooses its place once (taking, 2026-12-25, agent t7802)
   - Context: The hover and the click each work out where a station goes. 200 to 250 lines, half counted.
   - Goal: Hover and click read one place
   - Other: notes/T-7745-a.md item 4; smaller items: item 5, and T-7745-b.md items 3 and 4
-- T-7799 [P2] {L:track-simplify} Delete the old change of a track's track count
-  - Context: The 1/2/3 buttons went with T-7067. The app always sends 'no change', so only tests and three check tools still use the path behind them, about 850 lines in rebuild.rs and links.rs.
-  - Goal: The old path is gone, and the tests that used it lay track with Add a track
-  - Other: notes/T-7745-a.md item 1
 - T-7803 [P3] {L:track-simplify} Old saves are converted by a frozen copy
   - Context: About 2,400 lines of today's track code only open old saves. A copy of the game's track module, built once from a chosen version, could convert them, and today's code would read recent saves only. Risky: a mistake in the copy hits every old save. Would make T-7757, T-7758 and part of T-7750 unneeded.
   - Goal: A plan says whether it is worth it; if yes, old saves open the same and the conversion code is gone from the game
@@ -740,7 +734,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7681 [P2] {L:track-rework} {goal:S1} A line says where trains take a long detour
+- T-7681 [P2] {L:track-rework} {goal:S1} A line says where trains take a long detour (taking, 2026-12-25, agent t7681)
   - Context: Anita 12-24 on judging detours by the result: 'ok i think that detour idea makes sense'. 26 of 10,326 lines in old saves and real networks have trains going over 1.5 times and 2 km farther between two stops than the built track allows, most over 3 times. Only the update card says so, once.
   - Goal: A player sees which two stops trains take a very long way between, and the way they take
   - Other: notes/T-7558-trace.md section 7
@@ -755,7 +749,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7739 [P2] {L:track-rework} Trains come back when full track gets room again
   - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
   - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
-- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
+- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764)
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Leung Choi Lane: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
@@ -779,7 +773,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7785 [P1] {L:track-rework} A waypoint survives saving while its line is broken
+- T-7785 [P1] {L:track-rework} A waypoint survives saving while its line is broken (taking, 2026-12-25, agent t7785)
   - Context: On a line that isn't running, adding or removing a stop beside a waypoint leaves the waypoint's stored pair of stops no longer side by side. Its row disappears and the next save, autosave included, leaves the waypoint out. Found by reading and confirmed by a second reader, not reproduced.
   - Goal: The waypoint keeps its row and is still there after saving and loading
   - Other: notes/T-7782-check.md section 6: about 10 lines in write_lrw1, write_lrw2 and line_vias, no load change; after T-7777 frees wasm/vias.rs
@@ -791,6 +785,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Rebuilding built track to another level or type can be refused with no reason given. On a New York save 550 of 4,092 quotes for single pieces are such refusals, on master too (counted for T-7799). One known shape: a piece between two stations that sit on its ends, with more track beyond.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
+- T-7818 [P2] {L:track-rework} A longer platform grows toward the side with room
+  - Context: Anita 12-25: making a station longer grows it equally both ways, so something in the way at one end refuses it even when the other end is free. Only a station at a loose track end keeps that end in place (rule E31).
+  - Goal: Lengthening a station, Expand all included, works whenever the platform fits by growing more to one side
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -935,7 +932,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Comparing trip figures on the big save runs about half an hour on 0.8 of a core, but agent_cargo.py always claims 3 (WANT = 3). On 12-25 it held 3 of 14 while two builders waited.
   - Goal: The figures command claims 3 cores for its build and 1 for its run
   - Other: trainworld/tools/agent_cargo.py; notes/build-waits-2026-12-24.md
-- T-7812 [P1] {L:checks} Counting edit work on the big save takes minutes (taking, 2026-12-25, agent t7812)
+- T-7812 [P1] {L:checks} Counting edit work on the big save takes minutes
   - Context: Split from T-7775. edit-work.mjs counts what each edit costs on a player's save. The typical save takes about a minute, the big one 10 to 30, so speed work isn't judged on the save players complain about.
   - Goal: The big save's count takes under about 4 minutes with the same steps and the same answers
   - Other: trainworld/checks/edit-work.mjs, checks/lib/edit-steps.mjs; master's counts for one sim/ can be kept and reused
