@@ -288,8 +288,8 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Goal: Each screened with notes/T-4647/ghsl_steps.py, a census config where a 50,000+ district is off 2x; Abu Dhabi and Al Ain separate zones.
   - Other: Polygons and several totals are in religiondots/data/geo/. notes/T-2695.md
 - T-3514 [P3] {L:trams} The rest of trams stage 3
-  - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves plus junction helper and stop spacing.
-  - Goal: Real network saves build tram lines as tram track, with a both-ways junction helper and stops about every N m along a new tram line, each if players want it.
+  - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves. Anita 12-24 dropped the junction helper and automatic stop spacing.
+  - Goal: Real network saves build tram lines as tram track
   - Other: notes/T-2921.md (stage 3), notes/T-3069.md
 - T-3070 [P3] {L:demand-ideas} Trips between two destinations
   - Context: Your 2026-11-10: "do we have a framework for destination -> destination trips?" Airports already do this; everyday trips are home-based only. A demand change, design first.
@@ -754,7 +754,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Shek Pai: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md
-- T-7766 [P2] {L:track-rework} A line's end says why it uses one platform
+- T-7766 [P2] {L:track-rework} A line's end says why it uses one platform (taking, 2026-12-24, agent t7766)
   - Context: Up to 17 player reports from 12-16 to 12-24: a line ends at a station with two platforms and trains use one, though 'Any platform' is lit. Only a Terminal uses both (her 11-30 decision, row E30), and the game says so only once the end is full.
   - Goal: A player whose line ends on one of several platforms reads why, and what makes trains use both
   - Other: notes/two-way-stations-2026-12-24.md option 1; read the reason from the route, never guess it. Anita 12-24: a Terminal stays needed for both platforms; text OK'd: 'Turn back on any platform' -> 'Trains turn on one platform. Build a terminal to use both.'
@@ -786,10 +786,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that isn't running, adding or removing a stop beside a waypoint leaves the waypoint's stored pair of stops no longer side by side. Its row disappears and the next save, autosave included, leaves the waypoint out. Found by reading and confirmed by a second reader, not reproduced.
   - Goal: The waypoint keeps its row and is still there after saving and loading
   - Other: notes/T-7782-check.md section 6: about 10 lines in write_lrw1, write_lrw2 and line_vias, no load change; after T-7777 frees wasm/vias.rs
-- T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
-  - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
-  - Goal: A headway line never draws more weekend trains than its weekend fleet
-  - Other: notes/T-6088-cousins.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -806,6 +802,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
+- T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
+  - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
+  - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
+  - Other: DECISIONS.md, T-3526; design to Anita before building
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 - T-7682 [P2] {L:real-networks} Three Hong Kong light rail lines take long detours
@@ -906,7 +906,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
-- T-7775 [P1] {L:landings} Builders wait far less for Rust builds
+- T-7775 [P1] {L:landings} Builders wait far less for Rust builds (taking, 2026-12-24, agent t7775)
   - Context: Rust test builds take 5 to 19 minutes since a one line change rebuilds all the track code, and edit-work takes 10 to 30 on the big save. The landing refusal part is done. See notes/build-waits-2026-12-24.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
