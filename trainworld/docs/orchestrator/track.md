@@ -4,10 +4,9 @@ Read before choosing, planning or starting track work, and when a track worker i
 
 ## Scope
 
-- **A single track is the only real unit** (rules in `docs/track-rules.md`). Check every track design and brief against it, and tell her when her own
-  feedback would pull away from it.
-- **Settle track cases from the principles**: check each option against GOALS.md Track and the precedence rule in `docs/track-rules.md` and decide.
-  Ask her only when they conflict or say nothing, and then ask which principle each option breaks, never about the case itself.
+- **Track design is the track lead's** (`docs/track-lead.md`; its session: `notes/handoff.md` item 7): pass on her asks, player reports with a track
+  cause, repeats, rule wording and a builder's design questions, in their own words, and start no planner for them. It sends back checked plans in
+  its order. Starting, failed runs, reviews and landings are yours. What was planned before 2026-12-25 stays yours until it lands.
 - **No unplanned divergences**: follow standard rail-sim models (NIMBY Rails, Transport Fever 2) and physical reality closely. The only planned
   divergences are the `D` rows in `docs/track-rules.md`; alert Anita before proposing any other.
 

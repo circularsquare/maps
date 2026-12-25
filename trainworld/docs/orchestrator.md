@@ -89,7 +89,8 @@ At every report, sweep and free slot, pick in this order:
    follow). Among equals, the biggest cost first.
 2. **What she hits in play, and her direct asks.** Grep `notes/repeats.md` and ARCHIVE.md first (a match is a repeat, handled
    as that file's top says). Her asking, or thinking aloud ("idk", "maybe", "i guess"), is not a start: file it at its place in
-   this order with one line why, and say what it is queued behind, or offer what to pause.
+   this order with one line why, and say what it is queued behind, or offer what to pause. Track design goes to the track lead
+   (`docs/track-lead.md`).
 3. **Everything else**, by priority.
 
 - **Core track model first**: among track tasks ready for a slot, one that changes the model underneath (one owner for a piece of state, a
