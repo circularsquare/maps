@@ -488,7 +488,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
-- T-7832 [P2] {L:track-drawing} Blueprint stations look blueprint while editing stops
+- T-7832 [P2] {L:track-drawing} Blueprint stations look blueprint while editing stops (taking, 2026-12-25, agent t7832)
   - Context: Anita 12-25, with a screenshot: while adding stops she can't tell blueprint stations from constructed ones, so not whether a stop costs construction money. The white part of the circle becomes a light blueprint blue, for stations to add and for stops of the line. Plan: notes/T-7832-plan.md.
   - Goal: While editing a line's stops, a station that still has to be constructed is told apart at a glance
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
@@ -614,10 +614,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7387 [P2] {L:track-rework} Remove a track along a stretch, stations selected or not (taking, 2026-12-25, agent t7387)
-  - Context: Landing 1 is in: the track arrows and plus buttons stay when stations are selected, an arrow picks that track along the whole selection, and mixed levels have a tooltip. Landing 2 of notes/T-7387-plan.md is left: minus buttons that remove a track along the stretch and keep the platforms.
-  - Goal: A quad becomes a double in two clicks, stations kept, and the arrows show whenever one line of track is selected.
-  - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
 - T-7418 [P3] {L:track-rework} {goal:T4} Branch from a station whose platform splits over a fork
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
@@ -703,12 +699,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7844 [P2] {L:track-rework} Crossing tracks that don't connect say so (taking, 2026-12-25, agent t7844)
   - Context: Gap tour stop 3, 12-25: where a line needs two tracks that cross without connecting, the ring says 'No track here for 0.89 km' over track that exists. pair_gap (wasm/gap.rs) only starts from loose track ends and pairs a far end with the crossing. Track lead's diagnosis, for 0.5.2.
   - Goal: The ring on such a crossing says 'These tracks don't connect', with no dots along real track
-- T-7845 [P2] {L:track-rework} A broken line says what's wrong and what to build
+- T-7845 [P2] {L:track-rework} A broken line says what's wrong and what to build (taking, 2026-12-25, agent t7845)
   - Context: Anita 12-25: 'gap UI is a bit confusing / people arehaving trouble understanding it'. The marks look like stations, the panel says only 'No route near', and nothing says how to fix it. Plan with all strings: notes/T-7845-plan.md
   - Goal: The panel, the alerts and the mark name the fault and one thing to try, and the mark can't be taken for a station
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
+- T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer
+  - Context: Track lead, 12-25: of the ten longest detours, opening the save makes 3 (Rybnik - Katowice 141 km for 1.8, polska line 54 31 for 1.5, game-day-324 line 76 41 for 2.3), the same in live 0.5.1.1. Tarnow - Kielce's way back is 646.6 km in live and 736.6 now; T-7618 (8409dc2c1) suspected, not tested. Code: wasm/mend.rs, turns.rs.
+  - Goal: Opening the held saves gives no line a detour it didn't have
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
