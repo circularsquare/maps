@@ -797,6 +797,8 @@
   "retryNote.text": "This game ran out of memory, so it loaded again with fewer cores.",
   "retryNote.intercity": "This game ran out of memory, so it loaded again without intercity trips.",
   "retryNote.detail": "This game ran out of memory, so it loaded again in less detail.",
+  "retryNote.graphicsPlain": "The map's graphics stopped working, so the map is now drawn in lower quality.",
+  "retryNote.useSettings": "Reload with my settings",
   "basemapNote.text": "The base map didn't load. If you're using an ad blocker, try turning it off for this site.",
   "installBanner.iosSafari": "Safari can delete locally stored saves. You can install trainsworld as an app: tap Share, then Add to Home Screen",
   "installBanner.ios": "Your browser can delete locally stored saves. You can install trainsworld as an app: tap Share, then Add to Home Screen",

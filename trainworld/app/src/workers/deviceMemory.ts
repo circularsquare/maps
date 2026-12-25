@@ -81,10 +81,3 @@ export const heapStep = (): number | undefined => (smallDevice() ? 8 << 20 : und
  * smaller cap leaves the largest contiguous range for the solving worker. Undefined on 64-bit. */
 export const demandMaxMemory = (aux = false): number | undefined =>
   addressLimited() ? (aux ? 384 : 1024) * 2 ** 20 : undefined;
-
-/** T-2794: the most a small device draws the map and overlays at (DECISIONS.md 2026-11-08, notes/T-2794.md) */
-const SMALL_MAX_RATIO = 2;
-/** The pixel ratio the map is capped to here, null where the device's own is used. */
-export function cappedPixelRatio(): number | null {
-  return smallDevice() ? Math.min(SMALL_MAX_RATIO, window.devicePixelRatio || 1) : null;
-}

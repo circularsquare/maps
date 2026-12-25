@@ -13,7 +13,7 @@ import { display, tool } from "../game/ui";
 import { watchGraphics } from "../game/loading";
 import { effect } from "@preact/signals";
 import { mapBearing } from "./live";
-import { cappedPixelRatio } from "../workers/deviceMemory";
+import { cappedPixelRatio } from "./graphicsInfo";
 import { touchInput } from "./touch";
 import { applyTileCache, tileCacheSize } from "./tileCache";
 

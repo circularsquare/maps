@@ -128,24 +128,78 @@ eq(sent[1].line, "page died last time, out of memory", "crashCount sends English
 eq(crash.graphicsLine("refused", "menu", false), "graphics context refused (menu, first)", "refused, first");
 eq(crash.graphicsLine("refused", "game", true), "graphics context refused (game, again)", "refused, again");
 eq(crash.graphicsLine("refused", "calculating", true), "graphics context refused (calculating, again)", "refused, calculating");
+eq(crash.graphicsLine("refused", "recalculating", true), "graphics context refused (recalculating, again)", "refused, recalculating");
 eq(crash.graphicsLine("lost", "menu", true), "graphics context lost (menu, again)", "lost, again");
 eq(crash.graphicsLine("lost", "game", false), "graphics context lost (game, first)", "lost, first");
 const listeners: Record<string, () => void> = {};
 loading.watchGraphics({ addEventListener: (k: string, f: () => void) => { listeners[k] = f; } } as unknown as HTMLCanvasElement);
-Object.assign(globalThis, { window: { setTimeout: () => 1 } });
+const screen = { setTimeout: () => 1, devicePixelRatio: 2 };
+Object.assign(globalThis, { window: screen });
+const record = () => JSON.parse(localStorage.getItem("tw-graphics-refused")!);
+const gl = { RENDERER: 1, isContextLost: () => false, getExtension: () => null, getParameter: () => "a card" } as unknown as WebGL2RenderingContext;
+(await import("../map/graphicsInfo")).noteRenderer(gl);
 loading.choosing.value = true;
 listeners.webglcontextlost();
 loading.choosing.value = false;
 loading.graphicsLost.value = true;
 eq(sent.length, 3, "graphics report sent");
 eq(sent[2].line, "graphics context lost (menu, first)", "the place is the loss's, not the later pick's");
-const kept = JSON.parse(localStorage.getItem("tw-graphics-refused")!);
-assert(!kept.refused && kept.slot === undefined, "a loss alone leaves its line, not a refusal");
-assert(/^\d+ s after the page started, menu; 1 canvases in 0 ms; /.test(kept.line), `the line kept: ${kept.line}`);
+const kept = record();
+assert(kept.plain === true && kept.slot === undefined, "a loss alone draws the next page plainly");
+eq(`${kept.card}, ${kept.ratio}`, "a card, 2", "the card and the ratio are kept");
+assert(/^\d+ s after the page started, menu; 1 canvases in 0 ms; a card, ratio 2$/.test(kept.line), `the line kept: ${kept.line}`);
 loading.graphicsLost.value = false;
 loading.graphicsGone.value = true;
 eq(sent.length, 3, "lost and then refused is one line");
-eq(localStorage.getItem("tw-graphics-refused"), JSON.stringify({ build: sent[2].v, line: kept.line, refused: true }), "a refusal is remembered under this build");
+eq(JSON.stringify(record()), JSON.stringify({ build: sent[2].v, card: "a card", ratio: 2, plain: true, line: kept.line }), "a refusal is remembered under this build");
+
+// 4. T-7759: the next page draws plainly until the player's settings are asked for; a map that comes back changes nothing.
+/** a later page's own copy of the module, which reads the record once as it loads */
+type Page = typeof import("../map/graphicsInfo");
+// @ts-expect-error the query is the runner's, not a path tsc knows
+const after = await import("../map/graphicsInfo.ts?second") as Page;
+assert(after.plainDrawing, "the next page draws plainly");
+eq(after.cappedPixelRatio(), 1, "at ratio 1 on a sharp screen");
+screen.devicePixelRatio = 0.8;
+eq(after.cappedPixelRatio(), 0.8, "never sharper than the screen");
+screen.devicePixelRatio = 2;
+Object.assign(document, { createElement: () => ({ getContext: () => null }), querySelector: () => null });
+assert(after.graphicsReport().startsWith("no context, before: a card, ratio 2;"), `a refused start names the last card and ratio: ${after.graphicsReport()}`);
+localStorage.setItem("tw-graphics-refused", JSON.stringify({ ...record(), build: "an older version" }));
+// @ts-expect-error as above
+const newVersion = await import("../map/graphicsInfo.ts?updated") as Page;
+assert(newVersion.plainDrawing && newVersion.lossLine() === "", "a new version still draws plainly, and drops the older one's line");
+newVersion.usualDrawing();
+// @ts-expect-error as above
+eq((await import("../map/graphicsInfo.ts?third") as Page).cappedPixelRatio(), null, "their settings: the screen's own ratio again");
+
+loading.graphicsGone.value = false;
+listeners.webglcontextrestored(); // the loss above, whose record is already cleared
+loading.gameLoadSeq.value = 1;
+loading.finalFiguresIn();
+let calculating = true;
+loading.onGraphicsLoss(() => "", () => calculating);
+listeners.webglcontextlost();
+eq(loading.graphicsLossPlace(), "recalculating", "trips calculated again after the first figures");
+eq(record().plain, true, "a visible loss is kept at once");
+listeners.webglcontextrestored();
+eq(record().plain, undefined, "and put back when the map comes back");
+calculating = false;
+listeners.webglcontextlost();
+eq(loading.graphicsLossPlace(), "game", "nothing calculating");
+listeners.webglcontextrestored();
+Object.assign(document, { visibilityState: "hidden" });
+listeners.webglcontextlost();
+eq(record().plain, undefined, "a hidden page's loss is not kept");
+Object.assign(document, { visibilityState: "visible" });
+loading.graphicsLost.value = true;
+eq(record().plain, true, "unless the map is still gone once the player is back");
+listeners.webglcontextrestored();
+eq(record().plain, undefined, "put back too when the map comes back after all");
+localStorage.setItem("tw-graphics-refused", JSON.stringify({ ...record(), plain: true })); // another tab lost its map
+listeners.webglcontextlost();
+listeners.webglcontextrestored();
+eq(record().plain, true, "a map that comes back here doesn't clear another tab's loss");
 
 globalThis.setInterval = origSetInterval;
 globalThis.performance = origPerf;

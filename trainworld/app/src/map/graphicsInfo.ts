@@ -3,11 +3,11 @@
 // (these events do not bubble, but capture sees every attached canvas: MapLibre's, the overlays', the schematic's).
 
 import { BUILD } from "../game/buildInfo";
+import { smallDevice } from "../workers/deviceMemory";
 
 let lost = 0;
 let restored = 0;
 let creationError = "";
-let knownRenderer = "";
 
 if (typeof document !== "undefined") {
   document.addEventListener("webglcontextlost", () => { lost++; }, true);
@@ -37,12 +37,16 @@ export function noteCreationError(message: string | undefined) {
   if (message) creationError = message;
 }
 
-/** T-7628: what lost graphics leave for this browser's next pages; a new build starts clean. In localStorage: closing the
+/** T-7628: what lost graphics leave for this browser's next pages; a new build keeps only `plain`. In localStorage: closing the
  * browser, which the player is told to do, empties the tab's own storage. */
 interface GraphicsRecord {
   build: string;
-  /** the browser refused a page new graphics */
-  refused?: boolean;
+  /** a page lost the map or was refused graphics: every later page draws the map plainly, on later builds
+   * too: nothing but the player asking for their settings undoes it (`usualDrawing`) */
+  plain?: boolean;
+  /** the graphics card, and the pixel ratio the map was drawn at, of the last page that got graphics */
+  card?: string;
+  ratio?: number;
   /** the game that last lost them while its trips were being calculated ("": one in no slot); absent when none has */
   slot?: string;
   /** how many pages have lost them there since its trips were last calculated */
@@ -55,6 +59,7 @@ function graphicsRecord(): GraphicsRecord {
   try {
     const r = JSON.parse(localStorage.getItem(RECORD_KEY) || "null") as GraphicsRecord | null;
     if (r?.build === BUILD) return r;
+    if (r?.plain) return { build: BUILD, plain: true };
   } catch { /* storage unavailable, or an older build's text */ }
   return { build: BUILD };
 }
@@ -63,12 +68,41 @@ function keepGraphicsRecord(change: Partial<GraphicsRecord>) {
 }
 /** Read once, so a page's own loss changes nothing it runs with. */
 const before = graphicsRecord();
-/** This browser refused an earlier page its graphics, so this page asks for less (no logo, no antialiasing). */
-export const graphicsRefusedBefore = !!before.refused;
+/** T-7759: an earlier page lost the map's graphics, so this one asks less of them: pixel ratio 1, no antialiasing, no logo. */
+export const plainDrawing = !!before.plain;
+/** `plain` in the record is this page's doing: an earlier page's, or another tab's, is not this one's to take back */
+let plainNoted = false;
+/** This page lost the map, or was refused graphics. */
+export function notePlain() {
+  if (graphicsRecord().plain) return;
+  plainNoted = true;
+  keepGraphicsRecord({ plain: true });
+}
+/** The next page draws the map the usual way again. */
+export const usualDrawing = () => keepGraphicsRecord({ plain: undefined });
+/** This page's lost map came back, so its loss changes nothing for the next page. */
+export function plainBack() {
+  if (plainNoted) usualDrawing();
+  plainNoted = false;
+}
+
+/** The screen's pixel ratio for whatever covers the map's area, at most 1 when drawing plainly. */
+export function screenRatio(): number {
+  const own = window.devicePixelRatio || 1;
+  return plainDrawing ? Math.min(1, own) : own;
+}
+/** T-2794: the most a small device draws the map and overlays at (DECISIONS.md 2026-11-08, notes/T-2794.md) */
+const SMALL_MAX_RATIO = 2;
+/** The pixel ratio the map is capped to here, null where the device's own is used. */
+export function cappedPixelRatio(): number | null {
+  return smallDevice() ? Math.min(SMALL_MAX_RATIO, screenRatio()) : plainDrawing ? screenRatio() : null;
+}
+/** The pixel ratio the map is drawn at. */
+export const drawnRatio = () => cappedPixelRatio() ?? screenRatio();
+
 /** An earlier page lost them while calculating trips, whichever its game: a phone's picked core count is left out
  * (`coresPicked`). */
 export const lostCalculatingBefore = before.slot !== undefined;
-export const noteGraphicsRefused = () => keepGraphicsRecord({ refused: true });
 export function noteLostCalculating(slot: string) {
   const r = graphicsRecord();
   keepGraphicsRecord({ slot, calc: r.slot === slot ? (r.calc ?? 0) + 1 : 1 });
@@ -103,17 +137,22 @@ function rendererOf(gl: WebGLRenderingContext | WebGL2RenderingContext): string 
     : String(gl.getParameter(gl.RENDERER));
 }
 
-/** T-7628: keep the card's name from a working context, for a report sent once the browser refuses new ones. Never
- * throws: it runs at every start. */
+/** T-7628: keep the card's name and the ratio drawn at from a working context, for a report sent once the browser refuses
+ * new ones, on this page or a later one. Never throws: it runs at every start. */
 export function noteRenderer(gl: WebGL2RenderingContext) {
-  try { if (!gl.isContextLost()) knownRenderer = rendererOf(gl); } catch { /* the report goes without the name */ }
+  try { if (!gl.isContextLost()) keepGraphicsRecord({ card: rendererOf(gl), ratio: Math.round(drawnRatio() * 100) / 100 }); } catch { /* the report goes without them */ }
+}
+/** The card and ratio kept, "" with none. */
+export function cardLine(): string {
+  const { card, ratio } = graphicsRecord();
+  return card ? `${card}, ratio ${ratio}` : ""; // i18n-ignore: diagnostics, not shown to players
 }
 
 /** Asked of a short-lived context of its own, so it works when the page's canvases are lost. */
 function rendererText(): string {
   try {
     const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
-    if (!gl) return "no context" + (knownRenderer && `, before: ${knownRenderer}`); // i18n-ignore: diagnostics, not shown to players
+    if (!gl) return ["no context", cardLine()].filter(Boolean).join(", before: "); // i18n-ignore: diagnostics, not shown to players
     const text = rendererOf(gl);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return text;

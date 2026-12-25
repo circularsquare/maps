@@ -5,7 +5,7 @@ By reading, 2026-12-24, master at 377f41e0e. Nothing was run.
 - **Master already counts "calculating" apart.** Only 0.5.1.1 filed it under "game" (its crashCount.ts). Section 4 adds "recalculating".
 
 ## The rule
-**After any lost map the next opening draws plainly**, whatever the game was doing, since it costs no trips: pixel ratio 1, no antialiasing, no menu logo. It stays so in that browser until the player presses the button or a new version comes.
+**After any lost map the next opening draws plainly**, whatever the game was doing, since it costs no trips: pixel ratio 1, no antialiasing, no menu logo. It stays so in that browser until the player presses the button; nothing else undoes it, a new version neither (Anita, 12-24).
 It can't live in the tab's storage alone: the lost-map screen tells players to close the browser, which empties it.
 
 ## 1. What it lowers
@@ -18,7 +18,7 @@ It can't live in the tab's storage alone: the lost-map screen tells players to c
 - **On a sharp screen** the map, its names, track, trains and the schematic look softer and lines have jagged edges, as on an ordinary monitor. Panels, buttons and their text stay sharp. The notes say "lower quality", true on a ratio 1 screen too (jagged lines only).
 
 ## 2. Going back
-- These clear it: the new button and a new version. No timer: a weak laptop would lose its map each time.
+- Only the new button clears it. No timer: a weak laptop would lose its map each time.
 - **Every open says so** (`RetryNote`), for 45 s; in a game without trips too, beside the top bar's notice.
 - **The button** is on this note and on memory's, once the game is ready: it saves, clears the plain drawing, the tab's core cap and its intercity mark, and reloads.
 
@@ -29,7 +29,7 @@ It can't live in the tab's storage alone: the lost-map screen tells players to c
 
 ## 3. Lost while opening, or in play
 - **The same either way.** The screens and their texts stay: refused, the full screen (game saved, reload from the browser's menu); lost only, the paused notice with Save and reload.
-- It is stored **when a visible page loses its map**, not 6 s later, so a player who reloads at once gets it too. A map that comes back puts back what the page opened with.
+- It is stored **when a visible page loses its map**, not 6 s later, so a player who reloads at once gets it too. A map that comes back takes back only what this page's loss stored. A map lost behind a hidden tab counts once it is still gone 6 s after the player is back.
 
 ## 4. The counts
 `graphics context refused (recalculating, again)`. New is "recalculating" (`solving()` in game/demand.ts, trips calculated again after an edit; "calculating" stays the first time, "game" means

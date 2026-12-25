@@ -11,7 +11,7 @@ import { GUIDE_SPLIT, guideShown, guideSteps, guideTicks, type GuideId } from ".
 import { moneyState } from "../game/money";
 import { stopEditing, tab } from "../game/ui";
 import { world } from "../game/world";
-import { cappedPixelRatio } from "../workers/deviceMemory";
+import { drawnRatio } from "../map/graphicsInfo";
 
 /** What a pulse points at: a step's control, or "end", the card's Continue or Done! once every step
  * is ticked (T-2263). */
@@ -137,7 +137,7 @@ function fitTo(cv: HTMLCanvasElement, r: DOMRect | null, dpr: number): [number, 
 function frame(now: number) {
   const cv = ensureCanvas();
   const p = pulse;
-  const dpr = cappedPixelRatio() ?? (devicePixelRatio || 1);
+  const dpr = drawnRatio();
   if (!p || (!p.loop && now - p.at > PULSE_MS)) {
     pulse = null; looping = false;
     fitTo(cv, null, dpr);

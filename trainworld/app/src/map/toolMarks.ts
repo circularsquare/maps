@@ -21,6 +21,7 @@ import { type PreviewAnswer } from "../workers/clockClient";
 import { edgeBox, toLngLat, toLocal } from "./geo";
 import { pointerLocal } from "./pick";
 import { edgesNear } from "./snapIndex";
+import { screenRatio } from "./graphicsInfo";
 import { boxVisibility } from "./strokeLod";
 import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { keepKids, placeAt, shiftPlaced } from "./screenPlace";
@@ -71,7 +72,7 @@ export function drawBand(tk: Tools) {
     tk.bandKey = "";
     return;
   }
-  const c = tk.map.getCenter(), W = tk.overlay.cssW, H = tk.overlay.cssH, dpr = devicePixelRatio || 1;
+  const c = tk.map.getCenter(), W = tk.overlay.cssW, H = tk.overlay.cssH, dpr = screenRatio();
   const key = `${c.lng},${c.lat},${tk.map.getZoom()},${tk.map.getBearing()},${tk.map.getPitch()},${W},${H},${world.peek()?.version},${document.documentElement.dataset.shade}`;
   if (tk.bandEl && key === tk.bandKey) return;
   tk.bandKey = key;

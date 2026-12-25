@@ -75,7 +75,7 @@ export function InstallBanner() {
     : where === "iosSafari" ? t("installBanner.iosSafari") : t("installBanner.ios");
   return <div class="no-market-note install-banner" role="status">
     <span>{how}</span>
-    <span class="install-acts">
+    <span class="note-acts">
       {p && <button class="btn text" onClick={() => void install()}>{t("installBanner.install")}</button>}
       <button class="btn icon" aria-label={t("modal.close")} onClick={dismiss}><Icon.cross /></button>
     </span>

@@ -2035,8 +2035,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   saved to a slot opens ("A light view"), until its Calculate trips. A phone or tablet starts with the first three
   done, so its first death opens the game without trips; so does a retry that dies while loading, whatever is left
   [T-7717]. For the first three a note at the bottom of the map says so ("This game ran out of memory, so it loaded again with fewer
-  cores." / "... without intercity trips." / "... in less detail.") from the start of that load until 45 s after it, or
-  for intercity trips until the player closes it; without trips the notice under the top bar says it
+  cores." / "... without intercity trips." / "... in less detail.") from the start of that load until 45 s after it (starting over when the player comes back to a hidden tab), or
+  for intercity trips until the player closes it; once the game is ready it has a Reload with my settings button, which
+  saves and reloads the game with nothing lowered (`useMySettings`); without trips the notice under the top bar says it
   [T-3933, T-4396; `game/oomRetry.ts`, notes/T-3933.md, notes/T-4396.md]. A tab that dies while playing opens its game
   again the same way; one closed while hidden in the background reopens its slot normally, with nothing lowered [T-7121]. A load whose last solving worker fails for
   memory in the page's sight is saved and reloaded into the same retry. A game that died without its trips, or in no slot
@@ -2054,15 +2055,20 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   when a lost context has not come back after the graphics notice's 6 s and a fresh probe context is refused
   too; the game is paused and its autosave asked for, and the screen goes if the context comes back after
   all. A probe that works keeps the graphics notice, whose Reload will then work [T-3582]. The screen covers the start menu
-  too. A browser that refused the graphics gets a lighter page until the next version: no logo on the start menu, and
-  the network drawn without antialiasing (`graphicsRefusedBefore`, `map/graphicsInfo.ts`, one record a build in
-  localStorage). A phone or tablet that lost them for 6 s before a game's first final figures runs Cores on Auto until the
+  too. A visible page that loses the map, whatever the game was doing, or is refused graphics, leaves this browser's next
+  pages drawing it plainly: the map, its layers and the schematic at pixel ratio 1 at most, the network without
+  antialiasing, no logo on the start menu (`plainDrawing`, `map/graphicsInfo.ts`, a record in localStorage). It
+  lasts until Reload with my settings: nothing else undoes it, a new version neither. A map that comes back on the page that lost it leaves nothing, and one lost behind a hidden tab
+  counts only if it is still gone 6 s after the player is back. Every game opened so,
+  without trips too, has a note at the bottom of the map with that button, for the same 45 s: "The map's
+  graphics stopped working, so the map is now drawn in lower quality." [T-7759]. A phone or tablet that lost them for 6 s before a game's first final figures runs Cores on Auto until the
   next version, whatever is picked (`coresPicked`). A game in a slot that lost them so on two pages running, on a device
   that calculates on one worker, opens without its trips, as a light view saved to a slot does ("A light view";
   `lightEnough`, `game/oomRetry.ts`), until its Calculate trips, which gives it one more try. Final figures on a map that still
-  draws, another slot opened and a new version each start the count again. The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures, or game) and whether this browser had
-  refused them before on this version (first or again), one line a page. The next feedback report, from any later page too,
-  carries one line on the last loss: when, workers, memory, the ratio drawn at, tool, and how long before it the network last changed and lines were last laid out whole; no game name, place or id [T-7628, T-7649]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
+  draws, another slot opened and a new version each start the count again. The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures,
+  recalculating: trips calculated again after them, or game) and whether this browser had lost them
+  before, since the last Reload with my settings (first or again), one line a page. The next feedback report, from any later page too,
+  carries one line on the last loss: when, workers, memory, the ratio drawn at, tool, graphics card, and how long before it the network last changed and lines were last laid out whole; no game name, place or id [T-7628, T-7649]. A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`,
   `map/wasmSimd.ts`, asked right after WebGL2) gets the same screen with its own sentence: no WebAssembly
   SIMD, worded "missing a feature the game needs", update the browser (Safari 16.4 or later), Edge, Chrome or
   Firefox may work better [T-3315].

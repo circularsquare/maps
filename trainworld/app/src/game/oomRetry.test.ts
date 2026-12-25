@@ -41,12 +41,12 @@ function setVisibility(state: "visible" | "hidden") {
 
 // T-7628: an earlier page of this build lost the map's graphics while calculating slot-g's trips
 const { BUILD } = await import("./buildInfo");
-local.setItem("tw-graphics-refused", JSON.stringify({ build: BUILD, refused: true, slot: "slot-g", calc: 1 }));
+local.setItem("tw-graphics-refused", JSON.stringify({ build: BUILD, plain: true, slot: "slot-g", calc: 1 }));
 
 const loading = await import("./loading");
 const oomRetry = await import("./oomRetry");
 const ui = await import("./ui");
-const { coresPicked, forgetPoolCap } = await import("../workers/demandClientCores");
+const { coresPicked, forgetPoolCap, rememberPoolCap } = await import("../workers/demandClientCores");
 const { calculateOnceMore } = await import("../map/graphicsInfo");
 
 // 1. Visibility toggle updates the stored record, and dying while hidden reopens normally with nothing lowered.
@@ -230,4 +230,24 @@ start(undefined, false);
 nextPage();
 assert(dies() === "screen", "a game in no slot has nothing to open");
 
-console.log("oomRetry.test.ts ok (13 cases)");
+// 14. T-7759: "Reload with my settings" undoes what the retries and a lost map lowered, and only that.
+ui.setDisplay("intercityTrips", true);
+ui.setDisplay("coarseDemand", false);
+rememberPoolCap(1);
+ui.dropMarket(true, "slot-q");
+nextPage();
+start("slot-q", false);
+nextPage();
+assert(dies() === "slot-q" && loading.loadRetried.peek() === "detail" && ui.coarseDemand(), "a third retry turned less detail on");
+start("slot-q", true);
+let reloads = 0;
+Object.assign(location, { reload: () => { reloads++; } });
+local.setItem("tw-graphics-refused", JSON.stringify({ build: BUILD, plain: true, card: "a card", ratio: 1 }));
+oomRetry.useMySettings();
+await new Promise((r) => setTimeout(r, 0));
+assert(reloads === 1, "the page reloads");
+assert(local.getItem("tw-graphics-refused") === JSON.stringify({ build: BUILD, card: "a card", ratio: 1 }), "the map is drawn as usual again");
+assert(session.getItem("anitabuilder-pool-cap") === null && session.getItem("anitabuilder-no-intercity") === null, "cores and intercity trips are back");
+assert(!ui.coarseDemand() && ui.display.peek().intercityTrips, "and the detail the retry took");
+
+console.log("oomRetry.test.ts ok (14 cases)");

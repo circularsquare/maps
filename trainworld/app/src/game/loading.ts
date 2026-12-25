@@ -17,7 +17,7 @@ import { leftText, type BarPlace } from "./loadBar";
 import { clock } from "./clock";
 import { cityById, type CityId } from "./cities";
 import { webgl2State } from "../map/webgl2";
-import { calcLosses, clearCalcLosses, keepLossLine, noteGraphicsRefused, noteLostCalculating } from "../map/graphicsInfo";
+import { calcLosses, cardLine, clearCalcLosses, keepLossLine, noteLostCalculating, notePlain, plainBack } from "../map/graphicsInfo";
 
 export interface LoadProgress {
   /** the cities being loaded, the viewed one first */
@@ -258,16 +258,18 @@ export function finalFiguresIn() {
 let calcLossNoted = false;
 const calculatingFirst = () => !figuresIn && !tripsOff.peek() && !loadFailure.peek() && !demandIdle.peek();
 /** T-7628: where the player was when the graphics went: a pick made while the page waits for them to come back does not
- * move it. "calculating": in a game whose first final figures are not in. */
-export type GraphicsPlace = "start" | "menu" | "calculating" | "game";
+ * move it. "calculating": in a game whose first final figures are not in; "recalculating": they are, and trips were being
+ * calculated again. */
+export type GraphicsPlace = "start" | "menu" | "calculating" | "recalculating" | "game";
 let lossPlace: GraphicsPlace = "start";
 export const graphicsLossPlace = () => lossPlace;
-/** T-7649: what the page was running when its graphics went (main.ts): no slot, name, place or id in it */
-let lossState: () => string = () => "";
-export function onGraphicsLoss(f: () => string) { lossState = f; }
+/** T-7649: what the page was running when its graphics went (main.ts): no slot, name, place or id in it; and whether
+ * trips are being calculated (handed in, since game/demand.ts reads this module) */
+let lossState: () => string = () => "", solving: () => boolean = () => false;
+export function onGraphicsLoss(state: () => string, calculating: () => boolean) { lossState = state; solving = calculating; }
 let loss: { at: number; when: string; state: string } | null = null;
-/** Kept at once, since the page that lost them may never send a report. A hidden page loses its canvases as a matter of
- * course, which says nothing. */
+/** Kept at once, since the page that lost them may never send a report, or run on until the notice. A hidden page loses its
+ * canvases as a matter of course, which says nothing. */
 function noteLoss() {
   if (lostCanvases.size === 1) {
     const at = performance.now(), slot = mark?.slot ?? "";
@@ -276,13 +278,14 @@ function noteLoss() {
       when: `${Math.round((at - (gameLoadSeq.peek() ? wait.since : 0)) / 1000)} s after ${gameLoadSeq.peek() ? "opening" : "the page started"}, ${lossPlace}`, // i18n-ignore
       state: lossState() + (lossPlace === "calculating" ? `; loss ${calcLosses(slot) + (calcLossNoted ? 0 : 1)} here` : ""), // i18n-ignore
     };
+    if (loss) notePlain();
   }
-  if (loss) keepLossLine(`${loss.when}; ${lostCanvases.size} canvases in ${Math.round(performance.now() - loss.at)} ms; ${loss.state}`); // i18n-ignore
+  if (loss) keepLossLine(`${loss.when}; ${lostCanvases.size} canvases in ${Math.round(performance.now() - loss.at)} ms; ${[loss.state, cardLine()].filter(Boolean).join("; ")}`); // i18n-ignore
 }
 /** T-2794: tell the player, and pause, when `canvas`'s context is lost and does not come back. */
 export function watchGraphics(canvas: HTMLCanvasElement) {
   canvas.addEventListener("webglcontextlost", () => {
-    if (!lostCanvases.size) lossPlace = choosing.peek() ? "menu" : !gameLoadSeq.peek() ? "start" : calculatingFirst() ? "calculating" : "game";
+    if (!lostCanvases.size) lossPlace = choosing.peek() ? "menu" : !gameLoadSeq.peek() ? "start" : calculatingFirst() ? "calculating" : solving() ? "recalculating" : "game";
     lostCanvases.add(canvas);
     armGraphicsTimer();
     noteLoss();
@@ -290,6 +293,7 @@ export function watchGraphics(canvas: HTMLCanvasElement) {
   canvas.addEventListener("webglcontextrestored", () => {
     lostCanvases.delete(canvas);
     if (lostCanvases.size) return;
+    plainBack();
     if (figuresIn) clearCalcLosses();
     if (graphicsTimer) { clearTimeout(graphicsTimer); graphicsTimer = 0; }
     // the notice was for a context that never came back: this one did, so undo what the notice did
@@ -305,7 +309,8 @@ export function watchGraphics(canvas: HTMLCanvasElement) {
  * (map/webgl2.ts has why). At startup nothing else starts; mid-game it covers the game, which is paused and saved
  * (`onGraphicsGone`). */
 export const graphicsGone = signal(false);
-effect(() => { if (graphicsGone.value) noteGraphicsRefused(); });
+/** T-7759: also a map lost behind a hidden tab (`noteLoss` leaves it out) and still gone once the player is back */
+effect(() => { if (graphicsGone.value || graphicsLost.value) notePlain(); });
 /** T-7628: the failure screen is up, over everything, so it alone holds the keyboard: the start menu under it gives way */
 export const failureScreenUp = computed(() => startup.value === "failed" || graphicsGone.value);
 let graphicsGoneSave: () => void = () => {};

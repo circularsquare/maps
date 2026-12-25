@@ -8,12 +8,12 @@
 // loading goes straight to no trips, so nobody sits through more than two deaths in a row. Only a game that died without
 // its trips, or one in no slot, gets the out of memory screen.
 import type { GameChoice } from "../workers/clockClient";
-import { poolSize, rememberPoolCap } from "../workers/demandClient";
+import { forgetPoolCap, poolSize, rememberPoolCap } from "../workers/demandClient";
 import { lodMode } from "../workers/demandLod";
 import { lastSlot, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockSaves";
-import { lostCalculatingTwice } from "../map/graphicsInfo";
-import { diedLoad, handleLoadFail, keepLoadForRetry, loadFailed, loadInHand, reloadForRetry, startRetry } from "./loading";
-import { coarseDemand, dropMarket, marketOff, setDisplay, startMarket } from "./ui";
+import { lostCalculatingTwice, usualDrawing } from "../map/graphicsInfo";
+import { diedLoad, handleLoadFail, keepLoadForRetry, loadFailed, loadInHand, loadRetried, reloadForRetry, startRetry } from "./loading";
+import { coarseDemand, dropMarket, marketOff, restoreMarket, setDisplay, startMarket } from "./ui";
 
 type Load = NonNullable<ReturnType<typeof loadInHand>>;
 type RetryPlan =
@@ -80,6 +80,18 @@ export function retryDiedLoad(): GameChoice | null {
 export function lightEnough(choice: GameChoice): GameChoice {
   if (choice.fresh || choice.newGame || choice.pending) return choice;
   return lostCalculatingTwice(choice.slot || lastSlot()) && poolSize() === 1 ? { ...choice, noTrips: true } : choice;
+}
+
+/** T-7759: "Reload with my settings": the page back in the same game, saved first, with nothing lowered any more, neither by
+ * a retry nor by a lost map. */
+export function useMySettings() {
+  reloadIntoGame(() => {
+    usualDrawing();
+    forgetPoolCap();
+    restoreMarket();
+    // the one retry that lowers a setting itself, and only one that was off
+    if (loadRetried.peek() === "detail") setDisplay("coarseDemand", false);
+  });
 }
 
 /** T-2867: where "Play without intercity trips" goes, or null when it can't be offered: the game has none already, or the

@@ -157,9 +157,10 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
   padding: 4px 4px 4px 10px; background: var(--bg); border: 1px solid var(--accent); color: var(--text); font-size: 13px; }
 .no-market-note:last-child { margin-bottom: 30px; }
 .no-market-note .btn { flex: none; pointer-events: auto; }
-/* T-4106: the install note, its Install and close buttons side by side. Never over the tutorial card: hidden while the
+/* a note's buttons side by side */
+.note-acts { flex: none; display: flex; align-items: center; gap: 4px; }
+/* T-4106: the install note. Never over the tutorial card: hidden while the
    whole card is out, which is always except on a phone held upright with the card folded (the card's rules below). */
-.install-acts { flex: none; display: flex; align-items: center; gap: 4px; }
 body:has(.guide.open) .install-banner { display: none; }
 @media not ((max-width: 600px) and (min-height: 560px)) { body:has(.guide) .install-banner { display: none; } }
 .dsn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

@@ -125,6 +125,7 @@ import { figuresPeaks, figuresStopped, figuresWhy, watchFigures } from "./game/f
 import { ModelStopped } from "./ui/ModelStopped";
 import { invariantRows } from "./game/runtimeInvariants";
 import { lightEnough, retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
+import { solving } from "./game/demand";
 import { MapSky, TopBar } from "./ui/TopBar";
 import { cycleDemandEnd, MapTopLeft } from "./ui/DemandSelector";
 import { diagramShown, startDiagramView } from "./diagram/view";
@@ -354,7 +355,7 @@ onHot(() => overlay.invalidate()); // T-730: what the pointer is on lightens
 groupHover.subscribe(() => overlay.invalidate());
 live.map = map;
 live.overlay = overlay;
-onGraphicsLoss(() => `${runningLine(map.getPixelRatio(), msaaHere(map.getPixelRatio()))}; ${renderer.lastChanges()}`); // T-7649
+onGraphicsLoss(() => `${runningLine(map.getPixelRatio(), msaaHere(map.getPixelRatio()))}; ${renderer.lastChanges()}`, solving); // T-7649
 effect(() => {
   renderer.lineBands = display.value.lineBands; // T-1886
   overlay.invalidate();

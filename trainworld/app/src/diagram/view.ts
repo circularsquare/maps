@@ -42,6 +42,7 @@ import { bulletEpoch } from "../game/bullet";
 import { lineShapes, shapeOf } from "../game/lineShapeState";
 import { keyIsTheirs } from "../game/keys";
 import { live } from "../map/live";
+import { screenRatio } from "../map/graphicsInfo";
 import { toLocal } from "../map/geo";
 import { afterPaint, hideBusy, showBusy } from "../game/busy";
 import { say, world } from "../game/world";
@@ -1119,7 +1120,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   const paintNow = () => {
     frame = 0;
     if (!diagramShown.peek()) return;
-    const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    const dpr = screenRatio(), w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) (canvas.width = Math.round(w * dpr)), (canvas.height = Math.round(h * dpr));
     const ctx = canvas.getContext("2d")!;
     const t = theme();
