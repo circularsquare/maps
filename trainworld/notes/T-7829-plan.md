@@ -1,5 +1,7 @@
 # T-7829: no one-way warning between tracks that don't meet
 
+**Call made mid-build, 12-25 14:29 (orchestrator, to t7829):** Reviewed: artifacts/trainworld/review/t7829-T-7829-code-written-20261225142704430213-opus.md. Fix every numbered finding (docs/ui-map.md 564-569 still states the old rule: say what the new R58 says); if you think one is wrong, say why instead. Then the closing checks: the full Rust run (agent_cargo.py test --full), WASM, edit-work.mjs --saves typical, then --saves big, gates. Any step over master in edit-work: report the numbers, don't tune. Changelog item, area track, with --fix, if the tree has none: 'fixed a one-way warning between two single tracks that don't meet'. Report Fate: done.
+
 **Her words, 12-25 afternoon** (save day 70, copy in `artifacts/trainworld/scratch/t7828/`, node 246, pieces 187 and 188): "say i have 2 segments of normal double track. then on the top segment i delete one single track. then on the
 bottom segment i delete the other single track. now it has like 2 single track segments that go the opposite direction but odnt actually meet. it says "unusable diverging one way track". we've arleady fixed many cases of false "unusable
 diverging one way track" alerts. somehow they iddn't cover this case. this feels like it should be doable in a very simple way... we should come up with a simple general solution."
