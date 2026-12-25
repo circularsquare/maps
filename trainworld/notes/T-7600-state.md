@@ -532,5 +532,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   Waiting on her: half or full; on its own or with trips abroad; then her go. When back: redraw all-trips.png on the strength she picks.
 - 12-24, late: asked her: density boost on the drawing side only (0 and 0.75)? If yes: rerun field.json in that form, plan constants, tell the
   trips abroad session (its what-if used 0.25 and 0.375). Running: the plan's fixes; the hotel map (s2/tourists/).
+- 12-24, late: notes/T-7600-plan.md has the checker's fixes in (committed). She leans to draw only; running: field.json in that form. Asked her:
+  income by region (a 0.7 MB download) tested before the plan, or left for later?
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
