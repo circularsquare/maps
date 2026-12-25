@@ -39,6 +39,7 @@ export interface Traits {
   history?: "off" | "drawn";
   /** What an edit refused for money would have paid for (game/world.ts) */
   buys?: "trains" | "construction";
+  constructionNotice?: boolean;
   /** What demand reads of it, for the page's "calculating" marks (game/editCap.ts): "neutral" changes nothing it reads, "wide"
    * shows on no running line's stops, trains, cars or times (T-2622) */
   demand?: "neutral" | "wide";
@@ -54,6 +55,7 @@ const SIMPLE: Traits = { ...SERVICE, ...TRAINS, simple: true };
 const LINE_STOPS: Traits = { ...TRAINS, lineStops: true };
 const STOP: Traits = { ...LINE_STOPS, replayable: true };
 const BUILD: Traits = { buys: "construction" };
+const CONSTRUCT: Traits = { ...BUILD, snapshot: "paid", constructionNotice: true };
 const NAME: Traits = { nameOnly: true };
 const LINE_ROWS: Traits = { rowsFirst: true };
 
@@ -97,7 +99,7 @@ export const TRAITS: Record<OpName, Traits> = {
   upgradeLegacyStation: {},
   upgradeAllLegacyStations: {},
   removeStation: { replayable: true },
-  construct: { ...BUILD, snapshot: "paid" },
+  construct: CONSTRUCT,
   // buses and ferries
   addBusLine: {},
   busRoute: {},
@@ -109,12 +111,12 @@ export const TRAITS: Record<OpName, Traits> = {
   addFerryLine: {},
   ferryRoute: {},
   ferryBoat: { snapshot: true },
-  constructAll: { ...BUILD, snapshot: "paid" },
-  constructMoveGroup: { ...BUILD, snapshot: "paid" },
+  constructAll: CONSTRUCT,
+  constructMoveGroup: CONSTRUCT,
   discardMoveGroup: { replayable: true },
   movePlanOff: {},
   blueprintOff: {},
-  constructLine: { ...BUILD, snapshot: "paid" },
+  constructLine: CONSTRUCT,
   // lines
   // (one with stops answers with its rows too: the line tool it opens reads the line from the world, not the patch)
   addLine: { nameOnly: "when", ...LINE_ROWS },

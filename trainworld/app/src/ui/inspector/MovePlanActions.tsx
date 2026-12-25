@@ -3,7 +3,8 @@
 
 import { money } from "../../game/format";
 import { quoteMoney, useConstructQuote } from "../../game/quotes";
-import { edit, say } from "../../game/world";
+import { sayConstructed } from "../../game/lineActions";
+import { edit } from "../../game/world";
 import { t, tRich } from "../../i18n";
 import { Price } from "../MoneyText";
 import { Actions } from "../widgets";
@@ -12,7 +13,7 @@ export function MovePlanActions({ root }: { root: number }) {
   const q = useConstructQuote({ kind: "move", id: root });
   const construct = async () => {
     const a = await edit({ op: "constructMoveGroup", root }, false, false, "click");
-    if (a.ok) say(t("movePlan.constructed", { price: money(a.charge * 1e6) }));
+    if (a.ok) sayConstructed(a, t("movePlan.constructed", { price: money(a.charge * 1e6) }));
   };
   const discard = async () => {
     await edit({ op: "discardMoveGroup", root });

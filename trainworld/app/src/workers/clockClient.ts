@@ -38,7 +38,7 @@ import { checkPatches, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
-import type { ClockLine, ClockState, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
+import type { ClockLine, ClockState, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock, VehiclePurchase } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { applyLedgerChanges, withLedgers } from "./ledgerStore";
 import { ChargeShareTracker } from "./clockShares";
@@ -145,11 +145,16 @@ export const clockWorkerStatus = signal("loading");
 /** The newest network snapshot (what demand runs on); null until the worker has started. */
 const networkSnapshot = signal<NetworkSnapshot | null>(null);
 
+function purchaseText({ vehicle, cost }: VehiclePurchase) {
+  return t("clockClient.trainsBought", { vehicle, price: money(cost * 1e6) });
+}
+
 export interface EditAnswer {
   ok: boolean;
   issues: string[];
   /** US$M paid */
   charge: number;
+  purchaseText?: string;
   /** the new line's id, for addLine */
   line?: number;
   /** a route's end node, for drawing on from it (T-418) */
@@ -1147,7 +1152,7 @@ export class ClockClient {
         pendingTaken(msg.upTo, { money: true });
         break;
       case "trainsBought":
-        say(t("clockClient.trainsBought", { vehicle: msg.vehicle, price: money(msg.cost * 1e6) }));
+        say(purchaseText(msg));
         break;
       case "opened":
         // T-975: a save older than its start zone shows the realm it opens in
@@ -1360,7 +1365,7 @@ export class ClockClient {
         // the world before and after this edit (patched click world or full state) say where its money went
         const sh = this.shares.onEdited(msg, msg.upTo, this.worldBefore, world.value);
         if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, purchaseText: msg.purchase && purchaseText(msg.purchase), line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
         break;
       }
       case "preview": {

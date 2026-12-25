@@ -11,7 +11,7 @@ import { runFactorOf } from "../game/income";
 import { zoneCountry } from "../game/cities";
 import type { Vehicle } from "../game/vehicle";
 import { newDay, newHour, addEntry, type DayLedger, type HourLedger, type SaveHeader } from "./saveFile";
-import type { MoneyBody, RegionNow } from "./protocol";
+import type { MoneyBody, RegionNow, VehiclePurchase } from "./protocol";
 import { dayEntry, entryIn, hourEntry, ledgerDays, ledgerHours, ledgerRegions, LEDGER_HOURS, regionEntries, replaceLedgers } from "./ledgerStore";
 import { saves } from "./slots";
 import { followUpState } from "./clockFollowUp";
@@ -38,12 +38,11 @@ export function serviceLeadS(): number {
 }
 
 /** T-4272: the trains bought once what answered edits owed was worked out (`TrackApi::take_trains_bought`: line and US$M
- * each, line -1 for none), on the ledger now: each line's in the regions its trains run in (`lineShares`), the rest in "";
- * and told to the page, which says what they cost (no answer carries it: the click was answered before) and names the
- * vehicle bought */
-export function bookTrains(bought: ArrayLike<number>) {
+ * each, line -1 for none), on the ledger now: each line's in the regions its trains run in (`lineShares`), the rest in "".
+ * A construction includes the purchase in its own notice so the two cannot replace each other. */
+export function bookTrains(bought: ArrayLike<number>, withConstruction = false): VehiclePurchase | undefined {
   const vehicle = BOUGHT_VEHICLE[cs.api!.take_bought_vehicle()] ?? "train";
-  if (!bought.length) return;
+  if (!bought.length) return undefined;
   const d = dayEntry(ledgerDay(moneyNow())), e = hourEntry(Math.floor(moneyNow() / 3600));
   let cost = 0;
   for (let i = 0; i + 1 < bought.length; i += 2) {
@@ -54,7 +53,10 @@ export function bookTrains(bought: ArrayLike<number>) {
     if (shares?.length) for (const [z, s] of shares) for (const x of regionEntries(z, d.day, e.hour)) x.trains += v * s;
     else for (const x of regionEntries("", d.day, e.hour)) x.trains += v;
   }
-  if (cost > 0) send({ kind: "trainsBought", cost, vehicle });
+  if (cost <= 0) return undefined;
+  if (withConstruction) return { cost, vehicle };
+  send({ kind: "trainsBought", cost, vehicle });
+  return undefined;
 }
 /** `TrackApi::take_bought_vehicle`'s codes */
 const BOUGHT_VEHICLE: readonly (Vehicle | undefined)[] = [undefined, "train", "tram", "bus", "boat"];

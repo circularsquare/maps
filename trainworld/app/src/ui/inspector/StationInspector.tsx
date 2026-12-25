@@ -26,7 +26,7 @@ import { edit, linesAt, linesAtMap, say, stationNames, stationsById, stopLabel, 
 import { platformRefusal } from "../../game/issues";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
-import { constructPieces } from "../../game/lineActions";
+import { constructPieces, sayConstructed } from "../../game/lineActions";
 import { heldPlatformVersion, refreshBlueprintQuote, useConstructQuote } from "../../game/quotes";
 import { ConstructTotal } from "../Blueprint";
 import { heldStationBox, shownStation } from "../../map/stationAhead";
@@ -283,7 +283,7 @@ export function StationInspector({ id }: { id: string }) {
   const construct = async () => {
     const a = await constructPieces([], [s.num]);
     if (a.ok) {
-      say(tr("stationInspector.constructed", { name: (world.peek() && stationNames(world.peek()!).get(s.id)) || s.name, price: money(a.charge * 1e6) }));
+      sayConstructed(a, tr("stationInspector.constructed", { name: (world.peek() && stationNames(world.peek()!).get(s.id)) || s.name, price: money(a.charge * 1e6) }));
     }
   };
   const byId = stationsById(w);

@@ -771,6 +771,8 @@ export interface InvariantBreak {
 
 export type ClockDelivery = Extract<FromClock, { kind: "state" }> | (Exclude<FromClock, { kind: "state" }> & { upTo: number });
 
+export interface VehiclePurchase { cost: number; vehicle: Vehicle }
+
 export type FromClock =
   | { kind: "ready"; initMs: number; drawParams?: number[] }
   | WorkedFigures
@@ -799,6 +801,7 @@ export type FromClock =
       ok: boolean;
       issues: string[];
       charge: number;
+      purchase?: VehiclePurchase;
       line?: number;
       node?: number;
       /** station node ids placed by addStation (`TrackApi.last_stations`) */
@@ -912,7 +915,7 @@ export type FromClock =
   | { kind: "working" }
   /** T-4272: trains bought for a click's services once they were worked out, after its answer: what they cost, US$M, and
    * what they were ("train" when of several kinds), for the page's notice */
-  | { kind: "trainsBought"; cost: number; vehicle: Vehicle }
+  | ({ kind: "trainsBought" } & VehiclePurchase)
   /** a game was loaded or started (`from`), at game time `clock`; a failed import says why in
    * `error` and changes nothing;
    * `converted`: its save was in an older frame and was

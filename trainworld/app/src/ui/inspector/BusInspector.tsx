@@ -14,6 +14,7 @@ import { shown } from "../../game/pending";
 import { demandAt, lineSeconds } from "../../game/clock";
 import { periodAt } from "../../game/periods";
 import { count, distance, distUnit, duration, exact, metresFromShown, metresToShown, millions, money, perDistance, shortDistance, speed } from "../../game/format";
+import { sayConstructed } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { BOATS, boatOf, boatStock, type Boat } from "../../game/boats";
 import { BUSES, busSizeOf, busStock, type BusSize } from "../../game/buses";
@@ -428,7 +429,7 @@ function BrtRow({ l, bus }: { l: LineInput; bus: ClockBus }) {
   };
   const build = async () => {
     const a = await edit({ op: "constructLine", line: l.num }, false, false, "click");
-    if (a.ok) say(t("busInspector.brtBuilt", { name: l.name, price: money(a.charge * 1e6) }));
+    if (a.ok) sayConstructed(a, t("busInspector.brtBuilt", { name: l.name, price: money(a.charge * 1e6) }));
   };
   return (
     <li class="brt-up">
@@ -469,7 +470,7 @@ export function BusInspector({ id }: { id: string }) {
 
   const build = async () => {
     const a = await edit({ op: "constructLine", line: l.num }, false, false, "click");
-    if (a.ok) say(t("busInspector.constructed", { name: l.name, price: money(a.charge * 1e6), ferry }));
+    if (a.ok) sayConstructed(a, t("busInspector.constructed", { name: l.name, price: money(a.charge * 1e6), ferry }));
   };
   const removeNow = () => void edit({ op: "removeLine", line: l.num }, false, false, "click").then((a) => {
     if (!a.ok) return;

@@ -259,8 +259,8 @@ export async function constructPieces(edges: number[], stations: number[]) {
   return a;
 }
 
-function sayConstructed(a: EditAnswer) {
-  say(t("lineActions.constructed", { cost: money(a.charge * 1e6) }));
+export function sayConstructed(a: EditAnswer, text = t("lineActions.constructed", { cost: money(a.charge * 1e6) })) {
+  say(a.purchaseText ? `${text} ${a.purchaseText}` : text);
 }
 
 export async function constructPick({ edges, stations }: ConstructSelection) {

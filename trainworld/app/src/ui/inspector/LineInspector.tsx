@@ -7,6 +7,7 @@ import { applyRowGuesses } from "../../game/stopRowGuess";
 import { limitWhat, nearestStation } from "../../game/places";
 import { lineSeconds } from "../../game/clock";
 import { count, distance, duration, forecast, length, money, runCostLineFactor, speed, trainCostLine, trainKind } from "../../game/format";
+import { sayConstructed } from "../../game/lineActions";
 import { lineRunFactor } from "../../game/regionMoney";
 import { t as tr, tList, tListRich, tNumber, tRich, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
@@ -628,7 +629,7 @@ function RailLineInspector({ id }: { id: string }) {
 
   const build = async () => {
     const a = await edit({ op: "constructLine", line: l.num }, false, false, "click");
-    if (a.ok) say(tr("lineInspector.constructed", { name: l.name, price: money(a.charge * 1e6), vehicle: vehicleOf(st) }));
+    if (a.ok) sayConstructed(a, tr("lineInspector.constructed", { name: l.name, price: money(a.charge * 1e6), vehicle: vehicleOf(st) }));
   };
   const passed = editingStops ? st.passed : [];
   const pending = pendingAt?.v === w.version ? pendingAt.gap : null;
