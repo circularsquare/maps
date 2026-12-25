@@ -1,5 +1,7 @@
 # T-6172 plan: Construct for everything selected
 
+**Call made mid-build, 12-25 15:19 (orchestrator, to t6172):** One small extra, same tree: in LineInspector.tsx the detour sentence (T-7681, on master) sits 40 px too far right, because it has class 'sub muted' outside .line-sub and .sub in style-inspector.css has a 40 px left margin meant for text under a name with a badge. Line it up with the stops and length line above it ('16 stops, 53.2 km, train'), reusing a class that is there. No separate game run: name it in the report.
+
 Track lead, 2026-12-25. Her words: 12-11, for later: with several blueprints selected, a Construct button that builds just the selected ones. 12-25 12:40, with a picture of 28 pieces
 boxed with the 4 key: "i thought we added a feature to like construct a selection? this seems ot not work with the "4" key box select thing. like there should be a contsruct button here."
 
