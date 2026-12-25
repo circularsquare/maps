@@ -110,9 +110,10 @@ the run prints, and reports as a note, every file where an external copy is not 
 tree (a change not yet committed). Run it in the background and wait once for the process.
 
 **Code stands still while a job runs.** Jobs run from the checkout, and landings that touch
-`pipeline/` (except `.md` and `run_commit.OUTPUTS`), `checks/` `.py` files,
-`checks/pack_gate_fleet.json` or `app/src/game/countryIncome.json` (compiled into the frozen
-`sim/` build via junction, `sim/src/demand/api.rs`) are refused while a job runs. A queue job with a live running process or a world run holding a
+`pipeline/` (except `.md` and `run_commit.OUTPUTS`), the files under `checks/` that jobs use
+(`JOB_CHECKS` in `tools/rebuildq.py`) or `app/src/game/countryIncome.json` (compiled into the frozen
+`sim/` build via junction, `sim/src/demand/api.rs`) are refused while a job runs, before the landing's checks start
+and again at the landing itself. A queue job with a live running process or a world run holding a
 `batch-*` lock waits out any landing already in progress before running steps.
 If a landing is refused, run `rebuildq.py pause` and finish again once the named work ends.
 

@@ -686,9 +686,9 @@ class DirectMessages(unittest.TestCase):
                                              "pipeline/world_plan.json", r"trainworld\pipeline\borders.json",
                                              "checks/fixtures/x.save", r"trainworld\checks\fixtures\y.save",
                                              "checks/walk-cameras.json", "checks/ceiling/t1056_ceiling.rs",
+                                             "checks/doc_lint.py", r"trainworld\checks\country_preflight.py",
                                              "sim/src/track/ways.rs"]))
-            for path in ("pipeline/x.py", r"trainworld\checks\pack_gate_fleet.json",
-                         "checks/pack_gate.py", r"trainworld\checks\t2213_packs_load.py",
+            for path in ("pipeline/x.py", *rebuildq.JOB_CHECKS, r"trainworld\checks\t2213_packs_load.py",
                          "app/src/game/countryIncome.json", r"trainworld\app\src\game\countryIncome.json"):
                 reason = rebuildq.busy([path])
                 self.assertIn("j1 started yesterday", reason)
@@ -704,6 +704,20 @@ class DirectMessages(unittest.TestCase):
                     self.assertIn("rebuildq.py pause", out.getvalue())
                 else:
                     self.assertEqual(out.getvalue(), "")
+
+    def test_job_checks_holds_every_check_the_pipeline_names(self):
+        """world_run.py and light_pass.py run a script by its quoted name; the rest is imports, also from one listed check to another."""
+        import re
+        from pathlib import Path
+
+        tw = Path(rebuildq.__file__).resolve().parents[1]
+        code = [p for p in (tw / "pipeline").rglob("*.py") if not p.name.startswith("test_")]
+        text = "\n".join(p.read_text(encoding="utf-8") for p in [*code, *(tw / f for f in rebuildq.JOB_CHECKS if f.endswith(".py"))])
+        used = {f"checks/{p.name}" for p in (tw / "checks").glob("*.py")
+                if re.search(rf"""["']{p.stem}(?:\.py)?["']|^\s*(?:import|from) (?:.*, )?{p.stem}\b""", text, re.M)}
+        self.assertIn("checks/pack_gate.py", used)
+        self.assertLessEqual(used, set(rebuildq.JOB_CHECKS))
+        self.assertEqual([f for f in rebuildq.JOB_CHECKS if not (tw / f).is_file()], [])
 
     def test_busy_names_a_hand_run(self):
         from unittest import mock

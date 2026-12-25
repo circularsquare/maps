@@ -1599,12 +1599,25 @@ async function finishRound(specs, listProcesses) {
     tell(`${s.name}: set aside: ${e.message.split('\n')[0]}`);
   };
 
-  // 1-2 per tree: changelog parked, landed, items moved (lock-order and handoff handled by runLandingRound).
-  await startCloseChecks(order, maps, pythonExe());
+  // The checks can take an hour, so a tree that a running job would hold back is told before they start.
   for (const s of order) {
-    let step = 0;
     try {
       const cl = treeChangelog(s.dir);
+      s.pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : []);
+      if (s.pre.error) throw new Error(s.pre.error);
+      const refusal = jobRefusal(s.pre.tw);
+      if (refusal && !dry) throw new Error(refusal);
+      if (refusal) { console.log(`      WARNING ${refusal}`); warn(refusal); }
+    } catch (e) { aside(s, e); }
+  }
+  const ready = order.filter(s => !s.aside);
+
+  // 1-2 per tree: changelog parked, landed, items moved (lock-order and handoff handled by runLandingRound).
+  await startCloseChecks(ready, maps, pythonExe());
+  for (const s of ready) {
+    let step = 0;
+    try {
+      const { pre } = s, cl = treeChangelog(s.dir);
       const parked = readPending(s.dir).length;
       const fresh = cl.exists && cl.differs ? cl.items.length : 0;
       if (dry) {
@@ -1617,8 +1630,6 @@ async function finishRound(specs, listProcesses) {
         line(s, 1, fresh || parked ? `changelog: ${fresh + parked} item(s) parked, moved to the main tree once master has the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}` : 'changelog: tree untouched');
       }
       step = 2;
-      const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : []);
-      if (pre.error) throw new Error(pre.error);
       for (const w of overlaps(s.name, pre.tw, s.dir)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
       // --goal-ok includes the reviewer's answer in the commit message.
       if (!dry && grouped && s.sim) {
@@ -1626,11 +1637,9 @@ async function finishRound(specs, listProcesses) {
         const base = git(s.dir, 'rev-parse', 'master');
         rebaseOnto(s.dir, base);
         say(quickChecks(s.dir, landingChecks({ dir: s.dir, base, deletes: s.gate.deletes, compile: true }), base));
-      } else if (!dry && s === order[0] && !s['goal-ok']) s.tested = treeLanding(s).testCommit();
+      } else if (!dry && s === ready[0] && !s['goal-ok']) s.tested = treeLanding(s).testCommit();
       await joinCloseChecks(s, tell);
       if (dry) {
-        const refusal = jobRefusal(pre.tw);
-        if (refusal) { console.log(`      WARNING ${refusal}`); warn(refusal); }
         const wikiTrig = wikiTriggers(s.dir, pre.tw);
         const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
         line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"${s.gate.change ? ` (--change ${s.gate.change})` : ''}${wikiDry}`);
@@ -1638,7 +1647,7 @@ async function finishRound(specs, listProcesses) {
       }
     } catch (e) { aside(s, e, step); }
   }
-  await Promise.all(order.flatMap(s => s.reviews.map(r => r.exited)));
+  await Promise.all(ready.flatMap(s => s.reviews.map(r => r.exited)));
   const members = sims.filter(s => !s.aside);
   const bench = { name: benchName, dir: path.join(trees, benchName), branch: benchName, members, asideTree: aside };
   const items = grouped && members.length ? [...apps, bench] : order;
@@ -1852,6 +1861,8 @@ if (cmd === 'delete') {
   if (!message) fail('land needs a commit message');
   const pre = preflight(dir);
   if (pre.error) fail(pre.error);
+  const refusal = jobRefusal(pre.tw);
+  if (refusal) fail(refusal);
   runLandingRound([name], {
     names: [name],
     onTree: (_n, turn) => {

@@ -371,18 +371,22 @@ def pid_alive(pid):
 # Frozen sim/ compiles this game table in via junction.
 COMPILED_TABLE = "app/src/game/countryIncome.json"
 
+# The files under checks/ that jobs use, and what uses each. test_rebuildq.py fails when pipeline/ uses another one.
+JOB_CHECKS = {
+    "checks/pack_gate.py": "world_run.py and light_pass.py gate packs with it",
+    "checks/pack_gate_fleet.json": "pack_gate.py reads its ranges",
+    "checks/t2213_packs_load.py": "light_pass.py's load step",
+    "checks/market_check.py": "queue jobs run it as their command",
+    "checks/town_centres.py": "queue jobs run it as their command",
+}
+
 
 def busy(files):
     paths_in_tree = (f.replace("\\", "/").removeprefix("trainworld/") for f in files)
     if not any(
         p == COMPILED_TABLE
-        or (
-            p not in run_commit.OUTPUTS
-            and (
-                (p.startswith("pipeline/") and not p.endswith(".md"))
-                or (p.startswith("checks/") and (p.endswith(".py") or p == "checks/pack_gate_fleet.json"))
-            )
-        )
+        or p in JOB_CHECKS
+        or (p.startswith("pipeline/") and not p.endswith(".md") and p not in run_commit.OUTPUTS)
         for p in paths_in_tree
     ):
         return None

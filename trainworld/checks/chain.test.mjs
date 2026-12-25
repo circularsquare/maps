@@ -530,6 +530,41 @@ test('a changed track rule row lands only with her words or an answered ask, and
   assert.equal(JSON.parse(fs.readFileSync(path.join(main, 'trainworld/notes/landings.jsonl'), 'utf8')).rulesOk, 'a-2026-12-24-2: yes, keep it');
 });
 
+test('a running job refuses a landing before any check starts, and again at the landing itself', async t => {
+  const { main, tree, advance } = repo(t);
+  scripts(main);
+  write(main, 'trainworld/tools/rebuildq.py', `import os, sys
+with open('asked', 'a') as out:
+    print(sys.stdin.read().split(), file=out)
+if len(open('asked').readlines()) >= int(os.environ['BUSY_FROM']):
+    print('j1 is running')
+    sys.exit(1)`);
+  fs.appendFileSync(path.join(main, 'trainworld/tools/close_check.py'), "open('close-checked', 'w').close()\n");
+  const base = advance();
+  const s = tree('t0');
+  fs.unlinkSync(path.join(s.dir, 'trainworld/sim/t0'));
+  write(s.dir, 'trainworld/docs/one.md');
+  const asked = path.join(main, 'asked'), log = path.join(main, 'finish.log');
+  async function refused(from, ...args) {
+    fs.rmSync(asked, { force: true });
+    const env = { ...workerEnv(s.dir), TW_TEST_ROOT: main, TW_WORKER_RUN: '', BUSY_FROM: String(from) };
+    const r = await runChild('fixture landing', process.execPath, ['trainworld/checks/finish.mjs', ...args], { cwd: main, env });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /j1 is running/);
+    assert.equal(head(main), base);
+    assert.deepEqual(fs.readFileSync(asked, 'utf8').trim().split(/\r?\n/), Array(from).fill("['trainworld/docs/one.md']"), r.out);
+    return r.out;
+  }
+  const finishArgs = ['finish', 't0', s.message, '--task', 'T-1', '--outcome', 'ok', '--log', log];
+  await refused(1, ...finishArgs);
+  assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /running landing checks/);
+  assert.equal(fs.existsSync(path.join(main, 'close-checked')), false);
+  assert.doesNotMatch(await refused(1, 'land', 't0', s.message), /running landing checks/);
+  await refused(2, ...finishArgs);
+  assert.match(fs.readFileSync(log, 'utf8'), /running landing checks/);
+  assert.ok(fs.existsSync(path.join(main, 'close-checked')));
+});
+
 test('rebase prints deleted-on-master diff and continue hint; plain continue keeps it', async t => {
   const { main, tree, advance } = repo(t);
   scripts(main);
