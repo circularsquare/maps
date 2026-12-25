@@ -1,5 +1,7 @@
 # T-7739 plan: trains come back when full track gets room again
 
+**Call made mid-build, 12-25 12:15 (orchestrator, to t7739):** The review: the model is right, four fixes. (1) A percent weekend's target is worked out from what the weekday was set to, not from the cut weekday; one place owns that sum. (2) came_back keeps the first count of an edit when several steps replay (entry().or_insert). (3) Add the planned case: undo and redo while still calculating (answer_first, undo before settle_owed), in the test you have. (4) line_row_set checks line_ok like its neighbours, and the notes hold the exact English template of the hover. Review: artifacts/trainworld/review/t7739-T-7739-code-written-20261225120742019461-neon.md. Then rebase onto master (T-7738 landing 1 changes how an edit is priced, commit_edit and kept.rs; if it hasn't landed when you get there, go on and expect one more rebase), agent_cargo.py test --full, wasm, typecheck, gates, the save checks the plan names, edit-work.mjs --saves typical then big: a step above master when no line waits is a stop. en.json, changelog and the hover's screenshot come last, when I say the text file is free. Report 'Ready but for texts'.
+
 **12-25: texts last.** `app/src/i18n/messages/en.json` and the changelog wait until the orchestrator says so (tree t7681 holds the file); the plan's texts are unchanged.
 
 From reading master on 12-24; nothing was run. Track rule rows: 0 added, 0 removed. Goals: none further away, no new refusal.
