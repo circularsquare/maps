@@ -43,7 +43,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table
   - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md. Landing 1 is in; left, one after another: who travels and calendar, mode choice and capacity, long trips and borders (after T-6730), then counting it like track's. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
-- T-6921 [P3] {L:world-tooling} Car ferry ways and campus outlines read from extracts
+- T-6921 [P3] {L:world-tooling} Car ferry ways and campus outlines read from extracts (taking, 2026-12-25, agent t6921)
   - Context: Her 12-17 yes ('we can move them off overpass whenever'). market_drives.py's car ferry ways and campus_outlines.py still ask Overpass; move them to osm_elements.py. Whatever still asks it (realnet.py) waits for a free slot on /api/status, one query at a time (her 12-17: 'we should rate limit ourselves').
   - Goal: No world pipeline step needs an Overpass server.
 - T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master
@@ -590,7 +590,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
 - T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
-  - Context: Joining a drawn track's ends to existing track is written about five ways. The rings, or where the line is aimed, can name other tracks than the ones joined, in two rare shapes (both by reading, no player report). About 300 to 330 lines.
+  - Context: Landing 1 is in: one writer for the ids at a drawn track's ends and their joins, in draw.rs and route.rs, 81 lines fewer, no result changed. Landings 2 (fixes both rare shapes; plan it now) and 3 (not beside T-7681 landing 2) of notes/T-7801-plan.md are left.
   - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
   - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
 - T-7802 [P3] {L:track-simplify} The station tool chooses its place once (taking, 2026-12-25, agent t7802)
@@ -928,14 +928,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
-- T-7810 [P3] {L:checks} Figure runs claim the one core they use
-  - Context: Comparing trip figures on the big save runs about half an hour on 0.8 of a core, but agent_cargo.py always claims 3 (WANT = 3). On 12-25 it held 3 of 14 while two builders waited.
-  - Goal: The figures command claims 3 cores for its build and 1 for its run
-  - Other: trainworld/tools/agent_cargo.py; notes/build-waits-2026-12-24.md
-- T-7812 [P1] {L:checks} Counting edit work on the big save takes minutes
-  - Context: Split from T-7775. edit-work.mjs counts what each edit costs on a player's save. The typical save takes about a minute, the big one 10 to 30, so speed work isn't judged on the save players complain about.
-  - Goal: The big save's count takes under about 4 minutes with the same steps and the same answers
-  - Other: trainworld/checks/edit-work.mjs, checks/lib/edit-steps.mjs; master's counts for one sim/ can be kept and reused
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
