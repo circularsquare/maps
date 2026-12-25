@@ -47,7 +47,7 @@ Not in it: new modes and the long trips switch (trips at home, abroad, holiday p
 ## Before publishing
 
 - **Time opening three old saves, live against the release build** (polska, game-day-324, Korea), one at a time with nothing else running. The track lead saw 35 > 51 s, 191 > 307 s and 310 > 505 s on 12-25, but with a development build and other work running, so it proves nothing yet. Slower on the release build too: find out why before asking Anita for the yes.
-- **Live against new, 12-25** (`artifacts/trainworld/scratch/livevsnew/`), by the distance trains really run: polska and game-day-324 are done, the other saves running. Longer: polska line 29 Tarnow - Kielce's way back (641.4 > 732.7 km) and game-day-324 line 125 (161.8 > 162.7 km). None broken in one and not the other. The first count (2 longer, 1 shorter) added whole track pieces and is void. Run it again on the release build.
+- **Live against new, 12-25, final** (`artifacts/trainworld/scratch/livevsnew/`; 41 held saves, 1,962 lines, by the distance trains really run). Longer: polska Tarnow - Kielce's way back (641.4 > 732.7 km) and game-day-324 line 125's way out (161.8 > 162.7 km). Shorter: game-day-324 line 16 (105.0 > 49.7 out, 138.3 > 50.6 back). None broken in one build and running in the other. **Again on the release build:** point real.mjs at it, delete the real-*-new.json files, run realq2.mjs, then longer.mjs.
 
 - The privacy page: the wording for reports (T-7649, Anita's OK of 12-24) and the two checks in release-findings.md.
 - New translations for every string since 0.5.1.1; Anita's OK on new player text.
