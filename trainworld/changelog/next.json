@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1124",
+      "text": "when tracks of opposite directions meet and block a line, the red ring is on that joint, at stations too",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7736",
+      "by": "t7736",
+      "at": "2026-12-25T16:46:27Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1123",
       "text": "the route shows up faster when pointing at a station or waypoint to add it to a loop line",
       "edited": null,
