@@ -1400,7 +1400,10 @@ running line's trains stop at then wins over one they do; then the nearest.
   sharing a piece on different tracks give no gap. From either side's loose ends (all ends if
   neither side has one), try the nearest point of the other side. Minimize the straight gap plus
   half the extra distance over going straight between stops via those points. Within 1 m prefer
-  less extra distance, then the lower node number.
+  less extra distance, then the lower node number. Then project the picked other-side point back
+  onto the loose end's side and check for crossings between those two pieces (nearest along the
+  track first), taking the first crossing that the two tracks approach monotonically at 1/4, 1/2
+  and 3/4 of the way and whose score is at most twice the picked pair's (T-7844).
   From station zoom (9), a dotted line connects empty red rings the size of flat junction badges.
   Overlapping rings merge at the middle. Hover shows the distance above 50 m. A refused stop
   frames an offscreen gap without zooming closer. A gap too wide to fit at zoom 9 centers on its first end.

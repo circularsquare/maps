@@ -87,6 +87,178 @@ fn broken_line_marks_the_removed_piece() {
     assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 1, s1, s2));
     assert!(near(fs[0].a, [3000.0, 0.0], 10.0) && near(fs[0].b, [6000.0, 0.0], 10.0), "{:?}", fs[0]);
     assert!((fs[0].metres - 3000.0 / a.w.net.k_at(0.0)).abs() < 10.0, "{:?}", fs[0]);
+
+    // T-7844: two 2 km doubles crossing at right angles, stops near the ends -> crossing, 0 m.
+    {
+        let mut a = api();
+        route(&mut a, -1000.0, 0.0, 1000.0, 0.0);
+        route(&mut a, 0.0, -1000.0, 0.0, 1000.0);
+        let s1 = station(&mut a, -880.0, 0.0, "A");
+        let s2 = station(&mut a, 0.0, -880.0, "B");
+        let id = line(&mut a, &[s1]);
+        let fs = faults(&a, &[id], &[s2]);
+        assert_eq!(fs.len(), 1, "{fs:?}");
+        assert_eq!((fs[0].reason, fs[0].metres), (1, 0.0), "{:?}", fs[0]);
+        assert!(near(fs[0].a, [0.0, 0.0], 1.0) && near(fs[0].b, [0.0, 0.0], 1.0), "{:?}", fs[0]);
+    }
+
+    // 30-degree crossing with one track a level up, stops on both wide and narrow sides -> crossing, 0 m.
+    for sign in [1.0_f64, -1.0] {
+        let mut a = api();
+        route(&mut a, -1000.0, 0.0, 1000.0, 0.0);
+        let (c, s) = (30.0_f64.to_radians().cos(), 30.0_f64.to_radians().sin());
+        let e = [[0.0, 0.0, -1000.0 * c, -1000.0 * s, 1.0], [0.0, 0.0, 1000.0 * c, 1000.0 * s, 1.0]].concat();
+        assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issues());
+        let s1 = station(&mut a, -880.0, 0.0, "A");
+        let s2 = station(&mut a, sign * 880.0 * c, sign * 880.0 * s, "B");
+        let id = line(&mut a, &[s1]);
+        let fs = faults(&a, &[id], &[s2]);
+        assert_eq!(fs.len(), 1, "sign={sign} {fs:?}");
+        assert_eq!((fs[0].reason, fs[0].metres), (1, 0.0), "sign={sign} {:?}", fs[0]);
+        assert!(near(fs[0].a, [0.0, 0.0], 1.0) && near(fs[0].b, [0.0, 0.0], 1.0), "sign={sign} {:?}", fs[0]);
+    }
+
+    // Real 500 m hole between two ends in line -> 500 m at the hole ends.
+    {
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        route(&mut a, 0.0, 0.0, 1000.0 * k, 0.0);
+        route(&mut a, 1500.0 * k, 0.0, 2500.0 * k, 0.0);
+        let s1 = station(&mut a, 200.0 * k, 0.0, "A");
+        let s2 = station(&mut a, 2300.0 * k, 0.0, "B");
+        let id = line(&mut a, &[s1]);
+        let fs = faults(&a, &[id], &[s2]);
+        assert_eq!(fs.len(), 1, "{fs:?}");
+        assert_eq!(fs[0].reason, 1, "{:?}", fs[0]);
+        assert!((fs[0].metres - 500.0).abs() < 5.0, "{:?}", fs[0]);
+        assert!(near(fs[0].a, [1000.0 * k, 0.0], 10.0) && near(fs[0].b, [1500.0 * k, 0.0], 10.0), "{:?}", fs[0]);
+    }
+
+    // Crossing with a loose end 38 m past it -> crossing, 0 m.
+    {
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        route(&mut a, -1000.0 * k, 0.0, 1000.0 * k, 0.0);
+        route(&mut a, 0.0, -1000.0 * k, 0.0, 38.0 * k);
+        let s1 = station(&mut a, -800.0 * k, 0.0, "A");
+        let s2 = station(&mut a, 0.0, -800.0 * k, "B");
+        let id = line(&mut a, &[s1]);
+        let fs = faults(&a, &[id], &[s2]);
+        assert_eq!(fs.len(), 1, "{fs:?}");
+        assert_eq!((fs[0].reason, fs[0].metres), (1, 0.0), "{:?}", fs[0]);
+        assert!(near(fs[0].a, [0.0, 0.0], 1.0) && near(fs[0].b, [0.0, 0.0], 1.0), "{:?}", fs[0]);
+    }
+
+    // 500 m hole with other track of the same two sides crossing 1 km away -> stays at the hole.
+    {
+        use crate::track::cross;
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        route(&mut a, 0.0, 0.0, 1000.0 * k, 0.0);
+        route(&mut a, 1500.0 * k, 0.0, 2500.0 * k, 0.0);
+        let n_w = node_near(&a, 0.0, 0.0);
+        let n_e = node_near(&a, 2500.0 * k, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_w), free(-1000.0 * k, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let n_w1 = node_near(&a, -1000.0 * k, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_w1), free(-1000.0 * k, 1200.0 * k)), &[], 2, false), 0, "{}", a.issues());
+        let n_wa = node_near(&a, -1000.0 * k, 1200.0 * k);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_wa), free(2500.0 * k, 1200.0 * k)), &[], 2, false), 0, "{}", a.issues());
+        let n_wa2 = node_near(&a, 2500.0 * k, 1200.0 * k);
+        let ea_branch = piece(&a, n_wa, n_wa2);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_e), free(3500.0 * k, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let n_e1 = node_near(&a, 3500.0 * k, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_e1), free(1250.0 * k, 700.0 * k)), &[], 2, false), 0, "{}", a.issues());
+        let n_ea = node_near(&a, 1250.0 * k, 700.0 * k);
+        let e_cross = [at_node(&a, n_ea), [0.0, 0.0, 1250.0 * k, 2500.0 * k, 0.0]].concat();
+        assert_eq!(a.add_route(&e_cross, &[], 2, false), 0, "{}", a.issues());
+        let n_ea2 = node_near(&a, 1250.0 * k, 2500.0 * k);
+        let eb_branch = piece(&a, n_ea, n_ea2);
+        let mut hits = vec![];
+        cross::intersect_alignments(a.w.net.edge_pieces(ea_branch), a.w.net.edge_pieces(eb_branch), false, &mut hits);
+        assert!(!hits.is_empty(), "far branches must cross");
+        let s1 = station(&mut a, 200.0 * k, 0.0, "A");
+        let s2 = station(&mut a, 2300.0 * k, 0.0, "B");
+        let id = line(&mut a, &[s1]);
+        let fs = faults(&a, &[id], &[s2]);
+        assert_eq!(fs.len(), 1, "{fs:?}");
+        assert_eq!(fs[0].reason, 1, "{:?}", fs[0]);
+        assert!((fs[0].metres - 500.0).abs() < 5.0, "{:?}", fs[0]);
+        assert!(near(fs[0].a, [1000.0 * k, 0.0], 10.0) && near(fs[0].b, [1500.0 * k, 0.0], 10.0), "{:?}", fs[0]);
+    }
+
+    // Looped ramp: one piece flies over B, loops round and stops 60 m short of B -> keeps the 60 m hole.
+    {
+        use crate::track::cross;
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        route(&mut a, -1000.0 * k, 0.0, 1000.0 * k, 0.0);
+        let b_start = node_near(&a, -1000.0 * k, 0.0);
+        let b_end = node_near(&a, 1000.0 * k, 0.0);
+        let eb = piece(&a, b_start, b_end);
+        let lead = [[0.0, 0.0, -400.0 * k, -1000.0 * k, 1.0], [0.0, 0.0, -400.0 * k, -400.0 * k, 1.0]].concat();
+        assert_eq!(a.add_route(&lead, &[], 2, false), 0, "{}", a.issues());
+        let n_ramp = node_near(&a, -400.0 * k, -400.0 * k);
+        let ramp_ends = [at_node(&a, n_ramp), [0.0, 0.0, 300.0 * k, 60.0 * k, 0.0]].concat();
+        let ramp_via = [-400.0 * k, 400.0 * k, 0.0, 1.0, 300.0 * k, 400.0 * k, 0.0, 0.0];
+        assert_eq!(a.add_route(&ramp_ends, &ramp_via, 2, false), 0, "{}", a.issues());
+        let n_ramp_end = node_near(&a, 300.0 * k, 60.0 * k);
+        let er = piece(&a, n_ramp, n_ramp_end);
+        let mut hits = vec![];
+        cross::intersect_alignments(a.w.net.edge_pieces(er), a.w.net.edge_pieces(eb), false, &mut hits);
+        assert!(!hits.is_empty(), "looped ramp must fly over track B");
+        let s1 = station(&mut a, -400.0 * k, -800.0 * k, "A");
+        let s2 = station(&mut a, -800.0 * k, 0.0, "B");
+        let id = line(&mut a, &[s1]);
+        let fs = faults(&a, &[id], &[s2]);
+        assert_eq!(fs.len(), 1, "{fs:?}");
+        assert_eq!(fs[0].reason, 1, "{:?}", fs[0]);
+        assert!((fs[0].metres - 60.0).abs() < 10.0, "{:?}", fs[0]);
+        assert!(near(fs[0].a, [300.0 * k, 60.0 * k], 15.0) && near(fs[0].b, [300.0 * k, 0.0], 15.0), "{:?}", fs[0]);
+    }
+
+    // Converging tracks: start 100 m apart, get closer all the way and cross 20 km later, stops near start -> keeps 100 m mark.
+    {
+        use crate::track::cross;
+        use crate::track::wasm::test_util::tool_station;
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        route(&mut a, 0.0, 0.0, 21000.0 * k, 0.0);
+        let eb_ends = [[0.0, 0.0, 0.0, 100.0 * k, 1.0], [0.0, 0.0, 21000.0 * k, -5.0 * k, 1.0]].concat();
+        assert_eq!(a.add_route(&eb_ends, &[], 2, false), 0, "{}", a.issues());
+        let na0 = node_near(&a, 0.0, 0.0);
+        let na1 = node_near(&a, 21000.0 * k, 0.0);
+        let nb0 = node_near(&a, 0.0, 100.0 * k);
+        let nb1 = node_near(&a, 21000.0 * k, -5.0 * k);
+        let (ea, eb) = (piece(&a, na0, na1), piece(&a, nb0, nb1));
+        let mut hits = vec![];
+        cross::intersect_alignments(a.w.net.edge_pieces(ea), a.w.net.edge_pieces(eb), false, &mut hits);
+        assert!(!hits.is_empty(), "converging tracks must cross at 20 km");
+        let s1 = tool_station(&mut a, na0, 200, "A");
+        let s2 = tool_station(&mut a, nb0, 200, "B");
+        let id = line(&mut a, &[s1]);
+        let fs = faults(&a, &[id], &[s2]);
+        assert_eq!(fs.len(), 1, "{fs:?}");
+        assert_eq!(fs[0].reason, 1, "{:?}", fs[0]);
+        assert!((fs[0].metres - 100.0).abs() < 5.0, "{:?}", fs[0]);
+        assert!(near(fs[0].a, [0.0, 0.0], 10.0) && near(fs[0].b, [0.0, 100.0 * k], 10.0), "{:?}", fs[0]);
+    }
+
+    // Single tracks crossing at 5 degrees, stops on opposite sides -> crossing, 0 m.
+    {
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        assert_eq!(a.add_route(&ends(free(-1000.0 * k, 0.0), free(1000.0 * k, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let (c, s) = (5.0_f64.to_radians().cos(), 5.0_f64.to_radians().sin());
+        let e = [[0.0, 0.0, -1000.0 * k * c, -1000.0 * k * s, 1.0], [0.0, 0.0, 1600.0 * k * c, 1600.0 * k * s, 1.0]].concat();
+        assert_eq!(a.add_route(&e, &[], 1, false), 0, "{}", a.issues());
+        let s1 = station(&mut a, -880.0 * k, 0.0, "A");
+        let s2 = station(&mut a, 1480.0 * k * c, 1480.0 * k * s, "B");
+        let id = line(&mut a, &[s1]);
+        let fs = faults(&a, &[id], &[s2]);
+        assert_eq!(fs.len(), 1, "{fs:?}");
+        assert_eq!((fs[0].reason, fs[0].metres), (1, 0.0), "{:?}", fs[0]);
+        assert!(near(fs[0].a, [0.0, 0.0], 1.0) && near(fs[0].b, [0.0, 0.0], 1.0), "{:?}", fs[0]);
+    }
 }
 
 #[test]
