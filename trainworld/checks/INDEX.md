@@ -19,7 +19,6 @@ deletes.test.mjs | tool | - | 0 | 2026-12-07 | node --test trainworld/checks/del
 demand-local-steps.mjs | tool | smoke | 3 | 2026-12-22 | a local result shown period by period (`localStep`, app/src/workers/demandSteps.ts)
 dev-nowatch.mjs | tool | - | 242 | 2026-12-06 | The app's Vite dev server on its own port with file watching and HMR off, so other agents' edits...
 doc_lint.py | tool | - | 0 | 2026-12-14 | Doc-state lint: one fact kept in two files, stale task lines, oversized entries, doc drift, dead...
-edit-size.mjs | tool | - | 5 | 2026-12-21 | Count the same edit on one, two and four copies of NYC, in sim and worker
 edit-work.mjs | tool | - | 51 | 2026-12-23 | Count each edit's WASM instructions and bytes copied on the typical and the big player's save in...
 every-pack-opens.mjs | tool | - | 0 | 2026-12-14 | every registered zone opens and solves without a demand error
 fare-multiplier.mjs | tool | smoke | 0 | 2026-12-06 | a country's fare multiplier is a multiple of the reference country's fares, set to the nearest...
@@ -56,7 +55,7 @@ lib/actions.mjs | lib | - | 0 | 2026-12-21 | the harness's action layer: what a 
 lib/chain.mjs | lib | - | 0 | 2026-12-21 | (no header comment)
 lib/close-checks.mjs | lib | - | 0 | 2026-12-19 | (no header comment)
 lib/demand-cache.mjs | lib | - | 0 | 2026-12-20 | The cache imports fare defaults, which initialize the city view from the URL
-lib/edit-steps.mjs | lib | - | 0 | 2026-12-21 | Shared worker bundler and edit sequence for edit-size.mjs and edit-work.mjs
+lib/edit-steps.mjs | lib | - | 0 | 2026-12-21 | Worker bundler and edit sequence for edit-work.mjs
 lib/heapsnap.mjs | lib | - | 0 | 2026-12-04 | a JS context's heap snapshot, summarised: its biggest object groups by constructor (self size)...
 lib/hidden.mjs | lib | - | 0 | 2026-12-20 | The detached process must outlive the board tick or build that started it
 lib/landing.mjs | lib | - | 0 | 2026-12-21 | (no header comment)
@@ -93,7 +92,6 @@ play.mjs | tool | - | 1748 | 2026-12-20 | a game kept open for probes
 player-saves.json | fixture | - | 0 |  | data file read by a check
 preview-strokes.mjs | tool | smoke | 0 | 2026-12-06 | Run from maps: node trainworld/checks/preview-strokes.mjs
 progress.test.mjs | tool | - | 1 | 2026-12-23 | (no header comment)
-reach-known.json | fixture | - | 0 | 2026-12-23 | data file read by a check
 recent-builds-lod.mjs | tool | smoke | 0 | 2026-12-06 | the zones of the last two builds are kept from the memory drops of the levels of detail...
 remove.test.mjs | tool | - | 0 | 2026-12-21 | node --test trainworld/checks/remove.test.mjs
 removed-zone-ids.mjs | tool | smoke | 0 | 2026-12-17 | Run from maps: node trainworld/checks/removed-zone-ids.mjs Saves naming removed zones (T-1053):...

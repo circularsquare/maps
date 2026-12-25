@@ -104,9 +104,6 @@ name = "trip_bands"
 path = "src/bin/trip_bands.rs"
 required-features = ["demand"]
 
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tw_save_size)'] }
-
 # T-3443: clippy (checks/lint.cmd) runs with -D warnings; the style and complexity groups are
 # allowed, they are mostly taste (index loops, chunks_exact, long argument lists).
 [lints.clippy]
