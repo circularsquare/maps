@@ -19,22 +19,22 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 
 ## Still wanted in it
 
-| Task | For players | State 12-25 12:55 |
+| Task | For players | State 12-25 15:20 |
 |---|---|---|
-| T-7681 | A long detour is named in the line view, with a button that shortens it | landing 1 misses some detours, being fixed; landing 2 (button) after T-7727 C, may wait |
-| T-7739 | Lines get their trains back when track is freed | review fixes, then full checks |
-| T-7815, T-7816 | Active cities in the theme color, short Cities list, a box to deactivate cities | texts and screenshots |
-| T-7823 | Terrain colors stronger in dark mode while building | with T-7815 |
-| T-7822 | Double click an attraction to open its Wikipedia page | built, lands next |
-| T-6172 | Construct button for a whole selection | planned; starts when t7681 frees its files |
-| T-7817 | Smoother map in big saves | landing 1 in; landing 2 (bubbles) after T-7788 |
-| T-7801 | Double track joins two branches when zoomed out | landing 2 in closing checks |
-| T-7818 | A longer platform grows to the free side | after T-7802 |
-| T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 to come, may wait |
-| T-7727 B | Waypoints build the crossovers they need, like stops | C first; may wait |
-| T-7785 | A waypoint survives saving while its line is broken | being built |
-| T-7764 | Trains skip a stop with no platform on their side | being built |
+| T-7681 | A line's view says when trains go a long way around, and marks where | landing now; landing 2 (a button that shortens it) may wait |
+| T-7829 | No wrong one-way warning between two single tracks | landing now |
+| T-7387 | Track arrows and plus stay with a station selected; then a minus beside each plus | landing 1 lands next; landing 2 may wait |
+| T-7764 | Clicking a station adds only that station | closing steps, then review |
+| T-7818 | A longer platform grows to the free side | third round of fixes |
+| T-7828 | Track drawn beside a curve follows it smoothly | being built |
+| T-7830, T-7832 | Paler blue blueprint arrows and station circles | held for her yes to the look |
+| T-6172 | Construct button for a whole selection | starts when T-7681 is on master |
+| T-7836 | Test tour of the detour work, for Anita | written; second pass on the next 8800 |
+| T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
+| T-7727 B | Waypoints build the crossovers they need, like stops | may wait |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
+
+In since 12:55: T-7739, T-7801, T-7806 L1, T-7802, T-7785, T-7788, T-7815, T-7816, T-7823, T-7822, T-7834, T-7825, T-7817.
 
 Not in it: new modes and the long trips switch (trips at home, abroad, holiday places, then Europe's border commutes): 0.6.
 
