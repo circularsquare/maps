@@ -1,8 +1,7 @@
-"""Start the next orchestrator (Anita 2026-11-16: orchestrators restart themselves at ~500k tokens), in the Claude
-desktop app or in a Windows Terminal tab, as PLACE below says.
+"""Start a successor in the Claude desktop app or in a Windows Terminal tab, as PLACE below says.
 
     venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py <project> [--role main|world]
-        [--place app|terminal] [--model <id>] [--advisor fable] [--account 1|2] [--standby] [--new-window] [--dry-run]
+        [--place app|terminal] [--model <id>] [--advisor fable] [--account 1|2] [--new-window] [--dry-run]
 
 app: run from inside an app session, it prints the start_session call that session makes (a script can't start an
 app session itself). Run from anywhere else, or with --account other than APP_ACCOUNT (the app's login), it starts a
@@ -43,13 +42,12 @@ class Role(NamedTuple):
     handoff: str   # its file under <project>/notes/
     takeover: str  # /takeover's args after the project
     world: bool    # owns only the world lines' agents (tasks.WORLD_LINES); see docs/orchestrator-world.md
-    name: str      # in sidebar titles (her 12-09): "standby: <name> A"
     working: str   # a working orchestrator's title, before its start hour (24 h)
 
 
 # Each orchestrator role (her 12-07: world data split off). orch_watchdog.py watches every one of them.
-ROLES = {"main": Role("handoff.md", "", False, "{project}", "{project} orchestrator"),
-         "world": Role("handoff-world.md", "world", True, "world data", "world data orch")}
+ROLES = {"main": Role("handoff.md", "", False, "{project} orchestrator"),
+         "world": Role("handoff-world.md", "world", True, "world data orch")}
 ORCH_SESSION_RE = re.compile(r"^Orchestrator:\s+session\s+([^\s,]+)", re.M)
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 
@@ -68,22 +66,9 @@ def takeover_args(project, role):
     return f"{project} {ROLES[role].takeover}".strip()
 
 
-def brief(project, role, *, place, standby, hour):
+def brief(project, role, *, place, hour):
     """(prompt, title) for a new session of `role`."""
     r, args = ROLES[role], takeover_args(project, role)
-    name = r.name.format(project=project)
-    if standby:
-        # the standby detaches and names itself: the session that started it may not get another turn (her 12-09)
-        return (f"You are a standby {name} orchestrator. Run ListAgents to learn your own name and see the other "
-                f"standbys. Right away, move yourself to the top level (detach_session self) and rename yourself "
-                f"(set_session_title self) to 'standby: {name} A', or 'standby: {name} B' if a live session already "
-                f"has the A name. Then, so a takeover starts without reading time (her 12-18), read now what /takeover "
-                f"reads first: {project}/CLAUDE.md, {project}/docs/orchestrator.md, "
-                f"{f'{project}/docs/orchestrator-world.md, ' if role == 'world' else ''}and in {project}/docs/orchestrator/ "
-                f"traps.md, handover.md, agents.md and landing.md (not the handoff file, which changes). When /takeover "
-                f"comes, re-read only those that changed since (git log). Then wait and do nothing else until a message "
-                f"asks you to run /takeover {args}.",
-                f"standby: {name}")
     # a start_session brief is read as a message, so it names the skill
     prompt = f"/takeover {args}" if place == "terminal" else \
         f"Please run /takeover {args} now (Skill takeover, args {args})."
@@ -148,8 +133,6 @@ def main():
     ap.add_argument("--place", choices=("app", "terminal"), default=PLACE, help=f"where it starts (default {PLACE})")
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--advisor", help="advisor model, terminal only, e.g. fable (Anita 2026-11-16 trial)")
-    ap.add_argument("--standby", action="store_true",
-                    help="a standby session that detaches, takes the A/B standby title, and waits (Anita 2026-11-21)")
     ap.add_argument("--no-code-mode", action="store_true",
                     help="terminal: start without Code Mode (on by default, Anita 2026-11-23: 'that is usual procedure now')")
     ap.add_argument("--new-window", action="store_true",
@@ -169,7 +152,7 @@ def main():
     handoff = ROLES[a.role].handoff
     if not (MAPS / a.project / "notes" / handoff).exists():
         raise SystemExit(f"no {a.project}/notes/{handoff} under {MAPS}")
-    prompt, title = brief(a.project, a.role, place=a.place, standby=a.standby, hour=time.localtime().tm_hour)
+    prompt, title = brief(a.project, a.role, place=a.place, hour=time.localtime().tm_hour)
     print(start(prompt, title, place=a.place, account=a.account, model=a.model, advisor=a.advisor,
                 new_window=a.new_window, code_mode=not a.no_code_mode, dry_run=a.dry_run))
 

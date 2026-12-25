@@ -751,22 +751,12 @@ class RoleTests(ClaudeFixtureTests):
         self.assertEqual(next_orchestrator.takeover_args("trainworld", "world"), "trainworld world")
 
     def test_briefs_and_titles_by_role(self):
-        import next_orchestrator
-        b = lambda role, **kw: next_orchestrator.brief("trainworld", role, hour=12, **kw)
-        self.assertEqual(b("main", place="terminal", standby=False),
+        from next_orchestrator import brief
+        self.assertEqual(brief("trainworld", "main", place="terminal", hour=12),
                          ("/takeover trainworld", "trainworld orchestrator 12"))
-        self.assertEqual(b("world", place="app", standby=False),
+        self.assertEqual(brief("trainworld", "world", place="app", hour=12),
                          ("Please run /takeover trainworld world now (Skill takeover, args trainworld world).",
                           "world data orch 12"))
-        for role, name, args in (("main", "trainworld", "trainworld"),
-                                 ("world", "world data", "trainworld world")):
-            prompt, title = b(role, place="app", standby=True)
-            self.assertEqual(title, f"standby: {name}")
-            for part in ("ListAgents", "detach_session self", f"'standby: {name} A'", f"'standby: {name} B'",
-                         f"asks you to run /takeover {args}."):
-                self.assertIn(part, prompt)
-            self.assertNotIn("standby.txt", prompt)
-            self.assertNotIn("standby-world.txt", prompt)
 
 
 class NextGeminiOrchCacheTests(unittest.TestCase):

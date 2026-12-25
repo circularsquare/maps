@@ -3,10 +3,10 @@
 Read when you hand over, and before starting a successor. Both orchestrators, except the last section. When to hand over and how to
 wind down: the `handoff` skill.
 
-## No standbys
+## Sessions
 
-Both orchestrators go on through their compactions, so no standby session is kept or started. A successor is needed only when she asks for one, or
-when a session breaks or gets muddled: `next_orchestrator.py trainworld` (`--role world` for the world role) prints the call.
+Both orchestrators keep going through compactions. For when to start a successor, see "Your own cycling" in
+`docs/orchestrator.md` or "Cycling" in `docs/orchestrator-world.md`.
 
 - **An idle session missing from `ListAgents` is not gone**: message it by its session id from `list_sessions` (`SendMessage` to `local_...`), which wakes it.
 - **Names**: a working orchestrator is named by its hour (step 3 of /takeover); one that has handed over renames itself
