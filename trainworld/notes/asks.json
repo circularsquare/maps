@@ -30,5 +30,13 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-103",
+    "title": "switching a loop to one way is refused",
+    "text": "Ask Anita: switching a loop to one way is refused today if a waypoint only fits the other direction, while stops there are just taken out. Should the switch go through, with the line shown broken until you move the waypoint? I'd do that; the other choice is to remove the waypoint. (from r-02bf071e Make waypoints and stops one thing, report)",
+    "since": "2026-12-24",
+    "by": "Make waypoints and stops one thing",
+    "role": "main"
   }
 ]

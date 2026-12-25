@@ -905,7 +905,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7776 [P1] {L:checks} Checks that cost agents time get quicker
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
   - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
-  - Other: notes/checks-review-2026-12-24.md; drops and moving the full Rust tests wait for Anita
+  - Other: notes/checks-review-2026-12-24.md; drop the changed-outside-your-launch reminder in gates.mjs (her yes, 12-24); the test naming and doc length rules stay
 - T-7779 [P3] {L:checks} No false moved rail alarm after a delete
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
