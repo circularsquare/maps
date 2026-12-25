@@ -116,8 +116,8 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
 - `world_run.py solve --dry` prints members only (about 9 minutes): check a solve's units with `intercity.solve_units` read directly.
 
 ## Cycling
-When the hook's note says context passed 500k, bring notes/handoff-world.md current and SendMessage a `standby: world data A` or `B` session, by its
-session id from `list_sessions`, "Please run /takeover trainworld world now (Skill takeover, args trainworld world)." With none left:
+This session keeps going through its compactions. Before one, which can come at any time, keep notes/handoff-world.md current and committed; after one,
+re-read it, this doc and `handoff.py status` before acting. Hand over only when she asks or when the session breaks or gets muddled:
 `next_orchestrator.py trainworld --role world` prints the `start_session` call; make it. Never ask her to start it: she may not be here.
 On taking over, detach yourself to the top level (`detach_session` "self") and title yourself `world data orch <hour, 24 h>`.
-Wind down as `/handoff` says. Standbys and the watchdog: docs/orchestrator/handover.md, which holds for this role too.
+Wind down as `/handoff` says. The successor and the watchdog: docs/orchestrator/handover.md, which holds for this role too.

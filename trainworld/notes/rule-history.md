@@ -465,3 +465,4 @@ docs/orchestrator-world.md:
 - Start your own successor (12-09): "its extremely important that you do that on your own without me telling you. sometimes i will not be here and
   you absolutely need to ensure that that happens without me here"; in the app (12-09): "everything in app".
 - One job per country (12-24, her yes to the wording): replaced "No piecemeal rebuilds" when she called the no-cut rebuild "completely done". The shorter file: "yes can replace world data ruels with shorter".
+- No standbys (12-25): "oh yeah we no longer need standbys since we're just autocompacting." Replaced "Two standbys always" in handover.md and the 500k hand-over in orchestrator-world.md.

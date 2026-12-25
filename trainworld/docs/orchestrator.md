@@ -16,7 +16,7 @@ Read the file in `docs/orchestrator/` named here at its moment, each session:
 | Filing or splitting a task; tasks, asks and the board | `tasks.md` |
 | "Code written", a review, `finish` or a commit (before the session's first landing at the latest) | `landing.md` |
 | At takeover (it is short); something odd in git, a build or a run; a low-disk warning | `traps.md` |
-| A standby used or missing, handing over, starting a successor | `handover.md` |
+| Handing over, starting a successor | `handover.md` |
 | Trainworld only: choosing, planning or starting track work, or a stalled track worker | `track.md` |
 | Trainworld only: player reports, feedback, Discord, lost games and accounts, the daily and recurring checks | `player-reports.md` |
 | Trainworld only: a WASM or 8800 rebuild, a smoke, release prep, a publish, a server deploy | `publish.md` |
@@ -224,7 +224,7 @@ The world-data orchestrator skips this section.
 
 ### Your own cycling
 
-This session keeps going through its compactions, and a fresh one takes over about once a day. (World data hands over at 500k.)
+This session keeps going through its compactions, and a fresh one takes over about once a day. (World data does the same.)
 
 - **Before one**, which can come at any time: update notes/handoff.md now and then and commit it; don't check your own context size. Her
   words go in `scratch/orchestrator/her-words-<orchestrator>-<date>.md` as they come, verbatim.
