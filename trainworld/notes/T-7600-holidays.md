@@ -38,6 +38,9 @@ Solved so far, millions of extra people (rule 1 alone would give): see `hand.txt
 
 Typical miss over all counted far pairs: US 2.28x, 2.07x, 1.86x; Japan 2.07x, 1.97x, 1.78x (no holidays, rooms, rooms and list). Country totals 1.62x throughout.
 
+- **The table above is not a test: the sizes were set from those same pairs.** The test (`holdout.py`, five random halves): sizes from half the pairs, judged on the other half. Unused pairs to listed places, typical miss US 2.37x to 1.87x, Japan 2.21x to 1.77x
+  (rooms, then rooms and list); how much of the ordinary level they reach, US 0.52 to 0.86, Japan 0.62 to 1.03. Pairs not to listed places: unchanged (US 1.92 and 1.93, Japan 1.80 and 1.81). One leak left: I picked the places after seeing
+  which ones were short over all pairs. Nothing tests the other countries' sizes, which come from visitor totals.
 - **Weak sizes**: Hawaii County, Atlantic City, Missoula, Honolulu rest on 2 or 3 pairs each, and only US pairs over 1,000 trips a day are listed, so small places look better than they are.
 - Trial list also holds Denver and Salt Lake City (skiing, mountains) and New Orleans: to be shown to her as part of the list. Atlanta, Nashville and Charlotte are short of trips too and are not holiday places: left out.
 
