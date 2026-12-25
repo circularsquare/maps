@@ -1,5 +1,7 @@
 # T-7801 plan: one way to join drawn track to what it meets
 
+**Call made mid-build, 12-25 11:46 (orchestrator, to t7801):** The review is good: every reader takes the one answer. Two findings, both real by reading: (1) preview rings must be cleared at each retry of route_op_as, or rings of a failed attempt stay; (2) end_join must hand nearest_pairs the ends sorted left to right by place, or a forced heading can cross the tracks. Fix both at their one place, add the forced heading case to a test you already extended (no new test), and name in the report the one difference from master the review found: a picked loose or linked single at a dead end station now takes Link instead of Pick; say what the player sees and whether the plan covers it. Review: artifacts/trainworld/review/t7801-T-7801-code-written-20261225114026755667-neon.md. Then rebase onto master, the ring test, agent_cargo.py test --full, wasm, typecheck, gates, edit-work.mjs --saves typical then big, the plan's one game run with a screenshot of two branches joined while zoomed out, and report ready to land. Fate: left, with landing 3.
+
 Three landings: 1 (one writer) is built; **2 (one answer per end) is planned in full below**; 3 (the tail merge) is a paragraph. Written 12-25 by reading only:
 nothing was built, tested or played for it. Landing 2 was read against tree t7801 (92587a827) for `wasm/route.rs` and `wasm/draw.rs`, and master 53859c8c5 for the rest. Paths are under
 `trainworld/sim/src/track/` unless they start with `app/`. Source: `notes/T-7745-a.md` item 2.
