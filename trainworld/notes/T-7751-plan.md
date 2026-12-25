@@ -1,6 +1,6 @@
 # T-7751 landing 1: a broken line runs again once its missing track is built
 
-Written 2026-12-25 by the track lead from the code and replays on master's build (af9cf1bb1); the change itself is not tried. Starts after T-7727 landing 1 (`wasm/turns.rs`). By the plans' file lists it shares no code file with T-7764 or T-7727 landing 2, only the two docs, so it can run beside either; whichever lands second rebases and runs the full tests again. Not beside T-7847 landing 2 (`wasm/turns.rs`). The rest of T-7751 (one answer for where a crossover goes) stays in `T-7751.md`. Paths are under `sim/src/track/`. About 80 min, Claude Opus.
+Written 2026-12-25 by the track lead from the code and replays on master's build (af9cf1bb1); the change itself is not tried. Starts after T-7727 landing 1. Landing 1 touches two code files, `wasm/draw.rs` and `wasm/turns.rs`, so it can run beside T-7764 and T-7727 landing 2, not beside T-7847 landing 2 (`wasm/turns.rs`). The rest of T-7751 (one answer for where a crossover goes) stays in `T-7751.md`. Paths are under `sim/src/track/`. Landing 1 about 60 min, landing 2 about 40, Claude Opus.
 
 ## What is wrong
 
@@ -21,15 +21,21 @@ Why: after a track edit `rederive_ops` (`world/impact.rs`) searches again for a 
 
 ## The change
 
-1. **One path for stations and track.** `relay_station_ops` takes broken lines too, and is renamed for what it does. `commit_station_relay` stays the one place that sketches the edit, lays, commits both as one undo step, and falls back to the edit alone if the two together are refused.
+1. **One path for stations and track.** `relay_station_ops` takes broken lines too. It keeps its name until landing 2, since the callers are in files other tasks hold. `commit_station_relay` stays the one place that sketches the edit, lays, commits both as one undo step, and falls back to the edit alone if the two together are refused.
    A broken line goes to `relay_broken` as `Relay { built: false, running: false }`, which lays with `MidRun::UntilClosed` (only what it needs) and leaves nothing behind if the line still can't run.
 2. **Which broken lines.** A rail or tram line that is still broken with the edit sketched, where both hold:
    - all its stops are in one connected part of the track (`Network::track_part` from its first stop). `stops_in_part` asks for any stop, so it doesn't answer this;
    - the edit changed where the line fails: `CycleInput::reach` before and after differ. A line that already lacked only its crossover before the edit is left alone.
    With no broken line, or automatic crossovers off, none of this runs and the edit takes the path it takes today.
-3. **Which edits.** Drawing track (`add_route`, `wasm/draw.rs`), adding a track (`add_track`, `wasm/crossings.rs`), joining (`wasm/joins.rs`), and changing direction (`run_way_plan`, `wasm/oneway.rs`). Deleting and stations go through it already.
-   `add_route` keeps `run_answered` when there is no candidate. With one it commits whole, since the crossovers depend on the finished edit.
+3. **Which edits: drawing track only** (`add_route`, `wasm/draw.rs`), in this landing. With a candidate it goes through `commit_station_relay`, whose signature stays, with `run_answered` as the commit, as stop edits do with their crossovers. `run_answered` never refuses for money, so a line that needs trains again can't turn the drawing into a money refusal.
+   With no candidate `add_route` is as today.
    Construct changes no connection that drawing hadn't, so it isn't in the list. The builder confirms that with the replay: line broken and built, track drawn as blueprint, crossover blueprint too, both paid by Construct.
+
+## Landing 2: the other edits that connect track (after landing 1)
+
+Adding a track (`add_track`, `wasm/crossings.rs`) and changing direction (`run_way_plan`, `wasm/oneway.rs`), by the same call. Until then such a line says "Trains can't turn back" and what to build, as today.
+- Changing direction asks first which lines are affected (`track_way_effects`, `oneway_effects_many`). A line the change mends comes out of `effect_rows` as moved, so the dialog would warn "takes another way" about a line that is being fixed. `effect_rows` leaves out `Impact::Mended`.
+- Not in it: deleting track. A delete connects nothing; it only clears crossovers left over (`run_and_clean`). `wasm/joins.rs` merges stations, not track.
 
 ## The three open points, answered
 
@@ -54,8 +60,8 @@ R33, for Anita's yes before landing (asked 12-25 by the track lead). The build c
 
 ## Production files
 
-- trainworld/sim/src/track/wasm/turns.rs, trainworld/sim/src/track/wasm/stations.rs, trainworld/sim/src/track/wasm/draw.rs
-- trainworld/sim/src/track/wasm/crossings.rs, trainworld/sim/src/track/wasm/joins.rs, trainworld/sim/src/track/wasm/oneway.rs
+- trainworld/sim/src/track/wasm/turns.rs, trainworld/sim/src/track/wasm/draw.rs, trainworld/sim/src/track/wasm/gap_tests.rs
+- landing 2: trainworld/sim/src/track/wasm/crossings.rs, trainworld/sim/src/track/wasm/oneway.rs
 - trainworld/docs/track-and-service.md, trainworld/docs/track-rules.md, trainworld/changelog/next.json
 
 ## Tests
@@ -65,7 +71,7 @@ One new test beside `t7736_the_joint_that_stops_a_line_is_marked` (`wasm/gap_tes
 2. the same with automatic crossovers off: nothing laid, still broken;
 3. two gaps, one filled: nothing laid;
 4. the end crossover deleted as track, then track drawn elsewhere on the same network: nothing laid;
-5. two lines broken by the same gap: both run;
+5. two lines broken by the same gap: both run; and with $0 cash the drawing still goes in;
 6. the drawn track deleted again: no crossover the game added is left over.
 Then `agent_cargo.py test --full`, `gapfix.mjs` again on the tree's build, and one game run of gap example 1 (`artifacts/trainworld/review/detour-tour/gaps.txt`) with a screenshot. No string changes.
 Changelog, one item: "A broken line runs again once you build its missing track". Docs: "Crossover offers" in `docs/track-and-service.md`. Rule rows: 0 added, 1 reworded.

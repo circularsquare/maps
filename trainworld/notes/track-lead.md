@@ -74,7 +74,7 @@ How I keep to it:
 ## How I write plans (her 12-25, after T-7764's hover came out 13 times as heavy)
 
 "we should just build them ther ight way to start". Work that could grow is bounded from the code with the worst save's counts. Where only a run can tell, that piece alone is step 1, counted against master before
-the rest is built, and the plan says what is built instead. T-7727 has the pattern (its section 6).
+the rest is built, and the plan says what is built instead. T-7727 has the pattern (its section 6). No hover work for rare cases, the click can tell (12-25: "i dont really care that much about hover catching all cases in general").
 
 ## When I use helpers (her 12-25: "have a think about what sorts of thing su should use subagents for and what not, and like write that down so u can be consistent")
 
