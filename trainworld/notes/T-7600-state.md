@@ -547,5 +547,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
 - 12-24, late: **the plan is finished and checked four times** (notes/T-7600-plan.md). Nothing is running. Waiting on her words that the design is settled, and
   alone or with trips abroad. On her yes: message the world data orchestrator (id on the "World data" line of notes/handoff.md) with the plan, the check, the
   landings 0, A, B, C and income by region as the step after; tell the trips abroad session that zone_ag, zone_at and --abroad are not needed.
+- 12-24, late: **SETTLED.** Handed to the world data orchestrator (local_312917bf-651e-49c6-8677-91e910ff3148) with C held; the trips abroad session asked for its landings,
+  open questions and data passes. Next, mine: the joint order (what lands now, what is held, hotfixes during the switch days) in notes/T-7600-plan.md.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.

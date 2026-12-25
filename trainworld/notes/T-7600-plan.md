@@ -1,6 +1,6 @@
 # T-7600 plan: domestic long trips from two rules, nothing set per country
 
-DRAFT, 2026-12-24 night. **Not to be built or scheduled until Anita says so in her own words.** The model and its words:
+SETTLED by Anita, 12-24 late ("yeah sure it's settled"). **Released only together with trips abroad (T-6730) and holiday places (T-6846)**, her words the same hour: A, 0 and B move no trip and may land; **C is held for the joint switch.** The joint order is being agreed. The model and its words:
 `notes/T-7600-model.md`. Her calls: the table at the top of `notes/T-7600.md`. Paths are from `trainworld/`; `intercity...` is under
 `sim/src/demand/`; commands run from the maps root; `s2/` is `artifacts/trainworld/scratch/t7600/s2/`. Every code line: `s2/inventory/report.md`,
 written for an earlier form (`th`, `tah`, country sums): where the two differ, **this plan wins**.
