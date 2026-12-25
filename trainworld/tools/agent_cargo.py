@@ -1658,7 +1658,10 @@ def run_figures(name, env, args):
     except (OSError, subprocess.SubprocessError) as e:
         print(f"Could not reduce the build claim, continuing on one core ({e})", file=sys.stderr)
     env["RAYON_NUM_THREADS"] = "1"
-    return subprocess.call([binary, *argv], cwd=SIM, env=env, creationflags=CREATE_NO_WINDOW)
+    sys.stdout.flush()
+    # Named, or a windowless child prints nowhere when no console is attached.
+    return subprocess.call([binary, *argv], cwd=SIM, env=env, stdout=sys.stdout, stderr=sys.stderr,
+                           creationflags=CREATE_NO_WINDOW)
 
 
 def save_size(env):
