@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-25 15:19 (orchestrator, to t6172):** One small extra, same tree: in LineInspector.tsx the detour sentence (T-7681, on master) sits 40 px too far right, because it has class 'sub muted' outside .line-sub and .sub in style-inspector.css has a 40 px left margin meant for text under a name with a badge. Line it up with the stops and length line above it ('16 stops, 53.2 km, train'), reusing a class that is there. No separate game run: name it in the report.
 
+**Call made mid-build, 12-25 15:42 (orchestrator, to t6172):** Reviewed: artifacts/trainworld/review/t6172-T-6172-final-20261225153758515465-neon.md. Two small fixes, then it lands. (1) The price stays in the button (the orchestrator's call, and Anita has been told so; change the plan's line to match). Only fix narrow and touch screens: put the price inside .bp-label so it hides with the word there, and the hover still carries it. One phone-width screenshot of the bar. (2) Don't add a refcount: give the bar's quote its own key, so clearing the pick can never evict the price a station panel is showing. Then typecheck, gates, rebase, and report with the two changes and the screenshot's full path.
+
 Track lead, 2026-12-25. Her words: 12-11, for later: with several blueprints selected, a Construct button that builds just the selected ones. 12-25 12:40, with a picture of 28 pieces
 boxed with the 4 key: "i thought we added a feature to like construct a selection? this seems ot not work with the "4" key box select thing. like there should be a contsruct button here."
 
