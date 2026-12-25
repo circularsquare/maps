@@ -1464,6 +1464,8 @@ def main(argv):
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     cmd = argv[0] if argv else ""
+    if cmd == "add" or (cmd == "status" and "--json" not in argv):
+        inbox.refresh()
     parser, edits = edit_parser()
     if cmd in edits:
         args = parser.parse_args(argv)

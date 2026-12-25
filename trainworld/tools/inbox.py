@@ -1,7 +1,8 @@
 """Direct messages to the active orchestrator's Claude Code named pipe (T-6002).
 
 Each orchestrator records its own pipe and token into %USERPROFILE%\\.trainworld-inbox\\inbox-<role>.json (outside
-the maps root so no worktree link reaches it) when it runs `handoff.py status`. `send(text)` tries the world-data
+the maps root so no worktree link reaches it) when it runs `handoff.py status`, `reports.py show`, or
+`rebuildq.py` (`status` without `--json`, `add`). `send(text)` tries the world-data
 orchestrator's inbox first, then the trainworld orchestrator's (skipping any inbox whose sid no longer matches the
 handoff file), and appends to inbox-unsent.jsonl if both fail; the next `record()` flushes that backlog.
 """
@@ -146,26 +147,54 @@ def session_roles(tw=None):
     return [role for role in no.ROLES if no.orchestrator_session(role, tw) == sid]
 
 
-def record(tw=None):
-    """Record this session's inbox for every role whose Orchestrator line names it, then flush inbox-unsent.jsonl
-    outside the inbox lock. Returns any unsent backlog lines that could not be flushed (for handoff.py status)."""
+def _same_record(path, sid, pipe, token):
+    try:
+        cur = shared_lock.read_json(path)
+    except (OSError, ValueError):
+        return False
+    return (isinstance(cur, dict)
+            and cur.get("sid") == sid and cur.get("pipe") == pipe and cur.get("token") == token)
+
+
+def refresh(tw=None):
+    """Record this session's inbox for every role whose Orchestrator line names it, skipping unchanged entries.
+    Swallows every failure, imports included; returns the roles recorded for."""
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
     pipe = os.environ.get("CLAUDE_CODE_MESSAGING_SOCKET") or ""
     token = os.environ.get("CLAUDE_CODE_MESSAGING_TOKEN") or ""
     if not (sid and pipe and token):
         return []
-    tw = Path(tw) if tw is not None else twpaths.main()
-    roles = session_roles(tw)
-    if not roles:
-        return []
     try:
+        tw = Path(tw) if tw is not None else twpaths.main()
+        roles = session_roles(tw)
+        if not roles:
+            return []
         idir = inbox_dir(tw)
-        idir.mkdir(parents=True, exist_ok=True)
-        rec = {"sid": sid, "pipe": pipe, "token": token,
-               "at": datetime.datetime.now().isoformat(timespec="seconds")}
-        data = json.dumps(rec, indent=1, ensure_ascii=False) + "\n"
+        data = None
         for role in roles:
-            shared_lock.write_atomic(_inbox_path(role, tw), data)
+            path = _inbox_path(role, tw)
+            if _same_record(path, sid, pipe, token):
+                continue
+            if data is None:
+                idir.mkdir(parents=True, exist_ok=True)
+                rec = {"sid": sid, "pipe": pipe, "token": token,
+                       "at": datetime.datetime.now().isoformat(timespec="seconds")}
+                data = json.dumps(rec, indent=1, ensure_ascii=False) + "\n"
+            shared_lock.write_atomic(path, data)
+        return roles
+    except Exception:  # noqa: BLE001 (must never fail or disturb a caller's command)
+        return []
+
+
+def record(tw=None):
+    """Record this session's inbox for every role whose Orchestrator line names it, then flush inbox-unsent.jsonl
+    outside the inbox lock. Returns any unsent backlog lines that could not be flushed (for handoff.py status)."""
+    if not refresh(tw):
+        return []
+    pipe = os.environ.get("CLAUDE_CODE_MESSAGING_SOCKET") or ""
+    token = os.environ.get("CLAUDE_CODE_MESSAGING_TOKEN") or ""
+    tw = Path(tw) if tw is not None else twpaths.main()
+    try:
         unsent, sending = _unsent_path(tw), _sending_path(tw)
         if not unsent.exists() and not sending.exists():
             return []

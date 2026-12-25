@@ -688,6 +688,14 @@ def main():
                   "reports.py show <id> --file-asks --by <you>")
         return 0
     if a.cmd in ("show", "read"):
+        if a.cmd == "show":
+            try:
+                if HERE not in sys.path:
+                    sys.path.insert(0, HERE)
+                import inbox
+                inbox.refresh(a.root)
+            except Exception:  # noqa: BLE001 (must never fail reports.py show)
+                pass
         pool = box.all() if a.cmd == "show" else box.unread()
         if getattr(a, "tree", None):
             names = {a.tree, *box.board_agents(None, a.tree, "")}

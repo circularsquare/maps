@@ -324,6 +324,64 @@ class Inbox(unittest.TestCase):
         self.assertEqual(buf.getvalue().strip(), "world")
         self.assertIn("[rebuildq, automatic] world note", world_pipe.read_text(encoding="utf-8"))
 
+    def test_reports_show_records_new_pipe_skips_same_and_ignores_non_orchestrator(self):
+        import rebuildq
+        import reports
+        rec = reports.Box(str(self.root)).add("fix-a", "All clear.", task="T-7")
+        pipe1 = self.make_pipe_file("pipe-world-1.bin")
+        pipe2 = self.make_pipe_file("pipe-world-2.bin")
+        pipe3 = self.make_pipe_file("pipe-world-3.bin")
+        other_pipe = self.make_pipe_file("pipe-other.bin")
+
+        # Initial refresh writes inbox-world.json; a repeat with the same sid/pipe/token skips the write.
+        env1 = {
+            "CLAUDE_CODE_SESSION_ID": self.W,
+            "CLAUDE_CODE_MESSAGING_SOCKET": str(pipe1),
+            "CLAUDE_CODE_MESSAGING_TOKEN": "tok-1",
+        }
+        with mock.patch.dict(os.environ, env1):
+            self.assertEqual(inbox.refresh(), ["world"])
+            with mock.patch.object(inbox.shared_lock, "write_atomic") as write_mock:
+                self.assertEqual(inbox.refresh(), ["world"])
+            write_mock.assert_not_called()
+
+        def run_show(env):
+            buf = io.StringIO()
+            buf.reconfigure = lambda **kw: None
+            with mock.patch.dict(os.environ, env), \
+                    mock.patch.object(sys, "argv", ["reports.py", "--root", str(self.root), "show", rec["id"]]), \
+                    mock.patch.object(sys, "stdout", buf):
+                self.assertEqual(reports.main(), 0)
+
+        # After a resume with a new pipe, the next reports.py show records it.
+        run_show({
+            "CLAUDE_CODE_SESSION_ID": self.W,
+            "CLAUDE_CODE_MESSAGING_SOCKET": str(pipe2),
+            "CLAUDE_CODE_MESSAGING_TOKEN": "tok-2",
+        })
+        got = json.loads((self.idir / "inbox-world.json").read_text(encoding="utf-8"))
+        self.assertEqual((got["sid"], got["pipe"], got["token"]), (self.W, str(pipe2), "tok-2"))
+
+        # rebuildq.py status --json (used by board/build.py) records nothing.
+        with mock.patch.dict(os.environ, {
+            "CLAUDE_CODE_SESSION_ID": self.W,
+            "CLAUDE_CODE_MESSAGING_SOCKET": str(pipe3),
+            "CLAUDE_CODE_MESSAGING_TOKEN": "tok-3",
+        }), mock.patch.object(sys, "stdout", io.StringIO()):
+            rebuildq.main(["status", "--json"])
+        got_json = json.loads((self.idir / "inbox-world.json").read_text(encoding="utf-8"))
+        self.assertEqual((got_json["sid"], got_json["pipe"], got_json["token"]), (self.W, str(pipe2), "tok-2"))
+
+        # A session that is no orchestrator records nothing.
+        run_show({
+            "CLAUDE_CODE_SESSION_ID": self.X,
+            "CLAUDE_CODE_MESSAGING_SOCKET": str(other_pipe),
+            "CLAUDE_CODE_MESSAGING_TOKEN": "tok-x",
+        })
+        got_after = json.loads((self.idir / "inbox-world.json").read_text(encoding="utf-8"))
+        self.assertEqual((got_after["sid"], got_after["pipe"], got_after["token"]), (self.W, str(pipe2), "tok-2"))
+        self.assertFalse((self.idir / "inbox-main.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
