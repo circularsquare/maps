@@ -554,3 +554,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   ship, the missing hotel files (Brazil outside the southeast, Syria, Jordan, Lebanon; downloads need her OK).
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
+
+## 2026-12-24 22:00: handed over
+
+Anita moves to her other account. The next session starts from notes/T-7600-handover.md (rewritten now); this file is the running record behind it.
