@@ -303,15 +303,15 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Goal: No code or data names elsewhere trips, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing 0; notes/T-7600-joint.md
 - T-7789 [P3] {L:demand-ideas} {after:T-7788} Each side of a pair asks for its own rates
-  - Context: HELD: it covers trips abroad too, still open with Anita (12-25). Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
+  - Context: Hold lifted by Anita 12-25. Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
   - Goal: Each side of a pair reads its own nearby and faraway rate, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing B; notes/T-7600-joint.md
 - T-7790 [P3] {L:demand-ideas} {after:T-7789,T-7798,T-6846} Domestic long trips switch to the two new rules
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Domestic long trips (T-7600), landing C. HELD: it changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Domestic long trips (T-7600), landing C. It changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
 - T-7796 [P3] {L:demand-ideas} Sandbox trips abroad can be set above 1
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Moves no trip.
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Moves no trip.
   - Goal: 5 typed in a sandbox holds, comes back after saving and loading, and undo and redo return to it
   - Other: notes/T-6730-plan.md section D
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
@@ -1019,14 +1019,14 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
 - T-6730 [P2] {L:world-rebuild} {after:T-7790} Too many far trips abroad from some countries
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design being talked through with her: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7796, T-7797 and T-7798 come first. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). She wants no new factors; big cities of neighboring countries come out low, a known weak point. notes/T-6730-plan.md
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design being talked through with her: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7796, T-7797 and T-7798 come first. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). She wants no new factors; big cities of neighboring countries come out low, a known weak point. notes/T-6730-plan.md
   - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
   - Other: notes/T-6742.md
 - T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. T-6730's second landing, pipeline and tools only: hotel and guest-house counts from OSM, visitors a day per place, a home/abroad share with a hand list, visitors placed at hotel points; Japan's 79 towns keep their counts. Plan: notes/T-6730-plan.md L2. About 100 min plus a 2.5 h OSM pass.
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Its visitors rule still waits for the plans of T-6730 and T-7600. T-6730's second landing, pipeline and tools only: hotel and guest-house counts from OSM, visitors a day per place, a home/abroad share with a hand list, visitors placed at hotel points; Japan's 79 towns keep their counts. Plan: notes/T-6730-plan.md L2. About 100 min plus a 2.5 h OSM pass.
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
   - Other: notes/T-6730-plan.md. The OSM hotel sweep is done (405 files, data/work/osm_hotels). Don't build on tree t6846's visitors rule (hotels above the country's average): it gives Paris and London no visitors. A rule from all rooms is being worked out with Anita in T-7600's session, not settled. No hotel data for Jordan, Syria, Lebanon.
 - T-7075 [P3] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
@@ -1039,17 +1039,17 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Her 12-19: everyday outings held to 0.4-1.2 a resident a weekday (landed cab458301). Brazil's 178 rows (rebuilt 12-20) and Korea's 24 packs (patched 12-20, freeze 20261220-192931; trips 1.86 to 1.98) now carry it; all BR, KR and ID rows checked. Left: a check listing any other country factor far outside the rest.
   - Goal: Each country's demand factors stay inside a band of the others', and a check lists any that fall outside.
 - T-7600 [P2] {L:world-rebuild} {goal:D6} Domestic long trips fit each country and its city pairs
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Her 12-23: 'do we think chinese long distance domestic travel is too high'. Only the US, Japan and Europe are fitted; China, Turkey and Russia look 1.5-2x too high past 300 km, some pairs too low. Its own planning session, design open. notes/T-7600.md
   - Goal: A design she agrees with, then long trips at home near real travel in the biggest countries
 - T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
 - T-7797 [P3] {L:world-rebuild} {after:T-7789} Zone files carry the nearby share of trips abroad
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Landing B of trips abroad (T-6730), world data's. Adds near_open to the zone files and rows; nothing reads it yet, so it moves no trip.
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing B of trips abroad (T-6730), world data's. Adds near_open to the zone files and rows; nothing reads it yet, so it moves no trip.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
   - Other: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze
 - T-7798 [P3] {L:world-rebuild} {after:T-7797} The border fit uses the agreed rule for trips abroad
-  - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
+  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Waits for the plan's new figures (30% nearby, 12-25). Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
   - Goal: The fit gives the numbers per country pair that the switch will read
   - Other: notes/T-6730-plan.md section A3
 Also T-1114's pipeline G (the nocar layer), in Code health.

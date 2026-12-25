@@ -1,9 +1,6 @@
 # One update: domestic trips, trips abroad, holiday places
 
-**Partly lifted.** 12-25 00:04, her words (trips abroad session, read in its transcript): "we can resume any work for stuff that doesnt have to do with abroad ig. i think everythign else is settled yeah". So T-7787 (A) and T-7788 (0) may go; everything that touches trips abroad, B (T-7789) and holiday places included, stays held.
-
-**ON HOLD, hers (12-24, about midnight).** "none of the new long trips stuff is finalized"; to the trips abroad session: "i dont think anything is decided. i dont think the orcchestrator should be doing anything." **Start no landing in this file until she says so**, also where it says "any time" or "lands now".
-"Settled" below means what she had agreed to on 12-24 before that, not a go. T-7787 (landing A, moves no trip) was already built and reviewed; whether it lands is the orchestrators' to square with her words.
+**Lifted, all of it (Anita, 12-25 11:08, typed in the trips abroad session, read in its record):** "yeah this seems fine. lets do it." and "and yeah things are no longer on hold. i dont see any issues with current plan". What moves no trip can go when it is ready. A3 and F wait for T-6730-plan.md's new figures (nearby trips over a border at 30%, the ceiling at GTMD's all visits dropped, the holiday list at 70%) and their check.
 
 Anita, 12-24 late: "i want to have this, trips abroad, holiday places all integrated and released at once", and she doesn't want to "hold up updates /
 hotfixes". No long-lived branch (her 11-29): what moves no trip lands on master as it is ready; what moves trips is held and lands together.
