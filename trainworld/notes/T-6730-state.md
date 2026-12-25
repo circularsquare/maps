@@ -1,4 +1,52 @@
-# T-6730 planning session: where it stands (12-23, late evening)
+# T-6730 planning session: where it stands (12-24, 22:00; the older sections below are 12-23)
+
+## Hand-over (12-24, 22:00): she moves to her other account; start here
+The session that wrote this is the trips abroad planning session (she talks to it directly about the design; it builds nothing,
+edits only `notes/T-6730*.md` and `T-7559.md`, commits them by explicit path, never pushes). Its last design question to her
+is the table described under "Next step".
+
+**Decided, her words (12-24, late, to this session; full text at the top of T-6730.md)**
+- "No borders" = the domestic rules with the whole world as one country: "yeah i think thats the only reasonable meaning of no
+  borders. are there problems you think would arise if we used this?" She has been told the problems (below).
+- Density abroad as domestic (nothing leaving, 0.75 arriving, shared inside the destination country): "yeah".
+- Faraway trips fall with distance at 1.4 as domestic: "yeah. if we need to change the curve we can maybe do so but it would
+  ideally be a change to the shared curve for consistency".
+- Richer regions make more faraway trips abroad: "yes i think so, consistent". (T-7600 stores one factor a place, mean 1 inside
+  each country; F reads it.)
+- From before and still standing: how targets are set, the lift 0.07527 x income^0.5, multiplier 1.2 last (sections below).
+- Relayed: domestic, trips abroad and holiday places go out in one update; the joint order is `T-7600-joint.md`.
+
+**Open, hers**
+1. The size of the faraway pot abroad. At domestic's W it is too small: Norway's, New Zealand's and Iceland's real trips beat
+   the whole of "no borders", and big cities make too few. My recommendation: 2.5 x W (about 5.7 trips a year at US income), one
+   number for the world, trips abroad only; W for domestic untouched. She has seen that 2.5 is being tested, not a question yet.
+2. How a country draws visitors: people x the country's income factor in place of plain people (nearer the real figures:
+   the slope on destination income falls from +1.20 to +0.52 on GTMD's pairs, +0.70 to +0.15 on the 287 counted ones, the last
+   too few to settle it). Changes a line agreed with T-7600 (T-7600-joint.md section 6); T-7600 was told it may change.
+3. Big cities stay under real after both: Tokyo 35% of Japan's trips abroad with regional income (real about 45%, people about 30%),
+   Mexico City 8 to 10% (17% of people). Cause: one border number scales a pair's nearby and faraway trips together, so the
+   real total fills up near the border. A border number of its own for nearby and for faraway might fix it; not tested, and it
+   is one more thing in the model. My leaning: accept it, say so to her.
+4. Each holiday place's share of visitors from abroad: I draft the list (top 50 or so) once T-7600 sends the final rooms rule.
+5. The multiplier, last.
+Told to her as staying wrong: India to Bangladesh about 45,000 a day against a real 3,800 (nearby trips over a crowded border).
+
+**The last run.** Helper ac0762336cc6a6a08 was asked for `cand` = pot 2.5 x W + draw by people x income + regional income on the
+leaving side, all together. Everything is in `artifacts/trainworld/scratch/t6730-plan/r14/report.md` (not in git): "World as one country",
+"A faraway pot of its own", and "The candidate" if it got that far (if that heading is missing, the run did not happen). Scripts beside
+it: `run4.py` makes the field pass (about 3 min, one core, dry; claim a core first), `calc3.py` and `calc5.py` make the tables. The
+pieces run apart are in the second section as `p25i` and `p25r`. Nothing was written to `border_factors.json`.
+- Do not pin the day-trip multiple to the old mix (the helper suggested it): the multiple makes the model's own overnight trips
+  equal the overnight count, so it has to follow the model's mix. My reasoning, unchecked; the check was part of the `cand` run.
+
+**Next step.** Put one table to her: today / real / candidate, trips per person per year by country, a few pairs, big cities' shares;
+recommend open points 1 and 2, state 3 plainly. After her yes: rewrite T-6730-plan.md (yardstick, density, distance, regional income,
+landings A3, B, C, D, F, G as in T-7600-joint.md; E and everything for "elsewhere" gone), have it checked, send T-7600 what changed.
+
+**Loose ends.** The world data orchestrator was sent a note that T-6846's old visitors rule must not be built (queued, never
+confirmed read); T-6846 is now planned in the T-7600 session.
+
+## (12-23, late evening, and earlier on 12-24)
 
 For whoever picks this up. Her calls are the table at the top of T-6730.md, with her words; the plan is T-6730-plan.md;
 its third check is T-6730-check.md (pass with fixes, fixes made). This file is only the state.
