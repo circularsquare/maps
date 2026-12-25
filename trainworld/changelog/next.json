@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1118",
+      "text": "fixed the delete tool removing track on the wrong side of a station near a blueprint branch or crossover",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7762",
+      "by": "t7762",
+      "at": "2026-12-25T04:01:53Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1117",
       "text": "when a game stops unexpectedly, it opens lighter next time and stays that way until you change it",
       "edited": null,

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7762 [P1] {L:small-fixes} Delete can take the wrong stretch beside a planned branch (2026-12-24): the delete tool asks the track model which stretch is under the pointer, so near a planned branch or crossover it no longer takes the wrong side of a station; a failed answer deletes nothing; review findings fixed, full suite passed. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7691 [P2] {L:other-modes} {goal:T6} Every kind of train is one row in one table (2026-12-24): each mode's numbers come from one table; no figure changes; full suite passed. Close check (Neon): done. goal T6 still untrue: a constructed bus route redrawn to a blueprint station isn't held there once constructed; held by T-7678.
 - T-7667 [P2] {L:passing-tracks} Passing tracks button refuses when a branch is too close (2026-12-24): passing tracks need room to bend onto the joins; the button says so before the click; full suite 1,434 passed, review findings fixed. Close check (Neon): done.
 - T-7731 [P3] {L:schematic-layout} Remove the schematic's unused layout stages (2026-12-24): about 635 lines of unused layout code deleted; full suite 1,428 passed. Close check (Neon): done.
