@@ -121,17 +121,32 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
   to 1 and 6; St Petersburg 60:3581 14 and 45 to 2 and 9; 62:3828 23 and 75 to 2 and 9. Instructions 27 to 56% down.
 - **Stations no train of the line passes (Boston 50:4991): pricing every place that could win can't be made cheap.** 23 places have a floor under the answer's price, 108.8 G against 8.3 G. The floor can't
   be tightened: it lets trains turn anywhere, since a new crossover could go there (`cycle_floor`'s promise).
-- **So those places are not all priced:**
-  1. For a one-way station on an open line, a place between two stops is two candidates: the line's stored runs with the stop put into run 0, or into run 1. No `autofill_in`, no `search_cycle` (60 of the 125
-     searches were those, with no price limit). Each has its own floor, so the number of floors stays master's: 90 on Boston.
-  2. Where neither stored path passes the station (`path_serves`, no search), only the candidate with the least floor of each run and the line's two ends are priced, in floor order, stopping as today. **At most 4.**
-  3. No usable stored paths: the same, as if not passed. Exact lines keep today's way.
-- **Expected on Boston:** `autofill_in` 0 to 2 (master 1), `plain` 0 (0), `floor` 90 (90), `rcs` about 3 per candidate priced (tree: 65 for 23), so 3 to 12 against 5. Instructions can't be settled by reading.
-- **Step 1, before anything else is built:** this piece alone, with the WASM counts on the four stops against master. **If any count or the instructions are over master's, build this instead:** for a
-  station no train passes, only the one candidate with the least floor of all is priced, the next only where it has no route. That is one place priced, as on master, over no more floors than master's.
-  If that is over too, stop and report both.
-- **What is lost:** the place can be a stop or two off the quickest. On the click, R77 then compares up to three orders and takes a quicker one; the hover leaves that out already (E25).
-- **Boston's answer:** 34th St between two stops, served by the way back only. The quickest such place is 11 (+2,077 s, a 62 km detour one way); the short list may give one near it. Today: at the line's end, +7,107 s, both ways.
+- **For a one-way station on an open line, a place between two stops is two candidates:** the line's stored runs with the stop put into run 0, or into run 1. No `autofill_in`, no `search_cycle`. Built, stays.
+- **Counted, 12-25 (instructions against master):** where a train passes, 24 to 56% down: kept as built. Boston 8.3 G: at most 4 places priced 47.7 G (`rcs` 19), one place 43.3 G (`rcs` 13). Both out.
+- **Where the 43 G goes (from the counts and the code; not split by a run).** Mostly not in pricing. The first form did 6 more searches than the second for 4.4 G, about 0.7 G each; the first tree did 112 more for
+  65 G, 0.6 G each. At that rate 13 searches are about 9 G, so some 35 G is in both forms alike, outside the pricing. What is there:
+  - The dry run of the click lays crossovers for the place picked (`lay_input`): up to 32 rounds, each routing the line again and proposing again with no price limit (`propose_cycle`), without the shared `HopBounds`.
+  - A place that is refused starts over with the next, up to 8 (`STOP_PLACES_MAX`). The floor lets trains turn anywhere, so the least floor can be a place with no real route. `autofill_in` 2 fits this: here
+    only a line's end is filled that way, so ends were tried after the first pick.
+  - Pricing has one search without a limit too: `propose_cycle_under` first searches built track alone, whatever its limit.
+  - So a price limit on the pricing would not be enough, and `lay_input` serves every line edit: limiting it is another task.
+- **Third form, for a one-way station neither stored path passes, on an open line. One function finds the place, for the click and the hover:**
+  1. **Two searches from the station**, one forward and one backward, on existing track, with `HopTable::search` (R77's hop times). Limit: the line's present round trip (`cycle_rank`, `search_limit`), as R77 has it. No floors.
+  2. Each place's extra time is arithmetic: stop before to the station, station to the stop after, turns by `HopTable::turn`, minus the stored path's time between the two. The same for the two ends, there and back.
+     Least first; places that need no new crossover and no unbuilt track go first. The table is its own, not the one kept for R77.
+  3. **The click** puts the stop in the first place, with no pricing before it. If that is refused, the second; then the line's ends as on master. Not 8. R77 then compares orders, as on every click.
+  4. **The hover:** where the place is a line's end, the dry run as today (master prices an end there too). Where it is between two stops, or nothing is found within the limit, no dry run: `click_path` answers
+     -1 with no rows, which the app already takes as "keep the marker's tier, draw nothing". If an end is refused and the next place is between stops, the same.
+  - `plan_click` and `platform_reach_at` (the platform button) take the place from the same function and leave out the dry run in the same case.
+  - No stored round trip (new or broken line): as in the tree, with the two ends only. Loops and exact lines: as today.
+- **What the player sees:** pointing at such a station past the line's end: the new line drawn, as today. Between stops: "One way stop", "Click to add a stop", and no line drawn; a refusal is told on the click. The
+  click does the whole route once, so on a big network it can take seconds (step 1b counts it), and then the line is there.
+- **Why not the limited search for the hover too:** the player would see the new line before clicking, but most of the wait seems to be in the dry run after the pricing, whose searches have no limit to give. Both counted forms were over 5 times master's.
+- **Step 1b, the count that settles it:** `hover-count.mjs` on the four stops, and on Boston also the click itself (`toggle_stop`, no hover before it), master and tree in the same run. Boston's hover must be
+  under master's, with `rcs` 0 if its place is between stops. If the click is over master's click, stop and report both; the hover stands either way.
+- **What is lost:** the place is the quickest by hop times, not by a full pricing, and the hover doesn't draw it. **Boston:** expected place 11 or beside it, by the way back only (+2,077 s). Master: the line's end, +7,107 s.
+- **E25 becomes (30 words, was 25), needs Anita's OK:** "The stop under the pointer previews the click, except a one-way station no train passes, added between stops; other markers and stop order follow the stored route without R77's reorder."
+- **D4's wording stays as she has it:** "by estimate where no train passes a one-way station" is what this does.
 - **D4 becomes (30 words):** "A free click picks the quickest slot and platform, by estimate where no train passes a one-way station; after a waypoint it keeps the requested order, splitting the hop's waypoints."
   (One `;` and no when, if or unless, so `checks/track-rules.mjs` takes it.)
 
@@ -147,10 +162,10 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 
 ### Tests (none added by name)
 - Change with Anita's yes: `t3348_split_legs_stop_each_way_on_its_own_leg` (one click one way, second click the other), `t3348_one_track_pair_on_double_stops_both_ways`, R44's test, the `kerbside_complex` tests in
-  `runs_tests.rs`, `t7618_a_bound_drops_no_winner` (one-way legs: at most 4 priced). Any other test that changes: stop and report old and new.
+  `runs_tests.rs`, `t7618_a_bound_drops_no_winner` (one-way legs: the place comes from the hop times, the same with bounds on and off). Any other test that changes: stop and report old and new.
 - **Tests that only need a stand-in to exist** write it into the line's runs as a save would hold it (an Auto `RunStop` with `node` the neighbor), through one helper. `t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct`
   is one: all its assertions stay. Its last one wants both runs at M1 after Construct, so M2 can't come from `set_stop_pick`: that pins it, and a picked platform stays (goal Track 6).
-- Must hold: `t4909`, `t6392_migration_keeps_partner_when_neither_run_serves_a_stop`, `t5674_reload_resplits_and_routes_predating_line`, `t7526_a_04_stop_on_one_way_track_stays_one_way`, the `t7661` tests, and `same_pick` in `t7618` (the short list is the same with bounds on and off).
+- Must hold: `t4909`, `t6392_migration_keeps_partner_when_neither_run_serves_a_stop`, `t5674_reload_resplits_and_routes_predating_line`, `t7526_a_04_stop_on_one_way_track_stays_one_way`, the `t7661` tests, `same_pick` in `t7618`, and `t5685_click_path_is_the_commit` (an end; add to it: between stops the hover answers -1 with no rows and the click still adds the stop).
 - Add to R44's test: a stored stand-in and a both-ways stop each survive another stop added, a track edit elsewhere on the line, and save and load; track made one way under a stop drops the run that can't serve it; a loop, both clicks; a click on a stored stand-in, alone and in a batch of two
   clicks, and on its platform button, for one-way track and for one platform on double track; each row of the shift-click table.
 - Add to the `t5674` reload test: the same line saved without runs, with a stored return and without one (one platform on each track of a pair); a run that passes a neighbor it never listed still passes it after a load.
@@ -159,12 +174,13 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 ### Production files (the current list)
 - `sim/src/track/runs.rs`: `autofill_in`, `resplit`, `resplit_routed`, `PathHint`, `seed_empty_lap1`; `path_stands`, `stand_in_to_stop`, `stops_on_route` (new)
 - `sim/src/track/perdir.rs`: `one_way_station` (new); `way_group`, `serving_members`, `stand_nodes`; `serving_station` goes; `partner_back`'s mapping split out
-- `sim/src/track/wasm/stop_places.rs`: `StopPlaces`, `new_ways`, `best_runs`
-- `sim/src/track/wasm/lines.rs`: `add_stop_in`, `add_stop_with`, `one_way_stop_in`, `served_both_ways`, `slot_cand`, `toggle_stops` (reads only), `passed_stations`, `stopped_at`, `tiers_in`, `loop_tiers`, `search_hint` goes
-- `sim/src/track/wasm/platforms.rs`: `click_visit` (reader of `stand_nodes`), `plan_click`, the tree's `search_hint` call goes
+- `sim/src/track/wasm/stop_places.rs`: `StopPlaces` (`short_list` goes), `new_ways`, `best_runs`, `add_stop_with`; the place by hop times (new)
+- `sim/src/track/wasm/order_table.rs`: `HopTable`, its two searches from one station made callable
+- `sim/src/track/wasm/lines.rs`: `click_path`, `add_stop_in`, `one_way_stop_in`, `served_both_ways`, `slot_cand`, `toggle_stops` (reads only), `passed_stations`, `stopped_at`, `tiers_in`, `loop_tiers`, `search_hint` goes
+- `sim/src/track/wasm/platforms.rs`: `click_visit` (reader of `stand_nodes`), `plan_click`, `platform_reach_at`, the tree's `search_hint` call goes
 - `sim/src/track/save/migrate_runs.rs`: `migrate_runs`; `sim/src/track/world/load.rs`: `reload_with`; `sim/src/track/world/impact.rs`: the `resplit` call
 - `app/src/map/stopMarkers.ts`: `tiersFrom`, the tag
-- `docs/track-rules.md` R44, R67, D4; `docs/track-and-service.md` "Per-direction stops" and "Stations on one-way track"; `docs/ui-building.md`, the shift-click paragraph; `changelog/next.json` by `changelog.py`
+- `docs/track-rules.md` R44, R67, D4, E25; `docs/track-and-service.md` "Per-direction stops" and "Stations on one-way track"; `docs/ui-building.md`, the shift-click paragraph; `changelog/next.json` by `changelog.py`
 - Tests: `runs_tests.rs`, `wasm/perdir_tests.rs`, `wasm/stop_edit_tests.rs`, `wasm/station_join_tests.rs`
 
 ### Done
@@ -172,20 +188,17 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 running game, `node trainworld/checks/gates.mjs --change fix`.
 
 ### Order, time, 0.5.2
-Step 1 the hover (45 minutes, being built), 2 the rule, deletes and shift-click (60), 3 saves (60), 4 G and loops (30), 5 the tag (20), 6 tests, docs, proofs (55): **about 4 and a half hours**, plus review (it was 3 and a quarter).
+Step 1 the hover where trains pass (done), 1b the third form for the rest (60 minutes), 2 the rule, deletes and shift-click (60), 3 saves (60), 4 G and loops (30), 5 the tag (20), 6 tests, docs, proofs (55): **about 4 and three quarter hours** from here, plus review.
 It still fits before the evening of 12-27.
-**Step 1 as being built stands.** One detail for step 2: in the tree `StopPlaces::new` and `new_ways` ask `way_limited`; that becomes `one_way_station(n)`, so a four-track station still gets both ways. `one_way_kept` beside it stays.
+**Step 1b and the others:** it changes `best_runs`, `add_stop_with` and `plan_click`, which step 2 changes too (`stand_in_to_stop` is called first there, before any place is looked for), so the same builder does it after step 2. Step 3 (saves) is not touched. One detail for step 2: in the tree `StopPlaces::new` and `new_ways` ask `way_limited`; that becomes `one_way_station(n)`, so a four-track station still gets both ways. `one_way_kept` beside it stays.
 **Smaller part of this round:** none alone. The rule without 3 drops directions in saves, and without 4 G misses stations.
 
 ### Is round 3 a step or a detour?
 **Mostly a detour, and skipped: she confirmed this round (12-25 13:35).** Round 3 is about choosing a good neighbor; her rule chooses none.
-- **Kept from the tree:** `path_stands`, `resplit` being given both stored paths, "does a stored path pass the clicked station" (now used for the hover's short list), `hover-count.mjs` and its counts.
+- **Kept from the tree:** `path_stands`, `resplit` being given both stored paths, "does a stored path pass the clicked station" (now decides which stations go by the hop times), `hover-count.mjs` and its counts.
 - **Changed:** `new_ways` (the other run may always pass), R44, the docs paragraph, expected test results.
 - **Deleted:** the function that picks a neighbor, the unpassed flag from `search_cycle`, the way-back search for stand-ins, the loop laps' passing test, the stored pick of round 2 B, the fresh-route repair.
-- **Round 3 can go out first if this misses 0.5.2.** On a click it does nothing she'd dislike more than today: a stop trains pass no longer pulls them onto a detour, a neighbor they pass still comes with the same
-  click, a station they don't pass is filled as today. One thing it does that this round doesn't: it puts saved detours right on opening, where such a stop goes from two directions to one.
-  Left on it: the loop part, two scenes, R44's two cases, docs, the full suite, review. Its cost is code deleted later and R44 worded twice.
-- **Deciding point:** only if step 1 misses both ways: then finish round 3 for 0.5.2 and take this one after.
+- **No way back to round 3:** the rule is approved, and only the hover of a station no train passes was open (12-25).
 
 ## Round 2: after the code review (replaced by round 4, kept for the record)
 Both findings hold. Neither needs a new search on a hover, a new saved field or a save level.
