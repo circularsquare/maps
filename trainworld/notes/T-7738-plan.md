@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-25 10:01 (orchestrator, to t7738):** The counter now has steps for your three edits (tree t7812, landing soon). Master's counts on the typical save, so you know what you are cutting: line color 801 M instructions, constructed platform sides 738 M, blueprint platform sides 731 M, blueprint level 709 M. Don't copy that tree's scripts; count as your plan says, and the landing gives the after figures for these.
 
+**Call made mid-build, 12-25 10:14 (orchestrator, to t7738):** The review found no wrong price, charge or refusal. One fix: the comment on kept_check in wasm/money.rs:115-116 now says something false; say that edits and the HUD both read the kept figures and the whole sum checks them. Then rebase once onto master (T-7752 and T-7799 are in; wasm/rebuild.rs changed), agent_cargo.py test --full, wasm, the typecheck, the count on the typical save as your plan says, gates --change fix, and report ready to land with before and after for the steps that got cheaper and any that got dearer. reach-known.json is regenerated at landing, leave it.
+
 Written 2026-12-25 against master e914aa960, by reading. Nothing was built or run; counts are from saved `edit-work` reports and notes/T-7737.md. Rust paths are under `trainworld/sim/src/track/`.
 
 - **Differs from what was asked:** the goal is in seconds (under 1 s on the big save). These landings are judged on instructions; whether it is under 1 s is only known from her machine or the release timing.
