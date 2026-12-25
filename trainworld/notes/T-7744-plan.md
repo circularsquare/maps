@@ -1,5 +1,7 @@
 # T-7744 plan: loops get a floor too, and a lap's banned track is found without comparing every pair
 
+**Calls made mid-build, 12-25 (orchestrator):** (1) A loop's floor comes from the same filled-in runs its price uses, not from the stop order: this replaces step 3 and the check's fixes 2a and 2b, which could give a floor above the price. (2) The task lands with 56 to 70% less work on the typical save's loops and 31% on the big save's line 28. What is left there is the search that asks whether the loop opens; that is T-7811, so "within a few seconds" on line 28 is not this landing's goal any more. (3) wasm/platforms.rs is changed too, since the runs are known there.
+
 **At the top**
 - One small landing. Rule rows: 0 added, 0 removed, 0 reworded. Goals: no refusal or rollback added, none gets further away. No in-game strings. No question for Anita.
 - **The task's guess is half right.** Loops have no floor and every place is priced in full. But on the 63-stop loop 82 of the 117 G are in one function, `mirror_of`, and no estimate touches that.
