@@ -74,6 +74,7 @@
     { "id": "iran", "name": "Iran", "countries": ["IR"] },
     { "id": "pakistan", "name": "Pakistan", "countries": ["PK"] },
     { "id": "bangladesh", "name": "Bangladesh", "countries": ["BD"] },
+    { "id": "himalaya", "name": "Nepal and Bhutan", "countries": ["NP", "BT"] },
     { "id": "caucasus", "name": "Caucasus", "countries": ["GE", "AM", "AZ"] },
     { "id": "afghanistan", "name": "Afghanistan", "countries": ["AF"] },
     { "id": "central-asia", "name": "Central Asia", "countries": ["UZ", "KZ", "TJ", "KG", "TM"] },

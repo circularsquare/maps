@@ -4081,5 +4081,22 @@
 "nic": ["Antibes", "Cannes", "Cagnes-sur-Mer", "Grasse", "Le Cannet"],
 "cad": ["Jerez de la Frontera", "Jerez", "Algeciras", "San Fernando", "La Línea de la Concepción", "Chiclana de la Frontera"],
 "lle": ["Andorra la Vella"],
-"rvn": ["Rimini", "Forlì", "Faenza", "Cesena", "Riccione"]
+"rvn": ["Rimini", "Forlì", "Faenza", "Cesena", "Riccione"],
+"bfb": ["बुटवल", "Khasauli", "रामपुर", "Rampur"],
+"pka": ["पोखरा", "Pokhara", "गोरखा", "Gorkha", "Prithbinarayan", "पुतलीबजार", "Putalibazar", "बागलुङ", "Baglung", "वालिङ", "Waling"],
+"kcg": ["कलैया", "Malangawa", "मलंगवा"],
+"jnk": ["जनकपुर", "Kamalamai", "कमलामाई", "सिन्धुलीमाडी", "Sindhulimadhi", "सिन्धुलीमाढी", "सिन्धुली", "Jaleshwar", "जलेश्वर", "Jaleswar"],
+"btp": ["भरतपुर", "Gaindakot", "गैंडाकोट", "Bidur", "बिदुर"],
+"lbm": ["Rajbiraj", "राजविराज"],
+"thp": ["ཐིམ་ཕུག", "Thimphu"],
+"dhg": ["भिमदत्त", "Mahendranagar", "Bhimdatta", "धनगढी", "टीकापुर", "Tikapur"],
+"pkr": ["Birgunj", "वीरगञ्ज"],
+"bmd": ["बिर्तामोड", "Damak", "दमक", "Urlabari City", "उर्लाबारी"],
+"bfd": ["विराटनगर"],
+"neg": ["नेपालगञ्ज", "कोहलपुर", "Kohalpur"],
+"kah": ["काठमाडौं", "य", "Lalitpur", "ललितपुर", "Patan", "Lalitpur Sub-Metropolitan City", "Kirtipur", "कीर्तिपुर"],
+"bfc": ["वीरेन्द्रनगर"],
+"ith": ["Dhankuta", "धनकुटा"],
+"csa": ["Bhimeshwar", "भीमेश्वर", "Charikot"],
+"tyg": ["त्रियुगा"]
 }
