@@ -199,7 +199,7 @@ Stop rules: any difference in F 1 stops the switch. A pair off in F 2 is explain
     venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --demand                    B, D, F
     venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm                             D, F
     npm run check --prefix trainworld/app                                                    D, F
-    node trainworld/checks/t1148-market-rule.mjs                                             D (as on master), F
+    node trainworld/checks/t1148-market-rule.mjs                                             D and F together
     venv/Scripts/python.exe trainworld/tools/wiki_build.py                                   F
     node trainworld/checks/gates.mjs --change feature                                        all
 
