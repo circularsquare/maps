@@ -61,7 +61,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
-- T-7709 [P3] {L:world-tooling} Delete the old commute curve code
+- T-7709 [P3] {L:world-tooling} Delete the old commute curve code (taking, 2026-12-25, agent t7709)
   - Context: Every country now commutes by one distance setting, so the fitted and borrowed curves, the continuous-city list and the near-line fade do nothing in a build, but docs and agents keep describing them. The 34 small places left on the old curve read it from their own files. Split from T-5548.
   - Goal: One commute rule in the pipeline, with the unused curve settings, code and files gone
   - Other: notes/docs-review/world.md
@@ -187,6 +187,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On the big save, pointing at track the line doesn't use still takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075), on master too. It holds up clicks. T-7777 made track the line uses quick.
   - Goal: Such a hover answers in under about 2 seconds, with the same answer
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
+- T-7811 [P3] {L:edit-speed} {after:T-7744} Loop hovers search a lap only where it could win
+  - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
+  - Goal: That hover takes under a third of 50.6 G with the same answer
+  - Other: notes/T-7744.md: the idea, and what has to be proven from the code first. Waypoints on loops get the same with T-7727 B
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -594,7 +598,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The save code writes and reads each list by hand, about 700 lines more than one shared helper would need. Low risk: the bytes stay the same.
   - Goal: Every list in a save goes through one helper, and saves are the same byte for byte
   - Other: notes/T-7745-b.md item 2
-- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
+- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets (taking, 2026-12-25, agent t7801)
   - Context: Joining a drawn track's ends to existing track is written about five ways. The rings, or where the line is aimed, can name other tracks than the ones joined, in two rare shapes (both by reading, no player report). About 300 to 330 lines.
   - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
   - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
