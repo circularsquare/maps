@@ -326,6 +326,7 @@ const RATES_SET: u8 = 3;
 struct Begun {
     lines: Vec<u32>,
     changed: Vec<u32>,
+    waiting: settle::Waiting,
     was_sharing: Vec<u32>,
     /// T-7192: lines sharing a passing station or merge with `changed` before the edit
     was_end_k: Vec<u32>,
@@ -355,6 +356,7 @@ pub enum Local {
 /// Op-specific flags read before a whole-path edit applies (`commit_with`); default (all empty/false) on owed runs.
 #[derive(Default)]
 struct EditAhead {
+    restoring: bool,
     /// T-752: a line switching between counts and headways, and the levels it had no trains at
     switch: Option<(u32, [bool; SLOTS])>,
     /// T-3542: the game's hours, which move every line (`reslot`)
@@ -488,6 +490,8 @@ pub struct TrackWorld {
     /// T-7517: each line's place on full track, from an edit's settle to its timing (`services_settle`, `services_time`).
     /// None outside an edit: every line starts level, and every line in scope is set to what it runs.
     first: Option<FirstCome>,
+    asked_rows: std::collections::BTreeMap<usize, [[bool; 5]; DAY_ROWS]>,
+    pub(crate) came_back: std::collections::BTreeMap<usize, u32>,
     /// Whether the last edit or load set a line's trains or headways to what runs.
     pub(crate) counts_lowered: bool,
     /// T-3521: the weekend service (`settle_weekend`) where weekends were settled on their own; not

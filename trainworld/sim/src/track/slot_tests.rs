@@ -167,8 +167,11 @@ fn t4690_a_path_edit_keeps_rates_by_slot() {
 /// old save (no `LPD1`) loads as three rows.
 #[test]
 fn t3542_five_and_back_as_never() {
-    let a = busy(None);
+    let mut a = busy(None);
     let mut b = busy(None);
+    // Changing the number of periods deliberately forgets any waiting targets.
+    a.net.line_set.clear();
+    b.net.line_set.clear();
     let op = b.rows_ops(None, 5).unwrap();
     b.apply(op).unwrap();
     let op = b.rows_ops(None, 3).unwrap();

@@ -96,7 +96,7 @@ fn t7553_a_04_loop_on_one_way_track_loads_one_way() {
 #[test]
 fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     let (mut a, n, e) = triangle();
-    let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
+    let l = crate::track::tests::new_line(&mut a.w, &[n[0], n[1], n[2], n[0]], [2; 3]);
     assert!(!a.line_one_way(l) && back_nodes(&a, l) == vec![n[0], n[2], n[1], n[0]], "two-way track: both ways round");
     // its count set first, as a save loads: kept across the change
     assert_eq!(a.set_train_counts(l, 2, 2, 2), 0, "{}", a.issues());

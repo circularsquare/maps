@@ -228,7 +228,7 @@ impl Capacity {
     }
 
     /// `each_limit` over the resources of the lines `want` only (`at` gets every line of those resources).
-    pub(super) fn each_limit_of(&self, net: &Network, lone: bool, want: &[u32], mut at: impl FnMut(u32, usize, f64, usize)) {
+    pub(crate) fn each_limit_of(&self, net: &Network, day: LineSchedule, lone: bool, want: &[u32], mut at: impl FnMut(u32, usize, f64, usize)) {
         self.ensure_index(net.line_count());
         let mut rs: Vec<u32> = {
             let ix = self.lim.borrow();
@@ -238,7 +238,7 @@ impl Capacity {
         rs.dedup();
         let mut own = vec![];
         for &r in &rs {
-            self.each_limit_at(net, net.schedule(), lone, r as usize, &mut own, &mut at);
+            self.each_limit_at(net, day, lone, r as usize, &mut own, &mut at);
         }
     }
 }

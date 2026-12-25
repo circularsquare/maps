@@ -127,10 +127,13 @@ function busyTip(st: LineStats, f: RowsOf, counts: readonly number[], lev: numbe
 
 /** Where a row's track limit stands: `full`, no more trains fit; `none`, it runs nothing and has no room (red); `least`,
  * the shortest headway its box takes; `tip`, what the limit is. `h`: the headway set (s), null on a line set by count. */
-function rowLimit(n: number, cap: number, h: number | null, limit: Limit | null, v: Vehicle) {
+function rowLimit(n: number, cap: number, h: number | null, limit: Limit | null, v: Vehicle, set = 0) {
   const least = limit?.s ?? 0;
   const full = h === null || !(h > 0) ? n >= cap : h <= least + 0.5;
-  return { full, none: full && n < 1, least, tip: full && limit ? limitText(limit, v) : undefined };
+  const where = full && limit ? limitText(limit, v) : undefined;
+  const back = set ? t("schedule.goesBack", { value: set < 0 ? headwaySet(-set) : vehiclesText(v, set) }) : undefined;
+  const tip = [where, back].filter(Boolean).join("\n") || undefined;
+  return { full, none: full && n < 1, least, tip, box: back || (full && n < 1) ? tip : undefined };
 }
 
 /** A headway as its box holds it for typing, minutes */
@@ -153,7 +156,7 @@ function LevelCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Line
   const r = refusedRaise.value;
   const refused = r && r.id === l.id && r.levs[lev] ? r : null;
   const cap = caps[lev] ?? MAX_TYPED_VEHICLES;
-  const lim = rowLimit(counts[lev], cap, auto?.[lev] ?? null, limits[lev] ?? null, v);
+  const lim = rowLimit(counts[lev], cap, auto?.[lev] ?? null, limits[lev] ?? null, v, st.rows.set?.[lev]);
   const warning = lim.none || (refused && liveMoney.value.cash < refused.need) ? "bad" : undefined;
   const shake = refused !== null && performance.now() - refused.at < SHAKE_MS;
   // the tutorial's marks are on a train line's cells
@@ -170,7 +173,7 @@ function LevelCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Line
         <td class={warning}>
           {wrap(<Stepper value={counts[lev]} label={t("schedule.stepperLabel", { vehicle: v })} jump
             onStep={(s) => (s > 0 ? !lim.full && grow(counts[lev] + s * k) : stepRowCount(l.id, lev, s))}
-            type={{ text: String(counts[lev]), set: (x) => {
+            type={{ text: String(counts[lev]), tip: lim.box, set: (x) => {
               const to = Math.max(0, Math.round(x)), now = counts[lev];
               if (to === now) return;
               if (to < now) { setRowCount(l.id, lev, to); return; }
@@ -196,7 +199,7 @@ function LevelCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Line
           onStep={(s) => stepRowHeadway(l.id, lev, s, lim.least)}
           tipDown={lim.tip ?? changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], -1, trip, 1, lim.least), loop), st, others)}
           tipUp={lim.none ? lim.tip : changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], 1, trip, 1, lim.least), loop), st, others)}
-          type={{ text: headwayTyped(auto[lev]), set: (x) => (headwayTyped(x * 60) === headwayTyped(auto[lev]) ? undefined : typeRowHeadway(l.id, lev, x, lim.least)), tip: lim.none ? lim.tip : undefined }} />)}
+          type={{ text: headwayTyped(auto[lev]), set: (x) => (headwayTyped(x * 60) === headwayTyped(auto[lev]) ? undefined : typeRowHeadway(l.id, lev, x, lim.least)), tip: lim.box }} />)}
       </td>
     </>
   );
@@ -219,7 +222,7 @@ function WeekendCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Li
   const tph = restRowTphShown(l.id, st, lev, n);
   const loop = loopHalves(st), k = loop ? 2 : 1;
   const h = tph > 0 ? 3600 / tph : 0;
-  const lim = rowLimit(n, most, auto ? h : null, limits[lev] ?? null, v);
+  const lim = rowLimit(n, most, auto ? h : null, limits[lev] ?? null, v, st.rows.set?.[st.rows.trains.length + lev]);
   const warning = lim.none ? "bad" : undefined;
   if (auto) {
     const stepTip = (dir: number) => {
@@ -239,7 +242,7 @@ function WeekendCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Li
             value={headwayText(h)}
             onStep={(s) => stepRowWeekendHeadway(l.id, lev, s, trip, loop, most, h, lim.least)}
             tipDown={lim.tip ?? stepTip(-1)} tipUp={lim.none ? lim.tip : stepTip(1)}
-            type={{ text: headwayTyped(h), set: (x) => (headwayTyped(x * 60) === headwayTyped(h) ? undefined : typeRowWeekendHeadway(l.id, lev, x, trip, loop, most, lim.least)), tip: lim.none ? lim.tip : undefined }} />
+            type={{ text: headwayTyped(h), set: (x) => (headwayTyped(x * 60) === headwayTyped(h) ? undefined : typeRowWeekendHeadway(l.id, lev, x, trip, loop, most, lim.least)), tip: lim.box }} />
         </td>
       </>
     );
@@ -249,7 +252,7 @@ function WeekendCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Li
       <td class={warning}>
         <Stepper value={n} label={t("schedule.weekendLabel", { vehicle: v })} jump
           onStep={(s) => (s > 0 ? !lim.full && setRowWeekendCount(l.id, lev, n + s * k, most) : stepRowWeekendCount(l.id, lev, s, most))}
-          type={{ text: String(n), set: (x) => {
+          type={{ text: String(n), tip: lim.box, set: (x) => {
             const to = Math.max(0, Math.round(x));
             if (to === n) return;
             if (to < n) { setRowWeekendCount(l.id, lev, to, most); return; }

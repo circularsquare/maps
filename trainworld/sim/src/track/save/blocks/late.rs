@@ -1,4 +1,4 @@
-//! Trailing blocks `LTW2` through `LES1`, each writer paired with its reader, plus `fold_ltw`.
+//! Trailing blocks `LTW2` through `LWT1`, each writer paired with its reader, plus `fold_ltw`.
 
 use super::super::super::params::*;
 use super::super::{ease_valid, live_rail, plat_slot, push_valid, saved_stops, ONES_LEVEL, R, W};
@@ -518,6 +518,23 @@ pub(crate) fn read_les1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             *end = EndShift::from_saved(r.i()?).ok_or_else(bad)?;
         }
         c.net.set_edge(e, Some(data)).map_err(|_| bad())?;
+    }
+    Ok(())
+}
+
+pub(crate) fn write_lwt1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    w.list(tag, picked(c.lines, |l| c.net.line_set.get(&(l as usize)).copied()), |w, (i, set)| {
+        w.all([i, set.percent as u64]);
+        for row in [set.week, set.rest, set.head] { w.all(row.map(u64::from)); }
+    });
+}
+
+pub(crate) fn read_lwt1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
+    use crate::track::net::AskRows;
+    for _ in 0..r.ux()? {
+        let i = r.ux()?;
+        let set = AskRows { percent: r.u()? != 0, week: r.array(|r| r.u32())?, rest: r.array(|r| r.u32())?, head: r.array(|r| r.u32())? };
+        if i < c.n_lines { c.net.put_set(i, Some(set)); }
     }
     Ok(())
 }
