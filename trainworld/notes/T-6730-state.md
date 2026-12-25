@@ -1,6 +1,9 @@
 # T-6730 planning session: where it stands (12-24, 22:00; the older sections below are 12-23)
 
-## Now (12-24, late night): NOT DECIDED, everything stopped
+## Now (12-25): decided, the hold is off
+Hers, to this session: "yeah this seems fine. lets do it." and "and yeah things are no longer on hold. i dont see any issues with current plan". Passed to the orchestrator word for word. The plan holds everything decided; final figures in `scratch/t6730-plan/r16/`. Plan check running on it; A3 and F wait for that. The section below is what came before.
+
+## Before (12-24, late night, to 12-25): not decided, everything stopped
 **Her words, last thing: "i dont think anything is decided. i dont think the orcchestrator should be doing anything."** Both orchestrators and T-7600 told to start nothing. Below, "agreed" and "free to build" are this session's reading, now withdrawn. What to do next: wait for her,
 and go through it with her one plain point at a time.
 Only her own word to the trainworld orchestrator lifts the hold (T-6730, T-7600, T-6846, T-7787 to T-7790, T-7796 to T-7798): never send it "agreed" or "lifted" for her. Start from what she thinks is open.
