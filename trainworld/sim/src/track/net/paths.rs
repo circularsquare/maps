@@ -265,7 +265,7 @@ impl Network {
     fn back_built(&self, l: u32, own: &[u32]) -> bool {
         self.line_runs_once(l)
             || self.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| {
-                self.path_built(&b.path, own) && b.stops.iter().all(|&s| self.node_ok(s) && self.station_built(s))
+                !b.path.is_empty() && self.path_built(&b.path, own) && b.stops.iter().all(|&s| self.node_ok(s) && self.station_built(s))
             })
     }
 

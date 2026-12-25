@@ -597,12 +597,24 @@ fn wrong_way(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> bool 
     !places.contains(&p) && net.against_places(s, side).contains(&p)
 }
 
-/// A clone of `d` with no stored route, stops synced: what `lay_line` and not-running commits take.
+/// A clone of `d` with no stored route, stops synced, return stops kept, and waypoints re-hopped to them:
+/// what `lay_line` and not-running commits take.
 fn unrouted(net: &Network, d: &LineData) -> LineData {
     let mut ld = d.clone();
     ld.path = vec![];
     ld.back = None;
     ld.sync_stops(net);
+    let back_stops = (!crate::track::net::line_runs_once(&ld)).then(|| ld.return_rows(net).0);
+    if let Some(stops) = back_stops.as_ref().filter(|s| s.len() >= 2) {
+        ld.back = Some(crate::track::net::RoutedBack { stops: stops.clone(), path: vec![] });
+    }
+    if !ld.vias.is_empty() && (ld.stops.len() >= 2 || back_stops.as_ref().is_some_and(|s| s.len() >= 2)) {
+        let mut vias = net.hop_vias(&ld.stops, &ld.vias, 0);
+        if let Some(stops) = &back_stops {
+            vias.extend(net.hop_vias(stops, &ld.vias, 1));
+        }
+        ld.vias = vias;
+    }
     ld
 }
 

@@ -462,7 +462,9 @@ impl TrackWorld {
             }
             if clear {
                 d.path.clear();
-                d.back = None;
+                if let Some(b) = &mut d.back {
+                    b.path.clear();
+                }
             }
             ops.push(Op::Line { id: l, data: Some(d) });
         }

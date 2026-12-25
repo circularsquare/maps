@@ -811,7 +811,7 @@ fn t5916_end_stop_removed_auto_off_commits_unrouted() {
     assert_eq!(s.a.take_stop(l, d), 0, "{}", s.a.issues());
     assert_eq!(s.a.w.net.line_stops(l), &[a, b, c]);
     assert!(s.a.w.net.line_path(l).is_empty(), "no path stored when removal cannot close a cycle");
-    assert!(s.a.w.net.line_back[l as usize].is_none());
+    assert_eq!(s.a.w.net.back_run(l), Some((vec![c, b, a], vec![])));
 }
 
 /// T-6094 (R35): removing a stop or ending a line at a stop drops those stations from both runs, on simple and exact lines.

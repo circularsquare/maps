@@ -157,6 +157,9 @@ impl TrackApi {
                 };
             }
         }
+        if d.path.is_empty() {
+            return self.commit_unrouted(id, &d, vec![], crossovers::EditKind::Priced);
+        }
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3980, T-5244, T-5416: a rail line's stops as stop points in running order, out and back, seven numbers each:
@@ -847,6 +850,8 @@ impl TrackApi {
                     Err(why) if had_ret_via => return self.refuse_reach(id, why),
                     Err(_) => {}
                 }
+            } else {
+                return self.commit_unrouted(id, &d, vec![], crossovers::EditKind::Priced);
             }
         }
         self.run(Op::Line { id, data: Some(d) })

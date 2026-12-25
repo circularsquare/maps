@@ -122,7 +122,7 @@ fn t7190_delete_parts_clears_broken_line_path_and_undo_restores() {
     assert_eq!(a.delete_parts(&[piece], &[], &[]), 0, "{}", a.issues());
     assert!(a.line_broken(id), "line should be broken after deleting its track");
     assert!(a.w.net.line_path(id).is_empty(), "broken line path must be cleared");
-    assert!(a.w.net.line_back[id as usize].is_none(), "broken line back must be cleared");
+    assert_eq!(a.w.net.back_run(id), Some((vec![stations[1], stations[0]], vec![])));
     assert!(a.w.net.line_breaks(id).is_empty(), "no I1 break: {:?}", a.w.net.line_breaks(id));
     let faults = a.route_faults(&[id], &[u32::MAX]);
     assert!(faults.chunks_exact(9).all(|c| c[1] as u32 != 3), "no reason-3 fault: {faults:?}");
@@ -148,7 +148,7 @@ fn t7190_delete_pick_chain_with_station_clears_broken_line_path() {
     assert!(a.w.net.station_data(stations[1]).is_none(), "middle station M removed with its piece");
     assert!(a.line_broken(id), "line should be broken after pick-deleting a chain with a station");
     assert!(a.w.net.line_path(id).is_empty(), "broken line path must be cleared");
-    assert!(a.w.net.line_back[id as usize].is_none(), "broken line back must be cleared");
+    assert_eq!(a.w.net.back_run(id), Some((vec![stations[2], stations[0]], vec![])));
     assert!(a.w.net.line_breaks(id).is_empty(), "no I1 break: {:?}", a.w.net.line_breaks(id));
 }
 
@@ -179,7 +179,7 @@ fn t7190_mend_after_clear_by_redraw_and_station_removal() {
     assert_eq!(a.delete_parts(&[mid_piece], parts, &[]), 0, "{}", a.issues());
     assert!(a.line_broken(id));
     assert!(a.w.net.line_path(id).is_empty());
-    assert!(a.w.net.line_back[id as usize].is_none());
+    assert_eq!(a.w.net.back_run(id), Some((vec![stations[1], stations[0]], vec![])));
 
     let end_w = stub_end(&a, stations[0], true);
     let end_e = stub_end(&a, stations[1], false);
@@ -198,7 +198,7 @@ fn t7190_mend_after_clear_by_redraw_and_station_removal() {
     assert_eq!(a.delete_parts(&[piece], parts, &[]), 0, "{}", a.issues());
     assert!(a.line_broken(id));
     assert!(a.w.net.line_path(id).is_empty());
-    assert!(a.w.net.line_back[id as usize].is_none());
+    assert_eq!(a.w.net.back_run(id), Some((vec![stations[2], stations[1], stations[0]], vec![])));
 
     assert_eq!(a.remove_station(stations[0]), 0, "{}", a.issues());
     assert!(!a.line_broken(id), "removing unreachable station must mend empty-path broken line");

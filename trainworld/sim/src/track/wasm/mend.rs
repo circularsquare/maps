@@ -347,7 +347,7 @@ pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
         d.runs = crate::track::runs::autofill(&w.net, &d.runs, &d.stops, d.one_way, hint);
         d.back = None;
     }
-    if !d.one_way && d.back.is_none() {
+    if !d.one_way && d.back.as_ref().is_none_or(|b| b.path.is_empty()) {
         let _ = crate::track::net::CycleInput::on_track(&w.net, id, &mut d, crate::track::net::View::Planned);
     }
     let mut api = TrackApi::of_world(std::mem::replace(w, TrackWorld::new(Network::new(0.0, 0.0, true))));
