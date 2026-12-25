@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1123",
+      "text": "the route shows up faster when pointing at a station or waypoint to add it to a loop line",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7744",
+      "by": "t7744",
+      "at": "2026-12-25T15:28:49Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "WASM instructions per station hover down 56-70% on loops of 13-31 stops, 31% on a 51-stop one; a waypoint hover 40% on a 31-stop one, 99% on loops of 51 and 63 stops"
+    },
+    {
       "id": "c1122",
       "text": "more people commute to central Hong Kong and Singapore’s Downtown Core",
       "edited": null,

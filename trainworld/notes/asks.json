@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-25-7",
+    "title": "Bubble color of deactivated cities",
+    "text": "Zoomed out, every deactivated city shows a red bubble, because the game has no calculated trips for it and counts its people as all driving. Draw those bubbles in plain gray, same size, so only active cities have the car/transit colors? I'd do gray (T-7817).",
+    "since": "2026-12-25",
+    "by": "orch22",
+    "role": "main"
+  }
+]

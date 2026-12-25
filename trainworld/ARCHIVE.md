@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7776 [P1] {L:checks} Checks that cost agents time get quicker (2026-12-25): the source gates take about 6 s, the quick reads run beside the main review, the two slow nightly checks take 3.5 and 5.6 minutes where both hit 15 before, and the 64 interface test files pass and run every night. Close check (Neon): done.
 - T-7820 [P3] {L:small-fixes} Cores go to whoever has waited longest (2026-12-25): A claim takes cores only if every older waiting claim's need still fits; --first goes ahead of all. 32 ledger tests pass.
 - T-7810 [P3] {L:checks} Figure runs claim the one core they use (2026-12-25): agent_cargo.py figures claims 3 cores for the build and 1 for the run. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7812 [P1] {L:checks} Counting edit work on the big save takes minutes (2026-12-25): edit-work.mjs counts the big save in about four minutes with the same answers on the old steps, and has 93 steps. Close check (Neon): done.

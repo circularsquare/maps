@@ -781,7 +781,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7548's landing (r-20a68174): holding Shift over a station that trains reach only one way shows 'Unreachable stop' above 'Shift click to add a one way stop', which says two opposite things (stopMarkers.ts).
   - Goal: The hover says only what Shift click will do
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7806 [P2] {L:track-rework} Rebuilding one piece beside a station says why not
+- T-7806 [P2] {L:track-rework} Rebuilding one piece beside a station says why not (taking, 2026-12-25, agent t7806)
   - Context: Rebuilding built track to another level or type can be refused with no reason given. On a New York save 550 of 4,092 quotes for single pieces are such refusals, on master too (counted for T-7799). One known shape: a piece between two stations that sit on its ends, with more track beyond.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
@@ -919,7 +919,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7807 [P3] {L:checks} The code for standby orchestrators is gone (taking, 2026-12-25, agent t7807)
+- T-7807 [P3] {L:checks} The code for standby orchestrators is gone
   - Context: Anita 12-25: 'we no longer need standbys since we're just autocompacting'. next_orchestrator.py still has --standby and its test. The takeover skill's step 3b and a line in .claude/hooks/orchestrator.py say to start standbys too; edits there are refused to agents, so she gets the exact lines.
   - Goal: Nothing starts, names or describes a standby
   - Other: trainworld/tools/ops/next_orchestrator.py, test_orch_watchdog.py; the .claude lines wait for her
