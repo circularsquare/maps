@@ -1,0 +1,4 @@
+# T-7835 plan
+
+**Call made mid-build, 12-25 15:41 (orchestrator, answering t7835's question 1):** Target your scratch folder for this run (artifacts/trainworld/scratch/t7835/); the rule on shared artifacts stands, and I copy the file to artifacts/trainworld/detours/ as the baseline when I read your report. Keep artifacts/trainworld/detours/<commit>.json as the tool's default for the orchestrator's own runs, with an --out option for the folder. Name the file's full path in the report. Question: "The requested master run writes artifacts/trainworld/detours/<commit>.json but worker rules say shared artifacts are read-only. May I run the trusted held-saves check with --detours --new pointing at master and write that requested artifact directly, or should I target scratch for this run? I prefer the default artifact so the next build has its baseline."
+
