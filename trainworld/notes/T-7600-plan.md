@@ -133,7 +133,7 @@ Order: A, then 0 (it deletes a test file A's test leans on; both may be built at
 ### B. Each side of a pair asks for its own rates, nearby and faraway; no figure moves (trainworld) - 85 min
 - `intercity.rs#PairRule#pair_rule#Zone#Place`: a `home` flag on the pair (domestic or abroad), and one function that gives a zone's or place's **four numbers for that pair**: leaving nearby and faraway, arriving nearby and faraway.
   In B it returns today's `g`, `t`, `a`, `ta` for both kinds. The four fields are renamed (`rate_g`, `rate_t`, `draw_a`, `draw_ta`), so the Rust compiler finds every caller that reads them directly.
-- **All four, so nobody goes through these callers twice**: C changes only the domestic faraway leaving answer (`pop`); the visitors step gives foreign travelers an arriving weight of their own (`T-6730-plan.md` L2); T-6730's F changes the two leaving
+- **All four, so nobody goes through these callers twice**: C changes only the domestic faraway leaving answer (`pop`); the visitors step gives foreign travelers an arriving weight of their own (it turned out to need none: it goes into `tx`, `T-7600-holidays.md`); T-6730's F changes the two leaving
   answers abroad (nearby `g` x `near_open`, faraway `pop`). T-6730's landing E is not built.
 - Callers: `intercity/market.rs#apart#directed#eachway#eachway_split#place_residents#eachway_with#place_eachway#zone_place_eachway#zone_row_each`, `ClosedPlace`; `intercity/selection.rs#zone_longer_all`
   (its sums over far places, leaving and arriving, kept apart for domestic and abroad); `intercity/api.rs#place_trip_bands`; `intercity/corridor_file.rs#TripPrep`; `intercity/borders.rs#near_scale`, whose pairs all cross a border.
