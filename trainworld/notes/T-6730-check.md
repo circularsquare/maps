@@ -1,24 +1,20 @@
-# T-6730: check of the plan rewritten 12-24 (night)
+# T-6730: check of the plan as decided 12-25
 
-By an Opus reader that hadn't written it, against master e299bb887 and T-7600's landings 0, A, B, C. The 12-23 checks were of the old plan (this file's git history).
-**CHECK: PASS WITH FIXES.** All are in the plan now; the fixed text itself hasn't been read a second time.
+By Neon (`gemini_audit.py`, brief `docs/orchestrator/plan-check.md`), on commit e04d73c5c: the whole plan, most carefully the 30%, the dropped ceiling and the 70% list. The check of 12-24 is in this file's git history; all it found is fixed.
+**CHECK: PASS WITH FIXES.** All five were confirmed in the code and are in the plan; the fixed text hasn't been read a second time.
 
-VERDICT: simplest. rule: trips abroad are what the domestic rule would give if the world were one country, times one number per country pair; exceptions: a closed border keeps a tenth (keep, her call), nothing faraway under 250 km (keep, as
-domestic). edit time ok. derived state: `near_open`, `fx`, `tx`, and the table depends on which countries are built (now in the plan). visible: as asked. limits: ok. goals: none further away.
+VERDICT: simplest
+
+rule: trips abroad are what the domestic rule would give if the whole world were one country, nearby trips over a border at 30%, times one number per country pair; exceptions: a closed border keeps a tenth (keep, her call), nothing faraway under 250 km (keep, as domestic).
+edit time ok. derived state: `near_open`, `fx`, `tx`, the border table; nothing refreshed after an edit. visible: as asked. limits: ok. goals: none further away.
 
 | Gap | Fixed by |
 |---|---|
-| Unit trips from the rows' near totals are far too small on poor borders (Lesotho to South Africa 19% there), so its number would be about 5 times too big | A3 counts near places zone by zone from the zone files, cut at the fitted number |
-| The second fit in the switch tree couldn't run | the same, and `border_fit.py` in F |
-| F deleted keys the pipeline still read until G | those parts of G moved into F |
-| `fx` needs Q over `ta x tx`, and must leave domestic's last factor out | rule text |
-| A new country has no numbers in the table; the built share of a destination changes | no trips and a failing `market_check` until refitted; targets x built share |
-| Weekday against average day never said (17%) | A3 and F's check |
-| W and 1.4 have no home before T-7600 C | constants beside the shared function |
-| "A closed pair has no near total" was false | treated like any pair |
-| The day-trip multiple needs the field pass redone | said in A3 |
-| A sandbox value of 1 also lifts commutes | kept as today, for 1 and up |
-| Corridor file and freeze after B; registry size; readers not named | in the plan |
-| The joint file, T-7600's plan and TASKS.md still describe the old landings | told to their owners |
+| The rule divided by "no border", with nearby whole, and one line called that the unit trips: borders with mostly short hops would come out far under real | both now say 0.3 x nearby + faraway |
+| The fit's last step (`MULTIPLIER`) wasn't mentioned, and the totals to check against leave it out | A3: it stays, last; totals are printed and checked before it |
+| `free` in `marketRule.ts#workSums` works out trips over a border by itself and would miss the 0.3; `pair_legs` in the fit too | F and A3 name them |
+| The cut at 0.01 is on a weekday's mean of both directions | A3 |
+| Old text: "1 means as many trips as with no border", "GTMD is the cap" on 9 counts | gone |
+| D: hand-listed commuter pairs are held by the long trips' ratio, so at 1 and up they could fall | D: they take their full level there |
 
-Checked and fine: `near_open`'s formula and that one number a place reaches zone pairs, selections, the corridor file and the app; a zone built later gets it; the fill touches one field; 1.2 and L aren't counted twice; every command for a worker is allowed.
+Checked and fine: one constant in `longhaul.json` reaches every other reader, and adding it before F would redo every row; A3 can be built on master before F; every command for a worker is allowed.

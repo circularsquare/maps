@@ -30,7 +30,7 @@ For place or zone i in country A and j in country B, a weekday, `s` the income f
    "No border" (the lift, and the limit on a GTMD-only neighbor) stays 1 + 2 in full: 0.3 is part of what a border does, not of the trips there would be without one. The day-trip multiple uses the mix the game makes: (0.3 x nearby + faraway) over (0.3 x nearby likely overnight + faraway likely overnight).
    So the 30% lowers it where most long trips are short hops: US to Mexico 1.84 to 1.37, its real figure 355,600 to 264,800; all US - Mexico trips, commutes and everyday ones too, come to 967,000 a day, border counts about 1M by land.
 3. **Times n(A, B)**, the border number, from the table `pipeline/border_fit.py` writes. It may be over 1 (Norway to Spain 12, Norway to Sweden 0.73).
-   n = (real + lift x max(0, no border - real)) / no border; lift = 0.07527 x A's income^0.5; "no border" is 1 + 2 above.
+   n = (real + lift x max(0, no border - real)) / (0.3 x nearby + faraway); lift = 0.07527 x A's income^0.5; "no border" is 1 + 2 above, nearby whole.
 - No distance limit of its own: as for domestic trips, nothing faraway between places whose centres are under 250 km apart.
 - Domestic's own level L (0.9993) is left out here, since domestic's stored L also carries domestic's last factor.
 
@@ -111,7 +111,7 @@ Minutes are guesses set beside T-7577 (47), T-7609 (33) and the old plan's figur
 One shared limit beside `savedBorders` in `saveFile.ts` (finite, 0 to a top value), read by the clock worker's `border` op, `savedBorders` (so `sharedSave.ts` and both
 `clockSaveOpen.ts` calls follow), `stepBorder` and CountryView's typed value, which clamps to it so the worker never refuses a value the page sent (a refused value breaks
 undo: `T-6730-read-undo.md`). The cap at 1 and `NO_BORDER` go: a value is the pair's own number. Saved values of 0 to 1 load as they are. The top value: 100. **Commutes and everyday trips at 1 and up stand at their full level, as today at 1** (`ratioOf` in
-`borderMults.ts`); below 1 they scale as today; a pair at its own number, whatever it is, is untouched. A pair whose own number is
+`borderMults.ts`); below 1 they scale as today. The hand-listed pairs of zones (`named`) too: `borders.rs` and `borderTrips` hold them by the long trips' ratio (`r.k.min(1/f)`), which at 1 and up can be far under 1 where the pair's own number is big (Norway to Spain 12), so at 1 and up they take 1/f; a pair at its own number, whatever it is, is untouched. A pair whose own number is
 over the top value keeps its own number until the player changes it, and can always be set back to it. One test's expected result changes: `a_pairs_trips_scale_by_its_ratios` (t4632.rs) asserts that a huge
 ratio is held at 1; it then asserts number x ratio, with no cap.
 
@@ -129,7 +129,7 @@ ratio is held at 1; it then asserts number x ratio, with no cap.
     countries is 0.002 to 0.01, so the rows hold only 19% of Lesotho to South Africa, 42% of Cambodia to Vietnam, 43% of Laos to Thailand (plan check, `cut.py`); fitted on those, Lesotho would get about 4.5 times its real figure. The cut is then
     applied at the fitted number: fit, drop the zone pairs that fall under 0.01, fit once more. Closed borders and places with centres close together (Macau and Zhuhai) need nothing special. This part gives the same answer on any rows, today's or the switch tree's.
   - *Far places*: place to place from the rows' `pop`, `ta` and centres, with `fx` and `tx`. No resort boost and no holiday list yet: in the switch tree `tx` carries the list, the unit trips change a little, and F's own fit takes that up.
-  - *A pair's unit trips are 0.3 x near + far* (the rule's 30%), its no border is near + far; the day-trip multiple is made on the 0.3 mix. The zone-by-zone cut at 0.01 is applied to 0.3 x number x near. A3 keeps the 0.3 as a constant beside W until F puts it in the rule.
+  - *A pair's unit trips are 0.3 x near + far* (the rule's 30%), its no border is near + far; the day-trip multiple is made on the 0.3 mix. The zone-by-zone cut at 0.01 is on a weekday's trips of a zone pair, the mean of its two directions (`eachway`, build.rs), each with 0.3 x its own number. `pair_legs` (survey pairs) takes the 0.3 on its nearby part too. A3 keeps the 0.3 as a constant beside W until F puts it in the rule.
   - Nothing here reads today's border weight: `pair_legs` (survey pairs) stops using `borders.long_factor`.
 - **The field pass stays for two things**: the day-trip multiple (all unit trips over those likely overnight, per cell), redone on the new faraway rule or it stays on the old curve; and today's trips `M0`, which `gtmdview_plan.py` reads.
 - **Weekday and average day**: the rule and the rows are a weekday, every target is the average day. All unit trips are multiplied by `m.day` (1.167), as `unit_legs` and `place_legs` do now. Left out, every counted pair comes out 17% too high in the game and
@@ -137,9 +137,11 @@ ratio is held at 1; it then asserts number x ratio, with no cap.
 - **Targets are for the whole destination, the game holds the built part**: scale each by the destination's built share of people, as `Inputs.scale` does for the origin (Nigeria 0.09, Iceland 0.62, Palestine 0.78; most are 1). Else trips to Nigeria grow 11 times as it fills in.
 - `fx`, `tx`: the function the rows step will call in F, called here directly, so fit and game can't differ. If T-7600's `fh` function isn't in master yet, A3 writes the shared one in `market_zones.py` (country or world by a flag), with W and 1.4 as constants beside
   it; T-7600 C moves them to `longhaul.json`. Not earlier: every key there is copied into the registry's rule, and a new one redoes every row.
-- Levels go: `FAR_LEVEL`, `NEAR_LEVEL` (T-7600's landing A put it there), `far_levels`, `near_levels`, `no_border`'s two factors, the open-area read. The "no border" of a pair is its unit trips.
+- Levels go: `FAR_LEVEL`, `NEAR_LEVEL` (T-7600's landing A put it there), `far_levels`, `near_levels`, `no_border`'s two factors, the open-area read. The "no border" of a pair is near + far, its unit trips 0.3 x near + far.
 - **The ceiling at GTMD's all visits goes** (Anita, 12-25: "i think lets drop this ceiling i think it would juts be more fun this way"). `self.cap` keeps only an official count of all visitors (NaN elsewhere, not `self.gtmd`), so a survey's or an official overnight count x its day-trip multiple stands as it is. The 8 directions held to an official count stay held (Hong Kong to China, Singapore to Malaysia).
   Before the 30% went in, 112 directions rose, 143,000 legs a day in all: US - Mexico both ways 76,000, Finland - Estonia 11,500 to 28,300, Denmark - Sweden 38,300 to 59,500 (`scratch/t6730-plan/r15/noceil47.txt`). `why()` and the "held to" texts, `targets()`'s comment and T-6730-targets.md's rules table follow.
+- **`MULTIPLIER` stays what it is: the very last step, after everything.** It is not in any figure here. `border_fit.py` prints its totals before that step, and A3's checks read those; the written table has the step in, so F's checks (game against the table) need nothing special.
+- `test_border_fit.py`: the case that reads `inp.cap` (line 228) expects the official count or nothing, not GTMD's figure; new asserts for the 0.3 in the unit trips and the multiple.
 - Unchanged: the rest of the ladder of targets, the lift, closed at a tenth, the hand table.
 - **Between H2's pass and the switch**, `near_open` belongs to `zone_nh` while the rates `g` still come from `zone_ng`, so a fit on master is off at holiday places by the ratio of the two sums. Run A3's fit before the pass; after it, only the fits in the switch tree count
   (H3b moves `border_fit.py` to `zone_nh` and `hol`).
@@ -148,7 +150,7 @@ ratio is held at 1; it then asserts number x ratio, with no cap.
 ### F. The switch
 Built in the switch days' one tree, after T-7600 C, income by region and visitors. Run 1, sim and app:
 - T-7600 B's function (the four numbers of a zone or place for a domestic or an abroad pair) answers for an abroad pair: leaving nearby `g x near_open`, leaving faraway `pop`, arriving nearby `a`, arriving faraway `ta`. Everything about visitors from abroad, rooms and list, is in `tx`; F works it out with `extras()` (`market_zones.py`, H2's), and no file stores the extras.
-- **The 0.3 on nearby trips abroad** is one constant in the rule, beside W and the 1.4 (`longhaul.json`, copied into the registry's rule), read by Rust, `marketRule.ts`, `longtrip_fit.py` and `border_fit.py`, so fit and game can't differ. It applies to every pair of two countries, closed ones too, in near totals, zone pairs and solved pairs alike; commutes and everyday trips never take it.
+- **The 0.3 on nearby trips abroad** is one constant in the rule, beside W and the 1.4 (`longhaul.json`, copied into the registry's rule), read by Rust, `marketRule.ts`, `longtrip_fit.py` and `border_fit.py`, so fit and game can't differ; required, no default. Most readers get it where they get the border number (`pair_trip_rule`, `rule_b`, `TripPrep::factors`, `pairFactors`, `Market.directed`). **One works its trips out by itself and has to be changed by hand: `free` in `marketRule.ts#workSums`** (the country view's trips over each border), which `t1148` doesn't test. It applies to every pair of two countries, closed ones too, in near totals, zone pairs and solved pairs alike; commutes and everyday trips never take it.
 - The pair's faraway factor abroad is `fx x tx x` fade-in `x d^-1.4`, the expression T-7600 C wrote for domestic with `fh`. Both kinds then use one curve: `domestic_fall` stays as the one power.
 - The border number comes from the table, in Rust and `marketRule.ts`. A closed border's long trips come from the table too; commutes and everyday trips across it stay 0.
 - Refused at load: a rule without the table, a row without `near_open`, `fx` or `tx`. No fallback, or a wrong curve would load quietly.
@@ -221,7 +223,7 @@ Readers of what F moves were listed on 12-17 and 12-23 (`T-6730-readers.md`); T-
 
 - Wiki `between-cities.md`, "Crossing a border ...": "Crossing a border changes how many long trips people make. The game first works out the trips there would be if the whole world were one country, with the same rules as inside a country. Short hops over a border then count for less than they would inside a country. Each pair of countries has a number
   that brings those trips close to how many people really travel, with some extra on top. Most are under 1. Some are over 1: far more Norwegians go to Spain than its size and distance would suggest. A closed border keeps a tenth of what it would have if it were open."
-- "Each country's view ...": the last clause becomes "and 1 means as many trips as with no border".
+- "Each country's view ...": the last clause goes; it says that a higher number means more trips (at 1 a pair doesn't have its trips with no border, since short hops count at 30%).
 - The first paragraph's sentence on the thin tail of far trips goes with the old curve; T-7600 rewrites that paragraph.
 - Changelog, area demand: "trips between countries now follow how much people really travel between them. expect fewer trips between far countries like egypt and japan, and more on pairs like the us and mexico".
 - In-game strings: none added or changed by F. D changes none unless the builder finds one naming the cap.

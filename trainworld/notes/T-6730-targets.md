@@ -11,7 +11,7 @@ the 12-23 model's; and landing letters are the old plan's. The rules, the counts
 **Words used here.** *Long trips*: 25 km and up, day trips included. *Everyday trips*: outings to shops, friends,
 school and the like, short, from the everyday layer. *All visits*: GTMD 2.0's 2019 figure for the pair, same-day visits
 included, or an official count of all visitors where one is used. *Overnight count*: trips with a night away, counted by
-a survey or at the border. *Day-trip multiple*: all our long legs over a border divided by those likely to be part of a
+a survey or at the border. *Day-trip multiple* (since 12-25 with nearby trips at 0.3, `T-6730-plan.md`): all our long legs over a border divided by those likely to be part of a
 trip with a night away; it turns an overnight count into all long trips. *Touching*: a land border, a bridge or a tunnel.
 *Real figure*: a count, or a direction GTMD has itself. Where GTMD lacks a direction it can be filled in from the pair's
 crossings; those fills are not real figures and are no longer used as targets. *Open area*: the 32 countries the game
@@ -78,7 +78,7 @@ r8_counts_verdict.md and r10_counts_verdict.md; the set is r10_official.json. Vi
 
 | Pair | Used as | Overnight | All visitors | Year | What it counts | Read | Target, legs a day |
 |---|---|---|---|---|---|---|---|
-| US to Mexico | overnight | 36.90M | none | 2018 | US travellers, one night or more; GTMD is the cap | at source | 352,636 |
+| US to Mexico | overnight | 36.90M | none | 2018 | US travellers, one night or more | at source | 352,636 |
 | Hong Kong to China | overnight | 27.83M | 58.36M | 2017 | trips by people living in Hong Kong | at source | 311,380 |
 | China to Hong Kong | all visitors | none | 43.77M | 2019 | visitors from the mainland | at source | 239,800 |
 | China to Macau | overnight | 13.23M | 27.92M | 2019 | by papers | at source | 152,964 |
@@ -86,27 +86,27 @@ r8_counts_verdict.md and r10_counts_verdict.md; the set is r10_official.json. Vi
 | Macau to China | overnight | 6.11M | 26.79M | 2019 | visits on Macau papers, people living in Zhuhai included | at source | 99,142 |
 | Singapore to Malaysia | overnight | 10.16M | 17.03M | 2019 | visitors by passport | at source | 90,047 |
 | Britain to France | overnight | 9.73M | 10.35M | 2019 | visits by UK residents | at source | 54,259 |
-| Malaysia to Thailand | overnight | 4.27M | none | 2019 | tourists by passport; GTMD is the cap | at source | 43,698 |
-| Britain to Ireland | overnight | 4.45M | none | 2019 | visits by UK residents; GTMD is the cap | at source | 39,854 |
+| Malaysia to Thailand | overnight | 4.27M | none | 2019 | tourists by passport | at source | 43,698 |
+| Britain to Ireland | overnight | 4.45M | none | 2019 | visits by UK residents | at source | 39,854 |
 | China to Vietnam | all visitors | none | 5.81M | 2019 | visitors, papers or home not stated; same as GTMD | at source | 31,808 |
 | Norway to Sweden | all visitors | 1.75M | 5.51M | 2014 | Sweden's border survey, by home country | at source | 27,898 |
-| Algeria to Tunisia | overnight | 2.93M | none | 2019 | arrivals by passport; GTMD is the cap | at source | 24,634 |
+| Algeria to Tunisia | overnight | 2.93M | none | 2019 | arrivals by passport | at source | 24,634 |
 | Iran to Iraq | all visitors | none | 4.23M | 2016-17 | pilgrims from Iran to every country, Iraq about nine tenths | **on a copy** | 21,873 |
 | Indonesia to Malaysia | overnight | 3.62M | 3.88M | 2019 | visitors by passport | at source | 20,384 |
 | Ukraine to Poland | overnight | 2.60M | 11.56M | 2019 | visits by people living in Ukraine | at source | 19,386 |
-| Laos to Thailand | overnight | 1.86M | none | 2019 | tourists by passport; GTMD is the cap | at source | 16,844 |
-| Lesotho to South Africa | overnight | 1.56M | none | 2019 | tourists by country of residence; GTMD is the cap | at source | 14,122 |
-| Argentina to Brazil | overnight | 1.95M | none | 2019 | tourists by home country; GTMD is the cap | at source | 13,381 |
+| Laos to Thailand | overnight | 1.86M | none | 2019 | tourists by passport | at source | 16,844 |
+| Lesotho to South Africa | overnight | 1.56M | none | 2019 | tourists by country of residence | at source | 14,122 |
+| Argentina to Brazil | overnight | 1.95M | none | 2019 | tourists by home country | at source | 13,381 |
 | Argentina to Chile | overnight | 1.58M | 2.49M | 2019 | tourists by home country | at source | 12,141 |
 | Argentina to Paraguay | overnight | 1.19M | 4.37M | 2017 | tourists, by the press; probably high. The cap is all of Paraguay's visitors in 2019 | **on a copy** | 12,062 |
 | Thailand to Malaysia | overnight | 1.88M | 2.22M | 2019 | visitors by passport | at source | 12,035 |
-| Vietnam to Cambodia | overnight | 0.91M | none | 2019 | tourists by country of residence; GTMD is the cap | at source | 9,166 |
+| Vietnam to Cambodia | overnight | 0.91M | none | 2019 | tourists by country of residence | at source | 9,166 |
 | Brunei to Malaysia | overnight | 1.22M | 1.62M | 2019 | visitors by passport | at source | 8,124 |
 | Azerbaijan to Iran | overnight | 0.84M | 1.35M | 2019 | trips by citizens for holidays, family, business, health; 0.69M other trips left out | at source | 7,348 |
 | Belarus to Poland | overnight | 0.80M | 4.09M | 2019 | visits by people living in Belarus | at source | 7,297 |
 | Serbia to Hungary | overnight | 0.70M | 4.14M | 2019 | border survey; Montenegro in the same row | at source | 7,279 |
 | Turkey to Greece | all visitors | none | 0.93M | 2018 | border survey, by home country, day trips by land in it | at source | 5,212 |
-| Serbia to Montenegro | overnight | 0.40M | none | 2019 | registered guests by home country, so a floor; GTMD is the cap | at source | 4,160 |
+| Serbia to Montenegro | overnight | 0.40M | none | 2019 | registered guests by home country, so a floor | at source | 4,160 |
 | Bulgaria to Romania | all visitors | none | 0.55M | 2019 | trips by Bulgarians, twelve months added up | at source | 3,283 |
 | Bulgaria to Serbia | all visitors | none | 0.52M | 2019 | trips by Bulgarians, twelve months added up | at source | 3,052 |
 | Bulgaria to North Macedonia | all visitors | none | 0.43M | 2019 | trips by Bulgarians, twelve months added up | at source | 2,543 |
