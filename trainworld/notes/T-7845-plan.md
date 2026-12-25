@@ -25,24 +25,26 @@ can't reach stays possible.
    - one-way: the arrows of the one-way warning it has now.
    **One badge for a fault**, in the middle, never two. Missing track keeps the red dots, from one loose end to the other. So zoomed out nothing merges. Lines that get round a gap have the same badge; it is as quiet as the rest. A detour's mark is the cut track in its own grey ink. Hiding, hover area
    and the station's own hover winning stay as now (`map/routeMarks.ts`, still its own canvas; the glyph sizes are shares of the radius, as in `gradeMarks.ts`).
-2. **One function** in `game/routeFaults.ts` tells the kinds apart (missing over 50 m, not joined at 50 m or less, one-way, turn-back, no route), and gives the sentence and what to try. The panel, the alerts and the mark's hover all ask it; `showTry` in `TroubleList.tsx` goes. A broken line with no place known
+2. **One function** in `game/routeFaults.ts` tells the kinds apart (missing over 50 m, not joined at 50 m or less, one-way, turn-back, no route), and gives the sentence, and for a turn-back or one-way fault what to try. The panel, the alerts and the mark's hover all ask it; `showTry` in `TroubleList.tsx` goes. A broken line with no place known
    (`brokenIssueText`): `NoWayBack` gets the turn-back line, `NoLapBack` none (its One way switch is right below), the rest the old "Try: rebuild the track, or change the line's stops".
-3. **The panel** has what to try as a small muted line under the red one, lined up with it. The alerts' hover and the mark's hover have it as their last line.
+3. **The panel** has what to try, where there is something, as a small muted line under the red one, lined up with it. The alerts' hover and the mark's hover have it as their last line.
 4. **The stop's hover** uses the new red line only where the click does add the stop and the line would stop running: not for the refused kinds (`NO_CLICK_TIERS`), which give their own reason above it and keep "Unreachable stop". Where T-7767 finds the cause, its own text takes its place later.
 5. **A broken line's panel** leaves out the distance.
 6. In the example a mark's hover didn't show while editing stops (tried once). Try it; if it is so, the likely cause is `hit`'s test for a stop near by, and it is fixed here when it is a few lines, else reported.
 
-## Strings, old -> new (hers to approve)
+## Strings, old -> new (approved, Anita 12-25)
+
+Her words on the icons: "oh yeah those look great, the icons." On the texts: "i dont think we need "try: build the missing track" or "try: draw track from oneto the other" i think those are pretty apparent." and "maybe "Unreachable stop. The line will not run if this
+stop is added."" She raised nothing about the other rows.
 
 | Where | Old | New |
 |---|---|---|
 | Panel and alerts, missing track | No route near {station} | {distance} of track missing near {station} |
 | Panel and alerts, tracks that don't join | No route near {station} | Tracks near {station} don't connect |
-| Under it, missing track | Try: rebuild the track, or change the line's stops (alerts' hover only) | Try: build the missing track |
-| Under it, tracks that don't join | the same | Try: draw track from one to the other |
+| Alerts' hover, missing track and tracks that don't join | Try: rebuild the track, or change the line's stops | nothing |
 | Under it, turn-back | nothing | Try: build a crossover next to the station |
 | Under it, one-way | nothing | Try: let trains run both ways there |
-| A stop trains can't reach | Unreachable stop | Trains can't get here. The line won't run with this stop. |
+| A stop trains can't reach | Unreachable stop | Unreachable stop. The line will not run if this stop is added. |
 | Broken line's panel | 3 stops, 0.00 km, train | 3 stops, train |
 
 Trams have "trams" for "trains". The distance is `shortDistance`, in the mark's "No track here for" too, also on lines that get round the gap. Unchanged: "One-way track runs the wrong way near", "Trains can't turn back near", "No route near" where the cause isn't known, and its "Try: rebuild the track, or change the line's
@@ -53,7 +55,7 @@ stops".
 - One game run through the four examples, one screenshot each of panel and mark, light, and one dark. The turn-back advice is followed as written: a crossover built by hand next to the station makes the line run. If it doesn't, stop and report: then the advice is wrong. Known and accepted: where a branch lies between a crossover and
   the platform, or on a one-track loop, the crossover may not fit; it says "Try".
 - The one-way advice the same way, with both ways.
-- A test of the one function: each kind gives its sentence and its try, `app/src/game/routeFaults.test.ts`, citing `docs/ui-building.md` "The gap". Commands: `npm run check --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/game/routeFaults.test.ts`,
+- A test of the one function: each kind gives its sentence, and its try or none, `app/src/game/routeFaults.test.ts`, citing `docs/ui-building.md` "The gap". Commands: `npm run check --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/game/routeFaults.test.ts`,
   `node trainworld/checks/i18n.mjs`.
 - `docs/ui-building.md` "The gap" and `docs/ui-inspectors.md`. A changelog item.
 
