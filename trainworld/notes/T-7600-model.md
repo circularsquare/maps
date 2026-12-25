@@ -93,6 +93,11 @@ Every long trip, by any way of travelling, is one of four kinds.
 - Country totals are uneven too: hotel guests per resident per year, US 3.5 (a fit, not official), Mexico 0.7 (official, partly counted). St Louis 20,000 a
   day against Mexico City 23,000 comes from that. The US needs a real figure, Mexico a full one.
 
+- National totals (her 12-24: "do we have national figures taht we think might be more reliable? ... we might be able to scale up/down every country"): the rooms
+  map already scales every country to a national guest count, but counting rules differ (US estimated, Mexico partial). Steadier: official hotel rooms x one
+  occupancy (about 0.45 guests a room a day, middle of the well-counted countries). St Louis 20,000 to 16,000, Mexico City 23,000 to 37,000, Brazil and
+  Colombia 2-3x up. Not for China and India, whose official room counts hold only registered hotels.
+
 ## For income by region (a later step)
 
 - What it does: richer regions make more faraway trips (income to the power 0.7), poorer ones fewer, averaged inside each country, so country
