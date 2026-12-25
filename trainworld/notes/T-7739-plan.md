@@ -1,5 +1,7 @@
 # T-7739 plan: trains come back when full track gets room again
 
+**12-25: texts last.** `app/src/i18n/messages/en.json` and the changelog wait until the orchestrator says so (tree t7681 holds the file); the plan's texts are unchanged.
+
 From reading master on 12-24; nothing was run. Track rule rows: 0 added, 0 removed. Goals: none further away, no new refusal.
 **Differs from what Anita was told in one case.** She was told "the line that was there first goes first". Lines that are running do always keep
 their trains. But if one edit both makes room and adds or changes a line there, that line gets its room first and the waiting lines get the rest.
@@ -109,7 +111,6 @@ Done: `agent_cargo.py test --full`, typecheck, one `edit-work.mjs`, one game run
 - trainworld/app/src/workers/clockSnapshot.ts#rowFigsOf
 - trainworld/app/src/game/types.ts#RowFigs
 - trainworld/app/src/ui/inspector/schedule.tsx#rowLimit#LevelCells#WeekendCells
-- trainworld/app/src/i18n/messages/en.json
 - trainworld/docs/track-and-service.md
 - trainworld/docs/ui-inspectors.md
 - trainworld/wiki/line-capacity.md
