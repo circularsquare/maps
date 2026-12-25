@@ -542,5 +542,7 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   test (s2/income2/). If yes: plan step 2 changes (the leaving weight holds F/q, own distance power), refit, checks, picture; density and income unchanged.
 - 12-24, late: **the split form is decided** (c 1.4). Running: the plan reworked for it; the income test (s2/income2/). Then: plan check of the change,
   all-trips.png on final2.json (the "closer" dot for faraway domestic becomes a full one), her go; tell the trips abroad session.
+- 12-24, late: the income test is in (T-7600-model.md "For income by region"): helps, faraway makers only. Put to her: build the main model now, income as the
+  next step, both in one update; her go; alone or with trips abroad. Running: a check of the plan's landing 0.
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.

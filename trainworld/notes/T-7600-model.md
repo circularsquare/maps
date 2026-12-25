@@ -107,7 +107,11 @@ Every long trip, by any way of travelling, is one of four kinds.
   CC BY 4.0; 17.6 MB and shapes of 104 MB), with national figures for China (must: the database has it whole), the EU, Britain, the US, Japan and
   Korea. Its own regional values are not checked yet. Not usable: Global Data Lab and the grid built on it (non-commercial).
 - Income / country, official: Beijing 2.08, Shanghai 2.16, London 1.41, Mississippi 0.70, Moscow 2.23, Jakarta 1.60, Okinawa 0.76. Trips at 0.7: Beijing 1.67x, London 1.27x.
-- Nothing downloaded; put to her 12-24.
+- **Tested 12-24** (scratch s2/income2: place_income.csv, income.png, report.md part 2; share_inc.py on the split form): 4,590 of 4,944 places, 95% of people; 51
+  countries have no regions (Algeria, Saudi Arabia, Taiwan, Norway, New Zealand among them). Faraway makers only, power 0.7: country totals unchanged (1.62), US pairs past 500 km 2.83 to 2.64,
+  the rest past 400 km 1.89 to 1.77. Beijing - Shanghai 9 to 16 thousand a day (about 50), Tokyo - Osaka 112 to 118 (138), Madrid - Barcelona 23 to 26 (38); San Francisco - Los Angeles 41 to 56 (41), over.
+  On nearby makers too it gets worse: faraway only. Before building: about 25 Chinese cities carry their province's average (Suzhou, Nanjing, Wuhan, Chengdu, Xi'an);
+  the World Bank's figures run low for the richest cities (Delhi 1.40 against 1.69, Moscow 1.59 against 2.23). Capped at 0.5 to 2.2.
 
 ## How close it is (exact count, 126 countries; s2/short/final2.txt, split 1.4)
 
