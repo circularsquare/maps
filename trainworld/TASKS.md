@@ -918,7 +918,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landings refused by a world job, the build setting (codegen-units 4096, half the processor time after an edit) and the check before filtered runs (T-7804) are done. Left: judge on a normal evening how long a one-line edit takes from asking to the first test (it was 5.4 minutes on a full machine). notes/build-waits-2026-12-24.md, notes/T-7775.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening
   - Other: notes/build-waits-2026-12-24.md (being written)
-- T-7776 [P1] {L:checks} Checks that cost agents time get quicker (taking, 2026-12-25, agent t7776)
+- T-7776 [P1] {L:checks} Checks that cost agents time get quicker
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
   - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
   - Other: notes/checks-review-2026-12-24.md; drop the changed-outside-your-launch reminder in gates.mjs (her yes, 12-24); the test naming and doc length rules stay
@@ -971,7 +971,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7559 [P3] {L:borders} {goal:D6} Commute and everyday border multipliers for each border
   - Context: Nine borders use official worker counts; open Europe shares 0.07 from four borders, most of the world takes 0.05. A multiplier works the same both ways, real commuting doesn't. Everyday trips were never fitted. The country view shows only the long trip multiplier beside trips that include commutes. Her 12-23: a lot of work before showing it.
   - Goal: Each border's multiplier has a stated source, and the country view shows commutes and long trips separately.
-  - Other: notes/T-6174.md
+  - Other: First step, low priority (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts. not high prio."): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
 - T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land
   - Context: Zones in north India were drawn before Nepal and Bhutan were planned, so they hold about 208,000 people of Nepal and the Bhutanese town of Samdrup Jongkhar. Seven Indian zones, plus one needing a fix by hand.
   - Goal: Every town in Nepal and Bhutan belongs to its own country
