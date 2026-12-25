@@ -24,14 +24,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-97",
-    "title": "When a small leftover may be closed",
-    "text": "docs/orchestrator/tasks.md. Now: 'If that isn't worth doing, with a second opinion when unsure, close it.' New: 'A task closes only when its goal is met for players. If all that's left is a rare case no player has reported, close it, list that case in its note and in the report, and reopen it if a player reports it.' OK?",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-24-98",
     "title": "Lines getting their trains back by themselves (T-7739)",
     "text": "Rule: a line runs the number you set, or as many as fit right now. If full track cuts a line from every 6 min to every 64, it goes back to 6 once there is room, always, and the box says so. She said yes earlier; after her 'nothing reverts by itself' it is asked again. I'd keep it. The other way: it stays at 64 with a button to go back to 6.",
@@ -51,6 +43,14 @@
     "id": "a-2026-12-24-100",
     "title": "Two texts for a line's end on one platform (T-7766)",
     "text": "Set by hand or by exact stops: Trains turn on one platform. Click A in Edit stops to use both. Turning back past the station: Trains turn past the station, so they use one platform. OK?",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-101",
+    "title": "Close check may pass a task with a rare case left",
+    "text": "The close check refuses a task for any missing piece, however rare; it refused T-7447 on 12-23 over a 10 cm spot and that led to the second round. New rule for docs/orchestrator/tasks.md, replacing 'If that isn't worth doing, with a second opinion when unsure, close it.': 'The close check decides if a task is done. It passes when the goal works for players and only a rare case that no player has reported is left. That case goes in the task's note, and nobody works on it unless a player reports it.' The check's own question changes to match. OK?",
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
