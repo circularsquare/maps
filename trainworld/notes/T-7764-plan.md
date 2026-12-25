@@ -10,14 +10,59 @@ Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands f
 - **Other saves with the detour do change when loaded, with no edit by the player**, saves from current builds included: loading already
   re-splits lines whose stops serve one way (`settle_lines`, R44). On two shared networks that is 7 stops on 6 lines: Hong Kong 610;
   St Petersburg trams 14, 16, 28, 29, 33.
-- **Ask Anita:** when a save is loaded, may a line that runs a detour to serve a one-platform stop both ways be put right, so trains one way no longer
-  stop there? Example: St Petersburg tram 33 at the Kryukov canal. Its outward trains run 22.3 km and would run 15.1; they would pass
-  that stop, and the nearest platform for their direction is 120 m away on another street. Trains back still stop. I'd say yes. If no: `resplit` leaves such a
-  line alone (step 3's condition returns None), and it comes right when its stops are next edited.
-- **R44's new wording waits for her yes** (the orchestrator is asking).
+- **Anita said yes to both** (12-25): R44's new wording, and putting such lines right when a save is opened. Example: St Petersburg tram 33 at the
+  Kryukov canal, whose outward trains go from 22.3 to 15.1 km and pass the stop.
 - **This is what the spec already says.** `docs/track-and-service.md`, "Per-direction stops and smart allocation": the other way takes "the
   nearest station of the stop's complex whose platform its trains pass on their own track". The code doesn't check the passing.
 - No goal is made less true, and there is no new refusal or rollback.
+
+## Round 2: after the code review (builder: do these on the tree as it stands)
+Both findings hold. Neither needs a new search on a hover, a new saved field or a save level.
+
+**A. A loop's second lap (finding 1).** The line's stored return path is the way without the stop, so use that.
+- `PathHint` gets one variant that shares `Search`'s arm and also carries that path: `d.back`'s path where `Network::path_runs` accepts it. The
+  callers that change an existing line's stops give it: `slot_cand` (hover and click), `refill`, `set_stops_data` and `one_way_stop_in`'s `keep_in`.
+- `autofill_in` reads it only when the new order is closed and only for run 1. It must not take the empty second path a closed `Search`
+  or `BackHint::Search` returns as "passes nothing".
+- **Where a closed order has no usable stored return** (a new line made from a whole list, a broken loop, a two-way loop from a one-way one), run 1
+  takes the nearest serving neighbor, as on master. So a detour can still arise there.
+- An open line being closed has its return path stored too, which is lap 1 but for the closing hop.
+- Limit: if the whole stop list of a loop is replaced at once, the stored path is of the old list. It can pick or skip a neighbor wrongly there;
+  the player can click the neighbor.
+- Cost: no search, one walk along a stored path. Stop rule: in one test run, `take_search_counts` gives the same counts for a hover of E on the
+  loop with M linked as with M unlinked (where no stand-in is asked for, so the work is master's). If linked costs more, loops keep master's answer
+  for lap 1 and this plan is changed to say so.
+- Seen in saves: Hong Kong, St Petersburg and the two player saves have 15 loops, 8 of them two-way, and none of the two-way ones lists or passes such a station. No
+  hover on a save shows this case, so the test scene is the check.
+
+**B. A stop the player asked to be served both ways (finding 2).** Store the ask as what it is, a pick (`Pin::Pinned`), which saves already hold and
+every fill keeps (`pinned_in`, goal Track 6). The stop list's track chip stores its choice this way (`set_stop_pick`).
+- `one_way_stop_in`, the branch that adds the missing run through `served_both_ways`: where the station is `way_limited`, build two candidates and commit
+  the quicker by `choose_runs_in`, as the branch above it does: the added run stops (1) at the neighbor, or (2) at the listed station itself by the side
+  the kept run uses. Both are pinned with their side. That is the same choice the route makes today, now remembered. If neither
+  has a price, commit (1) as an Auto stop, as today. An ordinary two-way station stays Auto.
+- `resplit`'s fresh-route test (step 3) becomes: a `way_limited` stop between the ends that both runs make, where **both stand at its own node or
+  either copy is pinned**. The stored path of such a line has the turn in it and reads wrongly. Seen on master: tram 28 with its other way picked by the
+  chip lost its own platform's direction after a save and load (`a1.txt`). With a fresh route the pick stays and the other run is read right (by reading).
+- So from now on an Auto stop at its own node in both runs is never a player's ask, and putting it right on load and on edits stays as built.
+- **Why not "only once, when an older save is opened"**: a save does say its level (`net` level in `decode.rs`, now 114), so it could be done. It would not be
+  enough: adding any other stop to the line fills every stop again and drops the player's direction, with no load involved.
+- **Older saves**: a stop on one-way track that the player shift-clicked to both ways, and that trains reach by turning back, looks exactly like the
+  fault. It is put right on opening and stops being served that way. The player can shift-click it again, and then it stays.
+- Cost: one shift-click prices two ways, not one. One search per load, and per edit touching it, for a line with such a pick. No hover cost.
+
+**C. Texts (finding 3).** `docs/track-and-service.md`, same paragraph: "the run its station doesn't serve goes round by the other station" becomes "the run its
+station doesn't serve stops at its stand-in, or passes where it has none"; add that a shift-click to both ways is kept as a pick. The
+`resplit_routed` comment: "and the routed runs split the settled candidate the same way".
+
+**Tests for round 2**, in the same two tests' files, no new test name needed:
+- R44's test: a loop case on `scenes::double_ring()`, both running sides, with E and linked M each on one track of the ring. A click on E gives lap 0 at one and lap 1 at the other, as
+  on master; with M off the ring, lap 1 passes. The hover's search counts are the same linked and unlinked.
+- `t3348_split_legs_stop_each_way_on_its_own_leg` keeps its results. Add a shift-click to both ways where turning back to E is quicker than reaching M: both runs
+  still make the stop after another stop is added, after an edit touching E, and after a save and load. The same with M picked by the chip.
+- If either scene can't be built in 2 tries, stop and report the shape needed.
+
+**Added time**: about 45 minutes. The hover count on the Boston save is still owed before landing.
 
 ## The cause (run)
 A stop whose platform serves one way gets a stand-in for the other way: `autofill_in` (`pick_alt`) takes the nearest station of the complex
@@ -73,7 +118,7 @@ listed stop serves it."
    - No return known (`load.rs` filling an old save's return; the test helper `cycle_line`): `autofill_in` searches for one with the lists `Search`
      uses, only when some stop needs a stand-in. `load.rs` gives the line's own `view` (`View::of_built`), so a built line's return is not
      looked for on blueprint track. The saved way out is kept as it is.
-3. `runs.rs` `resplit`: a line where a stop between the ends serves one way (`way_limited`) yet both runs stand at its own node is split with
+3. (Widened by round 2 B.) `runs.rs` `resplit`: a line where a stop between the ends serves one way (`way_limited`) yet both runs stand at its own node is split with
    `PathHint::Search(view)`, not from its stored path, which has the detour in it. `resplit_routed`'s checks stay: it must route and be no slower.
 4. `runs.rs` `seed_empty_lap1`: its `!d.exact` branch goes, in this landing, as it is a `Run0` call with no return. It can't be reached: `impact.rs`
    calls it only for a loop, and `load.rs` only for a loop or an exact line (both read on master). Its `cx` parameter goes too.
@@ -82,8 +127,8 @@ listed stop serves it."
 6. `docs/track-rules.md` R44; `docs/track-and-service.md`, that same paragraph: add "or another platform of the same station", that a
    stored stand-in stays, and step 3.
 
-`served_both_ways` (shift-click) keeps the nearest serving station, passed or not: there the player asked. `stop_ways` still offers every
-platform of the complex, to pick by hand. Waypoints have no stand-ins, so nothing changes for them.
+`served_both_ways` (shift-click) still finds the nearest serving station, passed or not: there the player asked (round 2 B). `stop_ways` is unchanged:
+it offers the complex's platforms, but shows no chip where run 0 neither passes the stop nor has a stand-in (as on master). Waypoints have no stand-ins, so nothing changes for them.
 
 ## Readers (grep, master)
 Owner of the stand-in choice: `autofill_in`.
@@ -94,7 +139,7 @@ Owner of the stand-in choice: `autofill_in`.
 - `resplit`: runs.rs:1153, 1180; world/impact.rs:298; tests runs_tests.rs:795, wasm/stand_in_tests.rs:115
 - `resplit_routed`: world/impact.rs:392, 433; world/load.rs:9; test runs_tests.rs:624
 - `seed_empty_lap1`: world/impact.rs:364; world/load.rs:177, 251 (all three drop `cx`)
-- Callers with `PathHint::Search` need no edit: net/cycle.rs:217; net/edit.rs:487, 491; wasm/crossovers.rs:873; wasm/gap.rs:540; wasm/lines.rs:69, 100, 240, 818,
+- Callers with `PathHint::Search` need no edit, but for the four in round 2 A (wasm/lines.rs:69, 1125, 1513, 1621): net/cycle.rs:217; net/edit.rs:487, 491; wasm/crossovers.rs:873; wasm/gap.rs:540; wasm/lines.rs:69, 100, 240, 818,
   1125, 1482, 1513, 1621; wasm/order_table.rs:584; wasm/platforms.rs:513, 644; wasm/stop_places.rs:97; world/load.rs:249. `Stops`: wasm/route_search.rs:117.
 
 ## Deletes
@@ -106,7 +151,7 @@ Owner of the stand-in choice: `autofill_in`.
 ## What the player will see
 - Trains no longer run past a one-platform stop, turn and come back for it. The stop shows as served one way (half dot), or both ways where
   the trains already pass a neighbor that serves the other way.
-- A line already carrying the detour comes right when its save is loaded (if she says yes), or at the next change to its stops.
+- A line already carrying the detour comes right when its save is loaded or at the next change to its stops.
 - **Known limit**: if the way back would rather use a third track, that direction now passes the stop, where today it is pulled over to the
   neighbor. The player can click the neighbor to list it too.
 - No in-game text changes. Changelog, one raw item: "Trains no longer take a detour to serve a stop that has a platform on the other track only."
@@ -154,9 +199,11 @@ be imitated, so a line that still has the detour as loaded, or serves its stop n
 - trainworld/sim/src/track/world/load.rs (the old-return fill; the two `seed_empty_lap1` calls)
 - trainworld/sim/src/track/wasm/onetrack.rs (one call)
 - trainworld/sim/src/track/wasm/mend.rs#cycle_line
+- trainworld/sim/src/track/wasm/lines.rs#one_way_stop_in#served_both_ways#slot_cand#refill#set_stops_data (round 2)
 - trainworld/sim/src/track/wasm/stop_places.rs#new_ways
 - trainworld/docs/track-rules.md (R44), trainworld/docs/track-and-service.md (one paragraph)
 - trainworld/sim/src/track/runs_tests.rs
+- trainworld/sim/src/track/wasm/perdir_tests.rs (round 2)
 - trainworld/sim/src/track/wasm/stand_in_tests.rs (call shape only)
 - trainworld/sim/src/track/wasm/balloon_tests.rs (call shape only)
 
@@ -168,7 +215,7 @@ track-rules.md: whichever lands second rebases.
 `node trainworld/checks/gates.mjs --change fix`.
 
 ## Estimate
-About 100 minutes. The closest landing is T-7661 (98 lines added, 50 removed); this should be about that size. Builder: Neon. The parts to
+About 100 minutes, and about 45 more for round 2. The closest landing is T-7661 (98 lines added, 50 removed); this should be about that size. Builder: Neon. The parts to
 watch are step 3 and the return search for old saves.
 
 ## Not asked for
