@@ -1,0 +1,26 @@
+1. Simpler model:
+VERDICT: simplest
+Checking whether the run's path already passes a candidate stand-in (using `stand_at` in [runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L103-L107)) inside `pick_alt` ([runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L797-L811)) fixes the fault at its single owner, deletes the one-path `PathHint::Run0` and `new_ways`' partner search ([stop_places.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_places.rs#L77-L82)) with no parallel model or old-save fallback. (Note: `seed_empty_lap1`'s `!d.exact` branch at [runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L626) is unreachable from its three callers in [impact.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L362-L365) and [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L161-L178), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L250-L256).)
+rule: A run gets a new stand-in only at a platform in the stop's complex that its trains already pass; otherwise that run passes the stop; exceptions: (1) another platform of the same station counts without passing — keep (a multi-track station is one station to the player, [stand_in_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stand_in_tests.rs#L100-L128)); (2) a stand-in already stored stays — keep (preserves player shift-click picks, Track 6); (3) skipped when another listed stop in the complex serves that way — keep (prevents stopping twice at one complex in one direction).
+
+2. edit time risk: loosening `new_ways` ([stop_places.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_places.rs#L66-L83)) from `[at, partner]` to `[at, None]` weakens the floor on one-way-leg hovers (the T-7724 Boston `50:4991` case). The plan gates this with a master-comparison stop rule on `many.mjs` and `edit-work.mjs`; `autofill_in` itself only walks the line's path already in hand, with no whole-world scan and no new edit-time search.
+
+3. derived state: none.
+
+4. visible: as asked.
+Only what the task asks for (one-way stops no longer detour to an unpassed complex neighbor; matches [track-and-service.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L1741-L1746)), plus one raw changelog item and no in-game text changes.
+
+5. limits: ok.
+All stop rules compare with master in the same run (`many.mjs`, `edit-work.mjs`) or ask before loosening `t7618_a_bound_drops_no_winner` ([stop_edit_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_edit_tests.rs#L189-L191)). No refusal is removed or loosened. Reworded R44 is 30 words (`<= 30` in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L10-L12)), one sentence, one condition (`unless`).
+
+6. gaps:
+- Missed `PathHint::Run0` caller: [balloon_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/balloon_tests.rs#L270) is not listed in Readers or Tests and will break when `PathHint::Run0` changes shape. (Minor: `net/edit.rs:487, 491` is [edit.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/edit.rs#L480) on master.)
+- Worker allowlist blocks `many.mjs` as written: `agy_allow` in [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L336-L338) only lets a Gemini worker on tree `t7764` run `node` on scripts by full path inside its own scratch folder (`C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7764/`), not `artifacts/trainworld/scratch/t7724/many.mjs` (which also imports `./count.mjs`, [many.mjs](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7724/many.mjs#L8)). Copy `many.mjs` and `count.mjs` into `t7764`'s scratch folder (or instruct the worker to use `worker_copy.py`) and invoke by full path.
+- `proof.mjs` invocation incomplete: [proof.mjs](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7764/proof.mjs#L8) hardcodes `join(here, 'wasm/sim.js')` (no CLI arg for the tree's WASM folder), must be invoked by full path under `t7764`'s scratch folder for `agy_allow`, and the plan does not give the file paths for the `C22` and `S35` saves.
+- Other checks verified: `agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `edit-work.mjs`, and `gates.mjs` are all allowed and fit the sim budget; the test extends R44's existing `an_auto_stop_stands_at_the_complex_station_serving_its_way` ([track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L108)) on `scenes::double_line()` with the 2-try stop rule; master figures are in the plan's table.
+
+## Goals
+- Head tag goals: none (`T-7764` in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L761) has no goal id).
+- goals: none further away. Checked all goals in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L1-L55): stored stand-ins and shift-click stay as today (Track 6), R44 count is unchanged (Track 8), no new refusal or rollback (Track 4, Track 9), and 0.4 saves convert with their lines still running (Saves 1).
+
+CHECK: PASS WITH FIXES
