@@ -846,8 +846,8 @@ impl Network {
                 }
             }
             let price = self.edge_price(i, self.verts.get(self.edge_vert[i]), self.water.get(self.edge_water[i]), self.terrain_spans.get(self.edge_terrain[i]), self.road_spans.get(self.edge_roads[i]));
-            // a block over edges whose ground is flat changes no line's rows, and a view brings many
-            self.repriced |= (price - self.edge_cost[i]).abs() > 1e-9;
+            // a line's row holds its longest water stretch and no price, so only water has every line read again
+            self.repriced |= matches!(what, Ground::Water) && (price - self.edge_cost[i]).abs() > 1e-9;
             if price.to_bits() != self.edge_cost[i].to_bits() {
                 self.priced.push(e);
             }

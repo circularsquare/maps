@@ -395,11 +395,6 @@ impl TrackApi {
         self.kept_now();
         self.kept.costs(&self.w).to_vec()
     }
-    /// Unbuilt value including switched-off pieces. Construct's quote is in `blueprint_quote`.
-    pub fn blueprint_cost(&self) -> f64 {
-        let (t, b) = self.w.net.total_and_built_cost();
-        (t - b).max(0.0)
-    }
 
     /// T-2269: the blueprint priced piece by piece (`Network::blueprint_piece_costs`), adding each switched-on
     /// station's crossover replacement price from `construct_batch`'s single sketch so per-part rows match the total.
@@ -473,6 +468,13 @@ impl TrackApi {
         self.kept_now();
         let [total, built] = self.kept.costs(&self.w);
         (total - built).max(0.0)
+    }
+
+    /// Unbuilt value including switched-off pieces, summed whole and apart from the kept money.
+    #[cfg(test)]
+    pub(crate) fn blueprint_cost(&self) -> f64 {
+        let (t, b) = self.w.net.total_and_built_cost();
+        (t - b).max(0.0)
     }
 
     /// Ordinary cars owned.

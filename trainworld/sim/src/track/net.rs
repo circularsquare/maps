@@ -1472,7 +1472,7 @@ pub struct Network {
     /// worker's cache of names; `names_all` while nothing has been taken from this network yet.
     names_changed: Vec<u32>,
     names_all: bool,
-    /// Edge prices worked out again outside an edit (water or terrain installed), since `take_repriced`.
+    /// Edge prices moved by a water mask installed, since `take_repriced`: every line's row is read again.
     repriced: bool,
     /// T-4299: the edges whose price moved outside an edit (a road tile, water, terrain), since `take_priced`
     priced: Vec<u32>,

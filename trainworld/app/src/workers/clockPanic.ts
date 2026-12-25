@@ -12,7 +12,7 @@ import { TRAITS } from "./editTraits";
 import { PROFILE_VARS, SLOTS } from "../map/profiles";
 import { demandState } from "./clockDemand";
 import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
-import { blocksIn, groundState, masksIn, openNetwork, roadFeed, streetsIn } from "./clockGround";
+import { blocksIn, forgetTrackGround, groundState, masksIn, openNetwork, roadFeed, streetsIn } from "./clockGround";
 import { restart } from "./clockMain";
 import { renumberLineRecords } from "./clockEdits";
 import { bindCashSync, cs, gameNow, mode, send, setMode, wasmMB } from "./clockState";
@@ -214,6 +214,7 @@ export function newModel(): TrackApi {
   groundState.worldWaterIn = false;
   groundState.terrainIndexIn = false;
   blocksIn.clear();
+  forgetTrackGround();
   roadFeed.reset();
   // T-309: each region's local time, kept across loads
   a.set_time_zones(timeZoneTable());

@@ -21,6 +21,7 @@ fn terrain_block(lon: f64, lat: f64, class: u8) -> Vec<u8> {
 
 #[test]
 fn terrain_reprices_blueprints_and_spares_bored_tunnels() {
+    use crate::track::scans::{self, Scan};
     // T-1270: 3 km at ground and 3 km at -2, then a mountain grid lands under both
     let mut a = api();
     let oy = 5000.0;
@@ -34,6 +35,7 @@ fn terrain_reprices_blueprints_and_spares_bored_tunnels() {
     let ll = a.to_lonlat(1500.0, oy + 1000.0);
     assert!(!a.add_terrain(b"TWT1"));
     assert!(a.add_terrain(&terrain_block(ll[0], ll[1], 3)));
+    assert!(!a.w.net.repriced());
     let after = a.blueprint_cost();
     let want_after = 3.0 * 262.5 + 3.0 * 120.0;
     assert!((after - want_after).abs() < want_after * 1e-6, "{after}");
@@ -54,6 +56,61 @@ fn terrain_reprices_blueprints_and_spares_bored_tunnels() {
     let saved = a.save();
     assert!(a.load(&saved));
     assert!((a.blueprint_cost() - after).abs() < 1e-6);
+
+    // T-7737: a block prices the track on its own ground again, and nothing else is priced or read
+    let near = |a: &TrackApi| { let ll = a.to_lonlat(3000.0, 2500.0); terrain_block(ll[0], ll[1], 3) };
+    let far = |a: &TrackApi| { let ll = a.to_lonlat(3000.0, 2500.0); terrain_block(ll[0], ll[1] + 2.0, 2) };
+    // two planned lines in one block, a blueprint route two blocks north
+    let build = || {
+        let (mut a, _, _) = changed_tests::two_lines();
+        let ll = a.to_lonlat(3000.0, 2500.0);
+        let at = a.from_lonlat(ll[0], ll[1].floor() + 2.5);
+        let ends: Vec<f64> = free(at[0], at[1]).iter().chain(free(at[0] + 3000.0, at[1]).iter()).copied().collect();
+        let was = live_edges(&a);
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let route: Vec<u32> = live_edges(&a).into_iter().filter(|e| !was.contains(e)).collect();
+        a.take_changed_lines();
+        a.take_touched();
+        (a, route)
+    };
+    let (mut a, route) = build();
+    let prices = |a: &TrackApi| live_edges(a).into_iter().map(|e| (e, a.w.net.edge_cost[e as usize].to_bits())).collect::<Vec<_>>();
+    let was = prices(&a);
+    scans::take();
+    let before = a.costs();
+    let block = far(&a);
+    assert!(a.add_terrain(&block));
+    let after = a.costs();
+    assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "the kept money, no whole sum");
+    let mut moved: Vec<u32> = was.iter().zip(prices(&a)).filter(|(p, q)| p.1 != q.1).map(|(p, _)| p.0).collect();
+    moved.sort_unstable();
+    assert_eq!(moved, route, "the track on the block, and no other");
+    assert!(after[0] - after[1] > before[0] - before[1] + 1.0, "{before:?} {after:?}");
+    assert_eq!(a.take_changed_lines(), Vec::<u32>::new(), "no line is read again");
+    let touched = a.take_touched();
+    assert_eq!(&touched[1..=touched[0] as usize], &route[..]);
+
+    let block = near(&a);
+    assert!(a.add_terrain(&block));
+    let costs = a.costs();
+    assert!((costs[0] - costs[1] - a.blueprint_cost()).abs() < 1e-9 * costs[0], "{costs:?}");
+    assert_eq!(a.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]), "");
+    let (mut b, _) = build();
+    b.costs();
+    for block in [near(&b), far(&b)] {
+        assert!(b.add_terrain(&block));
+        b.costs();
+    }
+    assert_eq!(b.costs(), costs, "the same price in either order");
+
+    // water under the lines still has every line read again: a row holds its longest water stretch
+    a.take_changed_lines();
+    let ll = a.to_lonlat(0.0, 0.0);
+    let (w, h) = (80u32, 20u32);
+    let row: Vec<u32> = (0..=h).map(|r| r * 2).collect();
+    let xs: Vec<u16> = (0..h).flat_map(|_| [0, w as u16]).collect();
+    a.add_pack_water(100.0, -500.0, -1000.0, w, h, &row, &xs, ll[0], ll[1]);
+    assert_eq!(a.take_changed_lines(), vec![u32::MAX]);
 }
 
 #[test]

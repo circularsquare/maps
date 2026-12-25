@@ -41,9 +41,12 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
+import { terrainBlock } from './lib/edit-steps.mjs';
 
 const { StateRows, upgradesOf, Regions, PlatformLines, LINE_COL, LINE_INFO_STRIDE } = await loadApp("export { LINE_COL, LINE_INFO_STRIDE } from '@app/src/workers/infoRows.ts';export { StateRows, upgradesOf } from '@app/src/workers/stateRows.ts'; export { Regions } from '@app/src/workers/regions.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';");
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
+const { makeFrame } = await loadApp("export { makeFrame } from '@app/src/game/frame.ts';");
+const FRAME_LL = makeFrame({ kind: 'merc', lon: 0, lat: 0 });
 const { nearestNode, toLocal } = await loadApp("export { nearestNode } from '@app/src/map/snapIndex.ts'; export { toLocal } from '@app/src/map/geo.ts';");
 
 const SELF = process.argv.includes('--self-test-tracks') ? 'tracks' : process.argv.includes('--self-test-tables') ? 'tables' : process.argv.includes('--self-test-touched') ? 'touched' : process.argv.includes('--self-test') ? 'lines' : process.argv.includes('--self-test-names') ? 'names' : process.argv.includes('--self-test-phases') ? 'phases' : process.argv.includes('--self-test-trials') ? 'trials' : null;
@@ -175,7 +178,7 @@ async function nearDifference(rows, api, rnd) {
 }
 let nearChecks = 0;
 
-let crossCleared = 0, crossJunctions = 0, failures = 0, reads = 0, rowsKept = 0, rowsTotal = 0, phasesSame = 0;
+let blocksPriced = 0, crossCleared = 0, crossJunctions = 0, failures = 0, reads = 0, rowsKept = 0, rowsTotal = 0, phasesSame = 0;
 let focusReads = 0, focusDeferred = 0, workDone = 0, workWhole = 0, leavesTaken = 0, msBounded = 0, msFull = 0, leavesEnd = 0;
 const leftReads = { click: 0, back: 0 };
 const pick2 = (r, a) => a[Math.floor(r() * a.length)];
@@ -265,7 +268,14 @@ function makeModel(seed) {
     // T-4130: a piece of some train line's track, built or not, deleted (the line stops counting, with its path kept)
     breakLine: (m) => { const ls = m.lines.filter((l) => l.ok && !l.bus && api.line_path(l.id).length); if (!ls.length) return -1; const p = api.line_path(pick(ls).id); return api.delete_edge(p[Math.floor(rnd() * p.length)] >> 1); },
   };
-  return { api, model, water, edit: (kind) => ops[kind](model()) };
+  /** a terrain block of class `cls` lands under an edge, picked by `at` (0 to 1) */
+  const terrain = (at, cls) => {
+    const m = model(), e = m.edges[Math.floor(at * m.edges.length)], n = m.nodes.find((x) => x.id === e.a);
+    const was = api.total_cost();
+    if (!api.add_terrain(terrainBlock(...FRAME_LL.toLonLat(n.x, n.y), cls))) throw new Error('the terrain block was refused');
+    return api.total_cost() !== was;
+  };
+  return { api, model, water, terrain, edit: (kind) => ops[kind](model()) };
 }
 
 const kinds = ['routeFree', 'routeFromNode', 'stationAtNode', 'stationOnEdge', 'removeStation', 'rename', 'setStops', 'addLine', 'copyLine', 'removeLine', 'trains', 'headway', 'lineFast', 'lineCars', 'lineLook', 'construct', 'constructLine', 'constructAll', 'blueprintOff', 'addTrack', 'deleteEdge', 'flying', 'moveNode', 'link', 'upgrade', 'undo', 'redo', 'preview', 'busLine', 'busRoute', 'fleet', 'oneWay', 'edgeKind', 'breakLine'];
@@ -317,6 +327,8 @@ for (let seed = Number(process.env.FROM ?? 1); seed <= SEEDS; seed++) {
     if (!m.nodes.length || !m.stations.length || !m.edges.length || !m.lines.length) break;
     let r, rB;
     if (step === 14) { A.water(1); B.water(1); }
+    // T-7737: terrain names only the edges it re-prices (its own random numbers: the edits stay the ones each seed always made)
+    if (step % 10 === 6) { const g = rng(seed * 7901 + step), at = g(), cls = 1 + Math.floor(g() * 3); if (A.terrain(at, cls)) blocksPriced++; B.terrain(at, cls); }
     try { r = A.edit(kind); rB = B.edit(kind); } catch (e) { console.log(`FAIL  seed ${seed} step ${step} ${kind}: the model threw ${e.message}`); failures++; break; }
     if (r !== rB) { console.log(`FAIL  seed ${seed} step ${step} ${kind}: the two models answered ${r} and ${rB}`); failures++; break; }
     if (process.env.VERBOSE) console.log('seed', seed, 'step', step, kind, r === 0 ? 'applied' : 'refused ' + r);
@@ -493,7 +505,7 @@ if (SELF) {
 }
 const keptShare = rowsKept / Math.max(1, rowsTotal);
 // (the crossing case must have happened where the save has a built junction with a crossing: Asia's has, New York's none)
-const bad = failures || keptShare < 0.9 || phasesSame === 0 || (crossJunctions > 0 && crossCleared === 0) || !leftReads.click || !leftReads.back;
+const bad = failures || (STEPS > 6 && !blocksPriced) || keptShare < 0.9 || phasesSame === 0 || (crossJunctions > 0 && crossCleared === 0) || !leftReads.click || !leftReads.back;
 console.log(`T-4113 work: ${workDone} records read again of ${workWhole} (${(100 * workDone / Math.max(1, workWhole)).toFixed(1)}%), regions of at most ${StateRows.regionCap} stations (${leavesEnd} at the end, ${(leavesTaken / Math.max(1, reads)).toFixed(1)} read again per read); a bounded read ${(msBounded / Math.max(1, reads)).toFixed(1)} ms against a fresh full one's ${(msFull / Math.max(1, reads)).toFixed(1)} ms (the check's env); ${focusReads} focus reads, ${focusDeferred} of them left regions for the next read; ${leftReads.click} rows states after a second stop click and ${leftReads.back} after a click taken back left lines`);
-console.log(`${bad ? 'FAIL' : 'PASS'}  incremental-state-rows (${SETUP}): ${reads} incremental reads equal a full read; ${crossCleared} of ${SEEDS} seeds cleared a junction's crossing from far away${crossJunctions ? '' : ' (the save has no built junction with a crossing)'}; ${(100 * keptShare).toFixed(1)}% of the rows were the kept ones (the cache is used); the phase tables equal the whole ones and were the kept array in ${phasesSame} of ${reads}; ${tableChecks} kept line tables equal the model's; ${nearChecks} nearest nodes from the page's grids equal a scan's`);
+console.log(`${bad ? 'FAIL' : 'PASS'}  incremental-state-rows (${SETUP}): ${reads} incremental reads equal a full read; ${blocksPriced} terrain blocks re-priced track; ${crossCleared} of ${SEEDS} seeds cleared a junction's crossing from far away${crossJunctions ? '' : ' (the save has no built junction with a crossing)'}; ${(100 * keptShare).toFixed(1)}% of the rows were the kept ones (the cache is used); the phase tables equal the whole ones and were the kept array in ${phasesSame} of ${reads}; ${tableChecks} kept line tables equal the model's; ${nearChecks} nearest nodes from the page's grids equal a scan's`);
 process.exit(bad ? 1 : 0);

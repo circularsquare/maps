@@ -16,6 +16,7 @@ import { EDGE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { rebuildArgs } from "./clockEdits";
 import type { EditOp } from "./protocol";
 import type { WaterDepth } from "./lineProfile";
+import { saves } from "./slots";
 
 // ---------------------------------------------------------------- water masks on demand (T-302)
 //
@@ -180,6 +181,9 @@ let terrainIndex: BlockIndex | null = null;
 const blockFetches = new Map<number, Promise<ArrayBuffer>>();
 /** blocks in the track model, oldest wanted first */
 export const blocksIn = new Set<number>();
+/** blocks `drop_terrain` refused, since track stands on them: each try walks the edges, so they stay until the next game
+ * opens, even when that track goes */
+const blocksHeld = new Set<number>();
 /** blocks the page has for the tint, oldest wanted first */
 export const tintSent = new Set<number>();
 
@@ -244,12 +248,13 @@ export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
   const got = await Promise.all(todo.map((k) => fetchBlock(k).then((b) => ({ b }), () => null)));
   const a = cs.api;
   if (!a) return;
-  const before = a.blueprint_cost();
+  let before: number | null = null;
   let laid = 0;
   todo.forEach((k, n) => {
     const g = got[n];
     if (!g) return;
     if (!blocksIn.has(k)) {
+      if (!laid) before = unbuiltCost(a);
       // a file that is not a block (a server's page, a damaged upload) is a failure as well
       if (!a.add_terrain(new Uint8Array(g.b))) {
         groundFailed.add("t:" + k);
@@ -266,15 +271,33 @@ export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
     }
   });
   trimBlocks();
-  if (laid) patchOutside(a);
-  if (Math.abs(a.blueprint_cost() - before) > 1e-9) sendStateOutside();
+  if (!laid) return;
+  patchOutside(a);
+  stateIfRepriced(a, before);
+}
+
+/** The unbuilt cost as the state posts it (US$M). Null while a load or a rebuild is under way: it posts its own state, and
+ * a read before all its ground is in would build the kept money only to refresh nearly every record. */
+function unbuiltCost(a: TrackApi): number | null {
+  if (cs.midLoad || saves.rebuilding) return null;
+  const [total, built] = a.costs();
+  return Math.max(total - built, 0);
+}
+
+/** After ground landed: the new state, when the unbuilt cost is no longer `before`. */
+function stateIfRepriced(a: TrackApi, before: number | null) {
+  if (before === null) return;
+  const now = unbuiltCost(a);
+  if (now !== null && Math.abs(now - before) > 1e-9) sendStateOutside();
 }
 
 /** Keep the blocks in memory in hand: a roaming player would otherwise fill WASM's memory block by block. */
 function trimBlocks() {
   for (const k of blocksIn) {
     if (blocksIn.size <= MODEL_BLOCKS) break;
-    if (!groundState.viewBlocks.has(k) && cs.api!.drop_terrain(k)) blocksIn.delete(k);
+    if (groundState.viewBlocks.has(k) || blocksHeld.has(k)) continue;
+    if (cs.api!.drop_terrain(k)) blocksIn.delete(k);
+    else blocksHeld.add(k);
   }
   if (tintSent.size > TINT_BLOCKS) {
     const keys: number[] = [];
@@ -625,17 +648,25 @@ export const roadFeed = new RoadFeed(() => {
   const a = cs.api;
   if (!a) return null;
   return (tx, ty, extent, pts, starts, weights) => {
-    roadsBefore ??= a.blueprint_cost();
+    roadsBefore ??= unbuiltCost(a);
     return a.add_road_tile(tx, ty, extent, pts, starts, weights);
   };
 }, () => {
   const before = roadsBefore;
   roadsBefore = null;
-  if (cs.api) patchOutside(cs.api);
-  if (cs.api && before !== null && Math.abs(cs.api.blueprint_cost() - before) > 1e-9) sendStateOutside();
+  if (cs.api) {
+    patchOutside(cs.api);
+    stateIfRepriced(cs.api, before);
+  }
   // the ghost asks again
   send({ kind: "roads" });
 });
+
+/** The last game's track is gone (a game opened, a new one, a new model): what was kept about the ground under it goes too. */
+export function forgetTrackGround() {
+  blocksHeld.clear();
+  roadsBefore = null;
+}
 
 /** Fetch the road tiles under these polylines of world x, y (not waited for by previews). */
 export function roadsUnder(...lines: ArrayLike<number>[]): Promise<void> {
@@ -804,6 +835,7 @@ export async function masksForClip(net: Uint8Array) {
 export async function openNetwork(net: Uint8Array, level?: number) {
   // installed in the last game's network, the world's water and the masks would rework its track and time its buses again
   cs.api!.load(cs.emptyTrack!);
+  forgetTrackGround();
   loadStep("world water, terrain index and water masks"); // i18n-ignore
   // T-5453: none waits on another; T-3478: a stalled index holds the open no longer than its blocks may; the blocks
   // follow when it lands

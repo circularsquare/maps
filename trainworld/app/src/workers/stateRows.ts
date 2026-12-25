@@ -344,10 +344,10 @@ export class StateRows {
       else for (const id of tracks) this.tracksOwed?.add(id);
     }
     this.nameSent.clear();
-    // every line again after a load or repricing; every edge and node after a load, the focus's first in a rows state
+    // every line again after a load or a water mask; every edge and node after a load, the focus's first in a rows state
     const linesAll = touched[0] === ALL || (changed.length > 0 && changed[0] === ALL) || !this.lineKept.size;
     const all = touched[0] === ALL || !this.edgeRows.size || !this.tracksOwed;
-    // (repricing for water or terrain moves edge prices no edit touched: every record is visited then)
+    // (a water mask moves edge prices, node prices and lines' water no edit touched: every record is visited then)
     const walk = all || linesAll;
     const R = this.regions;
     const t = all ? undefined : touchedIds(touched);

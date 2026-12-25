@@ -27,6 +27,7 @@ export async function bundleWorker(appDir = path.resolve(here, '../../app')) {
     `export { movedPaths, NEED_SETTLE } from '${app}/src/workers/clockPatchLines.ts';`,
     `export { railsByPiece } from '${app}/src/workers/railPolylines.ts';`,
     `export { drawnEdge, isApart } from '${app}/src/map/networkEdges.ts';`,
+    `export { makeFrame } from '${app}/src/game/frame.ts';`,
     `export { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from '${app}/src/workers/infoRows.ts';`,
   ].join('\n');
   const bundle = await build({
@@ -50,14 +51,30 @@ export async function bundleWorker(appDir = path.resolve(here, '../../app')) {
   return { mod, url, code: entry.code, map };
 }
 
+/** A terrain file (sim `cost::ClassGrid`) of one class, 0 to 3, over the whole degree block round a point. */
+export function terrainBlock(lon, lat, cls) {
+  const N = 240, b = Buffer.alloc(24);
+  b.write('TWT1', 'latin1');
+  b.writeUInt32LE(N, 4);
+  b.writeUInt32LE(N, 8);
+  b.writeInt32LE(Math.floor(lon + 180) * N, 12);
+  b.writeInt32LE(Math.floor(lat + 90) * N, 16);
+  b.writeUInt32LE(N, 20);
+  const run = [cls];
+  let n = N * N;
+  for (; n > 0x7f; n >>= 7) run.push((n & 0x7f) | 0x80);
+  return new Uint8Array(Buffer.concat([b, Buffer.from([...run, n])]));
+}
+
 /** `playerSave`: the save is a player's. The first edit after loading is made 200 km from every line and told to its
  * `onFirst({ retimed, lines })` (how many of the lines had their times changed), the made network goes on the clear ground nearest
  * the busiest track, a waypoint is added halfway along the busiest line, the one with most stops and the loop with most stops, and
  * a stop of the busiest line is clicked, then twice in a row, its `onRows({ noted, read, left })` told
- * the lines the first of the two noted and those the second's rows state read and left. Without it edit-size.mjs gets the
+ * the lines the first of the two noted and those the second's rows state read and left. Last, a terrain block lands on a
+ * blueprint piece 200 km from every line. Without it edit-size.mjs gets the
  * steps its record was made with. */
 export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi, onPost, playerSave = null, onStep }) {
-  const { StateRows, PlatformLines, movedPaths, NEED_SETTLE, railsByPiece, drawnEdge, isApart,
+  const { StateRows, PlatformLines, movedPaths, NEED_SETTLE, railsByPiece, drawnEdge, isApart, makeFrame,
     EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } = mod;
 
   const rawApi = new TrackApi(-73.985, 40.758, true);
@@ -217,10 +234,10 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) out.set(li[i], rawApi.line_phases(li[i]).slice());
     return out;
   };
+  let farX = Infinity, farY = Infinity;
   if (playerSave) {
     syncState(false);
     const before = lineTimes(), ni = rawApi.nodes_info();
-    let farX = Infinity, farY = Infinity;
     for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) { farX = Math.min(farX, ni[i + NODE_COL.x]); farY = Math.min(farY, ni[i + NODE_COL.y]); }
     farY -= 200000;
     const far = Float64Array.of(0, 0, farX, farY, 0, 0, 0, farX + 3000, farY, 0);
@@ -426,6 +443,18 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
       const via = [id, p[i] >> 1, rawApi.line_path_tracks(id)[i] ?? 0, (w[2 * i] + w[2 * i + 1]) / 2];
       trial(name, a => a.via_path(...via), a => a.add_line_via(...via));
     }
+    // (last, since the block stays in the model)
+    lay([...free(farX, farY), ...free(farX + 3000, farY)], 2);
+    syncState(false);
+    const block = terrainBlock(...makeFrame({ kind: 'merc', lon: 0, lat: 0 }).toLonLat(farX + 1500, farY), 3);
+    // A build from before T-7737 has `blueprint_cost`, which the clock worker asked here.
+    const unbuilt = (a) => { if (a.blueprint_cost) return a.blueprint_cost(); const [total, built] = a.costs(); return total - built; };
+    measure('ground', () => {
+      const was = unbuilt(api);
+      if (!api.add_terrain(block)) throw new Error('ground: the block was refused');
+      if (!(unbuilt(api) > was)) throw new Error('ground: the block moved no price');
+      syncState(false);
+    });
   }
 
   rawApi.free();

@@ -19,7 +19,7 @@ import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
 import { countedSymbols, savedLineRecords } from "./clockEdits";
 import { goneLineFares, loadFares, startFares, tidyStationFares } from "./clockFares";
 import { settleOwedNow } from "./clockFollowUp";
-import { openNetwork } from "./clockGround";
+import { forgetTrackGround, openNetwork } from "./clockGround";
 import { openInactive, putInactive } from "./clockInactive";
 import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
@@ -462,6 +462,7 @@ export async function newGame(spec?: NewGameSpec) {
   cs.loan = null;
   const a = cs.api!;
   a.load(cs.emptyTrack!);
+  forgetTrackGround();
   a.set_right_hand(spec?.rightHand ?? true);
   a.set_cash(START_CASH);
   a.set_fleets(new Uint32Array(0));

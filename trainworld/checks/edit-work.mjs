@@ -92,6 +92,7 @@ async function runChildMode(buildDir, outFile, save) {
     mod,
     playerSave: { onFirst: (r) => { first = r; }, onRows: (r) => { nextClick = r; } },
     measure: (name, fn) => {
+      console.log(`${MARK}step ${++stepIdx} (${name})`);
       counts.fill(0n);
       fn();
       const funcs = {};
@@ -106,8 +107,6 @@ async function runChildMode(buildDir, outFile, save) {
         }
       }
       steps.push({ name, instrs, bytes, funcs });
-      stepIdx++;
-      if (stepIdx % 20 === 0) console.log(`${MARK}step ${stepIdx} (${name})`);
     },
   });
 

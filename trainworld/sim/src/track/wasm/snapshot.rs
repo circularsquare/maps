@@ -26,8 +26,8 @@ impl TrackApi {
     /// T-1382: the lines whose rows the state must read again since the last call, ascending, or
     /// `[u32::MAX]` for all of them: a line the service rebuilt, rescheduled or recomputed, or that
     /// the net was changed under (every edit's, undo's, preview's, refused edit's and settle's,
-    /// however many calls ago), or all after a load, a reload or edge prices worked out again for
-    /// water or terrain. The caller keeps the other lines' rows. T-4113: a noted line whose stamp (everything the
+    /// however many calls ago), or all after a load, a reload or a water mask that moved an
+    /// edge's price. The caller keeps the other lines' rows. T-4113: a noted line whose stamp (everything the
     /// rows read of it) is as at the last take is left out: a settle notes every line it scheduled, most unmoved.
     pub fn take_changed_lines(&mut self) -> Vec<u32> {
         let mut v = self.w.svc.take_changed();
