@@ -124,11 +124,12 @@ lto = true
 # WASM after a landing (T-5762). Never ships: 8800, publish and the benches build `wasm` (tools/snap_wasm.py).
 [profile.agent]
 inherits = "release"
-# T-5738: "off", not false: false still runs ThinLTO across the crate's own code units, which re-optimises all 16 after
-# any code edit (a 22-file edit: 374 s, 275 s with it off).
+# T-5738: "off", not false: false still runs ThinLTO across the crate's own code units, which re-optimises every unit
+# after any code edit (a 22-file edit: 374 s, 275 s with it off).
 lto = "off"
 incremental = true
-codegen-units = 16
+# Above the crate's unit count (about 730), so rustc merges none: merged into 16, every edit reshuffled them and nothing was reused.
+codegen-units = 4096
 # T-5463: opt-level 1 compiles several times faster than 3; debug = 0 keeps the PDB small. Not 0: the track suite
 # runs over five times slower there (T-5738).
 opt-level = 1
