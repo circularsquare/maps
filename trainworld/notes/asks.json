@@ -1,18 +1,1 @@
-[
-  {
-    "id": "a-2026-12-24-112",
-    "title": "Shorter route button: naming the direction",
-    "text": "'Trains will stop at {station} only towards {last stop}.' in place of 'only in the other direction'. OK?",
-    "since": "2026-12-24",
-    "by": "trainworld orchestrator 22",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-113",
-    "title": "Already a stop: keep it?",
-    "text": "It shows on a bus line's route near a station the line already stops at, off the stop's own dot, where a click does nothing. On the dot it says 'Click to remove the stop'. Keep it? I would.",
-    "since": "2026-12-24",
-    "by": "trainworld orchestrator 22",
-    "role": "main"
-  }
-]
+[]

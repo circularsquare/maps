@@ -49,7 +49,7 @@ Of the 11 lines: another platform at one or two stops on 4 (real-hon L34, C06 L4
 5. Anita's OK 12-24: "A shorter route would save {line} {time}." (question when nothing is built)
 6. Anita's OK 12-24: "Use new route" (its yes)
 7. Anita's OK 12-24: "{vehicle, select, tram {Trams} other {Trains}} will use another track at {stations}." (added to the question; for another platform, or another track at the same one)
-8. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will stop at {stations} only towards {stop}." (added to the question, once per direction; {stop} is the last stop that way. She asked what "the other direction" was relative to, 12-24; this wording is put to her)
+8. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will stop at {stations} only towards {stop}." (added to the question, once per direction; {stop} is the last stop that way. She asked what "the other direction" was relative to, 12-24; her OK to this wording 12-24)
 9. Anita's OK 12-24: "No shorter route found" (beside the button, until the next edit)
 
 Reused word for word: "{count, plural, one {A crossover} other {# crossovers}} would save {line} {time} here ({price}).", the same without a price where track isn't built yet, "Build crossover" / "Build crossovers", "Keep this way", "Built {count, plural, one {1 crossover} other {# crossovers}} for {price}". Changelog (schematic): "lines going the long way around have a button to find a shorter route".
