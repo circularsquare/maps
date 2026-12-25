@@ -6,7 +6,7 @@ Kept by the trainworld orchestrator, rewritten in place. No date: Anita hasn't n
 
 What 0.5.1 broke or left rough for players, and stop edits that don't stop a line. The new modes stay hidden until 0.6 (T-7581).
 
-## In already (34 changelog items for players)
+## In already (59 changelog items)
 
 Cities can be made inactive (T-7505), curves near stations (T-7617), stops added by quick clicks (T-7575), Expand all names the stations with no room
 (T-7675), the Vehicles list (T-7679), passing tracks next to a crossover or branch (T-7631), ferries around land (T-7622, T-5909), timetable fixes
@@ -14,25 +14,31 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 
 ## Still wanted in it
 
-| Task | For players | State 12-24 17:00 |
+| Task | For players | State 12-24 20:45 |
 |---|---|---|
 | T-7618, T-7639 | Editing stops doesn't stop a line | landed 12-24; one line of the big save hovers slower (T-7724) |
 | T-7654 | Lines at a junction keep their own headway | landed 12-24 |
 | T-7671 | A clearer alert where a line ends on bare track | landed 12-24 |
 | T-7677 | No false "figures stopped" notice | landed 12-24 |
 | T-6368 | Advanced track settings on an upright phone | landed 12-24 |
-| T-7681 | A long detour is named, with help | planned and checked |
+| T-7681 | A long detour is named, with a button that shortens it | plan being revised with the button; may wait for the update after |
 | T-7650 (P1) | Lines vanish from the map while clicking | landed 12-24; not proven on an affected computer, the reports of this release say if it happened |
 | T-7716 (P1) | Saving the schematic picture crashes | landed 12-24 (picture made in strips); the crash itself was never reproduced |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs a player's answer, or T-7693's finding |
 | T-7200, T-7725 | How long trains wait at the ends; shorter hover for reversing trains | landed 12-24 |
 | T-7726 | A stop you add always goes in | landed 12-24 |
-| T-7727 | Waypoints act like stops; crossover price shown in Edit stops | three landings planned; A next, B after T-7447's leftover |
-| T-7661 | A line made into a loop keeps its stops | review fixes, then the full suite |
-| T-7699 | Removing a port takes that stop off its lines | in work |
+| T-7727, T-7447 | Waypoints act like stops; crossover price shown in Edit stops | A landed; T-7447 in its tests; B next, C may wait |
+| T-7661 | A line made into a loop keeps its stops | landing |
+| T-7699 | Removing a port takes that stop off its lines | landed 12-24 |
 | T-7672 | Gaps in drawn lines at sharp corners | landed 12-24, she saw the pictures |
-| T-7729, T-7733 | "Money stands still." out again; lasting intercity note on phones | not started; both before this release |
-| T-7628 | Lost map graphics | count on 12-25 UTC says whether more is needed |
+| T-7729, T-7733 | "Money stands still." out again; lasting intercity note on phones | landed 12-24 |
+| T-7628, T-7759 (P1) | Lost map graphics: a computer opens lighter next time | planned and checked; texts to Anita; players' reports being compared |
+| T-7724, T-7744 | No long waits when pointing at a stop or waypoint | T-7724 being built, T-7744 planned; both before T-7727 B |
+| T-7739 | Lines get their trains back when track is freed | her yes; after T-7661 |
+| T-7740 | Deactivating cities saves a viewed network first | one more review round |
+| T-7762 | Delete takes the stretch that was clicked | being checked |
+| T-7667 | Passing tracks aren't laid where they can't join the line | being built |
+| no task | Schedules that went to zero, a line stuck until its stops were re-added, a region that never calculates | diagnosis running (notes/diag-players-2026-12-24.md) |
 
 ## Before publishing
 
