@@ -25,6 +25,8 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7818 | A longer platform grows to the free side | on master 580f6f136; full run going |
 | T-7831 | One notice with both costs when a construction buys trains | on master 4f9a08c82 |
 | T-7828 | Track drawn beside a curve follows it smoothly | last correction, then full run and Anita's Manila save |
+| T-7851 | The grey detour text gives the way trains really go (60 of 99 were false) | being built since 17:35 |
+| T-7852 | Taking a stop off and adding it back keeps a line's trains | cause being read |
 | T-7847 | Opening a 0.4 save never makes a line's way longer | the track lead is finding the cause; part of her stopping condition for detours |
 | T-7844 | Crossing tracks that don't connect say so | review found a real gap could lose its mark; simpler rule being built |
 | T-7845 | A broken line says what's wrong and what to build | waits for T-7387 to land (en.json), then starts; plan, texts and icons have Anita's yes |
