@@ -115,6 +115,12 @@ tools aim for where there is room stays (100 m trams, 135 m monorail). Loosened 
 curve of 18 m was the one every common low-floor tram takes (T-2997; the Combino takes 15, old networks 11 to 13); the
 ramp floors keep a ramp's speed from falling too far.
 
+The 15 m tram curve is where two players' asks land (from T-6306, closed 12-24 with "this will be in the modes
+update", her words as the orchestrator passed them): tighter corners for Vienna (report 1796614894) and loops of
+about 14 m (request g263). It is landing 8, for both tram kinds, a table value under the switch, so it reaches players
+with 0.6. A corner at 15 m is taken at about 15 km/h (16 at 18 m). The loop ask is met only nearly: a 14 m loop still
+won't draw. 15 is her number (12-24); going to 14 later is one value in the kind table.
+
 **Upkeep by use.** Figures in day money.
 - Track: a kind's flat rate drops by its cut, at every level, and single track takes its usual share of the result:
   (the kind's rate minus the kind's cut) times the track share. The cut is $20k a km for regular, high-speed,
