@@ -1,0 +1,10 @@
+Neither landing of [T-7817-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7817-plan.md) touches edits, undo/redo stacks, money, blueprint marks, track/station geometry, or line routes—only view culling (landing 1) and camera-move bubble/label updates plus inactive-city coloring (landing 2).
+
+Checked the undo/redo and in-flight train-work boundaries it crosses:
+- **Network swap on edit, undo, or redo:** [renderer.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/renderer.ts#L757-L774) swaps `this.net`; [trainCull.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainCull.ts#L129-L174) and [trainCull.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainCull.ts#L239) re-run `syncNetwork` and reset the camera key whenever `this.net !== n`, clearing the new per-line and per-block visibility caches. `StationIndex.syncNetwork` in [stationCull.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationCull.ts#L87-L97), `pickStrokes` in [rendererStrokes.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererStrokes.ts#L496-L555), and `drawBand` in [toolMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/toolMarks.ts#L64-L117) keep no new undo-sensitive state.
+- **Train work still arriving:** [rendererTrains.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererTrains.ts#L330-L393) stages/replaces `rnd.trips` unchanged. Lines with no trips or hidden lines are skipped before being marked off, so they remain unasked and are tested once trips appear or the line is shown again.
+- **Landing 2:** the effects in [intercityView.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/intercityView.ts#L553-L595) still trigger `build` and `settleLabels` on input changes, and `isInactive` in [inactiveCities.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/inactiveCities.ts#L1-L16) is read live at draw time and only changes while opening a game.
+
+(Note: I did not verify the geometry math itself, only undo/redo behavior.)
+
+MISSED: none

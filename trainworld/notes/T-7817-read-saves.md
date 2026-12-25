@@ -1,0 +1,8 @@
+No old-save or load-path misses found in either landing of [T-7817-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7817-plan.md).
+
+- Neither landing modifies save format, headers, load/save code, repairs on load, blueprints, lines, routes, trains, or money; all edits are in map culling/drawing, label layout/measurement, and bubble/inspector display.
+- On an older save without `SaveHeader.inactive` ([saveFile.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/saveFile.ts#L197-L199)), `openInactive` clears `inactive` to empty ([clockInactive.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockInactive.ts#L19-L25)), so `isInactive` ([inactiveCities.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/inactiveCities.ts#L16)) returns `false` for every city and `zoneColour` leaves colors unchanged.
+- On a save with `inactive` cities, `clockClient.ts` applies `setInactive` on load ([clockClient.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L1172-L1174)); `intercityView.ts` rebuilds when `mapBlank` clears ([intercityView.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/intercityView.ts#L553-L570)) and reads `isInactive` fresh when drawing (and `CityInspector` already reads it during render at [CityInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/CityInspector.tsx#L108)).
+- Saving and reloading is unaffected by any cached state (`TrainIndex`/`StationIndex` reset on a new `NetworkBuffers`, `textWidth` depends only on font and text, and label offsets are rebuilt on settle).
+
+MISSED: none
