@@ -123,6 +123,22 @@ export function screenBounds(map: MlMap, box: readonly [number, number, number, 
 
 export interface LabelFont { ctx: CanvasRenderingContext2D; h: number }
 let fontCtx: CanvasRenderingContext2D | null | undefined;
+let measuredFont = "", fontHeight = 0;
+const widths = new Map<string, number>();
+// A downloaded face can replace the fallback without changing the CSS font string.
+if (typeof document !== "undefined") document.addEventListener("tw-fontchange", () => { measuredFont = ""; });
+
+export function textWidth(font: LabelFont, text: string): number {
+  const key = text.trim();
+  let w = widths.get(key);
+  if (w === undefined) {
+    w = Math.round(font.ctx.measureText(key).width);
+    if (widths.size >= 4096) widths.clear();
+    widths.set(key, w);
+  }
+  return w;
+}
+
 /** The size of a map name from the canvas, not from the page: the first read of a new element's
  * offsetWidth forces a layout of every name (T-1505, T-2749). Null where the canvas cannot say. */
 export function labelFont(plane: HTMLElement): LabelFont | null {
@@ -130,8 +146,13 @@ export function labelFont(plane: HTMLElement): LabelFont | null {
   if (!fontCtx) return null;
   const cs = getComputedStyle(plane);
   const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui")) || 1;
-  fontCtx.font = `${12 * ui}px ${cs.fontFamily}`;
-  const m = fontCtx.measureText("Hg"); // i18n-ignore: diagnostics, not shown to players
-  const h = parseFloat(cs.lineHeight) || m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+  const font = `${12 * ui}px ${cs.fontFamily}`;
+  if (font !== measuredFont) {
+    measuredFont = fontCtx.font = font;
+    widths.clear();
+    const m = fontCtx.measureText("Hg"); // i18n-ignore: diagnostics, not shown to players
+    fontHeight = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+  }
+  const h = parseFloat(cs.lineHeight) || fontHeight;
   return Number.isFinite(h) && h > 0 ? { ctx: fontCtx, h: Math.round(h) } : null;
 }

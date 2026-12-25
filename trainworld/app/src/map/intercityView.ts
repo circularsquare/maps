@@ -23,7 +23,7 @@
 // Asked for, not pushed, and asked again whenever `demandView` changes, keeping the last answer
 // meanwhile.
 
-import { t as tr, tSeries } from "../i18n";
+import { language, t as tr, tSeries } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { computed, effect, signal, untracked } from "@preact/signals";
 import { mapBlank, tripsOff, zoneLoads } from "../game/loading";
@@ -36,7 +36,8 @@ import { cityDemandViews, demandView, intercityDemand, INTERCITY_PLACES, interci
 import { builtCities } from "../game/worldTotals";
 import { ROW, rowKinds, shownMarket, Z, zoneOf, zoneRowOf, type MarketPairs } from "../game/corridorFigures";
 import { count } from "../game/format";
-import { BUBBLE_ALPHA, bubbleColour, purposeColour3, purposeSchemeOn, rgb, setBubbleColours, setBubbleShade, START_TIER_FILL, UNBUILT_FILL } from "../game/palette";
+import { BUBBLE_ALPHA, bubbleColour, purposeColour3, purposeSchemeOn, rgb, setBubbleColours, setBubbleShade, shareUnknown, START_TIER_FILL, UNBUILT_FILL } from "../game/palette";
+import { inactiveCities, isInactive } from "../game/inactiveCities";
 import { openedZones } from "../game/openedZones";
 import { lineSetUp, startTier, type StartTier } from "../game/startDifficulty";
 import { PURPOSE_CLASS, purposeWords, type PurposeKey } from "../game/purposes";
@@ -48,7 +49,7 @@ import { localModes, modeBar, purposeLines } from "./modeBar";
 import { zoneTransit } from "../game/transitModes";
 import { addFinder, discAt, pointerAt, refreshHover } from "./demandHover";
 import { BUBBLE_BASE, bubbleLevel, LINE, splitEdge, type DemandOverlay } from "./demandOverlay";
-import { labelFont, type LabelFont } from "./labelLayout";
+import { labelFont, textWidth, type LabelFont } from "./labelLayout";
 import { anchor, kAtLat, pxPerUnitAt, toLocal, toLngLat, type Anchor } from "./geo";
 import { hiddenOnGlobe } from "./live";
 import { pickingCities } from "./cityPicks";
@@ -125,6 +126,12 @@ const UNBUILT_EDGE = 1.25;
 const UNBUILT_GROW = 1.25;
 /** Most place labels on screen at once, the biggest first (T-493). */
 const MAX_LABELS = 8;
+const LABEL_OFFSET = 5;
+const zoomTenth = (zoom: number) => Math.round(zoom * 10);
+
+export function zoneColour(id: string, rail: number, walk: number, all: number, none: number) {
+  return isInactive(id) ? shareUnknown() : bubbleColour(rail, walk, Math.max(0, all - rail - walk - none), none);
+}
 /** T-4140: a selection's far 6 km zones in its own zone are drawn from this far from its busiest cell, metres:
  * where the local everyday outings have tapered out (the market's onset, twice ONSET_KM in sim intercity.rs). */
 const OWN_FAR_M = 50_000;
@@ -208,14 +215,13 @@ function lngLats(m: Marks): Float64Array {
   return a;
 }
 
-/** [west, south, east, north] of the discs whose labels can still be on the page (a screen's width
- * beyond each side, plus the biggest disc's radius), when the map is flat and north-up; else null. */
+/** [west, south, east, north] of discs whose labels can fit on a flat north-up map. */
 function flatBox(map: MlMap, W: number, H: number, m: Marks, k: number): [number, number, number, number] | null {
   if (map.getBearing() !== 0 || map.getPitch() !== 0 || (map.getProjection()?.type ?? "mercator") !== "mercator") return null;
   let rMax = 0;
   for (let i = 0; i < m.discs.length / DISC; i++) rMax = Math.max(rMax, m.discs[i * DISC + 2]);
-  rMax *= k;
-  const nw = map.unproject([-W - rMax, -H - rMax]), se = map.unproject([2 * W + rMax, 2 * H + rMax]);
+  const pad = rMax * k + LABEL_OFFSET;
+  const nw = map.unproject([-pad, -pad]), se = map.unproject([W + pad, H + pad]);
   // a view that wraps past the antimeridian, or out of the poles, is left to the full pass
   if (nw.lng < -180 || se.lng > 180 || !(se.lat > -85) || !(nw.lat < 85)) return null;
   return [nw.lng, se.lat, se.lng, nw.lat];
@@ -233,13 +239,32 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
    * has one per zone, and making them all took 10-20 ms a render) */
   let texts: (string | (() => string))[] = [];
   let viewW = map.getContainer().clientWidth, viewH = map.getContainer().clientHeight;
-  const labelPool: { el: HTMLElement; text: string; tf: string; shown: boolean }[] = [];
+  type Slot = { el: HTMLElement; text: string; tf: string };
+  const labelPool: Slot[] = [];
+  const placed: { slot: Slot; ll: [number, number]; dx: number; dy: number }[] = [];
+  let settledCentre = map.getCenter();
+  const position = (slot: Slot, x: number, y: number) => {
+    const tf = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    if (slot.tf !== tf) slot.el.style.transform = slot.tf = tf;
+    slot.el.style.display = "";
+  };
+  const followLabels = () => {
+    for (const { slot, ll, dx, dy } of placed) {
+      if (hiddenOnGlobe(...ll)) slot.el.style.display = "none";
+      else {
+        const p = map.project(ll);
+        position(slot, p.x + dx, p.y + dy);
+      }
+    }
+  };
   const onResize = () => {
     const c = map.getContainer();
     viewW = c.clientWidth; viewH = c.clientHeight;
-    placeLabels();
+    settleLabels();
   };
-  const placeLabels = () => {
+  const settleLabels = () => {
+    settledCentre = map.getCenter();
+    placed.length = 0;
     const used: { x: number; y: number; w: number; h: number; px: number; py: number }[] = [];
     if (marks) {
       // discs run biggest first, so the cap keeps the biggest on screen (T-493)
@@ -259,34 +284,36 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
         if (box && (ll[0] < box[0] || ll[0] > box[2] || ll[1] < box[1] || ll[1] > box[3])) continue;
         if (hiddenOnGlobe(ll[0], ll[1])) continue;
         const p = map.project(ll);
-        const r = marks.discs[i * DISC + 2] * k;
-        if (used.some((a) => Math.hypot(a.px - p.x, a.py - p.y) < LABEL_SEPARATION) || p.x < -r - W || p.x > W + r + W || p.y < -r - H || p.y > H + r + H) continue;
+        const offset = marks.discs[i * DISC + 2] * k + LABEL_OFFSET;
+        if (p.x < -offset || p.x > W + offset || p.y < -offset || p.y > H + offset) continue;
+        if (used.some((a) => Math.hypot(a.px - p.x, a.py - p.y) < LABEL_SEPARATION)) continue;
         const tx = texts[i], text = typeof tx === "function" ? (texts[i] = tx()) : tx;
-        const f = (font ??= labelFont(labels));
+        if (font === undefined) font = labelFont(labels);
         let slot = labelPool[used.length];
         if (!slot) {
           const el = document.createElement("div");
           el.className = "intercity-label";
           labels.appendChild(el);
-          labelPool.push((slot = { el, text: "", tf: "", shown: true }));
+          labelPool.push((slot = { el, text: "", tf: "" }));
         }
         // the canvas gives the size without the layout that a read after a write forces (T-2749); 2 px of padding each side
-        if (!f && slot.text !== text) slot.el.textContent = slot.text = text;
-        const w = f ? Math.round(f.ctx.measureText(text.trim()).width) + 4 : slot.el.offsetWidth, h = f ? f.h : slot.el.offsetHeight;
-        const positions = [[p.x + r + 5, p.y - h / 2], [p.x - w - r - 5, p.y - h / 2], [p.x - w / 2, p.y + r + 5], [p.x - w / 2, p.y - h - r - 5]];
+        if (!font) {
+          slot.el.style.display = "";
+          if (slot.text !== text) slot.el.textContent = slot.text = text;
+        }
+        const w = font ? textWidth(font, text) + 4 : slot.el.offsetWidth, h = font ? font.h : slot.el.offsetHeight;
+        const positions = [[p.x + offset, p.y - h / 2], [p.x - w - offset, p.y - h / 2], [p.x - w / 2, p.y + offset], [p.x - w / 2, p.y - h - offset]];
         const at = positions.find(([x, y]) => x >= 0 && y >= 0 && x + w <= W && y + h <= H && !used.some(a => x < a.x + a.w + LABEL_GAP_X && x + w + LABEL_GAP_X > a.x && y < a.y + a.h + LABEL_GAP_Y && y + h + LABEL_GAP_Y > a.y));
         if (at) {
           if (slot.text !== text) slot.el.textContent = slot.text = text;
-          if (!slot.shown) { slot.el.style.display = ""; slot.shown = true; }
-          const tf = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
-          if (slot.tf !== tf) slot.el.style.transform = slot.tf = tf;
+          position(slot, at[0], at[1]);
+          placed.push({ slot, ll, dx: at[0] - p.x, dy: at[1] - p.y });
           used.push({ x: at[0], y: at[1], w, h, px: p.x, py: p.y });
         }
       }
     }
     for (let i = used.length; i < labelPool.length; i++) {
-      const slot = labelPool[i];
-      if (slot.shown) { slot.el.style.display = "none"; slot.shown = false; }
+      labelPool[i].el.style.display = "none";
     }
   };
   const label = (text: string | (() => string)) => { texts.push(text); };
@@ -359,7 +386,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     // T-2748: a zoom step reuses the points and, within a tenth of a zoom level, their spacing; only the discs change
     const inputs = [pairsIn, own, row, local, opened, tiered, loads, day, shownRealms.peek()];
     const zoom = map.getZoom();
-    const zq = Math.round(zoom * 10);
+    const zq = zoomTenth(zoom);
     if (!cityPoints || inputs.some((x, k) => x !== cityPoints!.inputs[k])) {
       cityPoints = { inputs, all: CITIES.flatMap((c) => {
       const isOwn = c === own;
@@ -423,12 +450,15 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     const size = display.peek().bubbleSize * BUBBLE_BASE;
     points.forEach((p, i) => {
       const [x, y] = toLocal(p.city.center[0], p.city.center[1], a);
-      const c = p.unbuilt ? (p.tier ? tierDot[p.tier] : dot) : bubbleColour(p.rail, p.walk, Math.max(0, p.all - p.rail - p.walk - p.none), p.none);
+      const inactive = isInactive(p.city.id);
+      const c = p.unbuilt ? (p.tier && !inactive ? tierDot[p.tier] : dot) : zoneColour(p.city.id, p.rail, p.walk, p.all, p.none);
+      const outline = p.isOwn ? 2 : 1;
+      const edge = p.unbuilt ? UNBUILT_EDGE : inactive ? outline : edgeOf(outline, p.rail, p.all);
       let r = Math.sqrt(p.all / (own ? SELECTED_TRIPS_PER_PX2 : TRIPS_PER_PX2)) * zoomScale / pxPerUnit;
       // T-976: a zone not opened is a dot of half the radius it would have, in whole CSS px, at least 2
       // so its 1 px outline leaves some fill; then a quarter bigger (T-1886: beside the opened zones' bubbles it read small)
       if (p.unbuilt) r = (UNBUILT_GROW * Math.max(2, Math.floor((r * pxPerUnit * size) / 2))) / (pxPerUnit * size);
-      discs.set([x, y, r, c[0] / 255, c[1] / 255, c[2] / 255, p.unbuilt ? 1 : BUBBLE_ALPHA, p.unbuilt ? UNBUILT_EDGE : edgeOf(p.isOwn ? 2 : 1, p.rail, p.all)], i * DISC);
+      discs.set([x, y, r, c[0] / 255, c[1] / 255, c[2] / 255, p.unbuilt ? 1 : BUBBLE_ALPHA, edge], i * DISC);
       label(() => tr("intercityView.label", { name: tPlace(p.city.id, p.city.name), count: count(p.all) }));
     });
     const first = points.findIndex((p) => p.isOwn);
@@ -446,12 +476,13 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     }
   };
 
-  /** The marks and labels of what is on show; the labels follow the marks (`placeLabels`). */
+  let builtZoom = map.getZoom();
   const render = () => {
     build();
-    placeLabels();
+    settleLabels();
   };
   const build = () => {
+    builtZoom = map.getZoom();
     marks = null;
     texts = [];
     view.setLines("inter", null);
@@ -555,6 +586,8 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     display.value.commuters;
     mapShade.value;
     openedZones.value; // T-976: a zone opening turns its dot into a bubble
+    inactiveCities();
+    language.value; // Names can first be translated on a camera move outside this effect.
     lineSetUp.value; // T-2690: the dots' start tier colours go with the first line set up
     setBubbleShade(mapShade.value);
     setBubbleColours(display.value.bubbleColours, display.value.rampFrom, display.value.rampTo);
@@ -568,12 +601,30 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     farAreaPerTrip.value;
     render();
   });
-  map.on("zoom", render);
   const zoomed = () => { const z = map.getZoom() <= OVERVIEW_ZOOM; if (z !== zoomedOut.peek()) zoomedOut.value = z; };
   map.on("zoom", zoomed);
   zoomed();
-  map.on("move", placeLabels);
+  map.on("move", () => {
+    const z = map.getZoom();
+    // A globe pan drifts in zoom. Never carry labels across a change of disc set.
+    if (zoomTenth(z) !== zoomTenth(builtZoom)
+      || (z < CITY_MARKS_MIN_ZOOM) !== (builtZoom < CITY_MARKS_MIN_ZOOM)
+      || (z <= OVERVIEW_ZOOM) !== (builtZoom <= OVERVIEW_ZOOM)
+      || (z <= CITY_BUBBLE_ZOOM) !== (builtZoom <= CITY_BUBBLE_ZOOM)
+      || bubbleLevel(z) !== bubbleLevel(builtZoom)) return render();
+    if (Math.abs(z - builtZoom) >= 1 / 50) {
+      const previous = cityPoints;
+      build();
+      if (cityPoints !== previous) return settleLabels();
+    }
+    if (!texts.length) return;
+    const p = map.project(settledCentre);
+    if (Math.abs(p.x - viewW / 2) >= viewW / 4 || Math.abs(p.y - viewH / 2) >= viewH / 4) settleLabels();
+    else followLabels();
+  });
+  map.on("moveend", render);
   map.on("resize", onResize);
+  document.addEventListener("tw-fontchange", settleLabels);
 
   effect(() => {
     const r = intercityDemand.value;
@@ -598,7 +649,8 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   addFinder(5, (p) => {
     if (!marks) return null;
     const i = discAt(marks.discs, p, marks.anchor, view.bubbleSize);
-    const tag = i < 0 ? null : marks.tags[i];
+    if (i < 0 || (marks.cities && isInactive(marks.cities[i]))) return null;
+    const tag = marks.tags[i];
     return typeof tag === "function" ? tag() : tag;
   });
 

@@ -426,7 +426,7 @@ inspector lists no commuters or inter-city riders [T-1812].
   labelled bubbles [T-4140].
 - Above zoom 9.5 every far 6 km zone with trips is a disc at its position. At 9.5 and below they
   become one labelled bubble per other zone at its registry centre, names and
-  daily totals as labels that avoid each other and stay on screen, at most eight at once, the biggest
+  daily totals as labels placed to avoid each other and fit on screen, at most eight at once, the biggest
   first (T-493), no two labelled bubbles closer than 130 px and no two labels closer than 28 px
   sideways or 16 px up and down (T-1050). Both are drawn as the selection's far end in its own
   zone is [T-1246, `farAreaPerTrip` in `map/intercityView.ts`]: on its area per trip at twice the
@@ -466,6 +466,13 @@ and other places" (every kind: long trips, commutes and everyday trips across it
 alone, never on what is on screen [T-525, T-530]: 60,000 trips a day per px² of bubble area at
 zoom 6.5 (`TRIPS_PER_PX2`, `SCALE_ZOOM`), before the size slider, the radius times
 2^(0.35 x (zoom - 6.5)) (`ZOOM_GROWTH`), so bubbles shrink somewhat as the map zooms out.
+While panning, names move with their bubbles and may slide off screen. They settle again after
+a quarter of the view, at each rounded tenth of zoom and when movement stops [T-7817].
+
+Inactive cities have no bubble hover, including with another city selected. Their bubbles keep
+their size and opacity but are plain grey, as are their lines to the selection and their city
+inspector title marks. An unopened inactive city keeps its white overview dot [T-7817].
+
 A zone the game has not opened (not the start zone, not reached by a station and not crossed by built track: `openedZones`, game/openedZones.ts, T-1047) is not a bubble but a dot, half the radius it would have, floored to whole CSS px and at least 2 px, then 1.25 times that (`UNBUILT_GROW`, T-1886), filled white, opaque, with a 1 px medium grey outline, #8c8c8c in both themes (`UNBUILT_RIM`; hover unchanged) [T-976, T-1120, T-2391]; it turns into a bubble when the zone opens. Until the game has a line set up (running, with a train or bus at some level: `lineSetUp`, game/startDifficulty.ts) the dot is filled by its start tier instead of white, green easy, yellow medium, red hard (`START_TIER_FILL`: #62ad61, the crowding ramp's #d8b425 and #e95f5a, the green and red lighter than the ramp's so they sit nearer the yellow [T-2748]), and its hover ends "Easy start", "Medium start" or "Hard start" (zones.md "Start tiers") [T-2690]. A dot within 20 px (centre to centre) of a bigger zone's dot or bubble is left out (`DOT_GAP`) [T-1133], so a dense realm zoomed out shows its biggest cities and more appear closer in; opened zones' bubbles are never left out. With a zone selected the bubbles are the trips to and from it as before, none for a zone of under half a trip with it [T-1246].
 Homes and Destinations look the same, and both work zoomed out even over dead space, where
 the buttons are otherwise off; a start on the world map turns the bubbles on [T-801], as does every new game: on Homes in a new game with the tutorial, else on Destinations [T-1441, T-2685]. Under a local purpose the focused zone's own

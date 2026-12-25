@@ -12,9 +12,9 @@ import { count, exact } from "../../game/format";
 import { zoneLoads } from "../../game/loading";
 import { t, tSeries } from "../../i18n";
 import { tPlace } from "../../i18n/places";
-import { BUBBLE_ALPHA, bubbleColour, setBubbleColours, setBubbleShade } from "../../game/palette";
+import { BUBBLE_ALPHA, setBubbleColours, setBubbleShade } from "../../game/palette";
 import { display, purposeFilter, mapShade, shownDayPhrase } from "../../game/ui";
-import { MIN_PAIR_TRIPS } from "../../map/intercityView";
+import { MIN_PAIR_TRIPS, zoneColour } from "../../map/intercityView";
 import { localModes } from "../../map/modeBar";
 import { goTo } from "../Search";
 import { Icon, SegBar } from "../widgets";
@@ -86,7 +86,7 @@ export function CityInspector({ id }: { id: string }) {
   const d = display.value;
   setBubbleShade(mapShade.value);
   setBubbleColours(d.bubbleColours, d.rampFrom, d.rampTo);
-  const mix = bubbleColour(rail, walk, Math.max(0, interAll + localAll - rail - walk - none), none);
+  const mix = zoneColour(id, rail, walk, interAll + localAll, none);
   const filter = purposeFilter.value;
   const drawn = filter === "all";
   const top = places.filter(([, p]) => p.all >= MIN_PAIR_TRIPS).slice(0, 3); // T-2770

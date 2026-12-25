@@ -508,6 +508,11 @@ Web first, so it can be shared as a link.
   resources one by one every frame, station names too for any camera change but a flat pan,
   T-1614, T-1657, T-1621; zone loading bars are placed on every move, so they hold their spot through a zoom, T-1804); the platform crowds; the station sounds and faces sample
   half as often; the Lines tab's live counts wait.
+  Intercity bubbles [T-7817] rebuild on input changes, a zoom change of 1/50 level, a change
+  of zoom band or rounded tenth, and at move end. The rounded tenth controls dot spacing.
+  Names keep their pixel offsets between placements. They settle on input or font changes,
+  resize, a change of band or rounded tenth, a quarter-view pan, and at move end.
+  Station and intercity names share up to 4,096 measured widths for the current font.
 - **A hidden page** [T-826; notes/T-826.md]: the browser stops animation frames and slows the main
   thread's timers to once a second (once a minute after five hidden minutes); worker timers run on
   at nearly full rate. With "Run in background" off (the default) the clock freezes while hidden, so

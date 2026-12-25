@@ -21,7 +21,7 @@ import { NameIndex, labelGroups, linesAt, type NameGroup, type NameOp } from "./
 import { anchor, toLocal } from "./geo";
 import type { Overlay } from "./overlay";
 import { PlaceThrottle } from "./moving";
-import { BoxGrid, MIN_LABEL_ZOOM, BUS_NAME_ZOOM, labelFont, type LabelFont, TRAM_NAME_ZOOM, labelPadding } from "./labelLayout";
+import { BoxGrid, MIN_LABEL_ZOOM, BUS_NAME_ZOOM, labelFont, textWidth, type LabelFont, TRAM_NAME_ZOOM, labelPadding } from "./labelLayout";
 import { styleUp } from "./styleReady";
 import { plainBoxHalfPx } from "./stationGeometry";
 import { afterPaint } from "../game/busy";
@@ -424,7 +424,7 @@ export class StationLabels {
       if (!l.w) {
         if (metrics === undefined) metrics = labelFont(this.plane);
         if (metrics) {
-          l.w = Math.round(metrics.ctx.measureText((l.el.textContent ?? "").trim()).width);
+          l.w = textWidth(metrics, l.el.textContent ?? "");
           l.h = metrics.h;
         } else {
           l.w = l.el.offsetWidth;
