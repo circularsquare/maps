@@ -46870,6 +46870,14 @@
       {
         "name": "Dusseldorf",
         "regionName": "Dusseldorf region"
+      },
+      {
+        "name": "Hong Kong",
+        "regionName": "Hong Kong region"
+      },
+      {
+        "name": "Singapore",
+        "regionName": "Singapore region"
       }
     ],
     "rule": {
@@ -47241,9 +47249,6 @@
         "tur|vai": 0.6518625494204144,
         "vai|vao": 0.8600689348802656,
         "vai|veb": 0.8398291248029144,
-        "dog|hon": 0.060660164837171175,
-        "hon|shz": 0.2952807437929306,
-        "hon|zhu": 0.050367310225768944,
         "aag|frr": 0.7654769773282936,
         "aag|oru": 0.15043163145405933,
         "bdz|lum": 0.6405374715941985,
@@ -47263,7 +47268,10 @@
         "rut|zur": 0.275171695047694,
         "rve|stg": 0.6477223599552699,
         "rve|tgu": 0.6148795997872144,
-        "rve|zur": 0.6152863005871447
+        "rve|zur": 0.6152863005871447,
+        "dog|hon": 0.06104713028092078,
+        "hon|shz": 0.31556100674842347,
+        "hon|zhu": 0.05079014969240591
       }
     }
   },
@@ -57114,31 +57122,6 @@
       "country": "US",
       "localTrips": 3891221.0,
       "realm": "us-northeast"
-    },
-    {
-      "id": "hon",
-      "name": "Hong Kong",
-      "origin": {
-        "lon": 114.2301,
-        "lat": 22.3168
-      },
-      "center": [
-        114.15828,
-        22.28183
-      ],
-      "zoom": 11.2,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        113.819,
-        22.137,
-        114.462,
-        22.581
-      ],
-      "place": 3655,
-      "country": "HK",
-      "localTrips": 18978951.0,
-      "realm": "cn-south"
     },
     {
       "id": "mon",
@@ -100097,31 +100080,6 @@
       "country": "LT",
       "localTrips": 297018.0,
       "realm": "baltic"
-    },
-    {
-      "id": "sin",
-      "name": "Singapore",
-      "origin": {
-        "lon": 103.9026,
-        "lat": 1.3952
-      },
-      "center": [
-        103.85191,
-        1.28992
-      ],
-      "zoom": 11.2,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        103.587,
-        1.191,
-        104.052,
-        1.49
-      ],
-      "place": 7422,
-      "country": "SG",
-      "localTrips": 16916420.0,
-      "realm": "malaysia"
     },
     {
       "id": "gut",
@@ -175291,6 +175249,56 @@
       "country": "DE",
       "localTrips": 5540877.0,
       "realm": "germany"
+    },
+    {
+      "id": "hon",
+      "name": "Hong Kong",
+      "country": "HK",
+      "origin": {
+        "lon": 114.2301,
+        "lat": 22.3168
+      },
+      "center": [
+        114.2301,
+        22.3168
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        113.819,
+        22.137,
+        114.462,
+        22.581
+      ],
+      "place": 11713,
+      "localTrips": 19534513.0,
+      "realm": "cn-south"
+    },
+    {
+      "id": "sin",
+      "name": "Singapore",
+      "country": "SG",
+      "origin": {
+        "lon": 103.9026,
+        "lat": 1.3952
+      },
+      "center": [
+        103.9026,
+        1.3952
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        103.587,
+        1.191,
+        104.061,
+        1.49
+      ],
+      "place": 11714,
+      "localTrips": 17011142.0,
+      "realm": "malaysia"
     }
   ]
 }

@@ -372,7 +372,6 @@
 "ata": ["Vineland", "Egg Harbor Township", "Atlantic City", "Millville", "Bridgeton", "Hamilton Township"],
 "lcs": ["Reading", "Lancaster", "Lebanon"],
 "cud": ["Portland", "Lewiston", "Bangor", "South Portland", "Auburn"],
-"hon": ["香港 Hong Kong", "Discovery Bay", "愉景灣 Discovery Bay"],
 "mon": ["Laval", "Longueuil", "Terrebonne", "Repentigny", "Saint-Jérôme"],
 "ota": ["Cornwall", "Clarence-Rockland", "City of Clarence-Rockland", "Brockville", "City of Brockville"],
 "sth": ["Niagara Falls", "Welland"],
@@ -1638,7 +1637,6 @@
 "vim": ["Daugavpils", "Rēzekne", "Valmiera", "Ogre"],
 "kuz": ["Liepāja", "Ventspils"],
 "ute": ["Utena", "Visaginas", "Sniečkus"],
-"sin": ["Republic of Singapore"],
 "gut": ["Ciudad de Guatemala", "Guate", "Nueva Guatemala de la Asunción", "Villa Nueva", "VN", "Mixco"],
 "mlc": ["Concepción Tutuapa"],
 "mze": ["Santo Domingo Suchitepéquez"],
@@ -4098,5 +4096,7 @@
 "csa": ["Bhimeshwar", "भीमेश्वर", "Charikot"],
 "tyg": ["त्रियुगा"],
 "mun": ["München", "Freising", "Dachau", "Erding", "Germering", "Fürstenfeldbruck"],
-"dus": ["Wuppertal", "Solingen", "Neuss", "Ratingen", "Velbert"]
+"dus": ["Wuppertal", "Solingen", "Neuss", "Ratingen", "Velbert"],
+"hon": ["香港 Hong Kong", "Discovery Bay", "愉景灣 Discovery Bay"],
+"sin": ["Republic of Singapore"]
 }
