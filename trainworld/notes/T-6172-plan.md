@@ -1,0 +1,109 @@
+# T-6172 plan: Construct for everything selected
+
+Track lead, 2026-12-25. Her words: 12-11, for later: with several blueprints selected, a Construct button that builds just the selected ones. 12-25 12:40, with a picture of 28 pieces
+boxed with the 4 key: "i thought we added a feature to like construct a selection? this seems ot not work with the "4" key box select thing. like there should be a contsruct button here."
+
+App only: no Rust, no save change, no track rule row added, changed or removed. One landing.
+
+## Model
+
+**Invariant: the selection bar's Construct builds and prices exactly the blueprint in the pick.** Today `pickedState.construct` is one piece's id and is null for any other pick, though the
+sim's `construct`, `construct_cost` and `selection_ground` already take lists of pieces and stations. So the one id becomes the two lists, and the price question takes the same two lists.
+The `piece` and `station` price targets are the one-item cases of that and go. Nothing simpler works: the button needs the lists, and a price asked piece by piece and summed would be wrong
+(junctions, trains and crossovers are priced on the whole edit).
+
+Rows it enforces, unchanged: R78 ("A station and its track are built and switched on or off separately; Construct on a line includes track under its stops, on a piece builds that piece alone.")
+and R81 ("Construct all builds what is switched on; Construct builds the selected line, station or piece either way.").
+
+## The questions, settled
+
+- **What is built:** every picked piece with blueprint track in it (`hasBlueprint`: a blueprint piece, or a built one with tracks added, only those tracks) and every picked station that is
+  blueprint. Disabled ones too, by R81: picking is the player's act, and the hover's price includes them.
+- **Half inside the box:** nothing new. A box picks only pieces with both ends inside (T-2019, hers) and the stations inside; the white outline is what gets built. Crossovers are pieces like
+  any other. A station whose track is outside the pick is built without it, and the other way round (R78). Zoomed out past where stations are drawn a box picks no stations, as for Remove and Disable.
+- **Lines:** a line starts running once all it needs is built, as with any Construct. Crossovers a running line then needs come along and are in the price, since the price trials the same edit.
+- **Price:** in the hover, "Construct for $77M", as for one piece.
+- **Built and blueprint together:** a pick is one kind (`onlyOneKind`, hers, T-829): any blueprint in it drops the built track. So Construct and Rebuild show side by side only on a pick of built
+  track where some piece has added tracks, as T-7431 does for one piece. A built piece's added tracks still drop out of a pick that also holds blueprint pieces; they aren't outlined either.
+- **One track of each piece picked:** Construct builds every blueprint track on those pieces, as for one piece today (the sim builds by piece).
+- **Refused or too dear:** the whole Construct is refused with the reason, as Construct blueprints does. No new refusal.
+
+## Changes
+
+1. `app/src/game/blueprintPick.ts` `pickedState`: `construct` becomes `{ edges, stations } | null`, filled in the passes over the pick it already makes; null when both are empty. A pick of
+   stations alone counts.
+2. `app/src/workers/protocolEdits.ts` `ClockQuery` `constructCost`: targets `piece` and `station` become one, `pick`, with `edges` and `stations`. `app/src/workers/clockQueries.ts` `constructCost`
+   passes them on.
+3. `app/src/game/quotes.ts`: `useConstructQuote` and `constructTotalNow` take the target itself (line id, move root, or the two lists), with one function making its key.
+   - **While a box is dragged the pick changes every frame** (`blueprintBox.ts`), and each price is a trial build in the clock worker. So a pick of two or more is asked only once it has stood
+     still for `SETTLE_MS`, by a timer the hook cancels when the pick changes. One item is asked at once, as now.
+   - A pick of two or more drops its kept answer when the pick changes, so old picks don't pile up in `constructPrices`. An edit elsewhere still keeps the old price on show until the new one.
+4. `app/src/game/lineActions.ts` new `constructPieces(edges, stations)`: the `construct` edit with its refusals shown, then for stations the held-platform clearing and `refreshBlueprintQuote`
+   that `StationInspector`'s own `construct` does today. It returns the answer; the caller says its message. The station panel and the bar both call it.
+5. `app/src/ui/Blueprint.tsx`: `ConstructPiece` becomes `ConstructPick`, for the two lists, in the same place in the bar. It says the existing "Constructed for {cost}." (`lineActions.constructed`).
+6. `app/src/game/pieceAhead.ts` `pieceGuess` `construct`: the `single` test goes; the price comes from `constructTotalNow` for the edit's lists (none with `buses`), so several pieces turn
+   built at the click like one does.
+7. `app/src/ui/inspector/StationInspector.tsx` `StationConstruct`, `construct`: the new target and shared function. Same text and message.
+8. Docs: `docs/ui-building.md` the selection bar's "Bottom row" and the later line "One piece with blueprint track in it also gets **Construct**". `notes/T-7431.md`: its "Several pieces: no Construct" line.
+
+## Readers (grep on master, 12-25)
+
+- `pickedState.construct`: `ui/Blueprint.tsx:313` only. Owner: `blueprintPick.ts:430`.
+- `constructCost` query: `game/quotes.ts:43`, `:138`; `workers/clockQueries.ts:110`; `workers/clockClient.ts:119` (a list of names, unchanged); `workers/protocolEdits.ts:643`.
+- `useConstructQuote`: `Blueprint.tsx:216` piece; `StationInspector.tsx:214` station; `BusInspector.tsx:414`, `ConstructButton.tsx:12` line; `MovePlanActions.tsx:11` move. The last three only change how they
+  name the target.
+- `constructTotalNow`: `pieceAhead.ts:92` piece or station, `:100` line.
+- `trackInspector.constructed`: `Blueprint.tsx:219` only. `lineActions.constructed`: `lineActions.ts` `constructBlueprints`.
+
+## Deletes
+
+- `ConstructPiece` in `app/src/ui/Blueprint.tsx`
+- the `piece` and `station` targets of `constructCost`
+- the `single` test in `pieceGuess`
+- the string `trackInspector.constructed` in every language
+
+## What the player will see
+
+Box, Shift-click or double-click some blueprints, and the bar has Construct before Disable and Remove. Its hover gives the price for all of them. Clicking it builds only those. The rest of the
+blueprint stays. The message says "Constructed for $77M." Pieces that were built leave the selection, as they do now.
+
+Strings: no new ones. After constructing one piece the message changes from "Track constructed for {price}." to "Constructed for {cost}." (reused), since a selection can hold stations.
+
+## Not asked for (out of the build)
+
+- The C key constructs every blueprint, even with some selected. Should C build only the selection while there is one?
+
+## Cost
+
+- Edit time: none added to an edit. The price is one trial build of the pick, no dearer than the whole-blueprint price the Build tab asks after each edit, asked only at rest and only while the
+  bar shows. Clicking builds what Construct blueprints would, or less.
+- Derived state: none. The price cache exists and is still cleared when the world changes.
+
+## Production files
+
+`trainworld/app/src/game/blueprintPick.ts#NOTHING_PICKED#pickedState,trainworld/app/src/game/quotes.ts#Target#lastAnswers#constructTotalNow#useConstructQuote,trainworld/app/src/game/lineActions.ts#constructPieces,trainworld/app/src/game/pieceAhead.ts#pieceGuess,trainworld/app/src/workers/protocolEdits.ts#ClockQuery,trainworld/app/src/workers/clockQueries.ts#constructCost,trainworld/app/src/ui/Blueprint.tsx#ConstructPiece#ConstructPick#BlueprintBar,trainworld/app/src/ui/inspector/StationInspector.tsx#StationConstruct#StationInspector,trainworld/app/src/ui/inspector/BusInspector.tsx#useConstructQuote,trainworld/app/src/ui/inspector/ConstructButton.tsx#ConstructButton,trainworld/app/src/ui/inspector/MovePlanActions.tsx#MovePlanActions,trainworld/app/src/i18n/messages/en.json,trainworld/docs/ui-building.md,trainworld/notes/T-7431.md`
+
+(`constructPieces` and `ConstructPick` are new. The other languages' files change only by the deleted string.)
+
+**Overlap, 12-25:** t7681's plan has `protocolEdits.ts`, `clockQueries.ts` and `en.json`, so this starts after t7681 lands. T-7806's plan names `blueprintPick.ts` and `ui-building.md`: launch checks the functions.
+`blueprintBox.ts` (t7815) is not touched.
+
+## Done
+
+Budget row "App logic": typecheck and one game run. No unit test: the lists go straight to a sim call that has its own tests (`t6362_station_over_built_and_planned_track`, `t7339_*`).
+
+- `npm run check --prefix trainworld/app`
+- One game (`node trainworld/checks/play.mjs start`, a new sandbox, track and stations laid the game's way), all in it:
+  1. A blueprint line of several pieces with stations, and one more blueprint piece away from it. Box the line with the Select tool, zoomed in so its stations are picked. Construct shows, and its
+     hover's price equals what the click charges.
+  2. After the click the boxed pieces and stations are built, the other piece is still blueprint, and the message is the one above.
+  3. Two built pieces with a track added to one: Construct and Rebuild both show, and Construct builds the added track only.
+  4. Drag a box slowly over many pieces: the `constructCost` queries sent are counted, and there is one after the drag rests, none during it.
+  5. One screenshot of the bar with several pieces picked, for her.
+- Changelog: one item, area as for T-7431's.
+
+**Stop and report** if a pick's price and its charge differ in step 1.
+
+Estimate: 45 to 60 minutes. T-7431, the one-piece version, was 17 lines added; this adds the price question and the shared function. Neon.
+
+VERDICT: simplest
