@@ -190,6 +190,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7744 [P2] {L:edit-speed} Hovering a waypoint on a loop is quick
   - Context: On the big player save a waypoint hover on loops costs 117 to 285 billion instructions (30 s and more). Loops have no floor, so every place is fully priced, and mirror_of compares every stretch of a lap with every other. Planned (notes/T-7744-plan.md); after T-7724, before T-7727 landing B.
   - Goal: The hover answers within a few seconds
+- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
+  - Context: Anita 12-24: 'lets try to fix those long waits'. On the big save, pointing at a waypoint on the 166-stop line takes about 47 s on a free core and holds up every click. Every place on the line is priced, though T-7735's estimate rules out nearly all of them.
+  - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
+  - Other: notes/T-7777-plan.md; T-7744 keeps the loops
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
