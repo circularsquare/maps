@@ -102,7 +102,7 @@ fn beside_ends_inside_a_curve() {
     ] {
         let straight = [Pi::new(req[2], req[3], 0.0, Lv::GROUND), Pi::new(req[7], req[8], 0.0, Lv::GROUND)];
         assert!(!beside::route_crosses(&straight, f.w.net.edge_pieces(hairpin), false, 0.0), "{label}: plain route should clear track");
-        assert!(matches!(f.beside_ends(&req, hairpin, hg), beside::BesideEnds::Folds), "{label}: expected BesideEnds::Folds");
+        assert!(matches!(f.beside_ends(&req, hairpin, hg, 4), beside::BesideEnds::Folds), "{label}: expected BesideEnds::Folds");
         f.set_route_beside(u32::MAX, hairpin);
         let pv = f.preview_route(&req, &[], 4, false);
         assert_eq!(pv[0], 0.0, "{label}: preview should be refused");
@@ -163,6 +163,145 @@ fn beside_ends_inside_a_curve() {
         })
         .fold(0.0, f64::max);
     assert!(worst < 0.05, "outside at 20 m spacing: centre line {worst} m off the spacing");
+
+    // T-7828: beside a curve stored as three arcs (one of them ramped), both inside and outside
+    // get one corner there with the concentric radius instead of one corner per stored sub-arc.
+    let mut c = TrackApi::new(-73.985, 40.758, true);
+    c.set_route_ramp(true);
+    assert_eq!(c.add_route(&[0.0, 0.0, 1200.0, 800.0, 0.0, 0.0, 0.0, 1750.0, 250.0, 0.0], &[], 1, false), 0, "obstacle: {}", c.issues());
+    let obs = live(&c)[0];
+    let (obs_a, obs_b) = (c.w.net.edge_a[obs as usize], c.w.net.edge_b[obs as usize]);
+    assert_eq!(
+        c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 2000.0, 1.0], &[2000.0, 0.0, 1800.0, 0.0], 2, true),
+        0,
+        "ramped curve: {}",
+        c.issues()
+    );
+    c.delete_pieces(&[obs], &[obs_a, obs_b]);
+    let mut pcs = live(&c);
+    pcs.sort_by(|&u, &v| c.w.net.node_x[c.w.net.edge_a[u as usize] as usize].total_cmp(&c.w.net.node_x[c.w.net.edge_a[v as usize] as usize]));
+    let (e_first, e_last) = (pcs[0], *pcs.last().unwrap());
+    let scaled_c = c.w.net.frame().scaled();
+    let (v_run, run_pcs) = c.beside_run(e_first, e_last, 0.0, scaled_c).unwrap();
+    let f_run = geom::fit_in(&v_run, scaled_c);
+    let stored_arcs = f_run.pieces.iter().filter(|p| p.k != 0.0).count();
+    let ramped_arcs = run_pcs
+        .iter()
+        .filter(|&&e| {
+            let (na, nb) = (c.w.net.edge_a[e as usize] as usize, c.w.net.edge_b[e as usize] as usize);
+            c.w.net.node_level[na] != c.w.net.node_level[nb] && c.w.net.edge_pieces(e).iter().any(|p| p.k != 0.0)
+        })
+        .count();
+    assert!(stored_arcs >= 3 && ramped_arcs >= 1, "expected >= 3 stored arcs with >= 1 ramped, got {stored_arcs} arcs, {ramped_arcs} ramped");
+    let gap_c = c.beside_gap(e_first, e_last, 0.0, 2);
+    for (label, sign, sy, ex, ey) in [
+        ("inside", 1.0, gap_c, 2000.0 - gap_c, 1950.0),
+        ("outside", -1.0, -gap_c, 2000.0 + gap_c, 1950.0),
+    ] {
+        let req = [0.0, 0.0, 50.0, sy, 0.0, 0.0, 0.0, ex, ey, 0.0];
+        let beside::BesideEnds::Line(_, pis, _, _, _) = c.beside_ends(&req, e_last, gap_c, 2) else {
+            panic!("{label}: expected BesideEnds::Line");
+        };
+        assert_eq!(pis.len() / 4, 1, "{label}: expected 1 corner, got {}", pis.len() / 4);
+        let want_r = 1800.0 - sign * gap_c;
+        assert!((pis[2] - want_r).abs() < 1.0, "{label}: radius {} m, expected ~{want_r} m", pis[2]);
+        c.set_route_beside(e_first, e_last);
+        let pv = c.preview_route(&req, &[], 2, false);
+        assert_eq!(pv[0], 1.0, "{label}: preview failed: {}", c.issues());
+        assert_eq!(pv[3] as usize, 3, "{label}: expected 3 vertices (1 corner), got {}", pv[3]);
+    }
+
+    // T-7828 (> 90 deg): a single unjoined 120 deg curve keeps its 1 corner; a split 120 deg curve
+    // joined across its stored arcs gets the fewest equal corners of at most 90 deg (2).
+    for (label, split, want_corners) in [("unjoined > 90", false, 1usize), ("joined > 90", true, 2usize)] {
+        let mut d = TrackApi::new(-73.985, 40.758, true);
+        d.set_route_ramp(true);
+        let obs = if split {
+            assert_eq!(d.add_route(&[0.0, 0.0, 1300.0, 700.0, 0.0, 0.0, 0.0, 1950.0, 300.0, 0.0], &[], 1, false), 0, "{label} obs: {}", d.issues());
+            let o = live(&d)[0];
+            Some((o, d.w.net.edge_a[o as usize], d.w.net.edge_b[o as usize]))
+        } else {
+            None
+        };
+        let end_lv = if split { 1.0 } else { 0.0 };
+        assert_eq!(
+            d.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1250.0, 2165.0635, end_lv], &[2500.0, 0.0, 1000.0, 0.0], 2, split),
+            0,
+            "{label} curve: {}",
+            d.issues()
+        );
+        if let Some((o, na, nb)) = obs {
+            d.delete_pieces(&[o], &[na, nb]);
+        }
+        let mut pcs = live(&d);
+        pcs.sort_by(|&u, &v| d.w.net.node_y[d.w.net.edge_a[u as usize] as usize].total_cmp(&d.w.net.node_y[d.w.net.edge_a[v as usize] as usize]));
+        let (e0, e1) = (pcs[0], *pcs.last().unwrap());
+        let gap_d = d.beside_gap(e0, e1, 0.0, 2);
+        let req = [0.0, 0.0, 100.0, -gap_d, 0.0, 0.0, 0.0, 1250.0 + gap_d * 0.8660254, 2165.0635 + gap_d * 0.5, 0.0];
+        let beside::BesideEnds::Line(b_ends, pis, _, _, _) = d.beside_ends(&req, e1, gap_d, 2) else {
+            panic!("{label}: expected BesideEnds::Line");
+        };
+        assert_eq!(pis.len() / 4, want_corners, "{label}: expected {want_corners} corner(s), got {}", pis.len() / 4);
+        if split {
+            let scaled_d = d.w.net.frame().scaled();
+            let (v_ref, _) = d.beside_run(e0, e1, 0.0, scaled_d).unwrap();
+            let f_ref = geom::fit_in(&v_ref, scaled_d);
+            let ref_arc = f_ref.pieces.iter().find(|p| p.k != 0.0 && p.len > 100.0).unwrap();
+            let (rcx, rcy) = ref_arc.center();
+            let mut route = vec![Pi::new(b_ends[2], b_ends[3], 0.0, Lv::GROUND)];
+            for c in pis.chunks(4) {
+                route.push(Pi::new(c[0], c[1], c[2], Lv::GROUND));
+            }
+            route.push(Pi::new(b_ends[7], b_ends[8], 0.0, Lv::GROUND));
+            let f_new = geom::fit_in(&route, scaled_d);
+            let arcs: Vec<_> = f_new.pieces.iter().filter(|p| p.k != 0.0).collect();
+            assert_eq!(arcs.len(), 2, "{label}: expected 2 fitted arcs, got {}", arcs.len());
+            let want_r = 1000.0 + gap_d;
+            for (k, arc) in arcs.iter().enumerate() {
+                assert!((arc.ground_radius() - want_r).abs() < 1.0, "{label} arc {k}: ground radius {} m, expected ~{want_r} m", arc.ground_radius());
+                let (cx, cy) = arc.center();
+                assert!((cx - rcx).hypot(cy - rcy) < 0.2, "{label} arc {k}: centre ({cx:.2},{cy:.2}) off ref ({rcx:.2},{rcy:.2})");
+            }
+        }
+    }
+
+    // T-7828: a short reverse arc between two 1,000 m arcs must not distort the joined radius.
+    {
+        let p0 = geom::Piece { s0: 0.0, len: 10.0, x0: 0.0, y0: 0.0, th0: 0.0, k: 1.0 / 1000.0, plen: 10.0, g: 1.0, rhumb: false, lat0: 0.0 };
+        let (x1, y1, th1) = p0.end();
+        let p1 = geom::Piece { s0: 10.0, len: 0.1, x0: x1, y0: y1, th0: th1, k: -1.0 / 500.0, plen: 0.1, g: 1.0, rhumb: false, lat0: 0.0 };
+        let (x2, y2, th2) = p1.end();
+        let p2 = geom::Piece { s0: 10.1, len: 10.0, x0: x2, y0: y2, th0: th2, k: 1.0 / 1000.0, plen: 10.0, g: 1.0, rhumb: false, lat0: 0.0 };
+        let mut fit = geom::fit_in(&[Pi::new(0.0, 0.0, 0.0, Lv::GROUND), Pi::new(1.0, 0.0, 0.0, Lv::GROUND)], false);
+        fit.pieces = vec![p0, p1, p2];
+        fit.len = 20.1;
+        let (verts, joined) = beside::cut(&fit, 0.0, 20.1, Lv::GROUND, false, true);
+        if joined {
+            assert_eq!(verts.len(), 3, "joined should emit 1 corner");
+            assert!((verts[1].radius - 1000.0).abs() < 1.0, "joined radius {} m distorted by short reverse arc", verts[1].radius);
+        } else {
+            assert_eq!(verts.len(), 4, "unjoined should keep 2 corners of 1,000 m");
+        }
+    }
+
+    // T-7828: a diagonal straight with joints 400 m apart gives no false corner.
+    let mut s = TrackApi::new(-73.985, 40.758, true);
+    let (ux, uy) = (1500.0 / 1500.0_f64.hypot(1000.0), 1000.0 / 1500.0_f64.hypot(1000.0));
+    assert_eq!(s.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 500.0 * ux, 500.0 * uy, 0.0], &[], 2, false), 0, "diag 1: {}", s.issues());
+    let n1 = s.route_end();
+    assert_eq!(s.add_route(&[1.0, n1 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 900.0 * ux, 900.0 * uy, 0.0], &[], 2, false), 0, "diag 2: {}", s.issues());
+    let n2 = s.route_end();
+    assert_eq!(s.add_route(&[1.0, n2 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 1500.0, 1000.0, 0.0], &[], 2, false), 0, "diag 3: {}", s.issues());
+    let mut pcs = live(&s);
+    pcs.sort_by(|&u, &v| s.w.net.node_x[s.w.net.edge_a[u as usize] as usize].total_cmp(&s.w.net.node_x[s.w.net.edge_a[v as usize] as usize]));
+    assert_eq!(pcs.len(), 3, "diagonal straight has 3 pieces");
+    let (e0, e1) = (pcs[0], *pcs.last().unwrap());
+    let gap_s = s.beside_gap(e0, e1, 0.0, 2);
+    let req = [0.0, 0.0, 100.0 * ux - uy * gap_s, 100.0 * uy + ux * gap_s, 0.0, 0.0, 0.0, 1400.0 * ux - uy * gap_s, 1400.0 * uy + ux * gap_s, 0.0];
+    let beside::BesideEnds::Line(_, pis, _, _, _) = s.beside_ends(&req, e1, gap_s, 2) else {
+        panic!("diag straight: expected BesideEnds::Line");
+    };
+    assert!(pis.is_empty(), "diagonal straight with joints 400 m apart should give 0 corners, got {}", pis.len() / 4);
 }
 
 /// T-6904: drawing with Snap beside past a branch keeps the start's side and spacing all the way and crosses nothing:

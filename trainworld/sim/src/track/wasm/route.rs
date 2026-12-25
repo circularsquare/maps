@@ -224,7 +224,7 @@ impl TrackApi {
                 let on_run = run.iter().any(|&e| s.w.net.edge_ok(e) && s.w.net.project(e, verts[0].x, verts[0].y).1 < skip);
                 run.iter().any(|&e| s.w.net.edge_ok(e) && beside::route_crosses(verts, s.w.net.edge_pieces(e), scaled, if on_run { 2.0 * skip } else { 0.0 }))
             };
-            match self.beside_ends(ends, eb, gap) {
+            match self.beside_ends(ends, eb, gap, tracks) {
                 beside::BesideEnds::Line(b_ends, b_pis, on_line, run, along) => {
                     // a start on the line leaves along it; one coming in keeps its lead-in
                     self.beside_on = on_line;
