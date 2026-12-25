@@ -1,6 +1,6 @@
 # Plan: 0.5.2, the next update
 
-Kept by the trainworld orchestrator, rewritten in place. Aim told to Anita 12-25 16:15: the last changes in tonight, release checks overnight and 12-26 morning, her test and the publish on 12-26 afternoon or evening, 12-27 if a check finds something. **What isn't on master by 12-26 09:00 goes in the update after.** Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
+Kept by the trainworld orchestrator, rewritten in place. **No date** (Anita, 12-25: "please dont worry much about release timing"): it goes out when the tasks below are on master, the release checks are green, she has tried it and says yes. Don't bring up dates with her unless she asks. New work still goes in the update after, so the list stays closed; only a fault found in what is here is added. Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
 
 ## The aim
 
@@ -25,6 +25,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7818 | A longer platform grows to the free side | on master 580f6f136; full run going |
 | T-7831 | One notice with both costs when a construction buys trains | on master 4f9a08c82 |
 | T-7828 | Track drawn beside a curve follows it smoothly | last correction, then full run and Anita's Manila save |
+| T-7847 | Opening a 0.4 save never makes a line's way longer | the track lead is finding the cause; part of her stopping condition for detours |
 | T-7844 | Crossing tracks that don't connect say so | review found a real gap could lose its mark; simpler rule being built |
 | T-7845 | A broken line says what's wrong and what to build | waits for T-7387 to land (en.json), then starts; plan, texts and icons have Anita's yes |
 | T-7387 | A minus beside each plus on selected track | landing 2 done and reviewed, landing now |
