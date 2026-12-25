@@ -71,7 +71,7 @@ Everything else you decide. Say in your report what you chose and why when someo
 ## Working as an agent
 
 - **Before starting**, `git status`; leave other agents' files alone. You may change a file or function your launch didn't list when a
-  cleaner way needs it: gates.mjs lists those, and your report says why in a line.
+  cleaner way needs it: your report names it and says why in a line.
 - **A failing test**: fix your own code and keep going; changing a test's setup so it lays track the way the game does is
   fine too. Before you change an expected result, loosen or skip a check, or change a rule, and the plan doesn't already
   approve it, stop and ask (question.py; a builder reports), with the test, what it expected and got, and which you think
