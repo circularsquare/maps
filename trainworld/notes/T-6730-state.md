@@ -3,6 +3,7 @@
 ## Now (12-24, late night): NOT DECIDED, everything stopped
 **Her words, last thing: "i dont think anything is decided. i dont think the orcchestrator should be doing anything."** Both orchestrators and T-7600 told to start nothing. Below, "agreed" and "free to build" are this session's reading, now withdrawn. What to do next: wait for her,
 and go through it with her one plain point at a time.
+Only her own word to the trainworld orchestrator lifts the hold (T-6730, T-7600, T-6846, T-7787 to T-7790, T-7796 to T-7798): never send it "agreed" or "lifted" for her. Start from what she thinks is open.
 
 Her last word: "i think domestic rule as it is times one number per country pair makes sense yes." No pot of its own for abroad; countries draw by people x income as at the domestic end. `T-6730-plan.md` is the plan, `T-6730-check.md` its check
 (PASS WITH FIXES, all in). Landings: D (sandbox values above 1), B (`near_open`), A3 (the fit), F (the switch), G (leftovers); no world-sum data pass. The holiday list for visitors from abroad is drafted and put to her:
