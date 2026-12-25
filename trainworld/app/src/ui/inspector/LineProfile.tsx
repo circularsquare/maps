@@ -14,6 +14,7 @@ import { linesByNum, stationsByNum, world } from "../../game/world";
 import { groundAt, groundVersion, GROUND_MAX_Z, loadUnder, zoomFor } from "../../game/groundHeights";
 import { fifths, LEVEL_CAP, type Level, type LineInput } from "../../game/types";
 import { WATER_STEP_M } from "../../workers/lineProfile";
+import { showTag } from "../tip";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 
@@ -304,12 +305,8 @@ export function LineProfile({ l, version }: { l: LineInput; version: number }) {
   // the close-up is in the top layer, over the panel's clipping
   useLayoutEffect(() => {
     const el = lens.current, b = box.current;
-    if (!el || !b) return;
-    if (!at) {
-      if (el.matches(":popover-open")) el.hidePopover();
-      return;
-    }
-    if (!el.matches(":popover-open")) el.showPopover();
+    if (!at || !el || !b) return;
+    showTag(el);
     const r = b.getBoundingClientRect(), lw = el.offsetWidth, lh = el.offsetHeight;
     const x = Math.max(4, Math.min(innerWidth - 4 - lw, r.left + at.x - lw / 2));
     const y = r.top - lh - 6 >= 4 ? r.top - lh - 6 : r.bottom + 6;
@@ -383,9 +380,9 @@ export function LineProfile({ l, version }: { l: LineInput; version: number }) {
       {p.crosses.map((c) => <circle cx={xOv(c.s)} cy={yOv(trackOv(c.s, c.h))} r={2.5} fill={lineOf.get(c.lines[0])?.colour ?? "var(--text)"} />)}
       {p.stops.map((st) => <circle cx={xOv(st.s)} cy={yOv(trackOv(st.s))} r={3} fill="#fff" stroke="var(--map-ink)" stroke-width={1.5} />)}
     </svg>
-    <div ref={lens} popover="manual" class="tool-tag ui-tag" style={{ maxWidth: "none", background: "var(--map-land)" }}>
-      {at && <Lens p={p} s={at.s} lineOf={lineOf} stopName={stopName} zBack={zOv} waterFill={waterFill} waterEdge={waterEdge} />}
-    </div>
+    {at && <div ref={lens} class="tool-tag ui-tag" style={{ maxWidth: "none", background: "var(--map-land)" }}>
+      <Lens p={p} s={at.s} lineOf={lineOf} stopName={stopName} zBack={zOv} waterFill={waterFill} waterEdge={waterEdge} />
+    </div>}
   </>, true);
 }
 

@@ -220,11 +220,17 @@ export function LazyTip({ class: cls, make, children }: { class?: string; make: 
   return h("span", { ref, class: cls, onPointerEnter: sync }, children);
 }
 
+// A modal dialog sits above any z-index, so put each new hover above it when the browser can.
+export function showTag(tag: HTMLElement) {
+  if (typeof tag.showPopover !== "function" || tag.matches(":popover-open")) return;
+  tag.popover = "manual";
+  tag.showPopover();
+}
+
 export function startTips() {
   const tag = document.createElement("div");
   tag.className = "tool-tag ui-tag";
   tag.setAttribute("role", "tooltip");
-  tag.setAttribute("popover", "manual");
   tag.style.display = "none";
   document.body.appendChild(tag);
   let el: Element | null = null;
@@ -233,6 +239,7 @@ export function startTips() {
 
   const hide = () => {
     if (el) watch.disconnect();
+    tag.removeAttribute("popover");
     el = null;
     text = "";
     tag.style.display = "none";
@@ -264,17 +271,10 @@ export function startTips() {
       if (m) for (const l of m.split("\n")) lines.push(mutedEl(l));
       tag.replaceChildren(...lines);
     }
-    if (tag.style.display === "none") raise();
+    if (tag.style.display === "none") showTag(tag);
     tag.style.display = "";
     if (fresh) fitStrips(tag);
     place();
-  };
-  // T-1656: a modal dialog (the saves panel) is in the top layer, over any z-index; a popover shown
-  // after it is above it, so the tag is put on top each time it appears
-  const raise = () => {
-    if (typeof tag.showPopover !== "function") return;
-    if (tag.matches(":popover-open")) tag.hidePopover();
-    tag.showPopover();
   };
   // the text can change under a still pointer (the clock's day, a count updating)
   const watch = new MutationObserver(fill);
