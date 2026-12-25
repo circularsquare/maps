@@ -1064,7 +1064,7 @@ fn flyover_as_split_twin(branch: f64) -> u32 {
 
 #[test]
 fn t7389_edits_near_blueprint_node_keep_all_track() {
-    let cases: [(&str, fn()); 15] = [
+    let cases: [(&str, fn()); 16] = [
         ("windows neither snap nor merge across a branch", || {
             let kept = |x: f64, windows: fn(f64) -> Vec<(f64, f64)>| {
                 let a = single_with_branch(x);
@@ -1088,6 +1088,12 @@ fn t7389_edits_near_blueprint_node_keep_all_track() {
         ("passing tracks reaching a crossover", || {
             let (mut a, st) = built_double();
             draw_xo(&mut a, 1090.0, 2.0, 1190.0, -2.0);
+            edits_as_split_twin(a, true, |a| a.add_passing_tracks(&st[..1]));
+        }),
+        ("passing tracks stopping between a crossover and a branch", || {
+            let (mut a, st) = built_double();
+            draw_xo(&mut a, 1120.0, 2.0, 1220.0, -2.0);
+            draw_branch(&mut a, 1230.0);
             edits_as_split_twin(a, true, |a| a.add_passing_tracks(&st[..1]));
         }),
         ("rebuild between stations", || {

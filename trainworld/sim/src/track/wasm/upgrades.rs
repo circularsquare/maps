@@ -107,7 +107,7 @@ impl TrackApi {
 
     /// One upgrade's price at a station, US$M (0 for no station): at each of its stop nodes, as `set_station_upgrade`
     /// through `node` charges it. T-3972: for passing tracks what laying them adds to the blueprint (`add_passing_tracks`),
-    /// NaN where they are refused, so the station panel offers none.
+    /// where refused what `passing_cost` says.
     pub fn station_upgrade_cost(&mut self, node: u32, bit: u8) -> f64 {
         if bit == upgrades::PASSING {
             return self.passing_cost(&[node]);
@@ -138,9 +138,10 @@ impl TrackApi {
         }
     }
 
-    /// T-3972: read-only quote of what `add_passing_tracks` at `nodes` adds to the blueprint, US$M; NaN where refused.
+    /// T-3972: read-only quote of what `add_passing_tracks` at `nodes` adds to the blueprint, US$M. Where refused,
+    /// infinity if a station lacks only the room to join the line (`Network::passing_no_room`), else NaN.
     pub fn passing_cost(&mut self, nodes: &[u32]) -> f64 {
-        let (mut sum, mut any) = (0.0, false);
+        let (mut sum, mut any, mut no_room) = (0.0, false, false);
         for node in self.stop_nodes(nodes) {
             let c = if self.w.net.node_tracks(node) == 1 {
                 // Single-track stations can change base station price (loop vs 2-track), so price via the edit's own dry run.
@@ -158,9 +159,11 @@ impl TrackApi {
             if c.is_finite() {
                 sum += c;
                 any = true;
+            } else {
+                no_room |= self.w.net.passing_no_room(node);
             }
         }
-        if any { sum } else { f64::NAN }
+        if any { sum } else if no_room { f64::INFINITY } else { f64::NAN }
     }
 
     /// T-3972: whether station `node` already has passing tracks: 0 = none, 1 = planned in the blueprint, 2 = built.

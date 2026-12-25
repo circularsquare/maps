@@ -61,14 +61,16 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
   // T-2308: a station building is its members' waiting room (T-2276), so one bought there adds nothing
   const housed = inBuilding([s.id]);
   const oneTrack = oneTrackAny(s, w);
-  // T-3972: passing tracks only where the sim can lay them (it prices the rest NaN), or where already laid (1 = planned, 2 = built)
+  // T-3972: passing tracks only where the sim can lay them, where already laid (1 = planned, 2 = built), or greyed where
+  // only the room to join the line is missing
   const passing = passingFromStationCost(prices);
-  const priceOf = (bit: number) => prices?.[UPGRADE_BITS.indexOf(bit)] ?? 0;
+  const priceOf = (bit: number) => (bit === UPGRADE.passing ? passing.price : prices?.[UPGRADE_BITS.indexOf(bit)] ?? 0);
+  const noRoom = (bit: number) => bit === UPGRADE.passing && passing.noRoom;
   const ctx = { oneTrack, housed, passingBarred: passing.passingBarred, passingState: passing.passingState };
   return (
     <div class="upgrades" role="group" aria-label={t("stationUpgrades.group")}>
-      {UPGRADE_TEXT.filter((u) => upgradeCellState(s, u.bit, ctx) !== "ineligible").map((u) => (
-        <UpgradeButton s={s} u={u} price={Number.isNaN(priceOf(u.bit)) ? 0 : priceOf(u.bit)} housed={housed} passingState={u.bit === UPGRADE.passing ? passing.passingState : 0} />
+      {UPGRADE_TEXT.filter((u) => upgradeCellState(s, u.bit, ctx) !== "ineligible" || noRoom(u.bit)).map((u) => (
+        <UpgradeButton s={s} u={u} price={priceOf(u.bit)} housed={housed} noRoom={noRoom(u.bit)} passingState={u.bit === UPGRADE.passing ? passing.passingState : 0} />
       ))}
       <PassageButton s={s} />
       {!s.tram && !s.port && !s.brt && <BuildingButton s={s} />}
@@ -85,7 +87,7 @@ function missingCrossover(s: StationInput): boolean {
 }
 
 /** One station's own upgrade as a toggle: build or add it, or take it away. */
-export function UpgradeButton({ s, u, price, housed = false, passingState = 0 }: { s: StationInput; u: UpgradeText; price: number; housed?: boolean; passingState?: number }) {
+export function UpgradeButton({ s, u, price, housed = false, noRoom = false, passingState = 0 }: { s: StationInput; u: UpgradeText; price: number; housed?: boolean; noRoom?: boolean; passingState?: number }) {
   const track = u.bit === UPGRADE.passing;
   const on = track ? passingState > 0 : hasUpgrade(s.upgrades, u.bit);
   const state = !on ? "" : (track ? passingState === 2 : s.built) ? " on" : " planned";
@@ -103,6 +105,11 @@ export function UpgradeButton({ s, u, price, housed = false, passingState = 0 }:
     <button class={"btn icon upgrade" + " on"} aria-label={u.name} aria-pressed disabled data-tip={`${u.name}
 ${u.does(stationVehicle(s))}
 ${t("stationUpgrades.brtBuiltIn")}`}>
+      <Ic />
+    </button>
+  );
+  if (noRoom) return (
+    <button class="btn icon upgrade" aria-label={u.name} disabled data-tip={`${u.name}\n${t("issues.passingHere")}`}>
       <Ic />
     </button>
   );

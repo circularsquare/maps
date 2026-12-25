@@ -72,14 +72,21 @@ fn legacy_windows(net: &Network, n: u32) -> Result<Windows, Issue> {
 impl Network {
     pub fn passing_quote(&self, n: u32) -> f64 {
         if passing_allowed(self, n).is_err() { return f64::NAN; }
-        self.station_add_quote(n, passing_sides)
+        self.station_add_quote(n, passing_sides, false)
+    }
+
+    /// Whether passing tracks are refused at station `n` only because a junction leaves them no room to join the line.
+    pub(crate) fn passing_no_room(&self, n: u32) -> bool {
+        passing_allowed(self, n).is_ok()
+            && self.station_add_quote(n, passing_sides, false).is_nan()
+            && !self.station_add_quote(n, passing_sides, true).is_nan()
     }
 }
 
 impl TrackWorld {
     pub(crate) fn passing_ops(&mut self, n: u32, free: bool) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
         passing_allowed(&self.net, n)?;
-        let wins = if free { legacy_windows(&self.net, n)? } else { self.net.station_segment(n, passing_sides)? };
+        let wins = if free { legacy_windows(&self.net, n)? } else { self.net.station_segment(n, passing_sides, false)? };
         let wins = wins.into_iter().map(|(e, spans)| (e, false, spans)).collect();
         self.station_add_ops(n, |t, rh, _| passing_sides(t, rh), wins, false, free, |net, laid, built_planned, ops| {
             Self::passing_platforms(net, n, laid, ops)?;

@@ -1067,8 +1067,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     the same way throughout. The edit is refused where a track starts or ends beside the platform on a side
     getting a new track or the new tracks would meet head-on. Past that clearance, a branch or change in
     track count, kind or compatible sides within reach ends the passing tracks on
-    that side alone, joined to the line, even below the turnback distance. Where nothing past a crossover fits, they
-    end at the crossover. When a platform, slope at the cut or short last piece
+    that side alone, joined to the line, even below the turnback distance. Where several pieces meet across the end, a
+    crossover counted, they join before it, which takes 25 m of regular track to bend in 4 m and 39 m to bend in 10 m
+    from beside side platforms (21 and 33 m of tram track; `Network::may_stop`). Without that room they
+    end at the last crossover or plain joint that has it. With none, nothing is laid: `TrackApi::passing_cost` gives
+    `Infinity` and the button is greyed. When a platform, slope at the cut or short last piece
     blocks the extension, that side tries the longer of the turnback and curve requirements. Around outward-facing
     platforms the search keeps the longest cut that fits in whole meters down to that minimum. Cuts keep 1 m
     clear of other platforms except at the minimum, where only overlap matters. If the minimum fails, the
@@ -1214,7 +1217,8 @@ and never shifts or merges placed tracks. A new track laid
 beside placed tracks first joins a new track of the same edit following the same paired neighbour across the
 joint. Only after these pairs are made across the whole node can remaining tracks join a free rail across
 within `LEAD_M` or a lone non-branch single. Passing tracks take the joins of the track
-beside them, crossovers aside; with more than one piece across, only where they have room to bend onto it. Before a fan they merge on the approach where there is room to cut, so the fork
+beside them, crossovers aside; with more than one piece across they need room to bend onto it, or the edit is refused
+(an old save's stay loose). Before a fan they merge on the approach where there is room to cut, so the fork
 keeps its width. Legacy passing stations use Auto until the batch is complete. Load keeps one-to-one hand links,
 crossover hosts included. A save below `MEETING_JOINS_LEVEL` then has each join between two pieces of 2+ tracks
 whose rails end over `LEAD_M` apart eased once onto the rail it joins, the end with more room moving

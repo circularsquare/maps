@@ -2810,6 +2810,11 @@ fn t6570_passing_tracks_uncrossable_joints_and_fallbacks() {
             let st_e = piece_at_x(&a, 2000.0);
             assert_eq!(a.add_station_as(3, st_e, 2000.0, 0.0, 80, "S".into(), tpl, 2, 2000.0, 0.0), 0, "{}", a.issues());
             let st = station(&a);
+            // On tram track the new tracks bend in over 21 m from an island, 33 m from side platforms.
+            if dist < if tpl == TEMPLATE_SIDE { 33.0 } else { 21.0 } {
+                super::tests::offset_tests::assert_passing_refused(a, st, true);
+                continue;
+            }
             let res = a.add_passing_tracks(&[st]);
             assert_eq!(res, 0, "tpl={tpl} branch at {dist} m: res={res} issues={}", a.issues());
             assert_all_joints_meet(&a, &format!("tpl={tpl} branch at {dist} m"));

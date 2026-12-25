@@ -15,11 +15,13 @@ export interface PassingInfo {
   passingState: number;
   /** True when passing tracks cannot be laid here (neither already present nor quotable). */
   passingBarred: boolean;
+  /** Barred only because a branch leaves them no room to join the line (`TrackApi.passing_cost` gives `Infinity`). */
+  noRoom: boolean;
   /** Price in US$M, or 0 when already present, barred, or not yet loaded. */
   price: number;
 }
 
-export const NO_PASSING: PassingInfo = { passingState: 0, passingBarred: false, price: 0 };
+export const NO_PASSING: PassingInfo = { passingState: 0, passingBarred: false, noRoom: false, price: 0 };
 
 const upgradeCost = (
   node: number,
@@ -53,11 +55,13 @@ export function packStationUpgradeCost(
 
 /** Resolve one station's passing state, bar flag, and display price from a raw price + passing state. */
 export function resolvePassingInfo(rawPrice: number | undefined, passingState = 0): PassingInfo {
-  if (passingState > 0) return { passingState, passingBarred: false, price: 0 };
+  if (passingState > 0) return { ...NO_PASSING, passingState };
+  const priced = Number.isFinite(rawPrice);
   return {
     passingState: 0,
-    passingBarred: Number.isNaN(rawPrice),
-    price: Number.isFinite(rawPrice) ? rawPrice! : 0,
+    passingBarred: rawPrice !== undefined && !priced,
+    noRoom: rawPrice === Infinity,
+    price: priced ? rawPrice! : 0,
   };
 }
 

@@ -28,10 +28,11 @@ function station(num: number, extra: Partial<StationInput> = {}): StationInput {
 
 // 1. Parity between StationUpgrades (`upgradeCost`) and CrowdingUpgrades (`upgradeCosts`) for all passing states.
 const cases = [
-  { num: 1, name: "built passing", rawCost: Number.NaN, passingState: 2, wantState: "on", wantPrice: 0, wantBarred: false },
-  { num: 2, name: "planned passing", rawCost: Number.NaN, passingState: 1, wantState: "on", wantPrice: 0, wantBarred: false },
-  { num: 3, name: "available passing", rawCost: 14.5, passingState: 0, wantState: "available", wantPrice: 14.5, wantBarred: false },
-  { num: 4, name: "barred passing", rawCost: Number.NaN, passingState: 0, wantState: "ineligible", wantPrice: 0, wantBarred: true },
+  { num: 1, name: "built passing", rawCost: Number.NaN, passingState: 2, wantState: "on", wantPrice: 0, wantBarred: false, wantNoRoom: false },
+  { num: 2, name: "planned passing", rawCost: Number.NaN, passingState: 1, wantState: "on", wantPrice: 0, wantBarred: false, wantNoRoom: false },
+  { num: 3, name: "available passing", rawCost: 14.5, passingState: 0, wantState: "available", wantPrice: 14.5, wantBarred: false, wantNoRoom: false },
+  { num: 4, name: "barred passing", rawCost: Number.NaN, passingState: 0, wantState: "ineligible", wantPrice: 0, wantBarred: true, wantNoRoom: false },
+  { num: 6, name: "no room to join", rawCost: Infinity, passingState: 0, wantState: "ineligible", wantPrice: 0, wantBarred: true, wantNoRoom: true },
 ] as const;
 
 const byNum = new Map<number, (typeof cases)[number]>(cases.map((c) => [c.num, c]));
@@ -52,12 +53,14 @@ for (let i = 0; i < cases.length; i++) {
   assert(
     fromSingle.passingState === fromBatch.passingState &&
       fromSingle.passingBarred === fromBatch.passingBarred &&
+      fromSingle.noRoom === fromBatch.noRoom &&
       fromSingle.price === fromBatch.price,
     `${c.name}: single (${JSON.stringify(fromSingle)}) !== batch (${JSON.stringify(fromBatch)})`,
   );
   assert(
     fromBatch.passingState === c.passingState &&
       fromBatch.passingBarred === c.wantBarred &&
+      fromBatch.noRoom === c.wantNoRoom &&
       fromBatch.price === c.wantPrice,
     `${c.name}: unexpected passing info ${JSON.stringify(fromBatch)}`,
   );

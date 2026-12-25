@@ -1046,9 +1046,12 @@ fn t6752_passing_tracks_continue_past_an_earlier_single_port() {
     assert_eq!(net.track_on(west, 1, 0), Some((single, 0, 0)));
 }
 
-fn assert_passing_refused(mut a: TrackApi, st: u32) {
+/// Nothing laid at `st`; `no_room` where the button stays, greyed, since only the room to join the line is missing.
+pub(crate) fn assert_passing_refused(mut a: TrackApi, st: u32, no_room: bool) {
     let before = a.save();
     assert!(a.w.net.passing_quote(st).is_nan());
+    let cost = a.passing_cost(&[st]);
+    assert!(if no_room { cost == f64::INFINITY } else { cost.is_nan() }, "cost {cost}");
     assert_ne!(a.add_passing_tracks(&[st]), 0);
     assert_eq!(a.issue_kinds().trim(), "PassingHere");
     assert!(a.save() == before);
@@ -1057,7 +1060,7 @@ fn assert_passing_refused(mut a: TrackApi, st: u32) {
 #[test]
 fn t6752_passing_tracks_refused_where_a_track_starts_beside_the_platform() {
     let (a, st) = passing_count_joint(false);
-    assert_passing_refused(a, st);
+    assert_passing_refused(a, st, false);
 }
 
 #[test]
@@ -1068,59 +1071,50 @@ fn t6752_passing_tracks_refused_where_their_ways_meet_head_on() {
     let (west, east) = (edge_at(&a, 1450.0), edge_at(&a, 1650.0));
     assert_eq!(a.set_tracks_way(&[west, west, east, east], &[0, 1, 0, 1], &[WAY_AB, WAY_BA, 3, 3]), 0, "{}", a.issues());
     let st = passing_station(&mut a, 200, super::stations::TEMPLATE_ISLAND);
-    assert_passing_refused(a, st);
+    assert_passing_refused(a, st, false);
 }
 
-fn check_passing_obstacle(dist: f64, crossover: bool) {
+/// `passing_line` with a double branch leaving it at the last of `joints`.
+fn passing_line_with_branch(joints: &[f64]) -> TrackApi {
+    let mut a = passing_line(false, joints);
+    let x = *joints.last().unwrap();
+    let j = node_near(&a, x, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(x + 600.0, 300.0)), &[], 2, false), 0, "{}", a.issues());
+    a
+}
+
+/// Passing tracks laid at `st`, each joined to the line at both ends; their piece ends.
+fn lay_joined_passing(a: &mut TrackApi, st: u32, template: u8) -> Vec<u32> {
+    lay_passing(a, st);
+    assert_passing_spacing(a, 200, template);
+    let net = &a.w.net;
+    let wide = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 4);
+    let wide_ends: Vec<u32> = wide.flat_map(|e| [e << 1, e << 1 | 1]).collect();
+    for &c in &wide_ends {
+        for slot in [0, 3] {
+            assert!(!net.linked_ends(c, slot).is_empty(), "track {slot} loose at {}", at_x(a, c));
+        }
+    }
+    assert_eq!(net.station_passing_state(st), 1);
+    wide_ends
+}
+
+fn check_passing_obstacle(dist: f64, crossover: bool, template: u8) {
     let x = 1600.0 + dist;
     let mut a = if crossover {
         let mut a = passing_line(false, &[]);
         crate::track::wasm::test_util::draw_xo(&mut a, x, 2.0, x + 100.0, -2.0);
         a
     } else {
-        let mut a = passing_line(false, &[x]);
-        let j = node_near(&a, x, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, j), free(x + 600.0, 300.0)), &[], 2, false), 0, "{}", a.issues());
-        a
+        passing_line_with_branch(&[x])
     };
-    let st = passing_station(&mut a, 200, super::stations::TEMPLATE_SIDE);
-    lay_passing(&mut a, st);
-    assert_passing_spacing(&a, 200, super::stations::TEMPLATE_SIDE);
-    let net = &a.w.net;
-    let wide: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 4).collect();
-    let at = |c: u32| net.node_x[net.end_node(c >> 1, c & 1) as usize];
-    let wide_ends: Vec<u32> = wide.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect();
-    let left = 1400.0 - wide_ends.iter().map(|&c| at(c)).fold(f64::INFINITY, f64::min);
-    let right = wide_ends.iter().map(|&c| at(c)).fold(0.0, f64::max) - 1600.0;
+    let st = passing_station(&mut a, 200, template);
+    let wide_ends = lay_joined_passing(&mut a, st, template);
+    let left = 1400.0 - wide_ends.iter().map(|&c| at_x(&a, c)).fold(f64::INFINITY, f64::min);
+    let right = wide_ends.iter().map(|&c| at_x(&a, c)).fold(0.0, f64::max) - 1600.0;
     assert!(left > 50.0, "opposite side shortened to {left}");
     let want = if crossover && dist < left { dist + 100.0 + left } else { dist.min(left) };
     assert!((right - want).abs() < 0.001, "distance {dist}, left {left}, right {right}");
-    // Side platforms leave the new tracks 10 m out, which takes 39 m to bend in.
-    let room = crossover || dist > 39.0;
-    for &c in &wide_ends {
-        for slot in [0, 3] {
-            let joined = !net.linked_ends(c, slot).is_empty();
-            assert_eq!(joined, room || at(c) < x - 1.0, "distance {dist}, crossover {crossover}: track {slot} at {}", at(c));
-        }
-    }
-    assert_eq!(net.station_passing_state(st), 1);
-    if !room {
-        for (slot, y) in [(0, 2.0), (3, -2.0)] {
-            let net = &a.w.net;
-            let c = wide_ends.iter().copied().find(|&c| (at_x(&a, c) - x).abs() < 1.0).unwrap();
-            let line = crate::track::wasm::test_util::edge_at(&a, x + 100.0);
-            let from = [(c >> 1) as f64, slot as f64, net.port_s(net.end_node(c >> 1, c & 1), c)];
-            let onto = [line as f64, if y > 0.0 { 0.0 } else { 1.0 }, net.project(line, x + 100.0, 0.0).0];
-            let (loose, on_line) = (at_node(&a, net.end_node(c >> 1, c & 1)), [2.0, line as f64, x + 100.0, y, 0.0]);
-            // one drawn away from the station, one towards it
-            let (pick, route) = if y > 0.0 { ([from, onto], ends(loose, on_line)) } else { ([onto, from], ends(on_line, loose)) };
-            a.set_route_pick(&pick.concat());
-            assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
-            assert!(!a.w.net.linked_ends(c, slot).is_empty(), "the single joins loose track {slot}");
-            assert_rail_to_rail_crossover(&a, a.route_pieces[0]);
-        }
-        assert_eq!(a.w.net.station_passing_state(st), 1, "singles joining the loose ends are no more tracks");
-    }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.w.net.station_passing_state(st), 2);
 }
@@ -1143,12 +1137,53 @@ fn at_x(a: &TrackApi, c: u32) -> f64 {
 
 #[test]
 fn t6571_passing_tracks_with_branch_keep_spacing_along_platform() {
-    check_passing_obstacle(30.0, false);
+    use super::test_util::edge_at;
+    let side = super::stations::TEMPLATE_SIDE;
+    check_passing_obstacle(45.0, false, side);
+    // Side platforms leave the new tracks 10 m out, which takes 39 m to bend in.
+    let mut a = passing_line_with_branch(&[1630.0]);
+    let st = passing_station(&mut a, 200, side);
+    assert_passing_refused(a, st, true);
+
+    // Add a track stops loose at a branch. (far enough out that the station no longer pushes the new tracks there)
+    let x = 2000.0;
+    let mut a = passing_line_with_branch(&[x]);
+    let st = passing_station(&mut a, 200, side);
+    let c = edge_at(&a, 1500.0) << 1 | 1;
+    assert!((at_x(&a, c) - x).abs() < 1.0);
+    for left in [1, -1] {
+        assert_eq!(a.add_track(&[c >> 1], left), 0, "{}", a.issues());
+    }
+    assert_eq!(a.w.net.station_passing_state(st), 1);
+    for (slot, y) in [(0, 2.0), (3, -2.0)] {
+        let net = &a.w.net;
+        assert!(net.linked_ends(c, slot).is_empty(), "track {slot} is loose");
+        let line = edge_at(&a, x + 100.0);
+        let from = [(c >> 1) as f64, slot as f64, net.port_s(net.end_node(c >> 1, c & 1), c)];
+        let onto = [line as f64, if y > 0.0 { 0.0 } else { 1.0 }, net.project(line, x + 100.0, 0.0).0];
+        let (loose, on_line) = (at_node(&a, net.end_node(c >> 1, c & 1)), [2.0, line as f64, x + 100.0, y, 0.0]);
+        // one drawn away from the station, one towards it
+        let (pick, route) = if y > 0.0 { ([from, onto], ends(loose, on_line)) } else { ([onto, from], ends(on_line, loose)) };
+        a.set_route_pick(&pick.concat());
+        assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
+        assert!(!a.w.net.linked_ends(c, slot).is_empty(), "the single joins loose track {slot}");
+        assert_rail_to_rail_crossover(&a, a.route_pieces[0]);
+    }
+    assert_eq!(a.w.net.station_passing_state(st), 1, "singles joining the loose ends are no more tracks");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_passing_state(st), 2);
 }
 
 #[test]
 fn t7631_passing_tracks_join_before_a_branch_with_room() {
-    check_passing_obstacle(50.0, false);
+    use super::stations::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
+    check_passing_obstacle(50.0, false, TEMPLATE_SIDE);
+    // An island leaves the new tracks 4 m out, which takes 25 m.
+    check_passing_obstacle(30.0, false, TEMPLATE_ISLAND);
+    // The platform's wider gap carries on over a joint, so the piece past it needs the 39 m too.
+    let mut a = passing_line_with_branch(&[1610.0, 1640.0]);
+    let st = passing_station(&mut a, 200, TEMPLATE_SIDE);
+    assert_passing_refused(a, st, true);
 }
 
 #[test]
@@ -1206,10 +1241,18 @@ fn t7631_a_single_between_two_lines_is_no_crossover() {
 
 #[test]
 fn t6579_passing_tracks_end_joined_past_crossovers() {
-    check_passing_obstacle(30.0, true);
+    let side = super::stations::TEMPLATE_SIDE;
+    check_passing_obstacle(30.0, true, side);
     for crossover in [false, true] {
-        check_passing_obstacle(250.0, crossover);
+        check_passing_obstacle(250.0, crossover, side);
     }
+    // The 10 m between the crossover and a branch are too few to join in.
+    let mut a = passing_line_with_branch(&[1770.0]);
+    crate::track::wasm::test_util::draw_xo(&mut a, 1660.0, 2.0, 1760.0, -2.0);
+    let st = passing_station(&mut a, 200, side);
+    let wide_ends = lay_joined_passing(&mut a, st, side);
+    let right = wide_ends.iter().map(|&c| at_x(&a, c)).fold(0.0, f64::max);
+    assert!(right < 1769.0, "reaches the branch: {right}");
 }
 
 #[test]

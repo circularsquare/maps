@@ -379,7 +379,34 @@ impl Network {
         })
     }
 
-    pub(super) fn station_segment(&self, n: u32, news: Sides) -> Result<Windows, Issue> {
+    /// Whether the new track in slot `slot` of `d` can bend onto the track beside it within `room` metres.
+    fn bend_fits(d: &EdgeData, slot: usize, room: f64) -> bool {
+        let beside = if slot == 0 { 1 } else { slot - 1 };
+        // (a new track copies its neighbour's bends, so the gap is the same all along)
+        let gap = d.tracks.slot_off_m(slot).gap(d.tracks.slot_off_m(beside));
+        room >= super::lateral::min_ramp_len(gap, d.kind.spec().min_radius)
+    }
+
+    /// Whether the new tracks along `wins`, station `n`'s walk so far, may stop where it reaches junction `j` by piece
+    /// end `end`. With several pieces across they join the line before it, so each must bend in within `room` metres.
+    fn may_stop(&self, n: u32, news: Sides, wins: &Windows, end: u32, j: u32, room: f64) -> bool {
+        let p = self.ports_at(j);
+        let across = p.find(end >> 1, end & 1).map_or(0, |mine| (0..p.n as usize).filter(|&k| p.side[k] != p.side[mine]).count());
+        if across <= 1 {
+            return true;
+        }
+        let mut pieces: Vec<u32> = wins.iter().map(|w| w.0).collect();
+        pieces.dedup();
+        let sides = |t: &Tracks, rh: bool, _: bool| news(t, rh);
+        // Laid as one run, since a platform's wider gap carries on over the joints.
+        let run = pieces.iter().map(|&e| station_addition(&sides, self, e, false, &[]));
+        self.add_tracks_on(run, Laying::Station(n), false, false).is_ok_and(|laid| {
+            laid.last().is_some_and(|(_, d, keys, _)| keys.iter().all(|&(_, slot)| Self::bend_fits(d, slot, room)))
+        })
+    }
+
+    /// `loose`: as if a new track needed no room to join the line (`passing_no_room`).
+    pub(super) fn station_segment(&self, n: u32, news: Sides, loose: bool) -> Result<Windows, Issue> {
         let (base, want) = self.station_reach(n, news)?;
         let pitch = super::lateral::ramp_lens([super::params::TRACK_PITCH_M, 0.0], f64::INFINITY, |_| false)[0].ceil();
         let walk = self.anchor_of(n).and_then(|(e, _)| {
@@ -394,7 +421,7 @@ impl Network {
         for (side, end) in sides.into_iter().enumerate() {
             let hops = walk.iter().flat_map(|w| &w[side].hops).map(|h| h.piece << 1 | h.end);
             let mut partial = None;
-            let mut trial = |reach, clear| self.station_stretch(n, news, end, hops.clone(), reach, clear, &mut partial);
+            let mut trial = |reach, clear| self.station_stretch(n, news, end, hops.clone(), reach, clear, loose, &mut partial);
             // A partial stretch must not preempt a shorter cut that still fits the turnback.
             let side = if want < pitch {
                 trial(pitch, Self::platform_clear(0)).or_else(|| trial(base, 0.0))
@@ -411,7 +438,8 @@ impl Network {
         }).collect()))
     }
 
-    fn station_stretch(&self, n: u32, news: Sides, mut end: u32, mut hops: impl Iterator<Item = u32>, reach: f64, clear: f64, partial: &mut Option<Windows>) -> Option<Windows> {
+    fn station_stretch(&self, n: u32, news: Sides, mut end: u32, mut hops: impl Iterator<Item = u32>, reach: f64, clear: f64, loose: bool, partial: &mut Option<Windows>) -> Option<Windows> {
+        let may_stop = |wins: &Windows, end, j, room| loose || self.may_stop(n, news, wins, end, j, room);
         let mut wins = Windows::new();
         let mut last_plain = None;
         let anchor = self.anchor_of(n);
@@ -444,11 +472,18 @@ impl Network {
             }) {
                 break;
             }
+            // (a cut keeps `CUT_ROOM_M` from a junction, so the full reach can end right at one)
+            let at_junction = spans.iter().any(|&(a, b)| if forward { b == edge } else { a == edge });
             wins.push((e, spans));
             left -= available;
             covered += available;
-            if left <= 0.0 { return Some(wins); }
             let j = stop.map_or_else(|| self.end_node(e, end & 1), |n| n.0);
+            // Back to the platform, the last planned junction or the piece's end: a ramp can't span any of them.
+            let room = available.min(covered - platform);
+            if left <= 0.0 {
+                if !at_junction || may_stop(&wins, end, j, room) { return Some(wins); }
+                break;
+            }
             if stop.is_none() && anchor.is_some() && covered < walk_to {
                 end = hops.next().filter(|&c| keeps_neighbours(news, self, j, end, c))? ^ 1;
             } else {
@@ -460,12 +495,15 @@ impl Network {
                     None => self.segment_step(&p, e).filter(|_| station_joint(news, self, j, &p)).map(|c| c ^ 1),
                 };
                 let Some(on) = on else {
-                    if covered < platform + reach { return Some(wins); }
+                    if covered < platform + reach && may_stop(&wins, end, j, room) { return Some(wins); }
                     break;
                 };
-                if stop.is_none() && wins.iter().any(|&(piece, _)| piece == on >> 1) { return Some(wins); }
-                // Ending at a crossover, however near, is better than a refusal.
-                if covered - platform >= super::loops::RUN_OUT_M || p.n < self.port_count(j) {
+                if stop.is_none() && wins.iter().any(|&(piece, _)| piece == on >> 1) {
+                    if may_stop(&wins, end, j, room) { return Some(wins); }
+                    break;
+                }
+                // Ending at a crossover, however near, is better than a refusal where the tracks can join there.
+                if (covered - platform >= super::loops::RUN_OUT_M || p.n < self.port_count(j)) && may_stop(&wins, end, j, room) {
                     last_plain = Some(wins.len());
                 }
                 (end, resume) = (on, stop.map(|n| n.1));
@@ -480,8 +518,8 @@ impl Network {
         None
     }
 
-    pub(super) fn station_add_quote(&self, n: u32, news: Sides) -> f64 {
-        let Ok(wins) = self.station_segment(n, news) else { return f64::NAN };
+    pub(super) fn station_add_quote(&self, n: u32, news: Sides, loose: bool) -> f64 {
+        let Ok(wins) = self.station_segment(n, news, loose) else { return f64::NAN };
         let mut total = 0.0;
         let mut widened: Vec<(u32, Tracks)> = Vec::with_capacity(wins.len());
         let sides = |t: &Tracks, rh: bool, _: bool| news(t, rh);
@@ -680,7 +718,7 @@ impl TrackWorld {
         let net = &self.net;
         let run = parts.iter().map(|&(e, rev)| station_addition(&news, net, e, rev, &[]));
         let more = net.add_tracks_on(run, Laying::Station(n), !free, !free).and_then(|built| {
-            let (mut ops, laid) = net.meet_across(&parts, built, loose_new, free);
+            let (mut ops, laid) = net.meet_across(n, &parts, built, loose_new, free)?;
             finish(net, &laid, built_planned, &mut ops)?;
             Ok(ops)
         });
@@ -699,14 +737,14 @@ impl TrackWorld {
 }
 
 impl Network {
-    fn meet_across(&self, parts: &[(u32, bool)], mut built_parts: Vec<Added>, loose_new: bool, free: bool) -> (Vec<Op>, LaidTracks) {
+    fn meet_across(&self, n: u32, parts: &[(u32, bool)], mut built_parts: Vec<Added>, loose_new: bool, free: bool) -> Result<(Vec<Op>, LaidTracks), Issue> {
         let net = self;
         let mut ops = vec![];
         let part_ids: Vec<u32> = parts.iter().map(|&(e, _)| e).collect();
         // Preserve the running tracks:
         // - existing joint with stored joins: pair each new passing track with the tracks across that its adjacent
         //   placed track joins, crossovers aside (skipped when `loose_new` leaves new ends to R90). With more than one
-        //   piece across, only where it has room to bend onto them;
+        //   piece across it needs room to bend onto them, else the edit is refused (an old save's stays loose);
         // - fresh cut (ids 0 on both sides): pair original tracks by track key (never shifting the line on one-way
         //   double track) and, unless `loose_new`, pair each new passing track with its adjacent placed track's partner
         //   on the outer piece. When `loose_new`, new slots keep end id 0 so `store_joins` decides their outer ends.
@@ -758,10 +796,11 @@ impl Network {
                         if beside_id == 0 {
                             continue;
                         }
-                        let place = |s| d.end_place_seen(s, w, len, true);
-                        let ramp = super::lateral::min_ramp_len(place(slot) - place(beside_slot), d.kind.spec().min_radius);
-                        if room.is_some_and(|r| r < ramp) {
-                            continue;
+                        if room.is_some_and(|r| !Self::bend_fits(d, slot, r)) {
+                            if free {
+                                continue;
+                            }
+                            return Err(Issue::PassingHere { node: n });
                         }
                         // The neighbour can fan out. A passing rail meets only the outermost partner on
                         // its side of each piece, since the fan's rails can carry different platform pushes.
@@ -861,6 +900,6 @@ impl Network {
             vec![]
         };
         ops.push(Op::Laid(crate::track::ends::LaidEnds { tracks: laid_tracks, added, ..Default::default() }));
-        (ops, laid)
+        Ok((ops, laid))
     }
 }
