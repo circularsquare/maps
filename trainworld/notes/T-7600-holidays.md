@@ -63,6 +63,7 @@ Faraway needs no pass: every rows run makes `fh`, `fx` and `tx`. But a place's `
 - A place's extras are worked out by one function in `market_zones.py`, `extras()`, from the rooms file, the list and the place outlines (18 s for all 4,944 outlines, measured). `build`, `Field`, the pass and T-6730 F all call it; nothing else stores them.
 - Blank faraway or nearby = rule 1. Blank share abroad = not on the abroad list.
 - **The CSV takes `full_share` from `r16/shares70.json`, never `share_70`**: `list_strength` puts the 70% on, and with `share_70` it would count twice. `share_70` is what the code has to come out at (F's check). H1 copies the numbers into the CSV; nothing in the build reads scratch.
+- **Display only (T-7842): the switch's rows also carry `hh` and `hx`**, the holiday part of a place's draw from home and from abroad; see notes/T-7842.md "Where x is stored". No trip sum reads them.
 - **No new row field and no second weight for visitors from abroad.** `tx` is already one number a place, so the place's whole weight abroad goes into it. Inside a place, visitors from abroad then spread over its zones as visitors from home do. That is the one approximation.
 - The mean hotel point matters: with the cell's middle, 6% of rooms fall in the sea; with hotel points 1.2%.
 - Usual rooms per resident is a fixed number per country, or adding one place would change every other place in the country.
