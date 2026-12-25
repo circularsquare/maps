@@ -124,18 +124,20 @@ Known misses: Norway, Sweden and Finland make about half the real trips over 300
 near it. At 100-300 km the Netherlands and Switzerland are at about half, Turkey, India and Brazil at more than double. Beijing to
 Shanghai falls well under real.
 
-## Inconsistencies (12-24: she agreed 1 to 3 are to be fixed: 1 and 3 with trips abroad, 2 with the holiday work;
-4 is solved by the size of the nearby domestic pot, her call)
+## Where the kinds differ, and why (her question 12-24, late)
 
-1. Density: domestic, dense places only draw (0.75); abroad, people in them also make more. Her call for abroad is averaging inside each country.
-2. Holiday places count for faraway trips, not nearby ones.
-3. Nearby domestic grows with the people within reach; nearby abroad does not (abroad keeps today's rule).
-4. People in small countries make more long trips in all (a year: Luxembourg 59, Netherlands 53, US 37), since the
-   domestic pot is nearly full almost anywhere and trips abroad come on top. Real nearby figures for the Netherlands
-   and Switzerland don't say it is too many; Luxembourg has no figure.
+The same for nearby and faraway, domestic: a pot sized by income and geography, then shared, bigger and closer places first; abroad has a pot of its own.
 
-Fine as they are: density boost not in nearby trips; everyday trips from surveys and not income; richer places only
-abroad (one income per country, her call).
+| Differs | Nearby | Faraway | Keep? |
+|---|---|---|---|
+| geography that sizes the pot | share of the people around you in your country | share of your country far away | yes: copying either to the other breaks it |
+| fall with distance (twice as far) | about 80% fewer | about 60% fewer | yes, measured |
+| dense places draw | no | yes, 0.75 | yes: Japan's table, 100-300 km density power -0.1 to -0.3, over 300 km +0.3 (jpfit2.py) |
+| income by region (next step) | no | yes | yes: tested on nearby, pairs got worse |
+| holiday places | not yet | yes | no: nearby gets them with the holiday work |
+
+Abroad keeps today's rule until its own project. To match then: density only draws and adds no trips (her call), holiday places as visitors, closer places as strongly as
+faraway domestic (0.703 today against 1.4), people within reach for nearby abroad.
 
 ## Open
 
