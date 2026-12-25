@@ -13,13 +13,18 @@ What was tried by hand: `artifacts/trainworld/review/detour-tour/gaps.txt`, pict
 
 ## What stays (hers)
 
-Clicking a mark hides it and the button in the panel brings it back (12-14). Marks on lines that run stay quiet (12-18, "shouldnt show very prominent unsilenceable alerts"): the faults a train gets round (`byCrossover`, `byReversal`) and the detours keep the ring. Adding a stop trains
+Clicking a mark hides it and the button in the panel brings it back (12-14). Marks stay quiet (12-18, "shouldnt show very prominent unsilenceable alerts"). Adding a stop trains
 can't reach stays possible.
 
 ## The change, app only
 
-1. **The mark** of a fault that stops a line, or would with the stop just clicked, is the panel's red "!" sign in place of the ring, the size the ring has now. Nothing else about it changes: two with dots between for missing track and for "no route", one for a turn-back or one-way fault, one in
-   the middle when two would overlap, the same hiding and the same hover area (`map/routeMarks.ts`). At a station the station's own hover wins, as now.
+1. **The mark** joins the other track issue icons. Anita, 12-25: "i think we can chang etheir appearance to look more like the other track issues, like flat junction icons. in terms of liek line weight and style and size." So: the round badge of `map/gradeMarks.ts` as it is on built track (its radius
+   `quietBadgeRadius`, ring, casing fill, glyph weight, `BAD_RED` as the one-way warning has), with a glyph in place of the empty middle:
+   - missing track, tracks that don't join, no route: a track cut in two (two short lines end to end, each closed by a small bar at the cut);
+   - turn-back: a U-turn arrow;
+   - one-way: the arrows of the one-way warning it has now.
+   **One badge for a fault**, in the middle, never two. Missing track keeps the red dots, from one loose end to the other. So zoomed out nothing merges. Lines that get round a gap have the same badge; it is as quiet as the rest. A detour's mark is the cut track in its own grey ink. Hiding, hover area
+   and the station's own hover winning stay as now (`map/routeMarks.ts`, still its own canvas; the glyph sizes are shares of the radius, as in `gradeMarks.ts`).
 2. **One function** in `game/routeFaults.ts` tells the kinds apart (missing over 50 m, not joined at 50 m or less, one-way, turn-back, no route), and gives the sentence and what to try. The panel, the alerts and the mark's hover all ask it; `showTry` in `TroubleList.tsx` goes. A broken line with no place known
    (`brokenIssueText`): `NoWayBack` gets the turn-back line, `NoLapBack` none (its One way switch is right below), the rest the old "Try: rebuild the track, or change the line's stops".
 3. **The panel** has what to try as a small muted line under the red one, lined up with it. The alerts' hover and the mark's hover have it as their last line.
