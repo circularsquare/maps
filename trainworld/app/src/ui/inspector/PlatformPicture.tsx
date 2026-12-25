@@ -1,7 +1,7 @@
 // T-3964 (track rework stage 4e, notes/T-3444-design/03-tools.md "The station panel's platform picture"): the station
 // across its tracks, turned to run left to right with north up (west up on north-south track). Trains heading right
-// (east, or north) are red, the other way blue, both ways grey; each track's stopping lines at its right end. A
-// platform is a grey block, a place one could go a dashed box: a click adds or removes one. On quad the pair beside
+// (east, or north) on built track are red, the other way blue, both ways grey; each track's stopping lines at its right end. A
+// platform is a block, a place one could go a dashed box: a click adds or removes one. On quad the pair beside
 // shows too, with its twin station or the dashed boxes that place one.
 
 import { t } from "../../i18n";
@@ -11,12 +11,12 @@ import { DirectionToggle } from "../TrackArrows";
 import { boundOf, compass, trackDir } from "../../game/oneTrack";
 import { money } from "../../game/format";
 import { describeIssues, platformRefusal, shownLine } from "../../game/issues";
-import { removeThing } from "../../game/remove";
+import { removeThing, trackBuilt } from "../../game/remove";
 import { stationNodes } from "../../game/links";
 import { selection } from "../../game/ui";
 import { sortLines } from "../../game/placeLineOrder";
 import type { LineInput, StationInput } from "../../game/types";
-import { clearBadNotice, edit, say, world } from "../../game/world";
+import { clearBadNotice, edit, say, stationsById, world } from "../../game/world";
 import { refreshBlueprintQuote } from "../../game/quotes";
 import type { EditOp } from "../../workers/protocol";
 import { touchInput } from "../../map/touch";
@@ -249,9 +249,11 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
 
   // T-3964: a joined station's stop nodes, each a group with Make a separate station beside its upper platform
   const nodes = stationNodes(s.id);
+  const stations = stationsById(w);
   const out = [];
   for (let gi = 0; gi < p.groups.length; gi++) {
     const g = p.groups[gi];
+    const planned = stations.get(String(g.station))?.built === false;
     const fixed = g.kind === 3;
     if (out.length) out.push(<div key={`${g.station}:gap`} class="pp-gap" />, <span key={`${g.station}:gapx`} />);
     const separable = nodes.length > 1 && nodes.includes(String(g.station));
@@ -307,7 +309,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       return (
         <div key={key} class={"pp-slot" + (drag?.moved && drag.targets.has(gap) ? (drag.over === gap ? " drop over" : " drop") : "")} data-gap={gap}>
           {sl && (
-            <span class={"pp-platform" + (sl.on ? "" : " add") + (still ? " fixed" : "") + (isHeld(sl) ? " held" : "") + (moving ? " moving" : "") + (sl.on ? island : "")}
+            <span class={"pp-platform" + (sl.on ? "" : " add") + (still ? " fixed" : "") + (isHeld(sl) ? " held" : sl.on && planned ? " planned" : "") + (moving ? " moving" : "") + (sl.on ? island : "")}
               role={still ? undefined : "button"} aria-label={tip} data-tip={drag?.moved ? undefined : tip}
               onPointerDown={draggable ? grab(sl, row, gap, targets, clickable) : undefined} onPointerMove={draggable ? pull : undefined} onPointerUp={draggable ? drop : undefined} onPointerCancel={draggable ? () => setDrag(null) : undefined}
               onClick={!clickable ? undefined : () => {
@@ -340,7 +342,9 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       const shown = new Map<string, LineInput>();
       for (const num of r.lines) { const l = shownLine(num); if (l) shown.set(l.id, l); }
       const lines = sortLines([...shown.values()]);
-      const wayColour = r.way === 3 ? "var(--none-grey)" : r.way === 1 ? "var(--dl-high)" : "var(--dl-low)"; // i18n-ignore: CSS colours
+      const track = edgeOf(w, r.piece);
+      const blueprint = track && !trackBuilt(track, r.slot);
+      const wayColour = blueprint ? "var(--bp-fill)" : r.way === 3 ? "var(--none-grey)" : r.way === 1 ? "var(--dl-high)" : "var(--dl-low)"; // i18n-ignore: CSS colours
       const stroke = (
         <>
           {arrows && n >= 2 && <span class="pp-num" aria-hidden="true">{i + 1}</span>}

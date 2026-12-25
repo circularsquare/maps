@@ -431,10 +431,8 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 .platform-picture .pp-gap { height: 6px; }
 /* T-4829: an edge held until Construct in the blueprint's blue; a block being dragged, the gap it can go to, and two edges
    facing each other across a gap drawn as one island */
-.platform-picture .pp-platform.held { background: #2f62b3; }
-.platform-picture .pp-platform.add.held { background: none; border-color: #2f62b3; }
-:root[data-shade="dark"] .platform-picture .pp-platform.held { background: #8fb6ec; }
-:root[data-shade="dark"] .platform-picture .pp-platform.add.held { background: none; border-color: #8fb6ec; }
+.platform-picture .pp-platform:is(.planned, .held):not(.add) { background: var(--bp-fill); }
+.platform-picture .pp-platform.add.held { border-color: var(--bp-fill); }
 .platform-picture .pp-platform { touch-action: none; }
 .platform-picture .pp-platform.moving { opacity: 0.4; }
 .platform-picture .pp-slot.drop { background: var(--tint); border-radius: 2px; }

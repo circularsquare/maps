@@ -984,14 +984,15 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
 - **Station view** (one station opened alone) has its level under the name ("Level +1"), then in place of the
   complex's lines and map the station's own lines, the **platform picture** under Station length [T-3964,
   `PlatformPicture.tsx`, sim `station_picture`]: the station across its tracks, turned to run left to right with
-  north up (west up where the track runs more north-south, by the nearest compass word), a stroke per track in red
+  north up (west up where the track runs more north-south, by the nearest compass word), a stroke per built track in red
   where trains head right (east or north), blue the other way, grey with both arrows for two-way (hover "Eastbound
   track", "Two way track"), each track's stopping lines as bullets at its right end. A mouse click selects the
   track. Both strokes of a passing loop select the same single track [T-6448]. On other tracks,
   tap a stroke on a phone to open the directions box. With a mouse, right-click to flip, Shift-click to switch
   between one-way and two-way, or Alt-click (Option-click on Mac) to restore automatic direction where available [T-6389, T-6429]. If a track
   runs both ways until Construct, its stroke stays grey and the box edits its planned direction.
-  A platform is a grey block
+  Blueprint platforms and track use the same shapes in pale blue, with arrowheads showing direction [T-7830].
+  A built platform is a grey block
   beside its track (hover "Click to remove the platform"), a place one could go a dashed box ("Click to add a
   platform", with "Costs $X" on a built station). On single track a passing loop shows as two tracks, one each
   way, each with its platform; without it, one grey track with a dashed box for the loop. A click is one edit

@@ -518,8 +518,7 @@ button.save-add:hover { color: var(--text); }
 .tool-bar .tb-narrow, .tool-bar-pop { display: none; }
 .tool-chip { position: relative; z-index: 7; padding: 2px 8px; background: var(--bg); border: 1px solid var(--rule); color: var(--muted); white-space: nowrap; }
 /* T-4330: the Select tool's modes, her icons: track in the blueprint blue (game/shadeTable.ts markBlueprint), track in grey, the purple bubble */
-.select-bar .sm-blueprint { color: #2f62b3; }
-:root[data-shade="dark"] .select-bar .sm-blueprint { color: #8db6ee; }
+.select-bar .sm-blueprint { color: var(--bp-ink); }
 .select-bar .sm-track { color: var(--muted); }
 /* T-2284: the click mode's colour round the map, full at the edge and gone 8 px in; nothing at the
    map's edges sits within it (the tool notes, the attribution, the phone bars are 10 px in) */

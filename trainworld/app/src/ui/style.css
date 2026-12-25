@@ -111,9 +111,10 @@ body {
 .bt-ears { animation: bt-bob .7s ease-in-out infinite alternate !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 .muted { color: var(--muted); }
-/* T-2930: "Blueprint" on a blueprint's panel in the blueprint track's blue */
-.blueprint-tag { color: #2f62b3; font-weight: 600; }
-:root[data-shade="dark"] .blueprint-tag { color: #8fb6ec; }
+/* Keep blueprint marks distinct from the blue arrows on built track. */
+:root { --bp-fill: #7c9fb8; --bp-ink: #2f62b3; }
+:root[data-shade="dark"] { --bp-fill: #adc9df; --bp-ink: #8db6ee; }
+.blueprint-tag { color: var(--bp-ink); font-weight: 600; }
 .big { font-size: 18px; font-weight: 700; }
 .small { font-size: 12px; }
 b, .b { font-weight: 700; }
