@@ -299,6 +299,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Built and landed with the switch (T-6730 F), in its tree after F's run 1, never before: earlier it changes trips in saves with a border at 1.
   - Goal: 5 typed in a sandbox holds, comes back after saving and loading, and undo and redo return to it
   - Other: notes/T-6730-plan.md section D
+- T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
+  - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
+  - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
