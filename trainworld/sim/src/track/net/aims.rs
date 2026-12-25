@@ -305,21 +305,40 @@ impl Network {
         })
     }
 
-    /// `cycle_floor` for line `line` running `order` out and back, before its runs are filled in. A stop between the ends
-    /// counts only where `both_ways` says both runs make it at its own station.
-    pub fn order_floor(&self, line: u32, order: &[u32], both_ways: impl Fn(u32) -> bool) -> Option<f64> {
+    /// `cycle_floor` for line `line` running `order` out and back with the stop `new` put in, before its runs are filled
+    /// in: the least of the ways its runs may make that stop. Another stop between the ends counts only where `both_ways`
+    /// says both runs make it at its own station.
+    pub fn order_floor(&self, line: u32, order: &[u32], both_ways: impl Fn(u32) -> bool, new: &NewStop) -> Option<f64> {
         if order.len() < 2 || stops_closed(order) {
             return None;
         }
-        let ends = [0, order.len() - 1];
-        let out: Vec<u32> = order.iter().enumerate()
-            .filter(|&(i, &s)| ends.contains(&i) || (both_ways(s) && !(self.node_ok(s) && self.way_limited(s))))
-            .map(|x| *x.1)
-            .collect();
-        let back: Vec<u32> = out.iter().rev().copied().collect();
-        self.cycle_floor(&CycleRuns {
-            runs: [&out, &back], vias: [&[], &[]], one_way: false, tram: self.stops_tram(&out), line: Some(line), turn_s: TurnCosts::line(self, line),
-            exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
-        })
+        let last = order.len() - 1;
+        let at_end = [[Some(RunStop::auto(new.station)); 2]];
+        let ways = if [order[0], order[last]].contains(&new.station) { &at_end[..] } else { &new.ways };
+        ways.iter().filter_map(|way| {
+            let run = |r: usize| -> Vec<RunStop> {
+                order.iter().enumerate().filter_map(|(i, &s)| {
+                    if s == new.station {
+                        return way[r];
+                    }
+                    let counts = i == 0 || i == last || (both_ways(s) && !(self.node_ok(s) && self.way_limited(s)));
+                    counts.then(|| RunStop::auto(s))
+                }).collect()
+            };
+            let (out, mut back) = (run(0), run(1));
+            back.reverse();
+            let [out_at, back_at] = [&out, &back].map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
+            self.cycle_floor(&CycleRuns {
+                runs: [&out_at, &back_at], vias: [&[], &[]], one_way: false, tram: self.stops_tram(&out_at), line: Some(line), turn_s: TurnCosts::line(self, line),
+                exact: [&out, &back], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
+            })
+        }).min_by(f64::total_cmp)
     }
+}
+
+/// A station being put on a line, before its runs are filled in.
+pub struct NewStop {
+    pub station: u32,
+    /// Every way the runs may make it between two other stops: where each one stops for it (None: it may pass).
+    pub ways: Vec<[Option<RunStop>; 2]>,
 }

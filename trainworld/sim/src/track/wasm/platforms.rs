@@ -830,7 +830,7 @@ pub(super) fn beats_choice(
 
 /// What `choose_slots` picked: the slot, the best price any slot has, its line where it runs on existing track, its own
 /// price, and its route for the commit.
-type Choice = (usize, crate::track::net::RouteCost, Option<LineData>, crate::track::net::RouteCost, Option<RouteMemo>);
+pub(super) type Choice = (usize, crate::track::net::RouteCost, Option<LineData>, crate::track::net::RouteCost, Option<RouteMemo>);
 
 /// The places a stop can go.
 pub(super) struct Slots<'a> {
@@ -1572,15 +1572,8 @@ impl TrackApi {
         // a leg's station is a platform of its own: no pick on the other leg (T-4749)
         let one_side = side < 2 || self.w.net.leg_stop(station);
         if !d.exact && !on_line {
-            // the line's stations, run-1-only ones included (`sync_stops`)
-            let order = &d.stops;
             let net = &self.w.net;
-            let from = net.edit_from(id);
-            let fill = |order: &[u32]| {
-                let view = from.see_stops(net, &Runs::default(), order, &d.vias);
-                crate::track::runs::autofill_in(net, &d.runs, order, d.one_way, PathHint::Search(view), &cx)
-            };
-            let bases: Vec<Runs> = super::route_search::slot_orders(order, station, d.balloon()).iter().map(|next| fill(next)).collect();
+            let places = super::stop_places::StopPlaces::new(net, id, &d, station, false, &cx);
             let pinned = |base: &Runs| -> Vec<Runs> {
                 (0..2)
                     .filter_map(|r| {
@@ -1601,13 +1594,13 @@ impl TrackApi {
             // the cheapest insert served both ways is where the station goes (§2.1 step 5), pinned in the priced stop
             // order (`routed.stops` after `simple_split`); other inserts only where the clicked platform can't be
             // reached there
-            let auto_xo = self.turnbacks_enabled();
-            let at = choose_runs(net, id, &d, &bases, auto_xo)
-                .map(|(i, ld)| ld.map_or_else(|| bases[i].clone(), |routed| fill(&routed.stops)));
+            let at = places.choose(&[], self.turnbacks_enabled()).map(|(i, _, ld, ..)| {
+                ld.map_or_else(|| places.runs(i).clone(), |routed| super::lines::slot_cand(net, id, &d, &routed.stops, false, &cx))
+            });
             if let Some(best) = at.and_then(|b| self.pick_best_runs(id, &d, pinned(&b))) {
                 return Ok((best, EditKind::Add));
             }
-            let cands: Vec<Runs> = bases.iter().flat_map(pinned).collect();
+            let cands: Vec<Runs> = places.all().flat_map(pinned).collect();
             if let Some(best) = self.pick_best_runs(id, &d, cands.clone()) {
                 return Ok((best, EditKind::Add));
             }

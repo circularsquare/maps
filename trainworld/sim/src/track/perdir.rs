@@ -7,7 +7,7 @@
 use crate::track::net::PathEntry;
 use std::f64::consts::PI;
 
-use super::compile::{WAY_AB, WAY_BA};
+use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::complexes::ComplexesOnce;
 use super::net::{match_stops, path_dir, path_edge, Network, RoutedBack, StopRules};
 
@@ -145,6 +145,25 @@ impl Network {
             && self.partner_entry(pin).is_some()
             && if anchor { has(self.reverse_entry(pout)) } else { one.map_or(true, |w| self.arrive_side(self.reverse_entry(pout)) == Some(w)) };
         [fwd_ok, back_ok]
+    }
+
+    /// Whether `own_ways` answers yes for at least one run at station `s`, whichever way a line passes it, `s` serving one
+    /// direction only: a one-way station, which is split without asking it, or one whose every piece has two tracks, one
+    /// each way, so a train passing on the wrong one has the platform on its way back.
+    pub(crate) fn one_way_kept(&self, s: u32) -> bool {
+        if self.leg_heading(s).is_some() {
+            return true;
+        }
+        let paired = |e: u32| {
+            let tracks: Vec<TrackId> = self.piece_tracks(e).collect();
+            let [t, u] = tracks[..] else { return false };
+            let (a, b) = (self.track(t), self.track(u));
+            matches!((a.way, b.way), (WAY_AB, WAY_BA) | (WAY_BA, WAY_AB)) && a.partner == Some(u) && b.partner == Some(t)
+        };
+        self.serves_way(s, true) != self.serves_way(s, false) && match self.anchor_of(s) {
+            Some((e, _)) => paired(e),
+            None => self.node_ports[s as usize].ends().iter().all(|&c| paired(c >> 1)),
+        }
     }
 
     /// Whether trains heading `th` (radians, world frame) through station `m` stop at its platform on their own track.

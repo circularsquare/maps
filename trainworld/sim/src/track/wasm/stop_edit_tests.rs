@@ -165,7 +165,7 @@ fn t6342_bounded_pick_matches() {
 /// place's floor is under its price (`choose_slots` checks it), and leaving places out by it changes no pick.
 #[test]
 fn t7618_a_bound_drops_no_winner() {
-    use crate::track::net::{with_bound, Bound};
+    use crate::track::net::{with_bound, Bound, NewStop};
     use crate::track::wasm::test_util::scenes;
     let click = |mode| {
         let scenes::Straight { mut a, stations } = scenes::straight(2, 8000.0, &[(500.0, "A"), (6300.0, "Q"), (7500.0, "C")]);
@@ -187,6 +187,153 @@ fn t7618_a_bound_drops_no_winner() {
     let [on, off, checked] = [Bound::On, Bound::Off, Bound::Check].map(click);
     assert_eq!(on, off);
     assert_eq!(on, checked);
+
+    // A stop whose platform serves one direction, with every kind of place it can have.
+    let same_pick = |s: &mut OneWayStop, tag: &str| {
+        let pick = |mode| with_bound(mode, || {
+            assert_eq!(s.a.toggle_stop(s.line, s.stop), 0, "{tag}: {}", s.a.issues());
+            let runs = s.a.w.net.line_runs(s.line).clone();
+            assert_eq!(s.a.undo(), 0, "{tag}");
+            runs
+        });
+        let [on, off, checked] = [Bound::On, Bound::Off, Bound::Check].map(pick);
+        assert_eq!(on, off, "{tag}");
+        assert_eq!(on, checked, "{tag}");
+    };
+    // The runs the platform button gives: both runs stop at the new end, or one run stops there and the other passes.
+    let (end, passed, legs, one_leg) = (["A B C D E", "E D C B A"], ["A B", "B E A"], ["T B C D S", "S D C B T"], ["T B C D", "D S C B T"]);
+    type Scene = (&'static str, fn(bool) -> OneWayStop, [[&'static str; 2]; 3]);
+    for right_hand in [true, false] {
+        let scenes: [Scene; 6] = [
+            ("a platform for each direction", |rh| pair_past_the_end(rh, 2, true, false), [end; 3]),
+            ("one direction only", |rh| pair_past_the_end(rh, 2, false, false), [end; 3]),
+            ("four tracks", |rh| pair_past_the_end(rh, 4, true, false), [end; 3]),
+            ("another platform not built yet", |rh| pair_past_the_end(rh, 2, true, true), [end; 3]),
+            ("one-way legs", legs_past_the_end, if right_hand { [one_leg, legs, legs] } else { [legs, one_leg, legs] }),
+            ("only the way back passes it", bypassed_pair, [passed; 3]),
+        ];
+        for (tag, scene, buttons) in scenes {
+            let mut s = scene(right_hand);
+            let tag = format!("{tag}, right hand {right_hand}");
+            let net = &s.a.w.net;
+            let d = net.line_data(s.line).unwrap();
+            let cx = crate::track::complexes::ComplexesOnce::new();
+            let places = stop_places::StopPlaces::new(net, s.line, &d, s.stop, false, &cx);
+            let (won, ..) = with_bound(Bound::On, || places.choose(&[], true)).unwrap();
+            let filled: Vec<usize> = (0..places.orders.len()).filter(|&i| places.filled[i].get().is_some()).collect();
+            let is_end = |i: usize| [places.orders[i].first(), places.orders[i].last()].contains(&Some(&s.stop));
+            if tag.starts_with("one-way legs") {
+                assert!(filled.contains(&won) && filled.iter().all(|&i| is_end(i)), "{tag}: won {won}, filled in {filled:?}");
+            }
+            for (i, floor) in places.floors().into_iter().enumerate().filter(|&(i, _)| !is_end(i)) {
+                let without = net.order_floor(s.line, &places.orders[i], |_| true, &NewStop { station: s.stop, ways: vec![[None; 2]] }).unwrap();
+                assert!(if tag.starts_with("four") { floor == without } else { floor > without + 1.0 }, "{tag}: place {i}, {floor} over {without}");
+                if let Some((_, cost, ..)) = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.runs(i)), true, None) {
+                    assert!(floor <= cost.secs + 0.001, "{tag}: place {i}, {floor} over its price {cost:?}");
+                }
+            }
+            for (side, want) in buttons.iter().enumerate() {
+                assert_eq!(s.a.platform_stop(s.line, s.stop, side as u32, 255), 0, "{tag}: {}", s.a.issues());
+                let net = &s.a.w.net;
+                let runs = net.line_runs(s.line).each_ref().map(|r| r.iter().map(|x| net.station_name(x.node)).collect::<Vec<_>>().join(" "));
+                assert_eq!(runs, *want, "{tag}: side {side}");
+                assert_eq!(s.a.undo(), 0, "{tag}");
+            }
+            same_pick(&mut s, &tag);
+            assert_eq!(s.a.set_line_exact(s.line, true), 0, "{tag}: {}", s.a.issues());
+            same_pick(&mut s, &format!("{tag}, exact"));
+        }
+    }
+}
+
+/// A line, and a station off it whose platform serves one direction.
+struct OneWayStop {
+    a: TrackApi,
+    line: u32,
+    stop: u32,
+}
+
+fn one_way_line(mut a: TrackApi, stops: &[u32], stop: u32) -> OneWayStop {
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    a.settle_owed();
+    OneWayStop { a, line, stop }
+}
+
+/// A station on one track alone, the one trains take east (`east`) or west.
+fn one_track_station(a: &mut TrackApi, x: f64, y: f64, east: bool, name: &str) -> u32 {
+    use crate::track::wasm::test_util::scenes;
+    let e = scenes::piece_near(a, x, y);
+    let south = east == a.w.net.right_hand;
+    let tracks = a.w.net.edge_tracks[e as usize] as f64;
+    let py = y + if south { -2.0 } else { 2.0 } * (tracks - 1.0) * a.w.net.k_at(y);
+    assert_eq!(a.add_station_as(3, e, x, y, 120, name.into(), scenes::TEMPLATE_SINGLE, 1, x, py), 0, "{}", a.issues());
+    scenes::station_named(a, name)
+}
+
+/// A line A, B, C, D, and past its end E, a platform for one direction, and W beside it for the other (`partner`).
+fn pair_past_the_end(right_hand: bool, tracks: u8, partner: bool, unbuilt: bool) -> OneWayStop {
+    use crate::track::wasm::test_util::{api_rich_side, scenes};
+    let at = [(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")];
+    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich_side(right_hand), tracks, 9000.0, &at);
+    let e = one_track_station(&mut a, 6500.0, 0.0, true, "E");
+    if partner {
+        let w = one_track_station(&mut a, 6750.0, 0.0, false, "W");
+        assert_eq!(a.link_stations(e, w), 0, "{}", a.issues());
+    }
+    if unbuilt {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let (piece, _) = a.w.net.anchor_of(e).unwrap();
+        let y = if right_hand { 8.0 } else { -8.0 } * a.w.net.k_at(0.0);
+        assert_eq!(a.add_station_as(3, piece, 6500.0, 0.0, 120, "E2".into(), scenes::TEMPLATE_SINGLE, 1, 6500.0, y), 0, "{}", a.issues());
+        assert!(a.w.net.has_blueprint_platforms(e));
+    }
+    assert!(a.w.net.way_limited(e));
+    one_way_line(a, &stations, e)
+}
+
+/// The same on one-way legs that rejoin past the stations N and S, one on each.
+fn legs_past_the_end(right_hand: bool) -> OneWayStop {
+    use crate::track::wasm::test_util::scenes;
+    let (mut a, west, _, n, s) = super::perdir_tests::split_world(right_hand, 2);
+    assert_eq!(a.link_stations(n, s), 0, "{}", a.issues());
+    let mut stops = vec![west];
+    for (x, name) in [(500.0, "B"), (900.0, "C"), (1300.0, "D")] {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        stops.push(scenes::station_named(&a, name));
+    }
+    one_way_line(a, &stops, n)
+}
+
+/// Trains go east by a short one-way track and come back by a long double, past E, whose platform is for trains going
+/// east there, and W, for those going west.
+fn bypassed_pair(right_hand: bool) -> OneWayStop {
+    use crate::track::wasm::test_util::{api_rich_side, at_node, ends, free, node_near, scenes};
+    let mut a = api_rich_side(right_hand);
+    for (x0, x1) in [(0.0, 2000.0), (12000.0, 14000.0)] {
+        assert_eq!(a.add_route(&ends(free(x0, 0.0), free(x1, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    }
+    let (j0, j1) = (node_near(&a, 2000.0, 0.0), node_near(&a, 12000.0, 0.0));
+    let up = if right_hand { 1.0 } else { -1.0 };
+    let long = [4500.0, 1250.0 * up, 300.0, 0.0, 4500.0, 24000.0 * up, 500.0, 0.0, 9500.0, 24000.0 * up, 500.0, 0.0, 9500.0, 1250.0 * up, 300.0, 0.0];
+    assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &long, 2, false), 0, "{}", a.issues());
+    scenes::pick_leg(&mut a, j0, j1, -up);
+    a.set_route_ways(&[1]);
+    assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[7000.0, -400.0 * up, 0.0, 0.0], 1, false), 0, "{}", a.issues());
+    a.set_route_ways(&[]);
+    let mut stops = vec![];
+    for (x, name) in [(500.0, "A"), (13500.0, "B")] {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        stops.push(scenes::station_named(&a, name));
+    }
+    let e = one_track_station(&mut a, 2800.0, 400.0 * up, true, "E");
+    let w = one_track_station(&mut a, 3040.0, 520.0 * up, false, "W");
+    if !a.w.net.complex_of(e).contains(&w) {
+        assert_eq!(a.link_stations(e, w), 0, "{}", a.issues());
+    }
+    one_way_line(a, &stops, e)
 }
 
 /// Where the quickest place for a stop can't be built, a click takes the next that can, and the line runs on.

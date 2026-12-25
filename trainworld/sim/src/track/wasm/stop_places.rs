@@ -1,9 +1,11 @@
 //! Where a clicked stop goes on a rail line: its quickest place, then the next ones where that can't be built.
 
 use super::lines::{slot_cand, tapped_stop};
+use super::platforms::{choose_slots, Choice, Slots, StopPick};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
-use crate::track::runs::{PathHint, Runs};
+use crate::track::net::{HopBounds, NewStop};
+use crate::track::runs::{PathHint, RunStop, Runs};
 
 #[cfg(test)]
 thread_local! {
@@ -11,12 +13,80 @@ thread_local! {
     pub(super) static REFUSE_PLACES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// The places `station` can take on rail line `id`, `d`. Filling a place's runs in searches too, so each is filled in
+/// only when asked for, and ruled out by its order alone where it can be.
+pub(super) struct StopPlaces<'a> {
+    net: &'a Network,
+    id: u32,
+    d: &'a LineData,
+    no_pick: bool,
+    cx: &'a ComplexesOnce,
+    new: NewStop,
+    pub(super) orders: Vec<Vec<u32>>,
+    pub(super) filled: Vec<std::cell::OnceCell<Runs>>,
+}
+
+impl<'a> StopPlaces<'a> {
+    pub(super) fn new(net: &'a Network, id: u32, d: &'a LineData, station: u32, no_pick: bool, cx: &'a ComplexesOnce) -> Self {
+        let orders = super::route_search::slot_orders(&d.stops, station, d.balloon());
+        let filled = vec![Default::default(); orders.len()];
+        StopPlaces { net, id, d, no_pick, cx, new: NewStop { station, ways: new_ways(net, d, station, no_pick, cx) }, orders, filled }
+    }
+
+    /// The line's runs with the stop in place `i`.
+    pub(super) fn runs(&self, i: usize) -> &Runs {
+        self.filled[i].get_or_init(|| slot_cand(self.net, self.id, self.d, &self.orders[i], self.no_pick, self.cx))
+    }
+
+    pub(super) fn all(&self) -> impl Iterator<Item = &Runs> + '_ {
+        (0..self.orders.len()).map(|i| self.runs(i))
+    }
+
+    /// Seconds no trip with the stop in each place can beat, 0 where unknown.
+    pub(super) fn floors(&self) -> Vec<f64> {
+        let (net, d) = (self.net, self.d);
+        if !d.stops.first().is_some_and(|&s| net.joined(self.new.station, s)) {
+            return vec![0.0; self.orders.len()];
+        }
+        // A stop the line passes one way, or makes at another station of its complex, may be no part of both ways.
+        let both_ways = |s: u32| d.runs.iter().all(|r| r.iter().any(|x| x.node == s && x.serves == s));
+        self.orders.iter().map(|o| net.order_floor(self.id, o, both_ways, &self.new).unwrap_or(0.0)).collect()
+    }
+
+    /// The quickest place whose runs are not in `left_out`.
+    pub(super) fn choose(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
+        HopBounds::scoped(self.net, || {
+            let slots = Slots { n: self.orders.len(), runs: &|i| self.runs(i), floors: Some(self.floors()), left_out };
+            choose_slots(self.net, self.id, self.d, &slots, auto_xo, None, None)
+        })
+    }
+}
+
+/// Every way `autofill_in` may have line `d`'s runs stop for `station`, put in between two of its stops (`NewStop::ways`).
+fn new_ways(net: &Network, d: &LineData, station: u32, no_pick: bool, cx: &ComplexesOnce) -> Vec<[Option<RunStop>; 2]> {
+    let at = Some(RunStop::auto(station));
+    if !net.node_ok(station) || !net.way_limited(station) {
+        return vec![[at; 2]];
+    }
+    if !net.one_way_kept(station) {
+        return vec![[None; 2]];
+    }
+    // At a one-way station the other run stops at its partner, but where the line has no use for one or another stop may
+    // take it first. At a platform on one of two tracks it need not: where the way back alone goes by, on the wrong track,
+    // only that run stops.
+    let beside = |s: u32| net.complexes_in(cx).members(station).any(|m| m == s);
+    let alone = !(d.exact || no_pick || d.stops.iter().copied().chain(d.runs.iter().flatten().map(|s| s.node)).any(beside));
+    let partner = net.leg_heading(station).map(|h| h + std::f64::consts::PI)
+        .filter(|&th| alone && !net.serves_heading(station, th))
+        .and_then(|th| net.serving_members(station, th, &[], cx).first().map(|&m| RunStop { serves: station, ..RunStop::auto(m) }));
+    vec![[at, partner], [partner, at]]
+}
+
 impl TrackApi {
     /// The runs that put `station` onto rail line `id` in its quickest place not in `left_out`, priced by `choose_slots` on
     /// the one router, and `StopPick::retried`; on failure, caches the nearest straight-line candidate so a click after
     /// hover does not re-search.
     pub(super) fn best_runs(&mut self, id: u32, d: &LineData, station: u32, no_pick: bool, cx: &ComplexesOnce, left_out: &[Runs]) -> Result<(Runs, bool), Option<Runs>> {
-        use super::platforms::{choose_slots, Slots, StopPick};
         let net = &self.w.net;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.trackless(station)
             || d.stops.contains(&station) || tapped_stop(net, d.runs.iter().flatten(), station, cx).is_some() {
@@ -28,20 +98,13 @@ impl TrackApi {
             return Ok((runs, false));
         }
         let turnbacks = self.turnbacks_enabled();
-        let price = || crate::track::net::HopBounds::scoped(net, || {
-            let orders = super::route_search::slot_orders(&d.stops, station, d.balloon());
-            let places: Vec<std::cell::OnceCell<Runs>> = vec![Default::default(); orders.len()];
-            let runs = |i: usize| places[i].get_or_init(|| slot_cand(net, id, d, &orders[i], no_pick, cx));
-            // Filling a place's runs in searches too, so each is ruled out by its order alone where it can be. A stop the
-            // line passes one way, or makes at another station of its complex, may be no part of both ways.
-            let joined = net.joined(station, d.stops[0]);
-            let both_ways = |s: u32| !d.stops.contains(&s) || d.runs.iter().all(|r| r.iter().any(|x| x.node == s && x.serves == s));
-            let floors = orders.iter().map(|o| if joined { net.order_floor(id, o, both_ways).unwrap_or(0.0) } else { 0.0 }).collect();
-            match choose_slots(net, id, d, &Slots { n: orders.len(), runs: &runs, floors: Some(floors), left_out }, turnbacks, None, None) {
-                Some((i, _, _, price, route)) => Ok(StopPick { runs: runs(i).clone(), price, route, retried: !left_out.is_empty() }),
-                None => Err(self.nearest_runs(id, d, &(0..orders.len()).map(|i| runs(i).clone()).collect::<Vec<_>>())),
+        let price = || {
+            let places = StopPlaces::new(net, id, d, station, no_pick, cx);
+            match places.choose(left_out, turnbacks) {
+                Some((i, _, _, price, route)) => Ok(StopPick { runs: places.runs(i).clone(), price, route, retried: !left_out.is_empty() }),
+                None => Err(self.nearest_runs(id, d, &places.all().cloned().collect::<Vec<_>>())),
             }
-        });
+        };
         let answer = |pick: &Result<StopPick, Option<Runs>>| pick.as_ref().map(|p| (p.runs.clone(), p.retried)).map_err(Clone::clone);
         // (a retry follows the first place's trial, already taken back)
         if left_out.is_empty() && (!self.untried() || &d.runs != net.line_runs(id)) {

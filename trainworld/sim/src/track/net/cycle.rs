@@ -45,7 +45,7 @@ use std::rc::Rc;
 mod propose;
 #[path = "aims.rs"]
 mod aims;
-pub use aims::HopBounds;
+pub use aims::{HopBounds, NewStop};
 use aims::{build_aims, distance_to, end_turns, stretch_lends, HopAim, AIM_SLACK};
 pub use propose::{Candidate, Candidates, Place, Proposal};
 use propose::{CandStep, MidPieces};
