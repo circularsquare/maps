@@ -121,7 +121,130 @@ One run, `edit-work.mjs t7738 --saves typical`, tree against master. The orchest
 About 90 minutes. T-7737 (same file, 106 lines added) was estimated at 60-80 and took about 2.5 hours from launch to landing. Builder: Neon; prices are checked against the whole sum on every edit in the suite, so a wrong one fails loudly.
 
 ## Landing 2: a line that comes out the same is left alone (about 90 min, Opus)
-Every edit rebuilds each line stopping at a one-way platform, wherever it is (`Network::back_watch`, T-7792), and a color change rebuilds its own line (`write_line_with_service` always lists it). A rebuilt line starts with no waits worked out, so `timing::retime` times its whole group again. One rule covers both: when a rebuild gives the same service as before and the line's schedule, dwell and turnaround are the same, keep the old service (`Service::update_from`), and leave the line out of what `services_begin` settles and `owe_end_k` owes. The comparison exists as a test helper, `same_build` in service/build.rs; it does not cover dwell, turnaround, trains or headways, so those must be added. That is the risk: a missed input leaves a line on old times with nothing visibly wrong, hence Opus and a test-build check against a full rebuild. It needs no definition of "near", so it also meets the purpose of T-7792; the rebuild of those few lines stays, only its consequences go. The row of a recolored line must still be sent (`note_lines`). The cause is read, not counted: first count on the big save how many lines `back_watch` names and how many groups are timed again in `open`, and stop if it is not these. Expected: up to about 44% more of `drag` on big, little on typical; more for color on a busy line. It shares `services_begin` with T-7739, so it goes after T-7739 lands.
+Written 12-25 on master 2d9a80efe (sim 483046dcb). By reading, plus one scratch count on the main tree's own WASM (`artifacts/trainworld/scratch/t7738-l2/probe.mjs`, `probe-big-count.log`). No product code was changed and no Rust test was run.
+
+**Rule:** a rail line an edit lists is left out of the edit's train work when its new build equals the one it has, nothing set for it changed, and it runs over none of the track the edit touched. Otherwise it is done exactly as today. There is no third case.
+
+### The prize: worth building
+The big save (336 lines) has three lines stopping at one-way platforms (97, 102, 103). `Network::back_watch` lists them after every track edit anywhere, and each time their whole timing groups are timed again.
+
+| Scratch count, big save | Instructions | Time in node, this machine |
+|---|---|---|
+| Track laid far from every line | 2,777 M | about 380 ms |
+| The same with those three lines deleted (the control) | 39 M | 11 ms |
+
+So 98% of an edit far from every line is this. From the saved `edit-work` counts of master after landing 1, M instructions, big / typical save:
+
+| Edit | Now | Of it, timing (big) | What goes |
+|---|---|---|---|
+| Line color | 4,078 / 186 | 2,327 | nearly all, on both saves |
+| Line rename | 4,078 / 190 | same work as color | nearly all, on both saves |
+| Platform sides, constructed station | 3,273 / 121 | 2,323 | 2,300 to 2,700 on big, little on typical |
+| Blueprint level | 3,211 / 94 | 2,323 | 2,300 to 2,700 on big, little on typical |
+| Platform sides, blueprint station | 3,270 / 116 | 2,323 | 2,300 to 2,700 on big, little on typical |
+| A stop added on an ordinary line | 3,273 / 67 | 2,277 | 2,300 to 2,700 on big, little on typical |
+| A stop on the busiest line | 69,418 / 774 | 24,973 | under 5% |
+
+- "What goes" is worked out from the control and the timing column, not counted on built code; the stop rule below checks it.
+- Typical has no such line: laying track far away is 14 M there. Its gain is color and rename.
+- The line with the most trains costs more to recolor than the script's: 10,896 M and 1.5 s for the first, 5,593 M and 0.8 s for its undo.
+- **What stays:** sides held on a constructed station that lines stop at. At one with 7 lines it is 7,223 M (1.0 s) now, and about 4,400 M (0.6 s) after: the station is touched, so its lines are done as today. See "Left for later".
+
+### What a line's service and waits depend on
+Paths under `sim/src/track/`. "Build" is compared by `same_build` (service/build.rs); "table" by `RunSnap::line_moved` (world.rs), which exists and is not used here yet.
+
+| Input | Read at | Compared by |
+|---|---|---|
+| Exists, broken, constructed, runs (blueprint, inactive city) | build.rs `build_line`, inactive.rs `stops_inactive` | build: `ok`, `built`, `running` |
+| Stops, route, way back, waypoints, platform picks, exact line | build.rs `rail_line`, `build_run` | build: `stops`, `segs`, `nodes`, `node_s`, `shunts`, `stop_s`, `stop_idx`, `jump`, `pass`, `revisits` |
+| Return with other stops; stop served again on the way back; count of stops with a dwell | build.rs 502, 136, 454 | **not today: add `asymmetric`, `end_back`, `dwell_stops`** |
+| Loop kind, one way, turns at the ends, runs on into the return | build.rs `rail_line`, `with_ends` | build: `kind`, `loop_meet`, `one_way`, `ends`, `turn`, `carries_on` |
+| Speed limits: track, the line's own, express, tram | build.rs `build_run` | build: `limits`, `tram`, `free` |
+| Cars, train length | build.rs `rail_line` | build: `cars`, `train_len` |
+| Boarding restrictions, hours shift, BRT | build.rs | build: `only`, `shift`, `brt` |
+| Dwell, turnaround | capacity.rs `build_nodes`, service.rs `close_stand`, build.rs `profile_with_plan`, timing.rs `cluster_key` | **not by `same_build`** (dwell shows in `free` only with a stop between the ends, turnaround only where a train turns midway). Table |
+| Trains, headways, rates, rows and hours, weekend, daily list, period slots | capacity.rs solve, settle.rs, service/lattice.rs | **not by `same_build`.** Table |
+| Departures: phase, split, held offset, moved trains, own end wait (`line_end_k`) | timing.rs `cluster_key` | **not by `same_build`.** Table, and `svc.moves` in `line_moved`. `line_offset` is in neither: a nudged line is never left alone |
+| Rates kept from a settle | settle.rs | **not by `same_build`.** Table (`settle_kept`) |
+| Holds, profiles, timetable versions, round trip, trains needed | build.rs `update_from`, timing.rs `retime` | not compared: results of the rows above and below |
+| Track places, crossings and neighbors on the same track | capacity.rs `update` | not compared: it rebuilds what is on touched track and tells every line whose waits moved, listed or not. A line on touched track is never left alone |
+| Lines timed together with it | timing.rs `cluster_key`, `res_key` | not compared: the group's key holds the shared places, their users and each line's timetable, so it is timed again when any moves |
+
+Name, symbol, color, group, fare by distance and build day are read by none of these. Demand asks for fares by its own flag (`lineFareDist: snapshot` in editTraits.ts).
+
+### Model
+1. **`service/build.rs`:** `same_build` becomes product code, with the three fields added. Keep its two full destructurings, so a new field in `LineSvc` or `Run` does not compile until someone decides on it. New `Service::builds_same(&self, net, l) -> bool`: `same_build(&self.lines[l], &build_line(net, l))`.
+2. **`world/history.rs#services_begin`:** once `schedules` is complete and before `changed` is worked out, drop from `lines` each line for which all of these hold, cheapest first, so the build comes last:
+   - it is a rail line. Buses and ferries stay as today: they share no track and are in no timing group;
+   - it is not in `prev.lines` (a click owed before this one rebuilt it and still owes its settle), nor in `schedules` (which holds the lines an undo puts back), `t.weekend`, `t.route_lines`, `t.backs` or `edit.nudged`;
+   - neither of its runs passes a piece in `der.edges`, `der.rails` or `der.moved`, or a node in `cap_nodes`;
+   - `snap.line_moved(self, l)` is `(false, false)`;
+   - `self.svc.builds_same(&self.net, l)`.
+   With `rebuild_all` on nothing is dropped: that is the full way the tests compare with.
+3. **Everything after follows with no change:** `changed`, waiting lines, what is settled, `update_scoped`, the weekend copy, first come first served, placing, `owe_end_k`. A dropped line stands where any line the edit never named stands today.
+4. **One skip for both paths:** `settle_owed_step_at` already ends early when nothing settles, nothing is put back and no weekend or end wait is owed. Move that condition to `Begun::idle` and use it in `services_after` too; without it a color change still reads every timing group's key. `edit.nudged` must be empty as well there.
+
+**Cost against saving:** the old service is already kept (`svc.lines`), and the settings before the edit are in `RunSnap`, taken by every edit. Nothing new is stored. All builds in a small edit on the big save come to 0.7 to 1.7 M of 3,000 to 4,000 M, so building a line a second time where it did change costs about nothing.
+
+### Paths
+- **Undo, redo:** the same function (`commit_recorded`, `step_local`). Lines whose rates are put back are in `schedules`, so never dropped. An undone color puts back no rates and ends early.
+- **Quick clicks owed together:** `prev.lines` covers them. `line_moved` also sees a line whose service was replaced since the run began.
+- **Hover quotes:** `trial` and `trial_light` run no train work. `trial_with_bill` (the blueprint price) uses the same function for the trial and its rollback. `timing_held` takes a line's timetable only in `update_from`, so a dropped line keeps its own. Its closing `retime()` still reads every key.
+- **Loading a save, changed periods, bus rework:** `update_all`, `reslot` and `rework_buses` don't pass `services_begin`, so every line is built and timed as today.
+- **Stops and waypoints:** both arrive as `Op::Line` with a new route, so both take the same path. No difference.
+
+### Readers
+- `Dirty.lines`, `service.rebuilt`: wasm/edits.rs `note_dirty_with`, wasm/invariants.rs, wasm/snapshot.rs `dirty_demand_lines`. A dropped line leaves these, so the page's "a train runs otherwise" goes false and it skips the trips and boarding pass. That is right: none does. `service.demand` never held a line only for being rebuilt.
+- The line's row: `note_lines` notes `der.lines` when the edit is applied, before the train work, so a new color or name is still sent. Don't move the drop there.
+
+### Behavior that differs
+- A line at a one-way platform far from the edit was treated as set by it: its counts were snapped to what runs and its departures placed again. Now it is left. On the big save the first edit after loading changed the times of 3 of 336 lines; 0 is right.
+- A color or name no longer makes other lines' waiting trains come back (`raise_waiting`).
+- If a test expects the old way, report it with both values. Don't change it.
+
+### Tests
+- **In every Rust test (`#[cfg(test)]` in `services_begin`, after `update_scoped`):** each dropped line passes `laid_afresh` (a fresh build and the profiles its holds give), and its holds equal `holds_for` of the updated capacity. This runs on every edit in the suite; report the suite's time against master's.
+- **Extend `wasm/scope_tests.rs#t7237_open_ground_click_does_no_train_work`** (no new test, so the count of track tests stays): add a line on `loop_past` from `oneway_tests.rs` (made `pub(super)`), and assert `back_watch(&[])` names it, so the fixture shows the fault. The far click, undo and redo must still finish early. Then recolor the express: no `tw.settle`, `tw.place_week` or `tw.retime`, and its row is noted.
+- **In the same test, one change at a time against a twin with `set_rebuild_all(true)`:** dwell, turnaround, trains, cars, speed limit, boarding restriction, each through the player's call. Assert that `figures` and `line_end_k` match the twin's, and that the line was not dropped. Take dwell and turnaround on a line with only two stops, where `same_build` alone misses them. Break the table condition once by hand and see it fail.
+- **At its end:** `forget_timing()`, `gap_cache` cleared and `retime()` change nothing, as in `t7315_former_mates_are_timed_again`.
+- **Already there:** `scope_tests` (every twin with `rebuild_all`), `t7315_*`, `t7314_*`, `oneway_tests`, `the_weekend_service_takes_the_weekdays_rebuilt_lines`, the T-7739 tests, `invariants_tests`.
+- **One game run:** on the typical save recolor and rename a running line, undo both; the list, the map and its trains follow each time.
+
+### Overlap
+None of T-7727's or T-7847's files are needed. T-7852 (being planned) changes `raise_waiting` and `Begun::waiting`, so it also touches `services_begin`: land one, then rebase the other.
+
+### Deletes
+`#[cfg(test)]` on `same_build`; the copy of the skip condition in `settle_owed_step_at`. Closes T-7792: those lines are still compared after each edit, at under 1 M.
+
+### Edit time, derived state, visible
+- Edit time: falls or stays. Added per listed line: a pass over its own pieces and one build. No scan of the network.
+- Derived state: none.
+- Visible: small edits answer sooner on a network with one-way platforms, color and rename everywhere. Changelog: one item.
+
+### Count and stop rule
+`node trainworld/checks/edit-work.mjs t7738b --saves typical`, then once `--saves big` before the report, tree against master in the same run.
+1. **After steps 1 to 3, before the tests are written:** the typical count. `line-color` and `line-rename` must fall by more than half. If not, stop and report which function is left.
+2. **On big:** `open`, `blueprint-level`, `built-platform-sides`, `blueprint-platform-sides` and `running-stop` must each fall by at least half of master's figure in that run. Below that the landing isn't worth its risk: stop and report.
+3. No other step rises by more than the script's noise. Watch `new-line`, `construct` and `busy-stop`.
+4. The count of lines retimed by the first far edit must not be above master's.
+5. If a dropped line fails the test-build check and the cause is an input missing from the table above, add it once. A second missing input: stop and report, because the list can't be trusted.
+
+### Done
+`agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, both counts, the game run, `node trainworld/checks/gates.mjs --change fix`. In docs/track-and-service.md, where the timetable is "redone only for the lines joined by such waits to what the edit moved", add the rule in one sentence.
+
+### Estimate
+About 90 minutes for an agent, Opus, plus landing. Most of it is the full Rust run and the test, not the code (about 60 lines).
+
+### Left for later
+Platform sides held on a constructed station with lines: nothing is laid until Construct, yet its lines are timed again. Skipping them needs a sound "nothing a train reads changed"; `trains_read` says yes today, because `StationData::built_view` compares the planned sides too, and riders already follow planned sides (`face_only`). Its own small task if 0.6 s at a 7-line station is still too slow.
+
+## Production files, landing 2
+- trainworld/sim/src/track/service/build.rs#same_build#builds_same (new)
+- trainworld/sim/src/track/world/history.rs#services_begin#services_after#settle_owed_step_at
+- trainworld/sim/src/track/world.rs#Begun#idle (new)
+- trainworld/sim/src/track/wasm/scope_tests.rs#t7237_open_ground_click_does_no_train_work
+- trainworld/sim/src/track/wasm/oneway_tests.rs#loop_past (visibility only)
+- trainworld/docs/track-and-service.md (one sentence)
 
 ## Landing 3: the answer goes before the full state (about 60 min, app only)
 Platform sides and blueprint level are answered only after the whole network state is built (`{}` in `TRAITS`, editTraits.ts). A map click is answered once its patch is sent (`patched` in clock.worker.ts, which needs `msg.click`); let these two use that. A color already answers after its rows, but a full network still follows and holds up the next click; its color is already sent on its own (`lineWord`), so send no network, as a rename does. Each platform click also asks for the whole blueprint's price at once (`refreshBlueprintQuote`), a trial Construct of everything on the same worker; ask only after clicks pause. The price would then update a moment later than today. The saving is JavaScript, which `edit-work` doesn't count, so the proof is one game run showing the order: answer, then network, then price. Check first that the station panel reads nothing from the network that the patch lacks.
