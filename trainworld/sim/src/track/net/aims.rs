@@ -5,6 +5,8 @@ use super::*;
 use crate::track::net::validate::Lends;
 
 pub(super) type StopNodes = [u32; 2];
+/// A node, and what is left from it for a train arriving by each side, s.
+type Seed = (u32, [f64; 2]);
 
 /// Leaves room for a cycle to sum its times in another order than the estimate of them.
 pub(super) const AIM_SLACK: f64 = 1.0 - 1e-9;
@@ -15,8 +17,8 @@ pub(super) fn distance_to(net: &Network, n: u32, [a, b]: StopNodes) -> f64 {
 }
 
 /// The least time to the end of the round trip for a train arriving at a node by a side: over track taken either way,
-/// with no waypoints, each change of ends costing `turn`. A search backward from the next stop, carried on only as far as
-/// each question needs.
+/// each change of ends costing `turn`. A search backward from the next stop or waypoint, carried on only as far as each
+/// question needs, towards `from`.
 pub(super) struct SideTable {
     from: StopNodes,
     turn: f64,
@@ -27,10 +29,9 @@ pub(super) struct SideTable {
 }
 
 impl SideTable {
-    /// `seeds`: what is left from each node of `to` for a train arriving by each side.
-    fn new(net: &Network, from: StopNodes, to: StopNodes, seeds: [[f64; 2]; 2], turn: f64, v_top: f64) -> Self {
+    fn new(net: &Network, from: StopNodes, to: &[Seed], turn: f64, v_top: f64) -> Self {
         let mut t = SideTable { from, turn, v_top, best: HashMap::new(), open: BinaryHeap::new() };
-        for (n, by_side) in to.into_iter().zip(seeds) {
+        for &(n, by_side) in to {
             for (s, time) in by_side.into_iter().enumerate() {
                 t.push(net, (n, s as u8), time);
             }
@@ -108,7 +109,7 @@ impl SideTable {
 
 /// A hop's table, and what the rest of the round trip costs on top of what it holds.
 pub(super) type HopAim = (Rc<RefCell<SideTable>>, f64);
-type TableKey = (StopNodes, StopNodes, [[u64; 2]; 2], u64);
+type TableKey = (StopNodes, Vec<(u32, [u64; 2])>, u64);
 
 /// What searches on one unchanged network share: hop tables, and the lines at each station's platforms.
 pub struct HopBounds {
@@ -125,6 +126,11 @@ impl HopBounds {
     fn new(net: &Network) -> Self {
         let v_top = net.edge_kind.iter().map(|k| k.spec().v_cap_kmh).fold(TrackKind::Regular.spec().v_cap_kmh, f64::max) / 3.6;
         Self { v_top, tables: HashMap::new(), plats: HashMap::new() }
+    }
+
+    fn table(&mut self, net: &Network, from: StopNodes, to: &[Seed], turn: f64) -> Rc<RefCell<SideTable>> {
+        let key = (from, to.iter().map(|&(n, s)| (n, s.map(f64::to_bits))).collect(), turn.to_bits());
+        Rc::clone(self.tables.entry(key).or_insert_with(|| Rc::new(RefCell::new(SideTable::new(net, from, to, turn, self.v_top)))))
     }
 
     /// The lines at the platforms of every station `layers` may stop at with no pick, stand-ins included.
@@ -197,9 +203,12 @@ pub(super) fn end_turns(prev: Option<usize>, k0: usize, circle: bool, lends: u8)
 }
 
 /// Each layer's `HopAim`, and the least a whole cycle costs. None where some hop has no way at all.
+///
+/// A train passes a waypoint on an entry of its piece, which ends at a node on that piece (`nodes_on`), so the way there and
+/// on from the best of those nodes is never dearer than the train's. Every node on it counts, not only its two ends: a
+/// train can stop, turn or branch off partway along it.
 pub(super) fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle: bool, lends: &[u8], bounds: &mut HopBounds) -> Option<(Vec<HopAim>, f64)> {
     let first = *c.runs[0].first()?;
-    let v_top = bounds.v_top;
     let stops: Vec<(usize, StopNodes)> = layers.iter().enumerate().filter_map(|(k, l)| match l {
         Layer::Stop { stand, .. } => Some((k, [stand.node, stand.serves])),
         Layer::Via(_) => None,
@@ -218,21 +227,36 @@ pub(super) fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usi
         let turn = if end_turns(prev, k0, circle, lends[k]) { 0.0 } else { c.turn_s.change_ends(false) };
         // Rounded down, so that hops with the same way on share a table.
         let rel = seeds.map(|s| s.map(|x| if x.is_finite() { ((x - least) * 1e6).floor() / 1e6 } else { x }));
-        let key = (from, to, rel.map(|s| s.map(f64::to_bits)), turn.to_bits());
-        let table = Rc::clone(bounds.tables.entry(key).or_insert_with(|| Rc::new(RefCell::new(SideTable::new(net, from, to, rel, turn, v_top)))));
         let base = least + if end { c.turn_s.terminus_s } else { 0.0 };
-        aims[hop0..=k].fill(Some((Rc::clone(&table), base)));
+        let mut to: Vec<Seed> = to.into_iter().zip(rel).collect();
+        for at in (hop0 + 1..=k).rev() {
+            let Layer::Via((e, ..)) = layers[at - 1] else { unreachable!() };
+            let table = bounds.table(net, [net.edge_a[e as usize], net.edge_b[e as usize]], &to, turn);
+            let on: Vec<Seed> = net.nodes_on(e).map(|n| (n, [0, 1].map(|s| table.borrow_mut().time(net, (n, s))))).collect();
+            aims[at] = Some((table, base));
+            // (a waypoint on track joined to nothing is the search's to refuse, which says how far trains get)
+            if on.iter().any(|x| x.1.iter().any(|t| t.is_finite())) {
+                to = on;
+            }
+        }
+        let table = bounds.table(net, from, &to, turn);
         let at_stop = c.turn_s.change_ends(true);
         seeds = from.map(|n| {
             let [a, b] = table.borrow_mut().leaving(net, n).map(|x| x + base);
             [b.min(a + at_stop), a.min(b + at_stop)]
         });
+        aims[hop0] = Some((table, base));
     }
     let floor = least_of(&seeds)? * AIM_SLACK;
     Some((aims.into_iter().collect::<Option<Vec<_>>>()?, floor))
 }
 
 impl Network {
+    /// Every node an entry of piece `e` can end at.
+    fn nodes_on(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+        self.piece_nodes(e).chain(self.stops_cut_on(e))
+    }
+
     /// Every step off node `n` on some track, whichever way its trains run, with its time. All of a piece's tracks share
     /// its cuts and running times. Even a wrong-way stub leg must be possible here.
     pub(super) fn undirected_steps(&self, n: u32, mut visit: impl FnMut(PathEntry, f64)) {

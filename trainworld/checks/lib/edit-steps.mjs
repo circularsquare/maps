@@ -52,7 +52,8 @@ export async function bundleWorker(appDir = path.resolve(here, '../../app')) {
 
 /** `playerSave`: the save is a player's. The first edit after loading is made 200 km from every line and told to its
  * `onFirst({ retimed, lines })` (how many of the lines had their times changed), the made network goes on the clear ground nearest
- * the busiest track, and a stop of the busiest line is clicked, then twice in a row, its `onRows({ noted, read, left })` told
+ * the busiest track, a waypoint is added halfway along the busiest line, the one with most stops and the loop with most stops, and
+ * a stop of the busiest line is clicked, then twice in a row, its `onRows({ noted, read, left })` told
  * the lines the first of the two noted and those the second's rows state read and left. Without it edit-size.mjs gets the
  * steps its record was made with. */
 export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi, onPost, playerSave = null, onStep }) {
@@ -239,6 +240,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
   const runningOn = new Map();
   const li0 = rawApi.lines_info();
   let busyLine = -1, busyLineTrains = -1, busyLineTph = -1, busyLineStops = null;
+  const longest = { line: -1, n: 0 }, longestLoop = { line: -1, n: 0 };
   for (let i = 0; i < li0.length; i += LINE_INFO_STRIDE) {
     if (li0[i + LINE_COL.running] !== 1) continue;
     const id = li0[i];
@@ -250,6 +252,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
     }
     if (playerSave && li0[i + LINE_COL.ok] === 1 && pathIds.length > 0) {
       const st = rawApi.line_stops(id);
+      for (const x of st[0] === st[st.length - 1] ? [longest, longestLoop] : [longest]) if (st.length > x.n) { x.line = id; x.n = st.length; }
       if (st.length >= 3) {
         const tr = li0[i + LINE_COL.trains];
         const tph = li0[i + LINE_COL.tph];
@@ -417,6 +420,12 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi,
     });
     playerSave.onRows?.({ noted, read: rows.work.lines, left: rows.left?.size ?? 0 });
     syncState(false);
+    for (const [name, id] of [['busy-waypoint', busyLine], ['long-waypoint', longest.line], ['loop-waypoint', longestLoop.line]]) {
+      if (id < 0) continue;
+      const p = rawApi.line_path(id), i = p.length >> 1, w = rawApi.line_path_windows(id);
+      const via = [id, p[i] >> 1, rawApi.line_path_tracks(id)[i] ?? 0, (w[2 * i] + w[2 * i + 1]) / 2];
+      trial(name, a => a.via_path(...via), a => a.add_line_via(...via));
+    }
   }
 
   rawApi.free();

@@ -1,7 +1,8 @@
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
-use crate::track::net::path_edge;
+use crate::track::net::{path_edge, CycleInput, View};
 use crate::track::tests::{edge, node, station, world};
+use crate::track::vias::Via;
 
 /// `exact_tests::detour`: A - JA, a direct stretch to JB (10 km) and a long way round through X1 and X2, JB - B, stations
 /// at A, X1, X2 and B; a line A - B on the direct stretch. Returns the api, the line, the stations and the X1 - X2 piece.
@@ -278,6 +279,72 @@ fn stop_twice_line_binds_waypoint_to_exact_hop_occurrence() {
     assert_eq!(b_api.w.net.line_vias(l), a_api.w.net.line_vias(l));
     assert_eq!(b_api.w.net.line_path(l), a_api.w.net.line_path(l));
     assert_eq!(b_api.save(), bytes);
+}
+
+/// Line `l`'s floor and its cheapest trip's cost with waypoints at shares `at` of piece `e`, in that order, in run 0's hop `hop`.
+fn floor_and_cost(t: &TrackApi, l: u32, e: u32, at: &[f32], hop: u32) -> (f64, Option<f64>) {
+    let net = &t.w.net;
+    let mut d = net.line_data(l).unwrap();
+    let (a, b) = (d.stops[hop as usize], d.stops[hop as usize + 1]);
+    let slot = detour_slot(t, e, 0) as usize;
+    let (key, len) = (net.edge_recs[e as usize].recs()[slot].key, net.edge_len[e as usize] as f32);
+    d.vias = at.iter().map(|&x| Via { piece: e, key, s: x * len, hop: (a, b), hop_idx: hop, run: 0 }).collect();
+    let inp = CycleInput::of(net, l, &d, View::Planned).unwrap();
+    let floor = net.cycle_floor(&inp.runs()).expect("a floor");
+    let cost = net.route_cycle(&inp.runs()).map(|cy| cy.cost_s);
+    assert!(cost.is_none_or(|c| floor <= c), "floor {floor} over {cost:?}, waypoints {at:?} in hop {hop}");
+    (floor, cost)
+}
+
+/// The estimate that aims the search counts waypoints and is never above a trip's cost, also where trains don't run to an
+/// end of the waypoint's piece, or pass two on one piece. The search checks it at every step too (`Bound::Check`).
+#[test]
+fn t7735_the_estimate_counts_waypoints_and_is_never_too_high() {
+    let single = single_bypass_line();
+    for (t, l, far) in [detour_line(), (single.0, single.1, single.2, single.3)].map(|(t, l, _, far)| (t, l, far)) {
+        let plain = floor_and_cost(&t, l, far, &[], 0).0;
+        let (floor, cost) = floor_and_cost(&t, l, far, &[0.5], 0);
+        assert!(floor > plain + 60.0 && cost.is_some(), "{plain} to {floor}, {cost:?}");
+        let (two, cost) = floor_and_cost(&t, l, far, &[0.25, 0.75], 0);
+        assert!((two - floor).abs() < 1e-3 && cost.is_some(), "two on one piece count once: {floor}, {two}");
+        floor_and_cost(&t, l, far, &[0.75, 0.25], 0);
+    }
+
+    // A hop far from the waypoint can't win, and its floor says so.
+    let (mut t, l, [a, x1, x2, b], far) = detour_line();
+    assert_eq!(t.set_stops(l, &[a, x1, x2, b]), 0, "{}", t.issues());
+    let first = detour_leg(&t, x1, far);
+    let (near, cost) = floor_and_cost(&t, l, first, &[0.5], 0);
+    assert!(floor_and_cost(&t, l, first, &[0.5], 2).0 > near.max(cost.unwrap()), "near {near}, {cost:?}");
+
+    // Stop B is the node at one end of the waypoint's piece, a single-track tail its trains turn on.
+    let (mut t, l, [_, _, _, b], _) = detour_line();
+    let end = node(&mut t.w, 15000.0, 0.0, 0);
+    let tail = single_edge(&mut t.w, b, end, &[]);
+    let on_tail = [0.1, 0.5, 0.9].map(|at| floor_and_cost(&t, l, tail, &[at], 0).1.is_some());
+
+    // Every stop is partway along the waypoint's piece.
+    let test_util::scenes::DoubleLine { a: t, line, main, .. } = test_util::scenes::double_line();
+    let between_stops = [0, 1].map(|hop| floor_and_cost(&t, line, main, &[0.25], hop).1.is_some());
+
+    // Trains join and leave the waypoint's piece at blueprint branches, far from both ends.
+    use test_util::{ends, free, node_near};
+    let mut t = test_util::api_rich();
+    assert_eq!(t.add_route(&ends(free(0.0, 0.0), free(20000.0, 0.0)), &[], 1, false), 0, "{}", t.issues());
+    assert_eq!(t.construct_all(), 0, "{}", t.issues());
+    let host = test_util::scenes::piece_near(&t, 10000.0, 0.0);
+    let stops = [(8000.0, 5000.0, -2000.0), (12000.0, 15000.0, 2000.0)].map(|(x, sx, sy)| {
+        assert_eq!(t.add_route(&ends([2.0, host as f64, x, 0.0, 0.0], free(sx, sy)), &[], 1, false), 0, "{}", t.issues());
+        let n = node_near(&t, sx, sy);
+        assert_eq!(t.add_station(1, n, sx, sy, 200, "S".into()), 0, "{}", t.issues());
+        t.last_stations()[0]
+    });
+    assert_eq!(t.w.net.edge_recs[host as usize].blueprint_nodes().len(), 2, "premise: the piece stays whole");
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &stops, 2, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    let between_branches = floor_and_cost(&t, l, host, &[0.5], 0).1.is_some();
+    assert!(on_tail.contains(&true) && between_stops.contains(&true) && between_branches,
+        "premise: trains pass the waypoint: {on_tail:?}, {between_stops:?}, {between_branches}");
 }
 
 /// T-5175: a 1-way bypass track with no partner routes ONLY the matching direction (forward or return), never flips
