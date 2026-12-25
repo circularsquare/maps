@@ -28,7 +28,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7851 | The grey detour text gives the way trains really go (60 of 99 were false) | being built since 17:35 |
 | T-7852 | Taking a stop off and adding it back keeps a line's trains | cause being read |
 | T-7853 | A full track hover names the right kind of track | being built since 17:44 |
-| T-7856 | Pages that can't get graphics at the start are counted | being built since 17:50 |
+| T-7856 | Pages that can't get graphics at the start are counted | done and reviewed, lands with T-7851 and T-7853 |
 | T-7847 | Opening a 0.4 save never makes a line's way longer | the track lead is finding the cause; part of her stopping condition for detours |
 | T-7844 | Crossing tracks that don't connect say so | on master af9cf1bb1, full run green |
 | T-7845 | A broken line says what's wrong and what to build | on master 0cb2a6cce |
