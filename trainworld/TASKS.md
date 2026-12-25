@@ -125,7 +125,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
-- T-7759 [P1] {L:loading} A computer that loses its graphics opens lighter next time
+- T-7759 [P1] {L:loading} A computer that loses its graphics opens lighter next time (taking, 2026-12-24, agent t7759)
   - Context: Laptops with big saves lose the graphics each time they open: a computer does the same work again, while a phone drops to one core, then opens without trips. 0.5.1.1 loses them in 8.5 of 1,000 computer plays; T-7628's goal is 4. Up to 15 players reported it; one can't open older saves at all.
   - Goal: After a lost map, every device takes the same steps down as after running out of memory, and says which one it is on
   - Other: notes/T-7628-plan2.md 'Next update'; notes/player-bugs-2026-12-24.md 'Fourth look'; the failure counts should also say when trips were calculating
@@ -766,6 +766,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Three reports from 12-19 and 12-20 (1797772809, 1583919420516864131, 1584334823282184302) have a Terminal and still one platform or 15 trains an hour. A picked platform, a missing crossover, a route kept from an older version (as T-6965), or a bug.
   - Goal: The cause is known, and a Terminal's line end uses both platforms unless the player picked one
   - Other: notes/two-way-stations-2026-12-24.md 'Left over'; row E30; start from the code, reports have no saves
+- T-7769 [P2] {L:track-rework} Trains stop running past a line's last station needlessly
+  - Context: At least 3 players (one on X, 12-24, London): after track is drawn on past a line's last stop, its trains turn beyond the station, on single track another line uses. A crossover before the station fixes it, but the game lays one only when the line's stops are edited, and doesn't count that the track past it is busy.
+  - Goal: A line that would turn at its last station with one crossover gets it, or an offer for it, when track is drawn past that station
+  - Other: notes/two-way-stations-2026-12-24.md, last part; turning past a station stays allowed (T-4863); see whether T-7681's button can carry it
+- T-7770 [P3] {L:track-rework} Crossovers end on a station's rail where it lies
+  - Context: From T-7667's test: near a platform the station pushes the rail, drawn 12 m out and stored 6 m, and host_run reads the stored place, so a crossover single there ends 6 m off. Not checked what a player sees.
+  - Goal: A crossover meets the rail where it is drawn, or it is shown that no player can meet this
+  - Other: notes/T-7667.md; HostRun::offs
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet

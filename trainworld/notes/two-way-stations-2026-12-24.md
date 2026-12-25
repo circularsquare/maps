@@ -82,3 +82,25 @@ two-way track. Platforms set to boarding or disembarking only have small arrows 
   kept from an older version (as in T-6965), or a bug. Better words won't fix them if it is a bug.
 - The wiki's "Single-lead junctions" lines need checking against the game.
 - R17's shared middle track is T-7134; stations with a platform on one track only are T-7764.
+
+## Added later on 12-24: a line that ends where another line runs on (London, Edgware)
+A player on X: trains go past the platform instead of ending there, then the game says the single track is busy. By reading the live version (d85d89fc7) and master, which agree on all
+of this; the save wasn't seen and no test was run. The picture shows the hover on single track north of Edgware, with trains of the line beside it.
+- **How the end is chosen** (`net/cycle.rs`, top comment): the quickest whole round trip wins. It counts running time, the turnaround, any second stop at the platform, and 20 s for each
+  crossover not built yet. How busy track is, or that it is single, isn't counted. The one thing another line changes is a 1.5 s lean between platforms (`platgoal.rs` `aimed_platform`).
+- **When trains go past:** when they can't get from the arriving track to the leaving track at the platform. Past the station they may reverse a train length plus 40 m beyond a switch, also
+  on two-way single track (R27), then come back through the station. The single track then carries those trains too, which is what the hover counts.
+- **With a crossover before the station** they turn at the platform: going past means running out and back and stopping a second time. In a test the crossover before the platform saves
+  over 20 s at either end of a line (`t7404_a_turn_past_the_platform_costs_what_it_was_quoted`).
+- **Does the game lay one?** Yes when the player edits the line's stops, "Auto-build crossovers" is on (it is by default), one fits, and it saves over 20 s (D1, R80). No when track is drawn past
+  the station: the line is only routed again over track that exists (`world/impact.rs` `rederive_ops`). A line an edit doesn't touch keeps its route (R32). A converted 0.4 line that can turn
+  keeps its turn unless that is over 450 m past its last stop (docs/track-and-service.md).
+- **Fault or confusing?** Proven: turning past a station is allowed on purpose (T-4863), and the choice ignores busy track. Not proven: why this line has no crossover. Guesses: the route is kept
+  from 0.4 or from before the new track, there was no room, or the setting is off. I'd call it confusing, with a real gap: nothing offers a crossover when new track changes how a line can turn.
+- **Others with the same complaint (2 players, both already counted above):** 1583177778486976612 ("why can't I terminate a train at a through running station without it continuing past the end of
+  the platform"), 1583937610491891814 and 1585778466278604830 (one player, Coney Island: turns two stations further on); 1585695425115988202 (S2 runs on after its last stop). T-7497 is about ends with
+  no room for a crossover. The bug notes guess that or T-7506 for both; not checked on their saves.
+- **What the player can do:** on the double track just before the station, on the side its trains come from, draw a short single track from one track to the other, then construct it. A running
+  line moves to it once it is constructed, if the trip gets at least 1 s quicker (`t7337_running_line_takes_drawn_crossover_when_constructed`, also in the live version). It needs double track there
+  and room clear of the platform. The test covers one diagonal; if trains still go past, drawing the other one as well makes an X.
+- **Possible follow-up:** after track is drawn past a line's last stop, offer the crossover the stop edit would lay. Today the offer comes only after an edit to the line (`wasm/detour.rs`).
