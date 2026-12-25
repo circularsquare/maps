@@ -656,7 +656,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7681 [P2] {L:track-rework} {goal:S1} A line says where trains take a long detour (taking, 2026-12-25, agent t7681)
+- T-7681 [P2] {L:track-rework} {goal:S1} A line says where trains take a long detour
   - Context: Folds in T-7445 (3 lines) and T-7558 (13 lines), old lines on long detours no card names: before closing, check each of the 16 shows its detour. Anita 12-24: 'ok i think that detour idea makes sense'. 26 of 10,326 lines have trains going over 1.5 times and 2 km farther between two stops than the built track allows.
   - Goal: A player sees which two stops trains take a very long way between, and the way they take
   - Other: notes/T-7558-trace.md section 7
@@ -709,6 +709,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7836 [P2] {L:track-rework} A detour test tour for Anita on player saves
   - Context: Anita 12-25: she can't make the heavily interlined situations players make, so can't try the detour work. Five or six stops in real player saves with what to click and what to see, plus one small setup to build by hand. Plan: notes/T-7836-plan.md.
   - Goal: She can try every detour change of 0.5.2 in about half an hour
+- T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind
+  - Context: Seen making the detour tour, 12-25 on 8800 bdac198c4: copy a line, then delete the copy. The group the two shared stays, with one line in it.
+  - Goal: Deleting a copied line leaves no group with a single line that the player didn't make
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -841,7 +844,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
-- T-7821 [P3] {L:checks} No builder starts in a tree a full run uses (taking, 2026-12-25, agent t7821)
+- T-7821 [P3] {L:checks} No builder starts in a tree a full run uses
   - Context: 12-25: landing 2 of T-7801 started in tree t7801 while the full Rust run on master's landing used it; the run ended with no usable result and had to be redone. finish would also have removed the tree.
   - Goal: Starting or resuming an agent in a tree with a landing's test run going is refused, naming the run; finish refuses while a worker runs there.
 - T-7824 [P3] {L:checks} The edit size check can warn again or goes
