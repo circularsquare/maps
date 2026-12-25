@@ -24,6 +24,8 @@
 
 **Call made mid-build, 12-25 15:28 (orchestrator, to t7764):** Stop here, please: the same four tests have failed four times, and each round adds production code (load.rs passes, resplit, onetrack.rs, plan_click) to satisfy one of them. Leave the tree as it is, add to notes/T-7764.md a list of every production change made since 'Before rerun 7' with the test it was for, and report 'Code written'. The planner reads the four and decides what is code and what is an outdated expectation; I resume you with that.
 
+**Call made mid-build, 12-25 15:34 (orchestrator, to t7764):** The planner has settled the four tests: follow the six steps in notes/T-7764-plan.md, Round 4, section '12-25 15:40', in order. The t7618 expectation change (old [T B C D, D S C B T], new [T B C S D, D C B T]) is approved: the mirrored trip has the same track, stops and round trip. List it in the report. Remove the changes the section says go. If one of the four still fails afterwards, report its printed values and add no production code for it. When the code is written and check passes, stop and report 'Code written': your test cap is used up, so I run the changed tests for you with --force. After they pass: held saves (11 of 11, 0 failures) and the Boston 50:4991 click count (under 38 G) again, then rebase.
+
 **Anita's calls, 12-25 about 10:13, in chat:** "yeah that makes sense. lets do the change. in a way that doesnt introduce any weird heavy checks as usual. / for fix on open: i guess so? is that a quick / harmless change?" So: (1) R44's new meaning and wording are yes. (2) Lines that already have the detour are put right on load, as step 3 has it: one extra route search for each such line and nothing for any other; if it turns out to cost more than that, stop and report. (3) No heavy checks: the new test walks only the path the line already has in hand. If the hover count on one-way track goes up, stop and report instead of adding a second way to skip places.
 
 Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands first. One landing. The game runs behind it are in `artifacts/trainworld/scratch/t7764/` (`proof-*.txt`, `cause.mjs`,
@@ -110,7 +112,7 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 - A stand-in is stored on the run's stop (`RunStop.node` differs from `serves`), in saves too. It goes only when the player takes the stop off, picks another, or clicks the neighbor, or when the
   neighbor is removed, leaves the complex or stops serving that way (then the run passes).
 - **Both runs listed at the same one-way station** (the detour lines, and shift-clicks to both ways): `autofill_in` keeps both where the old runs have both. Before that, `resplit` takes out a run's copy where the
-  run's stored path still runs but no longer stands there (`path_stands`): track just made one way. It never looks for a neighbor.
+  run's stored path still runs but no longer stands there (`path_stands`): track just made one way. It never looks for a neighbor. (Changed 12-25 15:40, step 1 of that section.)
 - **Old saves. Rule: a line keeps every stop its stored route makes.** One function, `stops_on_route(net, runs, path of the run, stops that run should make)`: for each such stop between the ends, on an open simple
   line, that the path doesn't stand at, take the nearest station of the complex that serves that way and that the path does stand at, unless it is listed or taken, and store it as the stand-in. It only adds or moves, never drops.
   - **Where, once:** at load only, in the loop over lines in `reload_with` right after `migrate_runs`, before `keep_backs`, the fills and `settle_lines`. So before any `autofill_in`.
@@ -206,6 +208,55 @@ Step 1 the hover where trains pass (done), 1b the third form for the rest (60 mi
 It still fits before the evening of 12-27.
 **Step 1b and the others:** it changes `best_runs`, `add_stop_with` and `plan_click`, which step 2 changes too (`stand_in_to_stop` is called first there, before any place is looked for), so the same builder does it after step 2. Step 3 (saves) is not touched. One detail for step 2: in the tree `StopPlaces::new` and `new_ways` ask `way_limited`; that becomes `one_way_station(n)`, so a four-track station still gets both ways. `one_way_kept` beside it stays.
 **Smaller part of this round:** none alone. The rule without 3 drops directions in saves, and without 4 G misses stations.
+
+### 12-25 15:40: the four tests that kept failing, and the code added for them
+From reading the tree, nothing run. Where this section and a bullet of Round 4 differ, this section holds. Do the steps in order; the only stops are the ones named.
+
+**Verdicts**
+
+| Test | Code or expectation | Result to expect |
+|---|---|---|
+| `an_auto_stop_stands_at_the_complex_station_serving_its_way`, track made one way | **Code is wrong** (R44) | 1 run, as the test says |
+| `t5674_reload_resplits_and_routes_predating_line` | Master's body holds, unchanged. Only the sub-cases Round 4 asked for fail (`drop_back` true; the reversed 0.4 line after it was never reached). **Cause not found by reading**; step 4 settles it | master's body as is |
+| `t6972_refused_click_after_hover_reuses_its_answer` | **Scene is wrong**, code untouched | all of master's assertions |
+| `t7618_a_bound_drops_no_winner`, one-way legs | **Expectation is outdated**; `same_pick` still holds | see step 3 |
+
+**Step 1. A stop leaves the run its station no longer serves: one function, before the line is routed.**
+- Why it failed: `rederive_ops` routes the line first, with N still in both runs. That finds a detour which does stand at N going the wrong way round, and `resplit` then sees nothing to drop. The checks added in `resplit` and `onetrack.rs` come too late, or are never reached.
+- New function in `runs.rs`, given the runs, the stops and (where there are any) the two stored paths. It looks only at a middle stop, on an open simple line, that **both** runs make at its own node, one-way station, not pinned. A run loses its copy where:
+  - the stop's stored side is known: the station serves the other side but not this one (`serves_way`, by `side == 0`);
+  - the side is not known (a stop just read from an old save): the run's stored path runs and does not stand there (`path_stands`).
+  - It never takes both copies: where both would go, both stay and the split decides as today.
+- Two callers. `rederive_ops`, right before its last `route_once`, without paths; `resplit`, in place of the whole `cleaned` block, with its paths.
+- A saved detour stays: both its copies arrive by the side the station serves. That needs no look at the path, so an edit elsewhere that breaks the path can't drop it either.
+- **Goes:** the "path no longer runs" half of `resplit`'s check; the `serves_way` check in `onetrack.rs` `stop_valid`, if any of it is left (only a platform edit gets there, never a track's direction). `serves_way` in `perdir.rs` becomes `pub(crate)` for the new function.
+
+**Step 2. `load.rs`: one method in place of four copies.**
+- One method on `TrackWorld`: line data, which run, a path, the line's saved marks. It works out the wanted stops and the picks itself and calls `stops_on_route`. The wanted list has two forms: every stop the run should make, or only the one-way stops the run lacks (not marked `one`, stations on one-way track included).
+- Three calls stay, each for a way known at a different moment:
+  1. before `keep_backs`: the way out, and the way back where the save holds one (every stop);
+  2. in the fill, where the saved way out no longer runs: run 0 against the saved way out (only what it lacks). L4 of the day-73 save needs it;
+  3. in the fill, after routing: the routed way back (every stop), into `d.runs` as well.
+- **Goes:** the pass after `keep_backs`, with `had_back`. It was added for `t5674`, didn't change its result, and the held saves passed 11 of 11 before it.
+
+**Step 3. The place by hop times, and `t7618`.**
+- The two results are the same trip mirrored. Old: trains go out to D, then on the way back run past D, round the loop, stop at S and pass D. New: they pass D on the way out, go round the loop, stop at S, and end at D. Same track, same stops, same round trip; one direction rides round the loop in both. So it is an equal choice, no wrong stop, and D4 (quickest round trip) is met. An equal choice stays on run 0 in `autofill_in` already.
+- `one_leg` changes from `["T B C D", "D S C B T"]` to `["T B C S D", "D C B T"]`, for both running sides. `end`, `passed` and `legs` stay. The check that only line ends are filled in (`filled.iter().all(is_end)`) stays out: a place between stops is a candidate of its own now.
+- In `unpassed_one_way_places`, compare the extra time in whole milliseconds, so rounding can't pick the direction. Equal: a line end first (as `beats_choice` has it), then run 0, then the earlier place.
+- `plan_click`: the first place whose pinned runs can be priced wins; the second is looked at only if the first has none. No comparing of two places by price (the added `take(2)` into one `pick_best_runs`): the button then gives the same place as the click, and pays for one.
+- **Stays:** no turn charged at a line's first stop (`k == 0`), since the stored time doesn't hold one either; `stand_in_to_stop` before "Off" in `plan_click`, which the second-click table asks for; the end place's search and hops by the station's other side, since a train that turned there leaves by it; `dry_click` giving no rows where the hover skips its dry run (`lines.rs`), as "The hover" has it.
+
+**Step 4. `t5674`.**
+- Keep `drop_back` false, the predating save, and "a neighbor never listed is still passed".
+- For the case without a stored way back, first add one control to the same run: the same scene and file with PE **not linked** to PW. No neighbor can come into it, so this rule does nothing there. Print for the control and the failing case, from the fill: does the way out run, was a round trip found, is its way out the stored one, does the check pass.
+- **Control broken too:** the scene can't be opened without a way back whatever this rule does. Take out `drop_back` true, the reversed 0.4 case and the control. Lines without a stored way back stay covered by the day-73 save (L1, L4) and `t7526_a_04_stop_on_one_way_track_stays_one_way`.
+- **Control runs:** the stand-in breaks the line. That is a real fault in step 2's third call. Stop and report the printed values; add no code for it.
+
+**Step 5. `t6972`: two scenes.**
+- Part 1 (hover, then the refused click) keeps the tree's split spur, where B serves both ways and only the track to it is one way.
+- Part 2 (another eastbound platform) and part 3 start from a new scene, exactly master's: the spur to 3800, B at 3400, both its tracks eastbound, then master's lines unchanged. In the tree's scene the track set two-way is the approach, not B's own, so B's line has no way back and its stop no platform to compare with.
+
+**Step 6. Checks, in this order:** the four tests; the module tests; `held-saves.mjs --landing` (11 of 11, 0 failures); `hover-count.mjs --click` on Boston 50:4991 (under 38 G, was 36.6) and the four hovers. If one of the four tests still fails, stop and report its values: no new production code for a test.
 
 ### Is round 3 a step or a detour?
 **Mostly a detour, and skipped: she confirmed this round (12-25 13:35).** Round 3 is about choosing a good neighbor; her rule chooses none.
