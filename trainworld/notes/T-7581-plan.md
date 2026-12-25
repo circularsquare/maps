@@ -46,8 +46,8 @@ Also hers, 12-24: a tram stop costs twice today's ($4M at ground); a cable car s
 - A bus station stays at $2M ("i think we can leave bus station low").
 - The rider and train parts of upkeep follow a country's prices, as running costs do ("yes upkeep per rider and per
   train should fllow country prices").
-- The rider and train parts of upkeep are shown in fare money, with a slash before the icon: "$10k + $0.10 /" and a
-  person, "$15k + $0.50 /" and a train.
+- The rider and train parts of upkeep are shown in day money, with a slash before the icon: "$10k + $10 /" and a
+  person, "$15k + $50 /" and a train (her second answer that day; see "How it is shown").
 
 ## Simplest model and the invariant
 
@@ -275,7 +275,7 @@ fare income is. Track by trains is worked out per line when asked, as running co
 is, never added to the kept per-stretch upkeep (`wasm/kept.rs`), so a train-count edit marks no track as changed.
 Station upkeep by riders is a separate sum, so riders settling mark no station as changed.
 
-## How the new kinds look on the map (my proposal, shown to her 12-24, not agreed)
+## How the new kinds look on the map (my proposal; her 12-24: "ok looks fine to me", with the width rule below)
 
 Sketch: artifacts/trainworld/scratch/t7581/map-looks.png. Hers: they should be told apart at a glance, cable car and
 maglev most of all, rubber-tyred metro slightly. Monorail: one thin beam with a dot at each pillar. Rubber-tyred
