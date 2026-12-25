@@ -694,7 +694,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7828 [P2] {L:track-rework} Track drawn beside a curve gets one smooth curve
   - Context: Her 12-25, Manila: extended past Pasig River Ferry, the new track clips through the platform. It climbs to the bridge 490 m too early, so the station never pushes it aside. Plan: notes/T-7828-plan.md
   - Goal: Track drawn beside a curve follows it smoothly, climbs only before the water, and bends around platforms.
-- T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet (taking, 2026-12-25, agent t7829)
+- T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet
   - Context: Her 12-25: one track deleted from each of two double pieces leaves two singles that don't meet, and the diverging warning shows. Plan: notes/T-7829-plan.md
   - Goal: The converging and diverging warnings show only where two joined tracks can't be used.
 - T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture
@@ -838,7 +838,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
   - Goal: Commits of notes and tasks can't make a merge start over
   - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
-- T-7821 [P3] {L:checks} No builder starts in a tree a full run uses
+- T-7821 [P3] {L:checks} No builder starts in a tree a full run uses (taking, 2026-12-25, agent t7821)
   - Context: 12-25: landing 2 of T-7801 started in tree t7801 while the full Rust run on master's landing used it; the run ended with no usable result and had to be redone. finish would also have removed the tree.
   - Goal: Starting or resuming an agent in a tree with a landing's test run going is refused, naming the run; finish refuses while a worker runs there.
 - T-7824 [P3] {L:checks} The edit size check can warn again or goes
