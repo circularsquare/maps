@@ -10,7 +10,7 @@ A place draws faraway trips by its people (x density^0.75), plus **extra people 
 1. **Any place: 100 people per hotel room beyond the usual number** for its people in its country, x the share of guests from home. Below the usual number: nothing.
 2. **Places on a hand list: the list's number in place of rule 1.** One number a place, in millions of people. Her call 12-24: rooms alone leave Orlando and Okinawa far too low.
 3. Density does not multiply the extra (tested, worse).
-4. **Nearby trips: rule 1 only, 50 people a room** (counted pairs of 100-300 km in the US and Japan are missed alike at about 40). The hand numbers are for faraway trips: on nearby ones they would double Orlando's.
+4. **Nearby trips: 50 people a room, and no list number except Jeju's** (counted pairs of 100-300 km in the US and Japan are missed alike at about 40). The hand numbers are for faraway trips: on nearby ones they would double Orlando's.
 5. Travelers from abroad: a second number a place, from its share of visitors from abroad (Hurghada 95%, hers). The trips abroad session drafts that list.
 
 It replaces today's resort boost, the six countries without one, and Japan's 79 towns' own rule.
@@ -18,7 +18,9 @@ It replaces today's resort boost, the six countries without one, and Japan's 79 
 ## How the hand numbers are set
 
 - **US and Japan: from counted trips.** The number that makes a place's counted pairs (US 500 km up, Japan 400 up) come out as near to real as ordinary pairs do, all places solved together (`hand.py`).
-- **Elsewhere: from real visitors a year from the same country** (being looked up, `s3/resorts/resorts.csv`): the number that brings that many faraway arrivals.
+- **Elsewhere: from real visitors a year from the same country** (being looked up, `s3/resorts/resorts.csv`): **half** of those visitors as faraway arrivals (`size2.py 0.5`), minus half of the
+  100-300 km arrivals the game already brings (not where the count is of air passengers or mainlanders). Half, because all of them gives Okinawa 69M and Las Vegas 62M against 36M and 19M from counted trips; half gives 29M and 23M. (Those two places' visitor
+  totals, 7.2M and 36M, are from memory: look them up before the numbers are final.) A country's whole list is cut together where its other places would lose over 15% (Colombia, Vietnam, Thailand, Saudi Arabia; New Zealand slightly): at full strength Vietnam's would lose 84%.
 - The number is worked out once and written down as a plain figure she can change. The game's pipeline solves nothing.
 
 Solved so far, millions of extra people (rule 1 alone would give): see `hand.txt`. Miami 29.3 (2.5), Orlando 27.4 (4.6), Las Vegas 18.7 (8), Lee County 14.3 (2.7), Tampa 11.6 (0.5), Escambia 5.5 (1.2), Sarasota 2.8 (0).
@@ -51,6 +53,10 @@ places 1,314 have a real figure. So it is good for picking candidates, not for s
 
 ## Open
 
-- The rest of the world's list with sizes; then she looks at the whole list once.
+- **The list, 44 places: `artifacts/trainworld/review/holiday-places.md`** (made by `s3/listout.py`), put to her 12-24 late. Not on it because rooms and nearby trips already bring enough: Bali, Mallorca, Cancun, Gold Coast, Nice, Phuket, Chiang Mai, Italy's and Germany's coasts,
+  Cape Town. No use there, since the country has next to no faraway trips to move: Austria, Switzerland, Croatia, Bulgaria, Greece, Taiwan. Left out for weak figures or a tiny change: Mazatlan, Srinagar, Santa Marta, Anapa, Zhangjiajie, Bariloche, Iguazu, Mar del Plata, Madeira,
+  Gran Canaria, Lanzarote, and Miyazaki, Nagasaki, Wakayama of the trial.
+- **Jeju needs a nearby number too, so the list has two columns, faraway and nearby (blank = rule 1).** Korea makes 1,400 faraway trips a day in all, since Seoul - Jeju is 454 km and mostly counts as nearby. Nearby 5M: 12.0M visitors a year (real 11.9M), other places lose 1.4%. Seoul - Jeju
+  still only 12,600 a day (about 46,000 by air): the trips come from the nearer south coast. Only Jeju has a nearby number now.
 - Holes: no hotels for Brazil outside the southeast, Syria, Jordan, Lebanon (rule 1 gives them nothing; the big Brazilian beach places come from the list, so a download may not be needed).
 - Where a place's extra lands inside it (hotel points), the landings and the check.
