@@ -267,7 +267,11 @@ hover and clicks. They do not enlarge the station's click target.
   purpose filter on Attractions (each mark follows its attraction every frame while the camera
   moves, T-1657); about the 15 biggest within a screen around each show, more as the map zooms in,
   and panning never changes which. Hidden in the city
-  overview. No clicks (a click reaches what is under). The hover, within 8 px: the name, "About
+  overview. Single clicks reach what is under the mark. With no tool open a mouse double click
+  within 8 px opens the attraction's Wikipedia article in a new tab if available. Following a
+  train and tracing track come first. A double tap still zooms. The article uses the game's
+  language, then English, then the place's country edition or another available edition [T-7822].
+  The hover, within 8 px: the name, "About
   17,700 visits per weekday" (the year's visitors on the day shown, the weekend's at social's
   factors), and with a result "34% by train" with the mode bar, from the attractions purpose's legs
   at the attraction's cell (the nearest within 2 km, as the demand layer places it; attractions

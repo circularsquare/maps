@@ -30,12 +30,18 @@ export interface AttractionPoints {
 
 /** The page's full table: numeric columns plus icon kinds and UTF-8 names packed into one byte buffer, decoded on hover. */
 export interface Attractions extends AttractionPoints {
+  qid: Uint32Array;
+  fallback: Uint8Array;
+  editions: string[];
   kind: Uint8Array;
   nameAt: Uint32Array;
   nameBytes: Uint8Array;
 }
 
 export const EMPTY_ATTRACTIONS: Attractions = {
+  qid: new Uint32Array(0),
+  fallback: new Uint8Array(0),
+  editions: [],
   n: 0,
   lng: new Float64Array(0),
   lat: new Float64Array(0),
@@ -45,7 +51,7 @@ export const EMPTY_ATTRACTIONS: Attractions = {
   nameBytes: new Uint8Array(0),
 };
 
-type Row = [number, string, number, number, number, number, string];
+type Row = [number, string, number, number, number, number, string, (string | null)?];
 
 const ATTRACTIONS_URL = new URL("./attractions.json", import.meta.url).href;
 const dec = new TextDecoder();
@@ -56,13 +62,24 @@ export const attractionName = (a: Attractions, i: number): string =>
 
 function packAttractions(rows: Row[]): Attractions {
   const n = rows.length;
+  // OSM rows follow the Wikidata rows and have no article.
+  const osm = rows.findIndex(([id]) => id < 0);
+  const qid = new Uint32Array(osm < 0 ? n : osm), fallback = new Uint8Array(qid.length);
+  const editions = ["en"];
   const lng = new Float64Array(n), lat = new Float64Array(n), visitors = new Float64Array(n);
   const kind = new Uint8Array(n);
   const nameAt = new Uint32Array(n + 1);
   const enc = new TextEncoder();
   let cap = Math.max(256, n * 32), buf = new Uint8Array(cap), off = 0;
   for (let i = 0; i < n; i++) {
-    const [, name, x, y, v, , icon] = rows[i];
+    const [id, name, x, y, v, , icon, wiki] = rows[i];
+    if (id > 0 && wiki !== null) {
+      qid[i] = id;
+      if (wiki) {
+        const index = editions.indexOf(wiki);
+        fallback[i] = index < 0 ? editions.push(wiki) - 1 : index;
+      }
+    }
     lng[i] = x; lat[i] = y; visitors[i] = v;
     kind[i] = KIND_INDEX.get(icon) ?? OTHER_KIND;
     nameAt[i] = off;
@@ -76,7 +93,7 @@ function packAttractions(rows: Row[]): Attractions {
     off += enc.encodeInto(name, buf.subarray(off)).written;
   }
   nameAt[n] = off;
-  return { n, lng, lat, visitors, kind, nameAt, nameBytes: buf.slice(0, off) };
+  return { n, lng, lat, visitors, qid, fallback, editions, kind, nameAt, nameBytes: buf.slice(0, off) };
 }
 
 let data: Promise<Attractions> | null = null;

@@ -1256,7 +1256,7 @@ nearest, measured to its drawn tracks once double track is drawn apart) [T-5823]
 alike, in Select, Delete and the blueprint box, so track drawn exactly on top of other track can be reached; with lines
 there, past the last track the lines come round again. Hidden layers do not
 intercept. Station names, airport badges, attraction marks (T-263, docs/ui-demand-views.md
-"Attractions") and the stop editor's markers take no clicks: a click on
+"Attractions" for the mouse double click) and the stop editor's markers take no single clicks: a click on
 one reaches what is under it (a badge sits on its airport's destination bubble; the stop markers' station
 is picked by the stop tool). Network
 hits reach 7 px from the centre line, or half the drawn width where a line is wider [T-227].

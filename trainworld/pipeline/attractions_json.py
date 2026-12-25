@@ -16,7 +16,8 @@ of each other, only the larger is kept: they draw the same visitors. A place dem
 ruin, is left out (T-6986, `gone_ids`).
 Output: {"rows": [[qid, name, lon, lat, visitors a year, source, icon], ...]}, source 0 a visitor
 figure, 1 the estimate, 2 an OSM place; icon one of `ICONS`; rows with a figure first, each part by visitors,
-largest first. Names are the English label, else the multilingual one, else the label most languages share.
+largest first. Wikidata rows without an English article append a fallback Wikipedia language or null
+for no article. Names are the English label, else the multilingual one, else the label most languages share.
 
 Run from the maps root (`--fetch` asks QLever again; otherwise its last answers, kept in
 data/built/attractions/wikidata.json and gone.json, are reused unless the query changed; page views and the World Bank's
@@ -582,9 +583,25 @@ POOL_OF = {"SM": "IT", "MC": "FR"}
 FIGURES = {"Q428858": (182_500_000, 2025, True), "Q486080": (137_000_000, 2025, True)}
 
 
+def game_editions():
+    source = (ROOT / "app/src/i18n/intl.ts").read_text(encoding="utf-8")
+    langs, _ = json.JSONDecoder().raw_decode(source.split("export const LANGS = ", 1)[1])
+    return [lang.split("-")[0] for lang in langs]
+
+
+def article_column(cc, links, editions):
+    if "en" in links:
+        return []
+    # sitelinks queries only Wikipedia editions. Keep a last resort even outside the game languages.
+    return [next((w for w in LANG_OF.get(cc, "").split() + editions if w in links), min(links, default=None))]
+
+
 def views_of(todo):
     """Each place's page views a year: English and its country's own editions summed."""
     links = sitelinks(sorted(it["id"] for it in todo))
+    editions = game_editions()
+    for it in todo:
+        it["article"] = article_column(it["cc"], links.get(it["id"], {}), editions)
     arts = {it["id"]: [(w, links[it["id"]][w]) for w in {"en", *LANG_OF.get(it["cc"], "").split()} if w in links.get(it["id"], {})] for it in todo}
     pv = pageviews([a for v in arts.values() for a in v])
     for it in todo:
@@ -872,7 +889,7 @@ def main():
     raw = fetch(raw)
     rows, dropped, merged = build(raw, fetch_gone("--fetch" in sys.argv))
     osm, osm_dropped, osm_seen = dropped["osm"]
-    out = {"rows": [[int(it["id"][1:]), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), it["src"], icon(it["kinds"] | it["classes"])] for it in rows]
+    out = {"rows": [[int(it["id"][1:]), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), it["src"], icon(it["kinds"] | it["classes"]), *it["article"]] for it in rows]
            + [[-(2 * it["id"] + (it["t"] == "w")), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), 2, icon({it["kind"]})] for it in osm]}
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

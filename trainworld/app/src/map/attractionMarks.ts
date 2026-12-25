@@ -12,10 +12,12 @@ import { activeCity, cityById, getWorldFrame, widenBox, zoneBox, type CityId } f
 import { ATTRACTION_KINDS, attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
 import { cellModes, cityCells, demandView, type DemandView } from "../game/demand";
 import { count } from "../game/format";
-import { t, tNumber } from "../i18n";
+import { language, t, tNumber } from "../i18n";
 import type { DemandDay } from "../game/days";
 import { nearbyZones } from "../game/zones";
-import { display, purposeFilter, shownDay, shownDayPhrase } from "../game/ui";
+import { display, purposeFilter, shownDay, shownDayPhrase, tool } from "../game/ui";
+import { linking } from "../game/links";
+import { touchInput } from "./touch";
 import { addFinder } from "./demandHover";
 import { modeBar } from "./modeBar";
 import { cityOverview } from "./intercityView";
@@ -104,6 +106,15 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     }
     gridW = gridH = 0;
     place();
+    // Register after main's train and track handlers so their preventDefault takes priority.
+    map.on("dblclick", (e) => {
+      if (e.defaultPrevented || touchInput.peek() || tool.peek() !== "select" || linking.peek() !== null) return;
+      const i = markAt(e.point);
+      if (i === undefined || !all.qid[i]) return;
+      const sites = new Set([language.peek().split("-")[0], "en", all.editions[all.fallback[i]]]);
+      const wikis = Array.from(sites, (s) => s + "wiki").join(",");
+      window.open(`https://www.wikidata.org/wiki/Special:GoToLinkedPage/${wikis}/Q${all.qid[i]}`, "_blank", "noopener,noreferrer");
+    });
   });
   /** each zone's attractions (by index into `all`) with the cell the demand layer gave them */
   const cellsOf = new Map<CityId, Map<number, number>>();
@@ -248,20 +259,21 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     place();
   });
 
+  const markAt = (at: { x: number; y: number }) =>
+    shown.find((i) => {
+      const alng = all.lng[i], alat = all.lat[i];
+      const m = map.project([alng, alat]);
+      return Math.hypot(m.x - at.x, m.y - at.y) <= HOVER_PX && !hiddenOnGlobe(alng, alat);
+    });
   const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   // the hover tag, above the bubbles' (10) and the airports' (11)
   addFinder(12, (p) => {
     if (!shown.length) return null;
-    const at = map.project([p.lng, p.lat]);
-    for (const i of shown) {
-      const alng = all.lng[i], alat = all.lat[i];
-      const m = map.project([alng, alat]);
-      if (Math.hypot(m.x - at.x, m.y - at.y) > HOVER_PX || hiddenOnGlobe(alng, alat)) continue;
-      const lines = [escape(attractionName(all, i)), t("attractionMarks.visits", { visits: count(visitsOn(all.visitors[i], shownDay.peek())), when: shownDayPhrase.peek() })];
-      const modes = modesAt(i), legs = modes ? modes.train + modes.walk + modes.drive + modes.none : 0;
-      if (modes && legs > 0) lines.push(t("attractionMarks.byTrain", { share: tNumber(Math.round((100 * modes.train) / legs)) }), modeBar(modes.train, modes.walk, modes.drive, modes.none));
-      return lines;
-    }
-    return null;
+    const i = markAt(map.project([p.lng, p.lat]));
+    if (i === undefined) return null;
+    const lines = [escape(attractionName(all, i)), t("attractionMarks.visits", { visits: count(visitsOn(all.visitors[i], shownDay.peek())), when: shownDayPhrase.peek() })];
+    const modes = modesAt(i), legs = modes ? modes.train + modes.walk + modes.drive + modes.none : 0;
+    if (modes && legs > 0) lines.push(t("attractionMarks.byTrain", { share: tNumber(Math.round((100 * modes.train) / legs)) }), modeBar(modes.train, modes.walk, modes.drive, modes.none));
+    return lines;
   });
 }
