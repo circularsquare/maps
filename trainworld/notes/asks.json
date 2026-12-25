@@ -22,5 +22,13 @@
     "since": "2026-12-24",
     "by": "orchestrator-23",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-24-94",
+    "title": "Rule: no second round for rare leftovers",
+    "text": "docs/orchestrator/tasks.md. Now: 'Rewrite a field, never append. A task that stays open becomes the part that's left (finish --left), with a Goal that says what the rest would still give a player. If that isn't worth doing, with a second opinion when unsure, close it.' New last sentence: 'If no player has hit what's left, close it and note it as a known edge.' OK?",
+    "since": "2026-12-24",
+    "by": "orchestrator-23",
+    "role": "main"
   }
 ]
