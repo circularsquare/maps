@@ -1,4 +1,4 @@
-# T-7581 planning session: where it stands (12-24, 22:00: design agreed, plan handed over, nothing waits for her)
+# T-7581 planning session: where it stands (12-25: design agreed, plan handed over, nothing waits for her)
 
 For a session picking this up without the chat. Read, in this order: this file; the table "Her calls" at the top of
 notes/T-7581.md (every decision in her words, with dates); notes/T-7581-plan.md (the plan). The rest of
@@ -13,10 +13,12 @@ players, and how a mode is picked. This session owns the design and the plan and
 - She agreed the design on 12-24 (plan, "Decided 12-24" A1 to A8, and "Hers, later on 12-24").
 - The plan passed its check (three reads by a helper and one by the orchestrator: simplest, pass with fixes, all
   fixes folded in) and was handed to "trainworld orchestrator 23" on 12-24, which owns the landings from here.
-- Filed so far: landing 1 = T-7691 (in review 12-24), landing 3 = T-7692, landing 2 = T-7595 (waits for the switch
-  landing). The income floor is T-7690 (the world data session's). The orchestrator files the rest in the plan's
+- Filed so far: landing 1 = T-7691 (landed 12-24), landing 3 = T-7692, the rules switch (S) = T-7694, landing 2 =
+  T-7595 (waits for the switch). The income floor is T-7690 (the world data session's). The orchestrator files the rest in the plan's
   order.
 - Everything that changes a number is behind a rules switch, hidden until 0.6 (plan, "Hidden until 0.6").
+- 12-25: 0.6 also carries the long trips changes (notes/T-7600-joint.md), and upkeep by use is judged on trips after
+  that switch: plan, "Judged on the new long trips", new landing 19. Read by no check yet.
 - Nothing of this session's is running. No helpers, no scripts, no servers.
 
 ## Open questions

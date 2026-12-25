@@ -190,8 +190,9 @@ Owners: 1 to 4, 7, 8, 14 a sim builder (Opus or Astra); 5, 9, 15 an app builder 
 | 16 | **Real starts rebuilt once**: subway and light rail lines as Metro, the rest Train; monorails on monorail track. | 4, 7, 8, 10 (11 if rubber-tyred lines are listed) | 60 and the rebuild's machine time | starts only |
 | 17 | **The Money tab's "Trains" becomes "Vehicles"**: not this plan's. Her 12-24: out of this session's scope; passed to the orchestrator the same day with her words and the sketch (`vehicles-sketch.png`). It only needs the shared "Train cars" row to match landing 4. | - | - | - |
 | 18 | **Are the new modes ever worth building** (hers, 12-24): after 10 to 13, one test network a kind beside the mode it competes with (monorail and rubber-tyred metro against metro on a city line; maglev beside high speed on a 1,000 to 1,500 km corridor), reading rides and profit. A benchmark worker's job; figures to her. | 10 to 13 | 60 | - |
+| 19 | **The balance for 0.6** (hers, 12-25): the player saves on the new long trips, with today's rules and with the new ones. See "Judged on the new long trips". A benchmark worker's job; figures to her. | 2, 7, 8's table half, 14, the long trips switch | 60 | - |
 
-About 18 hours of builder time in about 35 runs, before plan checks, reviews and translations (16 languages, through
+About 19 hours of builder time in about 36 runs, before plan checks, reviews and translations (16 languages, through
 `checks/l10n.mjs`). 7 and 14 release together with 5 and at least one new kind (A7).
 
 ## Hidden until 0.6 (hers, 12-24, through the orchestrator)
@@ -239,7 +240,49 @@ place. The set is a value the app passes to the sim at start, so it is one binar
 
 **Order**: 1, then the switch (a new landing, S: the second set, the start value, the save's set and the refusal),
 3 and 4 at any time; after S, in any order and each visible on 8800 only: 2, 5, 8's table half, 9 to 13, 14, 15, with
-6 before 7 and 18 after 10 to 13; at 0.6, last: 8's level height, 16, then the deletion.
+6 before 7 and 18 after 10 to 13; then the long trips switch (notes/T-7600-joint.md, section 4: after 0.5.2 is out,
+close to 0.6) and 19 after it; at 0.6, last: 8's level height, 16, then the deletion.
+
+## Judged on the new long trips (hers, 12-25)
+
+0.6 also carries the long trips changes (domestic, trips abroad, holiday places; order in notes/T-7600-joint.md). Her
+hope: "maintenance cost reductions for quiet lines will make most things easier so people wont complain about losing
+demand in some spots". So landing 14's numbers are settled on trips after that switch. Landings 6 and 14 still
+measure on whatever trips master has: a first reading, enough for her yes on putting 7 in behind the rules switch. The
+final numbers of 7 and 14 are set at landing 19.
+
+**Where**: landing 19, right after the switch's rows are on master and before 8's level height, 16 and the deletion.
+The long trips switch is not under the rules set (it changes the shipped trip data), so three runs tell the two changes apart:
+
+| Run | Build | Rules set | Shows |
+|---|---|---|---|
+| A | the last commit before the long trips switch | `today` | what players have |
+| B | after the switch | `today` | what the new trips alone do |
+| C | after the switch | `next` | what 0.6 does |
+
+B against A is the loss, C against B is what the new rules give back or take, C against A is what a player meets.
+
+**Saves**: the typical and the big one (`checks/player-saves.json`), plus one player's save where long trips fall most,
+picked from the Community saves we hold once the switch's rows exist: neither of the two was chosen for that.
+
+**Figures**, a day, for each save and run:
+- Rides and fare income, long trips apart from the rest.
+- Upkeep, split into track flat, track by trains, stations flat, stations by riders; running cost; profit.
+- By line: how many make a loss, and the 10 whose profit falls most from A to C, with their trains a day, riders and country.
+- Lines that lost riders from A to B: how many of them have C's profit at or above A's. This is her hope as a number.
+- By country: profit, since upkeep follows income (the US pays about a third more than France, China about half).
+
+**What to expect, worked out, not measured** (regular track at ground, France's prices): the flat rate falls by $20k a
+km and each train-km adds $50, so a stretch is cheaper to keep under 400 trains a day, both ways together, and dearer
+above. A station falls by $40k and adds $10 a boarding or disembarking: cheaper under 4,000 of them a day. In the US,
+at 1.35 times, the lines are about 220 trains and 2,700 riders. So quiet lines gain and busy ones pay; a busy line
+that also loses long trips is hit twice, and is what the 10 worst lines are there to show.
+
+**What may change on it**: the cut, the $50, the $10, and whether running costs go up (her 12-24 idea, decided here and
+not at 6, as it works against the same relief). The figures go to her with a proposal; the yes is hers.
+
+**Needs**: landing S must let the figures tool (`tools/agent_cargo.py figures`) and a game run take the rules set, so B
+and C come from one build. A build of A is kept from before the switch.
 
 ## Old games
 
