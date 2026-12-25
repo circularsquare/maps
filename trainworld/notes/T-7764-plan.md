@@ -70,6 +70,61 @@ station doesn't serve stops at its stand-in, or passes where it has none"; add t
 
 **Added time**: about 45 minutes. The hover count on the Boston save is still owed before landing.
 
+## Round 3: the floor (replaces step 5; read only, nothing was run for it)
+**Decided: a neighbor has to be passed only where the line's trains already pass the stop itself. A stop that neither run passes is filled as on master.**
+Then `new_ways` can ask for the partner there again, Boston 50:4991 keeps master's answer and work, and `t7618_a_bound_drops_no_winner` keeps its expected fill.
+
+**Why not an exact floor for each place.** The reading is right: the other run's route is the same for every place, so what it passes is known from the
+line's stored paths with no search. But it can't help here. Line C passes neither 34th St nor 35th St, so the exact answer for the other run is "may
+pass" at every place, which is the floor the builder already has. The same holds in `t7618`'s one-way legs: the line ends at 1,300 m and the legs start at 2,000 m.
+Those places are filled in because one run going out alone is a real, cheaper candidate. By reading, most of the gap from floor to price is that the floor may
+run track against its way (`undirected_steps`; it has to, for stub turns and new crossovers). Closing it needs a second way to skip places, which this plan rules out.
+
+**What it means in the game.**
+| | 34th St goes | Trip | Served |
+|---|---|---|---|
+| master, and this round | at the line's end | +7,107 s | both ways |
+| rule as worded in rounds 1 and 2 | between 81st and 72nd Street | +2,077 s | way back only, which grows from 34 to 97 km |
+
+The second is quicker, but one way of the line makes a 62 km detour and the other never stops. It costs 108.8 G against 8.3 G per hover. The six lines this task is
+about are all of the other kind: one run already passes the stop, so they come out as proved. This keeps a player's click on a one-way street pair the line
+doesn't use yet working as it does today: both ways move there.
+
+**What to build**
+1. `runs.rs`: one function picks a new stand-in: given the serving members nearest first, the run's path, and whether the stop is unpassed, it gives the first member not
+   taken that is of the same station, or that `path_stands` on the path, or any where the stop is unpassed. `pick_alt` and `new_ways` both call it. That is the one owner.
+2. Which paths it asks (`SearchWithBack` carries both stored paths, and gets a name that says so; `search_hint` still decides whether they are usable, now by `path_runs` on both):
+   - **A stop not on the line yet, with usable stored paths:** the stored ones. Unpassed means `path_serves` is false on both. So hover and fill read one fact, whatever the place.
+   - **A stop already on the line, or no usable stored paths** (new line, broken line): the route `search_cycle` finds. Unpassed means it had to send a run there, which its loop
+     already works out; it hands that back. No search is added. This keeps a line with such a stop from losing a direction at the next edit.
+   - **`Run0` and `Stops`:** the given path has the stop on it, so a new stand-in must be passed, as built.
+   - **Closed orders:** a run passes a neighbor if either stored lap does. `slot_orders` also tries a circle's stops reversed, where lap 1 runs as the stored lap 0 did, so
+     round 2's "lap 1 asks `d.back`" reads the wrong lap there and could prefer a reversed loop that drops the neighbor (by reading). Platforms serve one way, so asking both laps is safe.
+     Unpassed is asked of both laps too. Loops have no floors, so `new_ways` doesn't matter to them.
+3. `stop_places.rs` `new_ways` is master's again (`beside`, `alone`, the `leg_heading` partner), with the partner chosen by the function in 1 from the line's stored paths, for each run its own.
+   - **The other run may pass (None)** where no member is chosen, for `exact` and `no_pick` (`slot_cand` drops new stand-ins), where the complex already has a stop
+     or stand-in on the line, and where the stored paths aren't usable. None is always a true floor, only a looser one.
+   - So the list stays one per station. No list per place is needed: the same function with the same paths fills every place.
+4. `docs/track-rules.md` R44 (30 words): "A run an Auto stop's station can't serve keeps its stand-in, else takes the nearest it passes (any if neither run passes the stop), unless a
+   listed stop serves it." `docs/track-and-service.md`, same paragraph: one sentence saying the same. The changelog item stays true.
+
+Nothing else of rounds 1 and 2 changes.
+
+**Checks**
+- `hover-count.mjs` on Boston 50:4991: same answer as master and the same counts of `autofill_in`, `plain`, `rcs` and `floor`. Instructions reported; what is added is a few walks along stored paths.
+- The same script for stops a run does pass: `60:3581` and `62:3828` on the St Petersburg save, `61:1527` on the Hong Kong one. The answer may differ (that is the fix). The floor is
+  looser there where the neighbor isn't passed, so counts can rise. **If any count is over master's, report both and stop.** I can't tell the number by reading.
+- `t7618_a_bound_drops_no_winner`: all its present expectations unchanged. Add two scenes to it, both running sides: the line of `t3348` (one-way legs, both passed) and the R44 test's line with M
+  linked but not passed. `same_pick` (bounds on, off, checked) must hold in both; report which places are filled in and what the platform buttons give.
+- R44's test gets two cases: a line that passes neither of a linked pair of one-way legs, with a stop beyond them, gets both when one is clicked, as on master, and still has both after another stop is
+  added and after a save and load; a two-way loop entered in the reversed order keeps both laps' stops.
+- `proof.mjs` C22 and S35 again: same results as the builder's last run.
+
+**Ask Anita:** when you click a one-way station the line doesn't run past in either direction, should trains keep going there both ways, as today? The other choice sends only one direction there. On the
+Boston save that adds 35 minutes to line C's round trip where today's answer adds 118, but one direction makes a 62 km detour, and hovering gets 13 times as heavy. I'd keep today's.
+
+**Added time**: about 40 minutes.
+
 ## The cause (run)
 A stop whose platform serves one way gets a stand-in for the other way: `autofill_in` (`pick_alt`) takes the nearest station of the complex
 that faces the right way, wherever it is. If it is on a street the line never uses, the route has to go somewhere to make the stop. A
@@ -98,7 +153,7 @@ Test: in memory, set the stop's station apart from its neighbors, take the stop 
 
 ## The rule
 **A run gets a new stand-in only at a platform its trains already pass on their way, or at another platform of the same station; otherwise
-that run passes the stop.**
+that run passes the stop.** Round 3 adds: where neither run passes the stop itself, the nearest will do, as on master.
 
 - "Already pass" is asked of the route found without the stop, which `autofill_in` has already searched (`PathHint::Search`).
 - **Same station counts without passing**, since a four-track station with platforms on its inner tracks is one station to the
@@ -110,7 +165,7 @@ that run passes the stop.**
 Nothing simpler works: dropping stand-ins breaks one-way street pairs, which want one stop on both legs (T-3960). Making a stand-in
 count only at its own node (`matches_node`) would send trains down the other street or leave the line with no route.
 
-**Track rules: 0 added, 0 removed, R44 reworded** (30 words):
+**Track rules: 0 added, 0 removed, R44 reworded** (30 words; round 3 has the wording to use):
 "An Auto stop whose station can't serve a run's direction uses the stand-in it had, else the nearest the run passes in its complex, unless a
 listed stop serves it."
 
@@ -128,8 +183,7 @@ listed stop serves it."
    `PathHint::Search(view)`, not from its stored path, which has the detour in it. `resplit_routed`'s checks stay: it must route and be no slower.
 4. `runs.rs` `seed_empty_lap1`: its `!d.exact` branch goes, in this landing, as it is a `Run0` call with no return. It can't be reached: `impact.rs`
    calls it only for a loop, and `load.rs` only for a loop or an exact line (both read on master). Its `cx` parameter goes too.
-5. `stop_places.rs` `new_ways`: its floor assumes a one-way street's stop always uses the partner. That is no longer certain, so a floor
-   could rule out the winning place. It gives "here one way, the other may pass", both ways round.
+5. `stop_places.rs` `new_ways`: see round 3.
 6. `docs/track-rules.md` R44; `docs/track-and-service.md`, that same paragraph: add "or another platform of the same station", that a
    stored stand-in stays, and step 3.
 
@@ -139,7 +193,7 @@ it offers the complex's platforms, but shows no chip where run 0 neither passes 
 ## Readers (grep, master)
 Owner of the stand-in choice: `autofill_in`.
 - `serving_members`: runs.rs:801 (owner), perdir.rs:135 (`serving_station`), perdir.rs:519 (`stop_ways`, choices), wasm/stop_places.rs:81 (`new_ways`,
-  goes); test runs_tests.rs:756. `serving_station`: wasm/lines.rs:1529 (`served_both_ways`). `one_way_kept`: wasm/stop_places.rs:71
+  stays, round 3); test runs_tests.rs:756. `serving_station`: wasm/lines.rs:1529 (`served_both_ways`). `one_way_kept`: wasm/stop_places.rs:71
 - `PathHint::Run0`: runs.rs:626, 729, 1134; wasm/mend.rs:346; wasm/onetrack.rs:235; world/impact.rs:432; world/load.rs:163; tests runs_tests.rs:440, 743, 768, wasm/balloon_tests.rs:270
   (it has `cy.runs[1]` in hand)
 - `resplit`: runs.rs:1153, 1180; world/impact.rs:298; tests runs_tests.rs:795, wasm/stand_in_tests.rs:115
@@ -149,7 +203,6 @@ Owner of the stand-in choice: `autofill_in`.
   1125, 1482, 1513, 1621; wasm/order_table.rs:584; wasm/platforms.rs:513, 644; wasm/stop_places.rs:97; world/load.rs:249. `Stops`: wasm/route_search.rs:117.
 
 ## Deletes
-- `new_ways`' partner search (`beside`, `alone`, `partner`) and the parameters only it used.
 - `PathHint::Run0` with one path. No second form stays.
 - `seed_empty_lap1`'s `!d.exact` branch and its `cx` parameter.
 - No save format change. Saved detours are put right by the re-split loading already does.
@@ -166,7 +219,7 @@ Owner of the stand-in choice: `autofill_in`.
 - One walk along a route already in hand, only for a stop that needs a new stand-in. Step 3 adds a search on an edit only for a touched line
   still served both ways at a one-way stop, which the player saves have none of. Loading adds one search per such line, and per old
   line whose return is missing and that has a stop needing a stand-in.
-- The looser floor in `new_ways` can make hovering a stop on one-way track fill in more places. T-7724 got line 50 on the Boston save
+- Hover: the counts asked for are in round 3. T-7724 got line 50 on the Boston save
   from 45 places to 1. The worker writes its own count, `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7764/hover-count.mjs`, against the
   WASM interface, the way `scratch/t7744/loop-hover.mjs` does it: hover (`click_path`) station 4991 for line 50 on
   `C:/Users/anita/projects/maps/artifacts/trainworld/feedback/discord/bug-reports/1585459668912832625-1-trainsworld-boston-day-1287.save`, in master's build and the tree's, printing instructions, `autofill_in` calls
@@ -189,8 +242,7 @@ If 1 doesn't fail on master within 2 tries, stop and report the shape needed.
 Must stay as they are: `t3348_split_legs_stop_each_way_on_its_own_leg`, `t3348_one_track_pair_on_double_stops_both_ways`,
 `t4909_tap_on_the_other_nodes_moves_the_forward_run`, `t5674_resplit_invariant_across_leg_flips`, `t5674_reload_resplits_and_routes_predating_line`,
 `t7526_a_04_stop_on_one_way_track_stays_one_way`, `t7661_the_other_lap_closes_at_a_platform_it_can_stop_at`. If one changes, stop and report old and new.
-**One may change**: `t7618_a_bound_drops_no_winner` says that on one-way legs only the winner and the line's ends are filled in. A place more
-there is the looser floor; its runs and winner must not change. Report the count and wait for a yes.
+`t7618_a_bound_drops_no_winner` keeps its present expectations too (round 3).
 
 Then one game run in the tree, by full path (`proof.mjs` now takes the WASM folder as its last argument):
 - `node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7764/proof.mjs C22 C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7363/community/5j8mn3wn-r4.save 61:1527 <tree>/trainworld/app/src/wasm/track`
@@ -221,7 +273,7 @@ track-rules.md: whichever lands second rebases.
 `node trainworld/checks/gates.mjs --change fix`.
 
 ## Estimate
-About 100 minutes, and about 45 more for round 2. The closest landing is T-7661 (98 lines added, 50 removed); this should be about that size. Builder: Neon. The parts to
+About 100 minutes, about 45 more for round 2 and 40 for round 3. The closest landing is T-7661 (98 lines added, 50 removed); this should be about that size. Builder: Neon. The parts to
 watch are step 3 and the return search for old saves.
 
 ## Not asked for
