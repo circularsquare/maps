@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 01a55796-4b12-4b66-9a48-23eb0ee823a2, name world data orch 22, account 1 (app), since 2026-12-24 22:04
-Updated: 2026-12-25 10:10
+Updated: 2026-12-25 10:58
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 22, local_8b1baca6-c8e7-41c7-a7ad-854d966f1339 (or its successor); tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
@@ -11,7 +11,9 @@ Successor: `reports.py register <your session id>` at takeover, else builders' r
 
 1. **8800 is on freeze 20261224-234151** since 12-25 09:41. Undo copy data/work/pre-T7774 may go once nobody finds Düsseldorf or Munich wrong. T-7721 (Nepal, Bhutan) is closed; the leaderboard tables for the server wait for the trainworld orchestrator's deploy.
 2. **Running since 12-25 10:07: t7814-hon-sin** (T-7814, 4 cores, about 1 h 45): Hong Kong and Singapore built again with published district jobs (rule T-7689, landed), solved, market update, freeze. At the end: both gates; shares against pipeline/district_jobs.csv; the crossings to Shenzhen and Johor Bahru beside freeze 20261224-234151 (report, tune nothing); freeze name to the trainworld orchestrator. If Singapore's densest cell passes the gate's 80,000 (estimate 79,031), undo the batch with the command the log prints and ask Anita; don't raise the limit. The runner ends by itself when the queue is empty: start it again after each `add` (start_hidden.ps1 with scratch/orchestrator/rebuildq-run.cmd, from PowerShell).
-3. **Builders** (at most two, core cap 14): t7178 (Neon, docs only). T-7776 of the trainworld orchestrator touches gate files and lands after t7814. T-7813 (near-line fade in sim/) is theirs to build; I pick the date, just before a planned market step. Before any commit, look at artifacts/trainworld/landing.lock and wait while it is held.
+3. **Builders 12-25 10:58** (at most two, core cap 14): t6435 (Neon, `handoff.py status --world`; review FIX 1-4 sent back; touches pipeline/, so it lands with no queue job live) and t6921 (Astra, campuses and ferries off Overpass; before landing I run its conversion and the hand packs' fill, and read its list of moved main campuses, notes/T-6921-plan.md sections 5-6). Before any commit, look at artifacts/trainworld/landing.lock and wait while it is held.
+   **After t7814, in this order**: its end checks; land t6435; the missed nightly backup by hand (`tools/ops/nightly_backup.py`, about an hour: it only runs while Anita is signed in to Windows, and the PC reset at 00:40; the Drive sign-in worked at 10:40, may lapse about 12-26, notes/backup-403-2026-12-20.md).
+   T-7813 (near-line fade in sim/) is the trainworld orchestrator's to build; I pick the date, just before a planned market step. Europe's next recalculation takes T-7559's first step (zone-fixes-by-country.md).
    **Still HELD**: T-6730, T-7789, T-7790, T-7796 to T-7798 and T-6846 (no fills, passes, fits that write rows, or freezes for them). Her 12-24 words: "i dont think anything is decided. i dont think the orcchestrator should be doing anything."; 12-25 00:04: "we can resume any work for stuff that doesnt have to do with abroad ig. i think everythign else is settled yeah". Only her own word lifts it.
 5. **Africa and Sri Lanka, T-3764, after 4 January 2027** (the GHSL tile server is down until then; fetch no tile before, a bad one gets saved). Plans: notes/T-3764-sahel.md (Libya, Senegal, Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali: 73 zones, 75.7M) and
    notes/T-3764-himalaya.md (Sri Lanka, 11 zones). One batch. Her words: "maybe we could do mauritania/senegal/mali, that area? + libya", "after this round of africa, we can do nepal bhutan and sri lanka yeah".
