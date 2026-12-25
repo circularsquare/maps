@@ -28,7 +28,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    solve (T-7634 below). Sri Lanka joins with Africa. T-7722: Indian zones give the land back. T-7723: hill driving.
 2. **Swiss check for T-7693, done**: both rules stay. Cross-line outings by rail 9% (0.4: 20%) against about 8% real (est., 5-12%); reach 10 fits (9-14).
    notes/T-7693-swiss-check.md. Nothing to change unless she wants cars dearer anyway.
-3. **T-6730, trips abroad: not final, nothing scheduled, don't raise it** (her 12-23 23:05: "none of the new long trips stuff is finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can"). Plan notes/T-6730-plan.md, state notes/T-6730-state.md. **A1 (T-7577) and A2
+3. **T-6730, trips abroad: her answers are coming in its own session** (notes/T-6730-plan.md, being rewritten; notes/T-6730-state.md). It ships with T-7600 and T-6846 only: order in notes/T-7600-joint.md, which wins over what follows. **A1 (T-7577) and A2
    (T-7609) are built**; neither changes a trip. Real total: 16.0M a day against 19.4M today (she approved 15.89M x 1.2; the rest is small
    places' trips from afar). The "Before and after" tab: http://localhost:8800/twtrips/. India to China and Bangladesh come out at 10 x real,
    the settled lift. **C (mine, 95 min + a 2.5-3 h data run) and F, the switch, wait for T-7600**: her 12-23 18:12, domestic fit first, then the
@@ -37,8 +37,7 @@ reports aren't recorded (a missed one: `reports.py sweep --session <id> --since 
    A worker runs `border_fit.py --dry` only; you run `border_fit.py`, then `gtmdview_plan.py` (never before it; it ends with exit 1 on purpose about
    plan-places.json, whose rows moved). Two acks due to her before F: the second normaliser, income in the lift. Files in scratch/t6730-plan made
    with the UN Tourism file (r7_similar_all.csv, r7_region.json, target_now in r7_similar_gtmd.csv) go nowhere public. My task ids: T-7609 to T-7615.
-4. **T-7600, domestic long trips: not settled, nothing scheduled.** She stopped the plan 12-23 ("this plan does not feel settled to me ta all");
-   notes/T-7600-plan.md is a draft, paused for the night. Don't raise it; wait for her own words that the design is settled. Until then
+4. **T-7600, domestic long trips: settled 12-24 late** ("oh ok. yeah sure it's settled", through its session; "it's not ok to release without trips abroad"). Tasks T-7787 to T-7790, see "In flight" below. Until the switch
    0.5.1's interim far levels hold (longhaul.json: CN IN ID PK BD EG PH 1.3, JP 1.2); the border fit has its own pinned four. Rows for every zone: 7-8 min on 2 cores.
 5. **Planning sessions**, both top level since 12-23, Fable, talk to her directly, reports not relayed (hers): Trips abroad
    `local_b36dd195-1aad-4e10-be88-3d83bdd9cd66` (owns notes/T-6730*.md, T-7559.md), Domestic long trips
