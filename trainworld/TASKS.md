@@ -473,7 +473,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6172 [P2] {L:track-drawing} Construct button for the selected blueprints
+- T-6172 [P2] {L:track-drawing} Construct button for the selected blueprints (taking, 2026-12-25, agent t6172)
   - Context: Asked again 12-25, with 28 pieces boxed by the 4 key: 'like there should be a contsruct button here' (picture: scratch/orchestrator/her-shots-2026-12-25/construct-selection.webp). Today only a single picked piece has it (T-7431). Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones. Takes in T-248 (constructing a whole stretch at once).
   - Goal: With blueprints selected, one button builds only those
 - T-6187 [P3] {L:track-drawing} Ghost on a tight curve matches the track it lays

@@ -22,9 +22,10 @@
       "task": "T-7681",
       "by": "t7681",
       "at": "2026-12-25T20:17:54Z",
-      "rev": 1,
-      "area": "schematic",
-      "fix": false
+      "rev": 2,
+      "area": "scheduling",
+      "fix": false,
+      "changed": "2026-12-25T20:19:09Z"
     },
     {
       "id": "c1136",
