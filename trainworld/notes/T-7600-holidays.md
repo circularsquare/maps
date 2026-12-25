@@ -10,9 +10,9 @@ How it was reached, with her words: this file's git history (da673cb85) and the 
 rule: a place draws long trips by its people, plus extra people for its holidays; the extra moves trips and adds none.
 
 1. **Any place: rooms beyond the usual number** for its people in its country, x the share of guests from home: 100 people a room for faraway trips, 50 for nearby. Below the usual number: nothing.
-2. **A place on the hand list: the list's number in place of rule 1**, for faraway trips; for nearby trips only Jeju (6.3M), Dalmatia (0.9M) and Japan's 79 towns (as today, 13 x published visitors a day) have a number.
+2. **A place on the hand list: 70% of the way from rule 1's number to the list's number**, for faraway trips (her 12-25: "maybe lets try 70% list for both domestic and international?"); for nearby trips only Jeju (6.3M), Dalmatia (0.9M) and Japan's 79 towns (as today, 13 x published visitors a day) have a number, used in full: those come from counted visitors.
 3. Density doesn't multiply the extra.
-4. **Travelers from abroad:** a listed place gets its share of its country's faraway visitors from abroad (62 places, `T-6730-plan.md`); an unlisted one its rooms x the share of guests from abroad.
+4. **Travelers from abroad:** the same 70%: a listed place gets 70% of the way from what its rooms alone would give it to its list share of its country's faraway visitors from abroad (62 places, `T-6730-plan.md`); an unlisted one its rooms x the share of guests from abroad.
 
 It replaces today's resort boost and the six countries without one.
 
@@ -21,20 +21,19 @@ It replaces today's resort boost and the six countries without one.
 `artifacts/trainworld/review/holiday-places.md` (53 places, same country), `holiday-places-abroad.md` (62, the trips abroad session's). How the domestic numbers are set: US and Japan from counted trips, all solved together (`hand2.py`); elsewhere so that half of a year's arriving domestic flyers come as
 faraway trips (`size4.py 0.5 x 0.15`), from visitors where flight data is thin, and a country's list cut together where its other places would lose over 15%. Half of the flyers agrees with the counted trips in most US and Japanese places (Las Vegas 13.7M and 13.9M a year, Miami 16.2 and 16.0). The number is worked out once and written down; the pipeline solves nothing.
 
-| Thousand trips a day, both ways | Counted | No holidays | Rooms | Rooms and list |
+| Thousand trips a day, both ways | Counted | No holidays | Rooms | Rooms and list at 70% (at full) |
 |---|---|---|---|---|
-| New York - Orlando | 28.0 | 6.1 | 7.2 | 13.2 |
-| New York - Miami | 58.4 | 17.6 | 16.1 | 20.3 |
-| New York - Fort Myers | 8.3 | 3.0 | 3.4 | 5.7 |
-| Chicago - Orlando | 9.5 | 1.1 | 1.3 | 2.5 |
-| San Francisco - Las Vegas | 13.3 | 6.3 | 9.8 | 12.2 |
-| Tokyo - Okinawa | 15.3 | 4.2 | 4.8 | 10.5 |
-| Tokyo - Sapporo | 25.2 | 16.0 | 16.2 | 18.5 |
-| Ordinary: New York - Chicago | 27.3 | 32.1 | 27.8 | 24.8 |
-| Ordinary: New York - Los Angeles | 13.8 | 18.6 | 15.8 | 14.2 |
-| Ordinary: Tokyo - Osaka | 138.5 | 118.0 | 115.2 | 108.7 |
+| New York - Orlando | 28.0 | 6.1 | 7.2 | 11.5 (13.2) |
+| New York - Miami | 58.4 | 17.6 | 16.1 | 19.2 (20.3) |
+| Chicago - Orlando | 9.5 | 1.1 | 1.3 | 2.2 (2.5) |
+| San Francisco - Las Vegas | 13.3 | 6.3 | 9.8 | 11.5 (12.2) |
+| Tokyo - Okinawa | 15.3 | 4.2 | 4.8 | 8.9 (10.5) |
+| Tokyo - Sapporo | 25.2 | 16.0 | 16.2 | 17.9 (18.5) |
+| Ordinary: New York - Chicago | 27.3 | 32.1 | 27.8 | 25.6 (24.8) |
+| Ordinary: New York - Los Angeles | 13.8 | 18.6 | 15.8 | 14.7 (14.2) |
+| Ordinary: Tokyo - Osaka | 138.5 | 118.0 | 115.2 | 110.5 (108.7) |
 
-Typical miss, all counted far pairs: US 2.28x, 2.07x, 1.95x; Japan 2.07x, 1.97x, 1.81x. On pairs not used for the sizes (an earlier list, `holdout.py`): listed places US 2.4x to 1.9x, Japan 2.2x to 1.8x, other pairs unchanged.
+Typical miss on counted pairs not used for the sizes (`s3/s70a.txt`), rooms / 70% / full: listed places US 2.35x / 1.91x / 1.88x, Japan 2.32x / 1.58x / 1.60x; other pairs unchanged.
 Small countries get theirs from rooms and nearby trips (100 km up, M a year, no holidays / rooms / real): Rhodes, Kos and the Cyclades 0.60 / 1.86 / 1.6, Crete 1.01 / 1.69 / 1.2, Tyrol 1.15 / 2.06 / 1.5, Salzburg 1.34 / 2.38 / 2.2, Istria 0.70 / 0.80 / 0.9, Corfu 0.52 / 1.51 / 0.2 (too strong); with their numbers Jeju 12.0 (11.9 real) and Dalmatia 1.17 (1.2).
 **Every number is in people, before the income factor `s`** (the first runs left `s` out of the nearby part; `s3/check/small_s.py` has it in).
 
@@ -42,11 +41,10 @@ Small countries get theirs from rooms and nearby trips (100 km up, M a year, no 
 
 **Weak spots of the list, found 12-25** (she asked, after faults in the abroad list; the trips abroad session's `t6730-plan/r15/domloss.py`, faraway arrivals only):
 - **Catania, Palermo and Kota Kinabalu are off** (her "ok idk. maybe sure", 12-25: a lean). They were sized from flyers alone, and an island with no quick way over the sea has flyers anyway: Kuching, an ordinary city, has 5.1M a year both ways against Kota Kinabalu's 6.3M. Without them the list takes 5% from Italy's other places (14% with) and 4% from Malaysia's (15%); Naples loses 6% (18%), Kuching 8% (29%) (`s3/domloss3.py`, sizes of the rest not solved again).
-- **Strength: half is proposed, hers to say** (her 12-25: "maybe we should just not do this at full strength if we are not super confident in it"). Strength = how far a listed place goes from its rooms number to its list number. Typical miss on counted pairs not used for the sizes (`s3/strength2.py`, five random halves):
-  listed places in the US 2.35x at none, 2.10 / 1.97 / 1.90 / 1.88 at a quarter / half / three quarters / full; Japan 2.32, 1.81 / 1.63 / 1.58 / 1.60. So half gives about 80 to 95% of the gain and costs ordinary pairs half as much: Tokyo - Osaka 115.2 / 111.7 / 108.7 (none / half / full, 138.5 counted), New York - Atlanta 14.6 / 13.4 / 12.4 (24.9);
-  Thailand's, Vietnam's and Colombia's other places lose 8% rather than 14% (`s3/strength3.py`). Tokyo - Okinawa 4.8 / 7.8 / 10.5 (15.3). Jeju would stay full: its visitors are counted and Korea's other places lose about 1%.
+- **Strength 70%, to try (hers, 12-25).** Listed places' miss on unused pairs at none / 25 / 50 / 70 / 75 / 100%: US 2.35x, 2.10, 1.97, 1.91, 1.90, 1.88; Japan 2.32x, 1.81, 1.63, 1.58, 1.58, 1.60. Ordinary pairs pay in step with it: Tokyo - Osaka 115.2 / 110.5 / 108.7 (none / 70% / full, 138.5 counted), New York - Atlanta 14.6 / 13.0 / 12.4 (24.9).
+  Other places in Thailand and Vietnam lose 10% (14% at full), Colombia and Saudi Arabia 11% (14%). Stored as one number for both kinds, `list_strength` 0.7 in `longhaul.json`, used in `extras()` and for the shares abroad; the CSV keeps the full numbers, so another strength is one edit, `--holidays` for the listed places, then rows.
 - The 15% limit is on a country's other places together; single ones lose more: Barranquilla 26%, Jeddah 24%, Medina 23%, Ho Chi Minh City 20%, Bangkok 18%. No real figure to say whether that is wrong.
-- The pot is fixed, so ordinary pairs lose what holiday places gain, and most shown were already low: Tokyo - Osaka 118.0 to 108.7 (138.5 counted), New York - Atlanta 15.0 to 12.4 (24.9). New York - Chicago and New York - Los Angeles get closer.
+- The pot is fixed, so ordinary pairs lose what holiday places gain, and most shown were already low: at full strength Tokyo - Osaka 118.0 to 108.7 (138.5 counted), New York - Atlanta 15.0 to 12.4 (24.9). New York - Chicago and New York - Los Angeles get closer.
 
 # The build
 
@@ -132,7 +130,7 @@ Tests that change: `long_trip_pull_by_destination_excess` (goes), `resort_towns_
 
 Done when, for step 3:
 - Every country's domestic faraway trips within 1% (countries built under 90% aside, as in C: the extras sit only in built places). **Trips abroad are not held still here**: the stored `ta` is one number for both kinds, so the old rule abroad moves too, until F replaces it. Nothing between the two steps ships. F is proved against its own table.
-- Listed places within 10% of "Game with the list" in `review/holiday-places.md`; Jeju about 12M visitors a year, Rhodes and Kos about 1.9M, Dalmatia about 1.2M.
+- Listed places within 10% of "At 70%" in `review/holiday-places.md`; Jeju about 12M visitors a year, Rhodes and Kos about 1.9M, Dalmatia about 1.2M.
 - New York - Orlando, Tokyo - Okinawa and New York - Chicago against the table above. 
 
 **Commands a worker may run** (asked of `worker_allowlist.py`, all allowed): `pytest` on `test_holidays.py` and `test_market_zones.py`, `agent_cargo.py test --demand`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `t1148-market-rule.mjs`, `market_check.py`, `longtrip_fit.py --check`, `wiki_build.py`, `gates.mjs --change feature`.
