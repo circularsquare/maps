@@ -777,6 +777,7 @@ fn t5603_a_rebuild_under_a_platform_pays_for_the_piece_rebuilt() {
         let mut st = a.w.net.station_data(s.mid).expect("Mid");
         st.platform = 240;
         a.w.apply_and_derive(Op::Station { node: s.mid, data: Some(st) }).unwrap_or_else(|i| panic!("{i:?}"));
+        a.reset_kept();
         assert_eq!(a.w.net.anchor_of(s.mid).map(|x| x.0 == b), Some(on_b), "Mid on B: {on_b}");
         let pieces = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<u32>>();
         let others: f64 = pieces(&a).into_iter().filter(|&e| e != b).map(|e| a.w.net.edge_cost[e as usize]).sum();

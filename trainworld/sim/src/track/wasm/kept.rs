@@ -498,12 +498,17 @@ fn meta_rows_of(w: &TrackWorld, li: usize) -> Vec<[f32; 3]> {
 }
 
 pub(super) enum ModelChange<'a> {
-    Edit(&'a crate::track::world::Dirty),
+    Edit(&'a crate::track::world::Dirty, bool),
     Extras,
     Refused,
 }
 
 impl TrackApi {
+    #[cfg(test)]
+    pub(crate) fn reset_kept(&mut self) {
+        self.kept.everything();
+    }
+
     // Passages and buildings can change the available stand-ins without touching a track record.
     pub(super) fn note_model_change(&mut self, change: ModelChange<'_>) {
         self.w.stop_memo = Default::default();
@@ -511,15 +516,48 @@ impl TrackApi {
             self.clear_crossover_offer();
         }
         match change {
-            ModelChange::Edit(d) => {
+            ModelChange::Edit(d, kept_fresh) => {
                 if !d.edges.is_empty() || !d.nodes.is_empty() {
                     self.w.order_table = None;
                 }
-                self.note_dirty(d);
+                self.note_dirty_with(d, kept_fresh);
             }
             ModelChange::Extras => self.kept.extras = true,
             ModelChange::Refused => {}
         }
+    }
+}
+
+pub(super) struct PriceReader<'a> {
+    kept: &'a mut Kept,
+    touched: &'a mut super::touched::Touched,
+    before: ([Fx; 2], (f64, f64)),
+}
+
+impl<'a> PriceReader<'a> {
+    pub(super) fn new(kept: &'a mut Kept, touched: &'a mut super::touched::Touched) -> Self {
+        Self { kept, touched, before: ([Fx::default(); 2], (0.0, 0.0)) }
+    }
+}
+
+impl crate::track::world::CostReader for PriceReader<'_> {
+    fn before(&mut self, w: &mut TrackWorld) {
+        self.kept.sync(self.touched, w, false);
+        self.before = self.kept.exact_costs(w);
+    }
+
+    fn after(&mut self, w: &mut TrackWorld, dirty: &crate::track::world::Dirty) -> (f64, f64, f64, f64, f64) {
+        self.kept.note(dirty);
+        self.kept.sync(self.touched, w, false);
+        let (afx, ao) = self.kept.exact_costs(w);
+        let (bfx, bo) = self.before;
+        // Subtract in the exact i128 sums so a huge network cannot round a small edit's price.
+        let built_rise = Fx(afx[1].0 - bfx[1].0).get() + (ao.1 - bo.1);
+        (bfx[0].get() + bo.0, bfx[1].get() + bo.1, afx[0].get() + ao.0, afx[1].get() + ao.1, built_rise)
+    }
+
+    fn rollback(&mut self, dirty: &crate::track::world::Dirty) {
+        self.kept.note(dirty);
     }
 }
 
@@ -552,6 +590,13 @@ impl Kept {
     /// what the state's full read found moved that nothing named, since the last call
     pub(super) fn take_unnamed(&mut self) -> Option<String> {
         self.unnamed.take()
+    }
+
+    /// Drain re-priced edges to both `touched` and `self`, take noted service lines, and refresh.
+    pub(super) fn sync(&mut self, touched: &mut super::touched::Touched, w: &mut TrackWorld, full: bool) {
+        super::touched::drain_priced_into(&mut w.net, touched, self);
+        let noted = w.svc.take_kept();
+        self.refresh(w, noted, full);
     }
 
     /// Bring every part up to the model: `noted` the lines the service noted (None: every one), `priced` the edges
@@ -1441,18 +1486,21 @@ impl Kept {
         self.l.get(l as usize).map_or(1.0, |k| k.paid)
     }
 
+    fn exact_costs(&mut self, w: &TrackWorld) -> ([Fx; 2], (f64, f64)) {
+        let road = |l: u32| self.l.get(l as usize).map_or(f64::NAN, |k| k.road);
+        let other = w.net.other_cost_parts(&road);
+        self.out_costs = Some((self.gen, [self.cost[0].get() + other.0, self.cost[1].get() + other.1]));
+        (self.cost, other)
+    }
+
     pub(super) fn costs(&mut self, w: &TrackWorld) -> [f64; 2] {
         if let Some((g, v)) = self.out_costs {
             if g == self.gen {
                 return v;
             }
         }
-        let n = &w.net;
-        let road = |l: u32| self.l.get(l as usize).map_or(f64::NAN, |k| k.road);
-        let (t, b) = n.other_cost_parts(&road);
-        let v = [self.cost[0].get() + t, self.cost[1].get() + b];
-        self.out_costs = Some((self.gen, v));
-        v
+        let (fx, other) = self.exact_costs(w);
+        [fx[0].get() + other.0, fx[1].get() + other.1]
     }
 
     pub(super) fn fleet(&self) -> [u32; FLEETS] {

@@ -1040,7 +1040,8 @@ impl TrackApi {
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at, None);
         let cash = self.spendable();
-        let r = self.w.commit_edit(Op::Batch(plan.take), crate::track::world::HistoryMode::Final, cash, &|w| trains_to_buy(w, fleet), Some(&|w, _| full_price(&w.net, &changed, &charged, &plan.beyond)));
-        self.settle(r, Some(&before))
+        let mut reader = kept::PriceReader::new(&mut self.kept, &mut self.touched);
+        let r = self.w.commit_edit(Op::Batch(plan.take), crate::track::world::HistoryMode::Final, cash, &|w| trains_to_buy(w, fleet), Some(&|w, _| full_price(&w.net, &changed, &charged, &plan.beyond)), Some(&mut reader));
+        self.settle_with(r, Some(&before), true)
     }
 }

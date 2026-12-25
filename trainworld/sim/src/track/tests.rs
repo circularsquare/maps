@@ -1208,7 +1208,7 @@ fn undo_and_redo_put_back_the_rates_each_edit_moved() {
     states.push(state(&w));
     // an edit refused for money leaves everything as it was
     let tph = slots_to_rows(w.net.line_tph[busy as usize]);
-    assert!(w.commit_edit(Op::TrainCounts { id: busy, trains: Some([10, 4, 2]), tph }, super::world::HistoryMode::Recorded, 0.0, &|_| 1e9, None).is_err());
+    assert!(w.commit_edit(Op::TrainCounts { id: busy, trains: Some([10, 4, 2]), tph }, super::world::HistoryMode::Recorded, 0.0, &|_| 1e9, None, None).is_err());
     assert!(state(&w) == states[states.len() - 1], "a refused edit lands elsewhere");
     let n = states.len();
     for k in (0..n - 1).rev() {
@@ -1256,7 +1256,7 @@ fn an_edit_off_the_history_stays_through_undo_and_redo() {
     let reduced = Some([6, 4, 2]);
     let lower = |w: &mut TrackWorld, busy: u32| {
         let tph = slots_to_rows(w.net.line_tph[busy as usize]);
-        w.commit_edit(Op::TrainCounts { id: busy, trains: reduced, tph }, super::world::HistoryMode::Off { with_edit: true }, f64::INFINITY, &|_| 0.0, None).unwrap();
+        w.commit_edit(Op::TrainCounts { id: busy, trains: reduced, tph }, super::world::HistoryMode::Off { with_edit: true }, f64::INFINITY, &|_| 0.0, None, None).unwrap();
     };
     let (mut alone, busy, _) = full_corridor();
     lower(&mut alone, busy);

@@ -102,6 +102,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     t7348_port_bridges_complex_and_names();
     t7310_only_nearby_pairs_tested();
     t7310_line_turns_old_junction_platform_into_building();
+    t7738_kept_pricing_and_money_refusal();
 }
 
 /// T-7056: incremental edge join and one-track station flags match the WASM getters (`join_edges`,
@@ -425,4 +426,73 @@ fn t7335_cut_drawn_join() {
     assert_eq!(a.remove_join(p, r, &[q, r]), 0);
     assert!(a.station_links().is_empty());
     assert_eq!(a.station_apart(), vec![p, q, p, r]);
+}
+
+/// T-7738: paid edits price from the kept figures with no whole-network cost sum; an edit refused
+/// for money leaves `kept_check` empty and `costs()` unchanged, as do later undo and redo;
+/// platform side and blueprint level edits charge what they did.
+fn t7738_kept_pricing_and_money_refusal() {
+    use crate::track::scans::{self, Scan};
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let (_la, sa) = rail(&mut a, 6, 2000.0, 0.0, true);
+    let (lb, sb) = rail(&mut a, 4, 2000.0, 3000.0, false);
+    same(&mut a, "t7738 setup");
+
+    // Paid edit uses no whole-network cost sum.
+    let _ = scans::take();
+    assert_eq!(a.set_station_upgrade(&[sa[1]], upgrades::WAITING_ROOM, true), 0, "{}", a.issues());
+    assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "paid upgrade uses kept figures");
+    assert!(a.last_charge() > 0.0, "upgrade charges");
+    same(&mut a, "t7738 paid upgrade");
+
+    // Platform side change on a constructed station (held until Construct) and on a blueprint station.
+    let p_built = a.w.net.node_platforms(sa[1]).next().unwrap().0 .0;
+    let _ = scans::take();
+    assert_eq!(a.set_platform_edges(sa[1], p_built, 0.0, 1, 1), 0, "{}", a.issues());
+    assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "held platform sides uses kept figures");
+    assert_eq!(a.last_charge(), 0.0, "held platform sides is uncharged until Construct");
+    same(&mut a, "t7738 held platform sides");
+
+    let p_bp = a.w.net.node_platforms(sb[1]).next().unwrap().0 .0;
+    let _ = scans::take();
+    assert_eq!(a.set_platform_edges(sb[1], p_bp, 0.0, 1, 1), 0, "{}", a.issues());
+    assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "blueprint platform sides uses kept figures");
+    assert_eq!(a.last_charge(), 0.0, "blueprint platform sides is free");
+    same(&mut a, "t7738 blueprint platform sides");
+
+    // Blueprint level change on a plain blueprint piece laid at level 0, moved to level -1.
+    let bp_before = a.w.net.edge_count() as u32;
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 5000.0, 0.0, 0.0, 0.0, 2000.0, 5000.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let bp_e = (bp_before..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let _ = scans::take();
+    assert_eq!(a.set_edges_level(&[bp_e], -1.0), 0, "{}", a.issues());
+    assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "blueprint level uses kept figures");
+    assert_eq!(a.last_charge(), 0.0, "blueprint level is free");
+    same(&mut a, "t7738 blueprint level");
+
+    // Money refusal leaves kept_check empty and costs() unchanged, and so do later undo and redo.
+    let costs_before = a.costs();
+    let cash_before = a.cash();
+    a.set_cash(0.0);
+    let _ = scans::take();
+    assert_ne!(a.construct_line(lb), 0, "construct_line with 0 cash must be refused");
+    assert!(a.money_short.is_some(), "refused for money");
+    assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "refused construct uses kept figures");
+    assert_eq!(a.costs(), costs_before, "costs() unchanged after money refusal");
+    same(&mut a, "t7738 after money refusal");
+
+    a.set_cash(cash_before);
+    assert_eq!(a.undo(), 0);
+    same(&mut a, "t7738 undo after money refusal");
+    assert_eq!(a.redo(), 0);
+    assert_eq!(a.costs(), costs_before, "costs() restored after redo");
+    same(&mut a, "t7738 redo after money refusal");
+
+    // Constructing the planned line now succeeds with no whole-network cost sum.
+    let _ = scans::take();
+    assert_eq!(a.construct_line(lb), 0, "{}", a.issues());
+    assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "construct_line uses kept figures");
+    assert!(a.last_charge() > 0.0, "construct_line charges");
+    same(&mut a, "t7738 construct after refusal");
 }

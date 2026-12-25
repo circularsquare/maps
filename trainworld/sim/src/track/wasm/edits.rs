@@ -71,10 +71,14 @@ impl TrackApi {
     }
 
     pub(super) fn done(&mut self, r: Result<EditResult, Vec<Issue>>) -> u32 {
+        self.done_with(r, false)
+    }
+
+    fn done_with(&mut self, r: Result<EditResult, Vec<Issue>>, kept_fresh: bool) -> u32 {
         self.money_short = None;
         match r {
             Ok(r) => {
-                self.note_model_change(kept::ModelChange::Edit(&r.dirty));
+                self.note_model_change(kept::ModelChange::Edit(&r.dirty, kept_fresh));
                 self.last = Some(r);
                 self.issues.clear();
                 self.impact = self.w.take_impact();
@@ -113,14 +117,15 @@ impl TrackApi {
             EditHistory::Final => HistoryMode::Final,
             EditHistory::Off { with_edit } => HistoryMode::Off { with_edit },
         };
+        let mut reader = kept::PriceReader::new(&mut self.kept, &mut self.touched);
         let r = match mode.price {
-            EditPrice::Paid => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), None),
-            EditPrice::Fixed(charge) => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), Some(&|_, _| charge)),
-            EditPrice::Replacement(moved) => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), Some(&|_, r| r.replacement_charge(moved))),
+            EditPrice::Paid => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), None, Some(&mut reader)),
+            EditPrice::Fixed(charge) => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), Some(&|_, _| charge), Some(&mut reader)),
+            EditPrice::Replacement(moved) => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), Some(&|_, r| r.replacement_charge(moved)), Some(&mut reader)),
         };
         // Off-history edits buying nothing must not fill a pre-existing fleet shortfall for free (f1fc40b25).
         let restore_fleet = matches!(mode.history, EditHistory::Off { .. }) && matches!(r, Ok((_, t)) if t <= 0.0);
-        let out = self.settle(r, Some(&before));
+        let out = self.settle_with(r, Some(&before), true);
         if restore_fleet {
             self.fleet = fleet;
         }
@@ -318,8 +323,14 @@ impl TrackApi {
 
     // Owed services also change the rows and trips, without changing the model used for stop picks.
     pub(super) fn note_dirty(&mut self, d: &crate::track::world::Dirty) {
+        self.note_dirty_with(d, false);
+    }
+
+    pub(super) fn note_dirty_with(&mut self, d: &crate::track::world::Dirty, kept_fresh: bool) {
         self.touched.note(d);
-        self.kept.note(d);
+        if !kept_fresh {
+            self.kept.note(d);
+        }
         let s = &d.service;
         self.service_moved |= !(d.lines.is_empty() && s.rebuilt.is_empty() && s.recomputed.is_empty() && s.shared.is_empty() && s.demand.is_empty());
     }
@@ -355,6 +366,10 @@ impl TrackApi {
     /// `before`: the services before the edit, for the trains running on (`note_changes`); None for an answered edit,
     /// whose services and trains are owed (`run_answered`).
     pub(super) fn settle(&mut self, r: Result<(EditResult, f64), ChargeError>, before: Option<&crate::track::service::Before>) -> u32 {
+        self.settle_with(r, before, false)
+    }
+
+    pub(super) fn settle_with(&mut self, r: Result<(EditResult, f64), ChargeError>, before: Option<&crate::track::service::Before>, kept_fresh: bool) -> u32 {
         debug_assert!(self.dry.is_none(), "a commit point without the dry guard");
         self.last_trains = 0.0;
         if let (Ok(_), Some(before)) = (&r, before) {
@@ -369,7 +384,10 @@ impl TrackApi {
                     crate::track::world::merge_dirty(&mut r.dirty, d);
                     self.settled_demand.clear();
                 }
-                if let Some(d) = self.w.take_owed_done() { crate::track::world::merge_dirty(&mut r.dirty, d); }
+                if let Some(d) = self.w.take_owed_done() {
+                    if kept_fresh { self.kept.note(&d); }
+                    crate::track::world::merge_dirty(&mut r.dirty, d);
+                }
                 self.cash -= r.charge + trains;
                 // an answered edit's services are owed, and so are its cars: `pay_owed` buys what the running lines lack
                 // once they are worked out, a shortfall from before the click included, against the need after them as
@@ -378,7 +396,7 @@ impl TrackApi {
                     let need = cars_needed(&self.w);
                     self.fleet = std::array::from_fn(|k| self.fleet[k].max(need[k]));
                 }
-                let out = self.done(Ok(r));
+                let out = self.done_with(Ok(r), kept_fresh);
                 self.last_trains = trains;
                 out
             }

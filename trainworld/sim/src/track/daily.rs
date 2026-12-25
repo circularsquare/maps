@@ -486,6 +486,7 @@ mod tests {
     fn keeps_its_trains(rows: u32, set: impl Fn(&mut TrackApi, u32)) {
         let (mut api, l) = test_api();
         crate::track::tests::terminals_at_dead_ends(&mut api.w);
+        api.reset_kept();
         assert_eq!(api.set_line_periods(l, rows), 0, "{}", api.issue_text());
         set(&mut api, l);
         let (trains, cash) = (api.w.svc.lines[l as usize].trains.into_iter().max().unwrap(), api.cash());
@@ -905,6 +906,7 @@ mod tests {
     fn exact_daily_keeps_busy_line_above_288() {
         let (mut api, l) = test_api();
         crate::track::tests::terminals_at_dead_ends(&mut api.w);
+        api.reset_kept();
         // 10 trains in every row on a ~14-min round trip -> > 288 trains/day each way
         assert_eq!(api.set_line_row_trains(l, vec![10, 10, 10]), 0);
         assert_eq!(api.set_line_daily_mode(l, true), 0);

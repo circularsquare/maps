@@ -27,6 +27,7 @@ mod remap;
 mod reroute;
 mod settle;
 
+pub(crate) use history::CostReader;
 pub use history::HistoryMode;
 pub(crate) use history::KeptTrial;
 pub use impact::{to_triples as impact_triples, Impact, LineImpact};

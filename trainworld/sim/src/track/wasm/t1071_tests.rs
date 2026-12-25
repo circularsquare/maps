@@ -656,6 +656,7 @@ fn t7517_lost_room_cuts_every_line_alike_and_undo_puts_it_back() {
     for owed in [false, true] {
         let (mut a, x, stops) = long_line();
         crate::track::tests::terminals_at_dead_ends(&mut a.w); // both platforms at each end
+        a.reset_kept();
         run_every(&mut a, x, vec![300; 3]);
         let b = second_line(&mut a, x);
         run_every(&mut a, b, vec![225; 3]);

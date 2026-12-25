@@ -95,6 +95,16 @@ pub(super) struct Ahead {
     pub rows: Vec<f64>,
 }
 
+/// T-4299: the edges re-priced outside an edit (a road tile, water, terrain) named to both readers: the rows (an
+/// edge's row holds its price; T-4291 named none of them) and the kept money.
+pub(super) fn drain_priced_into(net: &mut Network, touched: &mut Touched, kept: &mut kept::Kept) {
+    let p = net.take_priced();
+    if !p.is_empty() {
+        touched.note_edges(&p);
+        kept.note_records(&p, &[]);
+    }
+}
+
 impl TrackApi {
     /// T-4113: a line's stamp: everything the clock worker reads of its row, phase tables and drawn rows
     /// (workers/stateRows.ts `heavy`, its own calls, `line_phases`, `line_polylines_of` — the worker's kept rows), so equal stamps are equal rows.
@@ -218,11 +228,7 @@ impl TrackApi {
     /// T-4299: the edges re-priced outside an edit (a road tile, water, terrain) named to both readers: the rows (an
     /// edge's row holds its price; T-4291 named none of them) and the kept money.
     pub(super) fn drain_priced(&mut self) {
-        let p = self.w.net.take_priced();
-        if !p.is_empty() {
-            self.touched.note_edges(&p);
-            self.kept.note_records(&p, &[]);
-        }
+        drain_priced_into(&mut self.w.net, &mut self.touched, &mut self.kept);
     }
 
     /// T-4299: the kept money (`wasm/kept.rs`) brought up to the model.
@@ -232,9 +238,7 @@ impl TrackApi {
 
     /// `kept_now` with every line's money numbers compared too (`Kept::refresh`'s `full`).
     pub(super) fn kept_with(&mut self, full: bool) {
-        self.drain_priced();
-        let noted = self.w.svc.take_kept();
-        self.kept.refresh(&self.w, noted, full);
+        self.kept.sync(&mut self.touched, &mut self.w, full);
     }
 
     /// a live train line's stamp; none for a bus or ferry line (whose rows read more) or a line gone

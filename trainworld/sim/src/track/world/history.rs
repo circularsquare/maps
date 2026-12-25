@@ -28,6 +28,22 @@ impl EditResult {
     }
 }
 
+/// Incremental cost reader for `TrackWorld::commit_edit` (`wasm/kept.rs`).
+pub(crate) trait CostReader {
+    fn before(&mut self, w: &mut TrackWorld);
+    /// Note `dirty`, refresh on `w`, and return `(cost_before, built_before, cost_after, built_after, built_rise)`.
+    fn after(&mut self, w: &mut TrackWorld, dirty: &Dirty) -> (f64, f64, f64, f64, f64);
+    /// Note records touched when rolling back an edit refused for money.
+    fn rollback(&mut self, dirty: &Dirty);
+}
+
+enum Pricing<'a> {
+    None,
+    Whole,
+    Bill(&'a mut net::ConstructionBill),
+    Reader(&'a mut dyn CostReader),
+}
+
 /// How `TrackWorld::commit_edit` updates the undo/redo stacks and checks capacity/extra charges.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HistoryMode {
@@ -82,7 +98,7 @@ impl TrackWorld {
     /// Apply, validate, recompute. On problems nothing changes and the problems come back.
     pub fn apply(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
         debug_assert!(!self.net.cycle_lenient, "an edit while a load judges cycles leniently");
-        let (r, inv) = self.commit_recorded(op, None, None)?;
+        let (r, inv) = self.commit_recorded(op, None, Pricing::Whole)?;
         self.undo.push(Back { step: inv, again: None });
         self.redo.clear();
         Ok(r)
@@ -102,13 +118,14 @@ impl TrackWorld {
     /// Apply an edit, charge its construction price (`price` if given, else the built-value rise)
     /// plus `extra` on the edited network, and update undo/redo per `mode`. Refused with nothing
     /// changed if the total exceeds `cash` (a zero charge is never refused for money).
-    pub fn commit_edit(
+    pub(crate) fn commit_edit(
         &mut self,
         op: Op,
         mode: HistoryMode,
         cash: f64,
         extra: &dyn Fn(&TrackWorld) -> f64,
         price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>,
+        mut reader: Option<&mut dyn CostReader>,
     ) -> Result<(EditResult, f64), ChargeError> {
         #[cfg(test)]
         let _ce = crate::track::scans::scope("commit_edit");
@@ -118,7 +135,11 @@ impl TrackWorld {
         self.counts_lowered = false;
         // Automatic follow-ups belong to the line edit and pay only for the trains they add.
         let prior = matches!(mode, HistoryMode::Off { .. }).then(|| extra(self));
-        let (mut r, inv) = self.commit_recorded(op, None, None).map_err(ChargeError::Issues)?;
+        let pricing = match reader.as_deref_mut() {
+            Some(r) => Pricing::Reader(r),
+            None => Pricing::Whole,
+        };
+        let (mut r, inv) = self.commit_recorded(op, None, pricing).map_err(ChargeError::Issues)?;
         if let Some(p) = price { r.charge = p(self, &r); }
         #[cfg(test)]
         let mut t_extra = crate::track::scans::start();
@@ -128,9 +149,12 @@ impl TrackWorld {
         let x = prior.map_or(x, |x0| (x - x0).max(0.0));
         let need = r.charge + x;
         if need > 1e-9 && need > cash + 1e-6 {
-            let _ = self.restore(inv);
+            let restored = self.restore(inv);
             self.set_phases(phases);
             self.counts_lowered = false;
+            if let (Some(reader), Ok((rr, _))) = (reader, restored) {
+                reader.rollback(&rr.dirty);
+            }
             return Err(ChargeError::Money { need, have: cash });
         }
         match mode {
@@ -267,7 +291,7 @@ impl TrackWorld {
             let net = &self.net;
             let fresh = |o: &mut Op| if let Op::TrainCounts { id, tph, .. } = o { if net.line_ok(*id) { *tph = net.rows_of(net.line_tph[*id as usize]); } };
             match &mut op { Op::Batch(v) => v.iter_mut().for_each(fresh), o => fresh(o) }
-            if let Ok((r, inv)) = self.commit_recorded(op.clone(), None, None) {
+            if let Ok((r, inv)) = self.commit_recorded(op.clone(), None, Pricing::None) {
                 merge_results(all, r);
                 self.undo.push(Back { step: inv, again: Some(op) });
             }
@@ -442,7 +466,8 @@ impl TrackWorld {
         // T-4149: the rollback leaves every line where it ran, so the lines the trial moved are not the next edit's
         let (moved, spans) = (self.svc.moved.clone(), self.svc.spans.clone());
         self.svc.timing_held = Some(vec![]);
-        let out = self.commit_recorded(op, None, bill).map(|(r, inv)| {
+        let pricing = match bill { Some(b) => Pricing::Bill(b), None => Pricing::Whole };
+        let out = self.commit_recorded(op, None, pricing).map(|(r, inv)| {
             let value = inspect(self);
             if self.restore(inv).is_ok() {
                 self.svc.moved = moved;
@@ -641,12 +666,12 @@ impl TrackWorld {
     /// them as the edit left them.
     fn restore(&mut self, step: (Op, Rates)) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
         let (op, rates) = step;
-        self.commit_recorded(op, Some(&rates), None)
+        self.commit_recorded(op, Some(&rates), Pricing::None)
     }
 
     /// `commit_with` with services, and what it moved (`Rates`) for its inverse to put back;
     /// `back`: what this commit itself puts back (an undo, redo or rollback).
-    fn commit_recorded(&mut self, op: Op, back: Option<&Rates>, bill: Option<&mut net::ConstructionBill>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
+    fn commit_recorded(&mut self, op: Op, back: Option<&Rates>, pricing: Pricing<'_>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
         self.settle_owed_here();
         let before = self.line_rates_all();
         let solved = self.net.rest_solved;
@@ -654,7 +679,7 @@ impl TrackWorld {
         if let (None, Some(b)) = (&self.restore_to, back) {
             self.end_k_owed = b.searched.clone();
         }
-        let r = self.commit_with(op, back.is_none(), bill);
+        let r = self.commit_with(op, back.is_none(), pricing);
         self.restore_to = None;
         self.end_k_owed.clear();
         let (r, inv) = r?;
@@ -1412,22 +1437,31 @@ impl TrackWorld {
         add
     }
 
-    fn commit_with(&mut self, op: Op, forward: bool, mut bill: Option<&mut net::ConstructionBill>) -> Result<(EditResult, Op), Vec<Issue>> {
+    fn commit_with(&mut self, op: Op, forward: bool, mut pricing: Pricing<'_>) -> Result<(EditResult, Op), Vec<Issue>> {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
-        // Restoring an edit buys no construction, even when its saved rates no longer match.
-        let pricing = forward.then(|| {
-            let costs = match bill.as_deref_mut() {
-                Some(items) => items.tally(&self.net, false),
-                None => self.net.total_and_built_cost(),
-            };
-            (costs, self.held_spreads(&op), self.move_plan_before(&op))
-        });
+        #[cfg(test)]
+        let whole_before = if matches!(pricing, Pricing::Reader(_)) {
+            let mut c = (0.0, 0.0);
+            crate::track::scans::without_counting(|| c = self.net.total_and_built_cost());
+            Some(c)
+        } else {
+            None
+        };
+        let priced = match &mut pricing {
+            Pricing::None => None,
+            Pricing::Whole => Some((self.net.total_and_built_cost(), self.held_spreads(&op), self.move_plan_before(&op))),
+            Pricing::Bill(items) => Some((items.tally(&self.net, false), self.held_spreads(&op), self.move_plan_before(&op))),
+            Pricing::Reader(reader) => {
+                reader.before(self);
+                Some(((0.0, 0.0), self.held_spreads(&op), self.move_plan_before(&op)))
+            }
+        };
         let ahead = self.ahead(&op);
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.reads");
         let (inv, t, der, rows) = self.apply_checked(op, forward, None)?;
-        let crossings = flat_crossings_of(&self.net, pricing.as_ref().and_then(|(_, _, p)| p.as_ref()), &t.cuts);
+        let crossings = flat_crossings_of(&self.net, priced.as_ref().and_then(|(_, _, p)| p.as_ref()), &t.cuts);
         self.impact = if forward { rows } else { vec![] };
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.apply_check");
@@ -1435,19 +1469,40 @@ impl TrackWorld {
         let dirty = self.services_after(&t, der, &ahead.snap, &ahead.edit);
         #[cfg(test)]
         self.test_lines_clean(&dirty);
-        let Some(((cost_before, built_before), held, mp_before)) = pricing else {
+        let Some(((mut cost_before, mut built_before), held, mp_before)) = priced else {
             return Ok((EditResult::unpriced(dirty), inv));
         };
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
-        let (cost_after, built_after) = match bill.as_deref_mut() {
-            Some(items) => items.tally(&self.net, true),
-            None => self.net.total_and_built_cost(),
+        let (cost_after, built_after, built_rise, mut bill) = match pricing {
+            Pricing::None => unreachable!(),
+            Pricing::Whole => {
+                let (c, b) = self.net.total_and_built_cost();
+                (c, b, b - built_before, None)
+            }
+            Pricing::Bill(items) => {
+                let (c, b) = items.tally(&self.net, true);
+                (c, b, b - built_before, Some(items))
+            }
+            Pricing::Reader(reader) => {
+                let (cb, bb, ca, ba, br) = reader.after(self, &dirty);
+                cost_before = cb;
+                built_before = bb;
+                (ca, ba, br, None)
+            }
         };
         // T-4829: a spread a held change takes away (an island taken back to side platforms) refunds nothing against the rest of the batch
         let refund = self.held_refund(&held, mp_before.as_ref(), refresh_delta, bill.as_deref_mut());
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
-        let rise = built_after - built_before + refund + mp_add;
+        let rise = built_rise + refund + mp_add;
+        #[cfg(test)]
+        if let Some((wc0, wb0)) = whole_before {
+            let mut whole_after = (0.0, 0.0);
+            crate::track::scans::without_counting(|| whole_after = self.net.total_and_built_cost());
+            let whole_rise = whole_after.1 - wb0 + refund + mp_add;
+            let scale = wc0.abs().max(whole_after.0.abs()).max(1e-6);
+            assert!((rise - whole_rise).abs() <= 1e-9 * scale, "kept rise {rise} != whole rise {whole_rise} (diff {}, tol {})", (rise - whole_rise).abs(), 1e-9 * scale);
+        }
         let charge = construction_charge(rise);
         if let Some(items) = bill {
             items.move_charge(mp_add);

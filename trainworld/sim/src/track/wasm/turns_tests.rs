@@ -829,6 +829,7 @@ fn t6823_an_auto_crossover_across_singles_is_cleaned_up() {
         let mut d = a.w.net.edge_data(xo).unwrap();
         d.built = false;
         a.w.apply(lay_piece(&a.w.net, xo, d)).unwrap();
+        a.reset_kept();
         assert!(!a.w.net.edge_built[xo as usize], "drawn crossover starts as blueprint");
         assert!(a.w.net.orphan_host(xo).is_none(), "no host double beside two singles");
         let end0 = a.w.net.edge_recs[xo as usize].recs()[0].end[0];

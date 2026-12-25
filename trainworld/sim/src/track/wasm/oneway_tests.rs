@@ -123,6 +123,7 @@ fn a_line_does_not_run_while_its_way_back_is_blueprint() {
     let mut d = a.w.net.edge_data(e[1]).unwrap();
     d.built = false;
     a.w.apply(lay_piece(&a.w.net, e[1], d)).unwrap();
+    a.reset_kept();
     assert!(a.w.net.back_only_edges(l).contains(&e[1]));
     assert!(!a.w.net.line_constructed(l), "its way back is blueprint");
     assert!(!a.w.svc.lines[l as usize].running);
@@ -168,6 +169,7 @@ fn t5356_oneway_effects_ignores_unrelated_lines() {
     let sw_a = node(&mut a.w, -5000.0, -5000.0, 0);
     let sw_b = node(&mut a.w, -4000.0, -5000.0, 0);
     let e_spur = single(&mut a.w, sw_a, sw_b, &[], 0).unwrap();
+    a.reset_kept();
     let nw_before = (a.w.net.line_path(l_nw).to_vec(), a.w.net.line_back[l_nw as usize].clone());
     assert!(a.oneway_effects(e_spur, 1).is_empty(), "unrelated line must not be warned on one-way");
     assert_eq!(a.set_edge_oneway(e_spur, 1), 0, "{}", a.issues());

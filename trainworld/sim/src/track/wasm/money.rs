@@ -112,7 +112,7 @@ impl TrackApi {
         self.kept.upkeep(&self.w)
     }
     /// T-4299: what the model's kept money (`wasm/kept.rs`) gives against the same worked out from nothing (and `costs`
-    /// against `total_and_built_cost` to 1e-9, since edits charge from the second while the HUD reads the first): "" when
+    /// against `total_and_built_cost` to 1e-9; both edits and the HUD read the kept figures and the whole sum checks them): "" when
     /// they agree, else what differs. For `?patch=check` and the tests. The kept money is read as any read between states
     /// reads it (not the state's full read, which would mend a change nothing named); a change that full read found is
     /// reported too.
