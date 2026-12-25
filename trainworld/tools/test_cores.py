@@ -457,5 +457,109 @@ class Idle(unittest.TestCase):
         self.assertIn(f"dropped hand (2 cores): its session (pid {job.pid}) ended", cores("list").stdout)
 
 
+class Order(unittest.TestCase):
+    """T-7820: free cores go to whichever claim has waited longest."""
+
+    def setUp(self):
+        testroot.make(self)
+        if str(CORES.parent) not in sys.path:
+            sys.path.insert(0, str(CORES.parent))
+        import cores as cores_mod
+        self.m = cores_mod
+        cores("cap", 5)
+
+    def proc(self):
+        p = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE,
+                             creationflags=NO_WINDOW)
+        self.addCleanup(lambda: p.poll() is None and p.communicate())
+        return p
+
+    def waiter(self, name, n, ago=60, **tags):
+        """A row in the waiting list, as a claim that has waited `ago` seconds writes it."""
+        p, path = self.proc(), twpaths.ledgers()["waiting"]
+        rows = json.loads(path.read_text()) if path.exists() else []
+        rows.append({"name": name, "cores": n, "pid": p.pid, "born": self.m.born(p.pid), "t": time.time() - ago, **tags})
+        path.write_text(json.dumps(rows))
+        return p
+
+    def claim(self, n, name, *more, env=None):
+        """What was granted, or None when the claim would have had to wait."""
+        r = cores("claim", n, name, "--pid", self.proc().pid, "--timeout", 0, *more, env=env)
+        self.assertIn(r.returncode, (0, 2), r.stderr)
+        return int(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else None
+
+    def test_the_oldest_waiter_goes_first(self):
+        self.assertEqual(self.claim(5, "holder"), 5)
+        queue = []
+        for name, n in (("older", 3), ("newer", 3)):
+            p = subprocess.Popen([sys.executable, str(CORES), "claim", str(n), name, "--pid", str(self.proc().pid),
+                                  "--timeout", "40"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                 creationflags=NO_WINDOW)
+            self.addCleanup(lambda p=p: p.poll() is None and p.kill())
+            self.assertIn("waiting for 3 cores", p.stderr.readline())
+            queue.append(p)
+        older, newer = queue
+        cores("release", "holder")
+        self.assertEqual(older.communicate(timeout=30)[0].strip(), "3")
+        self.assertIsNone(newer.poll())
+        cores("release", "older")
+        self.assertEqual(newer.communicate(timeout=30)[0].strip(), "3")
+
+    def test_a_later_claim_passes_only_when_it_leaves_enough(self):
+        self.waiter("big", 3)
+        self.assertIsNone(self.claim(3, "later"))
+        self.assertEqual(self.claim(2, "small"), 2)
+        self.assertIsNone(self.claim(1, "one-more"))
+        self.assertEqual(self.claim(3, "big"), 3)       # its own row never holds it back
+
+    def test_every_older_waiters_need_is_left(self):
+        self.waiter("a", 2)
+        self.waiter("b", 2)
+        self.assertIsNone(self.claim(2, "later"))
+        self.assertEqual(self.claim(4, "later", "--min", 1), 1)
+
+    def test_a_dead_waiter_blocks_nobody(self):
+        self.waiter("gone", 5).communicate()
+        self.assertEqual(self.claim(5, "later"), 5)
+
+    def test_a_nested_claim_never_waits_behind_anyone(self):
+        world = {**os.environ, "TW_CORE_POOL": "world"}
+        self.assertEqual(cores("claim", 4, "outer", "--pid", os.getpid()).returncode, 0)
+        self.waiter("big", 5, pool="world")
+        self.assertEqual(run("-c", CHILD, CORES).stdout.split()[-1], "4")
+        self.assertEqual(run("-c", CHILD, CORES, env=world).stdout.split()[-1], "3")    # in a pool its outer claim is not in
+
+    def test_a_waiter_on_a_full_pool_blocks_nobody(self):
+        cores("cap", 10)
+        self.assertEqual(self.claim(6, "world-run", "--pool", "world"), 6)
+        self.waiter("world-next", 4, pool="world")
+        self.assertEqual(self.claim(4, "other"), 4)
+        cores("release", "world-run")
+        self.assertIsNone(self.claim(4, "another"))     # the pool is free again: its 4 are held for it
+
+    def test_first_goes_ahead_of_every_waiter(self):
+        self.waiter("old", 5, ago=600)
+        self.assertIsNone(self.claim(5, "landing"))
+        self.assertEqual(self.claim(5, "landing", "--first"), 5)
+        cores("release", "landing")
+        self.waiter("urgent", 5, ago=1, first=True)
+        self.assertIsNone(self.claim(1, "later"))
+
+    def test_a_retry_after_giving_up_keeps_its_place(self):
+        self.assertEqual(self.claim(5, "holder"), 5)
+        self.assertIsNone(self.claim(5, "retry"))
+        self.assertNotIn("waiting for", cores("list").stdout)
+        self.waiter("newer", 5, ago=-1)
+        cores("release", "holder")
+        self.assertIsNone(self.claim(5, "stranger"))
+        self.assertEqual(self.claim(5, "retry"), 5)
+
+    def test_a_place_is_forgotten_after_two_minutes(self):
+        path = twpaths.ledgers()["waiting"]
+        path.write_text(json.dumps([{"name": "retry", "t": time.time() - 900, "gave_up": time.time() - 121}]))
+        self.waiter("newer", 5)
+        self.assertIsNone(self.claim(5, "retry"))
+
+
 if __name__ == "__main__":
     unittest.main()

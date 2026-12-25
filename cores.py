@@ -21,6 +21,11 @@ prints the number granted as its last line (the waiting line goes to stderr), so
     --timeout s    give up after s seconds (default 1800): prints why on stderr, exits 2, claims
                    nothing.  Always check the exit code.
     --timeout 0    do not wait: grant or fail at once.
+    --first        wait ahead of every other waiting claim (a landing's run).
+
+Free cores go to whoever has waited longest: a claim takes cores only if every older waiting claim's need still fits
+afterwards.  A nested claim waits behind nobody, and one waiting on a full pool (not on the cap) holds nobody back.  A
+name that asks again within 2 minutes of giving up keeps its first waiting time.
 
 A claim never waits on itself: the claim being replaced (same name) counts as free and is replaced
 rather than nested into, even if an ancestor holds that name.  A claim whose process (--pid, else
@@ -30,7 +35,7 @@ enclosing claim is not in, in which case it is capped to the pool and recorded a
 pool counts it without double-counting the shared cap), so its release finds nothing.
 
 A claim that has to wait is listed in cores-waiting.json beside the ledger (name, cores, the waiting
-process's pid) until it is granted or gives up, so a filler of spare cores (trainworld/tools/rebuildq.py)
+process's pid) until it is granted or gives up (then 2 minutes as a row with no pid: its place), so a filler of spare cores (trainworld/tools/rebuildq.py)
 can see that someone wants cores and start nothing new.  `list` prints each as "waiting for n: name".
 
 Pools: `--pool <name>` or `TW_CORE_POOL` in the environment (e.g. `world`) tags the claim with that pool
@@ -81,6 +86,7 @@ NO_PID_HOURS = 6
 IDLE_S = 600                    # a claim quiet this long stops counting
 SAMPLE_S = 30                   # least time between two measurements of a claim
 MAX_GAP_S = 90                  # the most quiet one gap can add: nobody saw what ran in a longer one
+GAVE_UP_S = 120                 # how long a claim that gave up keeps its place
 BUSY = 0.05                     # of one core. Idle sessions read up to 0.005, working claims mostly 0.95 and up (notes/T-7551.md)
 AGENTS = {"claude.exe", "agy.exe", "codex.exe"}     # their own CPU is an agent talking, not a job
 POOL_ENV = "TW_CORE_POOL"
@@ -402,32 +408,29 @@ def prune(claims):
     return kept, dropped
 
 
-def load_waiting_raw():
+def load_waiting_file():
     try:
         rows = json.loads(waiting_path().read_text(encoding="utf-8"))
-        return [w for w in rows if isinstance(w, dict) and w.get("pid")]
+        return [w for w in rows if isinstance(w, dict)]
     except (OSError, ValueError, TypeError):
         return []
 
 
 def load_waiting():
     """Claims waiting now, their dead waiters dropped.  Read under Locked() when it is to be written back."""
-    return [w for w in load_waiting_raw() if alive(int(w["pid"]), born=w.get("born"), since=w.get("t"))]
+    return [w for w in load_waiting_file()
+            if w.get("pid") and alive(int(w["pid"]), born=w.get("born"), since=w.get("t"))]
 
 
-def set_waiting(name, cores, on):
-    """Mark (on) or unmark this process's claim as waiting.  Call under Locked()."""
-    old = load_waiting()
-    mine = [w for w in old if w["pid"] == os.getpid() and w["name"] == name]
-    if bool(mine) == on and (not on or mine[0]["cores"] == cores) and len(old) == len(load_waiting_raw()):
-        return      # nothing changes: the ledger is polled every few seconds while a claim waits
-    rows = [w for w in old if w not in mine]
-    if on:
-        row = {"name": name, "cores": cores, "pid": os.getpid(), "t": mine[0]["t"] if mine else int(time.time())}
-        b = born(os.getpid())
-        if b is not None:
-            row["born"] = b
-        rows.append(row)
+def load_gave_up():
+    """{name: row} of claims that gave up lately.  No "pid" in them, so nothing takes one for a waiter."""
+    now = time.time()
+    return {w["name"]: w for w in load_waiting_file() if not w.get("pid") and now - w.get("gave_up", 0) < GAVE_UP_S}
+
+
+def save_waiting(rows):
+    if rows == load_waiting_file():
+        return      # the ledger is polled every few seconds while a claim waits
     waiting = waiting_path()
     if not rows:
         waiting.unlink(missing_ok=True)
@@ -435,6 +438,63 @@ def set_waiting(name, cores, on):
     tmp = waiting.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     os.replace(tmp, waiting)
+
+
+def my_waiting(rows, name):
+    return next((w for w in rows if w["pid"] == os.getpid() and w["name"] == name), None)
+
+
+def set_waiting(name, cores, on, **tags):
+    """Mark (on, with its pool, first and nested tags) or unmark this process's claim as waiting.  Call under Locked()."""
+    rows, gone = load_waiting(), load_gave_up()
+    mine = my_waiting(rows, name)
+    was = mine or gone.pop(name, None)
+    if on:
+        row = {"name": name, "cores": cores, "pid": os.getpid(), "t": was["t"] if was else round(time.time(), 3)}
+        b = born(os.getpid())
+        if b is not None:
+            row["born"] = b
+        row.update((k, v) for k, v in tags.items() if v)
+        if mine:
+            rows[rows.index(mine)] = row
+        else:
+            rows.append(row)
+    elif mine:
+        rows.remove(mine)
+    gone.pop(name, None)
+    save_waiting(rows + list(gone.values()))
+
+
+def give_up(name):
+    """Unmark this process's claim, keeping its waiting time for a retry.  Call under Locked()."""
+    mine = my_waiting(load_waiting(), name)
+    set_waiting(name, 0, False)
+    if mine:
+        save_waiting(load_waiting_file() + [{"name": name, "t": mine["t"], "gave_up": round(time.time(), 3)}])
+
+
+def queue_place(w):
+    return not w.get("first"), w.get("t", 0), w.get("pid", 0)
+
+
+def ahead(claims, others, name, first):
+    """(cap cores, {pool: cores}) to leave for the claims waiting ahead of `name`; `others` are all claims but its own."""
+    rows = load_waiting()
+    was = my_waiting(rows, name) or load_gave_up().get(name)
+    place = not first, was["t"] if was else float("inf"), os.getpid()
+    total, pools = 0, {}
+    for w in sorted(rows, key=queue_place):
+        if w["name"] == name or queue_place(w) >= place:
+            continue
+        need, pool = w["cores"], w.get("pool")
+        own = [c for c in claims if c["name"] == w["name"]]     # a resize: the claim it replaces counts as free
+        if pool in POOLS:
+            if need - claimed(own, pool) > POOLS[pool] - claimed(others, pool) - pools.get(pool, 0):
+                continue            # waiting on its pool, not on the cap
+            pools[pool] = pools.get(pool, 0) + max(0, need - claimed(own, pool))
+        if not w.get("nested"):
+            total += max(0, need - claimed(own))
+    return total, pools
 
 
 def cores_of(claims):
@@ -503,7 +563,7 @@ def cmd_list():
             print(f"{c['name']:24} {c['cores']:>2} {'core ' if c['cores'] == 1 else 'cores'} {pid:12} {age(c):>7}  {pool}{idle}{c.get('note', '')}")
         if not claims:
             print("no claims")
-        for w in load_waiting():
+        for w in sorted(load_waiting(), key=queue_place):
             print(f"waiting for {w['cores']}: {w['name']} (pid {w['pid']}, {age(w)})")
         over = f"  (over by {total - cap})" if total > cap else ""
         pools = "".join(f", {p} {claimed(claims, p)}/{lim}" for p, lim in POOLS.items() if claimed(claims, p))
@@ -511,7 +571,7 @@ def cmd_list():
     update(change)
 
 
-def cmd_claim(n, name, pid, note, low, timeout, pool=None):
+def cmd_claim(n, name, pid, note, low, timeout, pool=None, first=False):
     pool = (pool if pool is not None else os.environ.get(POOL_ENV, "")).strip() or None
     if pool is not None and pool not in POOLS:
         sys.exit(f"unknown pool {pool!r}; known: {', '.join(sorted(POOLS))}")
@@ -533,15 +593,17 @@ def cmd_claim(n, name, pid, note, low, timeout, pool=None):
             want = min(want, cores_of(outer))
         need = min(low, want)
         held = claimed(others)
-        free = cores_of(outer) if nested else max(0, cap - held)
+        kept, kept_pools = (0, {}) if nested else ahead(claims, others, name, first)
+        free = cores_of(outer) if nested else max(0, cap - held - kept)
         pool_held = claimed(others, pool) if pool_cap is not None else 0
-        pool_free = max(0, pool_cap - pool_held) if pool_cap is not None else free
+        pool_free = max(0, pool_cap - pool_held - kept_pools.get(pool, 0)) if pool_cap is not None else free
         avail = min(free, pool_free)
+        longer = f", {kept} kept for claims waiting longer" if kept else ""
         if avail < need:
-            set_waiting(name, need, True)
+            set_waiting(name, need, True, pool=pool, first=first, nested=nested)
             if pool_cap is not None and pool_free < need and free >= need:
                 return None, f"waiting for {need} cores: pool {pool} cap {pool_cap}, claimed {pool_held}"
-            return None, f"waiting for {need} cores: cap {cap}, claimed {held}"
+            return None, f"waiting for {need} cores: cap {cap}, claimed {held}{longer}"
         set_waiting(name, need, False)
         granted = min(want, avail)
         entry = {"name": name, "cores": granted, "pid": record_pid, "note": note, "t": int(time.time())}
@@ -563,7 +625,7 @@ def cmd_claim(n, name, pid, note, low, timeout, pool=None):
             if pool_cap is not None and pool_free < min(n, cap, free):
                 print(f"asked for {n}, pool {pool} cap is {pool_cap} and others hold {pool_held}: granted {granted}")
             else:
-                print(f"asked for {n}, cap is {cap} and others hold {held}: granted {granted}")
+                print(f"asked for {n}, cap is {cap} and others hold {held}{longer}: granted {granted}")
         return granted, None
     start = last_said = time.time()
     said = None
@@ -577,7 +639,7 @@ def cmd_claim(n, name, pid, note, low, timeout, pool=None):
             said, last_said = why, time.time()
         if time.time() - start >= timeout:
             with Locked():
-                set_waiting(name, 0, False)
+                give_up(name)
             print(f"cores.py: {name} gave up after {int(time.time() - start)} s, {why}; nothing claimed",
                   file=sys.stderr)
             sys.exit(2)
@@ -645,6 +707,9 @@ def main():
             sys.exit("--pool needs a name")
         pool = args[i + 1]
         del args[i:i + 2]
+    first = "--first" in args
+    if first:
+        args.remove("--first")
     opts = {}
     for flag in ("--min", "--timeout", "--since"):
         if flag in args:
@@ -664,7 +729,8 @@ def main():
         low = opts.get("--min", n)
         if low < 1:
             sys.exit("--min is at least 1")
-        return cmd_claim(n, args[2], pid, args[3] if len(args) == 4 else "", low, opts.get("--timeout", 1800), pool=pool)
+        return cmd_claim(n, args[2], pid, args[3] if len(args) == 4 else "", low, opts.get("--timeout", 1800),
+                         pool=pool, first=first)
     if args[:1] == ["release"] and len(args) == 2:
         return cmd_release(args[1])
     if args[:1] == ["cap"] and len(args) in (1, 2):
