@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7787 [P3] {L:world-rebuild} The border fit keeps its near level by itself (2026-12-25): border_fit.py holds its near levels beside its far ones, so the domestic trips switch can't move them; --dry prints the same 241 lines before and after. Close check (Neon): done.
 - T-7804 [P2] {L:landings} Builds don't lose their cores to scripts (2026-12-25): scratch and planning scripts and world queue jobs run at idle priority, and a filtered Rust test run skips the separate compile check; an error in the start hook can't stop a script. Close check (Neon): done.
 - T-7737 [P2] {L:edit-speed} Arriving terrain only prices the ground it covers (2026-12-25): a terrain block that lands prices and reads again only the edges it moved, where the whole network was priced twice; counted on the typical save as 3.22G to 13.1M instructions; review findings fixed. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7743 [P2] {L:small-fixes} Time played without trips is saved (2026-12-25): a game counts as unsaved whenever its clock has moved, trips on or off; games only looked at are still never saved; review passed. Close check (Neon): done. (on the worker's report; tree unchanged).

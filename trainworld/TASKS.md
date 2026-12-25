@@ -302,7 +302,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7788 [P3] {L:demand-ideas} {after:T-7787} Trips to elsewhere are gone from the code
+- T-7788 [P3] {L:demand-ideas} Trips to elsewhere are gone from the code
   - Context: Not held any more (Anita 12-25: domestic work can resume). Domestic long trips (T-7600), landing 0, moves no trip. The rule for trips that go nowhere on the map is dropped with its pipeline readers. Trainworld's landing.
   - Goal: No code or data names elsewhere trips, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing 0; notes/T-7600-joint.md
@@ -1065,10 +1065,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
-- T-7787 [P3] {L:world-rebuild} The border fit keeps its near level by itself
-  - Context: Not held any more (Anita 12-25: domestic work can resume). Domestic long trips (T-7600), landing A, moves no trip. The border fit reads how many nearby trips each country makes from the rule that landing C takes away; without its own copy it would silently read 1.0 then.
-  - Goal: The border fit has its own near levels and prints the same tables before and after
-  - Other: notes/T-7600-plan.md landing A; order in notes/T-7600-joint.md
 - T-7797 [P3] {L:world-rebuild} {after:T-7789} Zone files carry the nearby share of trips abroad
   - Context: HELD, start nothing: Anita 12-24 night, nothing about long trips is decided. Landing B of trips abroad (T-6730), world data's. Adds near_open to the zone files and rows; nothing reads it yet, so it moves no trip.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
