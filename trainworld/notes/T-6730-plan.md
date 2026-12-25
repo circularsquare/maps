@@ -551,6 +551,16 @@ sharedSave.ts:72); borderMults.ts:31-48; CountryView.tsx:110; borders.rs:132; ma
 
 ## L2. Visitors (her 12-17 answers, unchanged; T-6846 builds the first half)
 
+**The V rule below is wrong; do not build on it (12-24).** T-7600's session ran it as coded on every place
+(http://localhost:8800/tourists/, artifacts/trainworld/scratch/t7600/s2/tourists/check.md): counting only hotels above
+the country's average per resident gives Paris, London, New York, Las Vegas, Benidorm and Macau 0, Bali 1.0M a day and
+Innsbruck 859,000, and misses Japan's 79 towns by 1.9x. Her words on seeing it (relayed by that session): "yes i agree
+rooms without subtracting avg makes more sense". She also confirmed the 12-17 shape: visitors added, not a multiple of
+the place's people ("it doesnt depend on local population ... yeah this seems reasonable"). A rooms version (staying
+visitors, missing room counts filled by hotel type) is being worked out there; first figures Las Vegas 38,000,
+Innsbruck 102,000, Bali 236,000, miss 1.5x. No hotel data for Jordan, Syria and Lebanon. The rest of this section
+(where visitors land, the share from abroad, the switch) stands until that rule is settled.
+
 `pipeline/market_visitors.py` writes `market_visitors.json` (one owner), replacing market_pull.py, market_resorts.py
 and market_tourism.py (market_tourism.csv stays: the published counts).
 - Hotels: OSM tourism=hotel and guest_house per r5 cell, one sweep by `attractions_osm.py`'s reader (about 2.5 h).
