@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7387 [P2] {L:track-rework} Remove a track along a stretch, stations selected or not (2026-12-25): With a stretch of track selected, a minus button beside each plus removes the outer track on that side and keeps the stations, moving their platforms inward. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7831 [P3] {L:track-drawing} The notice for trains bought isn't overwritten (2026-12-25): Constructing something that also buys trains now shows one notice with both costs, where the second notice used to replace the first. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7818 [P2] {L:track-rework} A longer platform grows toward the side with room (2026-12-25): Making a station longer now works when only one side has room: the platform grows toward that side and keeps covering all of today's. Rest: T-7846. Close check (Astra): done.
 - T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture (2026-12-25): planned platforms and track in the station panel's picture have the built ones' shapes in a pale blueprint blue (--bp-fill), light and dark. Close check (Neon): done.
