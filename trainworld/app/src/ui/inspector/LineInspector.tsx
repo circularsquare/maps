@@ -21,6 +21,7 @@ import { purposeName } from "../../game/purposes";
 import { dailyRiders } from "../../map/trackHover";
 import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/rendererShaders";
 import { carsCost, liveMoney, moneyState } from "../../game/money";
+import { Price } from "../MoneyText";
 import { atStation, fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
 import { idleWhy, inactiveText } from "../../game/lineRunning";
@@ -471,11 +472,13 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
   if (!short.length) return null;
   const n = short.length;
   const price = quote && quote.price;
+  const need = (price ?? 0) + carsPrice;
+  const minimumCash = need - 1e-6; // The car purchase allows a dollar of rounding.
   const noRoom = short.filter((s) => quote?.noRoom.has(s.num));
   const names = namesShown(n) < n ? tr("lineInspector.andMore", { list: tSeries(short.slice(0, namesShown(n)).map((s) => s.name)), count: n - namesShown(n) }) : tList(short.map((s) => s.name));
   const go = async () => {
-    const have = liveMoney.value.cash, need = (price ?? 0) + carsPrice;
-    if (m && m.mode !== "sandbox" && need > 1e-9 && need > have + 1e-6) {
+    const have = liveMoney.value.cash;
+    if (m && m.mode !== "sandbox" && need > 1e-9 && minimumCash > have) {
       // i18n-ignore
       say(describeIssues([`Money:${need.toFixed(1)}:${have.toFixed(1)}`]), true);
       shakeEl(btn.current);
@@ -501,7 +504,8 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
     }
   };
   // i18n-ignore: a yes/no for the message
-  const label = tr("lineInspector.expand", { one: n === 1, priced: price !== null && price > 1e-9, price: price === null ? "" : money(price * 1e6) });
+  const label = <span>{tRich("lineInspector.expand", { one: n === 1, priced: price !== null && price > 1e-9,
+    price: price === null ? "" : <Price dollars={minimumCash * 1e6}>{money(price * 1e6)}</Price> })}</span>;
   const tip = tr("lineInspector.expandTip", { count: n, names, length: length(metres), cars: carsText(to), vehicle: vehicleOf(st) })
     + (price !== null && price <= 1e-9 ? "\n" + tr("lineInspector.free") : "")
     + (carsPrice > 0 ? "\n" + tr("lineInspector.extraCars", { price: money(carsPrice * 1e6) }) : "");

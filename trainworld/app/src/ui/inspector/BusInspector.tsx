@@ -18,7 +18,8 @@ import { moneyState } from "../../game/money";
 import { BOATS, boatOf, boatStock, type Boat } from "../../game/boats";
 import { BUSES, busSizeOf, busStock, type BusSize } from "../../game/buses";
 import { capacity } from "../../game/boarding";
-import { t } from "../../i18n";
+import { t, tRich } from "../../i18n";
+import { Price } from "../MoneyText";
 import { tipKeys } from "../tip";
 import { useToday } from "../../game/today";
 import { DEMAND_INDEX, type LineInput, type LineStats } from "../../game/types";
@@ -437,7 +438,7 @@ function BrtRow({ l, bus }: { l: LineInput; bus: ClockBus }) {
       <span class="grow" data-tip={tip}>{t("busInspector.brt")}</span>
       {pending && (
         <button class="btn text" data-tip={q?.estimate ? t("quote.estimateTip") : undefined} onClick={() => void build()}>
-          {q ? t("constructButton.priced", { price: quoteMoney(q.total, q.estimate) }) : t("constructButton.plain")}
+          {q ? <span>{tRich("constructButton.priced", { price: <Price dollars={q.total}>{quoteMoney(q.total, q.estimate)}</Price> })}</span> : t("constructButton.plain")}
         </button>
       )}
     </li>

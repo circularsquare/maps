@@ -2,6 +2,7 @@
 // dollars, as `money` takes it; `cash` writes it to four figures (`moneyCash`) instead of three.
 
 import { FARE_LIMIT } from "../game/fareCurve";
+import { liveMoney, moneyState } from "../game/money";
 import { distUnit, moneyWhole, perDistance, smallMoney, money, moneyCash, moneyNegative, withFullSymbol } from "../game/format";
 import { t, tNumber } from "../i18n";
 import type { Vehicle } from "../game/vehicle";
@@ -19,6 +20,11 @@ export const runningRow = (v: Vehicle, amount: string): string => t("moneyText.r
 export const lineMoneyTip = (fares: number, run: number, upkeep: number, v: Vehicle, dayNote?: string | null): string =>
   [t("moneyText.profit", { amount: money(fares - run - upkeep) }), t("moneyText.fares", { amount: money(fares) }),
     runningRow(v, money(-run)), t("moneyText.upkeep", { amount: money(-upkeep) }), ...profitPercentRow(fares, run + upkeep), ...(dayNote ? [dayNote] : [])].join("\n");
+
+export function Price({ dollars, children }: { dollars: number; children?: string }) {
+  const short = moneyState.value?.mode !== "sandbox" && dollars > liveMoney.value.cash * 1e6;
+  return <span class={short ? "construct-total bad" : "construct-total"}>{children ?? money(dollars)}</span>;
+}
 
 export function Money({ dollars, cash, full }: { dollars: number; cash?: boolean; full?: boolean }) {
   const shown = cash ? moneyCash(dollars) : money(dollars);

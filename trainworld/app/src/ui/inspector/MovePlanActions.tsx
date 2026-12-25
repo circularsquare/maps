@@ -4,7 +4,8 @@
 import { money } from "../../game/format";
 import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { edit, say } from "../../game/world";
-import { t } from "../../i18n";
+import { t, tRich } from "../../i18n";
+import { Price } from "../MoneyText";
 import { Actions } from "../widgets";
 
 export function MovePlanActions({ root }: { root: number }) {
@@ -19,7 +20,7 @@ export function MovePlanActions({ root }: { root: number }) {
   return (
     <Actions>
       <button class="btn text" onClick={() => void construct()}>
-        {!q ? t("movePlan.construct") : t("movePlan.constructFor", { price: quoteMoney(q.total, q.estimate) })}
+        {!q ? t("movePlan.construct") : <span>{tRich("movePlan.constructFor", { price: <Price dollars={q.total}>{quoteMoney(q.total, q.estimate)}</Price> })}</span>}
       </button>
       <button class="btn text" onClick={() => void discard()}>
         {t("movePlan.discard")}

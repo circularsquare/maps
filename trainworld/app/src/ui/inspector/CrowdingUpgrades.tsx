@@ -14,6 +14,7 @@ import { edit, say } from "../../game/world";
 import { t } from "../../i18n";
 import { shownStation } from "../../map/stationAhead";
 import { useClockQuery } from "../useClockQuery";
+import { Price } from "../MoneyText";
 import { Icon, shakeEl } from "../widgets";
 import { priceLines, UPGRADE_ICONS, UpgradeButton } from "./StationUpgrades";
 
@@ -137,7 +138,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, p
             onAnimationEnd={() => buildBtn.current?.classList.remove("shake")}
           >
             {buildLabel}
-            {builtCost > 1e-9 && <small class="cp-bulk-price">{money(builtCost * 1e6)}</small>}
+            {builtCost > 1e-9 && <small class="cp-bulk-price"><Price dollars={builtCost * 1e6} /></small>}
           </button>
           <button
             ref={removeBtn}

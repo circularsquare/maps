@@ -3,6 +3,7 @@ import { money } from "../../game/format";
 import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { t } from "../../i18n";
 import { Icon } from "../widgets";
+import { Price } from "../MoneyText";
 
 type Kind = "line" | "tram" | "bus" | "boat";
 
@@ -23,7 +24,7 @@ function ConstructButton({ num, build, kind }: { num: number; build: () => void;
   return (
     // part of the title editor: building a new line leaves its naming open, the focus in the name box (T-3891)
     <button class="btn text line-construct" data-title-edit data-tip={tip} aria-label={action} onMouseDown={(e) => e.preventDefault()} onClick={build}>
-      <Icon.wrench />{price}
+      <Icon.wrench />{q && price && <Price dollars={q.total}>{price}</Price>}
     </button>
   );
 }

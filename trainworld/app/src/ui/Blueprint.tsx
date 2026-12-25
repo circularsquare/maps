@@ -7,7 +7,8 @@ import { edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMoney";
 import { bpPicked, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, removePicked, switchPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, tramOffered } from "../game/rebuild";
-import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
+import { busUpkeepDay, moneyState } from "../game/money";
+import { Price } from "./MoneyText";
 import { tool } from "../game/ui";
 import type { BlueprintItem } from "../game/types";
 import { constructBlueprints } from "../game/lineActions";
@@ -145,8 +146,7 @@ function rowTip(r: BlueprintItem) {
 
 export function ConstructTotal({ total, estimate }: { total: number; estimate: boolean }) {
   const tip = t("blueprint.totalTip") + (estimate ? "\n" + t("quote.estimateTip") : "");
-  const short = moneyState.value?.mode !== "sandbox" && total > liveMoney.value.cash * 1e6;
-  return <b class={"num construct-total" + (short ? " bad" : "")} data-tip={tip}>{quoteMoney(total, estimate)}</b>;
+  return <b class="num" data-tip={tip}><Price dollars={total}>{quoteMoney(total, estimate)}</Price></b>;
 }
 
 /** Build's quote and undo controls. Every item is priced by the clock worker's track model. */
