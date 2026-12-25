@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c1133",
+      "text": "trains cut because the track was full come back when there is room again",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7739",
+      "by": "t7739",
+      "at": "2026-12-25T19:02:08Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
       "id": "c1132",
       "text": "When you draw double track from two branches while zoomed out, each new track now joins one branch.",
       "edited": null,
