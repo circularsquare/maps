@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7691 [P2] {L:other-modes} {goal:T6} Every kind of train is one row in one table (2026-12-24): each mode's numbers come from one table; no figure changes; full suite passed. Close check (Neon): done. goal T6 still untrue: a constructed bus route redrawn to a blueprint station isn't held there once constructed; held by T-7678.
+- T-7667 [P2] {L:passing-tracks} Passing tracks button refuses when a branch is too close (2026-12-24): passing tracks need room to bend onto the joins; the button says so before the click; full suite 1,434 passed, review findings fixed. Close check (Neon): done.
+- T-7731 [P3] {L:schematic-layout} Remove the schematic's unused layout stages (2026-12-24): about 635 lines of unused layout code deleted; full suite 1,428 passed. Close check (Neon): done.
+- T-7724 [P2] {L:edit-speed} Hovering a stop on a one-way-stop line is quick (2026-12-24): the big save's slowest such hover does about 97% less work (about 43 s to 1.4, from counts); review passed. Close check (Neon): done.
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits (2026-12-24): closed without code: Anita 12-24: 'fix for wrong waiting times: drop'. No such line in New York, Tallinn or Helsinki.
 - T-7765 [P1] {L:loading} After lost graphics, a game loads with lighter settings (2026-12-24): One step per save replaces the separate retries, core cap, lost map counts and lower quality flag; about 160 lines fewer; review passed. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7634 [P2] {L:borders} Helsinki commutes too short, Moscow and St Petersburg probably (2026-12-24): closed without code: Finland solved at 18 km and Russia at 10 km (freeze 20261224-212851), her yes 12-24: Finland's mean commute 8.3 to 12.3 km (real 13.2), Helsinki area 7.0 to 9.2 (9.3), Moscow 7.8 to 8.8.
