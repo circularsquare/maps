@@ -963,7 +963,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7798 [P3] {L:world-rebuild} {after:T-7797} The border fit uses the agreed rule for trips abroad
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). The plan is final and checked (2c5185b1e, 12-25): 0.3 on nearby trips, no ceiling at GTMD's all visits, totals to hit 11.88M and 10.38M a day. Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
   - Goal: The fit gives the numbers per country pair that the switch will read
-  - Other: notes/T-6730-plan.md section A3. Closed borders keep half, and nothing after the 1.2, with a test (Anita 12-25)
+  - Other: notes/T-6730-plan.md section A3. Closed borders: real figure 0, then half; nothing after the 1.2, with a test (Anita 12-25)
 - T-7840 [P3] {L:world-rebuild} {after:T-6846} Holiday visitors arrive at the hotels inside a zone
   - Context: Anita 12-25: 'ok, if u think its easy. if it tunrs out to be hard we dont have to do it urgently.' Hotels choose the 6 km zone, but inside it arrivals follow people and jobs, 1-2 km off around Disney World. Zone files get rooms by square; the sim reads one arriving share per square.
   - Goal: In Orlando's hotel zones, holiday arrivals follow hotel rooms; ordinary arrivals and all totals are unchanged
