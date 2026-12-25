@@ -4,6 +4,7 @@
 1. `trackCities(w)` is worked out again when `zonesIn()` changes as well as `w`, as `midZone` does: zone outlines load late.
 2. `time.ts` is not the builder's: the orchestrator runs it. The builder's own check on load is the count of asks in `inactive_tests.rs`.
 3. Opening the Deactivate mode must frame cities with only track too: `locateAllCities` (locate.ts, called by cityPicks.ts) fits stations only today. Add those two files to the change.
+5. The wording is Anita's, 12-25 19:00: "Inactive because it runs through a deactivated city (Cheonan)" / "lets do". The notice changes the same way: "{line} is inactive because it runs through a deactivated city ({city})." No review needed for either.
 4. Left out on purpose: a spreading terminal whose spare platform's crossover lies over the border in a deactivated city, while the station and the line's own track don't. Rare, and it costs only that crossover's upkeep.
 
 Written 12-25 from the code on master and counts over 48 saves (the last section). Nothing is built. Paths are under `trainworld/`.
@@ -28,8 +29,8 @@ Text, old -> new, one wording for both cases ("runs through" would be false for 
 
 | Key | Old | New |
 |---|---|---|
-| `lineRunning.inactive` | Inactive because it stops in a deactivated city ({city}) | Inactive because part of it is in a deactivated city ({city}) |
-| `lineRunning.nowInactive` | {line} is inactive because it stops in a deactivated city ({city}). | {line} is inactive because part of it is in a deactivated city ({city}). |
+| `lineRunning.inactive` | Inactive because it stops in a deactivated city ({city}) | Inactive because it runs through a deactivated city ({city}) |
+| `lineRunning.nowInactive` | {line} is inactive because it stops in a deactivated city ({city}). | {line} is inactive because it runs through a deactivated city ({city}). |
 
 The other strings stay. Rewrite the two keys' notes in context.json, and those of `linesTab.inactive` and `citiesBar.alsoServe`. No changelog item: deactivating is unreleased, and c1084 ("their lines stop") stays true.
 
