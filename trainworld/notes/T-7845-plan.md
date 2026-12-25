@@ -1,0 +1,67 @@
+# T-7845: a broken line says what is wrong and what to build
+
+**Anita, 12-25**: "i dont really understand whats going on with gaps. it seems liek gap UI is a bit confusing / people arehaving trouble understanding it." A player with 294 lines (1798098835): some lines stopped for want of a turnback "and the player can't tell how to fix them".
+What was tried by hand: `artifacts/trainworld/review/detour-tour/gaps.txt`, pictures `gap-1-no-track.png` to `gap-4-one-way.png` there.
+
+## What confuses
+
+1. The mark is a white circle with a red edge, which is what a station looks like. Zoomed out it sits on track that looks whole.
+2. The panel says "No route near Park Drive E" for missing track and for tracks that don't join. The real cause shows only on pointing at the mark.
+3. Nothing says what to do for a turn-back or one-way fault. For the rest, one vague line in the alerts' hover.
+4. "Unreachable stop" under "Click to add a stop": the click works and stops a running line.
+5. A broken line's panel says "0.00 km".
+
+## What stays (hers)
+
+Clicking a mark hides it and the button in the panel brings it back (12-14). Marks on lines that run stay quiet (12-18, "shouldnt show very prominent unsilenceable alerts"): the faults a train gets round (`byCrossover`, `byReversal`) and the detours keep the ring. Adding a stop trains
+can't reach stays possible.
+
+## The change, app only
+
+1. **The mark** of a fault that stops a line, or would with the stop just clicked, is the panel's red "!" sign in place of the ring, the size the ring has now. Nothing else about it changes: two with dots between for missing track and for "no route", one for a turn-back or one-way fault, one in
+   the middle when two would overlap, the same hiding and the same hover area (`map/routeMarks.ts`). At a station the station's own hover wins, as now.
+2. **One function** in `game/routeFaults.ts` tells the kinds apart (missing over 50 m, not joined at 50 m or less, one-way, turn-back, no route), and gives the sentence and what to try. The panel, the alerts and the mark's hover all ask it; `showTry` in `TroubleList.tsx` goes. A broken line with no place known
+   (`brokenIssueText`): `NoWayBack` gets the turn-back line, `NoLapBack` none (its One way switch is right below), the rest the old "Try: rebuild the track, or change the line's stops".
+3. **The panel** has what to try as a small muted line under the red one, lined up with it. The alerts' hover and the mark's hover have it as their last line.
+4. **The stop's hover** uses the new red line only where the click does add the stop and the line would stop running: not for the refused kinds (`NO_CLICK_TIERS`), which give their own reason above it and keep "Unreachable stop". Where T-7767 finds the cause, its own text takes its place later.
+5. **A broken line's panel** leaves out the distance.
+6. In the example a mark's hover didn't show while editing stops (tried once). Try it; if it is so, the likely cause is `hit`'s test for a stop near by, and it is fixed here when it is a few lines, else reported.
+
+## Strings, old -> new (hers to approve)
+
+| Where | Old | New |
+|---|---|---|
+| Panel and alerts, missing track | No route near {station} | {distance} of track missing near {station} |
+| Panel and alerts, tracks that don't join | No route near {station} | Tracks near {station} don't connect |
+| Under it, missing track | Try: rebuild the track, or change the line's stops (alerts' hover only) | Try: build the missing track |
+| Under it, tracks that don't join | the same | Try: draw track from one to the other |
+| Under it, turn-back | nothing | Try: build a crossover next to the station |
+| Under it, one-way | nothing | Try: let trains run both ways there |
+| A stop trains can't reach | Unreachable stop | Trains can't get here. The line won't run with this stop. |
+| Broken line's panel | 3 stops, 0.00 km, train | 3 stops, train |
+
+Trams have "trams" for "trains". The distance is `shortDistance`, in the mark's "No track here for" too, also on lines that get round the gap. Unchanged: "One-way track runs the wrong way near", "Trains can't turn back near", "No route near" where the cause isn't known, and its "Try: rebuild the track, or change the line's
+stops".
+
+## Done
+
+- One game run through the four examples, one screenshot each of panel and mark, light, and one dark. The turn-back advice is followed as written: a crossover built by hand next to the station makes the line run. If it doesn't, stop and report: then the advice is wrong. Known and accepted: where a branch lies between a crossover and
+  the platform, or on a one-track loop, the crossover may not fit; it says "Try".
+- The one-way advice the same way, with both ways.
+- A test of the one function: each kind gives its sentence and its try, `app/src/game/routeFaults.test.ts`, citing `docs/ui-building.md` "The gap". Commands: `npm run check --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/game/routeFaults.test.ts`,
+  `node trainworld/checks/i18n.mjs`.
+- `docs/ui-building.md` "The gap" and `docs/ui-inspectors.md`. A changelog item.
+
+No sim change, no rule row, no saved state, nothing per frame. Stops and waypoints: only the stop's hover text. About 75 minutes, after T-7844 has landed (else crossing tracks read "0.9 km of
+track missing"), then T-7767 in the same files. Checked 12-25, `notes/T-7845-check.md`: pass with fixes, all in.
+
+## Production files
+
+- trainworld/app/src/game/routeFaults.ts, trainworld/app/src/game/routeFaults.test.ts (new), trainworld/app/src/map/routeMarks.ts, trainworld/app/src/map/stopMarkers.ts#words, #unreachable
+- trainworld/app/src/ui/TroubleList.tsx#itemsOf, trainworld/app/src/ui/inspector/LineInspector.tsx, trainworld/app/src/i18n/messages/en.json
+- trainworld/docs/ui-building.md, trainworld/docs/ui-inspectors.md, trainworld/changelog/next.json
+
+## Not here
+
+- **A line stays broken after its missing track is built**, for want of a crossover: first landing of T-7751, after T-7727. Her rule, 12-23: "if we need to add an auto crossover for the line to run, yeah of course we should add an auto crossover." Until then the turn-back advice covers it.
+- **Trains get in but not back out**: T-7767, with the text she approved on 12-24.
