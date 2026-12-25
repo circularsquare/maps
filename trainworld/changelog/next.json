@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c1150",
+      "text": "added map icons for broken lines and repair suggestions in the line panel",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7845",
+      "by": "t7845",
+      "at": "2026-12-25T22:29:13Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c1149",
+      "text": "a line's red mark now sits where two tracks cross without joining",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7844",
+      "by": "t7844",
+      "at": "2026-12-25T22:20:33Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c1148",
+      "text": "fixed track drawn beside a curve sometimes climbing early over stations instead of following the curve smoothly",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7828",
+      "by": "t7828",
+      "at": "2026-12-25T22:20:32Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1147",
       "text": "when you edit stops, you can tell blueprint stations and platforms by their light blue circles",
       "edited": null,

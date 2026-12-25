@@ -494,9 +494,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
-- T-7832 [P2] {L:track-drawing} Platforms on blueprint track also get light blue circles
-  - Context: Landed: light blue circles for blueprint stations and platforms. Left: a platform on a blueprint track at a constructed station is drawn white close in. In stopMarkers.ts platformSlots, built should also need its track constructed (TrackEdge.plannedSlots), worked out when tinting, not kept in slotsByNode. Review: t7832-T-7832-final, Opus, 12-25.
-  - Goal: While editing a line's stops, a station that still has to be constructed is told apart at a glance
 - T-7855 [P3] {L:track-drawing} A line swells where its two tracks close in
   - Context: 8800 tester, 12-25: Boston save, Blue Line (219), Washington, -77.0199, 38.9015, zoom 16.3: just east of the station the line is a thick lump, 3.4 to 4.0 px over, in 3 places. Not traced. Picture: artifacts/trainworld/review/8800-cb51ccb9e/boston-blue-z16.3.png
   - Goal: The line keeps one width there at every zoom
@@ -699,9 +696,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind
   - Context: Seen making the detour tour, 12-25 on 8800 bdac198c4: copy a line, then delete the copy. The group the two shared stays, with one line in it.
   - Goal: Deleting a copied line leaves no group with a single line that the player didn't make
-- T-7845 [P2] {L:track-rework} A broken line says what's wrong and what to build (taking, 2026-12-25, agent t7845)
-  - Context: Anita 12-25: 'gap UI is a bit confusing / people arehaving trouble understanding it'. The marks look like stations, the panel says only 'No route near', and nothing says how to fix it. Plan with all strings: notes/T-7845-plan.md
-  - Goal: The panel, the alerts and the mark name the fault and one thing to try, and the mark can't be taken for a station
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
