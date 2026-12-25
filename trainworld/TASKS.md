@@ -933,12 +933,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
 - T-7775 [P1] {L:landings} Builders wait far less for Rust builds
-  - Context: Rust test builds take 5 to 19 minutes since a one line change rebuilds all the track code, and edit-work takes 10 to 30 on the big save. The landing refusal part is done. See notes/build-waits-2026-12-24.md.
+  - Context: Landings refused by a world job and the build setting (codegen-units 4096 in the agent profile) are done: about half the processor time after an edit. Still left: on a full machine a one-line edit takes about 5.4 minutes from asking to the first test, and edit-work.mjs takes 10 to 30 minutes on the big save. notes/build-waits-2026-12-24.md, notes/T-7775.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
 - T-7804 [P2] {L:landings} Builds don't lose their cores to scripts (taking, 2026-12-24, agent t7804)
   - Context: Measured 12-24: the track compiler had 34 s of work and waited 146 s more, mostly for a core. Planning scripts and probes run at normal priority on the cores builds claimed, without claiming any. A separate compile check before each filtered test run costs 30 to 42 s and is thrown away.
-  - Goal: World, planning and scratch scripts run at idle priority and claim their cores, and a filtered test run has no separate check before it
+  - Goal: World jobs, planning and scratch scripts run at idle priority, below builds, and a filtered test run has no separate check before it
   - Other: notes/T-7775.md; notes/build-waits-2026-12-24.md fixes B, D and F; the full check before a report stays
 - T-7776 [P1] {L:checks} Checks that cost agents time get quicker
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
