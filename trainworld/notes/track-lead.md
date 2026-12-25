@@ -23,10 +23,17 @@ The first job, one page on all track work, is with her. Detail: `notes/track-ove
 On her yes: make the changes with `tools/tasks.py`, tell the orchestrator (who commits `TASKS.md`), bring the track entries in `notes/repeats.md` up to date
 (the table in the overview), and add two entries: wavy track off a bundle by a station (T-7617), trains taking long detours.
 
-## Under way when the role started (2026-12-25), left with the orchestrator until each lands
+## Under way (from the orchestrator, 2026-12-25), left with it until each lands
 
-T-7681, T-7736, T-7738, T-7764, T-7785, T-7801, T-7802, and the plans T-7727 (landings B and C), T-7806 and T-7818. Their plans stay as they are;
-design questions on them come here. T-7749 landed 12-25 (4be6c9f4d).
+- Landed today: T-7801 landing 1, T-7749, T-7744, T-7799, T-7800, T-7752.
+- Building: T-7801 landing 2, T-7764, T-7785, T-7802, T-7681 landing 1, T-7806 landing 1. T-7736 is ready to land.
+- Planned and checked, waiting for files: T-7727 C, then B; T-7818, then T-7819; T-7806 landings 2 and 3; T-7681 landing 2.
+- Their plans stay as they are; design questions on them come here. Speed work stays with the orchestrator, in track code too (T-7738, T-7817).
+
+## Design questions passed to me
+
+- T-7727 B2, offers for a crossover that makes the way 1.5 times shorter but saves 20 s or less, with Auto-build on. Settled by the lead 12-25 from her 12-23 rule ("it doesnt save much time then we shouldn't"): the game stops offering them.
+- A waypoint clicked past the last stop: is it listed before that stop? Open. To settle with T-7782: first read what trains do there, then compare with a stop clicked in the same place. Ask her only if the goals don't settle it.
 
 ## Her decisions on track
 
