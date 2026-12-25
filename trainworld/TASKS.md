@@ -317,10 +317,14 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
   - Goal: Each side of a pair reads its own nearby and faraway rate, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing B; notes/T-7600-joint.md
-- T-7790 [P3] {L:demand-ideas} {after:T-7789,T-6730,T-6846} Domestic long trips switch to the two new rules
+- T-7790 [P3] {L:demand-ideas} {after:T-7789,T-7798,T-6846} Domestic long trips switch to the two new rules
   - Context: Domestic long trips (T-7600), landing C. HELD: it changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
+- T-7796 [P3] {L:demand-ideas} Sandbox trips abroad can be set above 1
+  - Context: Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Moves no trip.
+  - Goal: 5 typed in a sandbox holds, comes back after saving and loading, and undo and redo return to it
+  - Other: notes/T-6730-plan.md section D
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -1017,8 +1021,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
-- T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries
-  - Context: Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design settled with her 12-23, multiplier 1.2, plan checked (pass, fixes in). Built after 0.5.1 in order A1 (T-7577), A2, C, F, G; the main orchestrator's B, D, E before F.
+- T-6730 [P2] {L:world-rebuild} {after:T-7790} Too many far trips abroad from some countries
+  - Context: Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design agreed with her 12-24: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7796, T-7797 and T-7798 come first. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). notes/T-6730-plan.md
   - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
@@ -1051,6 +1055,14 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Domestic long trips (T-7600), landing A, moves no trip. The border fit reads how many nearby trips each country makes from the rule that landing C takes away; without its own copy it would silently read 1.0 then.
   - Goal: The border fit has its own near levels and prints the same tables before and after
   - Other: notes/T-7600-plan.md landing A; order in notes/T-7600-joint.md
+- T-7797 [P3] {L:world-rebuild} {after:T-7789} Zone files carry the nearby share of trips abroad
+  - Context: Landing B of trips abroad (T-6730), world data's. Adds near_open to the zone files and rows; nothing reads it yet, so it moves no trip.
+  - Goal: Every zone file and row has near_open, and every trip figure is equal
+  - Other: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze
+- T-7798 [P3] {L:world-rebuild} {after:T-7797} The border fit uses the agreed rule for trips abroad
+  - Context: Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
+  - Goal: The fit gives the numbers per country pair that the switch will read
+  - Other: notes/T-6730-plan.md section A3
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
