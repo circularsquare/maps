@@ -24,11 +24,13 @@ You own `notes/T-7600*.md`, the domestic design, the plan for holiday places, an
 
 ## Open, in the order to take it
 
-1. **Holiday strength**: how many residents one overnight visitor is worth (visitors are added to a place's people, inside the sum). State at hand-over: `s2/tourists/check.md`, "Strength test, state at hand-over", scripts and outputs in
+1. **Holiday strength**: how many residents one overnight visitor is worth (visitors are added to a place's people, inside the sum). State at hand-over: `s2/tourists/strength.md` (a copy of the section in check.md, which `work/check.py` overwrites), scripts and outputs in
    `s2/tourists/work/beta*.py` and `.txt`. Candidate: one hotel room is worth about 100 residents for faraway trips (100 to 200 not settled), about 50 for nearby, and the density boost must not multiply visitors.
    **It clashes with a call of hers and has to go to her:** she agreed to "rooms without subtracting avg"; the test finds that adding every place's visitors only dilutes the big cities (New York - Chicago 32 to 18, New York - Miami 18 to 11
    thousand a day), and that only rooms ABOVE the country's usual number per resident move trips to holiday places without spoiling ordinary pairs. The zeros that put her off (Paris, Las Vegas) came from counting hotels; for Paris a zero means
-   "no extra beyond its people and density", and Las Vegas gets plenty when rooms are counted. Show her holiday pairs both ways, in a small table. New York - Miami is 58,000 a day counted, 14,000 in the settled model.
+   "no extra beyond its people and density", and Las Vegas gets plenty when rooms are counted. Show her holiday pairs both ways, in a small table.
+   **No strength brings back Florida** (New York - Miami 17 to 16 of 58, Chicago - Orlando 1.1 to 1.3 of 9.5): its rooms are barely above average and trips fall steeply with distance. Hers to decide: one strength or two (nearby, faraway),
+   whether "add" may mean only visitors above average, and whether holiday trips may fall more slowly with distance (against her wish for one shared curve). The map shows Brazil's missing half as zero; it should be striped as no data. New York - Miami is 58,000 a day counted, 14,000 in the settled model.
 2. **Holes in the hotel data**: Brazil outside the southeast (half the country), Syria, Jordan, Lebanon. A download: say the size and ask her.
 3. **Country totals for visitors** that may be shipped: today's come from UN Tourism, whose terms may not allow it. Her idea: scale each country by a national figure; official hotel rooms x about 0.45 guests a room a day is the best lead (not China, India).
 4. **Share of foreign visitors** for the top 50 or so holiday places: the trips abroad session drafts it once the rooms rule is final; she corrects it. Hurghada 95% is hers.
