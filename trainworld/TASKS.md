@@ -226,9 +226,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7816 [P3] {L:small-fixes} {after:T-7815} Drag a box to deactivate or activate cities
   - Context: Anita 12-25: picking cities one by one is slow. A box dragged on the map deactivates every city in it, or activates them if all in it are already inactive. A small button at the top right of the panel turns dragging on; Shift and drag does the same without it.
   - Goal: A player can deactivate or activate a whole region of cities with one drag, and a line says "inactive because it stops in a deactivated city ({city})"
-- T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated
+- T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated (taking, 2026-12-25, agent t7817)
   - Context: Anita 12-25: on a big save with almost all cities deactivated the frame rate is still bad, so something is still drawn or worked out for the inactive part. The Cities tab's full list is T-7815.
   - Goal: With 3 cities active on a big save, a frame costs about what it costs in a game with only those 3
+- T-7822 [P2] {L:small-fixes} Clicking an attraction opens its Wikipedia page
+  - Context: Anita 12-25: 'we pull attractions from wikidata or something right? could have clicking on one open the link to the thing lol'. attractions.json's first column is the Wikidata number (33,746 of 50,378 places); the page drops it on loading. The other 16,632 are OSM places (negative ids).
+  - Goal: With no build tool open, clicking an attraction opens its Wikipedia article in the player's language, else English, in a new tab
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -578,7 +581,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
+- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets (taking, 2026-12-25, agent t7801)
   - Context: Landing 1 is in: one writer for the ids at a drawn track's ends and their joins, in draw.rs and route.rs, 81 lines fewer, no result changed. Landings 2 (fixes both rare shapes; plan it now) and 3 (not beside T-7681 landing 2) of notes/T-7801-plan.md are left.
   - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
   - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
