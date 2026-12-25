@@ -713,9 +713,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7829 [P2] {L:track-rework} No one-way warning between tracks that don't meet
   - Context: Her 12-25: one track deleted from each of two double pieces leaves two singles that don't meet, and the diverging warning shows. Plan: notes/T-7829-plan.md
   - Goal: The converging and diverging warnings show only where two joined tracks can't be used.
-- T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture (taking, 2026-12-25, agent t7830)
+- T-7830 [P3] {L:track-rework} Planned platforms and track look blue in the Platforms picture
   - Context: Her 12-25: 'itd be nice if like blueprinted platforms and track showed up kinda blueprint looking (blueish) in the platforms view'. Plan: notes/T-7830-plan.md
   - Goal: The station panel's picture draws planned platforms and track in the map's blueprint look.
+- T-7833 [P3] {L:track-rework} A line broken by one-way track keeps its waypoints
+  - Context: From T-7785's review, by reading, no player report: when making track one way breaks a line, its old route stays stored, so turning Exact stops off or a loop one way or both ways then can lose a waypoint or the way back's stops. set_line_exact and set_line_one_way ask for an empty path instead of a broken line.
+  - Goal: Both switches treat every broken line the same and nothing the player placed is lost
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -851,7 +854,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7821 [P3] {L:checks} No builder starts in a tree a full run uses
   - Context: 12-25: landing 2 of T-7801 started in tree t7801 while the full Rust run on master's landing used it; the run ended with no usable result and had to be redone. finish would also have removed the tree.
   - Goal: Starting or resuming an agent in a tree with a landing's test run going is refused, naming the run; finish refuses while a worker runs there.
-- T-7824 [P3] {L:checks} The edit size check can warn again or goes
+- T-7824 [P3] {L:checks} The edit size check can warn again or goes (taking, 2026-12-25, agent t7824)
   - Context: 12-25: edit-size.mjs on T-7738's tree lists 3,779 cases of work that grows with the network and isn't on its list, most in files that landing didn't touch, so nobody can see a new one. 50 are kept.rs refresh. Not run on master to compare. edit-work.mjs counts real edits on two saves already.
   - Goal: Decide with figures whether it finds anything edit-work misses: if so its list is right and short, if not it is deleted
 
