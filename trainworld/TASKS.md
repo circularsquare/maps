@@ -882,6 +882,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
+- T-7775 [P1] {L:landings} Builders wait far less for Rust builds
+  - Context: Anita 12-24: 'if something is holding up many agents for substantial periods of time we reallyneed to be looking into it at high priority'. On 12-24 about 31 of 57 builder hours went to waiting on builds and runs; a Rust test build takes 5 to 19 minutes, and edit-work on the big save went from 3 to 10-30 min.
+  - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
+  - Other: notes/build-waits-2026-12-24.md (being written)
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
