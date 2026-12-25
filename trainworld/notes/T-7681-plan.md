@@ -46,13 +46,13 @@ Of the 11 lines: another platform at one or two stops on 4 (real-hon L34, C06 L4
 ## Strings (all of them, for her OK)
 "Route" throughout, since "way" read oddly to her in landing 1's row (12-24).
 4. Ask Anita: "Find a shorter route" (button)
-5. Ask Anita: "A new route would save {line} {time} here." (question when nothing is built)
-6. Ask Anita: "Change route" (its yes)
-7. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will use another platform at {stations}." (added to the question; also for another track at the same platform)
-8. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will stop at {stations} in the other direction only." (added to the question)
+5. Ask Anita: "A shorter route would save {line} {time}." (question when nothing is built)
+6. Ask Anita: "Use new route" (its yes)
+7. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will use another track at {stations}." (added to the question; for another platform, or another track at the same one)
+8. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will stop at {stations} only in the other direction." (added to the question)
 9. Ask Anita: "No shorter route found" (beside the button, until the next edit)
 
-Reused word for word: "{count, plural, one {A crossover} other {# crossovers}} would save {line} {time} here ({price}).", the same without a price where track isn't built yet, "Build crossover" / "Build crossovers", "Keep this way", "Built {count, plural, one {1 crossover} other {# crossovers}} for {price}". Changelog (schematic): "A line that goes a long way around has a button to find a shorter route".
+Reused word for word: "{count, plural, one {A crossover} other {# crossovers}} would save {line} {time} here ({price}).", the same without a price where track isn't built yet, "Build crossover" / "Build crossovers", "Keep this way", "Built {count, plural, one {1 crossover} other {# crossovers}} for {price}". Changelog (schematic): "lines going the long way around have a button to find a shorter route".
 
 ## Order and shared files
 After landing 1. It is the last landing of T-7681. It changes no search and no laying, so it no longer waits for T-7447, nor for T-7727 B. Shared with T-7727 B and C: `wasm/detour.rs`, `wasm/crossovers.rs`, `clock.worker.ts`, `clockEdits.ts`, `editTraits.ts`, `protocolEdits.ts`, `en.json`, `context.json`, `track-and-service.md`; B changes `commit_order`'s arguments, which this only calls through `commit_stop_edit`. T-7667: `track-and-service.md`. The old `check_detour_offer` stays; no box after an edit.
@@ -66,7 +66,7 @@ After landing 1. It is the last landing of T-7681. It changes no search and no l
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, then `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/gates.mjs --change feature`. No existing test changes its result.
 - New tests in `wasm/gap_tests.rs`: a press leaves the network, cash and undo list as they were; yes gives the crossovers, built, and takes the price the press said and no more; with too little cash yes changes nothing (route, crossovers, cash, undo steps); a route with nothing built costs nothing and one undo takes it back; a paid yes can't be undone, as Construct; an edit in between makes yes refuse; no better way answers none; a circle keeps its stop list; an exact line, a waypoint, a picked platform and a one-way stop each give no button; a removed crossover's spot isn't used; `auto_crossovers` is as it was after a press, found or not.
 - `node trainworld/checks/play.mjs` on save C19 (`artifacts/trainworld/scratch/t7363/community/w995skpk-r3.save`): line 48, button, question with price and stops, the new route drawn, Build, the crossover built and only its price gone. Line 19: "No shorter route found", and the button comes back after an edit.
-- Save C14 (`artifacts/trainworld/scratch/t7363/community/s2ywbca9-r2.save`), line 60: question with no price, "Change route", one Undo puts the route back.
+- Save C14 (`artifacts/trainworld/scratch/t7363/community/s2ywbca9-r2.save`), line 60: question with no price, "Use new route", one Undo puts the route back.
 - **Stop rule:** if one of the 11 lines gets no question, report which before landing. The saves' paths by name: `artifacts/trainworld/scratch/t7491/saves.json`; real-hon is `trainworld/data/packs/real/hon.save`.
 
 ## Goals and estimate

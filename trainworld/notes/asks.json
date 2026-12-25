@@ -1,34 +1,18 @@
 [
   {
-    "id": "a-2026-12-24-104",
-    "title": "\"Find a shorter route\" (button)",
-    "text": "Ask Anita: \"Find a shorter route\" (button) (from r-cf2296f8 T-7681, report)",
+    "id": "a-2026-12-24-108",
+    "title": "Shorter route button: OK if it changes the platform or direction at a stop?",
+    "text": "To get a shorter route, the button sometimes has to move trains to another track at one or two stops (6 of the 11 lines it helps), or make trains serve a stop in one direction only (1 of the 11, two stops on an Ankara tram line). The question names those stops before the player says yes. Lines with picked platforms, waypoints, exact stops or one-way stops never get the button. I'd say yes: without it those 7 lines get no help.",
     "since": "2026-12-24",
-    "by": "T-7681: a button that shortens detours",
+    "by": "trainworld orchestrator 22",
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-105",
-    "title": "\"A new route would save {line} {time} here.\"",
-    "text": "Ask Anita: \"A new route would save {line} {time} here.\" (question when nothing is built) (from r-cf2296f8 T-7681, report)",
+    "id": "a-2026-12-24-109",
+    "title": "Shorter route button: its texts",
+    "text": "Button: 'Find a shorter route'. Question: 'A shorter route would save {line} {time}.' Added to it when true: 'Trains will use another track at {stations}.' and 'Trains will stop at {stations} only in the other direction.' (Trams on a tram line). Yes button: 'Use new route'. When nothing is found, beside the button: 'No shorter route found'.",
     "since": "2026-12-24",
-    "by": "T-7681: a button that shortens detours",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-106",
-    "title": "\"Change route\" (its yes)",
-    "text": "Ask Anita: \"Change route\" (its yes) (from r-cf2296f8 T-7681, report)",
-    "since": "2026-12-24",
-    "by": "T-7681: a button that shortens detours",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-107",
-    "title": "one of the 8 tests you said to",
-    "text": "Ask Anita: one of the 8 tests you said to delete (t6452, 258 lines) is still there, because it checks a few track-drawing cases I found in no other test. Keep it, or delete it anyway? I'd keep it. (from r-bc5991af T-7784, report)",
-    "since": "2026-12-24",
-    "by": "t7784",
+    "by": "trainworld orchestrator 22",
     "role": "main"
   }
 ]
