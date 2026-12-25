@@ -140,14 +140,12 @@ Commute model at today's 20 km reach, with the game's jobs and then the census's
 - `trainworld/pipeline/district_jobs.csv` (new)
 - `trainworld/pipeline/test_district_jobs.py` (new)
 - `trainworld/pipeline/country_rules.py` (`ARCHETYPE`)
-- `trainworld/notes/T-7689/HKG.json` (new)
-- `trainworld/notes/T-7689/SGP.json` (new)
 - `trainworld/docs/data-register.md`
 - `trainworld/docs/world-run.md`
 - `trainworld/docs/demand-worldwide.md`
 - `trainworld/docs/code-map.md`
 
-No `.rs` or `.ts` files. Add one changelog item, area `demand`.
+Also two new notes files, HKG.json and SGP.json, in a new folder notes/T-7689. No `.rs` or `.ts` files. Add one changelog item, area `demand`.
 
 ## 10. Tests and running it
 **Worker** (no game run, no benchmark), from the tree's root:
