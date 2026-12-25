@@ -602,9 +602,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Every list in a save goes through one helper, and saves are the same byte for byte
   - Other: notes/T-7745-b.md item 2
 - T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
-  - Context: Joining a drawn track's ends to existing track is written about five ways, and the preview and the joining each choose tracks separately, so they can disagree. About 430 lines, an estimate.
-  - Goal: The preview and the joining read one answer
-  - Other: notes/T-7745-a.md item 2; two or three landings, plan first
+  - Context: Joining a drawn track's ends to existing track is written about five ways. The rings, or where the line is aimed, can name other tracks than the ones joined, in two rare shapes (both by reading, no player report). About 300 to 330 lines.
+  - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
+  - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
 - T-7802 [P3] {L:track-simplify} The station tool chooses its place once
   - Context: The hover and the click each work out where a station goes. 200 to 250 lines, half counted.
   - Goal: Hover and click read one place
@@ -933,10 +933,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landings refused by a world job and the build setting (codegen-units 4096 in the agent profile) are done: about half the processor time after an edit. Still left: on a full machine a one-line edit takes about 5.4 minutes from asking to the first test, and edit-work.mjs takes 10 to 30 minutes on the big save. notes/build-waits-2026-12-24.md, notes/T-7775.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
-- T-7804 [P2] {L:landings} Builds don't lose their cores to scripts
-  - Context: Measured 12-24: the track compiler had 34 s of work and waited 146 s more, mostly for a core. Planning scripts and probes run at normal priority on the cores builds claimed, without claiming any. A separate compile check before each filtered test run costs 30 to 42 s and is thrown away.
-  - Goal: World jobs, planning and scratch scripts run at idle priority, below builds, and a filtered test run has no separate check before it
-  - Other: notes/T-7775.md; notes/build-waits-2026-12-24.md fixes B, D and F; the full check before a report stays
 - T-7776 [P1] {L:checks} Checks that cost agents time get quicker (taking, 2026-12-25, agent t7776)
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
   - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
