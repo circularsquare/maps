@@ -1,5 +1,7 @@
 # T-7387: a minus beside the plus, and the track arrows stay when a station is selected
 
+**Call made mid-build, 12-25 14:56 (orchestrator, to t7387):** Reviewed: artifacts/trainworld/review/t7387-T-7387-final-20261225145130548756-neon.md, two findings. (2) When a remembered selection is set, trace the next arrow within that one (without its stations and crossovers), not within the narrowed pick, so going straight from one arrow to another works. (1) Take the simplest form: forget the remembered selection when the track changes (an edit or an undo), no filtering by kind. Then one game run: on a stretch where the first arrow's track ends early, click arrow 1, then arrow 2, then arrow 2 again; and an undo after an arrow click. Typecheck, gates, report with Fate: left: landing 2. Rebase onto master if it moved; T-7681 lands about now and also adds lines to en.json.
+
 **Her words, 12-25** (Bangkok, a quad track with a station on it, "5 selected, 4.5 km"):
 
 - "its actually quite annoying not being able to bulk set the number of tracks in a bundle. here i accidentally made a quad track and have no way of reducing it to a double track. maybe we can add some way to click the arrows to delete
