@@ -1053,25 +1053,37 @@ pub(super) fn end_widen(net: &Network, r: &Resolved, out: &[Pi], k: usize, drawn
     net.bundle_widen(at_node, th, k, drawn_w, lean)
 }
 
-/// T-4826: track end `end` of track `slot` of piece `piece` given id `id` in `ops`: in the piece's last record there, else
-/// in one put first, so a piece the route splits is split with its ids (the halves keep their outer ends').
-pub(super) fn set_end_id(ops: &mut Vec<Op>, net: &Network, piece: u32, slot: usize, end: usize, id: u32) {
-    if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
-        d.tracks.recs_mut()[slot].end[end] = id;
-    } else if let Some(mut d) = net.edge_data(piece) {
-        d.tracks.recs_mut()[slot].end[end] = id;
-        ops.insert(0, Op::Edge { id: piece, data: Some(d) });
+/// Track `slot` of `piece` in its last `Op::Edge` in `ops`, else in a fresh one put first
+/// so a piece the route splits keeps its ids on its halves' outer ends.
+pub(super) fn end_rec<'a>(ops: &'a mut Vec<Op>, net: &Network, piece: u32, slot: usize) -> Option<&'a mut crate::track::tracks::TrackRec> {
+    let idx = if let Some(i) = ops.iter().rposition(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
+        i
+    } else {
+        ops.insert(0, Op::Edge { id: piece, data: Some(net.edge_data(piece)?) });
+        0
+    };
+    match &mut ops[idx] {
+        Op::Edge { data: Some(d), .. } => Some(&mut d.tracks.recs_mut()[slot]),
+        _ => unreachable!(),
     }
 }
 
-/// T-4674: track `slot` of piece `piece` given join `join` at its end `end` in `ops`, as `set_end_id` gives an id.
+/// The end id track `slot` of `piece` holds at `end` in `ops`, else in `net` (0 if absent).
+pub(super) fn end_id_now(ops: &[Op], net: &Network, piece: u32, slot: usize, end: usize) -> u32 {
+    ops.iter().rev().find_map(|o| match o {
+        Op::Edge { id, data: Some(d) } if *id == piece => Some(d.tracks.recs()[slot].end[end]),
+        _ => None,
+    }).unwrap_or_else(|| net.edge_recs.get(piece as usize).and_then(|t| t.recs().get(slot)).map_or(0, |r| r.end[end]))
+}
+
+/// T-4826: track end `end` of track `slot` of piece `piece` given id `id` in `ops`.
+pub(super) fn set_end_id(ops: &mut Vec<Op>, net: &Network, piece: u32, slot: usize, end: usize, id: u32) {
+    if let Some(rec) = end_rec(ops, net, piece, slot) { rec.end[end] = id; }
+}
+
+/// T-4674: track `slot` of piece `piece` given join `join` at its end `end` in `ops`.
 pub(super) fn set_end_join(ops: &mut Vec<Op>, net: &Network, piece: u32, slot: usize, end: usize, join: Join) {
-    if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
-        d.tracks.recs_mut()[slot].join[end] = join;
-    } else if let Some(mut d) = net.edge_data(piece) {
-        d.tracks.recs_mut()[slot].join[end] = join;
-        ops.insert(0, Op::Edge { id: piece, data: Some(d) });
-    }
+    if let Some(rec) = end_rec(ops, net, piece, slot) { rec.join[end] = join; }
 }
 
 /// The heading a route leaves its end `r` by (one of `r.dirs`, which must be 1 or 2; `out` the route's corners from
