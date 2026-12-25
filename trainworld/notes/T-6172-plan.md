@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-25 15:42 (orchestrator, to t6172):** Reviewed: artifacts/trainworld/review/t6172-T-6172-final-20261225153758515465-neon.md. Two small fixes, then it lands. (1) The price stays in the button (the orchestrator's call, and Anita has been told so; change the plan's line to match). Only fix narrow and touch screens: put the price inside .bp-label so it hides with the word there, and the hover still carries it. One phone-width screenshot of the bar. (2) Don't add a refcount: give the bar's quote its own key, so clearing the pick can never evict the price a station panel is showing. Then typecheck, gates, rebase, and report with the two changes and the screenshot's full path.
 
+**Call made mid-build, 12-25 15:47 (orchestrator, to t6172):** Not landed yet: node trainworld/checks/i18n.mjs fails in your tree with 15 faults. blueprint.constructTip lost ({key}) in English, but all 15 translations still have it and Blueprint.tsx no longer passes key, so those players would get the English hover. Keep the translations: in each messages/*.json take the bracketed {key} and the space before it out of that one string (full-width brackets too), and set the matching sources/*.json entry to the new English text; then make context.json's note match. Change nothing else in those files. i18n.mjs must exit 0; then typecheck and report in five lines. No rebase, no game run.
+
 Track lead, 2026-12-25. Her words: 12-11, for later: with several blueprints selected, a Construct button that builds just the selected ones. 12-25 12:40, with a picture of 28 pieces
 boxed with the 4 key: "i thought we added a feature to like construct a selection? this seems ot not work with the "4" key box select thing. like there should be a contsruct button here."
 
