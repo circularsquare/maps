@@ -49,9 +49,6 @@ pub(super) struct Plan {
     pub take: Vec<Op>,
     /// Every picked edge left as it is.
     pub refused: Vec<u32>,
-    /// Of those, the ones refused for their own sake (T-3088; since rail and tram may join, T-3889, every
-    /// refused piece is).
-    pub root: Vec<u32>,
     pub issues: Vec<Issue>,
     /// T-3241: track outside the pick that changes, taking the ramps of the stations at the pick's
     /// ends: each edge, the node its change starts at, and how far along it the change reaches, m.
@@ -441,30 +438,27 @@ fn edge_ops(net: &Network, w: Want, e: u32) -> Vec<Op> {
     if retype.is_some() { vec![Op::Edge { id: e, data: Some(d) }] } else { vec![] }
 }
 
-/// Drop from `cand` the pieces that cannot change with the rest as it stands: a piece with no corners
-/// whose ends cannot both move (it has no level of its own to ramp from). Dropped pieces go to
-/// `refused` and `root`.
-fn prune(net: &Network, cand: &mut Vec<u32>, w: Want, refused: &mut Vec<u32>, root: &mut Vec<u32>) {
+struct Refusal {
+    edge: u32,
+    why: Issue,
+}
+
+fn short_ramp(net: &Network, edge: u32) -> Issue {
+    Issue::Geom { edge, issue: GeomIssue::RampTooShort(0, net.edge_kind[edge as usize].spec().ramp_floor as u16) }
+}
+
+/// A piece without corners has no level of its own to ramp from. Losing a neighbour can pin another end.
+fn prune(net: &Network, cand: &mut Vec<u32>, w: Want) -> Vec<Refusal> {
+    let mut gone = vec![];
     loop {
         let was = cand.clone();
-        let mut gone: Vec<(u32, bool)> = vec![];
-        for &e in &was {
-            if w.level.is_some() && cornerless(net, e) && !(movable(net, &was, w, net.edge_a[e as usize]) && movable(net, &was, w, net.edge_b[e as usize])) {
-                gone.push((e, true));
-            }
-        }
-        if gone.is_empty() {
-            return;
-        }
-        for (e, own) in gone {
-            cand.retain(|&c| c != e);
-            refused.push(e);
-            if own {
-                root.push(e);
-            }
-        }
-        refused.sort_unstable();
-        root.sort_unstable();
+        cand.retain(|&e| {
+            let pinned = w.level.is_some() && cornerless(net, e)
+                && !(movable(net, &was, w, net.edge_a[e as usize]) && movable(net, &was, w, net.edge_b[e as usize]));
+            if pinned { gone.push(Refusal { edge: e, why: short_ramp(net, e) }); }
+            !pinned
+        });
+        if cand.len() == was.len() { return gone; }
     }
 }
 
@@ -472,7 +466,7 @@ fn prune(net: &Network, cand: &mut Vec<u32>, w: Want, refused: &mut Vec<u32>, ro
 /// the node named, or for a piece outside the pick, the picked pieces at its ends. Of two picked
 /// pieces that cross, the later one. A problem on track beyond the pick that a station's ramp takes is the
 /// picked piece's at that station (T-3241).
-fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<u32> {
+fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<Refusal> {
     let picked = |e: u32| cand.binary_search(&e).is_ok();
     let mut out = vec![];
     let at_node = |n: u32, out: &mut Vec<u32>| {
@@ -499,6 +493,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
         (false, true) => out.push(e2),
         _ => {}
     };
+    let mut blamed = vec![];
     for i in issues {
         match *i {
             Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => pair(e1, e2, &mut out),
@@ -539,10 +534,21 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             Issue::TramTrack { line } => out.extend(net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).filter(|&e| picked(e))),
             _ => {}
         }
+        blamed.extend(out.drain(..).map(|edge| Refusal { edge, why: i.clone() }));
     }
-    out.sort_unstable();
-    out.dedup();
-    out
+    // Stable order keeps the first problem that named each piece.
+    blamed.sort_by_key(|r| r.edge);
+    blamed.dedup_by_key(|r| r.edge);
+    blamed
+}
+
+/// A failed group stays together, including pieces the trial didn't name.
+fn refused_group(net: &Network, edges: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<Refusal> {
+    let blamed = culprits(net, edges, issues, bey);
+    edges.iter().map(|&edge| {
+        let why = blamed.binary_search_by_key(&edge, |r| r.edge).map(|i| &blamed[i].why).unwrap_or(&issues[0]);
+        Refusal { edge, why: why.clone() }
+    }).collect()
 }
 
 /// `culprits` without `Beyond`; sorts `cand` itself because `culprits` checks membership by binary search.
@@ -550,7 +556,7 @@ pub(super) fn blamed_pieces(net: &Network, cand: &[u32], issues: &[Issue]) -> Ve
     let mut sorted = cand.to_vec();
     sorted.sort_unstable();
     sorted.dedup();
-    culprits(net, &sorted, issues, &Beyond::default())
+    culprits(net, &sorted, issues, &Beyond::default()).into_iter().map(|r| r.edge).collect()
 }
 
 /// What changes with a piece's family (T-3088): each station on track that changes family gets a
@@ -678,21 +684,16 @@ impl TrackApi {
         let mut stations = picked_stations.to_vec();
         stations.sort_unstable();
         let net = &self.w.net;
-        let mut want: Vec<u32> = ids.iter().copied().filter(|&e| net.edge_ok(e)).collect();
-        want.sort_unstable();
-        want.dedup();
+        let mut cand = ids.to_vec();
+        cand.sort_unstable();
+        cand.dedup();
         let w = Want { level, kind, stations: &stations, ext: &[] };
-        let mut cand = want.clone();
-        // T-5439: every piece the plan refuses says why, so a pick's notice never blames the pieces that changed
-        let mut keeps: Vec<Issue> = vec![];
+        let mut refusals = vec![];
         cand.retain(|&e| {
-            let ok = built_ok || !net.edge_built[e as usize];
             let fit = level.is_some() || net.edge_data(e).is_some_and(|d| kind_ok(&d, w));
-            if ok && !fit { keeps.push(Issue::KeepsKind { edge: e, kind: net.edge_kind[e as usize] }); }
-            ok && fit
+            if !fit { refusals.push(Refusal { edge: e, why: Issue::KeepsKind { edge: e, kind: net.edge_kind[e as usize] } }); }
+            fit
         });
-        let mut refused: Vec<u32> = want.iter().copied().filter(|e| cand.binary_search(e).is_err()).collect();
-        let mut root = refused.clone();
         let flat_key = |c: &crate::track::net::Crossing| (c.e1.min(c.e2), c.e1.max(c.e2), c.x.round() as i64, c.y.round() as i64);
         let flat = |net: &Network| -> Vec<(u32, u32, i64, i64)> {
             let mut v: Vec<_> = net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_))).map(flat_key).collect();
@@ -714,15 +715,15 @@ impl TrackApi {
         let solo_ops = |net: &Network, e: u32| -> Option<Vec<Op>> {
             (w.level.is_some() && !cornerless(net, e) && !families).then(|| edge_ops(net, w, e)).filter(|ops| !ops.is_empty())
         };
-        let (mut last_issues, mut round_take, mut take) = (vec![], vec![], vec![]);
+        let (mut round_take, mut take) = (vec![], vec![]);
         // pieces refused by the track model, built on the untouched network to try alone with ends kept
-        let mut solo: Vec<(u32, Vec<Op>)> = vec![];
+        let mut solo: Vec<(Refusal, Vec<Op>)> = vec![];
         // accepted group/solo items (edges, ops) for step 4's batch check
         let mut step2: Vec<(Vec<u32>, Vec<Op>)> = vec![];
         // T-3241: the stations moving with the pick and the track beyond them, worked out again each round
         let (mut bey, mut both) = (Beyond::default(), stations.clone());
         // stations with no room for their ramp beyond, and the problems a ramp beyond was refused for
-        let (mut no_room, mut why): (Vec<(u32, u32)>, Vec<(u32, Vec<Issue>)>) = (vec![], vec![]);
+        let (mut no_room, mut why): (Vec<(u32, u32)>, Vec<(u32, Issue)>) = (vec![], vec![]);
         for round in 0.. {
             loop {
                 bey = beyond(&self.w.net, &cand, level, built_ok);
@@ -734,7 +735,7 @@ impl TrackApi {
                 both.dedup();
                 let n0 = cand.len();
                 let wb = Want { level, kind, stations: &both, ext: &bey.nodes };
-                prune(&self.w.net, &mut cand, wb, &mut refused, &mut root);
+                refusals.extend(prune(&self.w.net, &mut cand, wb));
                 if cand.len() == n0 { break; }
             }
             let wb = Want { level, kind, stations: &both, ext: &bey.nodes };
@@ -746,48 +747,39 @@ impl TrackApi {
                 Ok(()) => { round_take = all.clone(); take = all; break; }
                 Err(x) => x,
             };
-            if !issues.is_empty() { last_issues = issues.clone(); }
             let blamed = culprits(&self.w.net, &cand, &issues, &bey);
-            if !bey.runs.is_empty() && !issues.is_empty() {
+            if !bey.runs.is_empty() {
                 let own = blamed_pieces(&self.w.net, &cand, &issues);
                 for r in &bey.runs {
-                    if blamed.binary_search(&r.anchor).is_ok() && own.binary_search(&r.anchor).is_err() {
-                        why.push((r.station, issues.clone()));
+                    if let Ok(i) = blamed.binary_search_by_key(&r.anchor, |b| b.edge) {
+                        if own.binary_search(&r.anchor).is_err() {
+                            why.push((r.station, blamed[i].why.clone()));
+                        }
                     }
                 }
             }
             if !blamed.is_empty() && round < 200 {
-                cand.retain(|e| blamed.binary_search(e).is_err());
-                if families {
-                    refused.extend(&blamed);
-                    root.extend(&blamed);
-                    refused.sort_unstable();
-                    root.sort_unstable();
-                } else {
-                    for &e in &blamed {
-                        if let Some(ops) = solo_ops(&self.w.net, e) { solo.push((e, ops)); } else { refused.push(e); root.push(e); }
-                    }
+                cand.retain(|e| blamed.binary_search_by_key(e, |r| r.edge).is_err());
+                for r in blamed {
+                    if let Some(ops) = solo_ops(&self.w.net, r.edge) { solo.push((r, ops)); } else { refusals.push(r); }
                 }
                 continue;
             }
             // nothing to blame: the groups one by one, as far as they fit; a change of family only
             // whole, with its stations and lines (`family_ops`)
             if families {
-                solo.clear();
-                refused.extend(&cand);
-                root.extend(&cand);
+                refusals.extend(refused_group(&self.w.net, &cand, &issues, &bey));
                 break;
             }
             // build solo ops on the untouched network before earlier groups mutate it
-            let group_solos: Vec<Vec<(u32, Option<Vec<Op>>)>> =
-                gs.iter().map(|(edges, _)| edges.iter().map(|&e| (e, solo_ops(&self.w.net, e))).collect()).collect();
+            let group_solos: Vec<Vec<Option<Vec<Op>>>> =
+                gs.iter().map(|(edges, _)| edges.iter().map(|&e| solo_ops(&self.w.net, e)).collect()).collect();
             for ((edges, ops), g_solo) in gs.into_iter().zip(group_solos) {
                 match self.w.keep_trial(&mut kept, Op::Batch(ops.clone()), &new_flats) {
                     Ok(()) => { take.extend(ops.iter().cloned()); step2.push((edges, ops)); }
                     Err(issues) => {
-                        if !issues.is_empty() { last_issues = issues; }
-                        for (e, sops) in g_solo {
-                            if let Some(sops) = sops { solo.push((e, sops)); } else { refused.push(e); root.push(e); }
+                        for (r, sops) in refused_group(&self.w.net, &edges, &issues, &bey).into_iter().zip(g_solo) {
+                            if let Some(ops) = sops { solo.push((r, ops)); } else { refusals.push(r); }
                         }
                     }
                 }
@@ -796,28 +788,26 @@ impl TrackApi {
         }
         // alone with the ends kept, twice, since a ramp may fit only once its neighbour has changed;
         // pass 2 retries a piece only if something was accepted since its last try
-        let (mut todo, mut last_acc): (Vec<(u32, Vec<Op>, Vec<Issue>)>, usize) = (solo.into_iter().map(|(e, op)| (e, op, vec![])).collect(), 0);
+        let mut last_acc = 0;
         for pass in 0..2 {
-            if todo.is_empty() { break; }
+            if solo.is_empty() { break; }
             let (mut rest, mut acc) = (vec![], false);
-            for (i, (e, ops, prev)) in todo.into_iter().enumerate() {
+            for (i, (r, ops)) in solo.into_iter().enumerate() {
                 if pass == 1 && i >= last_acc && !acc {
-                    if !prev.is_empty() { last_issues = prev; }
-                    refused.push(e);
-                    root.push(e);
+                    refusals.push(r);
                     continue;
                 }
                 match self.w.keep_trial(&mut kept, Op::Batch(ops.clone()), &new_flats) {
-                    Ok(()) => { take.extend(ops.iter().cloned()); step2.push((vec![e], ops)); acc = true; if pass == 0 { last_acc = rest.len(); } }
+                    Ok(()) => { take.extend(ops.iter().cloned()); step2.push((vec![r.edge], ops)); acc = true; if pass == 0 { last_acc = rest.len(); } }
                     Err(issues) => {
-                        if !issues.is_empty() { last_issues = issues.clone(); }
-                        rest.push((e, ops, issues));
+                        let failed = refused_group(&self.w.net, &[r.edge], &issues, &Beyond::default());
+                        rest.extend(failed.into_iter().zip([ops]));
                     }
                 }
             }
-            todo = rest;
+            solo = rest;
         }
-        for (e, _, _) in todo { refused.push(e); root.push(e); }
+        refusals.extend(solo.into_iter().map(|(r, _)| r));
         self.w.roll_back_kept(kept);
         if !step2.is_empty() && try_check(&mut self.w, take.clone()).is_err() {
             take = round_take;
@@ -826,48 +816,33 @@ impl TrackApi {
                 more.extend(ops);
                 match try_check(&mut self.w, more.clone()) {
                     Ok(()) => take = more,
-                    Err(issues) => {
-                        if !issues.is_empty() { last_issues = issues; }
-                        refused.extend(&edges);
-                        root.extend(&edges);
-                    }
+                    Err(issues) => refusals.extend(refused_group(&self.w.net, &edges, &issues, &bey)),
                 }
             }
         }
-        refused.sort_unstable();
-        refused.dedup();
-        root.sort_unstable();
-        root.dedup();
+        refusals.sort_unstable_by_key(|r| r.edge);
         let moved_node = |n: u32| take.iter().any(|op| matches!(op, Op::Node { id, data: Some(_) } if *id == n));
         // a station that stayed for want of room for its ramp beyond says so, rather than that its
         // platform would be on the ramp the picked piece then needs
-        let stayed = last_issues.iter().find_map(|i| match *i {
-            Issue::PlatformNotLevel { node } if !moved_node(node) => Some(node),
-            _ => None,
-        });
-        if let Some(n) = stayed {
-            if let Some((_, is)) = why.iter().rev().find(|x| x.0 == n) {
-                last_issues = is.clone();
-            } else if let Some(&(_, e)) = no_room.iter().find(|x| x.0 == n) {
-                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0, self.w.net.edge_kind[e as usize].spec().ramp_floor as u16) }];
+        let mut issues = vec![];
+        let mut seen = std::collections::HashSet::new();
+        let mut refused = vec![];
+        for mut r in refusals {
+            if let Issue::PlatformNotLevel { node } = r.why {
+                if !moved_node(node) {
+                    if let Some((_, issue)) = why.iter().rev().find(|x| x.0 == node) {
+                        r.why = issue.clone();
+                    } else if let Some(&(_, e)) = no_room.iter().find(|x| x.0 == node) {
+                        r.why = short_ramp(&self.w.net, e);
+                    }
+                }
             }
-        } else if last_issues.is_empty() && !refused.is_empty() {
-            // a piece with no corners refused at a station that could not move has no problem of its own
-            if let Some(&(_, e)) = no_room.iter().find(|x| !moved_node(x.0)) {
-                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0, self.w.net.edge_kind[e as usize].spec().ramp_floor as u16) }];
-            }
-        }
-        // T-5439: what keeps a piece from its new type is named beside the track model's problems
-        let mut whys: Vec<String> = vec![];
-        for i in keeps {
-            if !whys.contains(&super::issue_kind(&self.w.net, &i)) {
-                whys.push(super::issue_kind(&self.w.net, &i));
-                last_issues.push(i);
-            }
+            refused.push(r.edge);
+            if seen.insert(super::issue_kind(&self.w.net, &r.why)) { issues.push(r.why); }
         }
         let beyond: Vec<(u32, u32, f64)> = bey.runs.iter().filter(|r| moved_node(r.station)).flat_map(|r| r.edges.iter().copied()).collect();
         let moved: Vec<u32> = both.iter().copied().filter(|&n| moved_node(n)).collect();
-        Plan { take, refused, root, issues: last_issues, beyond, moved }
+        Plan { take, refused, issues, beyond, moved }
     }
 
     /// The edges and stations of a rebuild pick that are constructed (a blueprint piece is not rebuilt
@@ -979,10 +954,9 @@ impl TrackApi {
     /// What rebuilding constructed track in place would do (T-3059), nothing applied: the picked
     /// constructed `edges` and `stations` on `level` (levels, in fifths; outside -30 to 30, as 99: kept) and as track type `kind`
     /// (1 regular, 2 high speed, 3 tram, else kept). Returns `[price US$M, edges changed, stations charged,
-    /// edges refused, of those refused for their own sake, ...the refused ids (those first), ...the changed
-    /// ids]`; the price is the full price of the changed track and stations built new, nothing back for the
-    /// old (`issue_kinds()` says why the last refusal was). A refused piece not refused for its own sake
-    /// would change family alone (T-3088). T-3241: then, for the track outside the pick that the ramps of
+    /// edges refused, ...the refused ids, ...the changed ids]`; the price is the full price of the changed
+    /// track and stations built new, nothing back for the old (`issue_kinds()` says why pieces stayed).
+    /// T-3241: then, for the track outside the pick that the ramps of
     /// the stations at its ends take, `edge, the node its change starts at, metres changed` each (in the
     /// price, not among the changed ids).
     pub fn rebuild_quote(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32) -> Vec<f64> {
@@ -997,9 +971,8 @@ impl TrackApi {
         self.rebuild_looks = looks;
         self.money_short = None;
         self.issues = plan.issues;
-        let mut out = vec![price, changed.len() as f64, charged.len() as f64, plan.refused.len() as f64, plan.root.len() as f64];
-        let rest = plan.refused.iter().filter(|e| plan.root.binary_search(e).is_err());
-        out.extend(plan.root.iter().chain(rest).chain(changed.iter()).map(|&e| e as f64));
+        let mut out = vec![price, changed.len() as f64, charged.len() as f64, plan.refused.len() as f64];
+        out.extend(plan.refused.iter().chain(&changed).map(|&e| e as f64));
         for &(e, from, m) in &plan.beyond {
             out.extend([e as f64, from as f64, m]);
         }

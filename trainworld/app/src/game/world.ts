@@ -11,7 +11,7 @@ import type { CrossoverOffer, EditOp } from "../workers/protocol";
 import { TRAITS } from "../workers/editTraits";
 import { breakDeleteRun } from "./deleteHint";
 import type { EditAnswer } from "../workers/clockClient";
-import { describeIssues, type Buys } from "./issues";
+import { describeIssues, refusalSpec, type Buys } from "./issues";
 import { money } from "./format";
 import { vehicleOf, type Vehicle } from "./vehicle";
 import { tidyNodes, type FareNode } from "./fareCurve";
@@ -244,7 +244,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
 
 /** A refused edit's issues in plain words, as its notice says them (T-5237: and a tag at the pointer). */
 export function refusalText(op: EditOp, issues: string[]): string {
-  return describeIssues(issues, buysOf(op), lineVehicle((op as { line?: number }).line));
+  return describeIssues(issues, buysOf(op), lineVehicle((op as { line?: number }).line), false, refusalSpec(op));
 }
 
 /** What a refused-for-money edit would have paid for: line edits cost trains only, track edits construction. */

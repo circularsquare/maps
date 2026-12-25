@@ -18,7 +18,7 @@ fn t4483_retyping_rail_leaves_monorail_alone() {
     let mono = *edges.iter().find(|&&e| a.w.net.edge_kind[e as usize] == TrackKind::Monorail).unwrap();
     for (target, kind) in [(2, TrackKind::HighSpeed), (1, TrackKind::Regular)] {
         let q = a.rebuild_quote(&edges, &[], 99.0, target);
-        assert_eq!((q[1], q[3], q[4], q[5]), (1.0, 1.0, 1.0, mono as f64), "{q:?}");
+        assert_eq!((q[1], q[3], q[4]), (1.0, 1.0, mono as f64), "{q:?}");
         assert_eq!(a.issue_kinds(), "KeepsKind:Monorail");
         assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, target), 0, "{}", a.issues());
         assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == if e == mono { TrackKind::Monorail } else { kind }));
@@ -82,7 +82,8 @@ fn the_whole_run_rebuilds_as_a_viaduct_for_its_full_price() {
     assert_eq!(at, ground.len());
     let q = a.rebuild_quote(&edges, &st, 1.0, 0);
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issues());
-    assert_eq!(q.len(), 5 + edges.len(), "the changed edges follow the (no) refused ones");
+    assert_eq!(q.len(), 4 + edges.len(), "the changed edges follow the (no) refused ones");
+    assert_eq!(a.issue_kinds(), "");
     // T-3060: the preview's looks name every changed edge at the new level, before anything is applied
     let looks = a.rebuild_quote_looks();
     assert_eq!(looks.len(), 5 * edges.len(), "{looks:?}");
@@ -190,7 +191,7 @@ fn profile_from(a: &TrackApi, e: u32, from: u32) -> Vec<(f64, f64)> {
 
 /// The quote's stretches beyond the pick: (edge, the node it starts at, metres).
 fn beyond_of(q: &[f64]) -> Vec<(u32, u32, f64)> {
-    q[5 + q[3] as usize + q[1] as usize..].chunks(3).map(|c| (c[0] as u32, c[1] as u32, c[2])).collect()
+    q[4 + q[3] as usize + q[1] as usize..].chunks(3).map(|c| (c[0] as u32, c[1] as u32, c[2])).collect()
 }
 
 fn ends_of(a: &TrackApi, e: u32) -> [u32; 2] {
@@ -570,7 +571,7 @@ fn one_refused_piece_does_not_leave_the_rest_ramping_at_every_node() {
     let _ = crate::track::scans::take_steps();
     let q = a.rebuild_quote(&edges, &st, -1.0, 0);
     let dry_calls = crate::track::scans::take_steps().into_iter().find(|s| s.name == "tw.dry").map_or(0, |s| s.calls);
-    let refused: Vec<u32> = q[5..5 + q[3] as usize].iter().map(|&e| e as u32).collect();
+    let refused: Vec<u32> = q[4..4 + q[3] as usize].iter().map(|&e| e as u32).collect();
     let x = |n: u32| a.w.net.node_x[n as usize] - a.from_lonlat(-73.985, 40.758)[0];
     let crossing = |e: u32| x(a.w.net.edge_a[e as usize]) < 2500.0 && x(a.w.net.edge_b[e as usize]) > 2500.0;
     assert!(refused.len() == 1 && crossing(refused[0]), "only the piece over the tunnel: {refused:?} {}", a.issue_kinds());
@@ -621,7 +622,7 @@ fn blueprint_pieces_are_not_rebuilt() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(a.rebuild_pieces(&edges, &[], 1.0, 0), 1);
-    assert_eq!(a.rebuild_quote(&edges, &[], 1.0, 0)[..5], [0.0, 0.0, 0.0, 0.0, 0.0]);
+    assert_eq!(a.rebuild_quote(&edges, &[], 1.0, 0), [0.0; 4]);
 }
 
 /// T-3889: `run` drawn in three strokes, so plain joints at 2 and 6 km: pieces 0-1, 1-2 (S0 at 1 km),
@@ -685,6 +686,9 @@ fn rebuilds_between_rail_and_tram() {
     let (mut a, st, line) = run_with_joints();
     let edges = live(&a);
     let middle = piece_at(&a, 4000.0, 0.0);
+    let q = a.rebuild_quote(&[middle], &[], 1.0, 0);
+    assert_eq!(q, [0.0, 0.0, 0.0, 1.0, middle as f64]);
+    assert_eq!(a.issue_kinds(), "Geom:RampTooShort:120");
     let q = a.rebuild_quote(&[middle], &[], 99.0, 3);
     assert_eq!((q[1], q[3]), (0.0, 1.0), "{q:?}");
     assert!(a.issue_kinds().contains("TramTrack"), "{}", a.issue_kinds());
@@ -694,6 +698,7 @@ fn rebuilds_between_rail_and_tram() {
     let part = vec![a.w.net.anchor_of(st[0]).unwrap().0];
     let q = a.rebuild_quote(&part, &st[..1], 99.0, 3);
     assert_eq!((q[1], q[3]), (1.0, 0.0), "{q:?} {}", a.issue_kinds());
+    assert_eq!(a.issue_kinds(), "");
     assert_eq!(a.rebuild_pieces(&part, &st[..1], 99.0, 3), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| (a.w.net.edge_kind[e as usize] == TrackKind::Tram) == part.contains(&e)));
     assert!(a.w.net.tram_stop(st[0]) && !a.w.net.tram_stop(st[1]));
@@ -716,8 +721,9 @@ fn rebuilds_between_rail_and_tram() {
     assert_eq!(edges.len(), 2);
     let curve = *edges.iter().find(|&&e| !a.w.net.edge_data(e).unwrap().pis.is_empty()).unwrap();
     let q = a.rebuild_quote(&edges, &[], 99.0, 1);
-    assert_eq!((q[1], q[3], q[4], q[5]), (1.0, 1.0, 1.0, curve as f64), "{q:?} {}", a.issue_kinds());
+    assert_eq!((q[1], q[3], q[4]), (1.0, 1.0, curve as f64), "{q:?} {}", a.issue_kinds());
     assert!(a.issue_kinds().contains("RadiusTooSmall"), "{}", a.issue_kinds());
+    assert_eq!(a.issue_kinds(), "Geom:RadiusTooSmall");
     assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 1), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == if e == curve { TrackKind::Tram } else { TrackKind::Regular }));
 

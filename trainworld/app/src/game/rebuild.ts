@@ -15,7 +15,7 @@ import { ahead, setPreview } from "./pending";
 import type { EdgeLook } from "../workers/protocol";
 import { ask, tool } from "./ui";
 import { modeShown } from "./modes";
-import { describeIssues } from "./issues";
+import { describeIssues, refusalSpec } from "./issues";
 import { t, tList } from "../i18n";
 
 export type RebuildKind = "regular" | "hsr" | "tram";
@@ -34,7 +34,7 @@ export interface RebuildQuote {
   refused: number[];
   /** T-5439: why picked pieces keep what they have, in words ("" for no such reason) */
   why: string;
-  /** of those, the ones refused for their own sake, drawn red; the rest would only change family alone (T-3088) */
+  /** Refused edges for the map highlight. */
   red: number[];
   /** T-3241: track outside the pick that the ramps of the stations at its ends take: the edge, the node the
    * change starts at, and how far along the edge it reaches, m */
@@ -60,9 +60,6 @@ export interface RebuildChoice { level: Level | null; kind: RebuildKind | null }
 const opOf = (p: RebuildTarget, c: RebuildChoice) =>
   ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const });
 
-/** T-5439: the quote's issues that say why a picked piece keeps what it has (`plan_edges` in sim/src/track/wasm/rebuild.rs) */
-const REFUSALS = ["KeepsKind:", "FlatCrossing"]; // i18n-ignore
-
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live?: () => boolean): Promise<RebuildQuote | null> {
   const v = world.peek()?.version ?? -1, op = opOf(p, c);
@@ -70,18 +67,19 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live
   if (!answer) return null;
   const d = answer.subarray(1, 1 + answer[0]);
   const nLooks = answer[answer.length - 1], looksAt = answer.length - 1 - nLooks;
-  const kinds = String.fromCharCode(...answer.subarray(1 + answer[0], looksAt)).split("\n").filter((k) => REFUSALS.some((r) => k.startsWith(r)));
+  const kinds = String.fromCharCode(...answer.subarray(1 + answer[0], looksAt)).split("\n").filter(Boolean);
   const looks = looksOf(answer.subarray(looksAt, looksAt + nLooks));
-  const refused = d[3], red = d[4], end = 5 + refused + d[1];
+  const changedAt = 4 + d[3], end = changedAt + d[1];
+  const refused = Array.from(d.subarray(4, changedAt), Number);
   const beyond: RebuildQuote["beyond"] = [];
   for (let k = end; k + 2 < d.length; k += 3) beyond.push({ edge: d[k], from: d[k + 1], m: d[k + 2] });
   return {
     price: d[0],
-    changed: Array.from(d.subarray(5 + refused, end), Number),
+    changed: Array.from(d.subarray(changedAt, end), Number),
     stations: d[2],
-    refused: Array.from(d.subarray(5, 5 + refused), Number),
-    why: describeIssues(kinds),
-    red: Array.from(d.subarray(5, 5 + red), Number),
+    refused,
+    why: kinds.length ? describeIssues(kinds, undefined, undefined, false, refusalSpec({ op: "rebuild", ...op })) : "",
+    red: refused,
     beyond,
     looks,
     v,

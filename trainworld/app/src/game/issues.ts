@@ -5,19 +5,39 @@ import { area, length, money, roughDistance } from "./format";
 import { t } from "../i18n";
 import type { Vehicle } from "./vehicle";
 import type { LineInput } from "./types";
-import { TRACK_SPECS } from "./trackKinds";
+import { specOf, TRACK_SPECS, type TrackSpec } from "./trackKinds";
+import type { EditOp } from "../workers/protocol";
+import { edgeOf } from "./worldDiff";
 import { trackSettings, stationOnTram, tool, tramTrack, TRAM_PLATFORM } from "./ui";
 import { linesByNum, world } from "./world";
 import { parseRoom } from "../map/stationSnap";
 
-/** T-2926: the track kind the player is working on, for the text of a limit that differs by kind */
-const onTram = () => (tool.peek() === "station" ? stationOnTram.peek() : tool.peek() === "track" && tramTrack.peek());
-const currentSpec = () => tool.peek() === "track" ? trackSettings.peek().kind : onTram() ? TRACK_SPECS.tram : TRACK_SPECS.regular;
+export function refusalSpec(op: EditOp): TrackSpec | undefined {
+  if (op.op !== "rebuild" && op.op !== "edgesKind" && op.op !== "edgesLevel") return;
+  if (op.op !== "edgesLevel" && op.kind) {
+    return op.kind === 1 ? TRACK_SPECS.regular : op.kind === 2 ? TRACK_SPECS.highSpeed : TRACK_SPECS.tram;
+  }
+  const w = world.peek();
+  if (!w) return;
+  let picked: TrackSpec | undefined;
+  for (const id of op.edges) {
+    const edge = edgeOf(w, id);
+    if (!edge) continue;
+    const spec = specOf(edge);
+    if (picked && (picked.family !== spec.family || picked.minRadius !== spec.minRadius)) return;
+    picked = spec;
+  }
+  return picked;
+}
 
-const TEXT: Record<string, () => string> = {
+/** T-2926: the track kind the player is working on, for the text of a limit that differs by kind */
+const onTram = (spec?: TrackSpec) => spec ? spec.family === TRACK_SPECS.tram.family : (tool.peek() === "station" ? stationOnTram.peek() : tool.peek() === "track" && tramTrack.peek());
+const currentSpec = (spec?: TrackSpec) => spec ?? (tool.peek() === "track" ? trackSettings.peek().kind : onTram() ? TRACK_SPECS.tram : TRACK_SPECS.regular);
+
+const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   "Geom:ZeroLeg": () => t("issues.zeroLeg"),
   "Geom:Reversal": () => t("issues.reversal"),
-  "Geom:RadiusTooSmall": () => t("issues.radiusTooSmall", { radius: length(currentSpec().minRadius) }),
+  "Geom:RadiusTooSmall": (spec) => t("issues.radiusTooSmall", { radius: length(currentSpec(spec).minRadius) }),
   "Geom:LevelRange": () => t("issues.levelRange"),
   NodeLevel: () => t("issues.levelRange"),
   GroundOverWater: () => t("issues.groundOverWater"),
@@ -34,13 +54,13 @@ const TEXT: Record<string, () => string> = {
   // T-3963: the station tool's templates
   IslandHere: () => t("issues.islandHere"),
   NoRoomToSpread: () => t("issues.noRoomToSpread"),
-  "NoRoomToSpread:Split": () => t("issues.noRoomToSpreadSplit", { tram: onTram() }),
+  "NoRoomToSpread:Split": (spec) => t("issues.noRoomToSpreadSplit", { tram: onTram(spec) }),
   PlatformsThere: () => t("issues.platformsThere"),
   StationJunction: () => t("issues.stationOnJunction"),
-  PlatformLength: () => t("issues.platformLength", onTram() ? { tram: true, min: length(TRAM_PLATFORM.min), max: length(TRAM_PLATFORM.max) } : { tram: false, min: length(60), max: length(400) }),
-  PlatformOffTrack: () => t("issues.platformOffTrack", { tram: onTram() }),
-  PlatformNotLevel: () => t("issues.platformNotLevel", { tram: onTram() }),
-  PlatformCrossing: () => t("issues.platformCrossing", { tram: onTram() }),
+  PlatformLength: (spec) => t("issues.platformLength", onTram(spec) ? { tram: true, min: length(TRAM_PLATFORM.min), max: length(TRAM_PLATFORM.max) } : { tram: false, min: length(60), max: length(400) }),
+  PlatformOffTrack: (spec) => t("issues.platformOffTrack", { tram: onTram(spec) }),
+  PlatformNotLevel: (spec) => t("issues.platformNotLevel", { tram: onTram(spec) }),
+  PlatformCrossing: (spec) => t("issues.platformCrossing", { tram: onTram(spec) }),
   TrackPlatformBlock: () => t("issues.trackPlatformBlock"),
   StationGroundOverWater: () => t("issues.stationInWater"),
   LineStops: () => t("issues.lineStops"),
@@ -147,9 +167,9 @@ const MEETS: Record<string, (tram: boolean) => string> = {
 /** A platform short of room (`parseRoom`): what it meets, and for a station trial (`station`) how long a platform fits
  * there where no spot nearby fits this one (room -1 where one does; none in the page's own guess). Track edits under a
  * platform say only what. */
-function platformRoom(kind: string, station: boolean): string {
+function platformRoom(kind: string, station: boolean, spec?: TrackSpec): string {
   const { meets, room: fits } = parseRoom(kind) ?? { meets: "", room: NaN };
-  const tram = onTram();
+  const tram = onTram(spec);
   const what = (MEETS[meets] ?? ((tram: boolean) => t("issues.platformJoint", { tram })))(tram);
   if (!station || !(fits >= 0)) return what;
   const step = tram ? TRAM_PLATFORM.step : 20; // PLATFORM_STEP in sim/src/track/params.rs
@@ -158,8 +178,8 @@ function platformRoom(kind: string, station: boolean): string {
   return `${what} ${how}`;
 }
 
-export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "train", station = false): string {
-  if (kind.startsWith("PlatformRoom:")) return platformRoom(kind, station);
+export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "train", station = false, spec?: TrackSpec): string {
+  if (kind.startsWith("PlatformRoom:")) return platformRoom(kind, station, spec);
   if (kind.startsWith("Money:")) {
     const [, need, have] = kind.split(":").map(Number);
     const cost = t("issues.moneyCost", { need: money(need * 1e6), have: money(have * 1e6) });
@@ -178,7 +198,7 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   // T-3964: the sim names the line; outside the station panel the stop's own text
   if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");
   const text = TEXT[kind];
-  return text ? text() : t("issues.fallback");
+  return text ? text(spec) : t("issues.fallback");
 }
 
 /** a platform short of room at both ends says only the first of these it meets (T-1870, T-5192), by the kind's name
@@ -195,9 +215,9 @@ export function roomMarks(kinds: string[]): number[] {
 }
 
 /** `station`: the issues of a station trial, which draws no track: a too-tight curve there is one the split piece keeps from the track (an imported curve) */
-export function describeIssues(kinds: string[], buys?: Buys, vehicle: Vehicle = "train", station = false): string {
+export function describeIssues(kinds: string[], buys?: Buys, vehicle: Vehicle = "train", station = false, spec?: TrackSpec): string {
   if (station) kinds = kinds.map((k) => (k === "Geom:RadiusTooSmall" ? "StationCurveTight" : k));
   const room = roomPick(kinds);
-  const parts = [...new Set(kinds.filter((k) => !ROOM.includes(kindName(k)) || k === room).map((k) => describeIssue(k, buys, vehicle, station).trim()).filter(Boolean))];
+  const parts = [...new Set(kinds.filter((k) => !ROOM.includes(kindName(k)) || k === room).map((k) => describeIssue(k, buys, vehicle, station, spec).trim()).filter(Boolean))];
   return parts.map((s, i) => (i < parts.length - 1 && !/[.!?。！？؟…]$/.test(s) ? `${s}.` : s)).join(" ");
 }

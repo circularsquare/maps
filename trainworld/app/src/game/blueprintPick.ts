@@ -14,7 +14,7 @@ import { confirmRemove, hasBlueprint, isBigDelete, lineEffects } from "./remove"
 import type { Level, TrackEdge, WorldView } from "./types";
 import { checkPatches, edgeOf, sameBuilt, worldDiff } from "./worldDiff";
 import { ask, asksOneTrack, buildLevel, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
-import { edit, say, stationsByNum, world } from "./world";
+import { edit, refusalText, say, stationsByNum, world } from "./world";
 import { clickWorld } from "../map/clickMap";
 import { edgeOff, stationOff } from "../map/visibility";
 import { t, tList } from "../i18n";
@@ -23,7 +23,7 @@ import { looseAt } from "../map/trackStrokes";
 import { defaultWay, trackDir } from "./oneTrack";
 import { trackIsSet } from "./trackShare";
 import { queryClock } from "../workers/clockClient";
-import { WHOLE_PIECE } from "../workers/protocolEdits";
+import { WHOLE_PIECE, type EditOp } from "../workers/protocolEdits";
 
 export interface BpPicked {
   /** track pieces (edge ids) and stations (node ids) */
@@ -521,19 +521,20 @@ export async function levelPicked(level: Level) {
   const p = bpPicked.peek();
   if (p.built || !p.edges.length) return;
   const row = heightRunLength();
-  const a = await edit({ op: "edgesLevel", edges: p.edges, level }, true);
+  const op: EditOp = { op: "edgesLevel", edges: p.edges, level };
+  const a = await edit(op, true);
   const n = p.edges.length;
   if (a.ok && (a.skipped ?? 0) < n) noteHeight(row, n);
   // T-2474: the track tool lays new track the way the player just set this
   if (a.ok) buildLevel.value = level;
-  sayPicked(a, n, t("blueprintPick.levelTo", { level: levelLabel(level) }));
+  sayPicked(a, op, t("blueprintPick.levelTo", { level: levelLabel(level) }));
 }
 
 /** T-5439: the notice after the picked `n` pieces were asked to go `to`. It counts what the pick is now: a piece that
  * was that already counts as set, and only the pieces the track model refused (`skipped`) as not, with why where it
  * says. So asking again never says none of them can when most already have. */
-function sayPicked(a: { ok: boolean; skipped?: number; issues: string[] }, n: number, to: string) {
-  const skipped = Math.min(a.skipped ?? 0, n), why = describeIssues(a.issues);
+function sayPicked(a: { ok: boolean; skipped?: number; issues: string[] }, op: Extract<EditOp, { op: "edgesLevel" | "edgesKind" }>, to: string) {
+  const n = op.edges.length, skipped = Math.min(a.skipped ?? 0, n), why = a.issues.length ? refusalText(op, a.issues) : "";
   if (skipped === n || (!a.ok && !skipped && a.issues.length)) say(why || t("blueprintPick.cannotGo", { n, to }), true);
   else if (skipped) say([t("blueprintPick.setSome", { done: n - skipped, n, to, skipped }), why].filter(Boolean).join(" "));
   else say(t("blueprintPick.setAll", { n, to }));
@@ -546,9 +547,10 @@ function sayPicked(a: { ok: boolean; skipped?: number; issues: string[] }, n: nu
 export async function kindPicked(kind: "regular" | "hsr" | "tram") {
   const p = bpPicked.peek();
   if (p.built || !p.edges.length) return;
-  const a = await edit({ op: "edgesKind", edges: p.edges, kind: kind === "regular" ? 1 : kind === "hsr" ? 2 : 3 }, true);
+  const op: EditOp = { op: "edgesKind", edges: p.edges, kind: kind === "regular" ? 1 : kind === "hsr" ? 2 : 3 };
+  const a = await edit(op, true);
   if (a.ok) setTrackType(kind === "regular" ? 2 : kind); // T-2474, as for the level
-  sayPicked(a, p.edges.length, t(TO[kind]));
+  sayPicked(a, op, t(TO[kind]));
 }
 
 const TO = { regular: "blueprintPick.toRegular", hsr: "blueprintPick.toHsr", tram: "blueprintPick.toTram" } as const;

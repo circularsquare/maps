@@ -605,9 +605,8 @@ impl TrackApi {
     /// Make blueprint edges track type `kind` (1 regular, 2 high speed, 3 tram; T-1898, T-3108), shape
     /// and level unchanged, by the rules of rebuilding built track (`rebuild_pieces`): a change of
     /// family (rail to tram and back) fits stations and lines (T-3889: any part of a stretch). One
-    /// undoable edit, free. Constructed track, single track, crossovers and pieces the track model
-    /// refuses stay and are counted in `last_skipped`; pieces already that kind are not. Returns 1 when
-    /// nothing changed (the issues of the last refusal, if any).
+    /// undoable edit, free. Only refused blueprint pieces count in `last_skipped`. Returns 1 when
+    /// nothing changed.
     pub fn set_edges_kind(&mut self, ids: &[u32], kind: i32) -> u32 {
         let kind = match kind {
             1 => TrackKind::Regular,
@@ -618,8 +617,7 @@ impl TrackApi {
                 return 1;
             }
         };
-        let plan = self.plan_edges(ids, None, Some(kind), false, &[]);
-        self.run_plan(plan)
+        self.change_blueprint(ids, None, Some(kind))
     }
 
     /// Put several blueprint edges on one level (T-815), one undoable edit. Each piece's corners go
@@ -627,14 +625,20 @@ impl TrackApi {
     /// among them (a joint, a loose end, a junction, a blueprint station), so a picked run has no
     /// ramp at its joints; a node with other track keeps its level and the piece ramps to it, but a
     /// blueprint station goes with the pick and ramps on the track beyond (T-3241, `plan_edges`).
-    /// Pieces that cannot change are left out and counted in `last_skipped`: constructed track, a
+    /// Blueprint pieces that cannot change are left out and counted in `last_skipped`: a
     /// crossover's diagonal, a piece with no corners whose ends cannot both move, and pieces the
     /// track model refuses on that level or that would make a flat crossing not there now. Those
     /// leave the pick (the rest still move whole, ramping to them: T-3087), and those with corners are
     /// tried last one by one with their ends kept. Pieces already on the level are not counted. 1 when
-    /// nothing changed (the issues of the last refusal, if any).
+    /// nothing changed.
     pub fn set_edges_level(&mut self, ids: &[u32], level: f64) -> u32 {
-        let plan = self.plan_edges(ids, Some(Lv::of_levels(level)), None, false, &[]);
+        self.change_blueprint(ids, Some(Lv::of_levels(level)), None)
+    }
+
+    fn change_blueprint(&mut self, ids: &[u32], level: Option<Lv>, kind: Option<TrackKind>) -> u32 {
+        let net = &self.w.net;
+        let edges: Vec<_> = ids.iter().copied().filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize]).collect();
+        let plan = self.plan_edges(&edges, level, kind, false, &[]);
         self.run_plan(plan)
     }
 
