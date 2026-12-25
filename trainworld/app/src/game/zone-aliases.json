@@ -2067,7 +2067,6 @@
 "gaq": ["გორი", "Tskhinvali", "Цхинвал", "Krtskhinvali", "Staliniri"],
 "tel": ["תל אביב–יפו", "Netanya", "נתניה", "Natanya", "Rishon LeZion", "ראשון לציון", "Ashdod", "אשדוד", "Petah Tikva", "פתח תקווה", "Holon", "חולון"],
 "hif": ["חיפה", "Hadera", "חדרה", "Nahariah", "נהריה", "נהרייה", "Nazareth", "الناصرة", "Qiryat Ata", "קרית אתא", "Umm al-Fahm", "أم الفحم"],
-"dus": ["Wuppertal", "Solingen", "Neuss", "Grevenbroich", "Dormagen"],
 "pat": ["Danapur", "Maner", "Fatuha", "Fatwah"],
 "bes": ["Mokama"],
 "mia": ["Kanasín", "Umán", "Progreso", "Hunucmá", "Motul", "Motul de Carrillo Puerto"],
@@ -2945,7 +2944,6 @@
 "kat": ["Sosnowiec", "Gliwice", "Zabrze", "Bytom", "Ruda Śląska"],
 "spi": ["Split", "Zadar", "Iader", "Kaštela", "Šibenik", "Dubrovnik", "Ragusa", "Solin"],
 "rse": ["Waldkraiburg", "Traunreut", "Mühldorf am Inn", "Mühldorf", "Mühldorf a. Inn"],
-"mun": ["München", "Freising", "Dachau", "Germering", "Fürstenfeldbruck", "Olching"],
 "png": ["Parigi", "Kecamatan Pengandaran"],
 "tak": ["Kota Tasikmalaya", "Banjar", "Banjar Patroman", "BJR", "Banjar Pataruman", "Kota Banjar", "Ciamis", "Kecamatan Ciamis", "Banjarsari", "Panumbangan", "Panjalu"],
 "jak": ["Batavia", "Daerah Khusus Ibukota Jakarta", "Bekasi", "Kota Bekasi", "Tangerang", "Tangerang City", "Kota Tangerang", "Tangerang Selatan", "South Tangerang City", "Kota Tangerang Selatan", "South Tangerang", "Tangsel", "Kota Tangeran Selatan", "Depok", "Kota Depok", "Bogor", "Kota Bogor", "Kota Hujan"],
@@ -4098,5 +4096,7 @@
 "bfc": ["वीरेन्द्रनगर"],
 "ith": ["Dhankuta", "धनकुटा"],
 "csa": ["Bhimeshwar", "भीमेश्वर", "Charikot"],
-"tyg": ["त्रियुगा"]
+"tyg": ["त्रियुगा"],
+"mun": ["München", "Freising", "Dachau", "Erding", "Germering", "Fürstenfeldbruck"],
+"dus": ["Wuppertal", "Solingen", "Neuss", "Ratingen", "Velbert"]
 }

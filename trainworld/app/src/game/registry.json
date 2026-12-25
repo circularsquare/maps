@@ -46862,6 +46862,14 @@
       {
         "name": "Triyuga",
         "regionName": "Triyuga region"
+      },
+      {
+        "name": "Munich",
+        "regionName": "Munich region"
+      },
+      {
+        "name": "Dusseldorf",
+        "regionName": "Dusseldorf region"
       }
     ],
     "rule": {
@@ -47181,32 +47189,12 @@
         "gaz|ram": 0,
         "gaz|heb": 0,
         "jer|ram": 0.2,
-        "bdz|lum": 0.6572715986846139,
-        "lum|sbr": 0.9028049811980882,
-        "lum|stc": 0.5548654000122106,
-        "lum|trb": 0.9450975439570952,
         "lie|lum": 0.9716817007223683,
         "lum|nmu": 0.7351109257724863,
         "mcu|shz": 0.08049602513481798,
         "mcu|zho": 0.831353091392722,
         "mcu|zhu": 0.8506985859849385,
-        "aag|frr": 0.770582041380344,
-        "aag|oru": 0.15549539019086228,
-        "brx|frr": 0.6453394647482408,
-        "frr|tgu": 0.569866740687441,
-        "frr|zur": 0.8178646271114401,
         "ins|stg": 0.6622904859619438,
-        "oba|stg": 0.6653373770079413,
-        "oba|tgu": 0.6025935681028828,
-        "oba|zur": 0.18612962350290413,
-        "oru|stg": 0.6311946433482265,
-        "oru|tgu": 0.6843367645043306,
-        "oru|zur": 0.8294408766524958,
-        "rut|tgu": 0.26433634292798125,
-        "rut|zur": 0.27672218956214484,
-        "rve|stg": 0.6342985332010183,
-        "rve|tgu": 0.5997374947642814,
-        "rve|zur": 0.616035819524154,
         "aag|bsr": 0.8304183132696543,
         "aag|dbs": 0.8011331789623614,
         "aag|hat": 0.8837260892530756,
@@ -47255,7 +47243,27 @@
         "vai|veb": 0.8398291248029144,
         "dog|hon": 0.060660164837171175,
         "hon|shz": 0.2952807437929306,
-        "hon|zhu": 0.050367310225768944
+        "hon|zhu": 0.050367310225768944,
+        "aag|frr": 0.7654769773282936,
+        "aag|oru": 0.15043163145405933,
+        "bdz|lum": 0.6405374715941985,
+        "brx|frr": 0.6363609727593036,
+        "frr|tgu": 0.5682006284071814,
+        "frr|zur": 0.8168440374940381,
+        "lum|sbr": 0.9003025016577314,
+        "lum|stc": 0.546115049463591,
+        "lum|trb": 0.94529760553907,
+        "oba|stg": 0.6684102783752883,
+        "oba|tgu": 0.6144146330171872,
+        "oba|zur": 0.1849531933967497,
+        "oru|stg": 0.6373598123526194,
+        "oru|tgu": 0.686571826657597,
+        "oru|zur": 0.8289066132426026,
+        "rut|tgu": 0.27101324325799037,
+        "rut|zur": 0.275171695047694,
+        "rve|stg": 0.6477223599552699,
+        "rve|tgu": 0.6148795997872144,
+        "rve|zur": 0.6152863005871447
       }
     }
   },
@@ -47380,7 +47388,7 @@
         14.789,
         53.27
       ],
-      "localTrips": 15969872.0,
+      "localTrips": 15970495.0,
       "place": 19,
       "country": "DE",
       "realm": "germany"
@@ -48790,7 +48798,7 @@
         51.84
       ],
       "place": 94,
-      "localTrips": 14980735.0,
+      "localTrips": 14885398.0,
       "country": "DE",
       "realm": "germany"
     },
@@ -48815,7 +48823,7 @@
         50.519
       ],
       "place": 95,
-      "localTrips": 10145933.0,
+      "localTrips": 10145764.0,
       "country": "DE",
       "realm": "germany"
     },
@@ -48840,7 +48848,7 @@
         51.244
       ],
       "place": 96,
-      "localTrips": 8537554.0,
+      "localTrips": 8472846.0,
       "country": "DE",
       "realm": "germany"
     },
@@ -49065,7 +49073,7 @@
         54.208
       ],
       "place": 115,
-      "localTrips": 8130160.0,
+      "localTrips": 8130185.0,
       "country": "DE",
       "realm": "germany"
     },
@@ -49090,7 +49098,7 @@
         52.696
       ],
       "place": 116,
-      "localTrips": 3249784.0,
+      "localTrips": 3249790.0,
       "country": "DE",
       "realm": "germany"
     },
@@ -49215,7 +49223,7 @@
         49.098
       ],
       "place": 129,
-      "localTrips": 7027985.0,
+      "localTrips": 7027706.0,
       "country": "DE",
       "realm": "germany"
     },
@@ -49465,7 +49473,7 @@
         49.807
       ],
       "place": 199,
-      "localTrips": 3926638.0,
+      "localTrips": 3926512.0,
       "country": "DE",
       "realm": "germany"
     },
@@ -49740,7 +49748,7 @@
         49.773
       ],
       "place": 216,
-      "localTrips": 4986625.0,
+      "localTrips": 4987252.0,
       "country": "DE",
       "realm": "germany"
     },
@@ -51847,7 +51855,7 @@
       ],
       "place": 817,
       "country": "DE",
-      "localTrips": 1119900.0,
+      "localTrips": 1119892.0,
       "realm": "germany"
     },
     {
@@ -51899,7 +51907,7 @@
       ],
       "place": 834,
       "country": "DE",
-      "localTrips": 562869.0,
+      "localTrips": 562237.0,
       "realm": "germany"
     },
     {
@@ -52029,7 +52037,7 @@
       ],
       "place": 868,
       "country": "DE",
-      "localTrips": 1178692.0,
+      "localTrips": 1178363.0,
       "realm": "germany"
     },
     {
@@ -52055,7 +52063,7 @@
       ],
       "place": 869,
       "country": "DE",
-      "localTrips": 1033733.0,
+      "localTrips": 1034229.0,
       "realm": "germany"
     },
     {
@@ -52133,7 +52141,7 @@
       ],
       "place": 881,
       "country": "DE",
-      "localTrips": 1321522.0,
+      "localTrips": 1321720.0,
       "realm": "germany"
     },
     {
@@ -52341,7 +52349,7 @@
       ],
       "place": 916,
       "country": "DE",
-      "localTrips": 1262528.0,
+      "localTrips": 1261871.0,
       "realm": "germany"
     },
     {
@@ -52523,7 +52531,7 @@
       ],
       "place": 931,
       "country": "DE",
-      "localTrips": 1298616.0,
+      "localTrips": 1298290.0,
       "realm": "germany"
     },
     {
@@ -52549,7 +52557,7 @@
       ],
       "place": 933,
       "country": "DE",
-      "localTrips": 705748.0,
+      "localTrips": 706719.0,
       "realm": "germany"
     },
     {
@@ -52601,7 +52609,7 @@
       ],
       "place": 942,
       "country": "DE",
-      "localTrips": 1087277.0,
+      "localTrips": 1087260.0,
       "realm": "germany"
     },
     {
@@ -57570,7 +57578,7 @@
       ],
       "place": 3977,
       "country": "DE",
-      "localTrips": 1629947.0,
+      "localTrips": 1629868.0,
       "realm": "germany"
     },
     {
@@ -86461,7 +86469,7 @@
       ],
       "place": 6034,
       "country": "DE",
-      "localTrips": 3860467.0,
+      "localTrips": 3861510.0,
       "realm": "germany"
     },
     {
@@ -86487,7 +86495,7 @@
       ],
       "place": 6035,
       "country": "DE",
-      "localTrips": 3400681.0,
+      "localTrips": 3400793.0,
       "realm": "germany"
     },
     {
@@ -86513,7 +86521,7 @@
       ],
       "place": 6036,
       "country": "DE",
-      "localTrips": 2777203.0,
+      "localTrips": 2777391.0,
       "realm": "germany"
     },
     {
@@ -86539,7 +86547,7 @@
       ],
       "place": 6037,
       "country": "DE",
-      "localTrips": 2387692.0,
+      "localTrips": 2387830.0,
       "realm": "germany"
     },
     {
@@ -86565,7 +86573,7 @@
       ],
       "place": 6038,
       "country": "DE",
-      "localTrips": 2336321.0,
+      "localTrips": 2336564.0,
       "realm": "germany"
     },
     {
@@ -86591,7 +86599,7 @@
       ],
       "place": 6039,
       "country": "DE",
-      "localTrips": 2097155.0,
+      "localTrips": 2097013.0,
       "realm": "germany"
     },
     {
@@ -86617,7 +86625,7 @@
       ],
       "place": 6040,
       "country": "DE",
-      "localTrips": 1950574.0,
+      "localTrips": 1952754.0,
       "realm": "germany"
     },
     {
@@ -86643,7 +86651,7 @@
       ],
       "place": 6041,
       "country": "DE",
-      "localTrips": 1459573.0,
+      "localTrips": 1459595.0,
       "realm": "germany"
     },
     {
@@ -86669,7 +86677,7 @@
       ],
       "place": 6042,
       "country": "DE",
-      "localTrips": 1467733.0,
+      "localTrips": 1467911.0,
       "realm": "germany"
     },
     {
@@ -86695,7 +86703,7 @@
       ],
       "place": 6043,
       "country": "DE",
-      "localTrips": 1594455.0,
+      "localTrips": 1594622.0,
       "realm": "germany"
     },
     {
@@ -86721,7 +86729,7 @@
       ],
       "place": 6044,
       "country": "DE",
-      "localTrips": 1229391.0,
+      "localTrips": 1229470.0,
       "realm": "germany"
     },
     {
@@ -86747,7 +86755,7 @@
       ],
       "place": 6045,
       "country": "DE",
-      "localTrips": 1078627.0,
+      "localTrips": 1078452.0,
       "realm": "germany"
     },
     {
@@ -86773,7 +86781,7 @@
       ],
       "place": 6046,
       "country": "DE",
-      "localTrips": 3211445.0,
+      "localTrips": 3211338.0,
       "realm": "germany"
     },
     {
@@ -86799,7 +86807,7 @@
       ],
       "place": 6047,
       "country": "DE",
-      "localTrips": 3265283.0,
+      "localTrips": 3265328.0,
       "realm": "germany"
     },
     {
@@ -86825,7 +86833,7 @@
       ],
       "place": 6048,
       "country": "DE",
-      "localTrips": 2890896.0,
+      "localTrips": 2890777.0,
       "realm": "germany"
     },
     {
@@ -86851,7 +86859,7 @@
       ],
       "place": 6049,
       "country": "DE",
-      "localTrips": 2556321.0,
+      "localTrips": 2556241.0,
       "realm": "germany"
     },
     {
@@ -86877,7 +86885,7 @@
       ],
       "place": 6050,
       "country": "DE",
-      "localTrips": 2599672.0,
+      "localTrips": 2599809.0,
       "realm": "germany"
     },
     {
@@ -86903,7 +86911,7 @@
       ],
       "place": 6051,
       "country": "DE",
-      "localTrips": 2033462.0,
+      "localTrips": 2033381.0,
       "realm": "germany"
     },
     {
@@ -86929,7 +86937,7 @@
       ],
       "place": 6052,
       "country": "DE",
-      "localTrips": 1729735.0,
+      "localTrips": 1729757.0,
       "realm": "germany"
     },
     {
@@ -86955,7 +86963,7 @@
       ],
       "place": 6053,
       "country": "DE",
-      "localTrips": 1491199.0,
+      "localTrips": 1491149.0,
       "realm": "germany"
     },
     {
@@ -86981,7 +86989,7 @@
       ],
       "place": 6054,
       "country": "DE",
-      "localTrips": 1522092.0,
+      "localTrips": 1522070.0,
       "realm": "germany"
     },
     {
@@ -87007,7 +87015,7 @@
       ],
       "place": 6055,
       "country": "DE",
-      "localTrips": 1150874.0,
+      "localTrips": 1150816.0,
       "realm": "germany"
     },
     {
@@ -87033,7 +87041,7 @@
       ],
       "place": 6056,
       "country": "DE",
-      "localTrips": 1113599.0,
+      "localTrips": 1113488.0,
       "realm": "germany"
     },
     {
@@ -87059,7 +87067,7 @@
       ],
       "place": 6057,
       "country": "DE",
-      "localTrips": 892643.0,
+      "localTrips": 892705.0,
       "realm": "germany"
     },
     {
@@ -87085,7 +87093,7 @@
       ],
       "place": 6058,
       "country": "DE",
-      "localTrips": 2844704.0,
+      "localTrips": 2845317.0,
       "realm": "germany"
     },
     {
@@ -87111,7 +87119,7 @@
       ],
       "place": 6059,
       "country": "DE",
-      "localTrips": 1404815.0,
+      "localTrips": 1404837.0,
       "realm": "germany"
     },
     {
@@ -87137,7 +87145,7 @@
       ],
       "place": 6060,
       "country": "DE",
-      "localTrips": 1030771.0,
+      "localTrips": 1030644.0,
       "realm": "germany"
     },
     {
@@ -87163,7 +87171,7 @@
       ],
       "place": 6061,
       "country": "DE",
-      "localTrips": 3115649.0,
+      "localTrips": 3115989.0,
       "realm": "germany"
     },
     {
@@ -87189,7 +87197,7 @@
       ],
       "place": 6062,
       "country": "DE",
-      "localTrips": 2832027.0,
+      "localTrips": 2822649.0,
       "realm": "germany"
     },
     {
@@ -87215,7 +87223,7 @@
       ],
       "place": 6063,
       "country": "DE",
-      "localTrips": 3165406.0,
+      "localTrips": 3169073.0,
       "realm": "germany"
     },
     {
@@ -87241,7 +87249,7 @@
       ],
       "place": 6064,
       "country": "DE",
-      "localTrips": 3007283.0,
+      "localTrips": 3007428.0,
       "realm": "germany"
     },
     {
@@ -87267,7 +87275,7 @@
       ],
       "place": 6065,
       "country": "DE",
-      "localTrips": 2030704.0,
+      "localTrips": 2030891.0,
       "realm": "germany"
     },
     {
@@ -87293,7 +87301,7 @@
       ],
       "place": 6066,
       "country": "DE",
-      "localTrips": 2833230.0,
+      "localTrips": 2832737.0,
       "realm": "germany"
     },
     {
@@ -87319,7 +87327,7 @@
       ],
       "place": 6067,
       "country": "DE",
-      "localTrips": 2659868.0,
+      "localTrips": 2665969.0,
       "realm": "germany"
     },
     {
@@ -87345,7 +87353,7 @@
       ],
       "place": 6068,
       "country": "DE",
-      "localTrips": 1911204.0,
+      "localTrips": 1911349.0,
       "realm": "germany"
     },
     {
@@ -87371,7 +87379,7 @@
       ],
       "place": 6069,
       "country": "DE",
-      "localTrips": 1087651.0,
+      "localTrips": 1087312.0,
       "realm": "germany"
     },
     {
@@ -87397,7 +87405,7 @@
       ],
       "place": 6070,
       "country": "DE",
-      "localTrips": 1188330.0,
+      "localTrips": 1188261.0,
       "realm": "germany"
     },
     {
@@ -87423,7 +87431,7 @@
       ],
       "place": 6071,
       "country": "DE",
-      "localTrips": 2782134.0,
+      "localTrips": 2781936.0,
       "realm": "germany"
     },
     {
@@ -87449,7 +87457,7 @@
       ],
       "place": 6072,
       "country": "DE",
-      "localTrips": 2664162.0,
+      "localTrips": 2664250.0,
       "realm": "germany"
     },
     {
@@ -87475,7 +87483,7 @@
       ],
       "place": 6074,
       "country": "DE",
-      "localTrips": 2404494.0,
+      "localTrips": 2404352.0,
       "realm": "germany"
     },
     {
@@ -87501,7 +87509,7 @@
       ],
       "place": 6075,
       "country": "DE",
-      "localTrips": 1947687.0,
+      "localTrips": 1948481.0,
       "realm": "germany"
     },
     {
@@ -87527,7 +87535,7 @@
       ],
       "place": 6076,
       "country": "DE",
-      "localTrips": 1800098.0,
+      "localTrips": 1800774.0,
       "realm": "germany"
     },
     {
@@ -87553,7 +87561,7 @@
       ],
       "place": 6077,
       "country": "DE",
-      "localTrips": 2590126.0,
+      "localTrips": 2589493.0,
       "realm": "germany"
     },
     {
@@ -87579,7 +87587,7 @@
       ],
       "place": 6078,
       "country": "DE",
-      "localTrips": 2306933.0,
+      "localTrips": 2306921.0,
       "realm": "germany"
     },
     {
@@ -87605,7 +87613,7 @@
       ],
       "place": 6079,
       "country": "DE",
-      "localTrips": 2215713.0,
+      "localTrips": 2215706.0,
       "realm": "germany"
     },
     {
@@ -87631,7 +87639,7 @@
       ],
       "place": 6080,
       "country": "DE",
-      "localTrips": 2105127.0,
+      "localTrips": 2105178.0,
       "realm": "germany"
     },
     {
@@ -87657,7 +87665,7 @@
       ],
       "place": 6081,
       "country": "DE",
-      "localTrips": 1787644.0,
+      "localTrips": 1787516.0,
       "realm": "germany"
     },
     {
@@ -87683,7 +87691,7 @@
       ],
       "place": 6082,
       "country": "DE",
-      "localTrips": 1342410.0,
+      "localTrips": 1342246.0,
       "realm": "germany"
     },
     {
@@ -87709,7 +87717,7 @@
       ],
       "place": 6083,
       "country": "DE",
-      "localTrips": 1629178.0,
+      "localTrips": 1628805.0,
       "realm": "germany"
     },
     {
@@ -87735,7 +87743,7 @@
       ],
       "place": 6084,
       "country": "DE",
-      "localTrips": 1722889.0,
+      "localTrips": 1723114.0,
       "realm": "germany"
     },
     {
@@ -87761,7 +87769,7 @@
       ],
       "place": 6085,
       "country": "DE",
-      "localTrips": 1100319.0,
+      "localTrips": 1100087.0,
       "realm": "germany"
     },
     {
@@ -87787,7 +87795,7 @@
       ],
       "place": 6086,
       "country": "DE",
-      "localTrips": 915798.0,
+      "localTrips": 915620.0,
       "realm": "germany"
     },
     {
@@ -114814,31 +114822,6 @@
       "country": "IL",
       "localTrips": 7330331.0,
       "realm": "levant"
-    },
-    {
-      "id": "dus",
-      "name": "Dusseldorf",
-      "origin": {
-        "lon": 6.7839,
-        "lat": 51.2381
-      },
-      "center": [
-        6.7839,
-        51.2381
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        6.407,
-        50.997,
-        7.343,
-        51.37
-      ],
-      "place": 8525,
-      "country": "DE",
-      "localTrips": 4296844.0,
-      "realm": "germany"
     },
     {
       "id": "pat",
@@ -143285,32 +143268,7 @@
       ],
       "place": 10419,
       "country": "DE",
-      "localTrips": 2286276.0,
-      "realm": "germany"
-    },
-    {
-      "id": "mun",
-      "name": "Munich",
-      "origin": {
-        "lon": 11.5757,
-        "lat": 48.1417
-      },
-      "center": [
-        11.5757,
-        48.1417
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        10.965,
-        47.802,
-        12.128,
-        48.635
-      ],
-      "place": 10420,
-      "country": "DE",
-      "localTrips": 8348176.0,
+      "localTrips": 2278977.0,
       "realm": "germany"
     },
     {
@@ -175283,6 +175241,56 @@
       "country": "NP",
       "localTrips": 1624755.0,
       "realm": "himalaya"
+    },
+    {
+      "id": "mun",
+      "name": "Munich",
+      "origin": {
+        "lon": 11.5757,
+        "lat": 48.1417
+      },
+      "center": [
+        11.5757,
+        48.1417
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        10.965,
+        47.802,
+        12.283,
+        48.635
+      ],
+      "place": 11711,
+      "country": "DE",
+      "localTrips": 8682534.0,
+      "realm": "germany"
+    },
+    {
+      "id": "dus",
+      "name": "Dusseldorf",
+      "origin": {
+        "lon": 6.7839,
+        "lat": 51.2381
+      },
+      "center": [
+        6.7839,
+        51.2381
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        6.407,
+        50.997,
+        7.343,
+        51.4
+      ],
+      "place": 11712,
+      "country": "DE",
+      "localTrips": 5540877.0,
+      "realm": "germany"
     }
   ]
 }
