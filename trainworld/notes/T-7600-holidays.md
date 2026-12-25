@@ -165,4 +165,4 @@ Refused, so the orchestrator's: `hotel_rooms.py`, `market_zones.py --rows` and `
 ### 8. Decided here, and left for later
 - Japan's towns keep their published numbers (her T-3280 call stands). The extra weekend trips stay theirs alone, as today.
 - The share of guests from home: the formula in section 6. It touches only places not on the list.
-- Hotels for Brazil outside the southeast, Syria, Jordan, Lebanon: later, a download needs her OK. The big Brazilian beaches are on the list.
+- Hotels for Brazil outside the southeast, Syria, Jordan, Lebanon, Liechtenstein, Andorra, San Marino: **read 12-25 with her OK**; all 415 extracts are in. Rooms 25,398,394 to 25,707,143, places over usual 1,345 to 1,363. **Brazil's usual rate more than doubled** (0.95 to 2.12 rooms per 1,000), so its southeast gets less extra than when the sizes were solved; Spain +1.3% (Andorra), Israel +4%, every other country under 1%. The sizes are solved again after H3b anyway.
