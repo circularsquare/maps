@@ -23,7 +23,7 @@ diverging one way track" alerts. somehow they iddn't cover this case. this feels
 
 **Rule row R58**, old: "A paired track end or one-way single that no train move uses, either way, at a two-sided non-station node shows the converging or diverging badge."
 New, in plain words (she asked for rules without terms, 12-25): "Away from stations, a red warning shows where a track joins others but no train can go between them. Track ends that aren't joined show none."
-**Waits for her yes** (`notes/asks.json`, "One-way warning rule").
+**Her yes, 12-25:** "i think this rule is fine". "Others" stays plural: where a track splits, it warns only when no train can get from it to any of the tracks it joins.
 
 ## Done
 

@@ -6,6 +6,8 @@ track clearly clips through the existing platform. thats not good. it should ben
 Files in `artifacts/trainworld/scratch/t7828/`: both saves, the diagnostics, and scripts that replay her clicks on day 66 (`r2.mjs`, `joined-arcs.mjs`, `replay.mjs`, `load.mjs`). A builder copies them to its own scratch folder and changes
 the WASM and save paths.
 
+Later, told the cause: "oh ok. yeah i guess there wasn't really a bug then, it was just a slightly unintuitive ramping behavior." Kept, since the same cause makes the curve tighter (115 km/h beside a 160 km/h line).
+
 ## Cause (replayed on her save)
 
 - The new track isn't on the platform's level. It is one level up (8 m) from about 490 m before Pasig River Ferry, over the platform, to the river. The line beside it stays on the ground past the station and climbs 180 m after it. A

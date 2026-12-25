@@ -65,6 +65,7 @@ saves have stay out of the row. The new wording goes into `docs/track-rules.md` 
 
 - 12-25, Auto-build crossovers off, a new stop whose way on existing track is slow (T-7727 C): "yeah we should do whats consistent". So it goes in on existing track and the usual offer comes with the minutes saved.
   Later that day: "anyone whos using auto build off probably doesn't really want to rely on auto crossovers so we should mostly juts be looking at whats already there idk".
+- 12-25, the one-way warning only between joined tracks (R58, T-7829): "i think this rule is fine".
 - 12-25, C builds only the selection when there is one (T-6172): "yeah sure"
 - 12-25, line variants (T-5456): "line variants is like a p4 some day thing to think about again..."
 - 12-23, when the game adds a crossover: "if we need to add an auto crossover for the line to run, yeah of course we should add an auto crossover. if we don't need it / it doesnt save much time then we shouldn't. what would
