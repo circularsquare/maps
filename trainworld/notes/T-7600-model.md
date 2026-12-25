@@ -80,6 +80,16 @@ Every long trip, by any way of travelling, is one of four kinds.
   from abroad), Innsbruck 0.86M. On Japan's towns it misses by 1.9x, worse than one figure for all (1.7x). Better on trial: rooms in place of hotels,
   staying visitors, no country average taken off: Las Vegas 38,000, Innsbruck 102,000, miss 1.5x. No hotel data for Jordan, Syria, Lebanon.
 
+## For income by region (a later step)
+
+- What it does: richer regions make more faraway trips (income to the power 0.7), poorer ones fewer, averaged inside each country, so country
+  totals stay. Residents' income, never GDP (output where people work). Research: scratch t7600/s2/income2/report.md (12-24).
+- **Source proposed: the World Bank's Subnational Poverty and Inequality Database** (Sept 2026; household surveys, 141 economies, about 2,200 regions,
+  CC BY 4.0; 17.6 MB and shapes of 104 MB), with national figures for China (must: the database has it whole), the EU, Britain, the US, Japan and
+  Korea. Its own regional values are not checked yet. Not usable: Global Data Lab and the grid built on it (non-commercial).
+- Income / country, official: Beijing 2.08, Shanghai 2.16, London 1.41, Mississippi 0.70, Moscow 2.23, Jakarta 1.60, Okinawa 0.76. Trips at 0.7: Beijing 1.67x, London 1.27x.
+- Nothing downloaded; put to her 12-24.
+
 ## How close it is (exact count, 126 countries)
 
 | Typical country is off by | Today | New model |
