@@ -47,4 +47,4 @@ The same searches over fewer corners. The second look is at most 17 small fits, 
 - No other expected result changes; if one does, stop and ask.
 - Left alone: a curve made of different radii still gives a corner each. Nobody has hit that.
 
-Stops and waypoints: not touched. Files: `wasm/beside.rs#cut`, `#beside_ends`, `wasm/beside_tests.rs`. About 50 minutes. Second check `notes/T-7828-check2.md`: pass with fixes, all in above. The first plan (copy the neighbour's heights) failed its check, `notes/T-7828-check.md`.
+Stops and waypoints: not touched. Files: `wasm/beside.rs#cut`, `#beside_ends`, `wasm/beside_tests.rs`. About 50 minutes. Second check `notes/T-7828-check.md`: pass with fixes, all in above. The first plan (copy the neighbour's heights) failed its check, `notes/T-7828-check1.md`.
