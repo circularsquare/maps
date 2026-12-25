@@ -72,7 +72,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Driving times inside a zone follow winding roads but use flat-land speeds, so cars beat trains by more than they should in hilly places. Trips between zones already slow down on slopes. Found 12-24 planning Nepal; Switzerland and others may be affected, not measured.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-3764-himalaya.md 'Terrain'
-- T-7741 [P3] {L:world-tooling} Zones building together can't trip over half-registered neighbors
+- T-7741 [P3] {L:world-tooling} Zones building together can't trip over half-registered neighbors (taking, 2026-12-25, agent t7741)
   - Context: A new zone's entry in the game's zone list has no country until its whole batch is registered. A zone with an airport nearby that builds in that gap fails. Nepal's Triyuga did on 12-24; a retry fixes it, but costs another run.
   - Goal: A zone's entry always has its country, so builds in one batch never fail this way
   - Other: pipeline/enrich_airports.py neighbour_zones; market_rows.py fills the country in last
@@ -552,7 +552,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the app and the sim each decide where a bus stop may go. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can promise a stop the click refuses.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
-- T-7749 [P3] {L:track-simplify} The sim says which drawn line a train runs on
+- T-7749 [P3] {L:track-simplify} The sim says which drawn line a train runs on (taking, 2026-12-25, agent t7749)
   - Context: From the bug fix review (T-7746): the app guesses in about 110 lines how trains' paths pair with drawn lines (matchRunRows). First check whether the sim holds both just after a stop is removed; if not, the guess is needed and this closes.
   - Goal: matchRunRows is gone and trains stay on their line just after an edit, or the check says why it can't go
   - Other: notes/T-7746-drawing.md family 3
@@ -940,7 +940,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Measured 12-24: the track compiler had 34 s of work and waited 146 s more, mostly for a core. Planning scripts and probes run at normal priority on the cores builds claimed, without claiming any. A separate compile check before each filtered test run costs 30 to 42 s and is thrown away.
   - Goal: World jobs, planning and scratch scripts run at idle priority, below builds, and a filtered test run has no separate check before it
   - Other: notes/T-7775.md; notes/build-waits-2026-12-24.md fixes B, D and F; the full check before a report stays
-- T-7776 [P1] {L:checks} Checks that cost agents time get quicker
+- T-7776 [P1] {L:checks} Checks that cost agents time get quicker (taking, 2026-12-25, agent t7776)
   - Context: Anita 12-24: look at all our checks, drop them or make them faster. These parts still check the same things: the source gates take 22 s about 200 times a day; two quick reads run before each main review; the nightly nearly fills its 90 minutes; rowDot.test.ts fails on master.
   - Goal: The source gates take about 6 s, the quick reads run beside the main review, the nightly has room to spare, and the interface tests pass and run somewhere
   - Other: notes/checks-review-2026-12-24.md; drop the changed-outside-your-launch reminder in gates.mjs (her yes, 12-24); the test naming and doc length rules stay
