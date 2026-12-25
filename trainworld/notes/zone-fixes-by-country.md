@@ -71,6 +71,9 @@ and T-5059 (land in the wrong zone). The entries are the task texts as they stoo
 - T-7123 [P3] {L:region-redraws} Four zone fixes in Madrid west, Uzbekistan, Dazhou and Chicago
   - Context: 4 reports from 4 players, 12-14 to 12-18: Madrid's west edge (Peguerinos, El Pimpollar) is in no zone, Almalyk is split and part of Samarkand is missing, Dazhou and Dachuan are one city, Chicago and Lake County are separate. T-3843 and T-5059 are nearest and name none. Reach: few each.
   - Goal: Each of the four places is in the zone players expect.
+- Tashkent (tas) opens south of the city, its centre off the top of the screen: registry `center` is 69.2106, 41.1947 (a copy of `origin`), the
+  city is near 69.25, 41.31. Move `center` only, never `origin` (151 zones already have the two apart). Needs no rebuild: do it with the next
+  registry change. From report r-098ecfaa, 2026-12-23.
 
 ### Pakistan
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
