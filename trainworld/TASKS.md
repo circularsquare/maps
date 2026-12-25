@@ -765,15 +765,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
-  - Other: notes/one-stop-model-plan.md landing 2; after T-7782
-- T-7782 [P1] {L:track-rework} A waypoint is held by the stop it follows
+  - Other: notes/one-stop-model-plan.md landing 2; after T-7727 B
+- T-7782 [P1] {L:track-rework} A waypoint names the stop it follows
   - Context: Stops sit in a line's stop list and waypoints beside it with a note of which stops they sit between, so every stop change has to find them again. About 17 of 22 waypoint tasks since 11-30 came from this. Anita 12-24: 'we need this to be better'.
-  - Goal: Moving or removing a stop carries its waypoints along with no repair step, and every line on the held saves runs the same route
-  - Other: notes/one-stop-model-plan.md landing 3; old saves converted on load; own plan being written
+  - Goal: A waypoint names the stop it follows, set when stops are written with no repair after each route; every line on the held saves runs the same route
+  - Other: notes/T-7782-plan.md; after T-7727 B and the 0.5.2 update; one-way loops take off waypoints that only fit the other direction (her yes, 12-24)
 - T-7783 [P2] {L:track-rework} One message adds, drops or moves a stop or waypoint
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
-  - Other: notes/one-stop-model-plan.md landing 4; after T-7782
+  - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet

@@ -2,7 +2,7 @@
 
 Asked by Anita 2026-12-24: "theres probably more we could do to make waypoints consistent with stops so that we stop having to implement things twice". Read-only study: nothing was built or run. Line counts and hours are estimates from reading.
 No landing adds a refusal or makes a GOALS.md goal less true. Rule rows added, reworded or removed: 0.
-
+**Corrected the same day (notes/T-7782-plan.md):** storing waypoints inside `RunStop` (section 3, landing 3) does not end simpler. T-7782 instead keeps the list and names each waypoint's stop in its own run: 125 out, 70 in, no save change, after T-7727 B and the next update. T-7781 and T-7783 need only T-7727 B. Whole set: about 525 out and 315 in, about 6.5 h, not the totals in section 5. Where the text below differs, T-7782-plan.md holds. Anita said yes to the last question: such waypoints come off.
 **Invariant:** a line is two runs of places in order; a place is a station or a spot on a track, and one path picks, prices, previews, commits, offers, undoes and saves a place.
 
 ## Where it stands
