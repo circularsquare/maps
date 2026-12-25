@@ -663,8 +663,7 @@ export interface IntercitySelection {
   ends: PlaceFlows;
   /** share of the selected squares that the market has sites for (1 = all) */
   matched: number;
-  /** T-1229: each shown purpose's everyday outings across a zone line alone, which the purpose
-   * filter draws as the far end (the longer trips and the commutes have no entry) */
+  /** The long trips and each shown purpose’s outings across a zone line, for the filtered far end. */
   byPurpose?: Map<PurposeKey, { starts: PlaceFlows; ends: PlaceFlows }>;
 }
 

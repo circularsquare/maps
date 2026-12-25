@@ -25,7 +25,7 @@ import { BUBBLE_ALPHA, bubbleSchemeKey, purposeColour3, purposeSchemeOn, setBubb
 import { dealFlows } from "../game/farChunks";
 import { GROUP_SAMPLE_SIDE, openFarTrip, tripOpenedFrom, type TripPlaces } from "../game/trip";
 import { compass, stationNameNear } from "../game/places";
-import { PURPOSE_CLASS, type PurposeFilter } from "../game/purposes";
+import { PURPOSE_CLASS, PURPOSES, type PurposeFilter } from "../game/purposes";
 import { tripWords } from "../game/tripText";
 import type { BubbleEnd, CommutersOneWay, Selection } from "../game/types";
 import { display, purposeFilter, selection, mapShade, selectMode, shownDayPhrase, tool } from "../game/ui";
@@ -39,7 +39,7 @@ import { logShare, modeBar, purposeLines, type PurposeSplit } from "./modeBar";
 import { addFinder, discAt, pointerAt, type Pointer } from "./demandHover";
 import { bubbleLevel, LINE, type DemandOverlay } from "./demandOverlay";
 import { anchor, anchorShift, kAtY, toLocal, type Anchor } from "./geo";
-import { purposeRows, ROW_PURPOSES, rowModes } from "./purposeRows";
+import { purposeRows, rowModes } from "./purposeRows";
 import { totalFlows, type Shared } from "./selectionTotal";
 
 
@@ -1124,18 +1124,18 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
 
   /** T-3510: the selection's purpose rows with its trips with other places (map/purposeRows.ts); its
    * local rows alone when every purpose's legs cannot be had for one result after a few tries; null
-   * while a solve is under way, when a purpose's regional part may lag all purposes' (each is kept
-   * apart while the workers are busy) and the difference would show as inter-city trips: the rows
+   * while a solve is under way, when the purposes may be from different rounds. The rows
    * on show stay, and the result's final asks again (`refreshPick`) */
   const regionalRows = async (sel: Extract<Selection, { kind: "commuters" }>, f: Flows, parts: Parts | undefined): Promise<PurposeTrips[] | null> => {
     for (let tries = 0; tries < 5; tries++) {
       if (!demandView.peek()?.final || demandUpdating.peek()) return null;
-      const [all, ...ms] = await Promise.all([cellModes("all"), ...ROW_PURPOSES.map((k) => cellModes(k))]);
+      const ms = await Promise.all(PURPOSES.map(({ key }) => cellModes(key)));
+      const first = ms[0];
       if (selection.peek() !== sel) return f.purposes;
-      if (all && ms.every((m) => m && m.version === all.version && m.day === all.day)) {
-        const by = new Map(ROW_PURPOSES.map((k, i) => [k, ms[i]!]));
+      if (first && ms.every((m) => m && m.version === first.version && m.day === first.day)) {
+        const by = new Map(PURPOSES.map(({ key }, i) => [key, ms[i]!]));
         const legs = (m: CellModes, key: PurposeFilter) => rowModes(selectionLegs(m, sel, key, parts));
-        return purposeRows(f.purposes, legs, all, by, all.day);
+        return purposeRows(f.purposes, legs, by, first.day);
       }
       await new Promise((done) => setTimeout(done, 1500));
     }

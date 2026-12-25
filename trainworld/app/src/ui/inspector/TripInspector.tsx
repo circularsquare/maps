@@ -432,6 +432,7 @@ export function TripInspector() {
   if (!sel.to) return head;
   if (market) return <>{head}<MarketTrip m={market} /></>;
   const trip = v?.trip;
+  if (!trip && v?.purpose === "longer" && !v.asking && !v.failed) return <>{head}<p class="muted">{tr("purposeBreakdown.noTrips")}</p></>;
   if (!trip) return <>{head}<p class="muted">{v?.failed ? tr("tripInspector.failed") : v?.asking ? tr("tripInspector.asking") : tr("cityInspector.calculating")}</p></>;
   if (trip.outside) return <>{head}<p class="muted">{tr("tripInspector.outside")}</p></>;
   const t = trip.periods[q];

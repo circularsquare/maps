@@ -499,8 +499,6 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
       view.setDiscs("inter", null);
       return;
     }
-    // the regional market has no purposes: its bubbles show for all purposes only (T-158, T-305);
-    // the inspector keeps the numbers
     const filter = purposeFilter.peek();
     // (always drawn otherwise: the setting to hide them went with T-222)
     const shown = filter === "all";
@@ -518,8 +516,6 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
       renderCities(sel?.kind === "city" ? sel.city : null);
       return;
     }
-    // T-1229: a local purpose filter draws that purpose's own everyday outings across a zone line
-    // as the far end (the longer trips stay under all purposes)
     const flows = !current ? undefined : shown ? current.flows : current.by?.get(filter as PurposeKey)?.[current.end === "work" ? "ends" : "starts"];
     if (!current || !flows || mode) {
       view.setDiscs("inter", null);

@@ -1894,6 +1894,7 @@
   "purposes.intercity": "Name of the purpose that holds the longer trips between cities.",
   "purposes.all": "The purpose filter's choice that shows every purpose.",
   "purposes.airportWord": "The airport purpose written lowercase inside a sentence, before \"trips\": \"airport trips\".",
+  "purposes.longWord": "The adjective before trip or trips in a count or hover, as in 15 long trips.",
   "purposeSplit.label": "Screen-reader label of the thin bar splitting riders by trip purpose. parts: the purpose lines joined with semicolons, each from purposeSplit.words.",
   "purposeSplit.words": "Hover on one segment of the riders-by-purpose bar, and one item of its screen-reader label. name: the purpose, \"Commute\"; share: \"42%\"; unit: what is counted, \"riders\" or \"boardings in Boston\".",
   "realmOverlay.clickLoad": "Hover tag row under a region's name on the map, for a region not loaded yet.",

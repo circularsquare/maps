@@ -109,7 +109,8 @@ export function selectionFlows(v: Float64Array, ctx: SumsCtx): Omit<IntercitySel
     const [x, y] = world.fromLonLat(centres[2 * p], centres[2 * p + 1]);
     return { x, y };
   };
-  const flows = (dir: number, longer: boolean, kinds: number[]): PlaceFlows => {
+  const flows = (dir: number, purpose: PurposeFilter, kinds: number[]): PlaceFlows => {
+    const longer = purpose === "all" || purpose === "longer", commute = purpose === "all";
     const places: PlaceTrips[] = [];
     const zones: ZoneTrips[] = [];
     // the everyday outings of `kinds` by far zone, then by place
@@ -131,7 +132,7 @@ export function selectionFlows(v: Float64Array, ctx: SumsCtx): Omit<IntercitySel
     let all = 0, rail = 0, air = 0, car = 0, walk = 0;
     for (let p = 0; p < P; p++) {
       const o = 1 + 8 * p + 4 * dir;
-      const ca = longer ? v[tail + 4 * p + 2 * dir] ?? 0 : 0, cr = longer ? v[tail + 4 * p + 2 * dir + 1] ?? 0 : 0;
+      const ca = commute ? v[tail + 4 * p + 2 * dir] ?? 0 : 0, cr = commute ? v[tail + 4 * p + 2 * dir + 1] ?? 0 : 0;
       const lo = longer ? LONG_LEGS * v[o] : 0, lr = longer ? LONG_LEGS * v[o + 1] : 0;
       const x = cp.get(p);
       const a = lo + ca + (x?.[0] ?? 0), r = lr + cr + (x?.[1] ?? 0), w = x?.[2] ?? 0;
@@ -146,20 +147,19 @@ export function selectionFlows(v: Float64Array, ctx: SumsCtx): Omit<IntercitySel
     for (let z = 0; z < nz; z++) {
       const r = r0 + w * z, l = r + 4 + 2 * dir, c = r + 8 + 2 * dir;
       const e = cz.get(z);
-      const a = (longer ? LONG_LEGS * v[l] + v[c] : 0) + (e?.[0] ?? 0);
-      if (a > 0) zones.push({ ...marketToWorld(v[r + 1], v[r + 2]), place: v[r + 3], gid: v[r], all: a, rail: (longer ? LONG_LEGS * v[l + 1] + v[c + 1] : 0) + (e?.[1] ?? 0), ...(e && e[2] > 0 ? { walk: e[2] } : {}) });
+      const a = (longer ? LONG_LEGS * v[l] : 0) + (commute ? v[c] : 0) + (e?.[0] ?? 0);
+      if (a > 0) zones.push({ ...marketToWorld(v[r + 1], v[r + 2]), place: v[r + 3], gid: v[r], all: a, rail: (longer ? LONG_LEGS * v[l + 1] : 0) + (commute ? v[c + 1] : 0) + (e?.[1] ?? 0), ...(e && e[2] > 0 ? { walk: e[2] } : {}) });
     }
     return { all, rail, air, car, ...(walk > 0 ? { walk } : {}), places: places.sort((a, b) => b.all - a.all), zones: zones.sort((a, b) => b.all - a.all) };
   };
   const every = CROSS_KINDS.map((_, i) => i);
-  // the filter's far end for each shown purpose: its kinds' outings alone (school counts university)
   const byPurpose = new Map<PurposeKey, { starts: PlaceFlows; ends: PlaceFlows }>();
-  for (const key of new Set(CROSS_KINDS.map((k) => shownKey(EVERYDAY_KEYS[k])))) {
+  for (const key of new Set<PurposeKey>(["longer", ...CROSS_KINDS.map((k) => shownKey(EVERYDAY_KEYS[k]))])) {
     const ks = every.filter((i) => shownKey(EVERYDAY_KEYS[CROSS_KINDS[i]]) === key);
-    const starts = flows(0, false, ks), ends = flows(1, false, ks);
+    const starts = flows(0, key, ks), ends = flows(1, key, ks);
     if (starts.all > 0 || ends.all > 0) byPurpose.set(key, { starts, ends });
   }
-  return { starts: flows(0, true, every), ends: flows(1, true, every), matched: v[0], byPurpose };
+  return { starts: flows(0, "all", every), ends: flows(1, "all", every), matched: v[0], byPurpose };
 }
 
 /** A station's longer-trip rail riders (game/demand.ts `IntercityStation`, T-118) from each member

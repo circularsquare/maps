@@ -159,8 +159,8 @@ function addAir(modes: Float32Array, n: number, i: number, v: number, flip: bool
 }
 
 /** T-3503: `regLegs`' kinds: longer trips (bit 0), commutes (bit 1), each everyday kind (bit 2 + k) */
-const REG_COMMUTES = 2;
-const REG_ALL = 3 | EVERYDAY_KEYS.reduce((b, _, k) => b | (1 << (2 + k)), 0);
+const REG_LONG = 1, REG_COMMUTES = 2;
+const REG_ALL = REG_LONG | REG_COMMUTES | EVERYDAY_KEYS.reduce((b, _, k) => b | (1 << (2 + k)), 0);
 /** T-3503: a zone's 600 m squares (market metres), each cell's square and its share of it at each end */
 interface ZoneSq { xy: Float32Array; sq: Uint32Array; share: Float32Array }
 /** A bare zone's everyday legs per solving worker's periods (T-325), in `byMask`'s order. */
@@ -546,7 +546,8 @@ export class DemandQueries {
       // T-3503: the purpose's trips with other places (airports' at their terminals, by the local legs, which find the
       // terminals in the old orientation: T-4658)
       const flip = air && !terminals, local = !air ? null : flip ? await gather(true) : modes.slice(), reg = this.regionalAt(city, at.late);
-      if (!(await this.regionalInto(modes, city, other, reg, kinds.reduce((b, k) => b | (1 << (2 + k)), 0), flip))) return null;
+      const mask = purpose === "longer" ? REG_LONG : kinds.reduce((b, k) => b | (1 << (2 + k)), 0);
+      if (!(await this.regionalInto(modes, city, other, reg, mask, flip))) return null;
       if (air && !(local && await this.airportAcross(modes, local, cells, city, other, reg, flip))) return null;
       if (!stillShown(other, city, version, day)) return null;
       return { ...cellModesOf(version, day, modes), ...(bare ? this.shareless(city) : {}) };

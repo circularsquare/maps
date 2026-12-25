@@ -52,7 +52,7 @@ import { display, purposeFilter, selection, shade, shownDayPhrase, theme as colo
 import type { LineInput, Selection } from "../game/types";
 import { lineGroups } from "../game/lineGroups";
 import { demandView } from "../game/demand";
-import { purposeName } from "../game/purposes";
+import { purposeBeforeTrips } from "../game/tripText";
 import { forecast } from "../game/format";
 import { activeCity } from "../game/cities";
 import { zoneAt } from "../game/zones";
@@ -617,7 +617,7 @@ function lineTag(l: LineInput, s: Shown, drawn: number, at: number): TipLine[] {
   const day = dailyRiders(dv, l.id, l.stops, k, purpose);
   if (day === null) return [name];
   const count = t("trackHover.riders", { n: day < 0.5 ? "0" : forecast(day), when: shownDayPhrase.peek() });
-  return purpose === "all" ? [name, count] : [name, count, t("trackHover.tripsOnly", { purpose: purposeName(purpose) })];
+  return purpose === "all" ? [name, count] : [name, count, t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) })];
 }
 
 export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void {

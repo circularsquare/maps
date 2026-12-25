@@ -1279,7 +1279,10 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   area pair between the two ends, the selection's areas weighted as the bubbles weigh them,
   each pair's choice worked out as the solve does (every pair rail can serve, sampled or not),
   added up by its trips; and the commutes between zones and everyday outings between them, so the
-  total is the inter-city bubble's count [T-880]. The panel: the trips a day and the distance
+  total is the inter-city bubble's count [T-880]. With Long trips selected, the explorer excludes
+  commutes and everyday outings. Before the first line runs, for two clicks in the same city, or
+  when the pair has no long trips, it shows "No trips in this scope". A positive count below half
+  a trip still reads "Under one long trip" [T-7841]. The panel: the trips a day and the distance
   (every kind in legs, there and back, between two places or from a selection: a long trip, which the
   market holds one way, counts twice, `LONG_LEGS` in `game/purposes.ts` [T-5594]; from a selection, only
   the trips of the residents of the end they start at [T-5624]; with commutes or

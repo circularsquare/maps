@@ -2,7 +2,7 @@ import { activeCity, cityById, viewedZone } from "../game/cities";
 import { cityDemandViews } from "../game/demand";
 import { zoomedOut } from "../map/intercityView";
 import { loadProgress, tripsOff } from "../game/loading";
-import { asFilter, FILTER_PURPOSES, purposeColour } from "../game/purposes";
+import { asFilter, PURPOSES, purposeColour } from "../game/purposes";
 import { useState } from "preact/hooks";
 import { display, inClickOrder, purposeFilter, setDisplay, type MapRow } from "../game/ui";
 import { guideFolding, guideOpened } from "../game/guide";
@@ -185,7 +185,7 @@ export function PurposeSelect() {
       onPointerDown={() => setMouse(true)} onKeyDown={() => setMouse(false)} onBlur={() => setMouse(false)}
       onChange={(e) => { purposeFilter.value = asFilter((e.currentTarget as HTMLSelectElement).value); }}>
       <option value="all">{t("demandSelector.allPurposes")}</option>
-      {FILTER_PURPOSES.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+      {PURPOSES.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
     </select>
   </label>;
 }

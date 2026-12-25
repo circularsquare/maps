@@ -49,7 +49,7 @@ are any: the hover bars, the top bar's and the Cities tab's transit share bars (
 length graph, a selection's rows and the trip explorer. No legend entry.
 
 **Purpose colours** [T-142, T-143, T-192]: work blue, school and university blue-green,
-social/leisure purple, shopping/errands red, airport olive, medical pink, attractions orange [T-263] (CIEDE2000 22 apart at the
+social/leisure purple, shopping/errands red, airport olive, medical pink, attractions orange, Long trips dark green [T-7841] (CIEDE2000 22 apart at the
 closest pair), the same in the pie, bars, filter swatch and purpose split.
 
 ## The demand selector and purpose filter
@@ -84,16 +84,15 @@ closest pair), the same in the pie, bars, filter swatch and purpose split.
   is still loading the hover says "Loading Boston, 37%" [T-149]. Over dead space they say "Nothing
   modelled here" [T-318].
 - **Purpose filter** [T-158, T-192, T-305; `game/purposes.ts`]: a dropdown at the end of the bar (not shown on a phone, which has the settings tab's Purpose choice only [T-2548]):
-  All purposes (default), Work, School, Errands, Leisure, Medical, Airports, Attractions [T-263,
-  T-1253]. School and university are one shown purpose everywhere, "School", though the model keeps
+  All purposes (default), Work, School, Errands, Leisure, Medical, Airports, Attractions, Long trips
+  [T-7841]. School and university are one shown purpose everywhere, "School", though the model keeps
   them apart (`membersOf`). With one chosen, a swatch in its colour sits before the name, the
   control takes the accent border, and every demand drawing counts that purpose only: line widths,
-  station circles, the bubbles and their hovers ("12,400 school trips per day at
+  the bubbles and their hovers ("12,400 school trips per day at
   homes here"), a selection's own and far-end bubbles, the track tag. Scales stay as they are, so
-  purposes stay comparable. Work is every zone's commutes (commutes between zones included); the
-  others are each zone's everyday layer, with their outings across a zone line [T-1229]: under
-  Shopping and errands the far end holds those errands' places in the next zone too. Inter-city
-  trips are not an option: they show only under All purposes. Train fill and crowding always
+  purposes stay comparable. Work includes commutes between zones. Long trips counts the regional
+  market's long trips there and back, including in the trip explorer. The everyday purposes
+  include outings across a zone line [T-1229]. Station circles, train fill and crowding always
   count everyone.
   A selection's counts and far-end places follow the filter; its pie and timing charts keep every
   purpose. Switching purpose clears the bubbles until that purpose's are ready. Not remembered.
@@ -181,7 +180,7 @@ hover and clicks. They do not enlarge the station's click target.
   commute's work end (`IntercityApi::zone_legs_day`), and its cells their share of it by their own
   commuters at that end, so a selected bubble's count is its far end's, local and regional.
   Under the purpose filter each purpose counts its own: Work the market's commutes, the
-  everyday purposes their outings across a zone line, longer trips only under All purposes.
+  everyday purposes their outings across a zone line, Long trips the longer journeys in both directions.
   Rail is rail, walking walking, the car and the plane driving; the legs between zones on two
   landmasses with no plane (T-2216; the place's own and near places' zones, commutes and outings)
   that rail does not carry are Not traveling, as the city's figures count them. The all-mode legs need no
@@ -387,12 +386,11 @@ riders counters keep their own smoothing (Live feel).
   split (Train, Walking, Driving, and Not traveling where it has any, its hover "No road joins their two ends", T-2215; the
   far-end bubbles show Not traveling the same way, T-2256); no list of far-end places and no inter-city trips by place (the far end is on the map only) [T-1668]; for a single area the closest stations from its trip-weighted centre
   [T-312, [ui-inspectors.md](ui-inspectors.md)]; purpose counts and shares for Work, School,
-  Errands, Leisure, Airports, Medical, Attractions and Inter-city trips [T-142, T-192, T-263, T-1253,
+  Errands, Leisure, Airports, Medical, Attractions and Long trips [T-142, T-192, T-263, T-1253,
   T-3510] that add up to the selection's trip legs under All purposes: each purpose with its
   trips with other places (Work the commutes across a zone line, the everyday purposes their
-  outings across one), Inter-city trips the longer trips with other places (what all purposes'
-  legs hold beyond every purpose's; `map/purposeRows.ts`); Not traveling counts with driving; with a
-  purpose pie and legend following All modes / Train only (hover: "Work: 12,400 trip legs per day,
+  outings across one), Long trips the same legs as the filtered bubbles (`map/purposeRows.ts`).
+  Not traveling counts with driving. The purpose pie and legend follow All modes / Train only (hover: "Work: 12,400 trip legs per day,
   48%"; a zero-trip scope shows an empty neutral disc); hovers state the scope (matched public
   schools and degree-granting colleges, commercial airports with connecting passengers and staff
   left out, OSM hospitals, clinics, doctors and dentists, Wikidata attractions sized by visitor figures or by page views; private schools are not modelled).
@@ -415,8 +413,8 @@ inspector lists no commuters or inter-city riders [T-1812].
 
 - Neither a station's inspector [T-1812] nor a local bubble's [T-1668] has an "Inter-city trips"
   section.
-- On the map a bubble selection's are always drawn (no setting), except under a local purpose
-  filter, which draws only that purpose's outings across a zone line [T-1229] (none under Work,
+- On the map a bubble selection's far end shows only long trips under Long trips. Under a local purpose
+  filter it shows only that purpose's outings across a zone line [T-1229] (none under Work,
   Airport and Attractions): the far end of its own end (Homes: where the trips go; Destinations:
   where they come from; Total: both summed by place and zone, hover "to and from" [T-1903]). Every kind
   is counted in legs, there and back, a long trip twice (`selectionFlows`, `LONG_LEGS`) [T-5594]: Homes has the trips

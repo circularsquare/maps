@@ -2,7 +2,7 @@
 
 import { capitalise, price, toShown } from "./format";
 import { t, tDurationMin, tNumber, type MessageKey } from "../i18n";
-import { purposeWords, type PurposeFilter } from "./purposes";
+import { purposeWords, type PurposeFilter, type PurposeKey } from "./purposes";
 import type { TripLeg } from "./trip";
 import { wholePeople } from "./ridden";
 import { lineVehicle } from "./world";
@@ -137,6 +137,8 @@ export function equation(terms: Term[], total = terms.reduce((s, x) => s + x.per
 export const roundTo = (shares: number[], n: number | null, pooled = -1): number[] => (n ? wholePeople(shares, n, pooled).map((p) => p / n) : shares);
 
 const kind = (f: PurposeFilter) => (f === "all" ? "all" : "purpose");
+
+export const purposeBeforeTrips = (key: PurposeKey): string => capitalise(purposeWords(key));
 
 /** "trips", "errands trips": the purpose before the word. */
 export const tripWords = (f: PurposeFilter): string => t("tripText.tripsWords", { kind: kind(f), words: f === "all" ? "" : purposeWords(f) });

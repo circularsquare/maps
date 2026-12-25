@@ -15,7 +15,7 @@ import { fareWeight } from "./income";
 import { stationNameNear } from "./places";
 import type { Flows } from "./demand";
 import { PERIODS } from "./periods";
-import { EVERYDAY_KEYS, FILTER_PURPOSES, LONG_LEGS, shownKey, type PurposeFilter, type PurposeKey } from "./purposes";
+import { EVERYDAY_KEYS, LONG_LEGS, PURPOSES, shownKey, type PurposeFilter, type PurposeKey } from "./purposes";
 import type { CommutersOneWay, Selection } from "./types";
 import { MARKET_TRIP_LAYOUT, TRIP_LAYOUT } from "../workers/demandProtocol";
 import { lineVehicle, stationNames, stationsById, world } from "./world";
@@ -723,7 +723,7 @@ export function tripMix(f: Flows, far: Uint32Array, filter: PurposeFilter): Trip
     return { rail, walk, drive, none };
   };
   const purposes: TripMix["purposes"] = [];
-  for (const { key } of FILTER_PURPOSES) {
+  for (const { key } of PURPOSES) {
     if (filter !== "all" && key !== filter) continue;
     const fe = f.byPurpose?.get(key);
     if (fe) purposes.push({ key, ...sum(fe) });

@@ -1906,6 +1906,7 @@
   "purposes.intercity": "Long trips",
   "purposes.all": "All purposes",
   "purposes.airportWord": "airport",
+  "purposes.longWord": "long",
   "purposeSplit.label": "By purpose: {parts}",
   "purposeSplit.words": "{name}: {share} of {unit}",
   "realmOverlay.clickLoad": "Click to load",

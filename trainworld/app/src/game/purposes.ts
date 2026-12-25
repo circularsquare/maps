@@ -44,22 +44,18 @@ export const PURPOSES: { key: PurposeKey; name: string }[] = [
   { key: "longer", get name() { return t("purposes.intercity"); } },
 ];
 
-/** The purposes the map's filter offers (T-305, Anita): the inter-city trips are left out, so
- * they show under all purposes only. */
-export const FILTER_PURPOSES = PURPOSES.filter((p) => p.key !== "longer");
-/** A filter value as the filter can hold it: the inter-city trips fall back to all purposes. */
-export const asFilter = (v: string): PurposeFilter => (FILTER_PURPOSES.some((p) => p.key === v) ? (v as PurposeKey) : "all");
+export const asFilter = (v: string): PurposeFilter => PURPOSES.find((p) => p.key === v)?.key ?? "all";
 
 export const purposeName = (key: PurposeFilter): string => (key === "all" ? t("purposes.all") : PURPOSES.find((p) => p.key === key)?.name ?? key);
 
 /** "work", "errands", "airport": the purpose inside a sentence, before "trips". */
-export const purposeWords = (key: PurposeKey): string => (key === "airport" ? t("purposes.airportWord") : lowerWord(purposeName(key)));
+export const purposeWords = (key: PurposeKey): string => {
+  if (key === "airport") return t("purposes.airportWord");
+  if (key === "longer") return t("purposes.longWord");
+  return lowerWord(purposeName(key));
+};
 
-// Purpose colours are independent of the UI theme. Green is reserved for future events.
-// School and university (shown as "School") share school's blue-green since T-192; with university's amber gone the
-// closest pair (CIEDE2000) is medical and social at 22, then errands and medical 24, work and
-// social or school 24 (T-142 had airport 19 from university). Attractions' orange (T-263) is 24
-// from airport and inter-city trips, 28 from errands.
+// Purpose colours are independent of the UI theme.
 const COLOUR: Record<PurposeKey, string> = {
   work: "#3978c6",
   school: "#168b91",
@@ -69,7 +65,7 @@ const COLOUR: Record<PurposeKey, string> = {
   airport: "#a8a032",
   medical: "#e98abd",
   attractions: "#d9822b",
-  longer: "#8a817b",
+  longer: "#2f6b3a",
 };
 
 /** A purpose's colour by its key. */

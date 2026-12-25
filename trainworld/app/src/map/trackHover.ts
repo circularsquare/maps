@@ -14,7 +14,8 @@ import type { Map as MlMap } from "maplibre-gl";
 import { clock } from "../game/clock";
 import { PERIOD_CODE } from "../game/periods";
 import { demandView, lineLoadsFor, type DemandView } from "../game/demand";
-import { purposeName, type PurposeFilter } from "../game/purposes";
+import type { PurposeFilter } from "../game/purposes";
+import { purposeBeforeTrips } from "../game/tripText";
 import type { LineInput, WorldView } from "../game/types";
 import { ask, display, isBuildTool, purposeFilter, selection, shownDay, shownDayPhrase, tool } from "../game/ui";
 import { world } from "../game/world";
@@ -105,7 +106,7 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
   if (day === null) return traffic ? [name, t("trackHover.calculating")] : [name];
   const count = t("trackHover.riders", { n: day < 0.5 ? "0" : forecast(day), when: shownDayPhrase.peek() });
   // the purpose filter (T-158) says what it counted
-  const out: TipLine[] = purpose === "all" ? [name, count] : [name, count, t("trackHover.tripsOnly", { purpose: purposeName(purpose) })];
+  const out: TipLine[] = purpose === "all" ? [name, count] : [name, count, t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) })];
   if (!traffic) return out;
   // T-2007: the stretch's average load, every purpose's riders against the day's trips at the rated load
   const st = w?.lineStats[l.id];
@@ -156,7 +157,7 @@ function busRows(ov: Overlay, w: WorldView, line: number, px: number, py: number
   const day = dv ? dailyRiders(dv, l.id, l.stops, k, purpose) : null;
   if (day !== null) {
     out.push(t("trackHover.riders", { n: day < 0.5 ? "0" : forecast(day), when: shownDayPhrase.peek() }));
-    if (purpose !== "all") out.push(t("trackHover.tripsOnly", { purpose: purposeName(purpose) }));
+    if (purpose !== "all") out.push(t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) }));
   } else if (view === "traffic") out.push(t("trackHover.calculating"));
   if (view === "speed") {
     const v = ov.renderer.buses.speedAt(ov, px, py, line);
@@ -420,7 +421,7 @@ function edgeRiders(n: NetworkBuffers, edge: number, on: LineInput[]): string[] 
     sum += day;
   }
   const count = t("trackHover.riders", { n: sum < 0.5 ? "0" : forecast(sum), when: shownDayPhrase.peek() });
-  return purpose === "all" ? [count] : [count, t("trackHover.tripsOnly", { purpose: purposeName(purpose) })];
+  return purpose === "all" ? [count] : [count, t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) })];
 }
 
 function lineOnEdge(n: NetworkBuffers, edge: number): boolean {
