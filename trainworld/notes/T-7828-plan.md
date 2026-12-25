@@ -1,0 +1,48 @@
+# T-7828: track drawn beside a curve gets one curve, so its ramps fit
+
+**Her words, 12-25 afternoon** (Manila, saves day 66 and 70, diagnostics 51): "if i try to extend it with one click past pasig ferry station, past the river that it has to ramp over, then i zoom into pasig ferry station, oh no, the
+track clearly clips through the existing platform. thats not good. it should bend aroudn it, like it usually does. (it does handle it properly on the next station, comandante.)"
+
+Files in `artifacts/trainworld/scratch/t7828/`: both saves, the diagnostics, and scripts that replay her clicks on day 66 (`r2.mjs`, `joined-arcs.mjs`, `replay.mjs`, `load.mjs`). A builder copies them to its own scratch folder and changes
+the WASM and save paths.
+
+## Cause (replayed on her save)
+
+- The new track isn't on the platform's level. It is one level up (8 m) from about 490 m before Pasig River Ferry, over the platform, to the river. The line beside it stays on the ground past the station and climbs 180 m after it. A
+  station moves out only tracks on its own level (R87), so nothing bends. Comandante St is past the river, where the track is down again.
+- It climbs early because no ramp fits later on. The neighbour's curve is one 1,796 m curve, stored as several short arcs, cut where its own ramp and joints are. `beside.rs` `cut` makes one corner of each arc, and a ramp has to
+  fit inside the arcs it meets (`bridge.rs` `slice`). `lay` finds no place, `route.rs` lifts the clicked end instead (`raise_end`), and the track stays up all the way to the river.
+- The same short corners give the new track a 925 m curve beside the neighbour's 1,796 m one, so trains would be held slower there.
+- 5 first clicks by 10 second clicks: 27 of 50 are up at Pasig. Plain routes over the same ground, not beside: 0 of the 17 that were laid.
+- **The fix, tried through the present game's own route call**: the laid corners given back as clicked corners raise it again wherever it was raised; with the arcs of one curve joined into one corner, all 16 pairs tried stay
+  on the ground at Pasig.
+
+## What the player will see
+
+Track drawn beside a curve follows it as one smooth curve, climbs just before the river as any track does, and bends round the platforms it passes on the ground.
+
+## The change
+
+1. `cut`: arcs that run on from one another become one arc before corners are made of them: one corner where the tangents at its two ends cross.
+   - **Same curve** is judged in the plane, by curvature and centre: turning the same way, and the joined arc within 0.02 m of the stored ones all along. Ground radii differ a little with latitude, so they aren't compared; the corner's
+     ground radius comes from the plane radius at the joined arc's middle, as `cut` does now.
+   - **A straight of a few centimetres between them** (from rounding when a curve was split) doesn't part them, by that same 0.02 m.
+   - **A joined curve turning more than 90 degrees** (`PI / 2`, as `tangent_arc` has it) is cut into the fewest equal arcs of at most that.
+   - **What lays today still lays**: one longer corner can leave a start that comes in less room, or a tight inside curve too little easing. Where `beside_ends` finds no clean line with the arcs joined, it looks once more with them as stored.
+2. Nothing else: the ramp search, the spread, the bundle, the strings and what a save stores stay. **No rule row changes** (R87, R89, R90 hold as written).
+3. No other code joins arcs (checked), so `cut` is the one place.
+4. The comment at `beside_ends` naming T-1722 stays true.
+
+## Edit time
+
+The same searches over fewer corners. The second look is at most 17 small fits, only where the first finds nothing. No count.
+
+## Done
+
+- Her clicks, replayed as `r2.mjs` does (5 by 10): none that is laid is up at Pasig, none refused that master lays, and the new track moves out round its platform as at Comandante St. Its curve there is within 1% of the neighbour's
+  radius plus or minus the spacing. One screenshot at Pasig on her save, zoomed in as hers.
+- `beside_ends_inside_a_curve` extended (a new test would need a rule row): beside a curve stored as three arcs, one of them ramped, on the inside and the outside, the new track has one corner there.
+- No other expected result changes; if one does, stop and ask.
+- Left alone: a curve made of different radii still gives a corner each. Nobody has hit that.
+
+Stops and waypoints: not touched. Files: `wasm/beside.rs#cut`, `#beside_ends`, `wasm/beside_tests.rs`. About 50 minutes. Second check `notes/T-7828-check2.md`: pass with fixes, all in above. The first plan (copy the neighbour's heights) failed its check, `notes/T-7828-check.md`.

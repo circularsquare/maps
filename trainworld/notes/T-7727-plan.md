@@ -52,7 +52,8 @@ trainworld/sim/src/track/wasm/turns.rs#lay_input#turnbacks_enabled,trainworld/si
    - **Terminal scissors are a rule, not a time saver**: `terminal_scissors` does not read the gate and D2 stays word for word. Buying a Terminal lays them as before.
    - The offer still comes up, with its price, for a way 1.5 times longer or 2 minutes slower.
 2. **Existing track first where the gate or Auto-build says no**: with `auto_xo` off, a place on existing track wins over one that needs a new crossover, and a slow way there brings the offer the game already makes
-   ("A crossover would save {line} {time} here", with "Keep this way"). Her words, 12-25: "yeah we should do whats consistent". It stays master's **one loop** over the places, lowest floor first, not a pass over all of them on existing track and then another: where no
+   ("A crossover would save {line} {time} here", with "Keep this way"). Her words, 12-25: "yeah we should do whats consistent", then "anyone whos using auto build off probably
+   doesn't really want to rely on auto crossovers so we should mostly juts be looking at whats already there idk". It stays master's **one loop** over the places, lowest floor first, not a pass over all of them on existing track and then another: where no
    place works on existing track, the first of two passes would search every place with no limit (line 28 has 100, at about 4.5 G each).
    - Until a trip is found, exactly master's work. Once a trip on existing track is found, no crossover is priced any more, and its price is the limit. While only a trip over new crossovers is found, crossovers are priced
      under its price, and existing track is searched up to 2 minutes over it. So the added work is on existing track alone: the places whose floor lies within those 2 minutes, and a limit 2 minutes wider for places already searched that have no trip there.

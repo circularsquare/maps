@@ -284,3 +284,10 @@ meanwhile.
 - Her words: 12-23 12:55: "what do we think about very long detours? at a high level, what are the failures of our models and what might a general catch all solution look like?" 12-24 19:48: "people do often have routes that go on
   long detours and we should try to improve their experience somehow. ... do we understand why some of these people are getting detours, why they expect non detour, and why our system fails to give them the direct eoute?"
 - Causes so far: a missing crossover (T-7751), tracks joined with directions that disagree (T-7736, T-7767), a stand-in platform the line never passes (T-7764). T-7681 makes the line say where the detour is.
+
+## One-way warning where no tracks meet
+
+- Her words: 12-25: "we've arleady fixed many cases of false "unusable diverging one way track" alerts. somehow they iddn't cover this case. ... we should come up with a simple general solution." Case: one track deleted from each of
+  two double pieces, on opposite sides, so the two singles left end 4 m apart.
+- Claimed fixes: T-6085 (12-10, a loose end), T-6141 (12-11, 137 badges on her Tallinn save), T-6251 (12-11, wrong-way turnbacks).
+- Why they didn't hold: each excused one shape, and the test still counted any single one-way track at a joint without asking whether it is joined to anything. Open: T-7829. Closes when she says so on 8800.

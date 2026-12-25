@@ -15,6 +15,8 @@ track tasks need fewer runs. Look back at that around 2027-01-01.
 
 She has the page on all track work (`notes/track-overview.md`) and answered: "ok can drop those 5 and fold those 16". Done the same day in `TASKS.md`. She didn't comment on the
 order; no objection, so it holds. T-6172 (Construct on a selection, her 12-25 12:40) is planned and checked, handed to the orchestrator, after t7681.
+Her three from 12-25 afternoon are planned: T-7828 (track drawn beside a curve gets one curve, so its ramp fits and it bends round platforms), T-7829 (one-way warning only between joined tracks), T-7830 (blueprint look in the
+Platforms picture). When each lands, replay or look at her Pasig River Ferry case before asking her to test.
 Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a design with a picture.
 
 ## Waiting on her
@@ -38,11 +40,26 @@ Nothing.
 "we should just build them ther ight way to start". Work that could grow is bounded from the code with the worst save's counts. Where only a run can tell, that piece alone is step 1, counted against master before
 the rest is built, and the plan says what is built instead. T-7727 has the pattern (its section 6).
 
+## When I use helpers (her 12-25: "have a think about what sorts of thing su should use subagents for and what not, and like write that down so u can be consistent")
+
+Why it matters: I'm one long session, so everything I read pushes out what I know about her and the design. A helper reads it and I keep the answer.
+
+- **A helper does it**: finding where something lives and how it works now, when I don't know the files; replaying her bug on her save (load, replay the clicks, list where it goes wrong); going through old tasks, notes, saves or player
+  reports for one question; a second bug or ask in the same message, at the same time as the first.
+- **I do it**: talking with her; her words and what they mean; the rule and the design; the plan; anything that takes about five calls or fewer; the few lines of code a design rests on, read myself even when a helper found them.
+- **Rule of thumb**: once I can write the question in a few lines and the answer fits in 30, it goes to a helper. If I've made about eight calls on one question and am still searching, I stop and hand it over with what I've ruled out.
+- **Several things in one message**: sort them first. Each lookup or replay that stands alone goes out in the first minute, and I keep the hardest.
+- **The brief**: her words, the files and saves, what I've ruled out, what to report, "read only, no builds". It asks what happens and where. My guess goes in as a guess.
+- **The answer**: I check the one claim the plan rests on before I plan on it.
+- **Which**: Sonnet to find or list; Opus for a cause nobody knows yet. The same helper for follow-ups. Two at most at a time, reading only. Plan checks go to Gemini, as `docs/orchestrator/plan-check.md` says.
+- What 12-25 showed: the Platforms picture lookup took a helper one minute. I did the Manila replay myself, and its output filled most of a context.
+
 ## Her decisions on track
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)
 
 - 12-25, Auto-build crossovers off, a new stop whose way on existing track is slow (T-7727 C): "yeah we should do whats consistent". So it goes in on existing track and the usual offer comes with the minutes saved.
+  Later that day: "anyone whos using auto build off probably doesn't really want to rely on auto crossovers so we should mostly juts be looking at whats already there idk".
 - 12-25, C builds only the selection when there is one (T-6172): "yeah sure"
 - 12-25, line variants (T-5456): "line variants is like a p4 some day thing to think about again..."
 - 12-23, when the game adds a crossover: "if we need to add an auto crossover for the line to run, yeah of course we should add an auto crossover. if we don't need it / it doesnt save much time then we shouldn't. what would
