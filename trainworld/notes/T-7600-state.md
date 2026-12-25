@@ -549,5 +549,8 @@ Suggested order to her: research pass, then build the rule with a guard for (2),
   landings 0, A, B, C and income by region as the step after; tell the trips abroad session that zone_ag, zone_at and --abroad are not needed.
 - 12-24, late: **SETTLED.** Handed to the world data orchestrator (local_312917bf-651e-49c6-8677-91e910ff3148) with C held; the trips abroad session asked for its landings,
   open questions and data passes. Next, mine: the joint order (what lands now, what is held, hotfixes during the switch days) in notes/T-7600-plan.md.
+- 12-24, late: holiday places have no planner of their own ("i dont have a holiday planner. does that need additional planning"). Told her: mostly covered, I
+  finish it here. Running: the strength test (how many residents a visitor is worth; s2/tourists/). Open after it: strength, share of foreigners, country totals we may
+  ship, the missing hotel files (Brazil outside the southeast, Syria, Jordan, Lebanon; downloads need her OK).
 - For the plan, and for the world data orchestrator when the design is settled (not before): longtrip_fit sorts
   under-250 km trips by centre distance, so the US and Japan shorter levels were fitted to a mismeasured band.
