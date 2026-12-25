@@ -190,10 +190,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7744 [P2] {L:edit-speed} Hovering a waypoint on a loop is quick
   - Context: On the big player save a waypoint hover on loops costs 117 to 285 billion instructions (30 s and more). Loops have no floor, so every place is fully priced, and mirror_of compares every stretch of a lap with every other. Planned (notes/T-7744-plan.md); after T-7724, before T-7727 landing B.
   - Goal: The hover answers within a few seconds
-- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
+- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick (taking, 2026-12-24, agent t7777)
   - Context: Anita 12-24: 'lets try to fix those long waits'. On the big save, pointing at a waypoint on the 166-stop line takes about 47 s on a free core and holds up every click. Every place on the line is priced, though T-7735's estimate rules out nearly all of them.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
   - Other: notes/T-7777-plan.md; T-7744 keeps the loops
+- T-7778 [P2] {L:edit-speed} The platform button of a one-way station is quick
+  - Context: T-7724 made pointing at such a station quick, but its platform button still prices 51 places on the big save's line 50 at station 4991: about 60 s for two clicks. One side can't reach its platform at the best place, so every place is tried, and no estimate holds for those tries.
+  - Goal: A click on the platform button of a one-way station takes under about 2 seconds on either side
+  - Other: notes/T-7724.md; after T-7724 and T-7744
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -372,7 +376,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route keeps ending at the station it was drawn to, also when that station was blueprint
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section
-- T-7691 [P2] {L:other-modes} {goal:T6} Every kind of train is one row in one table (taking, 2026-12-24, agent t7691)
+- T-7691 [P2] {L:other-modes} {goal:T6} Every kind of train is one row in one table
   - Context: Landing 1 of the new modes plan (T-7581, checked 12-24): speeds, car room, prices and limits of each train type stand in several places today. One type table holds them; no figure changes. Later landings add types and kinds as rows.
   - Goal: Speed, room, price and limits of every train type are read from one table, with no change in any game
   - Other: Plan: notes/T-7581-plan.md landing 1; notes/T-7581-check3.md
@@ -517,7 +521,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7731 [P3] {L:schematic-layout} Remove the schematic's unused layout stages (taking, 2026-12-24, agent t7731)
+- T-7731 [P3] {L:schematic-layout} Remove the schematic's unused layout stages
   - Context: layout.ts and blocks.ts still hold stage A, placeBlocks, DISTORT, LAYOUT and LAYOUT_R2, which nothing calls (a docs review and T-7696's reading). Players see nothing; it saves reading.
   - Goal: They are gone and the schematic draws the same
 - T-7592 [P2] {L:releases} Last two New York checks and old Rust tests go
@@ -886,7 +890,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: brief.py --files none counts as no files named, so overlap.mjs refuses the start whenever another tree holds save.rs or net.rs. On 12-24 two docs jobs waited hours for that.
   - Goal: A job that says it touches no code starts at once
   - Other: checks/overlap.mjs, the hotspots rule
-- T-7775 [P1] {L:landings} Builders wait far less for Rust builds
+- T-7775 [P1] {L:landings} Builders wait far less for Rust builds (taking, 2026-12-24, agent t7775)
   - Context: Anita 12-24: 'if something is holding up many agents for substantial periods of time we reallyneed to be looking into it at high priority'. On 12-24 about 31 of 57 builder hours went to waiting on builds and runs; a Rust test build takes 5 to 19 minutes, and edit-work on the big save went from 3 to 10-30 min.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
