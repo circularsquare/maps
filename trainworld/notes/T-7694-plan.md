@@ -95,38 +95,37 @@ Files: tools/ops/snaptrack.py and app/public/track.js, with its tag in app/index
 old `anitabuilder-track` database in her browser is left alone.
 
 ## Production files
-
-- trainworld/sim/src/track/params.rs#TRACK_SPECS#NEXT_TRACK_SPECS#NEXT_TRAIN_TYPES#use_next_rules#TrackKind#TrainType#kind_tests (new: NEXT_TRACK_SPECS, NEXT_TRAIN_TYPES, use_next_rules)
-- trainworld/sim/src/app_tables.rs#render_ts
-- trainworld/sim/src/track/wasm/tram_tests.rs#t7694_next_rules_take_a_15_m_tram_curve (new function)
-- trainworld/app/src/game/trackSpecs.ts#*
-- trainworld/app/src/game/trackBuild.ts#*
-- trainworld/app/src/game/trackBuild.test.ts#* (new)
-- trainworld/app/src/game/trackStorage.ts#*
-- trainworld/app/src/game/buildInfo.ts#CHANNEL
-- trainworld/app/src/game/account.ts#apiChoice
-- trainworld/app/src/game/sharedSave.ts#FIELDS#readChecked
-- trainworld/app/src/workers/saveFile.ts#SaveHeader#HEADER_FIELDS#isNewerSave#copyTrackGames#listSlots
-- trainworld/app/src/workers/clockSaveOpen.ts#header
-- trainworld/app/src/workers/clock.worker.ts#dispatch
-- trainworld/app/src/workers/clockClient.ts#init
-- trainworld/app/src/workers/protocolEdits.ts#ToClock
-- trainworld/app/src/workers/cacheWrite.worker.ts#*
-- trainworld/app/src/workers/demandClientCache.ts#postMessage
-- trainworld/app/src/workers/realRoute.worker.ts#ToRouter#apiReady#handle
-- trainworld/app/src/map/realSnap.ts#post
-- trainworld/app/src/map/streetSnap.ts#router
-- trainworld/app/src/map/ghostLocal.ts#warmGhostLocal
-- trainworld/app/vite.config.ts#define
-- trainworld/app/index.html
-- trainworld/app/public/track.js
-- trainworld/tools/ops/snaptrack.py
-- trainworld/tools/agent_cargo.py
-- trainworld/tools/test_agent_cargo.py
-- trainworld/docs/architecture.md
-- trainworld/docs/code-map.md
-- trainworld/docs/track-and-service.md
-- trainworld/docs/track-rules.md
+- `trainworld/sim/src/track/params.rs#TRACK_SPECS#NEXT_TRACK_SPECS#NEXT_TRAIN_TYPES#use_next_rules#TrackKind#TrainType#kind_tests` (new: NEXT_TRACK_SPECS, NEXT_TRAIN_TYPES, use_next_rules)
+- `trainworld/sim/src/app_tables.rs#render_ts`
+- `trainworld/sim/src/track/wasm/tram_tests.rs#t7694_next_rules_take_a_15_m_tram_curve` (new function)
+- `trainworld/app/src/game/trackSpecs.ts#*`
+- `trainworld/app/src/game/trackBuild.ts#*`
+- `trainworld/app/src/game/trackBuild.test.ts#*` (new)
+- `trainworld/app/src/game/trackStorage.ts#*`
+- `trainworld/app/src/game/buildInfo.ts#CHANNEL`
+- `trainworld/app/src/game/account.ts#apiChoice`
+- `trainworld/app/src/game/sharedSave.ts#FIELDS#readChecked`
+- `trainworld/app/src/workers/saveFile.ts#SaveHeader#HEADER_FIELDS#isNewerSave#copyTrackGames#listSlots`
+- `trainworld/app/src/workers/clockSaveOpen.ts#header`
+- `trainworld/app/src/workers/clock.worker.ts#dispatch`
+- `trainworld/app/src/workers/clockClient.ts#init`
+- `trainworld/app/src/workers/protocolEdits.ts#ToClock`
+- `trainworld/app/src/workers/cacheWrite.worker.ts#*`
+- `trainworld/app/src/workers/demandClientCache.ts#postMessage`
+- `trainworld/app/src/workers/realRoute.worker.ts#ToRouter#apiReady#handle`
+- `trainworld/app/src/map/realSnap.ts#post`
+- `trainworld/app/src/map/streetSnap.ts#router`
+- `trainworld/app/src/map/ghostLocal.ts#warmGhostLocal`
+- `trainworld/app/vite.config.ts#define`
+- `trainworld/app/index.html`
+- `trainworld/app/public/track.js`
+- `trainworld/tools/ops/snaptrack.py`
+- `trainworld/tools/agent_cargo.py`
+- `trainworld/tools/test_agent_cargo.py`
+- `trainworld/docs/architecture.md`
+- `trainworld/docs/code-map.md`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/track-rules.md`
 
 ## Tests
 

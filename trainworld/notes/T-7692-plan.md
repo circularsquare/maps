@@ -85,27 +85,26 @@ symbols: TRAM_BRAKE
 `Run::brake` and `Run.tram` go too; their names live on elsewhere, so the check can't list them.
 
 ## Production files
-
-- trainworld/sim/src/track/params.rs#Motion#TrainSpec#TRAIN#HIGH_SPEED#TRAM#MONORAIL#BRAKE#TRAM_BRAKE (new: Motion)
-- trainworld/sim/src/track/profile.rs#*
-- trainworld/sim/src/track/service.rs#Run
-- trainworld/sim/src/track/service/build.rs#build_run#hold_plan#run_profile_planned#same_build#same_track
-- trainworld/sim/src/track/net/edit.rs#line_type#run_type (new: run_type)
-- trainworld/sim/src/track/net/cycle.rs#CycleInput#CycleRuns#Leg#plain_cycle#fixture_path
-- trainworld/sim/src/track/net/aims.rs#order_floor
-- trainworld/sim/src/track/net/cycle_tests.rs#CycleRuns
-- trainworld/sim/src/track/tests.rs#high_speed_acceleration_takes_the_third_band
-- trainworld/sim/src/track/wasm/balloon_tests.rs#CycleRuns
-- trainworld/sim/src/track/wasm/cycle_price_tests.rs#CycleRuns#t6348_reversal_at_own_stop_out_of_order
-- trainworld/sim/src/track/wasm/limits_tests.rs#a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly
-- trainworld/sim/src/track/wasm/order_table_tests.rs#CycleRuns
-- trainworld/sim/src/track/wasm/stubturn_tests.rs#CycleRuns
-- trainworld/sim/src/track/wasm/tram_tests.rs#CycleRuns#a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track
-- trainworld/sim/src/track/wasm/turns_tests.rs#turn_quote#planned
-- trainworld/sim/src/track/wasm/tests/fleet_tests.rs#t7691_type_rows_hold_todays_values
-- trainworld/docs/track-and-service.md
-- trainworld/wiki/train-speed.md
-- trainworld/wiki/read/train-speed.md
+- `trainworld/sim/src/track/params.rs#Motion#TrainSpec#TRAIN#HIGH_SPEED#TRAM#MONORAIL#BRAKE#TRAM_BRAKE` (new: Motion)
+- `trainworld/sim/src/track/profile.rs#*`
+- `trainworld/sim/src/track/service.rs#Run`
+- `trainworld/sim/src/track/service/build.rs#build_run#hold_plan#run_profile_planned#same_build#same_track`
+- `trainworld/sim/src/track/net/edit.rs#line_type#run_type` (new: run_type)
+- `trainworld/sim/src/track/net/cycle.rs#CycleInput#CycleRuns#Leg#plain_cycle#fixture_path`
+- `trainworld/sim/src/track/net/aims.rs#order_floor`
+- `trainworld/sim/src/track/net/cycle_tests.rs#CycleRuns`
+- `trainworld/sim/src/track/tests.rs#high_speed_acceleration_takes_the_third_band`
+- `trainworld/sim/src/track/wasm/balloon_tests.rs#CycleRuns`
+- `trainworld/sim/src/track/wasm/cycle_price_tests.rs#CycleRuns#t6348_reversal_at_own_stop_out_of_order`
+- `trainworld/sim/src/track/wasm/limits_tests.rs#a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly`
+- `trainworld/sim/src/track/wasm/order_table_tests.rs#CycleRuns`
+- `trainworld/sim/src/track/wasm/stubturn_tests.rs#CycleRuns`
+- `trainworld/sim/src/track/wasm/tram_tests.rs#CycleRuns#a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track`
+- `trainworld/sim/src/track/wasm/turns_tests.rs#turn_quote#planned`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#t7691_type_rows_hold_todays_values`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/wiki/train-speed.md`
+- `trainworld/wiki/read/train-speed.md`
 
 The wiki's tram braking marker becomes the `TRAM` row's `brake`; the page reads the same. The docs say the factor is the type's, at 1.0 for all.
 
