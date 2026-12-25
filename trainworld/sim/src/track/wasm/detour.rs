@@ -1,14 +1,11 @@
-//! T-5055 (Stage 3 of notes/T-3975-split.md): crossover offer when a line's own edit leaves it running a long way
-//! round for want of a crossover.
-//!
-//! Runs ONLY on the edited line's own stop/platform/via/route edit (invoked from `run_line_turnbacks_kind`
-//! after a rail edit succeeds), never on track-edit reroutes of other lines. With automatic crossovers on the edit has
-//! laid what pays already (`lay_edit`); else the player builds the crossover(s) or keeps the longer route.
-//! T-5415: the long way round is measured on the line's whole cycle (`route_cycle`), as it stands against the cheapest
-//! proposed cycle (`propose_cycle`), so the detour and the turnbacks are priced by one rule.
+//! The line view measures each hop against usable track. Crossover offers compare whole cycles.
 
 use super::*;
-use crate::track::net::{Candidates, Cycle};
+use crate::track::net::{line_runs_once, path_key, with_key, Candidates, Cycle, CycleRuns, LineView};
+use crate::track::vias::HopVia;
+
+const HOP_RATIO: f64 = 1.5;
+const HOP_EXTRA_M: f64 = 2000.0;
 
 /// Detour length ratio trigger: offer when the line's cycle is >= 1.5x as long as the one with crossovers.
 pub(super) const DETOUR_LEN_RATIO: f64 = 1.5;
@@ -17,6 +14,42 @@ pub(super) const DETOUR_TIME_S: f64 = 120.0;
 
 /// One stop-to-stop hop of a live run path.
 pub(in crate::track::wasm) type RunHop = (u32, u32, Vec<PathEntry>);
+
+struct Hop<'a> {
+    from: u32,
+    to: u32,
+    arrival: Option<PathEntry>,
+    path: &'a [PathEntry],
+    onward: &'a [PathEntry],
+}
+
+// A pass can precede the visit to the same station. Use the service walk's entry and waypoint indices.
+pub(in crate::track::wasm) fn active_hops<'a>(served: &[bool], vias: &'a [(usize, HopVia)]) -> impl Iterator<Item = (usize, usize, Option<usize>)> + 'a {
+    let active: Vec<_> = (0..served.len()).filter(|&k| served[k]).collect();
+    (1..active.len()).filter_map(move |i| {
+        let (a, b) = (active[i - 1], active[i]);
+        (!vias.iter().any(|v| (a..b).contains(&v.0))).then(|| (a, b, active.get(i + 1).copied()))
+    })
+}
+
+fn line_hops(net: &Network, d: &LineData, cycle: &CycleRuns, mut visit: impl FnMut(Hop)) {
+    let back = d.back.as_ref().map_or(&[][..], |b| &b.path[..]);
+    let paths = [&d.path[..], back];
+    for (run, path) in paths.into_iter().enumerate() {
+        let stops = cycle.runs[run];
+        let visits = crate::track::runs::run_visits(net, cycle, run, path);
+        let prior = if closed(&d.stops) { path } else { paths[1 - run] };
+        for (i, j, k) in active_hops(&visits.served, cycle.vias[run]) {
+            let (start, end) = (visits.at[i] as usize, visits.at[j] as usize);
+            let next = k.map_or(end, |k| visits.at[k] as usize);
+            visit(Hop {
+                from: stops[i], to: stops[j],
+                arrival: path[..start].last().or_else(|| prior.last()).copied(),
+                path: &path[start..end], onward: &path[end..next],
+            });
+        }
+    }
+}
 
 fn split_run_hops(net: &Network, stops: &[u32], own: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
     if stops.len() < 2 || path.is_empty() {
@@ -29,6 +62,76 @@ fn split_run_hops(net: &Network, stops: &[u32], own: &[u32], path: &[PathEntry],
     };
     let active: Vec<(usize, u32)> = stops.iter().enumerate().filter(|&(k, _)| stopped[k]).map(|(k, &st)| (at[k], st)).collect();
     active.windows(2).filter(|w| w[0].0 < w[1].0 && w[1].0 <= path.len()).map(|w| (w[0].1, w[1].1, path[w[0].0..w[1].0].to_vec())).collect()
+}
+
+pub(in crate::track::wasm) fn detour_place(net: &Network, view: LineView, arrival: Option<PathEntry>, short: &[PathEntry], onward: &[PathEntry]) -> Option<u32> {
+    let arrival = arrival.filter(|&p| net.hop_track_ok(view, p))?;
+    let mut tracks = vec![arrival];
+    let mut place = None;
+    for (i, &step) in short.iter().chain(onward).enumerate() {
+        let at_stop = i == 0 || i == short.len();
+        let leads = |p, step| {
+            let same = with_key(step, path_key(p));
+            // A stop may cut a stub leg whose track runs the other way in the ordinary move table.
+            let standing = at_stop && path_edge(p) == path_edge(step);
+            net.moves_from(p).map(|(q, _)| q).chain(net.stub_from(p))
+                .filter(move |&q| with_key(step, path_key(q)) == q)
+                .chain(standing.then_some(same))
+                .filter(move |&q| net.hop_track_ok(view, q))
+        };
+        let mut next: Vec<_> = tracks.iter().copied().flat_map(|p| leads(p, step)).collect();
+        if next.is_empty() {
+            // A second obstruction, or a turn no track can make, would make a single ring misleading.
+            // A one-sided branch may only be joined in the opposite direction.
+            let joined = |a, b| net.hop_tracks(view, a).any(|p| leads(p, b).next().is_some());
+            if place.is_some() || i >= short.len()
+                || !(joined(tracks[0], step) || joined(net.reverse_entry(step), net.reverse_entry(tracks[0]))) {
+                return None;
+            }
+            place = Some(net.path_nodes(step).0);
+            next.extend(net.hop_tracks(view, step));
+        }
+        next.sort_unstable();
+        next.dedup();
+        tracks = next;
+    }
+    place
+}
+
+#[wasm_bindgen]
+impl TrackApi {
+    /// Rows of from, to, actual m, shortest m, junction lon/lat (NaN if absent), point count and lon/lat pairs.
+    pub fn line_detours(&self, id: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        let mut out = vec![];
+        if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) || self.line_broken(id) {
+            return out;
+        }
+        let Some(d) = net.line_data(id) else { return out };
+        if line_runs_once(&d) {
+            return out;
+        }
+        let edit = net.edit_from(id);
+        let view = edit.see(net, &d);
+        let tram = net.line_tram(id);
+        let frame = net.frame();
+        let Some(input) = CycleInput::of(net, id, &d, view) else { return out };
+        line_hops(net, &d, &input.runs(), |h| {
+            let real = h.path.iter().map(|&p| net.entry_len(p)).sum::<f64>();
+            let limit = (real / HOP_RATIO).min(real - HOP_EXTRA_M);
+            let Some((least, short)) = net.least_hop_m(h.from, h.to, tram, view, limit) else { return };
+            let place = detour_place(net, view, h.arrival, &short, h.onward);
+            let (lng, lat) = place.map_or((f64::NAN, f64::NAN), |n| frame.to_lonlat(net.node_x[n as usize], net.node_y[n as usize]));
+            let windows: Vec<[f64; 2]> = short.iter().map(|&p| net.path_window(p).unwrap().into()).collect();
+            let pts = super::service::sample_path_points(net, &short, &windows, [None; 2], super::runrows::ALT_STEP_M);
+            out.extend([h.from as f64, h.to as f64, real, least, lng, lat, (pts.len() / 2) as f64]);
+            for pt in pts.chunks_exact(2) {
+                let (x, y) = frame.to_lonlat(pt[0], pt[1]);
+                out.extend([x, y]);
+            }
+        });
+        out
+    }
 }
 
 fn station_multi_track(net: &Network, n: u32) -> bool {

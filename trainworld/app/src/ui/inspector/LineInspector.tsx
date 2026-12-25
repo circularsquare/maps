@@ -26,7 +26,8 @@ import { atStation, fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains
 import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
 import { idleWhy, inactiveText } from "../../game/lineRunning";
 import { repeatedEdge } from "../../game/repeatTrack";
-import { brokenIssueText, faultText, routeFaults, showFault } from "../../game/routeFaults";
+import { brokenIssueText, detourText, faultText, lineDetours, routeFaults, showFault } from "../../game/routeFaults";
+import { locatePoints } from "../locate";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, refusalText, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rowCount, fleetOf } from "../../game/world";
@@ -907,6 +908,7 @@ function RailLineInspector({ id }: { id: string }) {
   const why = idleWhy(l.id);
   const broken = why?.kind === "broken";
   const fault = broken ? routeFaults.value.get(l.num) : undefined;
+  const detours = lineDetours.value;
 
   return (
     <>
@@ -914,6 +916,12 @@ function RailLineInspector({ id }: { id: string }) {
       <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
         <span class="line-summary">{tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
+      {!broken && detours?.line === l.num && detours.rows.map(d => (
+        <div class="sub muted">
+          <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => locatePoints(d.points, 15)}><Icon.locate /></button>
+          {detourText(w, d, st.tram)}
+        </div>
+      ))}
       {why?.kind === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}
       {broken && (
         <>

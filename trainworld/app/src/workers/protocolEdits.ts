@@ -590,6 +590,7 @@ export type ToClock =
         | { what: "linePlatformVisits"; line: number }
         | { what: "platformReach"; line: number; station: number; side: number; place: number; path?: boolean }
         | { what: "routeFaults"; lines: number[]; stations: number[] }
+        | { what: "lineDetours"; line: number }
         | { what: "passedStations"; line: number }
         | { what: "droppableCrossovers"; line: number }
         | { what: "junction"; node: number }

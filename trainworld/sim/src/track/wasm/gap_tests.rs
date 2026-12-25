@@ -1,4 +1,5 @@
 use crate::track::wasm::test_util::{api_bare as api, at_node, ends, free, node_near, scenes::piece_between as piece};
+use crate::track::wasm::crossovers::detour;
 use super::*;
 
 fn route(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) {
@@ -27,6 +28,14 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     id
+}
+
+fn detour_trunk() -> (TrackApi, u32, u32, u32) {
+    use detour::detour_tests::{add_west_feeder_station, trunk_with_detour_loop};
+    let (mut a, _, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
+    let w = add_west_feeder_station(&mut a);
+    let joint = node_near(&a, 1700.0, 0.0);
+    (a, w, b, joint)
 }
 
 #[derive(Debug)]
@@ -473,6 +482,45 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 6, sw, se));
     assert_eq!(fs[0].metres, 0.0);
     assert!(near(fs[0].a, [800.0, 0.0], 10.0) && near(fs[0].b, [3200.0, 0.0], 10.0), "{:?}", fs[0]);
+
+    use crate::track::wasm::test_util::scenes;
+    let scenes::Straight { a, stations } = scenes::straight(2, 6000.0, &[(1000.0, "A"), (5000.0, "B")]);
+    let net = &a.w.net;
+    for (from, to) in [(stations[0], stations[1]), (stations[1], stations[0])] {
+        let (m, way) = net.least_hop_m(from, to, false, crate::track::net::View::of_built(false).into(), 5000.0).unwrap();
+        assert!((m - 4000.0).abs() < 1.0, "{m}");
+        assert!(way.iter().all(|&p| net.track_of(p).is_some()));
+        assert_eq!(net.path_nodes(way[0]).0, from);
+        assert_eq!(net.path_nodes(*way.last().unwrap()).1, to);
+    }
+
+    let (mut a, w, b, joint) = detour_trunk();
+    let net = &a.w.net;
+    let direct = net.node_ports[joint as usize].ends().iter().map(|&port| port >> 1)
+        .find(|&e| net.edge_tracks[e as usize] == 1).unwrap();
+    let outward = if net.edge_a[direct as usize] == joint { 1 } else { 2 };
+    // Only W to B has a shorter way. The direct branch runs against B to W.
+    assert_eq!(a.set_edge_oneway(direct, outward), 0, "{}", a.issues());
+    let id = line(&mut a, &[w, b]);
+    let row = a.line_detours(id);
+    assert_eq!(&row[..2], &[w as f64, b as f64]);
+    assert_eq!(row.len(), 7 + 2 * row[6] as usize);
+    let net = &a.w.net;
+    let real: f64 = net.line_path(id).iter().map(|&p| net.entry_len(p)).sum();
+    assert_eq!(row[2], real);
+    assert!((row[3] - 4416.0).abs() < 1.0, "{}", row[3]);
+    assert_eq!((row[4], row[5]), net.frame().to_lonlat(net.node_x[joint as usize], net.node_y[joint as usize]));
+    let arc = test_util::scenes::piece_near(&a, 2500.0, 2200.0);
+    assert_eq!(a.add_line_via_at(id, arc, 0, 0.5, 0, 0, w as i32, b as i32, None), 0, "{}", a.issues());
+    assert!(a.line_detours(id).is_empty());
+    let net = &a.w.net;
+    assert!(net.least_hop_m(w, w, false, crate::track::net::View::Planned.into(), real).is_none());
+    let mut via = net.line_vias(id)[0];
+    via.hop_idx = 1;
+    let stops = [b, w, b, w];
+    let vias = net.cycle_vias(&stops, &[via], 0);
+    let hops = detour::active_hops(&[false, true, true, true], &vias).collect::<Vec<_>>();
+    assert_eq!(hops, [(2, 3, None)]);
 }
 
 // Joints where opposite directions meet (T-7736), with automatic crossovers off. Ways run west to east and are listed from
@@ -701,4 +749,31 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
         }
     }
     assert!(wrong.is_empty(), "{wrong}");
+
+    let (mut a, w, b, joint) = detour_trunk();
+    let id = line(&mut a, &[w, b]);
+    let net = &a.w.net;
+    let view = crate::track::net::View::Planned.into();
+    let (_, out) = net.least_hop_m(w, b, false, view, f64::INFINITY).unwrap();
+    let (_, back) = net.least_hop_m(b, w, false, view, f64::INFINITY).unwrap();
+    let arrival = Some(*net.back_path(id).unwrap().last().unwrap());
+    assert_eq!(detour::detour_place(net, view, arrival, net.line_path(id), &[]), None);
+    assert_eq!(detour::detour_place(net, view, arrival, &out, &[]), Some(joint));
+    assert_eq!(detour::detour_place(net, view, arrival, &out, &back), None);
+    assert_eq!(detour::detour_place(net, view, arrival, &[out.as_slice(), back.as_slice()].concat(), &[]), None);
+
+    // Only the second track joins the direct branch. A switch to it cannot help until it is built.
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &mut a.w.net;
+    let host = out.iter().copied().find(|&p| net.path_nodes(p).1 == joint).unwrap();
+    let e = crate::track::net::path_edge(host) as usize;
+    net.edge_recs[e].recs_mut()[1].planned = true;
+    assert!(net.edge_built[e] && net.edge_planned(e as u32));
+    assert_eq!(detour::detour_place(net, view, arrival, &out, &[]), Some(joint));
+    assert_eq!(detour::detour_place(net, crate::track::net::View::AsBuilt.into(), arrival, &out, &[]), None);
+
+    let test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = test_util::scenes::double_ring();
+    let id = line(&mut a, &[st_a, st_b, st_c, st_d, st_a]);
+    assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+    assert!(a.line_detours(id).is_empty());
 }

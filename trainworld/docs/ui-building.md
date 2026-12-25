@@ -1418,6 +1418,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   finishes under its cap without closing (T-7199, `CycleInput::reach`), the last stop it reaches gives
   reason 3 at an open line's turn-back end, or reason 6 (two red rings on that stop and the next joined
   by the dotted line; hover: "No route between these stops"); a capped search gives no mark.
+- **Long detours** (T-7681). With Track issues on, the open line's shorter ways are dotted on the map.
+  A ring marks a single junction where trains can't switch tracks. Hovering explains it. Clicking the
+  ring dismisses nothing. The line's locate button frames the shorter way.
 - **Bypassed gaps** (T-6516, `map/routeMarks.ts`, `TrackApi::route_faults`). A running rail or tram line
   selected or being edited walks straight on along joined non-crossover tracks (up to 2 km, stopping at
   its next/previous stop) from each automatic crossover it crosses (forward along the track it left,

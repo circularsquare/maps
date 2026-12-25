@@ -706,7 +706,7 @@ function selectAt(x: number, y: number, e: MouseEvent) {
   // linking a station into a complex (T-197): the station clicked is the other end
   if (linking.peek() !== null) void linkPicked(pick(overlay, x, y, false, selection.peek()));
   else if (directionClick(overlay, x, y, false, e)) return;
-  else if (!add && !ctrl && routeMarks.dismissAt(x, y)) return;
+  else if (!add && !ctrl && (routeMarks.dismissAt(x, y) || routeMarks.detourAt(x, y))) return;
   // T-3746: Shift with track picked adds to the pick by the Select tool's rule (the track between, a line on it
   // or not); one piece left opens its panel, more only their lines'. A Shift+click that misses keeps the pick, as in the tool.
   else if (add && hasPick()) {
@@ -792,11 +792,12 @@ map.on("mousemove", (e) => {
     }
     if (tool.peek() !== "select") {
       tools.move(e);
-      if (stopEditing.peek() && !e.originalEvent.shiftKey && routeMarks.hoverAt(e.point.x, e.point.y)) map.getCanvas().style.cursor = "pointer";
+      if (stopEditing.peek() && !e.originalEvent.shiftKey && routeMarks.at(e.point.x, e.point.y)) map.getCanvas().style.cursor = "pointer";
       return;
     }
-    if (routeMarks.at(e.point.x, e.point.y)) {
-      map.getCanvas().style.cursor = "pointer";
+    const fault = routeMarks.at(e.point.x, e.point.y);
+    if (fault || routeMarks.detourAt(e.point.x, e.point.y)) {
+      map.getCanvas().style.cursor = fault ? "pointer" : "";
       return;
     }
     // a blueprint point drags even over a demand bubble (T-474), so its grab cursor comes first

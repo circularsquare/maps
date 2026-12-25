@@ -201,6 +201,32 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert_eq!(c.set_line_look(1, "West".into(), 0x3366cc), 0);
     assert!(c.crossover_offer_info().is_empty());
     assert_eq!(Network::take_search_counts().2, 0);
+
+    // All three stops are on the north side. The reverse lap starts with the long way round the south.
+    use crate::track::wasm::test_util::scenes;
+    let scenes::DoubleRing { mut a, st_a, st_b, .. } = scenes::double_ring();
+    a.set_auto_crossovers(false);
+    let e = scenes::piece_near(&a, -300.0, 1500.0);
+    assert_eq!(a.add_station_as(3, e, -300.0, 1500.0, 120, "M".into(), scenes::TEMPLATE_SIDE, 2, -300.0, 1500.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let stops = [st_a, find_station(&a, "M"), st_b, st_a];
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stops, 4, 2, 2, 30.0, 180.0, 0, 0, "Oval".into()), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let d = net.line_data(id).unwrap();
+    let cycle = CycleInput::of(net, id, &d, View::AsBuilt).unwrap();
+    let back = &d.back.as_ref().unwrap().path;
+    assert_ne!(d.path.last(), back.last());
+    let mut arrivals = Vec::new();
+    line_hops(net, &d, &cycle.runs(), |h| {
+        if (h.from, h.to) == (st_a, st_b) {
+            arrivals.push(h.arrival);
+        }
+    });
+    assert_eq!(arrivals, [back.last().copied()]);
+    let rows = a.line_detours(id);
+    let second = 7 + 2 * rows[6] as usize;
+    assert_eq!(&rows[second..second + 2], &[st_a as f64, st_b as f64]);
 }
 
 /// A running line gets no crossover onto a blueprint leg it would keep off, nor an offer of one; once that leg is built

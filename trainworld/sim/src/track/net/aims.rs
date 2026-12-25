@@ -284,6 +284,60 @@ fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle:
 }
 
 impl Network {
+    pub(in crate::track) fn hop_track_ok(&self, view: LineView, p: PathEntry) -> bool {
+        self.entry_d(p).is_some() && !self.waits_on(view, p)
+    }
+
+    pub(in crate::track) fn hop_tracks<'a>(&'a self, view: LineView<'a>, p: PathEntry) -> impl Iterator<Item = PathEntry> + 'a {
+        self.piece_tracks(path_edge(p))
+            .map(move |t| with_field(self.track_entry(t, path_dir(p)), part_field(p)))
+            .filter(move |&q| self.hop_track_ok(view, q))
+    }
+
+    // Measure the track between stops independently of which tracks connect at each joint.
+    pub(in crate::track) fn least_hop_m(&self, from: u32, to: u32, tram: bool, view: LineView, limit: f64) -> Option<(f64, Vec<PathEntry>)> {
+        use std::cmp::Reverse;
+        let estimate = self.passage_m(from, to);
+        if from == to || estimate >= limit {
+            return None;
+        }
+        let mut best = HashMap::from([(from, (0.0, None::<PathEntry>))]);
+        let mut open = BinaryHeap::from([Reverse((estimate.to_bits(), from, 0u64))]);
+        while let Some(Reverse((_, n, bits))) = open.pop() {
+            let metres = f64::from_bits(bits);
+            if best[&n].0 != metres {
+                continue;
+            }
+            if n == to {
+                let mut path = vec![];
+                let mut at = n;
+                while let Some(p) = best[&at].1 {
+                    path.push(p);
+                    at = self.path_nodes(p).0;
+                }
+                path.reverse();
+                return Some((metres, path));
+            }
+            self.undirected_steps(n, |p, _| {
+                if self.edge_barred(path_edge(p), tram) {
+                    return;
+                }
+                let Some(q) = self.hop_tracks(view, p).next() else { return };
+                let m = self.path_nodes(q).1;
+                let cost = metres + self.entry_len(q);
+                if best.get(&m).is_some_and(|b| b.0 <= cost) {
+                    return;
+                }
+                let f = cost + self.passage_m(m, to);
+                if f < limit {
+                    best.insert(m, (cost, Some(q)));
+                    open.push(Reverse((f.to_bits(), m, cost.to_bits())));
+                }
+            });
+        }
+        None
+    }
+
     /// Every node an entry of piece `e` can end at.
     fn nodes_on(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
         self.piece_nodes(e).chain(self.stops_cut_on(e))

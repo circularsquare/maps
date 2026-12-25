@@ -44,6 +44,7 @@ const QUERY_HANDLERS: QueryHandlers = {
     return q.path ? tailToWorld(d, 6) : d;
   },
   routeFaults: (a, q) => a.route_faults(new Uint32Array(q.lines), new Uint32Array(q.stations)),
+  lineDetours: (a, q) => a.line_detours(q.line),
   passedStations: (a, q) => a.passed_stations(q.line),
   droppableCrossovers: (a, q) => new Float64Array(a.droppable_crossovers(q.line)),
   junction: (a, q) => a.junction_info(q.node),
