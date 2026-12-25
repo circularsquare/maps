@@ -22,6 +22,10 @@ Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a d
 Her 12-25 evening ask, planned: T-7387 (notes/T-7387-plan.md): arrows and plus stay with a station selected, clicking an arrow picks that track the whole way, a minus beside each plus with the platform moving inward, a tooltip on the mixed
 levels icon. Two landings; I look at the screenshot of the bar before she tests.
 
+Red strips from the orchestrator's detour tour (12-25), replayed in Node on the 14:16 build, scripts in `artifacts/trainworld/scratch/redstrips/`: Boston line 126 "routed rows apart" is real, one joint (node 8427), where two one-way
+singles meet a two-way single that starts halfway between them, about 3 m from each on the ground (3.96 in map units, which that check doesn't convert). The line runs. 5 other saves have none, so no task unless a newer save shows it.
+Poland's "parted rails" and Boston line 233's "drawn gap" are checks on the page's drawing: the sim's rows for Poland agree with their strokes to 0.5 m. To be looked at again on the next 8800, a task only if they're still there.
+
 ## Waiting on her
 
 Nothing.
