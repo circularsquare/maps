@@ -1,5 +1,4 @@
 import { computed } from "@preact/signals";
-import type { MapMouseEvent } from "maplibre-gl";
 import { bpPicked, onlyOneKind } from "../game/blueprintPick";
 import { lngLatToPack } from "../game/coords";
 import { tool } from "../game/ui";
@@ -29,12 +28,13 @@ export function pointHover(tk: Tools, px: number, py: number) {
   return { edge, lx: (a[0] + b[0]) / 2, ly: (a[1] + b[1]) / 2 };
 }
 
-export async function pointClick(tk: Tools, e: MapMouseEvent) {
-  const spot = pointHover(tk, e.point.x, e.point.y);
+export async function pointClick(tk: Tools, x: number, y: number) {
+  const mode = tool.peek();
+  const spot = pointHover(tk, x, y);
   if (!spot) return;
   const result = await edit({ op: "addPoint", edge: spot.edge, ...lngLatToPack(...toLngLat(spot.lx, spot.ly)) });
-  if (result.ok && tool.peek() === "point") {
+  if (result.ok && tool.peek() === mode) {
     bpPicked.value = onlyOneKind({ edges: [spot.edge], stations: [] });
-    tk.exitNow();
+    if (mode === "point") tk.exitNow();
   }
 }

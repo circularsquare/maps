@@ -794,6 +794,7 @@ sits under the mode [T-1822, T-1835]. In a game with legacy stations, a "Redraw 
 view), with the same notice after; it goes once no legacy station is left. Then "Auto-build crossovers", and "Name new stations after their complex" [T-3759], off for a new player
 (on for one who had settings stored before T-3814) and remembered in the browser, shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Then "Buses obey one-way streets" [T-3480; moved here from Show, T-3579], off by default and remembered
 in the browser: a bus route runs a one-way street only its way, with arrows on those streets in the bus tool. It shows before a game is loaded too (while Bus is shown). Then "Use legacy time speed controls" [T-3765, T-7144; the top bar's older pause, 1x, 4x and custom-speed buttons, `Speed` in `ui/TopBar.tsx`], shown before a game is loaded too.
+  “Double click on track to split it” [T-7825] follows, off by default (see [Select](ui-building.md#the-select-tool)).
 Then "Track levels" [T-3691, T-4711], a choice of "−3 to +3" (the default), "−5 to +5" and "Any level", remembered in
 the browser (a ticked "Use levels −5 to +5" from before is −5 to +5): the level buttons (and Show levels) list -3 to +3
 or -5 to +5; Any level puts one level between down and up arrows, to -30 and +30, Show levels keeping -5 to +5 with

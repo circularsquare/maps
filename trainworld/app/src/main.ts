@@ -474,7 +474,7 @@ watchInput();
 render(h(TouchBar, null), tools.touchHost);
 const dragBox = new DragBox(map);
 const cityPicks = startCityPicks(map, dragBox);
-const blueprintBox = new BlueprintBox(map, overlay, client, dragBox);
+const blueprintBox = new BlueprintBox(tools, dragBox);
 // A finger can pan in the blueprint and fare tools until a hold, but the city box takes a drag immediately.
 effect(() => {
   const t = tool.value;
@@ -687,7 +687,7 @@ map.on("dblclick", (e) => {
   if (tool.peek() !== "select" || linking.peek() !== null) return;
   const { x, y } = e.point, cur = selection.peek();
   const hit = pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur);
-  // T-3957: a double click on track picked there traces it, as in the Select tool (map/blueprintBox.ts)
+  // T-3957: a double click on picked track acts as in the Select tool (map/blueprintBox.ts)
   const ctrl = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
   if ((hit?.kind === "track" || (hit?.kind === "line" && oneAsked(ctrl))) && bpPicked.peek().edges.length) {
     e.preventDefault();

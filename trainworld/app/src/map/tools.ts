@@ -601,7 +601,7 @@ export class Tools {
       this.carrying(stationClick(this, e));
     }
     else if (t === "line") lineClick(this, e);
-    else if (t === "point") this.carrying(pointClick(this, e));
+    else if (t === "point") this.carrying(pointClick(this, e.point.x, e.point.y));
     else if (t === "delete") this.carrying(deleteClick(this, e));
     else this.drawTool(t)?.click(e);
   }

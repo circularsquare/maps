@@ -2,7 +2,7 @@
 // inside it and the blueprint stations inside it are picked (game/blueprintPick.ts, T-2019);
 // dragging the pick moves the nodes that were inside the box (T-1898). Shift adds to what is picked.
 // A click picks the piece under the pointer, a click on nothing clears. Shift+click adds the track on
-// the shortest way there from the pick, or takes a picked piece out; a double click picks the run
+// the shortest way there from the pick, or takes a picked piece out; by default a double click picks the run
 // junction to junction (T-1680). The bar's One track, flipped by Ctrl, takes one track in each (T-5542).
 //
 // Why a tool: a plain drag on the map is the map's pan and shift+drag is MapLibre's zoom box, so a
@@ -12,7 +12,6 @@
 // Construct and the quote leave out switched-off pieces; they are drawn grey (renderer.ts).
 
 import { t } from "../i18n";
-import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
 import { addPath, bpPicked, dragNodes, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
@@ -20,20 +19,20 @@ import type { TrackEdge, WorldView } from "../game/types";
 import type { PickShape } from "./rendererParts";
 import { trimPolyline } from "./toolParts";
 import { SWITCH_PICK_KEY } from "../game/keys";
-import { designSpeed, highSpeed, selectMode, tool } from "../game/ui";
+import { pointClick } from "./toolPoint";
+import { designSpeed, display, highSpeed, selection, selectMode, tool } from "../game/ui";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { touchInput } from "./touch";
 import { edit, say, stationsByNum, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
-import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
 import { drawnEach, midOf, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
-import type { Overlay } from "./overlay";
+import type { Tools } from "./tools";
 import { SLOP_PX, topSeg, trackAt } from "./pick";
 import { directionClick } from "./directionClicks";
 import { STATIONS_ZOOM } from "./stationGeometry";
@@ -89,7 +88,12 @@ export class BlueprintBox {
   private labels: CurveLabelPool;
   private tag: HTMLDivElement;
 
-  constructor(private map: MlMap, private overlay: Overlay, private client: ClockClient, private box: DragBox) {
+  private get map() { return this.tools.map; }
+  private get overlay() { return this.tools.overlay; }
+  private get client() { return this.tools.client; }
+
+  constructor(private tools: Tools, private box: DragBox) {
+    const { map, overlay } = tools;
     this.marks = marksLayer(map);
     this.labels = new CurveLabelPool(this.marks);
     this.tag = document.createElement("div");
@@ -502,7 +506,7 @@ export class BlueprintBox {
       // T-3957: the pick before a double click's first click decides what it traces (pointer events carry no click
       // count, so the picks before the last two clicks are kept)
       const before = { edges: cur.edges, tracks: pickedTracks(cur) ?? undefined };
-      this.picksBefore = [this.picksBefore[1], before];
+      this.noteClick(before);
       const at = this.overlay.screenToLocal(x, y);
       if (!hit.edges.length) bpPicked.value = hit;
       else bpPicked.value = onlyOneKind({ ...clickTracks(before, hit.edges[0], at, oneAsked(ctrl)), stations: [] });
@@ -555,13 +559,18 @@ export class BlueprintBox {
     return hit.edges.length + hit.stations.length > 0;
   }
 
-  /** T-1680: a double click on track picks its run, junction to junction (Shift adds it); T-3950: on 4 tracks the runs
+  /** T-1680: a double click on track normally picks its run, junction to junction (Shift adds it); T-3950: on 4 tracks the runs
    * of all of them. T-3957: on track that was already the pick there (whole or one track), it traces the track under
    * the pointer out to the junctions instead (`traceAt`), as it does whenever one track is asked for (Shift adds it).
    * Plain selecting calls it too (main.ts). */
   dblClickAt(x: number, y: number, shift: boolean, ctrl: boolean): boolean {
     const edge = this.trackAt(x, y);
     if (edge === null) return false;
+    if (!shift && display.peek().splitOnDoubleClick && !touchInput.peek() && bpPicked.peek().edges.length
+      && selection.peek()?.kind !== "line" && !this.picksBefore.some((pick) => pick?.line)) {
+      this.tools.carrying(pointClick(this.tools, x, y));
+      return false;
+    }
     const at = this.overlay.screenToLocal(x, y), one = oneAsked(ctrl);
     const trace = one ? trackUnder(edge, at) ?? { edge, slot: null } : shift ? null : traceAt(this.picksBefore[0] ?? { edges: [] }, edge, at);
     if (trace) {
@@ -574,11 +583,11 @@ export class BlueprintBox {
   }
 
   /** The picks before the last two clicks, oldest first (`dblClickAt`). */
-  private picksBefore: [TrackPick | null, TrackPick | null] = [null, null];
+  private picksBefore: ((TrackPick & { line: boolean }) | null)[] = [null, null];
 
-  /** The pick before a plain selecting click (main.ts), kept as the tool's own clicks keep theirs. */
+  /** Either click can replace a line selection before the double click arrives. */
   noteClick(before: TrackPick) {
-    this.picksBefore = [this.picksBefore[1], before];
+    this.picksBefore = [this.picksBefore[1], { ...before, line: selection.peek()?.kind === "line" }];
   }
 
   private onDblClick(e: MouseEvent) {

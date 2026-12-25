@@ -152,6 +152,7 @@ export interface DisplaySettings {
   zoomButtons: boolean;
   /** T-3765: the top bar's pause, 1x, 4x and custom-speed buttons instead of pause, slower, speed and faster (ui/TopBar.tsx `Speed`) */
   legacyTime: boolean;
+  splitOnDoubleClick: boolean;
   /** T-3695: the mode split bars show the transit share by kind of line (game/transitModes.ts); off by default */
   transitModes: boolean;
   /** T-2660: the timetable chart draws other lines' trains where they share its track or cross it */
@@ -226,6 +227,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   rotateMap: false,
   zoomButtons: !mobileDevice(),
   legacyTime: false,
+  splitOnDoubleClick: false,
   transitModes: false,
   busOneWay: false,
   // T-3814: a new player names stations independently (an existing one keeps on, below)

@@ -2276,6 +2276,7 @@
   "settingsTab.sideBySide": "Settings, under the interface size slider: checkbox; the left panel under the tabs (Build, Lines, Settings...) and the panel under it that shows the selection are placed side by side, and the dock gets wider.",
   "settingsTab.zoomButtons": "Settings, Map: checkbox; shows the plus and minus buttons at the map's right edge.",
   "settingsTab.legacyTime": "Settings, Game: checkbox; swaps the top bar's slower, speed and faster buttons for the older pause, normal speed, fast and custom speed buttons.",
+  "settingsTab.splitOnDoubleClick": "Settings, Game checkbox. With Select or no tool, double clicking built or blueprint track adds a point where you click. Shift still selects the stretch.",
   "settingsTab.transitModes": "Settings, Demand bubbles, under Colors: checkbox; the mode split bars (top bar, Cities tab, city view, hovers) show the transit part as ferry, tram, train, high speed and bus. The bubbles keep three colours.",
   "mapZoom.in": "Screen-reader label of the plus button on the map that zooms in one step (no hover).",
   "mapZoom.out": "Screen-reader label of the minus button on the map that zooms out one step (no hover).",

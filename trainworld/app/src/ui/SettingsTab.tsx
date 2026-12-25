@@ -409,6 +409,9 @@ function GameMode() {
       <Check checked={display.value.legacyTime} onChange={(v) => setDisplay("legacyTime", v)}>
         {t("settingsTab.legacyTime")}
       </Check>
+      <Check checked={display.value.splitOnDoubleClick} onChange={(v) => setDisplay("splitOnDoubleClick", v)}>
+        {t("settingsTab.splitOnDoubleClick")}
+      </Check>
     </div>
   );
   // T-3691, T-4711: the level buttons' range; track already further up or down draws and works whichever is picked

@@ -2298,6 +2298,7 @@
   "settingsTab.zoomButtons": "Show zoom buttons",
   "settingsTab.sideBySide": "Show left panels side by side",
   "settingsTab.legacyTime": "Use legacy time speed controls",
+  "settingsTab.splitOnDoubleClick": "Double click on track to split it",
   "settingsTab.transitModes": "Show transit by mode",
   "settingsTab.busOneWay": "Buses obey one-way streets",
   "settingsTab.trackLevels": "Track levels",

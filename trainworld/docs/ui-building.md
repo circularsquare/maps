@@ -1028,7 +1028,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   track follows "Runs" and the pick becomes whole pieces. Shift+click and a finger's tap otherwise add or take out
   all the tracks of a place. The Delete tool removes the segment under the pointer, which ends at stations and, on a piece with a station inside it, at planned branches and crossovers: its bar picks All tracks (default) or One track, holding Ctrl temporarily flips between the two (One track takes the track under the pointer, not the station, while station boxes are drawn), and Shift skips confirmation [T-4871, T-5123, T-5164]. The Delete key
   with 4 tracks picked removes them as the bar's Remove does.
-- **Runs** [T-1680; `runOf`, `pathTo` in `game/blueprintPick.ts`]: a double click on track picks
+- **Runs** [T-1680; `runOf`, `pathTo` in `game/blueprintPick.ts`]: by default a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and
   joints where only two pieces meet), stopping where built track meets blueprint; with Shift held
   it adds the run. Shift+click on unpicked track adds it and the shortest way there along track
@@ -1169,9 +1169,11 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   in the selection bar. Click at the white square on blueprint or built track, or tap once. A selected
   piece under the pointer takes priority. A missed or refused click leaves the tool on. Esc or the cross
   restores the pick. Success returns to plain selecting with the piece picked. The new point can be
-  dragged immediately. One undo takes back the drag and another removes the point. A double click on track only picks, with the select
-  and Select tools alike, and never edits [T-5541]; with a mouse it never zooms the map (a finger's
-  double tap still zooms with the select tool). The track tool's double click ends a run.
+  dragged immediately. One undo takes back the drag and another removes the point. By default a double click on track only selects [T-5541].
+  With “Double click on track to split it” on in Settings under Game, a mouse double click on built or
+  blueprint track adds a point as P does, both with Select and with no tool [T-7825]. Shift keeps the
+  stretch selection. Station clicks, following trains, selecting or editing lines and touch are unchanged.
+  A mouse double click never zooms the map. A finger's double tap still zooms with no tool. The track tool's double click ends a run.
 - **Platform ends** [T-1869; `map/dragHandles.ts`, `map/nodeDrag.ts`]: with the select or track
   tool, from zoom 14, where platforms are drawn, both ends of a blueprint station's platform have a
   square (with the select tool, only while the station is selected). Dragging one moves the station as dragging its node does, by the pointer's move, so the
