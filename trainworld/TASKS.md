@@ -218,6 +218,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
+- T-7843 [P2] {L:small-fixes} The line panel opens on older Firefox (taking, 2026-12-25, agent t7843)
+  - Context: Feedback 1798226805 (12-25, Firefox 115, build my1szh8z): the line's panel fails with 'Element.matches: :popover-open is not a valid selector'. Firefox before 125 has no popovers. Firefox 115 is the last one for Windows 7 and 8. Two places ask it: ui/tip.ts (guarded) and LineProfile.tsx (not).
+  - Goal: On a browser without popovers the line panel opens, and the hover over its profile still shows or is left out
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -623,7 +626,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7387 [P2] {L:track-rework} Remove a track along a stretch, stations selected or not
+- T-7387 [P2] {L:track-rework} Remove a track along a stretch, stations selected or not (taking, 2026-12-25, agent t7387)
   - Context: Landing 1 is in: the track arrows and plus buttons stay when stations are selected, an arrow picks that track along the whole selection, and mixed levels have a tooltip. Landing 2 of notes/T-7387-plan.md is left: minus buttons that remove a track along the stretch and keep the platforms.
   - Goal: A quad becomes a double in two clicks, stations kept, and the arrows show whenever one line of track is selected.
   - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
