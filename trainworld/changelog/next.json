@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c1117",
+      "text": "when a game stops unexpectedly, it opens lighter next time and stays that way until you change it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7765",
+      "by": "t7765",
+      "at": "2026-12-25T02:59:14Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false,
+      "note": "supersedes c1112 (T-7759) and c1109 (T-7717), both unreleased: lighter is a lower quality map and fewer cores, then no intercity trips, then no trips"
+    },
+    {
       "id": "c1116",
       "text": "commutes in Finland are longer, closer to real ones. also slightly longer in Russia",
       "edited": null,
@@ -57,14 +70,15 @@
       "id": "c1112",
       "text": "after the map's graphics stop working, the map is drawn in lower quality until you press Reload with my settings",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7759",
       "by": "t7759",
       "at": "2026-12-25T02:18:04Z",
-      "rev": 1,
+      "rev": 2,
       "area": "performance",
       "fix": false,
-      "note": "same area as c-item on phones losing map graphics (T-7628)"
+      "note": "same area as c-item on phones losing map graphics (T-7628)",
+      "changed": "2026-12-25T02:59:39Z"
     },
     {
       "id": "c1111",
@@ -94,16 +108,16 @@
       "id": "c1109",
       "text": "On a phone, a game that ran out of memory opens again without calculating trips. Calculate trips turns them back on.",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7717",
       "by": "t7717",
       "at": "2026-12-24T23:27:01Z",
-      "rev": 2,
+      "rev": 3,
       "area": "performance",
       "fix": false,
       "note": "computers too, after repeated deaths; reported by a player on an iPhone (1798101613)",
       "reworded": "on phones, a game that ran out of memory opens again without trips. the Calculate trips button turns them back on",
-      "changed": "2026-12-24T23:27:32Z"
+      "changed": "2026-12-25T02:59:40Z"
     },
     {
       "id": "c1108",
