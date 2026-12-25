@@ -443,6 +443,19 @@ The plan at x1.0 is each figure divided by 1.2. Trips at home are identical to t
 
 ## Landings (each its own task under T-6730; trips change only at F)
 
+**Changed 12-24, late; the text below is not yet rewritten for it.** She wants domestic (T-7600), trips abroad and holiday
+places switched on in one update (relayed; T-6730.md, top). Until this section is rewritten after her design calls:
+- A1 and A2 are in (38a267d6b, cec5a0da2). B, C and D move no trip and may land when ready; F is a switch and lands with
+  T-7600's C and the visitors switch; G follows F.
+- `zone_ag`, `zone_at`, `--abroad`, `dep` and everything for "elsewhere" (`place_elsewhere_split`, `country_parts.py`) leave B,
+  C and F: T-7600's landing 0 removes "elsewhere" (notes/T-7600-plan.md).
+- E is T-7600's landing B, widened to both rates; it is not built here.
+- G keeps `border`, `border_eps`, `open_area` and `open_area_border` in `longhaul.json` and `market_zones.Field`: domestic's
+  nearby share reads them. Only the registry rule and the game lose them.
+- Not yet in the fit or the sums: density only on the arriving side and shared inside the destination country, the faraway
+  distance power, and what "no borders" means without country levels. Both world sums depend on these and on visitors, so C's
+  data pass waits for them.
+
 Owners: pipeline and tools landings and every data run are the world data orchestrator's; sim and app landings are the
 trainworld orchestrator's to schedule. Minutes are builder time.
 

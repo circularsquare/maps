@@ -3,6 +3,29 @@
 For whoever picks this up. Her calls are the table at the top of T-6730.md, with her words; the plan is T-6730-plan.md;
 its third check is T-6730-check.md (pass with fixes, fixes made). This file is only the state.
 
+## Wanted again: one update with domestic and holiday places (12-24, late)
+Relayed by the T-7600 session (her words at the top of T-6730.md). This replaces "on hold" below: the design is to be finished
+with her and built; domestic, trips abroad and holiday places switch on together. What I sent T-7600 for the joint order (my
+view, not her word):
+- **Landings that move no trip** (may go to master when ready): A1, A2 (in); a new fit landing for her design calls (density,
+  distance, the yardstick; pipeline only, the game reads none of it); B (the sim accepts the two world sums, unread); C (the
+  pipeline writes them, the fit counts from the rows; the pass writes new arrays beside the old ones); D (sandbox values above 1).
+  **Switches:** F, and the visitors switch. **After:** G.
+- **E is not built twice:** T-7600's landing B adds the same "which side is this pair on" helper; it should return both rates
+  (nearby and faraway). At a joint switch the faraway rate abroad needs no second field: domestic stops reading `t` and abroad's
+  moves to the world sum in the same step. Only the nearby rate needs two (`g` on today's sum for domestic, `g_ab` on the world sum).
+- **Dropped from B, C, F:** `zone_ag`, `zone_at`, `--abroad`, `dep`, `place_elsewhere_split`, `country_parts.py` ("elsewhere"
+  goes in T-7600's landing 0). **G keeps** the four border numbers in `longhaul.json` and `market_zones.Field` (domestic's
+  nearby share reads them); only the registry rule and the game lose them.
+- **One data pass** (2.5 to 3 h of machine time) serves the world sums and visitors if it runs after the visitors layer and her
+  design calls exist, since both world sums depend on them (visitors inside the sum, density averaged, the distance power).
+- **Still hers, in order:** (1) what "no borders" means now that country levels are gone; my leaning: the domestic rules with
+  the whole world as one country (numbers being run, r14 "World as one country"); this replaces the two-world-numbers question.
+  (2) density abroad as domestic (none leaving, 0.75 arriving, shared inside the destination country): taken as hers, a confirm.
+  (3) faraway distance abroad as strong as domestic (1.4 against 0.703): the counts are country to country, so they can only
+  say whether border numbers still trend with distance; in the same run. (4) visitors' share from abroad per place (a draft
+  list from me). (5) the multiplier, last. Not in this update unless she says: everyday trips over borders (T-7559).
+
 ## On hold, and not final (12-23, about 23:05)
 Relayed by world data orch 22 (which now runs world data), not said to this session: "none of the new long trips stuff is
 finalized, we aren't looking at that yet. just go ahead with resolving with no cut when u can". So:
