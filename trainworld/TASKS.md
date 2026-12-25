@@ -140,10 +140,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From the pan-lag profile: with a build tool and Terrain on, terrainTint.ts redraw stalls 150-300 ms each time the camera stops, growing with window size. Only if still felt after T-6936.
   - Goal: The camera stopping with Terrain on causes no stall a player can feel.
   - Other: notes/pan-lag-world-size-2026-12-17.md
-- T-6946 [P2] {L:edit-speed} The last stutters when panning a big save
-  - Context: Traced 12-21 on a built game, her Asia save: 95% of 5,568 frames within 18 ms, six over 50, worst 87. Causes: panels updating as a pan ends, the first pick under the pointer, figures redrawn on a clock tick, sound starting. The planned renderer work showed in none, so it isn't built. Next: she tries it, then a plan.
-  - Goal: No frame over 50 ms while panning her Asia save, apart from sound starting once
-  - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md; folded in: notes/T-6891-plan.md, notes/T-6963-plan2.md, notes/pan-timings-2026-12-18.md, notes/T-7009-bench.md
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
@@ -245,6 +241,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4242 [P2] {L:timetables} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
+  - Other: also from T-3346: weekend rows with their own hours, weekend-only lines and the board's weekday/weekend tabs (half built, notes/T-3346.md and artifacts/trainworld/tt2-unported-2026-11-19.patch), reusing GabrielMoraez's PR 13, credited
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
   - Context: Player report (Japanese, via your pad 2026-11-17): "別の端末で自分のアカウントにログインした際に資金がとても多くなり、建設費もとても高くなってしまうバグが発生しています。" (signing in on another device, their money became very large and building costs very high). Reach guess: players who switch devices; a currency shown differently per device. You, 2026-11-17: "we can store currency in save i guess yeah. but like p4 can do whenever".
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
@@ -293,9 +290,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves plus junction helper and stop spacing.
   - Goal: Real network saves build tram lines as tram track, with a both-ways junction helper and stops about every N m along a new tram line, each if players want it.
   - Other: notes/T-2921.md (stage 3), notes/T-3069.md
-- T-6306 [P3] {L:trams} Check tram curves against the Vienna report
-  - Context: Player report 1796614894 asks for tighter tram curves (Vienna), one of her 0.5 track requests. Trams turn at 18 m since T-2997 (11-11). A read-only check whether 0.5's track rework changed that radius, and what the report's spot needs.
-  - Goal: Trams take the tight street corners a real tram network has, in 0.5 as in 0.4
 - T-3070 [P3] {L:demand-ideas} Trips between two destinations
   - Context: Your 2026-11-10: "do we have a framework for destination -> destination trips?" Airports already do this; everyday trips are home-based only. A demand change, design first.
   - Goal: A design for destination to destination trips, for you to approve.
@@ -360,7 +354,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7581 [P2] {L:other-modes} A plan for new modes and how you pick one
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
-  - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101)
+  - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
 - T-7595 [P2] {L:other-modes} Trams hold the same number of riders everywhere
   - Context: Found reading for T-7581: when riders choose a route a tram section holds 120 (180 at crush), but the full-train count and the load bars use 160 (240). So a tram can look less full than riders treat it.
   - Goal: One number of riders per tram section for route choice, full trains and load bars
@@ -739,10 +733,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7739 [P2] {L:track-rework} Trains come back when full track gets room again
   - Context: When track gets full, a line keeps the lower number of trains for good. Anita 12-24: 'you can make a change that might make track capacity drop a lot and that messes everything up. so yeah. we can do this', and it might be confusing. A player reported it (Discord 1585778745485037669).
   - Goal: A line gets back the trains it had once its track has room, and the panel makes clear what is set and what runs
-- T-3346 [P2] {L:timetables} Timetables, stage 3 onward
-  - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
-  - Goal: The rest built in stages (about 40-60 h before Exact).
-  - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet
@@ -1035,10 +1025,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Other: notes/T-508.md
 
 ### Demand
-- T-1345 [P4] {L:ridership-checks} One-city calibration checks
-  - Context: Eight of the twelve checks are left (T-216, T-240, T-273, T-043, T-283, T-058, T-497, T-522); the rest were done or dropped.
-  - Goal: Each remaining check is run or dropped.
-  - Other: Notes: notes/T-1345.md
 - T-263 [P4] {L:attractions} Stadium events
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
   - Goal: Stadium events as an attraction.

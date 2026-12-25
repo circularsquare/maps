@@ -1,37 +1,5 @@
 [
   {
-    "id": "a-2026-12-24-82",
-    "title": "should trams turn tighter than 18 m? Two",
-    "text": "Ask Anita: should trams turn tighter than 18 m? Two players asked (Vienna; loops of about 14 m). T-6306's check is finished: 0.5 didn't change the radius. (from r-cdf5c643 Old tasks: track and timetables, report)",
-    "since": "2026-12-24",
-    "by": "Old tasks: track and timetables",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-83",
-    "title": "Drop: the last small stutters on your Asia save",
-    "text": "When you pan your Asia save, 6 of 5,568 frames were slow in the last measurement, the worst 87 ms, each for a different small reason. OK to drop this? I'd say yes, unless you still feel stutters there.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-84",
-    "title": "Drop: the old list of single city checks",
-    "text": "A list of eight leftover checks on single cities from October. Demand has been refitted country by country since. On 10-26 you said they didn't need cutting, so: OK to drop the list now? I'd say yes.",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-85",
-    "title": "Timetables: drop the sixth row, fold weekends into the weekend task",
-    "text": "Movable timetable rows and exact timetables are in the game. Left: weekend rows with their own hours, which go into the weekend task you put on hold, and a sixth row, which I'd drop. OK?",
-    "since": "2026-12-24",
-    "by": "orchestrator-23",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-24-86",
     "title": "Still want trains to pass each other at stations on single track?",
     "text": "This idea of yours was part of the old timetable task: timetables arranged so trains on single track meet at stations. If you still want it, it gets its own task.",

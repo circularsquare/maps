@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6306 [P3] {L:trams} Check tram curves against the Vienna report (2026-12-24): closed without code: Checked: 0.5 kept the 18 m curve. Tighter tram curves go in the modes update (T-7581), Anita 12-24.
+- T-3346 [P2] {L:timetables} Timetables, stage 3 onward (2026-12-24): closed without code: Movable rows and exact timetables are in the game; the weekend parts are on T-4242, and the sixth row is dropped on Anita's yes 12-24. Trains meeting on single track (T-3219) is asked separately.
+- T-1345 [P4] {L:ridership-checks} One-city calibration checks (2026-12-24): closed without code: Dropped on Anita's word 12-24: demand has been refitted country by country since.
+- T-6946 [P2] {L:edit-speed} The last stutters when panning a big save (2026-12-24): closed without code: Dropped on Anita's word 12-24: 6 of 5,568 frames were slow, the worst 87 ms.
 - T-6523 [P3] {L:accounts-server} An impossible score tops the profit leaderboard (2026-12-24): closed without code: Done as she asked 12-14: fares have a limit in the code. She turned down a limit on the server, so an edited page can still send any figure.
 - T-6911 [P4] {L:track-rework} A line may stay incomplete while it is being edited (2026-12-24): closed without code: Done: a stop always goes in, and a line with no route shows as broken (T-7162, T-7198, 49641a67c).
 - T-5653 [P3] {L:memory} Lighter memory setting for phones (2026-12-24): closed without code: Done: a phone player can deactivate cities, and a phone that runs out of memory opens without trips (T-7505, T-7717).
