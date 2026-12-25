@@ -12,13 +12,13 @@ rule: a place draws long trips by its people, plus extra people for its holidays
 1. **Any place: rooms beyond the usual number** for its people in its country, x the share of guests from home: 100 people a room for faraway trips, 50 for nearby. Below the usual number: nothing.
 2. **A place on the hand list: 70% of the way from rule 1's number to the list's number**, for faraway trips (her 12-25: "maybe lets try 70% list for both domestic and international?"); for nearby trips only Jeju (6.3M), Dalmatia (0.9M) and Japan's 79 towns (as today, 13 x published visitors a day) have a number, used in full: those come from counted visitors.
 3. Density doesn't multiply the extra.
-4. **Travelers from abroad:** the same 70%: a listed place gets 70% of the way from what its rooms alone would give it to its list share of its country's faraway visitors from abroad (62 places, `T-6730-plan.md`); an unlisted one its rooms x the share of guests from abroad.
+4. **Travelers from abroad:** the same 70%: a listed place gets 70% of the way from the share it would have with no list (its people and its rooms, over its country's whole weight) to its list share of its country's faraway visitors from abroad (59 places, `T-6730-plan.md`); the unlisted places share what is left after the 70%; an unlisted one its rooms x the share of guests from abroad.
 
 It replaces today's resort boost and the six countries without one.
 
 ## The list
 
-`artifacts/trainworld/review/holiday-places.md` (53 places, same country), `holiday-places-abroad.md` (62, the trips abroad session's). How the domestic numbers are set: US and Japan from counted trips, all solved together (`hand2.py`); elsewhere so that half of a year's arriving domestic flyers come as
+`artifacts/trainworld/review/holiday-places.md` (53 places, same country), `holiday-places-abroad.md` (59, the trips abroad session's). How the domestic numbers are set: US and Japan from counted trips, all solved together (`hand2.py`); elsewhere so that half of a year's arriving domestic flyers come as
 faraway trips (`size4.py 0.5 x 0.15`), from visitors where flight data is thin, and a country's list cut together where its other places would lose over 15%. Half of the flyers agrees with the counted trips in most US and Japanese places (Las Vegas 13.7M and 13.9M a year, Miami 16.2 and 16.0). The number is worked out once and written down; the pipeline solves nothing.
 
 | Thousand trips a day, both ways | Counted | No holidays | Rooms | Rooms and list at 70% (at full) |
@@ -54,7 +54,7 @@ Faraway needs no pass: every rows run makes `fh`, `fx` and `tx`. But a place's `
 ### 1. What is stored
 | What | Where | Size | Written by | Made again when |
 |---|---|---|---|---|
-| Hand list: name, lon, lat, place id, the place's people, km, faraway people, nearby people, share of its country's visitors from abroad, visits a year, source | `pipeline/holiday_places.csv` | 53 domestic rows, 62 abroad (many the same place), 79 Japanese towns | by hand | she changes a number |
+| Hand list: name, lon, lat, place id, the place's people, km, faraway people, nearby people, share of its country's visitors from abroad, visits a year, source | `pipeline/holiday_places.csv` | 53 domestic rows, 59 abroad (many the same place), 79 Japanese towns | by hand | she changes a number |
 | Hotel rooms: lon, lat, rooms, summed per cell of about 5 km2 at the hotels' mean point | `data/built/hotels/rooms.json.gz` | about 200,000 cells, 2-3 MB | `hotel_rooms.py`, new | a country's hotels are read |
 | Usual rooms per resident, and share of guests from home | same file | 2 a country | same | same |
 | `hol`: [zone, faraway, nearby, visits a year] for zones that have any | zone file | a few a place | `market_zones.build` | with the file |
@@ -71,7 +71,7 @@ Faraway needs no pass: every rows run makes `fh`, `fx` and `tx`. But a place's `
 | Sum | What changes | Needs |
 |---|---|---|
 | `fh`'s Q (domestic faraway) | `Field` adds the faraway extra at its cells, inside its country | a rows run |
-| `fx`'s Q and `tx` (abroad) | weight of an unlisted place = its people part + `s` x 100 x extra rooms x share from abroad (one weight per place, not one per country); listed = its share of the country, sitting in Q at its hotel cells, its residents' cells counting 0. `tx` = that weight / `ta` | a rows run |
+| `fx`'s Q and `tx` (abroad) | weight of an unlisted place = its people part + `s` x 100 x extra rooms x share from abroad (one weight per place, not one per country); listed = its share of the country after the 70%, sitting in Q at its hotel cells, its residents' cells counting 0. `tx` = that weight / `ta` | a rows run |
 | `zone_ng` | becomes `zone_nh`: the whole near sum over people + nearby extras (the 79 towns are among them), by the function `build` uses | the pass |
 | `near_open` | same extras in both of its sums | the pass |
 | `zone_nt`, today's faraway abroad | not redone: T-6730 F deletes it one step later in the same landing | - |
