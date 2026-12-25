@@ -1,5 +1,7 @@
 # T-7852 plan: trains don't come back by themselves (T-7739 comes out)
 
+Checked 12-25: `T-7852-check.md` (pass with two fixes to the checks, both in) and three reads (`T-7852-read-*.md`, nothing missed).
+
 Anita, 12-25: "hm ok wait i think this 'line thats short of trains gets them back by itself once theres room' is a bit confusing for this reason. maybe it was just not worth doing this whole first come first serve thing. idk.", then, asked whether to take out only this part and keep T-7517: "ok idk. lets take out trains come back by themselvves." This replaces her 12-24 "when full track cuts should it revert: yes".
 
 The fault that led here (notes/T-7852.md): the room a line leaves for a moment goes to waiting lines, so taking a stop off and putting it back cost 51 of 148 lines trains that live keeps.
@@ -34,9 +36,9 @@ T-7853 changes `capacity.rs` (`display_kind`) and lands first: rebase on it.
 
 ## Checks
 1. **One new load test**: a save with an `LWT1` block opens, every line runs what it ran when it was saved, and saving it again writes no `LWT1`. Extend an existing save block test. Make the bytes with master's code before the removal, or take a save made on 8800 since 12-25.
-2. **The replay** of notes/T-7852.md (Hong Kong LRT 610's save, stop off and back, and the 51 lines): the numbers equal live 0.5.1.1's on the same clicks, in artifacts/trainworld/scratch/livevsnew. LRT 610: 15, 13, 15.
+2. **The replay** of notes/T-7852.md (Hong Kong LRT 610's save, stop off and back, and the 51 lines): the numbers equal live 0.5.1.1's on the same clicks. The scripts (`r610.mjs`, `cmp.mjs`, `fin.mjs`) and live's figures (`cnt-live-hk.json`, `cnt-live-1..6.json`) are in artifacts/trainworld/scratch/t7836/p2/: copy them to your own scratch folder artifacts/trainworld/scratch/t7852/ and point them at your tree's WASM there (r610.mjs names .tw-snap's). LRT 610: 15, 13, 15.
 3. The normal test run while working, `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then once `--saves big`: no step above master's in the same run. The full Rust run after review.
-4. One game run: a line on full track, room freed by pausing the other line: its count doesn't move and its hover has no "Goes back to".
+4. One game run on artifacts/trainworld/review/detour-tour/saves/3-hong-kong.save, or the paused New York sandbox of notes/T-7739.md (if neither shows it in 2 runs, stop and report the shape you need): a line on full track, room freed by pausing the other line: its count doesn't move and its hover has no "Goes back to".
 
 Edit time: less work than master (one settle fewer where a line was raised). Derived state: one table fewer. Rule rows: 0.
 Estimate: 60 to 90 minutes, Claude Opus. Stop if anything beyond this list turns out to lean on the targets, and say what.

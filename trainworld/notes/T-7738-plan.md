@@ -121,6 +121,11 @@ One run, `edit-work.mjs t7738 --saves typical`, tree against master. The orchest
 About 90 minutes. T-7737 (same file, 106 lines added) was estimated at 60-80 and took about 2.5 hours from launch to landing. Builder: Neon; prices are checked against the whole sum on every edit in the suite, so a wrong one fails loudly.
 
 ## Landing 2: a line that comes out the same is left alone (about 90 min, Opus)
+
+**Checked 12-25**: `T-7738-l2-check.md` (VERDICT: simplest, pass with fixes) and three reads (`T-7738-l2-read-*.md`). Two fixes to what follows:
+1. **Turning Space trains evenly on or off is not idle.** `Op::AutoSpace` touches nothing in `n.touch`, and `nudge::lines_of` doesn't list it, so `Begun::idle` in `services_after` would skip the spacing, its undo and its redo. Add `Op::AutoSpace { id, .. }` to `nudge::lines_of` (sim/src/track/nudge.rs), and one assertion that the switch through `edits` moves the trains and undo puts them back.
+2. `cap_nodes` adds `t.stations` to `der.nodes` unsorted: don't `binary_search` it unless it is sorted first.
+T-7852 (T-7739 comes out) changes `services_begin` and `settle.rs` first; start this landing on master after it, and read those functions again.
 Written 12-25 on master 2d9a80efe (sim 483046dcb). By reading, plus one scratch count on the main tree's own WASM (`artifacts/trainworld/scratch/t7738-l2/probe.mjs`, `probe-big-count.log`). No product code was changed and no Rust test was run.
 
 **Rule:** a rail line an edit lists is left out of the edit's train work when its new build equals the one it has, nothing set for it changed, and it runs over none of the track the edit touched. Otherwise it is done exactly as today. There is no third case.
@@ -239,6 +244,7 @@ About 90 minutes for an agent, Opus, plus landing. Most of it is the full Rust r
 Platform sides held on a constructed station with lines: nothing is laid until Construct, yet its lines are timed again. Skipping them needs a sound "nothing a train reads changed"; `trains_read` says yes today, because `StationData::built_view` compares the planned sides too, and riders already follow planned sides (`face_only`). Its own small task if 0.6 s at a 7-line station is still too slow.
 
 ## Production files, landing 2
+- trainworld/sim/src/track/nudge.rs#lines_of
 - trainworld/sim/src/track/service/build.rs#same_build#builds_same (new)
 - trainworld/sim/src/track/world/history.rs#services_begin#services_after#settle_owed_step_at
 - trainworld/sim/src/track/world.rs#Begun#idle (new)
