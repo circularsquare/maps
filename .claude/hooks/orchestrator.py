@@ -261,8 +261,7 @@ def stop(data):
     hold(data, f"Context is at {k}k tokens, past the ~500k cycling point. If you are "
                                  "orchestrating: finish anything mid-landing, bring notes/handoff.md current "
                                  "(/handoff), then start your successor as your project's orchestrator doc "
-                                 "describes (trainworld: docs/orchestrator.md, \"Your own cycling\": standby "
-                                 "session first, else next_orchestrator.py with its flags), and wind down per "
+                                 "describes (trainworld: docs/orchestrator/handover.md), and wind down per "
                                  "/handoff once it messages you (Anita 2026-11-16). After handing over, tell her "
                                  "in one line who has taken over; after that, only answer her questions.", replace=True)
 

@@ -37,7 +37,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7836 | Test tour of the detour work, for Anita | tour ready; to Anita once T-7851 is on 8800 |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 may wait |
 | T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | plan ready, two landings (80 and 60 min); landing 1 starts when T-7851 is in; the price notice is dropped, Anita 12-25: "crossover cost is small. i dont really care about communicating it strictly. consistency is a higher priority" |
-| T-7764 | Clicking a one-way station adds only that station; trains the other way go past | in again (Anita, 12-25 18:35: "please try doing one way stations."); planner readies it now, builder starts when T-7727 landing 1 is in; 3 to 4 hours. E25's wording waits for her |
+| T-7764 | Clicking a one-way station adds only that station; trains the other way go past | in again (Anita, 12-25 18:35: "please try doing one way stations."); planner readies it now, builder starts when T-7727 landing 1 is in; 3 to 4 hours. E25 approved 18:37 |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
 **Out of it, 12-25 16:05: T-7764** (clicking a station adds only that station): its tests showed a real fault, a line left stopping at a one-way station its trains reach the wrong way. It goes in the update after.
