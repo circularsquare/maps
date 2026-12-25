@@ -44,7 +44,7 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
     they go to her, and architecture questions she asks: `claude_audit.py --model opus`; Carbon when Opus wrote it.
   - Code reviews: Neon on Astra and Opus builds, Opus on Neon builds. The close check: Neon on Astra and Opus builds, Astra on Neon
     builds.
-  - No Fable, except a planning session she talks to herself (`docs/orchestrator/planning-session.md`).
+  - No Fable: a planning session she talks to runs on Opus too.
   - A run that spins: a diagnosis first; it moves to Opus only with that diagnosis, and she is told.
 - **Core cap:** changes only on her explicit word (`cores.py cap`).
 - **Command output** is cut at 8,000 characters; the rest is in the file it names. Read whole docs with the Read tool.

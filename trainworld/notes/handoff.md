@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session b2e1f1d8-292a-4a15-a21e-5912287e9bde, name trainworld orchestrator 23, account 1 (app), since 2026-12-23 23:00
-Updated: 2026-12-24 22:00
+Orchestrator: session bee0f665-2711-4543-8060-9d0d267e325d, name trainworld orchestrator 22, account 1 (app), since 2026-12-24 22:03
+Updated: 2026-12-24 22:03
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14 again since 12-24 20:35, her word).** Goals: trainworld/GOALS.md. **Live: hotfix 0.5.1.1 for everyone since 12-24 13:20** (build my1szh8z, freeze 20261223-183010, website 7baf519, notes/plan-0.5.1.1.md); merged back (b5b0f769f), T-7666 closed, tree and branch r051 removed (its last commit 96d89145c is in master, the final build d85d89fc7). At most 9 agents (hers, 12-24; not a must), one always a simplification. Opus builds until 12-25, medium effort (docs/orchestrator.md "Current settings").

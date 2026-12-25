@@ -13,9 +13,7 @@ end. The first was T-6730, trips abroad.
 2. `start_session`: `initiation` "user_asked", `context` "fresh", `use_worktree` false, title "<Topic> planning (T-x)".
    It is a session, not a subagent, so that she can talk to it. Right after it starts, move it to the top level: `detach_session` with its id.
    Otherwise it nests under you and wakes you at each of its turns. The same when a planning session starts its successor.
-3. Model: Fable, the exception she made to "no Fable" for this kind of session. `start_session` doesn't apply a model
-   that costs more than yours: set it with `set_session_model`, and if a turn already began on another model, stop it and
-   send the first message again.
+3. Model: Opus.
 4. File the task first if there is none, and link the session in your message to her and in your handoff.
 
 ## The brief

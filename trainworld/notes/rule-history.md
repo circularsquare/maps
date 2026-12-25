@@ -317,7 +317,7 @@ docs/orchestrator.md, Current settings:
   Sonnet's place (12-21): "have helium do whatever we currently use sonnet for, unless that introduces a lot of friction".
 - Read-only investigation by Neon (12-20): "i'd like it going forward".
 - Who does the close check: 12-21.
-- No Fable (12-21): "lets not use fable for anything we can just use opus 5.6 in its place". Planning sessions are the exception: 12-23.
+- No Fable (12-21): "lets not use fable for anything we can just use opus 5.6 in its place". Planning sessions were the exception from 12-23 to 12-24: "i want long term planners to be opuses. i initially wanted them to be fables but changed my mind."
 - Command output cut at 8,000 characters: 12-21. Claude memory off for trainworld: 12-15.
 - The tooling freeze ran 12-07 to 12-14: a tooling change only if it deleted more than it added or closed a real data-loss risk.
 
