@@ -289,11 +289,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7788 [P3] {L:demand-ideas} Trips to elsewhere are gone from the code
-  - Context: Not held any more (Anita 12-25: domestic work can resume). Domestic long trips (T-7600), landing 0, moves no trip. The rule for trips that go nowhere on the map is dropped with its pipeline readers. Trainworld's landing.
-  - Goal: No code or data names elsewhere trips, and every trip figure is equal
-  - Other: notes/T-7600-plan.md landing 0; notes/T-7600-joint.md
-- T-7789 [P3] {L:demand-ideas} {after:T-7788} Each side of a pair asks for its own rates
+- T-7789 [P3] {L:demand-ideas} Each side of a pair asks for its own rates
   - Context: Hold lifted by Anita 12-25. Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
   - Goal: Each side of a pair reads its own nearby and faraway rate, and every trip figure is equal
   - Other: notes/T-7600-plan.md landing B; notes/T-7600-joint.md
@@ -579,7 +575,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
 - T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
-  - Context: Landing 1 is in: one writer for the ids at a drawn track's ends and their joins, in draw.rs and route.rs, 81 lines fewer, no result changed. Landings 2 (fixes both rare shapes; plan it now) and 3 (not beside T-7681 landing 2) of notes/T-7801-plan.md are left.
+  - Context: Landings 1 and 2 are in: each end of a drawn track chooses its rails once, before fitting, and the line, the rings and the joins all read that choice (wasm/end_join.rs). Landing 3 of notes/T-7801-plan.md is left: tail merges move onto the crossover writer, not beside T-7681 landing 2.
   - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
   - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
 - T-7802 [P3] {L:track-simplify} The station tool chooses its place once
@@ -698,8 +694,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a line that isn't running, adding or removing a stop beside a waypoint leaves the waypoint's stored pair of stops no longer side by side. Its row disappears and the next save, autosave included, leaves the waypoint out. Found by reading and confirmed by a second reader, not reproduced.
   - Goal: The waypoint keeps its row and is still there after saving and loading
   - Other: notes/T-7782-check.md section 6: about 10 lines in write_lrw1, write_lrw2 and line_vias, no load change; after T-7777 frees wasm/vias.rs
-- T-7806 [P2] {L:track-rework} Rebuilding one piece beside a station says why not
-  - Context: Rebuilding built track to another level or type can be refused with no reason given. On a New York save 550 of 4,092 quotes for single pieces are such refusals, on master too (counted for T-7799). One known shape: a piece between two stations that sit on its ends, with more track beyond.
+- T-7806 [P2] {L:track-rework} Rebuild straight pieces, taking stations at the ends along
+  - Context: Landing 1 is in: every refused rebuild says why, on hover and click. Straight pieces are still refused when ramps would fit, and stations beside joints can be missed. Landings 2 and 3 fit ramps inside picked pieces, move and charge stations at the ends, and preview ramps beyond the pick.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
 - T-7818 [P2] {L:track-rework} A longer platform grows toward the side with room
