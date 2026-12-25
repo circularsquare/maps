@@ -637,6 +637,7 @@ export type ToClock =
         | { what: "removal"; edges: number[]; stations: number[]; slots?: number[]; take: true }
         | { what: "pickStations"; edges: number[]; slots?: number[] }
         | { what: "removalSpans"; edges: number[]; stations: number[]; parts?: number[]; slots?: number[]; one: boolean }
+        | { what: "partsAt"; edges: number[]; at: [number, number]; slot?: number }
         | { what: "busQuote"; line: number; route: number[] }
         | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number }
         | { what: "blueprintQuote" }

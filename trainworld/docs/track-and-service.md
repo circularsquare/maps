@@ -2653,7 +2653,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   Blueprint double track made single (`set_edges_tracks` 1) is free and one undoable edit; built is final.
   **Parts between stations** (T-4518, `windows` in
   `rebuild.rs`, the `*_parts` exports). An anchored station leaves its piece whole. The sim can still edit
-  a part of a piece, the stretch between two stations on it or between one and the piece's end (`part_at`). Each edit
+  a part of a piece, the stretch between two cuts or between one and the piece's end (`part_at`); stations on it and
+  planned branches and crossovers joined to it are its cuts (`pick_cuts`). Each edit
   above, blueprint or built, cuts the parts named out of their pieces in the same edit (`Op::Split`, free, one undo).
   A station at an end of a part goes with it when it is picked too, or when the change takes the track to another level
   or makes it double, as a split station at the pick's end did: the cut falls 2 m past its platform for a level change

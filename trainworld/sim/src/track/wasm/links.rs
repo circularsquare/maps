@@ -109,6 +109,29 @@ impl TrackApi {
         }
     }
 
+    /// The parts of piece `edge` a click at (`x`, `y`) removing its track `slot` alone names: the one under it (`part_at`),
+    /// and on past each station with no platform on that track. `WHOLE` alone where that is the whole piece.
+    pub fn track_parts_at(&self, edge: u32, slot: u8, x: f64, y: f64) -> Vec<u32> {
+        let k = self.part_at(edge, x, y);
+        if k == super::rebuild::WHOLE {
+            return vec![k];
+        }
+        let net = &self.w.net;
+        let (cuts, plats) = (net.pick_cuts(edge), net.platforms_on(edge, 0.0));
+        let stops = |i: u32| {
+            let node = cuts[i as usize].0;
+            net.host_at(node, edge).is_some() || plats.iter().any(|p| p.node == node && p.has_slot(net, edge, slot as usize))
+        };
+        let (mut lo, mut hi, n) = (k, k, cuts.len() as u32);
+        while lo > 0 && !stops(lo - 1) {
+            lo -= 1;
+        }
+        while hi < n && !stops(hi) {
+            hi += 1;
+        }
+        if lo == 0 && hi == n { vec![super::rebuild::WHOLE] } else { (lo..=hi).collect() }
+    }
+
     /// T-3974: removing `gone` (a drawn crossover, `crossover_ops`) leaves a node where one of them was linked
     /// (`Join::Link`) a plain joint of two pieces of one track count whose tracks are each linked onto its own across:
     /// those links go, since the i-th onto i-th rule (`compile_node`) gives the same moves, so the two pieces can be

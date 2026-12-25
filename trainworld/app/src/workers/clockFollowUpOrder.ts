@@ -67,7 +67,7 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   trafficWidths: "wait",
   demandFeed: "wait",
   epoch: (m, env) => (env?.parked ? "preQueue" : m.epoch >= (env?.epoch ?? Infinity) + EPOCH_OVERDUE_S ? "flush" : "wait"),
-  query: (m) => (m.q.what === "removal" || m.q.what === "removalSpans" ? "preview" : "wait"),
+  query: (m) => (m.q.what === "removal" || m.q.what === "removalSpans" || m.q.what === "partsAt" ? "preview" : "wait"),
 
   // Flush: run any waiting follow-up whole first
   init: "flush",

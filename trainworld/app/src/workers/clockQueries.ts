@@ -100,6 +100,8 @@ const QUERY_HANDLERS: QueryHandlers = {
   },
   // T-4870, T-5123: what the delete tool's click would remove, for its ghost (`TrackApi.removal_spans` / `track_removal_spans`)
   removalSpans: (_a, q) => removalSpansAnswer(q.edges, q.parts ?? [], q.stations, q.one, q.slots),
+  // T-7762: the part of each piece a delete at `at` names, or with `slot` the parts of that one track of the first piece
+  partsAt: (a, q) => Float64Array.from(q.slot === undefined ? q.edges.map((e) => a.part_at(e, ...q.at)) : a.track_parts_at(q.edges[0], q.slot, ...q.at)),
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
   rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks),
   blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_quote()]),
