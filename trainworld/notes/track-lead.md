@@ -26,6 +26,9 @@ Red strips from the orchestrator's detour tour (12-25), replayed in Node on the 
 singles meet a two-way single that starts halfway between them, about 3 m from each on the ground (3.96 in map units, which that check doesn't convert). The line runs. 4 other saves have none (7 more ran out of time), so no task unless a newer save shows it.
 Poland's "parted rails" and Boston line 233's "drawn gap" are checks on the page's drawing: the sim's rows for Poland agree with their strokes to 0.5 m. To be looked at again on the next 8800, a task only if they're still there.
 
+Landed 12-25, looked at: T-7829 (e68b24531; the row is her wording, her day 70 save loses its one false badge, other saves unchanged; no game run) and T-7681 landing 1 (c3aa5a197; the row, the dots and the ring show on C19, the row is
+indented 40 px by `.sub`, sent back). The full run over both was still going. `anchor_cut` in `wasm/stations.rs` breaks ties on distance alone when a new station lands level with another on the same piece: rare, no task.
+
 ## Waiting on her
 
 Nothing.
