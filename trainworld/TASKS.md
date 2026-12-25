@@ -540,9 +540,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
   - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7745 [P2] {L:track-simplify} Read the track code once for what to merge (taking, 2026-12-24, agent t7745-a)
-  - Context: Track code went from 82,000 to 124,000 lines since the start of December, and reorganizing it added lines on balance. Anita's yes 12-24: two or three agents read it once, after T-7661, T-7447, T-7735, T-7691 and T-7667 have landed.
-  - Goal: A short list of the biggest merges and deletions, with lines saved and what each risks, shown to Anita in plain words
 - T-7747 [P2] {L:track-simplify} Delete the old slide where a single meets a double
   - Context: From the bug fix review (T-7746): five fixes send a number with every line point saying how far a single track slides to meet a double. Only the old drawing reads it. With or after T-7302; first the new drawing's tests get a crossover between doubles and joints of three and four tracks.
   - Goal: The shared_mid column and its tests are gone (about 900 lines) with nothing changed on the map
@@ -603,6 +600,26 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
+- T-7800 [P2] {L:track-simplify} One helper reads and writes a save's lists
+  - Context: The save code writes and reads each list by hand, about 700 lines more than one shared helper would need. Low risk: the bytes stay the same.
+  - Goal: Every list in a save goes through one helper, and saves are the same byte for byte
+  - Other: notes/T-7745-b.md item 2
+- T-7801 [P3] {L:track-simplify} One way to join drawn track to what it meets
+  - Context: Joining a drawn track's ends to existing track is written about five ways, and the preview and the joining each choose tracks separately, so they can disagree. About 430 lines, an estimate.
+  - Goal: The preview and the joining read one answer
+  - Other: notes/T-7745-a.md item 2; two or three landings, plan first
+- T-7802 [P3] {L:track-simplify} The station tool chooses its place once
+  - Context: The hover and the click each work out where a station goes. 200 to 250 lines, half counted.
+  - Goal: Hover and click read one place
+  - Other: notes/T-7745-a.md item 4; smaller items: item 5, and T-7745-b.md items 3 and 4
+- T-7799 [P2] {L:track-simplify} Delete the old change of a track's track count
+  - Context: The 1/2/3 buttons went with T-7067. The app always sends 'no change', so only tests and three check tools still use the path behind them, about 850 lines in rebuild.rs and links.rs.
+  - Goal: The old path is gone, and the tests that used it lay track with Add a track
+  - Other: notes/T-7745-a.md item 1
+- T-7803 [P3] {L:track-simplify} Old saves are converted by a frozen copy
+  - Context: About 2,400 lines of today's track code only open old saves. A copy of the game's track module, built once from a chosen version, could convert them, and today's code would read recent saves only. Risky: a mistake in the copy hits every old save. Would make T-7757, T-7758 and part of T-7750 unneeded.
+  - Goal: A plan says whether it is worth it; if yes, old saves open the same and the conversion code is gone from the game
+  - Other: notes/T-7745-b.md item 1; after T-7506, T-7554, T-7558, T-7469, T-7497, T-7498, T-7549, T-7287
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -911,7 +928,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Rust test builds take 5 to 19 minutes since a one line change rebuilds all the track code, and edit-work takes 10 to 30 on the big save. The landing refusal part is done. See notes/build-waits-2026-12-24.md.
   - Goal: A Rust change's tests start within about 3 minutes of asking on a normal evening, and edit-work takes about 3 minutes again
   - Other: notes/build-waits-2026-12-24.md (being written)
-- T-7780 [P1] {L:landings} Full track tests run right after a landing (taking, 2026-12-24, agent t7780)
+- T-7780 [P1] {L:landings} Full track tests run right after a landing
   - Context: Anita 12-24: 'was there a good reason we didnt do it? if not we can try it.' Every sim landing waits 10 to 35 minutes for a second full run that failed 5 of 312 times. A three-day trial.
   - Goal: A sim landing doesn't wait for the full Rust run, and nothing is built or released from a master whose run isn't green
   - Other: notes/T-7780-plan.md
