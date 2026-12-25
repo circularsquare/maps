@@ -166,14 +166,15 @@ def check_gravity(header, a):
     rerr = np.max(np.abs(rsum[workers > 0] / workers[workers > 0] - 1))
     cerr = np.max(np.abs(csum[inside] / zjobs[inside] - 1)) if inside.any() else 0.0
     assert rerr < 2e-3 and cerr < 2e-3, f"factors do not balance: rows {rerr:.1e}, columns {cerr:.1e}"
-    assert abs(tot / g["trips"] - 1) < 1e-4 and (joint or abs(dsum / tot - g["mean_trip_km"]) < 0.01)
+    mean_km = float(dsum / tot)
+    assert abs(tot / g["trips"] - 1) < 1e-4 and (joint or abs(mean_km - g["mean_trip_km"]) < 0.01)
     if joint:
         j = g["joint"]
         print(f"  joint gravity (T-276) over {', '.join(j['packs'])}: {j['commuters_out']:,.0f} commuters to other packs, {j['commuters_in']:,.0f} from them")
     squares = len(np.unique(gx * h + gy))
     names = header.get("regions", {}).get("names", [])
     print(f"  gravity: {nz:,} zones of {zm:.0f} m on a {w} x {h} grid ({squares:,} squares, {nz - squares} split by a "
-          f"region border); trips {tot:,.0f}, mean {dsum / tot:.2f} km; worst row sum {rerr:.1e} off workers, column "
+          f"region border); trips {tot:,.0f}, mean {mean_km:.2f} km; worst row sum {rerr:.1e} off workers, column "
           f"{cerr:.1e} off jobs; OK")
     print(f"  regions: {', '.join(names) if names else 'one'}; border factor {bf:g}; trips between regions "
           f"{cross:,.0f} ({cross / tot:.2%})")
@@ -181,6 +182,7 @@ def check_gravity(header, a):
         print(f"  decay flat inside {flat:g} km (T-1091)")
     if pull:
         print(f"  pull cap {pull['cap']:g} (T-1000): {pull['held']:.2%} of the jobs held at the band, the rest filled to {pull['fill']:.4f}")
+    return mean_km
 
 
 def water_mask(header, a):
@@ -386,6 +388,7 @@ def check_water(city, header, a):
 
 
 def check(city, packs=PACKS):
+    """Validate the pack and return the mean distance of commutes kept in it, in km."""
     header, a = load_pack(city, packs)
     n = header["cells"]
     assert header["format"] == 1, header["format"]
@@ -457,9 +460,9 @@ def check(city, packs=PACKS):
         s = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
         assert s > 0, f"{uni['sites']} university sites but no students"
         print(f"  university: {uni['sites']} sites, {s:,.0f} students; OK")
-    check_gravity(header, a)
+    mean_km = check_gravity(header, a)
     check_water(city, header, a)
-    return header, a
+    return mean_km
 
 
 if __name__ == "__main__":

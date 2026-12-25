@@ -207,15 +207,17 @@ def to_moll(g):
 
 # ---------------------------------------------------------------- figures
 
-def fig_read_pack(city):
+def fig_read_pack(city, reg):
     import read_pack
     buf = io.StringIO()
     try:
         with contextlib.redirect_stdout(buf):
-            read_pack.check(city)
-        return {"ok": True, "detail": buf.getvalue().strip().splitlines()[0]}
+            mean_km = read_pack.check(city, PACKS)
+        result = {"ok": True, "detail": buf.getvalue().strip().splitlines()[0]}
     except Exception as e:  # AssertionError, a missing array: the pack is broken either way
-        return {"ok": False, "detail": f"{type(e).__name__}: {e}"}
+        mean_km = None
+        result = {"ok": False, "detail": f"{type(e).__name__}: {e}"}
+    return {"read_pack": result, "kind": reg.get("kind", "city"), "mean_commute_km": mean_km}
 
 
 def water_points_path(city):
@@ -545,7 +547,7 @@ def figures(city, reg, logs):
     """Every figure of one pack, or a reason it could not be read."""
     import shapely  # noqa: F401
     with timed(city, "read_pack"):
-        out = {"read_pack": fig_read_pack(city), "kind": reg.get("kind", "city")}
+        out = fig_read_pack(city, reg)
     with timed(city, "load"):
         header, a = load(city)
     out["header"] = header
@@ -569,7 +571,6 @@ def figures(city, reg, logs):
     gx, gy, zm = int(a["zone_gx"][iz]), int(a["zone_gy"][iz]), header["gravity"]["zone_m"]
     x0, y0 = header["gravity"]["grid_origin_m"]
     out["top_zone_at"] = [round(float(v), 4) for v in lonlat(header, x0 + (gx + 0.5) * zm, y0 + (gy + 0.5) * zm)]
-    out["mean_commute_km"] = header["gravity"].get("mean_trip_km")
     if "school_enrollment" in a:
         out["top_school_cell_pupils"] = float(a["school_enrollment"].max())
     out["university_enrollment"] = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
@@ -834,13 +835,12 @@ def joint_figures(city, reg, rated=False):
     station file, the audits) and was answered at the pack's own gate; the pack is held to the snapshot
     instead (own_pack_unchanged), so a change outside the gravity still FAILs and a newer cache cannot
     park its group (T-3656: Kuala Terengganu on a water cache rebuilt after its build)."""
-    out = {"read_pack": fig_read_pack(city), "kind": reg.get("kind", "city")}
+    out = fig_read_pack(city, reg)
     header = shared_lock.read_json(os.path.join(PACKS, f"{city}.json"))
     if rated:  # what tells a pack with no sites of a purpose from a rate of 0 (rate_checks)
         a = load(city)[1]
         out["university_enrollment"] = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
         out["sites"] = purpose_sites(a)
-    out["mean_commute_km"] = header["gravity"].get("mean_trip_km")
     out["gate_relax"] = (plan_row(city, header) or {}).get("gate_relax") or {}
     return out, header
 

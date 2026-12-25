@@ -13,7 +13,7 @@ from unittest import mock
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-for d in (HERE, HERE.parent / "tools"):
+for d in (HERE, HERE.parent / "tools", HERE.parent / "checks"):
     if str(d) not in sys.path:
         sys.path.insert(0, str(d))
 
@@ -142,10 +142,8 @@ class Step(unittest.TestCase):
 
     def test_a_real_joint_merged_pack_still_passes_read_pack(self):
         """The merge's own check runs read_pack on the scaled pack, gravity included."""
-        import contextlib
-        import io
         import h3
-        import read_pack
+        import pack_gate
 
         cell = h3.latlng_to_cell(47.2, -1.55, 8)
         lat, lon = h3.cell_to_latlng(cell)
@@ -157,7 +155,7 @@ class Step(unittest.TestCase):
             "totals": {"pop": 2000, "jobs": jobs, "commute_home": jobs, "commute_work": jobs},
             "commute": {"work": w.PLAIN.format(0.0), "region_share": 0.0},
             "gravity": {"zone_m": 2000, "grid_origin_m": [-1000, -1000], "grid": [1, 1],
-                        "decay": "exp", "decay_km": 1, "intrazonal_km": 1, "trips": kept,
+                        "decay": "exp", "decay_km": 1, "intrazonal_km": 1, "trips": kept, "mean_trip_km": 5,
                         "pull": {"band": [0.95, 1.05], "cap": 1.05, "held": 0, "fill": 1},
                         "joint": {"packs": ["zon", "other"], "commuters_out": external, "commuters_in": external}},
         }
@@ -174,8 +172,10 @@ class Step(unittest.TestCase):
         r = w.scale_pack("zon", self.stem)
         self.assertIsNotNone(r)
         self.assertLess(r[1], before["totals"]["commute_work"])
-        with contextlib.redirect_stdout(io.StringIO()):
-            read_pack.check("zon", self.b.PACKS)
+        with mock.patch.object(pack_gate, "PACKS", self.b.PACKS), mock.patch.object(pack_gate, "plan_row", return_value=None):
+            figures, _ = pack_gate.joint_figures("zon", {})
+        self.assertTrue(figures["read_pack"]["ok"], figures["read_pack"]["detail"])
+        self.assertEqual(figures["mean_commute_km"], 1)
         self.assertIsNone(w.scale_pack("zon", self.stem))
 
     def test_a_local_figure_leaves_the_pack_alone(self):
