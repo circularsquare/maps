@@ -21,7 +21,7 @@ Cities can be made inactive (T-7505), curves near stations (T-7617), stops added
 | T-7671 | A clearer alert where a line ends on bare track | landed 12-24 |
 | T-7677 | No false "figures stopped" notice | landed 12-24 |
 | T-6368 | Advanced track settings on an upright phone | landed 12-24 |
-| T-7681 | A long detour is named, with a button that shortens it | plan being revised with the button; may wait for the update after |
+| T-7681 | A long detour is named in the line view, with a button that shortens it | her yes 12-24 19:48, wanted in this update; plan being finished, then its check and her OK on the texts |
 | T-7650 (P1) | Lines vanish from the map while clicking | landed 12-24; not proven on an affected computer, the reports of this release say if it happened |
 | T-7716 (P1) | Saving the schematic picture crashes | landed 12-24 (picture made in strips); the crash itself was never reproduced |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs a player's answer, or T-7693's finding |
