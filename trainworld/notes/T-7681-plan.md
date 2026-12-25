@@ -41,16 +41,16 @@ Price as the game sums it: nothing on 2 lines (S29 L25, C14 L60), $1.3M to $2.6M
 
 ## What else changes, for Anita
 Of the 11 lines: another platform at one or two stops on 4 (real-hon L34, C06 L428, bi25j8up L759, C19 L48), another track at the same platform on 2 (S29 L25, C13 L26), two stops served in the other direction on 1 (C14 L60, Ankara tram 9), nothing on 4.
-- Ask Anita: The button can also move trains to another platform at a stop or two, or serve a stop in the other direction only. The question names those stops before you say yes. Lines where you picked platforms, waypoints or exact stops don't get the button. OK?
+- Settled (Anita, 12-24: yes to both): the button can also move trains to another platform at a stop or two, or serve a stop in the other direction only. The question names those stops before you say yes. Lines where you picked platforms, waypoints or exact stops don't get the button.
 
 ## Strings (all of them, for her OK)
 "Route" throughout, since "way" read oddly to her in landing 1's row (12-24).
-4. Ask Anita: "Find a shorter route" (button)
-5. Ask Anita: "A shorter route would save {line} {time}." (question when nothing is built)
-6. Ask Anita: "Use new route" (its yes)
-7. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will use another track at {stations}." (added to the question; for another platform, or another track at the same one)
-8. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will stop at {stations} only in the other direction." (added to the question)
-9. Ask Anita: "No shorter route found" (beside the button, until the next edit)
+4. Anita's OK 12-24: "Find a shorter route" (button)
+5. Anita's OK 12-24: "A shorter route would save {line} {time}." (question when nothing is built)
+6. Anita's OK 12-24: "Use new route" (its yes)
+7. Anita's OK 12-24: "{vehicle, select, tram {Trams} other {Trains}} will use another track at {stations}." (added to the question; for another platform, or another track at the same one)
+8. Ask Anita: "{vehicle, select, tram {Trams} other {Trains}} will stop at {stations} only towards {stop}." (added to the question, once per direction; {stop} is the last stop that way. She asked what "the other direction" was relative to, 12-24; this wording is put to her)
+9. Anita's OK 12-24: "No shorter route found" (beside the button, until the next edit)
 
 Reused word for word: "{count, plural, one {A crossover} other {# crossovers}} would save {line} {time} here ({price}).", the same without a price where track isn't built yet, "Build crossover" / "Build crossovers", "Keep this way", "Built {count, plural, one {1 crossover} other {# crossovers}} for {price}". Changelog (schematic): "lines going the long way around have a button to find a shorter route".
 

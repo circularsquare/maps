@@ -1,24 +1,16 @@
 [
   {
-    "id": "a-2026-12-24-108",
-    "title": "Shorter route button: OK if it changes the platform or direction at a stop?",
-    "text": "To get a shorter route, the button sometimes has to move trains to another track at one or two stops (6 of the 11 lines it helps), or make trains serve a stop in one direction only (1 of the 11, two stops on an Ankara tram line). The question names those stops before the player says yes. Lines with picked platforms, waypoints, exact stops or one-way stops never get the button. I'd say yes: without it those 7 lines get no help.",
+    "id": "a-2026-12-24-112",
+    "title": "Shorter route button: naming the direction",
+    "text": "'Trains will stop at {station} only towards {last stop}.' in place of 'only in the other direction'. OK?",
     "since": "2026-12-24",
     "by": "trainworld orchestrator 22",
     "role": "main"
   },
   {
-    "id": "a-2026-12-24-109",
-    "title": "Shorter route button: its texts",
-    "text": "Button: 'Find a shorter route'. Question: 'A shorter route would save {line} {time}.' Added to it when true: 'Trains will use another track at {stations}.' and 'Trains will stop at {stations} only in the other direction.' (Trams on a tram line). Yes button: 'Use new route'. When nothing is found, beside the button: 'No shorter route found'.",
-    "since": "2026-12-24",
-    "by": "trainworld orchestrator 22",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-24-111",
-    "title": "Two hover texts when a street stop can't go there",
-    "text": "When editing a line's stops on streets: 'Already a stop' under the name of a stop the line already has, and 'Too close to another stop' where a new one can't fit. OK?",
+    "id": "a-2026-12-24-113",
+    "title": "Already a stop: keep it?",
+    "text": "It shows on a bus line's route near a station the line already stops at, off the stop's own dot, where a click does nothing. On the dot it says 'Click to remove the stop'. Keep it? I would.",
     "since": "2026-12-24",
     "by": "trainworld orchestrator 22",
     "role": "main"
