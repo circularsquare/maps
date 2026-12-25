@@ -350,3 +350,54 @@ Looked at 19:18 on 12-24.
 | screenshots | 1585809855132733643 | 12-24 19:02 |
 | suggestions | 1585798552410394754 | 12-24 18:17 |
 | In the game | 1798157074 | 12-24 19:04 |
+
+## Fifth look, 21:45 (19:18 to 21:40)
+
+2 in-game reports, both from 0.5.1.1, by 2 players. Discord: 14 messages from players. Found with `requests.py fetch`, then read whole by id.
+Causes were read from the code, the notes and the pictures; nothing was run. No names here; ids only. Discord gives no version.
+None in this window: lines vanishing, lost graphics, out of memory, slow edits, money falling, missing trips.
+
+### In the game, 0.5.1.1
+
+| Id | What | Verdict |
+|---|---|---|
+| 1798161855 | 0.4 saves don't convert completely, and it isn't clear why one station converts and a similar one doesn't (Japanese; 494 lines) | A complaint about 0.5's conversion, no place named. T-7506 and T-7554 are the open conversion tasks; neither explains the choice to a player |
+| 1798165866 | Thanks for the update; wants to choose which train uses which platform (Japanese; 338 lines) | A wish that Pick platforms and Exact stops partly cover; the player may not have found them |
+
+### Discord
+
+| What | Ids | Verdict |
+|---|---|---|
+| The Eixo to Aveiro detour (1585799175000428756) goes on. The tracks to the platforms were one way; fixing that made the next station work, but the third one still sends the line the long way (picture: north to the coast and back). Single track, stations rebuilt | 1585841515069182126, 1585842441704046594, 1585843453655523529, 1585844183732723754 | Not settled. T-7681 (names a detour and offers to shorten it) is planned, not built. T-7618, on master, may help: 0.5.1.1's route search stops at a limit, and on one save that gave 105 km where 50 was possible. T-7764 is a second candidate |
+| The same player: stations are dots on the laptop and dots with arrows on the desktop, so is the save broken by using two devices? (photo) | 1585846038252486798, 1585848104677019719 | Not a bug: Pick platforms is remembered per browser (`platformButtons`, `game/ui.ts`). Another player answered so |
+| The red "Unusable converging one-way track" badge where every track looks usable (picture: Boston, two tracks each way beside Boylston, crossovers on both pairs) | 1585837567801298994 | Not settled. The arrows in the picture agree on both sides. By the rule (`node_unusable`, `track/compile.rs`) some track there has no way through; tracks are joined by place, never by direction (`net/conns.rs`), which is T-7736 (open): the same two up, two down layout. A false badge isn't ruled out |
+| After forcing two platforms at a terminal, a round trip counts as the whole trip, the line's length doubled and trains come rarely, even with turnback tracks | 1585815945169866855, 1585816008462041209, 1585816270920753276 | Known: group A in two-way-stations-2026-12-24.md. T-7766 (open) says why one platform is used and to build a terminal |
+| Luxembourg network, now reaching Metz and Switzerland (3 pictures) | 1585842328088617071 | Shows it off, no fault |
+
+### People since 0.5.1.1 (13:20 to 21:40)
+
+10 players at most in the game (16 reports, all from 0.5.1.1). Discord doesn't say the version, so its people are counted by time.
+
+| Complaint | People | Who | Task |
+|---|---|---|---|
+| Long waits adding stops or waypoints | 0 | One player with about 575 lines waits 2 to 5 s on other edits: platform sides, new line, Construct, levels, station previews (7 reports) | T-7735, T-7618, T-7639 on master are about stops and waypoints, not these |
+| Detours | 2 | 1585799175000428756; 1585726302558883840. A third player's line runs two stations past its last stop to turn (1585778466278604830) | T-7681, T-7558; T-7769 for the third. All open |
+| Lost map graphics | 3 | 1585804752044691549, 1585785851206697135 (asks what the message means); 1798137745, on saving the schematic as a picture | T-7759 and T-7716 on master; T-7765 being built |
+| Schedules or train counts dropping | 2 | 1585778745485037669 (after clearing what stopped the line), 1585793463906074637 (after taking all stops off and putting them back). Neither says it happened with no edit | T-7739, open; it covers the first, maybe not the second |
+| Missing trips in an area | 1 | 1798157074, Mettmann: the district is in no region since 0.5 | T-7774, open: the rebuild is for the next update |
+
+For comparison: lines vanishing, 2 (1798140188, 1798151770; T-7650 on master, not proven). One platform at a terminal, 3 (1798141644, 1798149245, 1585815945169866855; T-7766).
+
+**Proposed tasks: none.** To add to open ones: the Boston picture to T-7736, the Eixo line to T-7681 as a case to try, the second schedule case to T-7739.
+
+### Where this look stopped
+
+Looked at 21:45 on 12-24.
+
+| Source | Last id | Time |
+|---|---|---|
+| bug-reports | 1585849242684100722 | 12-24 21:38 |
+| general | 1585841311959875596 | 12-24 21:07 |
+| screenshots | 1585842328088617071 | 12-24 21:11 |
+| suggestions | 1585798552410394754 | 12-24 18:17 |
+| In the game | 1798165866 | 12-24 21:31 |
