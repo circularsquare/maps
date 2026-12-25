@@ -739,7 +739,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Packing deployed before the games store reaches its 32 GiB alert
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
 - T-7596 [P1] {L:accounts-server} The account's old backups are deleted on the server
-  - Context: In the browser, backups sit under their version and automatic ones over 30 days old are deleted. The copies kept in a player's account are not cleaned yet; that is a server deploy of its own.
+  - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old in players' accounts, once a day, and deletes nothing (setting TRAINWORLD_EXPIRE). Left: compare a whole pass's counts with notes/T-3821-plan.md's probe, then Anita's yes to switch it on. notes/T-3821-plan.md section 2.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md; the account's backups are a server landing of their own. After T-7593
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
