@@ -985,7 +985,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
   - Context: T-6730's second landing, pipeline and tools only: hotel and guest-house counts from OSM, visitors a day per place, a home/abroad share with a hand list, visitors placed at hotel points; Japan's 79 towns keep their counts. Plan: notes/T-6730-plan.md L2. About 100 min plus a 2.5 h OSM pass.
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
-  - Other: notes/T-6730-plan.md. The OSM hotel sweep is done (405 files, data/work/osm_hotels). Code so far: tree t6846, kept.
+  - Other: notes/T-6730-plan.md. The OSM hotel sweep is done (405 files, data/work/osm_hotels). Don't build on tree t6846's visitors rule (hotels above the country's average): it gives Paris and London no visitors. A rule from all rooms is being worked out with Anita in T-7600's session, not settled. No hotel data for Jordan, Syria, Lebanon.
 - T-7075 [P3] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
   - Context: Her 12-18: attraction trips use one 14.4 km decay (halving every 10 km, like airports), against 1 km for social outings. Tourists' half should start at T-6846's hotel points with a short decay, locals' half a shorter one, each place with its own tourist share from attractions_json.py. Sim change (trainworld orchestrator) plus one data column.
   - Goal: Attraction trips are about as long as real visits: tourists from hotels near the sights, locals from across town.
@@ -1001,6 +1001,14 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
+- T-7772 [P3] {L:world-rebuild} Mettmann is back in Düsseldorf's region (taking, 2026-12-24, agent t7772)
+  - Context: About 0.5M people between Düsseldorf and Wuppertal (Velbert, Hilden, Langenfeld, Monheim, Mettmann, Ratingen) are in no region since 0.5, so stations there never get riders. A player reported it. T-4364 merged the district in, but Düsseldorf was built from an outline saved before.
+  - Goal: Düsseldorf's region holds Mettmann and its 2.1M people, in a freeze ready for the next update
+  - Other: notes/diag-players-2026-12-24.md part 3
+- T-7774 [P3] {L:world-rebuild} Düsseldorf gets Mettmann and Munich gets Erding
+  - Context: About 0.5M people between Düsseldorf and Wuppertal are in no region since 0.5, so stations there never get riders. The old saved outlines are set aside; what's left is the build, Germany's recalculation and a freeze. The code fix for the cause is T-7772.
+  - Goal: Düsseldorf's region holds Mettmann and about 2.1M people, in a freeze ready for the next update
+  - Other: notes/diag-players-2026-12-24.md part 3
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
