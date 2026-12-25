@@ -947,8 +947,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
   - Other: notes/T-6742.md
-- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2) (taking, 2026-12-25, agent t6846h1)
-  - Context: Holiday places. Hold lifted by Anita 12-25. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad (12-25), abroad list yes (12-25: 'im pertty happy with holiday list too'). Home list of 53 places yes (12-25, to the T-7600 session: 'yeah, seems fine.'). After H3b, tell the T-7600 session when the switch rows exist: it makes the home sizes again on them.
+- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
+  - Context: Hold lifted by Anita 12-25. Holiday places, 0.6. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad. H1 landed 12-25: rooms by cell, usual rates, holiday_places.csv (both lists have her yes). Left: H2 after T-7797, H3a and H3b with the switch (T-7790, T-7798).
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
   - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (405 files, data/work/osm_hotels). From tree t6846 take only what H1 names. No hotel data for Jordan, Syria, Lebanon.
 - T-7075 [P4] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
