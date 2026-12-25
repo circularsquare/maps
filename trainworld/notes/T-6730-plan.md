@@ -209,7 +209,7 @@ One game run each: D, the sandbox case above; F, the country view of Norway or G
 
 ## Tests that change (F)
 
-`tests.rs`: `RULE` and the border and closed-border tests (closed means half, not 0); `t4632.rs`'s closed cases; `t1148`'s `border_floors` case becomes a border table case; `test_crossunit_borders.py`; `test_longtrip_fit.py`; `tests.rs`'s test that `longhaul.json` and the borders file match the compiled rule.
+`tests.rs`: `RULE` and the border and closed-border tests (closed means the lift only, not 0); `t4632.rs`'s closed cases; `t1148`'s `border_floors` case becomes a border table case; `test_crossunit_borders.py`; `test_longtrip_fit.py`; `tests.rs`'s test that `longhaul.json` and the borders file match the compiled rule.
 
 ## Production files
 
