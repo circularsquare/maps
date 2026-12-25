@@ -1,6 +1,6 @@
 # Plan: 0.5.2, the next update
 
-Kept by the trainworld orchestrator, rewritten in place. No date: Anita hasn't named one. Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
+Kept by the trainworld orchestrator, rewritten in place. Aim told to Anita 12-25: out 12-28 to 12-30; what hasn't landed by the evening of 12-27 goes in the update after. Live: 0.5.1.1 (freeze 20261223-183010, website 7baf519).
 
 ## The aim
 
@@ -19,16 +19,22 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 
 ## Still wanted in it
 
-| Task | For players | State 12-25 09:50 |
+| Task | For players | State 12-25 12:55 |
 |---|---|---|
-| T-7744 | Quicker hovers on loops | review passed, last tests |
-| T-7738 | Small edits on huge games answer sooner | landing 1 of 3 being built |
-| T-7681 | A long detour is named in the line view, with a button that shortens it | landing 1 ready to start after T-7736; landing 2 (button) after it; texts OK'd |
-| T-7739 | Lines get their trains back when track is freed | next, after T-7749 and T-7738 landing 1 |
-| T-7727 B | Waypoints build the crossovers they need, like stops | after T-7744; C may wait |
-| T-7785 | A waypoint survives saving while its line is broken | after T-7800 |
+| T-7681 | A long detour is named in the line view, with a button that shortens it | landing 1 misses some detours, being fixed; landing 2 (button) after T-7727 C, may wait |
+| T-7739 | Lines get their trains back when track is freed | review fixes, then full checks |
+| T-7815, T-7816 | Active cities in the theme color, short Cities list, a box to deactivate cities | texts and screenshots |
+| T-7823 | Terrain colors stronger in dark mode while building | with T-7815 |
+| T-7822 | Double click an attraction to open its Wikipedia page | built, lands next |
+| T-6172 | Construct button for a whole selection | planned; starts when t7681 frees its files |
+| T-7817 | Smoother map in big saves | landing 1 in; landing 2 (bubbles) after T-7788 |
+| T-7801 | Double track joins two branches when zoomed out | landing 2 in closing checks |
+| T-7818 | A longer platform grows to the free side | after T-7802 |
+| T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 and 3 to come, may wait |
+| T-7727 B | Waypoints build the crossovers they need, like stops | C first; may wait |
+| T-7785 | A waypoint survives saving while its line is broken | being built |
+| T-7764 | Trains skip a stop with no platform on their side | being built |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
-| T-7764 | Trains skip a stop with no platform on their side | being planned; in if it is small |
 
 Not in it: new modes and the long trips switch (trips at home, abroad, holiday places, then Europe's border commutes): 0.6.
 

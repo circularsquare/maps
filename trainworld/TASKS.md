@@ -155,7 +155,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
 - T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second
-  - Context: One player with about 573 lines timed small edits on 0.5.1.1: platform sides 2.3 to 3.6 s, line color 1.9 s, blueprint level 3.4 to 5 s. Master may already be faster in part (3737fc986, cc993f3ce), not measured. Few saves are this big.
+  - Context: Landing 1 is in: every paid edit is priced from the kept figures instead of a sum over the whole network. The big save's count and the state rows check were run before the merge. Landings 2 (skip retiming unchanged lines) and 3 (answer before the full state) of notes/T-7738-plan.md are left.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/T-7738-plan.md, three landings: 1 every edit priced from kept figures, 2 a line with the same service is not settled again (also does T-7792), 3 the answer goes first; notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
 - T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
@@ -224,11 +224,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-25: picking cities one by one is slow. A box dragged on the map deactivates every city in it, or activates them if all in it are already inactive. A small button at the top right of the panel turns dragging on; Shift and drag does the same without it.
   - Goal: A player can deactivate or activate a whole region of cities with one drag, and a line says "inactive because it stops in a deactivated city ({city})"
 - T-7817 [P2] {L:small-fixes} Frame rate stays low with most cities deactivated
-  - Context: Anita 12-25: on a big save with almost all cities deactivated the frame rate is still bad, so something is still drawn or worked out for the inactive part. The Cities tab's full list is T-7815.
+  - Context: Landing 1 is in: track, stations and trains past the globe's horizon no longer count as on screen, and a zoom 11 pan on the globe draws in about 4 ms instead of 16 on the Asia save (notes/T-7817.md). Landing 2 of notes/T-7817-plan.md, the bubbles and their names, is left; it waits for t7788.
   - Goal: With 3 cities active on a big save, a frame costs about what it costs in a game with only those 3
-- T-7822 [P2] {L:small-fixes} Double clicking an attraction opens its Wikipedia page
-  - Context: Anita 12-25: 'we pull attractions from wikidata or something right? could have clicking on one open the link to the thing lol'. Then: 'yes wikipedia page if it exists. a single click probably too trigger happy', so a double click; no page, nothing happens. attractions.json's first column is the Wikidata number (33,746 of 50,378 places); the page drops it on loading. The other 16,632 are OSM places (negative ids).
-  - Goal: With no build tool open, double clicking an attraction opens its Wikipedia article (the player's language, else English) in a new tab, without zooming the map
 - T-7823 [P2] {L:small-fixes} Terrain hexagons 30% stronger in dark mode
   - Context: Anita 12-25: 'could we make the terrain lightening in dark mode a bit stronger? its nice on light but a bit hard to see sometimes in dark mode. maybe like 30% stronger'. She means the hexagons while building ('not the sunny side of hills. like the hexagons'): terrainTint.ts WASH.dark alpha 0.06, 0.11, 0.18 become 0.08, 0.14, 0.23; the hillshade and light mode stay.
   - Goal: Hilly and mountain ground reads clearly while building in dark mode, light mode unchanged
@@ -585,7 +582,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in: one writer for the ids at a drawn track's ends and their joins, in draw.rs and route.rs, 81 lines fewer, no result changed. Landings 2 (fixes both rare shapes; plan it now) and 3 (not beside T-7681 landing 2) of notes/T-7801-plan.md are left.
   - Goal: Each end of a drawn track gets one answer that the line, the rings and the joining all read
   - Other: notes/T-7801-plan.md: three landings, 1 changes nothing a player sees, 2 fixes both shapes (plan it after 1), 3 not beside T-7681 landing 2; source notes/T-7745-a.md item 2
-- T-7802 [P3] {L:track-simplify} The station tool chooses its place once (taking, 2026-12-25, agent t7802)
+- T-7802 [P3] {L:track-simplify} The station tool chooses its place once
   - Context: The hover and the click each work out where a station goes. 200 to 250 lines, half counted.
   - Goal: Hover and click read one place
   - Other: notes/T-7745-a.md item 4; smaller items: item 5, and T-7745-b.md items 3 and 4
