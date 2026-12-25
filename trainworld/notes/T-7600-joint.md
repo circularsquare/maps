@@ -23,10 +23,10 @@ These may be in any release or hotfix in between.
 
 | What | With | State |
 |---|---|---|
-| What "no borders" means now that country levels are gone | her, in the trips abroad session | recommendation: the domestic rules with the whole world as one country; being measured |
-| Density abroad as domestic (draws only, 0.75, shared inside a country) | her, a one-line confirm there | |
-| Faraway distance abroad 1.4, as domestic | her, there | being measured |
-| Income by region for faraway trips abroad too (shared inside a country, no country pair's total moves) | her, a one-line confirm there | recommendation: yes |
+| What "no borders" means | her, in the trips abroad session | **yes in principle 12-24**: the domestic rules with the world as one country. Open: the size of the faraway pot abroad (at domestic W it is too small: Norway, New Zealand); being tested |
+| Density abroad as domestic | her | **settled 12-24** ("yeah"): draws only, 0.75, shared inside a country |
+| Faraway distance abroad 1.4, as domestic | her | **settled 12-24**: one shared curve; a later change moves both ("ideally be a change to the shared curve for consistency") |
+| Income by region for faraway trips abroad too | her | **settled 12-24** ("yes i think so, consistent") |
 | Holiday strength: how many residents a visitor is worth | here | being measured (s2/tourists/) |
 | Share of visitors from abroad, a list for the top 50 or so | her, one list for both sessions | drafted by the trips abroad session after the rooms rule is final |
 | Guest totals per country that may be shipped; hotel files for Brazil outside the southeast, Syria, Jordan, Lebanon | here; the download needs her OK | |
@@ -64,7 +64,7 @@ About 5 builder hours for steps 1 to 4 (75 + 45 + 100 + 90) and half a day of ch
 
 ## 6. Agreed between the two planning sessions
 
-- Arriving weight abroad: a country draws as its plain people, and `ta` shares inside it, so a rich country doesn't draw more for being rich.
+- Arriving weight abroad: `ta` shares inside a country. Whether a country draws as its plain people or as people x income factor is being tested by the trips abroad session (plain people cuts visitors to Korea, Taiwan and Japan by over a third).
 - The four border numbers stay in `longhaul.json` for the domestic nearby share; trips abroad has its own.
 - Next to an open border a person can make more than one pot of nearby trips in all; shown to her with a named place in the trips abroad table.
 - Not in this update unless she says so: everyday trips across borders (T-7559).
