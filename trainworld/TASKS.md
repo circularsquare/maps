@@ -614,9 +614,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7387 [P3] {L:track-rework} The + shows when the box catches a station
-  - Context: Her 12-21: yes, 'tho feel like it should add track by the station too but not confident on that / doesnt matter much'. Today a box select with double track and a station in it shows no +, as T-7157 built it. The plan settles whether the station gets a track too, leaning yes.
-  - Goal: Box selecting double track with a station in it shows the +, and it adds a track along the whole stretch
+- T-7387 [P2] {L:track-rework} Remove a track along a stretch, stations selected or not
+  - Context: Her 12-25: 'theres a way of adding track but not of deleting', and the red and blue arrows go once a station is in the selection; the mixed levels icon has no tooltip. Her 12-21 yes to the + with a station selected. Plan: notes/T-7387-plan.md
+  - Goal: A quad becomes a double in two clicks, stations kept, and the arrows show whenever one line of track is selected.
   - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
 - T-7418 [P3] {L:track-rework} {goal:T4} Branch from a station whose platform splits over a fork
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
@@ -941,7 +941,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
   - Other: notes/T-6742.md
-- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
+- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2) (taking, 2026-12-25, agent t6846h1)
   - Context: Holiday places. Hold lifted by Anita 12-25. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad (12-25), abroad list yes (12-25: 'im pertty happy with holiday list too'). Home list of 53 places yes (12-25, to the T-7600 session: 'yeah, seems fine.'). After H3b, tell the T-7600 session when the switch rows exist: it makes the home sizes again on them.
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
   - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (405 files, data/work/osm_hotels). From tree t6846 take only what H1 names. No hotel data for Jordan, Syria, Lebanon.
