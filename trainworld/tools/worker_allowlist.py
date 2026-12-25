@@ -54,6 +54,7 @@ PIPELINE_READS = {
     "parts_run.py": ("--status",),
     "realauto.py": ("report",),
     "border_fit.py": ("--dry",),   # her 12-17 yes
+    "hotel_rooms.py": ("--dry",),
     "market_pull.py": ("--dry",),
     "market_tourism.py": ("--dry",),
     "zone_successors.py": ("--dry",),

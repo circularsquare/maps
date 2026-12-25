@@ -1,0 +1,168 @@
+name,lon,lat,id,people,km,faraway,nearby,full_share,visits,source
+Bariloche,-71.31,-41.13,cof,895074,,,,0.0471,,abroad: T-6730 r16
+Salzburg state,13.04,47.8,saz,555037,,,,0.13,,abroad: T-6730 r16
+Cairns,145.775,-16.92,cis,238770,,4100000,,0.0248,,half of arriving domestic flyers; abroad: T-6730 r16
+Gold Coast,153.43,-28.0,gol,935303,,2300000,,,,half of arriving domestic flyers
+Foz do Iguacu,-54.585,-25.54,cav,1458754,,2100000,,,,half of arriving domestic flyers
+Florianopolis,-48.55,-27.596,flr,1287487,,2400000,,,,half of arriving domestic flyers
+Maceio,-35.735,-9.665,mao,1292660,,2900000,,,,half of arriving domestic flyers
+Natal,-35.21,-5.8,naa,1416148,,2400000,,,,half of arriving domestic flyers
+Porto Seguro,-39.064,-16.45,ted,857586,,2300000,,,,half of arriving domestic flyers
+Xishuangbanna,100.8,22.01,jgh,1280384,,9900000,,,,half of arriving domestic flyers
+Lijiang,100.235,26.87,lpx,1230229,,11600000,,,,half of arriving domestic flyers
+Sanya,109.51,18.25,wag,2817782,,24300000,,,,half of arriving domestic flyers
+Cartagena,-75.548,10.423,crs,1674258,,9000000,,,,half of arriving domestic flyers
+Punta Cana,-68.4,18.58,svl,1106507,,,,0.7301,,abroad: T-6730 r16
+Hurghada,33.82,27.22,hud,391181,,,,0.3282,,abroad: T-6730 r16
+Sharm El Sheikh,34.32,27.91,shl,204011,,,,0.2286,,abroad: T-6730 r16
+Alicante and Benidorm,-0.13,38.54,alc,1896534,,,,0.0192,,abroad: T-6730 r16
+Cadiz,-6.29,36.53,cad,1250657,,,,0.0117,,abroad: T-6730 r16
+Ibiza and Formentera,1.43,38.91,eiv,142811,,,,0.0301,,abroad: T-6730 r16
+Gran Canaria and Fuerteventura,-15.58,27.76,gra,965857,,13900000,,0.1649,,half of arriving domestic flyers; abroad: T-6730 r16
+Lanzarote,-13.55,28.96,laz,132195,,4600000,,0.074,,half of arriving domestic flyers; abroad: T-6730 r16
+Malaga (Costa del Sol),-4.42,36.72,mal,1614141,,,,0.0427,,abroad: T-6730 r16
+Mallorca and Menorca,2.65,39.57,mll,1033682,,,,0.1255,,abroad: T-6730 r16
+Tenerife,-16.73,28.06,tee,1016766,,15700000,,0.1635,,half of arriving domestic flyers; abroad: T-6730 r16
+Corsica (northern part),9.45,42.7,htc,326487,,3400000,,,,half of arriving domestic flyers
+Nice and the Cote d'Azur,7.26,43.7,nic,1167275,,,,0.1608,,abroad: T-6730 r16
+Crete,25.14,35.34,irl,632533,,,,0.198,,abroad: T-6730 r16
+Corfu and Zakynthos,19.92,39.62,ker,172494,,,,0.072,,abroad: T-6730 r16
+"Rhodes, Kos, Santorini, Mykonos",28.22,36.44,klm,309556,,,,0.1916,,abroad: T-6730 r16
+Istria and Kvarner,13.85,44.87,pri,473151,,,,0.3624,,abroad: T-6730 r16
+Dalmatia,16.44,43.51,spi,872733,,,900000,0.4376,,counted visitors; abroad: T-6730 r16
+Bali,115.17,-8.72,den,2483869,,,,0.5525,,abroad: T-6730 r16
+Lombok,116.11,-8.58,mat,1155893,,,,0.0189,,abroad: T-6730 r16
+Andaman Islands,92.74,11.66,pru,281056,,7600000,,,,half of arriving domestic flyers
+Goa,73.76,15.54,slx,1554003,,53000000,,0.014,,"visitors, rough; abroad: T-6730 r16"
+Ladakh,77.58,34.16,tky,64424,,4200000,,,,half of arriving domestic flyers
+Kish,53.98,26.54,bnb,710620,,800000,,,,half of arriving domestic flyers
+South Tyrol,11.35,46.5,boz,510230,,,,0.0855,,abroad: T-6730 r16
+Cagliari,9.12,39.22,cgr,753904,,2300000,,0.0139,,half of arriving domestic flyers; abroad: T-6730 r16
+Northern Sardinia,9.5,40.92,ssi,800271,,1400000,,0.028,,half of arriving domestic flyers; abroad: T-6730 r16
+Venice,12.336,45.436,ven,853373,,,,0.0752,,abroad: T-6730 r16
+Okinawa,127.68,26.21,oka,1467250,,32900000,,0.0362,,counted trips; abroad: T-6730 r16
+Sapporo,141.35,43.06,spk,3323237,,7800000,,0.0776,,counted trips; abroad: T-6730 r16
+Siem Reap,103.86,13.36,sip,990561,,,,0.1315,,abroad: T-6730 r16
+Jeju,126.53,33.5,jej,669262,,,6300000,0.091,,counted visitors; abroad: T-6730 r16
+Agadir,-9.6,30.42,agd,1330282,,,,0.2097,,abroad: T-6730 r16
+Marrakesh,-7.99,31.63,mae,1508067,,,,0.3687,,abroad: T-6730 r16
+Cancun,-86.83,21.16,bej,1459713,,24600000,,0.1654,,half of arriving domestic flyers; abroad: T-6730 r16
+Los Cabos,-109.91,22.89,loc,797132,,4800000,,0.0608,,half of arriving domestic flyers; abroad: T-6730 r16
+Puerto Vallarta,-105.23,20.62,puv,799940,,3100000,,0.0584,,half of arriving domestic flyers; abroad: T-6730 r16
+Langkawi,99.731,6.297,lna,102269,,,,0.0549,,abroad: T-6730 r16
+Queenstown,168.66,-45.03,dun,342897,,1200000,,0.1434,,half of arriving domestic flyers; abroad: T-6730 r16
+Cebu,123.89,10.31,ceb,3391235,,,,0.1698,,abroad: T-6730 r16
+Boracay,121.927,11.965,klb,984370,,19400000,,0.0176,,half of arriving domestic flyers; abroad: T-6730 r16
+Palawan,118.74,9.74,pty,1239942,,2800000,,0.0296,,half of arriving domestic flyers; abroad: T-6730 r16
+Bohol,123.86,9.65,tgr,645695,,,,0.0231,,abroad: T-6730 r16
+Algarve,-7.93,37.02,ala,462475,,,,0.1972,,abroad: T-6730 r16
+Madeira,-16.91,32.65,reu,259995,,,,0.1455,,abroad: T-6730 r16
+Mineral Waters (Pyatigorsk),43.06,44.04,pyt,1254188,,3200000,,,,half of arriving domestic flyers
+Sochi,39.73,43.59,res,801975,,10000000,,,,"visitors, rough"
+Mecca (pilgrims),39.826,21.422,mec,2367797,,31700000,,0.5089,,half of umrah performers; abroad: T-6730 r16
+Pattaya,100.88,12.93,bng,861966,,45400000,,0.0971,,half of guests staying; abroad: T-6730 r16
+Phuket,98.3,7.89,mgh,633577,,,,0.1244,,abroad: T-6730 r16
+Samui,100.05,9.53,mnu,998302,,1900000,,0.0419,,half of arriving domestic flyers; abroad: T-6730 r16
+Chiang Mai,98.99,18.79,mug,1646352,,,,0.0238,,abroad: T-6730 r16
+Antalya,30.71,36.89,anl,1768535,,4400000,,0.3896,,half of arriving domestic flyers; abroad: T-6730 r16
+Bodrum,27.43,37.04,bdm,998978,,5300000,,0.0815,,half of arriving domestic flyers; abroad: T-6730 r16
+Atlantic County,-74.43,39.36,ata,511869,,4700000,,,,counted trips
+Escambia County,-87.22,30.42,esa,1075425,,4700000,,,,counted trips
+Honolulu,-157.83,21.28,hoo,1009265,,5400000,,0.0309,,counted trips; abroad: T-6730 r16
+Hawaii County,-155.09,19.72,hwa,363507,,12400000,,,,counted trips
+Las Vegas,-115.17,36.11,lav,2250236,,15300000,,0.0605,,counted trips; abroad: T-6730 r16
+Lee County,-81.87,26.64,let,1259482,,12200000,,,,counted trips
+Miami,-80.13,25.79,mim,6093238,,22300000,,0.063,,counted trips; abroad: T-6730 r16
+Missoula County,-113.99,46.87,msu,632216,,6000000,,,,counted trips
+New Orleans,-90.07,29.95,neo,979145,,4000000,,,,counted trips
+Orlando,-81.47,28.43,orl,2653997,,23300000,,0.0858,,counted trips; abroad: T-6730 r16
+Sarasota County,-82.54,27.34,sst,1037361,,1900000,,,,counted trips
+Tampa,-82.46,27.95,tap,2954090,,9000000,,,,counted trips
+Da Nang,108.22,16.06,ann,1485223,,,,0.2063,,abroad: T-6730 r16
+Da Lat,108.44,11.94,dax,862865,,40200000,,,,half of overnight guests
+Nha Trang,109.19,12.24,nha,1233864,,5900000,,0.139,,half of arriving domestic flyers; abroad: T-6730 r16
+Phu Quoc,103.96,10.22,rah,1710420,,14600000,,0.0288,,half of arriving domestic flyers; abroad: T-6730 r16
+Cape Town,18.42,-33.92,cap,4704595,,,,0.4214,,abroad: T-6730 r16
+Otaru,141.001449,43.198869,spk,3323237,5,,271115.890411,,7612100,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計"
+Furano,142.36171,43.342995,kmk,587117,5,,67293.69863,,1889400,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計"
+Noboribetsu,141.145,42.496,spk,3323237,5,,116398.082192,,3268100,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計; Noboribetsu Onsen"
+Niseko,140.644494,42.846009,spk,3323237,5,,57050.410959,,1601800,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計"
+Kutchan,140.706936,42.858796,spk,3323237,5,,46455.482192,,1304327,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計"
+Kamikawa,142.955,43.7265,kmk,587117,5,,47565.753425,,1335500,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計; Sounkyo Onsen"
+Biei,142.639965,43.474263,kmk,587117,5,,85023.561644,,2387200,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計"
+Shari,144.994,44.07,tkc,900364,5,,31110.958904,,873500,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計; Utoro"
+Toyako,140.819,42.5655,spk,3323237,5,,83549.041096,,2345800,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計; Toyako Onsen"
+Teshikaga,144.439065,43.636467,tkc,900364,5,,25152.328767,,706200,"FY2023 https://www.pref.hokkaido.lg.jp/fs/1/2/9/8/6/7/1/4/_/%E5%8C%97%E6%B5%B7%E9%81%93%E5%85%A5%E8%BE%BC%E5%AE%A2%E6%95%B0%E8%AA%BF%E6%9F%BB%E5%A0%B1%E5%91%8A%E6%9B%B8(R5_%E8%B3%87%E6%96%99%E7%B7%A8).xlsx sheet '6～28頁' (５ 令和５年度市町村別・月別観光入込客数), rows 入込総数 and 内宿泊客, column 合計"
+Towada,140.953423,40.596885,aom,1237878,5,,102717.808219,,2884000,"2023 https://www.city.towada.lg.jp/shisei/keikaku/files/kankousenryaku2025-29.pdf PDF p.16-17, charts 十和田市の観光入込客数 推移 / 月別推移 (十和田市全体)"
+Hachimantai,140.974503,40.000948,iwt,1210271,5,,50944.613699,,1430368,"2023 https://www.pref.iwate.jp/_res/projects/default_project/_page_/001/076/348/r5-tokeigaiyo.pdf 表4 市町村別入込客数（延べ人数）, PDF p.17 (col 令和5年)"
+Hiraizumi,141.111382,38.989075,iwt,1210271,5,,53932.369863,,1514255,"2023 https://www.pref.iwate.jp/_res/projects/default_project/_page_/001/076/348/r5-tokeigaiyo.pdf 表4 市町村別入込客数（延べ人数）, PDF p.17 (col 令和5年)"
+Zao,140.576563,38.123826,sdj,2302110,5,,46622.70137,,1309022,"2023 https://www.pref.miyagi.jp/documents/12827/r5toukei.pdf 第10表 市町村別観光客入込数・宿泊観光客数, PDF p.48 (report p.41)"
+Matsushima,141.065817,38.374785,sdj,2302110,5,,105165.084932,,2952712,"2023 https://www.pref.miyagi.jp/documents/12827/r5toukei.pdf 第10表 市町村別観光客入込数・宿泊観光客数, PDF p.48 (report p.41)"
+Oga,139.745999,39.966087,akt,959452,5,,76467.246575,,2146965,"2023 https://www.pref.akita.lg.jp/uploads/public/archive_0000083627_00/令和５年観光統計(R7.2.25修正).pdf 資料3 市町村別・分類別観光地点等入込客数（延べ人数）の状況, PDF p.17 (R5 小計 before the two % columns)"
+Semboku,140.753231,39.765353,akt,959452,5,,119614.424658,,3358405,"2023 https://www.pref.akita.lg.jp/uploads/public/archive_0000083627_00/令和５年観光統計(R7.2.25修正).pdf 資料3 市町村別・分類別観光地点等入込客数（延べ人数）の状況, PDF p.17 (R5 小計 before the two % columns)"
+Kaminoyama,140.263721,38.150398,ygt,1068005,5,,53830.684932,,1511400,"FY2023 https://www.pref.yamagata.jp/documents/42481/r5kankoshasutyosa.pdf 市町村名 table (単位:千人, 令和5年度), PDF p.22 (report p.16)"
+Obanazawa,140.529,38.57,ygt,1068005,5,,48103.561644,,1350600,"FY2023 https://www.pref.yamagata.jp/documents/42481/r5kankoshasutyosa.pdf 市町村名 table (単位:千人, 令和5年度), PDF p.22 (report p.16); Ginzan Onsen"
+Aizuwakamatsu,139.92946,37.477829,fks,1833229,5,,80303.564384,,2254677,"2023 https://www.pref.fukushima.lg.jp/uploaded/attachment/648999.pdf 表 市町村別 観光客入込状況 (四半期別), PDF p.13 (report p.11), column 令和5年 計"
+Shimogo,139.862,37.333,fks,1833229,5,,52065.569863,,1461841,"2023 https://www.pref.fukushima.lg.jp/uploaded/attachment/648999.pdf 表 市町村別 観光客入込状況 (四半期別), PDF p.13 (report p.11), column 令和5年 計; Ouchi-juku"
+Kitashiobara,140.077054,37.658988,fks,1833229,5,,72676.945205,,2040545,"2023 https://www.pref.fukushima.lg.jp/uploaded/attachment/648999.pdf 表 市町村別 観光客入込状況 (四半期別), PDF p.13 (report p.11), column 令和5年 計"
+Nikko,139.5986,36.7592,tcg,1935681,5,,133605.300714,,3751226,2023 https://www.pref.tochigi.lg.jp/f05/documents/20240508152015.pdf 令和5年栃木県観光客入込数・宿泊数推計調査 PDF p.11 市町村別観光客入込数; p.13 市町村別観光客宿泊数; Nikko Toshogu
+Nikko,139.719,36.827,tcg,1935681,5,,166182.001108,,4665879,2023 https://www.pref.tochigi.lg.jp/f05/documents/20240508152015.pdf 令和5年栃木県観光客入込数・宿泊数推計調査 PDF p.11 市町村別観光客入込数; p.13 市町村別観光客宿泊数; Kinugawa Onsen
+Nikko,139.49,36.738,tcg,1935681,5,,53707.237904,,1507934,2023 https://www.pref.tochigi.lg.jp/f05/documents/20240508152015.pdf 令和5年栃木県観光客入込数・宿泊数推計調査 PDF p.11 市町村別観光客入込数; p.13 市町村別観光客宿泊数; Chuzenji
+Nasushiobara,139.83775,36.964886,tcg,1935681,5,,267823.578082,,7519662,2023 https://www.pref.tochigi.lg.jp/f05/documents/20240508152015.pdf PDF p.11 市町村別観光客入込数; p.13 市町村別観光客宿泊数
+Nasu,140.006171,37.085463,tcg,1935681,5,,182610.394521,,5127138,2023 https://www.pref.tochigi.lg.jp/f05/documents/20240508152015.pdf PDF p.11 市町村別観光客入込数; p.13 市町村別観光客宿泊数
+Shibukawa,138.919,36.497,gnm,1938580,5,,122912.328767,,3451000,2023 https://www.pref.gunma.jp/uploaded/attachment/691638.pdf PDF pp.5-7 市町村別 table 令和5年 column; Ikaho Onsen
+Nakanojo,138.77563,36.686593,gnm,1938580,5,,49984.109589,,1403400,2023 https://www.pref.gunma.jp/uploaded/attachment/691638.pdf PDF pp.5-7 市町村別 table 令和5年 column
+Kusatsu,138.597154,36.622836,gnm,1938580,5,,125010.136986,,3509900,2023 https://www.pref.gunma.jp/uploaded/attachment/691638.pdf 令和6年観光入込客統計調査報告書 市町村別 観光入込客数 table (PDF pp.5-7) 令和5年 column
+Minakami,138.966899,36.776211,gnm,1938580,5,,92923.287671,,2609000,2023 https://www.pref.gunma.jp/uploaded/attachment/691638.pdf PDF pp.5-7 市町村別 table 令和5年 column
+Kamogawa,140.117106,35.114,tyo,39777622,5,,95102.408219,,2670183,2023 https://www.pref.chiba.lg.jp/kankou/press/2024/documents/r5k-hou.pdf 令和5年千葉県観光入込調査報告書 表4-1 市町村別の入込状況 (PDF p.13; report p.10)
+Kamakura,139.547218,35.315483,tyo,39777622,5,,437512.328767,,12284000,2023 https://www.pref.kanagawa.jp/documents/112473/r5table2.pdf 第2表 (report p.8)
+Hakone,139.048077,35.238869,tyo,39777622,5,,694876.712329,,19510000,2023 https://www.pref.kanagawa.jp/documents/112473/r5table2.pdf 令和5年神奈川県入込観光客調査 第2表 市町村別の入込観光客数と観光客消費額の状況 (report p.8)
+Yugawara,139.084465,35.14194,tyo,39777622,5,,139402.739726,,3914000,2023 https://www.pref.kanagawa.jp/documents/112473/r5table2.pdf 第2表 (report p.8)
+Myoko,138.17,36.883,nig,2201045,5,,180891.260274,,5078870,"2023 https://www.pref.niigata.lg.jp/uploaded/attachment/483583.xlsx sheet '表5市町村合計' 第５表 市町村別観光客入込数（月別）, column R5 計; Akakura Onsen"
+Sado,138.296772,38.007668,nig,2201045,5,,30560.506849,,858045,"2023 https://www.pref.niigata.lg.jp/uploaded/attachment/483583.xlsx sheet '表5市町村合計' 第５表 市町村別観光客入込数（月別）, column R5 計"
+Yuzawa,138.807361,36.9353,nig,2201045,5,,113493.205479,,3186540,"2023 https://www.pref.niigata.lg.jp/uploaded/attachment/483583.xlsx sheet '表5市町村合計' 第５表 市町村別観光客入込数（月別）, column R5 計"
+Kurobe,137.58,36.814,tym,1034767,5,,113723.287671,,3193000,"2023 https://www.pref.toyama.jp/documents/4689/r5irikomi.pdf ２ 市町村別四半期別入込数（延べ数）, PDF p.7, 合計 column R5年; Unazuki Onsen"
+Tateyama,137.556889,36.568377,tym,1034767,5,,44841.09589,,1259000,"2023 https://www.pref.toyama.jp/documents/4689/r5irikomi.pdf ２ 市町村別四半期別入込数（延べ数）, PDF p.7, 合計 column R5年"
+Yamanakako,138.901918,35.42401,yns,809984,5,,18178.558904,,510398,"2023 https://www.pref.yamanashi.jp/documents/2062/03houkokusho2023.pdf 図表9 市町村別観光入込客（実人数）p.17 and 図表10 市町村別・月別一覧表（実人数）p.19 (PDF pages), column 合計"
+Fujikawaguchiko,138.762435,35.50506,yns,809984,5,,125391.589041,,3520610,"2023 https://www.pref.yamanashi.jp/documents/2062/03houkokusho2023.pdf 図表9 市町村別観光入込客（実人数）p.17 and 図表10 市町村別・月別一覧表（実人数）p.19 (PDF pages), column 合計"
+Karuizawa,138.631595,36.34484,ngn,2048087,5,,274706.027397,,7712900,"2023 https://www.pref.nagano.lg.jp/kankoki/sangyo/kanko/toukei/documents/r5kankoutir7nen8gatsuteisei.pdf PDF p.20, 観光地別 延利用者数 table (rows under the municipality)"
+Hakuba,137.843984,36.690928,ngn,2048087,5,,84713.69863,,2378500,"2023 https://www.pref.nagano.lg.jp/kankoki/sangyo/kanko/toukei/documents/r5kankoutir7nen8gatsuteisei.pdf PDF p.27, 観光地別 延利用者数 table (rows under the municipality)"
+Yamanouchi,138.46118,36.73276,ngn,2048087,5,,130993.69863,,3677900,"2023 https://www.pref.nagano.lg.jp/kankoki/sangyo/kanko/toukei/documents/r5kankoutir7nen8gatsuteisei.pdf PDF p.29, 観光地別 延利用者数 table (rows under the municipality)"
+Nozawa Onsen,138.445098,36.920246,ngn,2048087,5,,25451.506849,,714600,"2023 https://www.pref.nagano.lg.jp/kankoki/sangyo/kanko/toukei/documents/r5kankoutir7nen8gatsuteisei.pdf PDF p.30, 観光地別 延利用者数 table (rows under the municipality)"
+Takayama,137.254447,36.143447,ngo,11292068,5,,145030.136986,,4072000,2023 https://www.city.takayama.lg.jp/_res/projects/default_project/_page_/001/006/941/kankoutoukei_r5.pdf 令和5年観光統計 観光動向 summary (PDF p.4) and 1.観光客の入込み状況
+Gero,137.2433,35.8064,ngo,11292068,5,,34263.013699,,962000,2023 https://www.mlit.go.jp/kankocho/content/001995786.pdf 観光庁 資料 25.岐阜県下呂市 p.2 入込観光客数(千人) 令和5年; Gero Onsen
+Shirakawa,136.905497,36.256755,ngo,11292068,5,,61402.739726,,1724000,2023 https://www.mlit.go.jp/kankocho/content/001995787.pdf 観光庁 資料 26.岐阜県白川村 p.2 入込観光客数(千人) 令和5年
+Atami,139.075339,35.098433,szo,3633126,5,,212400.517808,,5963553,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Ito,139.095953,34.966454,szo,3633126,5,,316835.038356,,8895753,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Shimoda,138.944385,34.676956,szo,3633126,5,,74426.60274,,2089670,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Izu,138.929,34.97,szo,3633126,5,,123492.912329,,3467301,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数; Shuzenji Onsen
+Izunokuni,138.935913,35.034863,szo,3633126,5,,57900.361644,,1625664,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Higashi-Izu,139.071099,34.814788,szo,3633126,5,,43771.819178,,1228978,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Kawazu,138.985924,34.755584,szo,3633126,5,,40393.208219,,1134117,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Minami-Izu,138.866961,34.637769,szo,3633126,5,,30955.457534,,869134,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Matsuzaki,138.745262,34.725694,szo,3633126,5,,9269.249315,,260252,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Nishi-Izu,138.763198,34.786948,szo,3633126,5,,20363.021918,,571731,FY2023 https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/050/979/r5.pdf p.17 市町別観光交流客数
+Ise,136.712163,34.49089,ngo,11292068,5,,585364.926027,,16435246,2023 https://www.pref.mie.lg.jp/common/content/001144245.pdf 令和5年三重県観光レクリエーション入込客数推計書 5 市町別及び地域別入込客延数 (1)市町別入込客延数 (PDF pp.22-23)
+Toba,136.856271,34.477118,ngo,11292068,5,,136268.742466,,3826007,2023 https://www.pref.mie.lg.jp/common/content/001144245.pdf 同 PDF pp.22-23
+Shima,136.816866,34.310276,ngo,11292068,5,,133381.139726,,3744932,2023 https://www.pref.mie.lg.jp/common/content/001144245.pdf 同 PDF pp.22-23
+Miyazu,135.184343,35.554493,osa,18205676,5,,98418.90411,,2763300,2023 https://www.pref.kyoto.jp/kanko/research/documents/zentai_1.pdf 令和5年京都府観光入込客等調査報告書 表3 府内・府外別 日帰・宿泊別 (PDF p.9)
+Toyooka,134.8205,35.6265,osa,18205676,5,,107688.868596,,3023572,FY2023 https://web.pref.hyogo.lg.jp/sr16/documents/r5doutaityousa.pdf 令和5年度兵庫県観光客動態調査報告書 地域・市町別 table (PDF p.28; report p.26); Kinosaki Onsen
+Toyooka,134.8745,35.4605,osa,18205676,5,,2472.77524,,69428,FY2023 https://web.pref.hyogo.lg.jp/sr16/documents/r5doutaityousa.pdf 令和5年度兵庫県観光客動態調査報告書 地域・市町別 table (PDF p.28; report p.26); Izushi
+Tanabe,135.7736,33.8404,wky,922058,5,,114258.460274,,3208026,2024 https://www.pref.wakayama.lg.jp/prefg/062400/doutai2_d/fil/R7houkokusho.pdf 同 table 3 (PDF p.14; report p.11) 令和6年 column; Kumano Hongu Taisha
+Koya,135.58146,34.212468,wky,922058,5,,50512.906849,,1418247,2024 https://www.pref.wakayama.lg.jp/prefg/062400/doutai2_d/fil/R7houkokusho.pdf 同 table 3 (PDF p.13; report p.10) 令和6年 column
+Shirahama,135.344821,33.679337,wky,922058,5,,113421.545205,,3184528,2024 https://www.pref.wakayama.lg.jp/prefg/062400/doutai2_d/fil/R7houkokusho.pdf 令和7年観光客動態調査報告書 3.市町村別観光客推計総括表 (PDF p.14; report p.11) 令和6年 column
+Nachikatsuura,135.943022,33.627801,wky,922058,5,,44658.917808,,1253885,2024 https://www.pref.wakayama.lg.jp/prefg/062400/doutai2_d/fil/R7houkokusho.pdf 同 table 3 (PDF p.14) 令和6年 column
+Izumo,132.6854,35.4019,smn,671533,5,,417369.70137,,11718457,2024 https://www.pref.shimane.lg.jp/tourism/tourist/kankou/chosa/kanko_dotai_chosa/R6kankodoutai.data/R6houkokusho.pdf PDF p.25 表 市町村別観光入込客延べ数 (visitors); PDF p.58 市町村別宿泊客延べ数 (overnight); Izumo Taisha
+Hatsukaichi,132.319,34.2925,hij,2798105,5,,285964.383562,,8029000,2023 https://www.pref.hiroshima.lg.jp/uploaded/attachment/588670.pdf PDF p.3 集計結果(市町別総観光客数) row 廿日市市; Miyajima
+Kotohira,133.819705,34.188065,kgw,950175,5,,75186.30137,,2111000,2024 https://www.pref.kagawa.lg.jp/documents/55065/kankoukyakudoutaicyosa202505_houkokusyo.pdf PDF p.4 section 2 主要観光地入込客数
+Unzen,130.262,32.744,ngs,1311848,5,,28328.355694,,795373,2023 https://www.pref.nagasaki.lg.jp/uploads/2024/09/1725421464.pdf PDF p.12 (report p.9) （参考）令和5年市町別観光客数 row 雲仙市; Unzen Onsen
+Unzen,130.2075,32.7275,ngs,1311848,5,,39822.986772,,1118107,2023 https://www.pref.nagasaki.lg.jp/uploads/2024/09/1725421464.pdf PDF p.12 (report p.9) （参考）令和5年市町別観光客数 row 雲仙市; Obama Onsen
+Aso,131.077187,32.932682,kmm,1738058,5,,245290.410959,,6887000,2024 https://www.mlit.go.jp/kankocho/content/001995803.pdf PDF p.2 table 入込観光客数(千人)
+Beppu,131.502433,33.280419,oit,1123811,5,,252039.334247,,7076489,2024 https://www.city.beppu.oita.jp/doc/sangyou/kankou/toukei_r06toukei.pdf PDF p.7 (report p.4) 1.調査結果の概要
+Yufu,131.362,33.266,oit,1123811,5,,153075.99726,,4297903,2024 https://www.city.yufu.oita.jp/uploads/files/2025/06/R6-kankoudautaityousakekka.pdf PDF p.1 table 令和6年 由布市観光動態調査 (計 row); Yufuin
+Takachiho,131.307719,32.709911,mzk,1069784,5,,46760.821918,,1312900,2023 https://www.pref.miyazaki.lg.jp/documents/94233/94233_20251023074245-1.pdf PDF p.48 (report p.40) 26市町村の観光動向 row 高千穂町
+Ibusuki,130.652213,31.227989,kgs,1587842,5,,63491.964384,,1782659,2023 https://www.pref.kagoshima.jp/af08/toukei/documents/117318_20241129155807-1.pdf PDF p.32 (report p.30) 地区別延べ宿泊者数＋地区別延べ日帰り客数; overnight in the 地区別延べ宿泊者数 pages
+Kirishima,130.86,31.865,kgs,1587842,5,,111835.794521,,3140005,2023 https://www.pref.kagoshima.jp/af08/toukei/documents/117318_20241129155807-1.pdf PDF p.32 (report p.30); overnight in the 霧島地区 page; Kirishima Onsen
+Yakushima,130.636263,30.30175,kgs,1587842,5,,17629.852055,,494992,2023 https://www.pref.kagoshima.jp/af08/toukei/documents/117318_20241129155807-1.pdf PDF p.32 (report p.30); overnight in the 屋久島地区 page
+Ishigaki,124.15753,24.341509,oka,1467250,5,,50250.556164,,1410881,2024 https://www.city.ishigaki.okinawa.jp/material/files/group/11/R6REPORT.pdf PDF p.6 年間入域観光客数 table
+Miyakojima,125.259163,24.799433,oka,1467250,5,,33413.989041,,938162,FY2023 https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/017/206/r7q3.pdf Single page table 宮古圏域の入域観光客数

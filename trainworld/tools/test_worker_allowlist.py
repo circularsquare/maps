@@ -55,6 +55,7 @@ ALLOWED = [venv(c) for c in [
     "python trainworld/tools/test_tasks.py",
     "python trainworld/pipeline/test_solve_stage.py",
     "venv\\Scripts\\python.exe -I trainworld\\pipeline\\world_plan.py airports",
+    "python trainworld/pipeline/hotel_rooms.py --dry",
     "python trainworld/pipeline/zone_successors.py --dry",
     "python trainworld/board/linecounts.py --dry-run",
     "python -u trainworld/checks/old/x.py",   # any script under board/ and checks/, any option
@@ -83,6 +84,7 @@ DENIED = [venv(c) for c in [
     "python trainworld/pipeline/world_run.py",
     "python trainworld/pipeline/world_plan.py",
     "python trainworld/pipeline/world_plan.py zones --countries FR",
+    "python trainworld/pipeline/hotel_rooms.py",
     "python trainworld/pipeline/zone_successors.py",
     "python trainworld/notes/T-3455/kit/plan_edit.py x.json --go",
     "python trainworld/tools/../pipeline/world_run.py",

@@ -5,6 +5,7 @@ The public Overpass servers answer a 1 degree tile in 40 s or not at all (2026-1
 the built world, so the places come from the Geofabrik extracts the packs were built from: each is
 downloaded, read once for its tourism and historic places (pyosmium: 40 MB a second with node
 locations), the places kept in data/built/attractions/osm/<extract>.json.gz, and the download deleted.
+The same read keeps hotels and guest houses in data/work/osm_hotels for hotel_rooms.py.
 
     venv/Scripts/python.exe -I trainworld/pipeline/attractions_osm.py list           extracts, done and to go
     venv/Scripts/python.exe -I trainworld/pipeline/attractions_osm.py run [--jobs 2] [--only a,b] [--first a,b]
@@ -36,6 +37,7 @@ import built_dirs  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORK = ROOT / "data" / "work" / "t2667"
 PLACES = ROOT / built_dirs.ATTRACTIONS / "osm"
+HOTELS = ROOT / "data" / "work" / "osm_hotels"
 DL = WORK / "dl"
 CELLS = WORK / "cells.npz"
 REGISTRY = ROOT / "app" / "src" / "game" / "registry.json"
@@ -48,6 +50,7 @@ UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-reque
 TOURISM_KINDS = ("museum", "theme_park", "zoo", "aquarium")
 TOURISM = ("attraction", *TOURISM_KINDS)
 HISTORIC = ("castle", "fort", "archaeological_site")
+STAY = ("hotel", "guest_house")
 # the tags kept for each place, so the rules below can change without reading an extract again
 KEEP = ("tourism", "historic", "name", "name:en", "wikidata", "wikipedia", "place", "highway", "railway", "public_transport",
         "aeroway", "leisure", "natural", "boundary", "building", "man_made", "amenity", "landuse", "shop", "office", "ruins")
@@ -94,19 +97,30 @@ def pack_cells():
 
 
 
+def shipped():
+    plan = json.loads(PLAN.read_text(encoding="utf-8"))
+    return [m for m in plan["metros"] if m.get("status") == "shipped" and m.get("extracts")]
+
+
 def extracts():
     """The Geofabrik extracts of the shipped packs, as the world plan names them."""
-    plan = json.loads(PLAN.read_text(encoding="utf-8"))
     out = {}
-    for m in plan["metros"]:
-        if m.get("status") == "shipped":
-            for e in m.get("extracts") or []:
-                out[e] = out.get(e, 0) + (m.get("people") or 0)
+    for m in shipped():
+        for e in m["extracts"]:
+            out[e] = out.get(e, 0) + (m.get("people") or 0)
     return out
 
 
 def places_path(extract):
     return PLACES / (extract.replace("/", "_") + ".json.gz")
+
+
+def hotels_path(extract):
+    return HOTELS / (extract.replace("/", "_") + ".json.gz")
+
+
+def done(extract):
+    return places_path(extract).exists() and hotels_path(extract).exists()
 
 
 def _osmium():
@@ -119,16 +133,18 @@ def _osmium():
 
 
 def scan(pbf):
-    """[{t: n or w, id, lon, lat, tags}] of the tourism and historic places of a .pbf that have a name. Relations
-    (a few big sites) are not read: they would need the areas assembled."""
+    """(places, hotels) of a .pbf. Places: [{t: n or w, id, lon, lat, tags}] of the tourism and historic places that
+    have a name. Hotels (T-6846): [[id, lon, lat, kind, rooms]] of every tourism=hotel and guest_house, the id negative
+    for a way, kind its index in STAY, rooms the `rooms` tag where it is a number, else 0. Relations (a few big sites)
+    are not read: they would need the areas assembled."""
     osmium = _osmium()
     fp = osmium.FileProcessor(str(pbf), osmium.osm.NODE | osmium.osm.WAY).with_locations().with_filter(osmium.filter.KeyFilter("tourism", "historic"))
-    out = []
+    out, hotels = [], []
     for o in fp:
         tg = o.tags
-        if not (tg.get("tourism") in TOURISM or tg.get("historic") in HISTORIC):
-            continue
-        if not (tg.get("name") or tg.get("name:en")):
+        tour = tg.get("tourism")
+        place = (tour in TOURISM or tg.get("historic") in HISTORIC) and bool(tg.get("name") or tg.get("name:en"))
+        if not (place or tour in STAY):
             continue
         if o.is_node():
             lon, lat = o.location.lon, o.location.lat
@@ -141,10 +157,15 @@ def scan(pbf):
                 continue
             lon = (min(p[0] for p in pts) + max(p[0] for p in pts)) / 2
             lat = (min(p[1] for p in pts) + max(p[1] for p in pts)) / 2
-        t = {k: tg[k] for k in KEEP if k in tg}
-        t["langs"] = sum(1 for x in tg if x.k.startswith("name:"))
-        out.append({"t": "n" if o.is_node() else "w", "id": o.id, "lon": round(lon, 6), "lat": round(lat, 6), "tags": t})
-    return out
+        if tour in STAY:
+            rooms = (tg.get("rooms") or "").strip()
+            hotels.append([o.id if o.is_node() else -o.id, round(lon, 6), round(lat, 6), STAY.index(tour),
+                           int(rooms) if rooms.isdecimal() else 0])
+        if place:
+            t = {k: tg[k] for k in KEEP if k in tg}
+            t["langs"] = sum(1 for x in tg if x.k.startswith("name:"))
+            out.append({"t": "n" if o.is_node() else "w", "id": o.id, "lon": round(lon, 6), "lat": round(lat, 6), "tags": t})
+    return out, hotels
 
 
 def download(extract):
@@ -167,9 +188,8 @@ SCANS = threading.Semaphore(int(os.environ.get("TW_SCANS", "2")))
 
 
 def harvest(extract):
-    """Reads one extract into its places file (a download that is deleted after); returns the places read."""
-    p = places_path(extract)
-    if p.exists():
+    """Reads one extract into its places and hotels files (a download that is deleted after); returns the places read."""
+    if done(extract):
         return 0
     DL.mkdir(parents=True, exist_ok=True)
     lock = DL / (extract.replace("/", "_") + ".lock")
@@ -178,12 +198,12 @@ def harvest(extract):
     except FileExistsError:
         return 0
     try:
-        return _harvest(extract, p)
+        return _harvest(extract)
     finally:
         os.remove(lock)
 
 
-def _harvest(extract, p):
+def _harvest(extract):
     t0 = time.time()
     pbf = None
     for attempt in range(4):
@@ -199,14 +219,22 @@ def _harvest(extract, p):
     mb = os.path.getsize(pbf) / 1e6
     with SCANS:  # downloads wait on the network; reads each take a core
         t1 = time.time()
-        rows = scan(pbf)
-    PLACES.mkdir(parents=True, exist_ok=True)
-    with gzip.open(str(p) + ".tmp", "wt", encoding="utf-8") as f:
-        json.dump(rows, f, ensure_ascii=False)
-    os.replace(str(p) + ".tmp", p)
+        rows, hotels = scan(pbf)
+    # a places file already read stays as it is: attractions.json was made from it
+    for path, got in ((places_path(extract), rows), (hotels_path(extract), hotels)):
+        if not path.exists():
+            with shared_lock.staged(path) as part, gzip.open(part, "wt", encoding="utf-8") as f:
+                json.dump(got, f, ensure_ascii=False)
     os.remove(pbf)
-    print(f"  {extract}: {mb:.0f} MB, download {t1 - t0:.0f} s, read {time.time() - t1:.0f} s, {len(rows)} places", flush=True)
+    print(f"  {extract}: {mb:.0f} MB, download {t1 - t0:.0f} s, read {time.time() - t1:.0f} s, {len(rows)} places, "
+          f"{len(hotels)} hotels", flush=True)
     return len(rows)
+
+
+def read_hotels(files):
+    for path in sorted(files):
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            yield path.name, json.load(f)
 
 
 def read_places(extract):
@@ -451,16 +479,16 @@ def main():
         names = first + [e for e in names if e not in first]
     if "--reverse" in sys.argv:
         names = names[::-1]
-    left = [e for e in names if not places_path(e).exists()]
+    left = [e for e in names if not done(e)]
     print(f"{len(names)} extracts, {len(left)} to go", flush=True)
     if cmd != "run":
         return
     jobs = int(arg("--jobs") or 2)
-    done, t0 = 0, time.time()
+    count, t0 = 0, time.time()
     with ThreadPoolExecutor(jobs) as pool:
         for e, n in zip(left, pool.map(harvest, left)):
-            done += 1
-            print(f"{done}/{len(left)} {time.time() - t0:.0f} s", flush=True)
+            count += 1
+            print(f"{count}/{len(left)} {time.time() - t0:.0f} s", flush=True)
     print("done", flush=True)
 
 

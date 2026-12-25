@@ -463,7 +463,9 @@ U Wikipedia page views (Wikimedia's monthly pageview dump, September 2026, CC0; 
 country's editions; the per-article APIs allow a client naming no contact 10 requests a minute) and
 U the World Bank's international arrivals (ST.INT.ARVL) and population, 2019 (CC BY 4.0; Taiwan's
 from UNWTO and its Ministry of the Interior), T-1766, cached in `data/built/attractions/views/`; the OSM places read from the extracts live in `data/built/attractions/osm/`; N national
-tourism boards' visitor tables, never looked for. U OSM `tourism=*` and `historic=*` places from the packs' Geofabrik extracts where Wikidata has none (ODbL; `pipeline/attractions_osm.py`, T-2667; 16,800 places of 100,000 visits or more, nameless ones left out; the Wikidata-or-not call is the `wikidata` tag and 300 m). N UN Tourism's domestic trips by country, not used (the budget takes one a resident). ? Overture Places as a second place source where c is under 0.3
+tourism boards' visitor tables, never looked for. U OSM `tourism=*` and `historic=*` places from the packs' Geofabrik extracts where Wikidata has none (ODbL; `pipeline/attractions_osm.py`, T-2667; 16,800 places of 100,000 visits or more, nameless ones left out; the Wikidata-or-not call is the `wikidata` tag and 300 m).
+U OSM `tourism=hotel` and `guest_house` (nodes and ways, named or not, ODbL), read in the attractions sweep, including Japan's eight regional extracts, for estimated hotel rooms (`pipeline/hotel_rooms.py`, T-6846).
+N UN Tourism's domestic trips by country, not used (the budget takes one a resident). ? Overture Places as a second place source where c is under 0.3
 (Brazil, China, India, Nigeria), T-508. Tier 0 alone covers any input marked tier 0 above; its rules are in
 demand-worldwide.md "Tier 0".
 
