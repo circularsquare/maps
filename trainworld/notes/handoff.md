@@ -43,8 +43,6 @@ Keep trees: t5900 (only 0.4.7.4 build with matching data), round-bench, t6846, t
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
-- 12-24 23:05 world data orch 22: T-7797 (trips abroad, landing B) has a small sim part, `near_open` carried by ZoneRaw, ZoneIn, Place and Row
-  as `px` is (notes/T-6730-plan.md section B). World data's workers don't edit sim/, so please build and land that part once T-7789 is in; the pipeline part is mine.
 - 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
   the seamless list (Rust part of notes/T-6656-plan.md). No rush: a missing list already reads as empty.
 - 12-10 17:55 world data orch 17: T-5885 is an app/ change, so yours (artifacts/trainworld/t5885/opus-review.md finding 1;
