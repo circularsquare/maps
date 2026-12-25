@@ -61,6 +61,7 @@ tree (.tw-trees/_seed/target) into the tree's trainworld/sim/target, so the firs
 builds in its own folder; they are never shared (see agent-tree.mjs for why). TW_NO_SEED=1 skips the copy.
 """
 
+from contextlib import ExitStack
 from datetime import datetime, timezone
 import gzip
 import json
@@ -175,7 +176,7 @@ def master_sim_info(maps):
         return (None, None)
 
 
-def _live_owner(path, stale_sec, read_only):
+def _live_owner(path, stale_sec, read_only, *, action=None):
     """The pid in lock or marker `path` while its owner lives, -1 while it can't be read (being written; with read_only,
     whatever is unclear), None once it is free. The owner started before the file's last write, or its id was reused."""
     try:
@@ -183,6 +184,8 @@ def _live_owner(path, stale_sec, read_only):
             written = os.fstat(f.fileno()).st_mtime  # age and pid of the one file opened: a new owner can replace it any time
             data = json.load(f)
         pid = data.get("pid") if isinstance(data, dict) else None
+        if action and (not pid or data.get("action") != action):
+            return None
     except FileNotFoundError:
         return None
     except ValueError:
@@ -1117,6 +1120,20 @@ def runs_log(sim=None):
     return os.path.join(sim or SIM, "target", "agent-cargo-runs.jsonl")
 
 
+def _test_lock(sim=None):
+    return runs_log(sim) + ".lock"
+
+
+FULL_RUN = "agent_cargo.py test --full"
+
+
+def full_run(tree):
+    lock = _test_lock(Path(tree) / "trainworld" / "sim")
+    pid = _live_owner(lock, float("inf"), read_only=True, action=FULL_RUN)
+    if pid and pid > 0:
+        return f"{FULL_RUN} in {Path(tree).name} (pid {pid})"
+
+
 def run_key(harness):
     """The test filter a run names, harness flags left out (--nocapture doesn't make it another run); "(full)" for none."""
     return " ".join(a for a in harness if a not in _HARNESS_FLAGS) or "(full)"
@@ -1701,26 +1718,22 @@ def main(argv=None):
         sys.exit(checked())
     if cmd == "warm-seed":
         sys.exit(warm_seed(rest))
-    if cmd == "test" and twpaths.worker_diagnosis():
-        # The log counts completed runs. Two simultaneous commands must not both take the last slot.
-        lock = runs_log() + ".lock"
-        if not _acquire_lock(lock, "diagnosis", stale_sec=float("inf")):
-            print("Not run: wait for the current diagnosis test to finish.", file=sys.stderr)
-            sys.exit(3)
-        try:
-            return _run(cmd, rest, diagnosis=True)
-        finally:
-            _release_lock(lock)
     return _run(cmd, rest)
 
 
-def _run(cmd, rest, diagnosis=False):
+def _run(cmd, rest):
+    with ExitStack() as cleanup:
+        return _execute(cmd, rest, cleanup)
+
+
+def _execute(cmd, rest, cleanup):
     landing = cmd == "landing-wasm"
     force_demand = False
     verbose = False
     cargo_args, harness = [], []
     tested_on = None
     if cmd == "test":
+        diagnosis = twpaths.worker_diagnosis()
         force = "--force" in rest
         if force and twpaths.worker_run():
             print("--force is the orchestrator's; a worker reports the blocker instead", file=sys.stderr)
@@ -1737,6 +1750,13 @@ def _run(cmd, rest, diagnosis=False):
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
+        # The log only counts completed runs. Protect the last diagnosis slot and the full run's input tree.
+        if diagnosis or full:
+            lock = _test_lock()
+            if not _acquire_lock(lock, "diagnosis" if diagnosis else FULL_RUN, stale_sec=float("inf")):
+                print("Not run: wait for the current Rust test to finish.", file=sys.stderr)
+                sys.exit(3)
+            cleanup.callback(_release_lock, lock)
         if diagnosis:
             key = run_key(harness)
             refusal = diagnosis_refusal(key, full, read_runs(runs_log()))

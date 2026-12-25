@@ -590,15 +590,7 @@ def start(a):
     tree = trees_dir() / a.tree
     if a.dry_run:
         return _dry_run(a, tree)
-    win_pin.pin_self()
-    run_dir = runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
-    run_dir.mkdir(parents=True, exist_ok=True)
-    gemini_agent.spawn_detached(run_dir, gemini_agent.run_args(__file__, a, run_dir) + ["--account", str(a.account)])
-    print(
-        "started Claude agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
-        "Run folder: %s" % (a.name, a.tree, a.timeout, run_dir)
-    )
-    return 0
+    return gemini_agent.start_run(a, runs_dir(), __file__, "Claude", ["--account", str(a.account)])
 
 
 def session_held(session_id, flags=("--session-id", "--resume")):

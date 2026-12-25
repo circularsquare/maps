@@ -287,8 +287,12 @@ def _tree_key(r):
 
 def busy_trees(root, since=None):
     """{lower-cased tree basename: "<run> (<kind>, pid N | session open | resumed <time>)"} for trees whose worker is
-    alive now, or showed life at/after `since` (epoch seconds)."""
+    alive now, or showed life at/after `since` (epoch seconds). Includes live full Rust tests."""
+    import agent_cargo
     out = {}
+    for path in (Path(root).parent / ".tw-trees").glob("*"):
+        if run := agent_cargo.full_run(path):
+            out[path.name.lower()] = run
     for r in runner_runs(root, ALL_RUN_DIRS):
         tree = _tree_key(r)
         if not tree:

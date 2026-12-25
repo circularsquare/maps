@@ -401,6 +401,35 @@ class PrepareRunTreeTests(unittest.TestCase):
         self.assertEqual(env["TW_WORKER_DIAGNOSIS"], "1")
         self.assertNotIn("TW_WORKER_DIAGNOSIS", gemini_agent.worker_env(self.run_dir, tree, base=env))
 
+    def test_only_a_live_full_run_holds_its_worktree(self):
+        cargo = gemini_agent.agent_cargo
+        tree = self.maps / ".tw-trees" / "wt1"
+        (tree / ".git").mkdir(parents=True)
+        args = argparse.Namespace(name="w1", tree="wt1", trial=False)
+        out = io.StringIO()
+
+        def hashing():
+            with redirect_stdout(out), mock.patch.object(gemini_agent, "runs_in", return_value=[
+                dict(self.state, dir=str(self.run_dir), conversation="chat")
+            ]):
+                self.assertEqual(gemini_agent.start(args), 1)
+                self.assertEqual(gemini_agent.resume(args), 1)
+            run = gemini_agent.run_history.busy_trees(self.root)["wt1"]
+            self.assertIn(f"test --full in wt1 (pid {os.getpid()})", run)
+            self.assertEqual([run in line for line in out.getvalue().splitlines()], [True, True])
+            self.assertIn(run, gemini_agent.tree_unready(tree))
+            self.assertIsNone(cargo.full_run(tree.parent / "wt2"))
+            with mock.patch.object(cargo, "_pid_alive", return_value=False):
+                self.assertIsNone(cargo.full_run(tree))
+            raise SystemExit(0)
+
+        with mock.patch.object(cargo, "SIM", str(tree / "trainworld" / "sim")), \
+                mock.patch.object(cargo, "sim_changed_files", return_value=[]), \
+                mock.patch.object(cargo, "sim_tree", side_effect=hashing) as hashed, self.assertRaises(SystemExit):
+            cargo._run("test", ["--full"])
+        hashed.assert_called_once()
+        self.assertIsNone(cargo.full_run(tree))
+
     def test_refuses_missing_and_half_made_worktree_and_accepts_finished(self):
         with self.assertRaisesRegex(RuntimeError, "no tree at"):
             self.prep("wt1")

@@ -406,7 +406,9 @@ TREE_MARKER = "tw-copied-game-json.json"   # written last by agent-tree.mjs new 
 
 
 def tree_unready(tree):
-    """Why a tree cannot run a worker yet, or None if agent-tree.mjs new finished it."""
+    """Why a tree cannot run a worker yet."""
+    if run := agent_cargo.full_run(tree):
+        return f"wait for {run}"
     if not (tree / ".git").exists():
         return "no tree at %s (make it with agent-tree.mjs new, or pass --new-tree)" % tree
     try:
@@ -1056,13 +1058,21 @@ def run_args(script, a, run_dir):
     return args
 
 
-def start(a):
+def start_run(a, runs_dir, script, label, extra=()):
+    if run := agent_cargo.full_run(trees_dir() / a.tree):
+        print(f"can't start {a.name}: wait for {run}")
+        return 1
     win_pin.pin_self()
-    run_dir = runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
+    run_dir = runs_dir / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
     run_dir.mkdir(parents=True, exist_ok=True)
-    spawn_detached(run_dir, run_args(__file__, a, run_dir) + (["--trial"] if a.trial else []))
-    print("started Gemini agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
-          "Run folder: %s" % (a.name, a.tree, a.timeout, run_dir))
+    spawn_detached(run_dir, [*run_args(script, a, run_dir), *extra])
+    print("started %s agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
+          "Run folder: %s" % (label, a.name, a.tree, a.timeout, run_dir))
+    return 0
+
+
+def start(a):
+    return start_run(a, runs_dir(), __file__, "Gemini", ["--trial"] if a.trial else [])
 
 
 def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda r: None):
@@ -1076,7 +1086,7 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
     why = ("it is still running" if run_history.run_alive(r) else
            "it has no %s" % key.replace("_", " ") if not r.get(key) else
            "its tree %s is gone" % r["tree"] if not (trees_dir() / r["tree"] / ".git").exists() else
-           held(r))
+           agent_cargo.full_run(trees_dir() / r["tree"]) or held(r))
     if why:
         print("can't resume %s: %s (run folder %s)" % (a.name, why, r["dir"]))
         return 1
