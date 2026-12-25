@@ -919,8 +919,15 @@ GRAVITY_ONCE = False
 
 
 def pack_country(cfg):
-    iso2 = cfg.get("iso2", "")
+    iso2 = (cfg.get("iso2") or "").upper()
     return PACK_COUNTRY.get(iso2, iso2)
+
+
+def registry_country(cid, cfg):
+    country = "CA" if cfg.get("country") == "ca" else pack_country(cfg)
+    if not country:
+        raise SystemExit(f"{cid}: no country in build_city.CITIES")
+    return country
 
 
 def listed_reach(cfg):

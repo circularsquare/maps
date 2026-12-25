@@ -1,4 +1,4 @@
-"""T-6182: register.py requires a build_city.CITIES config only for ids not yet registered."""
+"""Registration publishes complete new entries and can refresh old boxes without a config."""
 import json
 import sys
 import tempfile
@@ -7,8 +7,10 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import enrich_airports  # noqa: E402
 import register  # noqa: E402
 import zone_boxes  # noqa: E402
+import zones  # noqa: E402
 
 
 def _write_pack(packs: Path, cid: str, coords: list[list[float]]) -> None:
@@ -26,6 +28,35 @@ class RegisterConfigCheck(unittest.TestCase):
         reg.parent.mkdir(parents=True)
         reg.write_text(json.dumps({"cities": cities}, indent=2) + "\n", encoding="utf-8")
         return root, packs, reg
+
+    def test_airport_can_read_neighbour_before_market(self):
+        cfg = {"name": "Neighbour", "origin": [86.7, 26.8], "iso2": "NP"}
+        with tempfile.TemporaryDirectory() as d:
+            root, packs, reg = self._setup_root(d, [])
+            _write_pack(packs, "near", [[86.6, 26.7], [86.8, 26.7], [86.7, 26.9], [86.6, 26.7]])
+            with mock.patch.multiple(register, ROOT=root, REG=reg, CITIES={"near": cfg}), \
+                    mock.patch.object(zone_boxes, "PACKS", packs), \
+                    mock.patch.object(enrich_airports, "REGISTRY", reg), \
+                    mock.patch.object(enrich_airports.b, "PACKS", packs):
+                register._main(["near"])
+                neighbours = enrich_airports.neighbour_zones("other", 86.7, 26.8)
+                self.assertEqual(neighbours["near"][0], "NP")
+
+    def test_new_entry_requires_country(self):
+        with self.assertRaisesRegex(SystemExit, "ghost: no country"):
+            register.entry("ghost", {"name": "Ghost", "origin": [10, 20]})
+
+    def test_zone_registration_keeps_place_and_zone_settings(self):
+        cfg = {"kind": "zone", "name": "County", "origin": [-71, 42], "iso2": "US"}
+        reg = {"cities": [], "market": {"places": [{}]}}
+        with tempfile.TemporaryDirectory() as d:
+            root, packs, _ = self._setup_root(d, [])
+            (packs / "county.json").write_text("{}", encoding="utf-8")
+            with mock.patch.multiple(zones, ROOT=root, CITIES={"county": cfg}):
+                zones.register(reg)
+        city, = reg["cities"]
+        self.assertEqual((city["name"], city["country"], city["zoom"], city["place"]), ("County", "US", 10.5, 1))
+        self.assertEqual(reg["market"]["places"][1], {"name": "County", "regionName": "County"})
 
     def test_already_registered_without_config_refreshes_box(self):
         entry = {

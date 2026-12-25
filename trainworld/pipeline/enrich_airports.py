@@ -509,9 +509,7 @@ def zone_country(city):
         for c in json.load(f)["cities"]:
             if c["id"] == city:
                 return c["country"]
-    cfg = b.CITIES[city]
-    iso = "CA" if cfg.get("country") == "ca" else cfg.get("iso2", "US").upper()
-    return b.PACK_COUNTRY.get(iso, iso).upper()
+    return b.registry_country(city, b.CITIES[city])
 
 
 def neighbour_zones(city, lon, lat):

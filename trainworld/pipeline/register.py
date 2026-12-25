@@ -3,7 +3,7 @@
     python pipeline/register.py <id> [<id> ...] [--market] [--trips]
 
 For each id whose pack is built (`data/packs/<id>.json`) and that the registry lacks, appends its
-`cities` entry from `build_city.CITIES`: name (`name`, else `region_name`), `kind` "zone" for a
+`cities` entry from `build_city.CITIES`: country, name (`name`, else `region_name`), `kind` "zone" for a
 non-city zone, origin and center (the config's origin), zoom (11.2 a city, 10.5 a zone),
 `utcOffset` (`utc_offset`, else the longitude's whole hour) and `market` -1 (no pack has a market
 id since T-1014). Then each named id's `box`
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from build_city import CITIES  # noqa: E402
+from build_city import CITIES, registry_country  # noqa: E402
 import zone_boxes  # noqa: E402
 import shared_lock  # noqa: E402
 
@@ -25,11 +25,10 @@ ROOT = Path(__file__).resolve().parents[1]
 REG = ROOT / "app/src/game/registry.json"
 
 
-def entry(cid):
-    cfg = CITIES[cid]
+def entry(cid, cfg):
     lon, lat = cfg["origin"]
     zone = cfg.get("kind") == "zone"
-    e = {"id": cid, "name": cfg.get("name") or cfg["region_name"]}
+    e = {"id": cid, "name": cfg.get("name") or cfg["region_name"], "country": registry_country(cid, cfg)}
     if zone:
         e["kind"] = "zone"
     e.update({"origin": {"lon": lon, "lat": lat}, "center": [lon, lat], "zoom": 10.5 if zone else 11.2,
@@ -54,7 +53,7 @@ def _main(argv):
             sys.exit(f"{cid}: pack or boundary not built")
     for cid in ids:
         if cid not in have:
-            reg["cities"].append(entry(cid))
+            reg["cities"].append(entry(cid, CITIES[cid]))
         c = next(c for c in reg["cities"] if c["id"] == cid)
         c["box"] = zone_boxes.box(cid)
         print(f"{cid}: {c['name']}, {'new' if cid not in have else 'already registered'}, box {c['box']}", flush=True)

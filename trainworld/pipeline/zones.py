@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 
 from build_city import CITIES
+from register import entry
 import shared_lock
 import simbin
 import zone_boxes
@@ -38,13 +39,11 @@ def register(reg):
         # tier 0 zones (Japan's): pipeline/register.py adds them
         if cfg.get("kind") != "zone" or cfg.get("tier0") or cid in have or not (ROOT / f"data/packs/{cid}.json").exists():
             continue
-        lon, lat = cfg["origin"]
-        reg["market"]["places"].append({"name": cfg["name"], "regionName": cfg["name"]})
-        reg["cities"].append({"id": cid, "name": cfg["name"], "kind": "zone", "origin": {"lon": lon, "lat": lat},
-                              "center": [lon, lat], "zoom": 10.5,
-                              # T-309: whole-hour standard offset; the longitude's if the config has none
-                              "utcOffset": cfg.get("utc_offset", round(lon / 15)),
-                              "market": -1, "place": len(reg["market"]["places"]) - 1})
+        city = entry(cid, cfg)
+        places = reg["market"]["places"]
+        city["place"] = len(places)
+        places.append({"name": city["name"], "regionName": city["name"]})
+        reg["cities"].append(city)
         added.append(cid)
     return added
 
