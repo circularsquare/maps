@@ -1007,8 +1007,15 @@ fn t7526_a_04_stop_on_one_way_track_stays_one_way() {
         let mut again = api_rich_side(true);
         assert!(again.load(&b.save()));
         assert_eq!(middle(&again), want, "kept by the next save");
-        assert_eq!(b.one_way_stop(l, st), 0, "{}", b.issues());
-        assert_eq!(middle(&b), [vec![(bot, st, false)], vec![(top, st, false)]], "shift-click serves it both ways");
+        // R44: the station's only platform is on a one-way leg, so a shift-click can't have it served both ways.
+        let line = |b: &TrackApi| {
+            let net = &b.w.net;
+            (net.line_stops(l).to_vec(), net.line_runs(l).clone(), net.line_path(l).to_vec(), net.line_back[l as usize].as_ref().map(|x| x.path.clone()))
+        };
+        let before = line(&b);
+        assert_ne!(b.one_way_stop(l, st), 0);
+        assert!(b.issue_kinds().starts_with("OneTrackStop"), "{}", b.issue_kinds());
+        assert_eq!(line(&b), before, "a refused shift-click changes nothing");
     }
 }
 
