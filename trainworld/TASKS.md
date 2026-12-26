@@ -113,6 +113,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
+- T-7873 [P2] {L:loading} Demand circles keep their last colors while calculating
+  - Context: Anita, 12-25, on 8800: circles turn gray more while calculating; where live still showed the last colors she wants them back. Since T-7552 (unpublished) only the last 6 cities keep theirs; others seen before, and purposes seen before, go gray.
+  - Goal: A city or purpose seen before keeps its last colors until the new ones come; gray only where there were none
+  - Other: Plan: notes/T-7873-plan.md; must be in 0.5.2
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -646,8 +650,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7434 [P3] {L:track-rework} Track drawn exactly over another track is refused
-  - Context: A single drawn between two doubles, over a single that splits into both, is laid on top of it with no warning. Anita 12-25: 'i think this should reject. i dont think we should have a track with the exact same endpoints as another track.' The check skips hits near shared ends, and here both ends are shared.
+- T-7434 [P3] {L:track-rework} Track that lies fully on top of another is refused
+  - Context: A single drawn between two doubles, straight over the single already there, is laid on top of it with no warning. Anita 12-25: 'my issue is just with if they actually like fully overlap. if they have same endpoitns but curve differently thats totally fine.' Every other way to draw track on track is refused already.
   - Goal: Track that runs directly over an identical track is refused, with the text the game already has
   - Other: notes/T-7434-plan.md; after T-7868. Not for 0.5.2.
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
