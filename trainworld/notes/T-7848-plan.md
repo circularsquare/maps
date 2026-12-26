@@ -14,7 +14,7 @@ Anita, 12-25: "for city deactivation, we currently only show bubbles for zones t
 **The rule**: a city with built track or a built stop can be deactivated, and a built line is inactive while it stops in a deactivated city or its trains run on track there. So no train runs on track that costs nothing.
 
 What each case does:
-- **A piece of track over a border** belongs to the city its middle is in, halfway between its two ends. Upkeep already goes by that (`edge_inactive` in the sim, `edgeZone` in the app).
+- **A piece of track over a border** belongs to the city its middle is in, halfway between its two ends. Upkeep already goes by that (`edge_inactive` in the sim, `edgeZone` in the app). A line has track in a city when its trains reach the middle of a piece whose middle is in that city. A line that ends at a border station keeps running.
 - **Which track counts**: every piece the line's trains cross, both ways, crossovers at its ends included.
 - **Buses**: the stops, as today, and busways, which are the player's track. A bus driving through on ordinary road keeps running and pays for its road outside the city, as today (`bus_paid`). No bus in the 48 saves uses a busway; buses driving through on road were not counted. **Ferries**: the ports only.
 - **Blueprint track** costs no upkeep, so it gives a city no bubble. **Blueprint lines** stay "Planned", whatever city they cross.
