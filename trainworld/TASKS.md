@@ -221,6 +221,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7848 [P2] {L:small-fixes} Any city with track can be deactivated, with its lines
   - Context: Anita 12-25: cities with track but no stops have no bubble, so their upkeep can't be turned off. Hers on the board: "if a line runs on track in a deactivated city, it should deactiate the line." Today only lines that stop there go inactive. Being planned: notes/T-7848-plan.md.
   - Goal: Every city with built track can be deactivated; a line with track or a stop in a deactivated city is inactive
+- T-7857 [P2] {L:small-fixes} Track hover says calculating trips while it calculates
+  - Context: Anita 12-25, playtesting: 'while its calculating itd probably be best to say omething other than 0% 1% etc. without any "calculating trips" in the tooltip'. The line panel says it, the hover on its track shows fares cover 1% and a loss as if they were final. For 0.5.2.
+  - Goal: While trips are calculated, a hover on track says so and shows no unfinished fares, profit or riders
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -244,6 +247,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
+- T-7858 [P1] {L:solve-speed} A new intercity line gets its intercity riders at once
+  - Context: Anita 12-25, playtesting: Indochina (2,590 km) had no intercity riders. Her diagnostics: the line left the network at 19:28:35 and came back at 19:28:38 while trips were being calculated; that solve ended as a city edit (19:28:43, final, no whole solve), so intercity riders came only with the idle refresh, 19:31:18. For 0.5.2.
+  - Goal: After an edit that adds or changes an intercity line, calculating trips ends only once its intercity riders are in
+  - Other: Save and diagnostics: artifacts/trainworld/scratch/t7858/
+- T-7859 [P1] {L:solve-speed} A stop put back costs a line no trains
+  - Context: Found 12-25 comparing with live (T-7852): on 3 of 11 saves, 13 lines lose 6 to 100% of their trains in a period when a stop is taken off and put back; live loses none. New since live, from 12-24 between 11:50 and 17:59, likely T-7654. Must be in 0.5.2.
+  - Goal: On the 160 cases compared, no line loses trains it keeps on live
+  - Other: notes/T-7852.md, last part; scripts in artifacts/trainworld/scratch/t7852
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -290,10 +301,10 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7789 [P3] {L:demand-ideas} Each side of a pair asks for its own rates
+- T-7789 [P3] {L:demand-ideas} Each side of a pair asks for its own rates (taking, 2026-12-25, agent t7789)
   - Context: Hold lifted by Anita 12-25. Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
   - Goal: Each side of a pair reads its own nearby and faraway rate, and every trip figure is equal
-  - Other: notes/T-7600-plan.md landing B; notes/T-7600-joint.md
+  - Other: Plan: notes/T-7600-plan.md; notes/T-7600-plan.md landing B; notes/T-7600-joint.md
 - T-7790 [P3] {L:demand-ideas} {after:T-7789,T-7798,T-6846} Domestic long trips switch to the two new rules
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Domestic long trips (T-7600), landing C. It changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
@@ -375,7 +386,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
   - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
   - Other: Plan: notes/T-7692-plan.md
-- T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6
+- T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6 (taking, 2026-12-25, agent t7694)
   - Context: Anita 12-24: new modes go out as 0.6, and before that 'we can just hide the new modes part so that people cant actually build any of this stuff'. Hiding buttons doesn't cover changed prices and speeds, so one set of rules is picked at start: today's in published builds, the new ones at their own address on 8800.
   - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
   - Other: Plan: notes/T-7694-plan.md; after T-7780. T-7595 waits for it
@@ -536,7 +547,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the game stopped making track two-way for turning on 12-04 (R12), but every load still guesses which directions to put back when a crossover goes. Track a player made two-way beside an automatic crossover may turn one-way after a reload; test that first.
   - Goal: The guess at load and the put-back are gone (about 260 lines), and a test shows a removed crossover leaves directions alone
   - Other: notes/T-7746-crossovers.md family 1
-- T-7751 [P2] {L:track-simplify} One answer for where a crossover goes, and why
+- T-7751 [P2] {L:track-simplify} One answer for where a crossover goes, and why (taking, 2026-12-25, agent t7751)
   - Context: Folds in T-6898, T-6903, T-7406, T-7769, T-7338. The route search guesses where a crossover fits, the builder looks again, and they can disagree. Refusals give no real reason. Drawing track lays and offers none, so trains turn past their last station (3 players). Design first, with its cost on Seoul's save; after T-7727. What each part needs: notes/T-7751.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
@@ -692,12 +703,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
-- T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer
+- T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer (taking, 2026-12-25, agent t7847)
   - Context: Track lead, 12-25: of the ten longest detours, opening the save makes 3 (Rybnik - Katowice 141 km for 1.8, polska line 54 31 for 1.5, game-day-324 line 76 41 for 2.3), the same in live 0.5.1.1. Tarnow - Kielce's way back is 646.6 km in live and 736.6 now; T-7618 (8409dc2c1) suspected, not tested. Code: wasm/mend.rs, turns.rs.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7851 [P1] {L:track-rework} The grey detour text gives the way trains really go (taking, 2026-12-25, agent t7851)
-  - Context: 8800 tester, 12-25: line_detours (wasm/detour.rs ~120) adds whole track pieces with entry_len, though trains turn partway into the last one. Of 99 different grey lines on 75 saves 60 are false, overstated by 1.1 to 13.8 km (median 2.5). True distances: line_stop_s. Hong Kong LRT 610, tour stop 6: says 6.8 km for 750 m, really 1.7.
-  - Goal: A detour is reported only where trains go that way, with the right length
 - T-7852 [P2] {L:track-rework} Trains no longer come back by themselves (taking, 2026-12-25, agent t7852)
   - Context: Anita 12-25: 'lets take out trains come back by themselvves.' T-7739 (on master, never released) gives a line's room to waiting lines, so a stop taken off and put back cost 51 of 148 lines trains that live keeps (notes/T-7852.md). It comes out by hand; T-7517, first come first served, stays. Saves made on 8800 must still open.
   - Goal: No line gets trains because of an edit to another line, as in live 0.5.1.1
@@ -829,10 +837,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7809 [P3] {L:checks} A merge doesn't lose to commits of notes (taking, 2026-12-25, agent t7809)
-  - Context: 12-25: a finished round's merge started over four times, because both orchestrators, and the answers to workers' questions, commit notes to master while it runs (T-7762 lost one try the same way). Each try rebases and builds the wiki; the 8800 build waited on it.
-  - Goal: Commits of notes and tasks can't make a merge start over
-  - Other: either ask.py, say and tasks.py wait while landing.lock is held, or finish builds the wiki before it takes the lock and skips the redo when only notes moved
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
