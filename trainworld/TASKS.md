@@ -678,15 +678,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
   - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
   - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
-- T-7902 [P1] {L:track-rework} Switching a running line to exact stops keeps it running (taking, 2026-12-26, agent t7902)
-  - Context: Anita, 12-26, Krakow Line 1: a normal line runs; Use exact stops then says No route between these stops. Replaying her clicks in Node doesn't break it, so a game run comes first. Second, only if small: a stop clicked on a line with no route goes where no track runs the wrong way. notes/T-7902.md
-  - Goal: Use exact stops changes no route: a running line keeps its platforms, stop order and trains
-- T-7906 [P1] {L:track-rework} One-way track under a two-track station keeps its lines running
+- T-7906 [P1] {L:track-rework} One-way track under a two-track station keeps its lines running (taking, 2026-12-26, agent t7906)
   - Context: 0.5.2's release review, by reading, new since T-7764: one station across two single tracks, a line stops both ways on track 1. Making track 1 one way breaks the line; 0.5.1.1 moves the way back to the station's other track. runs.rs one_way_station is false when the other stop node serves that way, so kept_both keeps the old stop.
   - Goal: The way back moves to the station's other track, as in 0.5.1.1, whichever way track 1 points
-- T-7908 [P1] {L:track-rework} Switching to exact stops keeps all of a line's trains
-  - Context: Measured by T-7902's builder, 12-26: on the typical save 5 of 49 lines lose trains at the switch (line 5: 35 to 19), and switching back doesn't return them. Likely the switch pins the end to one platform where trains turned on any; R48 allows an end open to any platform. The track lead decides; notes/T-7902.md has the figures.
-  - Goal: A line switched to exact stops, or back, keeps its trains and trains per hour
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
@@ -822,7 +816,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
+- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes (taking, 2026-12-26, agent t7903)
   - Context: Track lead's count over five days, 12-26: about 1 in 4 of 2,702 play.mjs calls failed, and 571 of 661 probe files hold hand-written page code. Anita wants steady improvements to the tool builders already use, no separate one. Five parts, each landing alone: notes/T-7903.md. After 0.5.2.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
@@ -831,6 +825,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use
   - Context: 12-15 gave workers tools/worker_copy.py (T-6696), but a refused cp doesn't mention it. On 12-26 T-7757's builder wrote its own copy scripts instead, and others went without. Anita 12-26: 'yes can copy files. did we not do this earlier?'
   - Goal: The refusal of cp gives the worker_copy.py command to run, and the worker rules name it
+- T-7913 [P1] {L:checks} riders_check builds the live version's older city data again
+  - Context: 0.5.2's riders check fails while building the live freeze 20261223-183010: vite.config.ts refuses an outlines.json without clear shapes (T-5907, 12-24), which only the map's shade needs. Before that it died printing a check mark to a cp1252 log (tools/progress.py run_child).
+  - Goal: riders_check compares a freeze with the live one, whatever new map-only file the code wants
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
