@@ -130,7 +130,10 @@ impl TrackApi {
     pub fn line_detours(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
         let mut out = vec![];
-        if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) || self.line_broken(id) {
+        // A one-way circle goes round one way on purpose, so a long hop there is no detour to show.
+        if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) || self.line_broken(id)
+            || net.line_data(id).is_some_and(|d| line_runs_once(&d))
+        {
             return out;
         }
         let frame = net.frame();
@@ -185,7 +188,7 @@ impl TrackApi {
     /// shortest way with its length. A shorter way that is no quicker is no detour.
     fn each_detour(&self, id: u32, real_m: impl Fn(&Hop) -> Option<f64>, mut found: impl FnMut(&Hop, LineView, f64, f64, Vec<PathEntry>)) {
         let net = &self.w.net;
-        let Some(d) = net.line_data(id).filter(|d| !line_runs_once(d)) else { return };
+        let Some(d) = net.line_data(id) else { return };
         let edit = net.edit_from(id);
         let view = edit.see(net, &d);
         let tram = net.line_tram(id);

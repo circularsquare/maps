@@ -599,6 +599,43 @@ fn check_saved_detours(mut a: TrackApi) {
         assert!([0, 1].iter().all(|&l| !b.line_broken(l as u32) && (got[l] - want[l]).abs() < 1.0), "level {level}: {got:?} m, want {want:?}");
         assert_eq!((singles(&b).len(), b.load_changes(&[0, 1])), (laid, vec![]), "level {level}");
     }
+    check_saved_loop_detour();
+}
+
+/// T-7886: a one-way circle stored on a long way round gets the same try, though the line view shows no detour on it.
+fn check_saved_loop_detour() {
+    use crate::track::save::DETOURS_LEVEL;
+    use crate::track::wasm::test_util::{at_node, ends, node_near};
+    let trip = |a: &TrackApi| -> f64 { a.stored_paths(0).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
+    let scenes::DoubleRing { mut a, st_c, st_d, .. } = scenes::double_ring();
+    (a.auto_crossovers, a.auto_turnbacks) = (false, false);
+    add_line(&mut a, 0, st_c, st_d);
+    assert_eq!(a.set_stops(0, &[st_c, st_d, st_c]), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(0, true), 0, "{}", a.issues());
+    let short = trip(&a);
+    // A second, far longer way over the north side.
+    let (west, east) = (node_near(&a, -2000.0, 0.0), node_near(&a, 2000.0, 0.0));
+    let over = [-3000.0, 6000.0, 400.0, 0.0, 3000.0, 6000.0, 400.0, 0.0];
+    assert_eq!(a.add_route(&ends(at_node(&a, west), at_node(&a, east)), &over, 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let around = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).max_by(|&x, &y| net.edge_len[x as usize].total_cmp(&net.edge_len[y as usize])).unwrap();
+    assert!((0..2).any(|slot| a.add_line_via(0, around, slot, 0.5) == 0), "{}", a.issues());
+    let mut d = a.w.net.line_data(0).unwrap();
+    d.vias.clear();
+    a.w.net.set_line(0, Some(d)).unwrap();
+    a.w.derive_pending();
+    let long = trip(&a);
+    assert!(!a.line_broken(0) && long > 1.5 * short, "{short} > {long} m, {}", a.issues());
+    let save = a.save();
+    for (level, want) in [(DETOURS_LEVEL - 1, short), (DETOURS_LEVEL, long)] {
+        let mut b = api();
+        b.set_load_level(level);
+        assert!(b.load(&save));
+        let got = trip(&b);
+        assert!(!b.line_broken(0) && (got - want).abs() < 1.0, "level {level}: {got} m, want {want}");
+        assert!(b.line_detours(0).is_empty());
+    }
 }
 
 /// Without a nearby crossover B runs 2.2 km wrong-way to A's crossover, adding 118 seconds.
