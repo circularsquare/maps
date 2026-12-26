@@ -103,5 +103,5 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 - [ ] Merge tw/rel052 back, `perf_bench.mjs published`, release-findings.md, release-timings.md (landing agent).
 - [ ] Held saves `--detours` review (doesn't block).
 - Station tool without its trip count (Anita on 8800, 12-26): the count's code is as in 0.5.1.1; T-7922, the update after. Holds 0.5.2 only if she says the count stays away after trips are calculated and the map is still.
-- Opening old saves, live against the release build (rel052/firstopen-*.log), until trips are calculated: polska 96.6 > 88.8 s, Korea 394.5 > 387.5 s, both "same". game-day-324: first run 313 > 259 s, its timed run still going at 15:30.
-- [ ] World data: has "commit chosen"; "timings are through" after game-day-324.
+- Opening old saves, live against the release build (rel052/firstopen-*.log), until trips are calculated: polska 96.6 > 88.8 s, Korea 394.5 > 387.5 s, both "same". game-day-324 261 > 279 s, "same" (its first run 313 > 259 s). Settled memory, one run each: game-day-324 3,051 > 3,360 MB (+10%), polska +4%, Korea -1.8%, typical and big lower; highest memory the same on all.
+- World data has "commit chosen" and "timings are through" (15:35). The freeze stays marked as kept until the next release's freeze is chosen, for a hotfix.

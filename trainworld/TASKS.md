@@ -175,6 +175,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
+- T-7925 [P2] {L:edit-speed} Old saves don't keep extra memory after opening
+  - Context: Release timing 12-26: the clock worker's WASM memory after opening is 642 and 681 MB on game-day-324 (249 in 0.5.1.1, both runs) and 197 and 199 on polska (97). Korea and typical are the same. WASM memory never shrinks, so one big step while opening leaves it. Perhaps converting old saves (T-7847, T-7618).
+  - Goal: Opening game-day-324 and polska leaves the clock worker about as small as 0.5.1.1 did, or the reason is known
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -386,6 +389,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stage C1 of T-4336, landing 13 of the new modes plan (T-7581). Cable lines run in the simulation as ferry routes in the air, with cabins of 10, and are saved. No button makes one yet, so nobody sees it. The rope's prices are stage C2.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Plan: notes/T-7883-plan.md
+- T-7924 [P2] {L:other-modes} Monorail track is drawn as a beam on pillars
+  - Context: First part of landing 10 of the new modes plan (T-7581), her look of 12-24. The map draws monorail track as train track today. App drawing files only: no button and no text, so no player sees it, and it waits for neither T-7692 nor T-7694.
+  - Goal: Monorail track shows as a thin beam with a dot at each pillar, planned, being drawn and built
+  - Other: Plan: notes/T-7924-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
