@@ -89,12 +89,13 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 - Held saves after the pins (12-26 13:31, held-saves2.log): 41 saves, 1,849 lines, 1 failure, Polska 24, the accepted one.
 - Real network starts (`realnet.py resave` on 20261225-120044): 41 starts, 1832 of 1838 lines run -> C:\Users\anita\projects\maps\artifacts\trainworld\publish\20261225-120044\starts
 - T-7914 (demand bubbles while a save opens) and T-7915 (the smoke's time limit on them): master b6aec2b92 and 24c489a6c, on tw/rel052 as 1e10eba50 and debd6c850. New York save, first opening: gray after 7.2 s from the city's data (53-56 s before), reopening in color after 0.1 s (74-78 s). **Gray only; early colors are T-7919 (Anita 12-26: "ok, option 1").** A second save in the same tab stays blank until its figures, as live (T-7920).
+- **Final build**: debd6c850 on 20261225-120044, artifacts/trainworld/publish/20261225-120044/dist (14:03). Smoke 35 of 35, 356 s (rel052/smoke-final.log). `--leaks`: five rounds the same. 8800 is on 24c489a6c, the same code on master.
 - Live 0.5.1.1 against the release sim, every line's real route (41 saves, 1,962 lines; scratch/livevsnew/rel052-longer.txt, 12-26 13:14): none broken in only one of them. Longer: only game-day-324 line 125 (161.8 > 162.7 km) and 33 (198.2 > 198.4). Much shorter: polska 24, 25, 54, game-day-324 16 and 76, New York day 1 line 2. Tarnow - Kielce is no longer longer.
 
 **Running or waiting**
 - [ ] Held saves `--detours` review (doesn't block).
 - [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; the server keeps 7 off-site backups, as the page says (read 12-26, `BACKUP_KEEP=7`).
-- [ ] After T-7914 is in, **the final build at the same time as 8800's; she doesn't need to try it on 8800 first (Anita 12-26)**: `freeze.py build`, smoke on that build with TW_CORES=4 from the release tree, `perf_bench` both saves with `--leaks`, and `compare` with v0.5.1.1.
+- [ ] On the final build: `perf_bench` typical and big (memory, bytes; label v0.5.2), then `compare` with v0.5.1.1 on typical, quiet computer.
 - [ ] First edit on the big save, new and old build at the same moment (publish.md "The full speed test").
 - [ ] Opening three old saves (polska, game-day-324, Korea), live against the release build, one at a time, nothing else running. 12-25 on a development build: 35 > 51 s, 191 > 307 s, 310 > 505 s, which proves nothing. Slower on the release build too: find out why before asking for the yes.
 - [ ] A short agent try of the 8800 build and a look at the history charts (T-7910).
