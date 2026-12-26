@@ -481,7 +481,7 @@ impl TrackWorld {
             let mut old = vec![];
             for prev in &was {
                 old.extend_from_slice(&prev.plats);
-                pushes.extend_from_slice(&prev.spread.pushes);
+                pushes.extend(prev.spread.pushes().copied());
             }
             let neighbours = net.edit_neighbours(&net.spread_all(), &now, &old, &pushes, &Default::default(), &met);
             let mut adj_ops = vec![];

@@ -929,12 +929,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   one aligned within 12% of platform length with a station on another piece of the tracks side by side, and none on its
   own, is placed level with that station's middle, a stop of it on the same rule (`beside_level`, `joining`), so a
   second click on any free tracks of a bundle joins the station there; further offset stays a separate station.
-  **Joined island platforms and tapering wedges** (T-3979, T-5166, notes/T-5166.md; `wasm/wedge.rs`): one geometry rule
+  **Joined island platforms and tapering wedges** (T-3979, T-5166, T-7878, notes/T-5166.md; `wasm/wedge.rs`): one geometry rule
   (`island_stretch`) governs both Y-junction auto-wedges and facing side-platform stations on separate tracks: same
-  family and level (within 2 m), heading sin ≤ 0.7 (~45°), clear platform width strictly > 5 m and ≤ 30 m (track
-  centres > 9 m to ≤ 34 m), qualifying overlap stretch at least the minimum platform length (60 m rail, 20 m tram), and
+  family and level (within 2 m), heading sin ≤ 0.7 (~45°), clear platform width ≥ 4 m and ≤ 30 m (track
+  centres 8 m to ≤ 34 m), qualifying overlap stretch at least the minimum platform length (60 m rail, 20 m tram), and
   no other same-level track between. Hovering **Island platform** between two diverging legs of a Y auto-snaps a
-  tapering wedge across both legs as one station (tighter than 5 m clear width refuses with `NoRoomToSpread`). Placing
+  tapering wedge across both legs as one station (tighter than 4 m clear width refuses with `NoRoomToSpread`). Placing
   a **Side**, **Outer** or **Single** station facing an existing non-lane station within that rule auto-joins it into one island
   platform (hover tag *"Joins {name} as an island platform"*; same `StationId` for an un-upgraded blueprint, same name
   for a built/upgraded station), keeping the placed position so overhangs stay ordinary side platforms. `Join to
@@ -950,9 +950,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   window's two outer tracks out and pair the tracks between into islands from the left (an odd one left over facing right);
   Outer faces the window's first and last tracks out and leaves the tracks between bare (T-6316);
   Island pairs from the left, an odd last one facing out; Single faces the pointer's side of its track on 1-2 track pieces and inner tracks of 3+ track bundles, while outer tracks on 3+ track bundles face outward with zero spread (T-5254). A face between two
-  tracks stands on a 6 m strip (two faces in one gap share it), and the tracks side by side there, whatever piece they are
-  on, are pushed apart from the station's middle (between its outer platforms' tracks). A strip at the middle pushes
-  half each way. Moving outward, each gap needs 4 m plus 6 m if it holds a strip. Any spare room absorbs the inner
+  tracks stands on a 6 m strip where the tracks can make room, or down to 4 m when 6 m fails with `NoRoomToSpread` (T-7878; two faces in one gap share it), and the tracks side by side there, whatever piece they are
+  on, are pushed apart from the station's middle (between its outer platforms' tracks). Tracks already 8 m or more apart stay put, and a laid platform keeps the room it has on later edits. A strip at the middle pushes
+  half each way. Moving outward, each gap needs 4 m plus its strip (6 m, or 4 m on retry; 0 short from 8 m up). Any spare room above 10 m absorbs the inner
   track's movement before the next track moves. Side-by-side faced stations
   on adjacent parallel pieces whose spans overlap and that face into gaps between tracks coordinate as one cluster (T-4941),
   so shared gaps take one strip and the cluster's spread is emitted and priced once. So an island on a double
@@ -964,9 +964,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   at the joint. Later edits to that station ease only the new track's end onto the moved rail (R59).
   You can draw track up or down straight from a station's end, or put a station right beside a ramp.
   The station's tracks come back together on the ramp or after it. Only the platforms have to be level.
-  The S keeps 20 m from
-  a station or a loose end on the main track, another station's platform on any connected track,
-  or where a piece beside parts from the track it ran beside. Where tracks part or continue as a narrower bundle
+  The S keeps 5 m (`SPREAD_CLEAR_M`, T-7878; 20 m on pre-`LSS1` loads) from a junction, another station's platform, or a ramp, and 20 m (`SPREAD_OPEN_CLEAR_M`) when deciding whether to close before a loose end or parting tracks. Where tracks part or continue as a narrower bundle
   before the full S and its margin fit, a bundle pushed evenly stays pushed to the joint and eases back over
   the room ahead, up to four times the full S length (R85). Other bundles follow the normal S through the joint.
   Before a hard obstacle the hold applies only if the full S still fits. Facing stations measure from the platforms

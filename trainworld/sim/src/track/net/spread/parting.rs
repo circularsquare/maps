@@ -1,6 +1,8 @@
 use super::*;
 
 pub(super) const EVEN_M: f64 = 1e-3;
+/// Two loose ends within this longitudinal distance count as level with each other for open-end grouping.
+const LOOSE_LEVEL_M: f64 = 20.0;
 
 pub(super) enum Ahead {
     Station(u32),
@@ -12,7 +14,7 @@ impl Ahead {
     fn together(&self, next: &Self) -> bool {
         match (self, next) {
             (Self::Station(a), Self::Station(b)) => a == b,
-            (Self::Loose(a), Self::Loose(b)) => (a - b).abs() <= SPREAD_CLEAR_M,
+            (Self::Loose(a), Self::Loose(b)) => (a - b).abs() <= LOOSE_LEVEL_M,
             _ => false,
         }
     }
@@ -113,7 +115,7 @@ impl Network {
             Stop::Loose(end) => {
                 let g = way.legs.last().unwrap();
                 let connected = !self.is_loose_end(g.piece, g.fwd as usize, g.slot);
-                return (Ahead::Loose(end), connected || (end - SPREAD_CLEAR_M).min(full) < least - 1e-9);
+                return (Ahead::Loose(end), connected || (end - SPREAD_OPEN_CLEAR_M).min(full) < least - 1e-9);
             }
             Stop::Hard(_) => {}
         }
@@ -146,11 +148,11 @@ pub(super) fn fit_room(room: f64, d: f64, vt: f64, full: f64, least: f64, clamp_
     }
 }
 
-pub(super) fn even_profile(start: f64, stop: Stop, d: f64, vt: f64, full: f64, least: f64, clamp_room: bool) -> Option<(f64, f64, f64)> {
+pub(super) fn even_profile(start: f64, stop: Stop, d: f64, vt: f64, full: f64, least: f64, clear: f64, clamp_room: bool) -> Option<(f64, f64, f64)> {
     if let Stop::Loose(end) = stop {
         return Some((end, 0.0, vt));
     }
-    let room = stop.dist() - SPREAD_CLEAR_M;
+    let room = stop.dist() - clear;
     if let Some((length, speed)) = fit_room((room - start).min(full), d, vt, full, least, false) {
         return Some((room - length, length, speed));
     }
@@ -208,7 +210,7 @@ impl Leaving {
 
     pub(super) fn first_even(&self, net: &Network, way: &Way, stop: Stop, full: f64) -> Option<usize> {
         way.legs.iter().position(|g| {
-            if !g.leaves || g.at >= stop.dist() || g.at >= full + SPREAD_CLEAR_M { return false; }
+            if !g.leaves || g.at >= stop.dist() || g.at >= full + SPREAD_OPEN_CLEAR_M { return false; }
             let slots = 0..net.edge_recs[g.piece as usize].recs().len();
             even_push(slots.map(|slot| self.0.get(&(g.piece, slot)).copied())).is_some()
         })

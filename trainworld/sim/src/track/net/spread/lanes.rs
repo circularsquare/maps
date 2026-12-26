@@ -1,5 +1,16 @@
 use super::*;
 
+/// Centre-to-centre gap needed for a platform strip of `strip` m between two tracks: tracks already at least
+/// `TRACK_PITCH_M + PLATFORM_STRIP_MIN_M` (8 m) apart stay put; spare room above `TRACK_PITCH_M + PLATFORM_STRIP_M`
+/// (10 m) still absorbs movement from neighbouring tracks. Legacy loads (`legacy`) keep the old flat 6 m strip rule.
+pub(crate) fn platform_gap_need(gap: f64, strip: f64, legacy: bool) -> f64 {
+    if !legacy && gap >= TRACK_PITCH_M + PLATFORM_STRIP_MIN_M - 1e-6 {
+        gap.min(TRACK_PITCH_M + PLATFORM_STRIP_M)
+    } else {
+        TRACK_PITCH_M + if legacy { PLATFORM_STRIP_M } else { strip }
+    }
+}
+
 fn pushed_d(pushes: &[Push], piece: u32, key: u8, [lo, hi]: [f64; 2]) -> Option<f64> {
     pushes.iter().filter(|p| p.piece == piece && p.key == key && p.s[1] > lo && p.s[0] < hi)
         .map(|p| p.d.own_line_m()).reduce(|a, b| a + b)
@@ -50,7 +61,7 @@ impl Network {
             let gone = self.gone_crossovers(&nodes);
             let scope = SpreadScope { allowed: None, gone: &gone };
             let mut groups = vec![];
-            self.for_each_group(&plats, scope, Some(added), |e, mid, mut ls| {
+            self.for_each_group(&plats, scope, Some(added), PLATFORM_STRIP_M, |e, mid, mut ls| {
                 if self.beside_delta(sn, &mut ls, added) {
                     for (piece, key, d) in ls.shifted_tracks() {
                         for &m in &cluster {
@@ -256,7 +267,7 @@ impl Network {
     /// Each lane around `(e, mid)` over `plen`, its corridor pieces, outside neighbours, faces (in `e`'s frame),
     /// shift (ground m, left of `e`), `k` at `(e, mid)`, and the union `[rel_lo, rel_hi]` span across its corridor
     /// platforms. None when no lane has a platform face.
-    pub(super) fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[SpreadPlatform], scope: SpreadScope<'_>, partial: Option<&[(u32, u8)]>) -> Option<LaneShifts> {
+    pub(super) fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[SpreadPlatform], scope: SpreadScope<'_>, partial: Option<&[(u32, u8)]>, strip_m: f64) -> Option<LaneShifts> {
         let (s, _) = self.cover_sample(e, mid, plen / 2.0);
         let (lanes, outside, extra_gone) = self.lanes_around_in(e, s, plen, scope, true, partial);
         let mut gone = scope.gone.to_vec();
@@ -269,7 +280,7 @@ impl Network {
             rel = span;
         }
         let gaps = self.narrowest_gaps(&lanes, &corrs, rel, k);
-        let shift = Self::solve_shifts(&lanes, &faces, &gaps, k, None)?;
+        let shift = Self::solve_shifts(&lanes, &faces, &gaps, k, None, strip_m, !self.spreads_known, None)?;
         Some(LaneShifts { lanes, corrs, outside, faces, gaps, shift, k, rel, gone })
     }
 
@@ -394,10 +405,20 @@ impl Network {
         true
     }
 
-    fn deficit(gaps: &[f64], faces: &[Option<u8>], g: usize) -> f64 {
-        let strip = faces[g].is_some_and(|f| u16::from(f) & FACE_RIGHT != 0) || faces[g + 1].is_some_and(|f| u16::from(f) & FACE_LEFT != 0);
-        let need = TRACK_PITCH_M + if strip { PLATFORM_STRIP_M } else { 0.0 };
-        let short = need - gaps[g];
+    fn has_strip(faces: &[Option<u8>], g: usize) -> bool {
+        faces[g].is_some_and(|f| u16::from(f) & FACE_RIGHT != 0) || faces[g + 1].is_some_and(|f| u16::from(f) & FACE_LEFT != 0)
+    }
+
+    fn gap_deficit(gap: f64, faces: &[Option<u8>], g: usize, strip_m: f64, legacy: bool, kept: Option<f64>) -> f64 {
+        let strip = Self::has_strip(faces, g);
+        let need = if !strip {
+            TRACK_PITCH_M
+        } else if let Some(k) = kept {
+            k
+        } else {
+            platform_gap_need(gap, strip_m, legacy)
+        };
+        let short = need - gap;
         if !strip && (0.0..QUANT).contains(&short) { 0.0 } else { short }
     }
 
@@ -406,11 +427,12 @@ impl Network {
         Some((lanes[i0].off + lanes[i1].off) / 2.0)
     }
 
-    fn solve_shifts(lanes: &[Lane], faces: &[Option<u8>], gaps: &[f64], k: f64, middle: Option<f64>) -> Option<Vec<f64>> {
+    #[allow(clippy::too_many_arguments)]
+    fn solve_shifts(lanes: &[Lane], faces: &[Option<u8>], gaps: &[f64], k: f64, middle: Option<f64>, strip_m: f64, legacy: bool, kept: Option<&[Option<f64>]>) -> Option<Vec<f64>> {
         let middle = middle.or_else(|| Self::faced_middle(lanes, faces))?;
         let mut shift = vec![0.0f64; lanes.len()];
         // A negative deficit absorbs movement from the next track in, including room already made by a jog.
-        let deficit = |g| Self::deficit(gaps, faces, g);
+        let deficit = |g| Self::gap_deficit(gaps[g], faces, g, strip_m, legacy, kept.and_then(|k| k[g]));
         let at = |g: usize| (lanes[g].off + lanes[g + 1].off) / 2.0;
         let last = lanes.len() - 1;
         let left = (0..last).take_while(|&g| at(g) > middle + 0.01 * k).count();
@@ -446,11 +468,11 @@ impl Network {
         let gone = self.gone_crossovers(&all_nodes);
         let scope = SpreadScope { allowed: None, gone: &gone };
         let mut found = 0.0;
-        let _ = self.for_each_group(&plats, scope, None, |_, _, mut ls| -> Result<(), ()> {
+        let _ = self.for_each_group(&plats, scope, None, PLATFORM_STRIP_M, |_, _, mut ls| -> Result<(), ()> {
             if let Some(i) = ls.lanes.iter().position(|l| l.piece == piece && l.key == key) {
                 // A full walk here could ask the same question back across the seam.
                 if self.spreads_known {
-                    self.spread_delta(&mut ls, &self.spread_before(m, self.stored_spread_group(m).0), None);
+                    self.spread_delta(&mut ls, &self.spread_before(m, self.stored_spread_group(m).0), None, PLATFORM_STRIP_M);
                 }
                 found = if ls.lanes[i].turned { -ls.shift[i] } else { ls.shift[i] };
                 return Err(());
@@ -465,60 +487,96 @@ impl Network {
         if kept(i) { Some(i) } else { (0..lanes.len()).filter(|&j| kept(j)).min_by_key(|&j| (lanes[j].piece != lanes[i].piece, i.abs_diff(j))) }
     }
 
+    fn lane_stored(ls: &LaneShifts, i: usize, pushes: &[Push], rel: [f64; 2]) -> f64 {
+        let (l, corr) = (&ls.lanes[i], &ls.corrs[i]);
+        corr.iter().find_map(|&(piece, key, rev, chain)| {
+            let turned = l.turned ^ rev;
+            pushed_d(pushes, piece, key, Self::lane_span(turned, chain, rel))
+                .map(|d| if turned { -d } else { d })
+        }).unwrap_or(0.0)
+    }
+
+    fn added_positions(&self, ls: &LaneShifts, stored_pushes: &[Push], added: &[(u32, u8)], strip_m: f64) -> Option<Vec<f64>> {
+        let n = ls.lanes.len();
+        let nearest: Vec<usize> = (0..n).map(|i| Self::nearest_kept(&ls.lanes, i, added)).collect::<Option<_>>()?;
+        let mut pos: Vec<f64> = (0..n).map(|i| if nearest[i] == i { Self::lane_stored(ls, i, stored_pushes, ls.rel) } else { 0.0 }).collect();
+        let legacy = !self.spreads_known;
+        let deficit = |g| Self::gap_deficit(ls.gaps[g], &ls.faces, g, strip_m, legacy, None);
+        for i in (0..n).rev() {
+            if nearest[i] > i {
+                pos[i] = (pos[i + 1] + deficit(i)).max(0.0);
+            }
+        }
+        for i in 0..n {
+            if nearest[i] < i {
+                pos[i] = (pos[i - 1] - deficit(i - 1)).min(0.0);
+            }
+        }
+        Some(pos)
+    }
+
     pub(super) fn beside_delta(&self, sn: u32, ls: &mut LaneShifts, added: &[(u32, u8)]) -> bool {
         let stored_pushes = self.stored_spread(self.stored_spread_group(sn).0);
+        let Some(pos) = self.added_positions(ls, stored_pushes, added, PLATFORM_STRIP_M) else { return false };
         let mut extra = vec![0.0; ls.lanes.len()];
         for (i, d) in extra.iter_mut().enumerate() {
             let Some(j) = Self::nearest_kept(&ls.lanes, i, added) else { return false };
+            if j == i {
+                continue;
+            }
             // A same-piece added track already inherited its neighbour's stored pushes; a lane on a new piece has none.
-            let stored = if ls.lanes[i].piece != ls.lanes[j].piece {
-                let (l, corr) = (&ls.lanes[j], &ls.corrs[j]);
-                corr.iter().find_map(|&(piece, key, rev, chain)| {
-                    let turned = l.turned ^ rev;
-                    pushed_d(stored_pushes, piece, key, Self::lane_span(turned, chain, ls.rel))
-                        .map(|d| if turned { -d } else { d })
-                }).unwrap_or(0.0)
-            } else {
-                0.0
-            };
-            *d = stored + (ls.shift[i] - ls.shift[j]);
+            let base = if ls.lanes[i].piece == ls.lanes[j].piece { pos[j] } else { 0.0 };
+            *d = pos[i] - base;
         }
         ls.shift = extra;
         ls.shift.iter().any(|d| d.abs() >= 1e-6)
     }
 
-    pub(super) fn spread_delta(&self, ls: &mut LaneShifts, before: &Before, added: Option<&[(u32, u8)]>) -> bool {
+    pub(super) fn spread_delta(&self, ls: &mut LaneShifts, before: &Before, added: Option<&[(u32, u8)]>, strip_m: f64) -> bool {
         // With no laid faces to subtract, adding the planned shift to a retained curve would count it twice.
-        if (added.is_none() && (before.pushes.is_empty() || before.plats.is_empty())) || before.plats.iter().any(|p| !self.edge_ok(p.0))
-            || (added.is_some() && before.pushes.iter().any(|p| !self.edge_ok(p.piece))) {
+        if (added.is_none() && (!before.has_pushes() || before.plats.is_empty())) || before.plats.iter().any(|p| !self.edge_ok(p.0))
+            || (added.is_some() && before.pushes().any(|p| !self.edge_ok(p.piece))) {
             return false;
         }
-        let (old, target) = if added.is_none() {
-            // The old faces can all be across a joint from the current anchor.
+        let before_pushes = before.all_pushes();
+        let legacy = !self.spreads_known;
+        if let Some(added) = added {
+            let Some(pinned) = self.added_positions(ls, &before_pushes, added, strip_m) else { return false };
             let corrs = self.lane_corridors(&ls.lanes, &before.plats, ls.rel, &ls.gone);
-            let (faces, rel) = Self::lane_faces(&ls.lanes, &corrs, &before.plats);
-            let gaps = self.narrowest_gaps(&ls.lanes, &corrs, rel, ls.k);
-            let mid = Self::faced_middle(&ls.lanes, &faces);
-            let old = mid.and_then(|m| Self::solve_shifts(&ls.lanes, &faces, &gaps, ls.k, Some(m)));
-            let target = old.as_ref().and_then(|_| Self::solve_shifts(&ls.lanes, &ls.faces, &ls.gaps, ls.k, mid));
-            (old, target)
-        } else {
-            (None, None)
-        };
-        let new_shift = target.as_deref().unwrap_or(&ls.shift);
-        let mut pinned = Vec::with_capacity(ls.lanes.len());
-        for i in 0..ls.lanes.len() {
-            let Some(j) = Self::nearest_kept(&ls.lanes, i, added.unwrap_or_default()) else { return false };
-            let (l, corr) = (&ls.lanes[j], &ls.corrs[j]);
-            let stored = corr.iter().find_map(|&(piece, key, rev, chain)| {
-                let turned = l.turned ^ rev;
-                pushed_d(&before.pushes, piece, key, Self::lane_span(turned, chain, ls.rel))
-                    .map(|d| if turned { -d } else { d })
-            }).unwrap_or(0.0);
-            let base = if added.is_some() { new_shift[j] } else { old.as_ref().map_or(0.0, |d| d[i]) };
-            pinned.push(stored + (new_shift[i] - base));
+            let (old_faces, _) = Self::lane_faces(&ls.lanes, &corrs, &before.plats);
+            let kept = |i: usize| !added.contains(&(ls.lanes[i].piece, ls.lanes[i].key));
+            let need_of = |g: usize| {
+                let kept_need = (kept(g) && kept(g + 1) && Self::has_strip(&old_faces, g))
+                    .then(|| (ls.gaps[g] + (pinned[g] - pinned[g + 1])).min(TRACK_PITCH_M + PLATFORM_STRIP_M));
+                Self::gap_deficit(ls.gaps[g], &ls.faces, g, strip_m, legacy, kept_need)
+            };
+            if pinned.windows(2).enumerate().any(|(g, d)| need_of(g) > d[0] - d[1] + 1e-6) {
+                return false;
+            }
+            ls.shift = pinned;
+            return true;
         }
-        if pinned.windows(2).enumerate().any(|(g, d)| Self::deficit(&ls.gaps, &ls.faces, g) > d[0] - d[1] + 1e-6) {
+        // The old faces can all be across a joint from the current anchor, or shifted by a rejoin.
+        let corrs = self.lane_corridors(&ls.lanes, &before.plats, ls.rel, &ls.gone);
+        let (old_faces, rel) = Self::lane_faces(&ls.lanes, &corrs, &before.plats);
+        let old_gaps = self.narrowest_gaps(&ls.lanes, &corrs, rel, ls.k);
+        let stored_rel = if rel[0].is_finite() { rel } else { ls.rel };
+        let stored: Vec<f64> = (0..ls.lanes.len()).map(|i| Self::lane_stored(ls, i, &before_pushes, stored_rel)).collect();
+        let kept_need: Vec<Option<f64>> = (0..ls.lanes.len().saturating_sub(1)).map(|g| {
+            Self::has_strip(&old_faces, g).then(|| {
+                let laid = old_gaps[g] + (stored[g] - stored[g + 1]);
+                laid.min(TRACK_PITCH_M + PLATFORM_STRIP_M)
+            })
+        }).collect();
+        let mid = Self::faced_middle(&ls.lanes, &old_faces);
+        let old = mid.and_then(|m| Self::solve_shifts(&ls.lanes, &old_faces, &old_gaps, ls.k, Some(m), strip_m, legacy, Some(&kept_need)));
+        let target = old.as_ref().and_then(|_| Self::solve_shifts(&ls.lanes, &ls.faces, &ls.gaps, ls.k, mid, strip_m, legacy, Some(&kept_need)));
+        let new_shift = target.as_deref().unwrap_or(&ls.shift);
+        let pinned: Vec<f64> = (0..ls.lanes.len()).map(|i| {
+            let base = old.as_ref().map_or(0.0, |d| d[i]);
+            stored[i] + (new_shift[i] - base)
+        }).collect();
+        if pinned.windows(2).enumerate().any(|(g, d)| Self::gap_deficit(ls.gaps[g], &ls.faces, g, strip_m, legacy, kept_need[g]) > d[0] - d[1] + 1e-6) {
             return false;
         }
         ls.shift = pinned;

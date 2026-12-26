@@ -118,6 +118,27 @@ fn t6566_island_on_built_double_holds_until_construct() {
     };
     let built = lengthened(true);
     assert_rails_kept("lengthened twin", &built.w.net, &snapshot_rails(&lengthened(false).w.net, 2.0), 1.0);
+
+    // T-7878: same with only room for 4 m (20 m from a neighbouring side station's platform): held, quoted at Construct's charge.
+    {
+        let mut a = api();
+        let e = double_with_platform_ending_at_zero(&mut a);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let rails = snapshot_rails(&a.w.net, 2.0);
+        assert_eq!(place(&mut a, e, 120.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+        let st = station_on(&a, e);
+        assert!(a.w.net.station_planned(st), "narrow island on built track is held");
+        assert!(a.w.net.stored_spread(st).is_empty(), "built track unmoved while held");
+        assert_rails_kept("held narrow island", &a.w.net, &rails, 1.0);
+        let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!((quote - a.last_charge()).abs() < 1e-6, "quote {quote} != charge {}", a.last_charge());
+        let pushes = a.w.net.station_spread(st).unwrap();
+        assert_eq!(pushes.len(), 2, "{pushes:?}");
+        for p in &pushes {
+            assert!(near(p.d.own_line_m().abs(), 2.0), "4 m island push = 2 m: {p:?}");
+        }
+    }
 }
 
 #[test]
@@ -406,6 +427,48 @@ fn t3976_side_on_a_quads_middle_two_pushes_the_outer_two_6_m() {
     assert_eq!(place(&mut b, e, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "{}", b.issues());
     let m = moves(&b);
     assert!(m.len() == 2 && m[0].0 == 0 && near(m[0].1, 6.0) && m[1].0 == 3 && near(m[1].1, -6.0), "{m:?}");
+    // Tracks 8 m and 9 m apart stay put for both islands and side platforms (T-7878).
+    for spacing in [8.0, 9.0] {
+        for (tracks, template) in [(2, TEMPLATE_ISLAND), (4, TEMPLATE_ISLAND), (4, TEMPLATE_SIDE)] {
+            let mut c = api();
+            c.set_track_spacing(spacing);
+            let e = route(&mut c, tracks);
+            assert_eq!(place(&mut c, e, 2000.0, template, tracks, 0.0), 0, "spacing={spacing} tracks={tracks} tpl={template}: {}", c.issues());
+            assert!(c.w.net.station_spread(station(&c)).unwrap().is_empty(), "spacing={spacing} tracks={tracks} tpl={template} should not move");
+        }
+    }
+    // T-7878 Finding 4: on a 4 m retry, outer gaps >= 8 m (8.4 m, under LANE_GAP_M) with platforms stay 8.4 m (do not shrink to 8 m).
+    {
+        let mut c = api();
+        let k = c.w.net.k_at(0.0);
+        let ys = [20.8, 12.4, 8.4, 0.0]; // gaps 8.4, 4.0, 8.4 m (left to right, all in one lanes_around run)
+        let mut west = [0u32; 4];
+        let mut east = [0u32; 4];
+        for (i, &ym) in ys.iter().enumerate() {
+            let y = ym * k;
+            assert_eq!(c.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 2000.0, y, 0.0], &[], 1, false), 0, "{}", c.issues());
+            east[i] = c.route_pieces[0];
+            let j = c.w.net.edge_a[east[i] as usize];
+            assert_eq!(c.add_route(&[1.0, j as f64, 0.0, y, 0.0, 0.0, 0.0, -2000.0, y, 0.0], &[], 1, false), 0, "{}", c.issues());
+            west[i] = c.route_pieces[0];
+        }
+        // Blocking stations ending at x = 0 with zero spread (outer faces on west[1]/west[2], outer faces on west[0]/west[3]).
+        assert_eq!(c.add_station_as(3, west[0], -100.0, ys[0] * k, 200, "W0".into(), TEMPLATE_SINGLE, 1, -100.0, (ys[0] + 1.0) * k), 0, "{}", c.issues());
+        assert_eq!(c.add_station_as(3, west[3], -100.0, ys[3] * k, 200, "W3".into(), TEMPLATE_SINGLE, 1, -100.0, (ys[3] - 1.0) * k), 0, "{}", c.issues());
+        assert_eq!(c.add_station_as(3, west[1], -100.0, ys[1] * k, 200, "W12".into(), TEMPLATE_SIDE, 2, -100.0, 10.4 * k), 0, "{}", c.issues());
+        // Place islands in the outer 8.4 m gaps (no movement), then add a right-side edge on east[1] (into the middle 4 m gap):
+        // 20 m from x = 0 -> 6 m fails NoRoomToSpread, 4 m retry widens middle to 8 m while outer 8.4 m gaps stay 8.4 m.
+        assert_eq!(c.add_station_as(3, east[0], 120.0, ys[0] * k, 200, "S".into(), TEMPLATE_ISLAND, 4, 120.0, 10.4 * k), 0, "{}", c.issues());
+        let st1 = station_on(&c, east[1]);
+        let row1 = edges_of(&c, st1)[0].0;
+        assert_eq!(c.set_platform_edges(st1, row1, 0.0, 1, 1), 0, "{}", c.issues());
+        let y_at = |e: u32| {
+            let key = c.w.net.edge_recs[e as usize].recs()[0].key;
+            c.w.net.track_pos_at(e, key, 120.0).1 / k
+        };
+        let (g0, g1, g2) = (y_at(east[0]) - y_at(east[1]), y_at(east[1]) - y_at(east[2]), y_at(east[2]) - y_at(east[3]));
+        assert!(near(g0, 8.4) && near(g1, 8.0) && near(g2, 8.4), "expected (8.4, 8.0, 8.4), got ({g0:.3}, {g1:.3}, {g2:.3})");
+    }
 }
 
 fn double_with_platform_ending_at_zero(a: &mut TrackApi) -> u32 {
@@ -423,7 +486,7 @@ fn double_with_platform_ending_at_zero(a: &mut TrackApi) -> u32 {
 fn t4940_short_of_room_the_s_is_shorter_and_slower() {
     let mut a = api();
     let e = route(&mut a, 2);
-    // the platforms from 150 to 350: 150 m to the piece's end at x = 0, 130 of it for the S
+    // the platforms from 150 to 350: 150 m to the piece's end at x = 0, 130 of it for the S (20 m from loose end)
     assert_eq!(place(&mut a, e, 250.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
     let pushes = a.w.net.station_spread(station(&a)).unwrap();
     assert_eq!(pushes.len(), 2, "{pushes:?}");
@@ -436,15 +499,33 @@ fn t4940_short_of_room_the_s_is_shorter_and_slower() {
     let lims = net.track_limits(e, pushes[0].key, net.v_cap(e));
     let at = |s: f64| lims.iter().find(|l| l.s0 <= s && s < l.s1).unwrap().v;
     assert!(near(at(100.0), pushes[0].v[0]) && near(at(10.0), 160.0 / 3.6) && near(at(200.0), 160.0 / 3.6), "{lims:?}");
-    // A 35 m platform gap leaves 15 m for the S, under the 17.1 m a 3 m S needs at rail's 25 m minimum radius.
+    // A 15 m platform gap leaves 10 m for the S, under the 14.0 m a 2 m S needs at rail's 25 m minimum radius.
     let mut b = api();
     let e = double_with_platform_ending_at_zero(&mut b);
-    assert_ne!(place(&mut b, e, 135.0, TEMPLATE_ISLAND, 2, 0.0), 0);
+    assert_ne!(place(&mut b, e, 115.0, TEMPLATE_ISLAND, 2, 0.0), 0);
     assert!(b.issues().contains("NoRoomToSpread"), "{}", b.issues());
-    assert_eq!(place(&mut b, e, 135.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
-    let mut c = api();
-    let e = double_with_platform_ending_at_zero(&mut c);
-    assert_eq!(place(&mut c, e, 170.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
+    assert_eq!(place(&mut b, e, 115.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    // T-7878: 20 m to the next station fits at 8 m (±2 m), 100 m fits at 10 m (±3 m), and hover shifts match click's.
+    for (gap_m, want_push) in [(20.0, 2.0), (100.0, 3.0)] {
+        let mut c = api();
+        let e = double_with_platform_ending_at_zero(&mut c);
+        let mid = 100.0 + gap_m;
+        let pv = c.preview_station_pick(e, mid, 0.0, 200, TEMPLATE_ISLAND, 2, mid, 0.0);
+        assert_eq!(pv[0], 1.0, "gap={gap_m}: {}", c.issues());
+        let pv_offs: Vec<f64> = pv[4..].chunks_exact(8).map(|r| r[6]).collect();
+        assert_eq!(place(&mut c, e, mid, TEMPLATE_ISLAND, 2, 0.0), 0, "gap={gap_m}: {}", c.issues());
+        let st = station_on(&c, e);
+        let pushes = c.w.net.station_spread(st).unwrap();
+        assert_eq!(pushes.len(), 2, "gap={gap_m}: {pushes:?}");
+        for p in &pushes {
+            assert!(near(p.d.own_line_m().abs(), want_push), "gap={gap_m}: {p:?}");
+        }
+        let click_offs = c.station_slot_offs(st);
+        assert_eq!(pv_offs.len(), click_offs.len(), "gap={gap_m}");
+        for (h, cl) in pv_offs.iter().zip(&click_offs) {
+            assert!((h - cl).abs() < 1e-3, "gap={gap_m}: hover {h} != click {cl}");
+        }
+    }
 }
 
 /// Station `m`'s two platforms dragged between its tracks (an island), or back out to Side platforms.
@@ -564,8 +645,8 @@ fn t5088_spread_refused_against_unjoined_or_other_family_neighbour() {
 
 #[test]
 fn t6447_a_spread_never_runs_into_wide_spaced_track() {
-    // The island moves the outer rail from -2 to -5 m, leaving 3 or 7 m to the nearer busway lane.
-    for (centre, clear) in [(-18.0, false), (-22.0, true)] {
+    // The island moves the outer rail from -2 to -4 m (4 m retry) or -5 m (6 m), leaving 3 m at -17 or 7 m at -22 to the nearer busway lane.
+    for (centre, clear) in [(-17.0, false), (-22.0, true)] {
         let mut a = api();
         let e = route(&mut a, 2);
         let y = centre * a.w.net.k_at(0.0);
@@ -595,18 +676,18 @@ fn t6447_a_spread_never_runs_into_wide_spaced_track() {
     assert!(a.w.net.station_spread(st).unwrap().iter().any(|p| p.piece == tram && p.d.out() > 0.5));
 }
 
-/// T-5088: two stations on parallel pieces past `LANE_GAP_M` (9 m inner gap) cannot both push toward each other and
+/// T-5088: two stations on parallel pieces past `LANE_GAP_M` (8.6 m inner gap) cannot both push toward each other and
 /// squeeze the gap below `TRACK_PITCH_M`.
 #[test]
 fn t5088_two_spreads_past_lane_gap_cannot_squeeze_gap_below_pitch() {
     let mut a = api();
     let k = a.w.net.k_at(0.0);
     let e1 = route(&mut a, 2);
-    let y = -13.0 * k; // inner tracks 9 m apart (> LANE_GAP_M = 8.5 m)
+    let y = -12.6 * k; // inner tracks 8.6 m apart (> LANE_GAP_M = 8.5 m); A's -3 m + B's +2 m (even at 4 m) leaves 3.6 m < 4 m
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
     let e2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e1).unwrap();
     assert_eq!(a.add_station_as(3, e1, 2000.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", a.issues());
-    // B opposite A pushes +3 m toward A's -3 m -> 3 m gap < 4 m: refused
+    // B opposite A pushes +3 m (or +2 m on 4 m retry) toward A's -3 m -> 3.6 m gap < 4 m: refused
     assert_ne!(a.add_station_as(3, e2, 2000.0, y, 200, "B".into(), TEMPLATE_ISLAND, 2, 2000.0, y), 0);
     assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
     // B clear of A's S-curve: succeeds
@@ -1339,10 +1420,11 @@ fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
 
 #[test]
 fn t6443_tracks_to_loose_ends_stay_wide_all_or_none() {
-    use crate::track::params::{SPREAD_CLEAR_M, TrackKind};
+    use crate::track::net::SPREAD_OPEN_CLEAR_M;
+    use crate::track::params::TrackKind;
     let r_min = TrackKind::Regular.spec().min_radius;
     let [inner, outer] = six_island_shifts().map(|d| crate::track::throat::min_radius_s_len(d, r_min));
-    let mixed = SPREAD_CLEAR_M + (inner + outer) / 2.0;
+    let mixed = SPREAD_OPEN_CLEAR_M + (inner + outer) / 2.0;
     for (gap, split) in [(mixed, false), (1500.0, false), (mixed, true)] {
         let mut a = api();
         let e = route(&mut a, 6);
@@ -1377,7 +1459,7 @@ fn t6443_tracks_to_loose_ends_stay_wide_all_or_none() {
         if slot == 0 {
             assert!(p.s[1] > end && near(p.l[1], s160(p.d.out())), "{p:?}");
         } else if slot <= 2 {
-            assert!(near(p.l[1], end - p.s[1] - SPREAD_CLEAR_M), "slot {slot}: {p:?}");
+            assert!(near(p.l[1], end - p.s[1] - SPREAD_OPEN_CLEAR_M), "slot {slot}: {p:?}");
         } else {
             assert!(near(p.s[1], end) && p.l[1] == 0.0, "slot {slot}: {p:?}");
             assert!(near(net.spread_push_at(e, p.key, end, &[]).own_line_m(), p.d.own_line_m()), "{p:?}");
@@ -1887,30 +1969,34 @@ fn t6206_a_crossing_track_never_stops_a_spread() {
         assert_eq!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "case 4b (5 deg): {}", b.issues());
     }
 
-    // 5. Parallel double centred at y = -17 m (nearer track 9 m from quad's outer track, past LANE_GAP_M, 3 m after 6 m move): still NoRoomToSpread
-    let k = a.w.net.k_at(0.0);
-    let y = -17.0 * k;
-    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
-    assert_ne!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0);
-    assert!(a.issue_kinds().contains("NoRoomToSpread"), "case 5: {}", a.issue_kinds());
+    // 5. Parallel double centred at y = -21 m beside a 6-track piece (nearer track 9 m from outer track at -10 m, past LANE_GAP_M; even 4 m islands move outer -6 m -> 3 m < 4 m): still NoRoomToSpread
+    {
+        let mut b = api();
+        let eb = route(&mut b, 6);
+        let kb = b.w.net.k_at(0.0);
+        let yb = -21.0 * kb;
+        assert_eq!(b.add_route(&[0.0, 0.0, 0.0, yb, 0.0, 0.0, 0.0, 4000.0, yb, 0.0], &[], 2, false), 0, "{}", b.issues());
+        assert_ne!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 6, 0.0), 0);
+        assert!(b.issue_kinds().contains("NoRoomToSpread"), "case 5: {}", b.issue_kinds());
+    }
 
-    // 5b. A piece that crosses the quad inside an S and curves to run 9 m beside the platforms (y = -17 m) is only
+    // 5b. A piece that crosses the 6-track piece inside an S and curves to run 9 m beside the platforms (y = -21 m) is only
     // exempt near the crossing, not along the platforms: still refused with NoRoomToSpread.
     {
         let mut b = api();
-        let eb = route(&mut b, 4);
+        let eb = route(&mut b, 6);
         let kb = b.w.net.k_at(0.0);
-        let yb = -17.0 * kb;
-        // Single piece with a curved bend: runs at y = -17 m past the platforms (1500..2204), then bends up with
-        // R = 200 m to cross the quad at x ≈ 2285 inside the S and continues to (2900, +300).
+        let yb = -21.0 * kb;
+        // Single piece with a curved bend: runs at y = -21 m past the platforms (1500..2204), then bends up with
+        // R = 200 m to cross the 6-track piece inside the S and continues to (2900, +300).
         assert_eq!(
             b.add_route(&[0.0, 0.0, 1500.0, yb, 0.0, 0.0, 0.0, 2900.0, 300.0 * kb, 0.0], &[2250.0, yb, 200.0, 0.0], 2, false),
             0,
             "case 5b bent neighbour: {}",
             b.issues()
         );
-        assert_eq!(flat_of(&b, eb).len(), 1, "case 5b: bent neighbour crosses the quad once");
-        assert_ne!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "case 5b should refuse");
+        assert_eq!(flat_of(&b, eb).len(), 1, "case 5b: bent neighbour crosses the piece once");
+        assert_ne!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 6, 0.0), 0, "case 5b should refuse");
         assert!(b.issue_kinds().contains("NoRoomToSpread"), "case 5b: {}", b.issue_kinds());
     }
 }
@@ -2208,18 +2294,29 @@ fn t6578_a_lost_curve_comes_back() {
 fn t6578_side_by_side_delete_takes_off_only_its_push() {
     use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     use crate::track::world::Op;
-    for (holder, offset, wide) in [(true, false, false), (false, false, false), (true, true, false), (true, false, true)] {
+    for (holder, offset, wide) in [(true, false, 0u8), (false, false, 0), (true, true, 0), (true, false, 1), (true, false, 2)] {
         let mut a = api();
-        let (p, q) = if wide {
-            let k = a.w.net.k_at(0.0);
-            (route(&mut a, 2), t6557_double(&mut a, 0.0, 4000.0, -12.0 * k))
-        } else {
-            quad(&mut a)
+        let (p, q) = match wide {
+            1 => {
+                let k = a.w.net.k_at(0.0);
+                (route(&mut a, 2), t6557_double(&mut a, 0.0, 4000.0, -11.0 * k))
+            }
+            2 => {
+                let k = a.w.net.k_at(0.0);
+                (route(&mut a, 2), t6557_double(&mut a, 0.0, 4000.0, -12.0 * k))
+            }
+            _ => quad(&mut a),
         };
         let y = |e: u32| a.w.net.node_y[a.w.net.edge_a[e as usize] as usize];
         let (top, bottom) = if y(p) > y(q) { (p, q) } else { (q, p) };
+        if wide == 2 {
+            a.w.net.spreads_known = false;
+        }
         assert_eq!(place_on(&mut a, top, 2000.0, TEMPLATE_SIDE), 0, "{}", a.issues());
         assert_eq!(place_on(&mut a, bottom, 2030.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+        if wide == 2 {
+            a.w.net.init_legacy_spreads();
+        }
         let (owner, member) = (station_on(&a, top), station_on(&a, bottom));
         assert_eq!(a.w.net.stored_spread_group(member).0, owner);
         let key = a.w.net.edge_recs[bottom as usize].recs()[1].key;
@@ -2239,7 +2336,7 @@ fn t6578_side_by_side_delete_takes_off_only_its_push() {
         assert_eq!(a.remove_station(if holder { owner } else { member }), 0, "{}", a.issues());
         assert_rails_kept("side-by-side delete", &a.w.net, &rails, 1.0);
         let pushes = a.w.net.stored_spread(if holder { member } else { owner });
-        let d = if wide { 1.0 } else { 3.0 };
+        let d = match wide { 1 => 1.5, 2 => 1.0, _ => 3.0 };
         assert_eq!(pushes.iter().filter(|p| p.piece == top && near(p.d.own_line_m(), d)).count(), 2, "{pushes:?}");
         assert_eq!(pushes.iter().filter(|p| p.piece == bottom && near(p.d.own_line_m(), -d)).count(), 2 - usize::from(offset), "{pushes:?}");
         assert_eq!(pushes.len(), 4, "{pushes:?}");
@@ -2490,6 +2587,77 @@ fn t6769_station_edits_keep_or_take_the_room() {
         for x in (0..=4000).step_by(10) {
             assert!((outer_gap(&a, e, 1, x as f64) - 4.0).abs() < 0.05);
         }
+    }
+    // T-7878: removing a platform from an 8 m island returns tracks to 4 m; changing another platform keeps 8 m.
+    {
+        let mut a = api();
+        let e = double_with_platform_ending_at_zero(&mut a);
+        assert_eq!(place(&mut a, e, 120.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+        let st = station_on(&a, e);
+        assert!(a.w.net.station_spread(st).unwrap().iter().all(|p| near(p.d.own_line_m().abs(), 2.0)));
+        // Shortening to 180 m leaves 30 m to West (enough for 6 m), yet spread_delta keeps the laid 4 m width (±2 m).
+        assert_eq!(a.set_station_props(st, 180, "S".into()), 0, "{}", a.issues());
+        assert!(a.w.net.station_spread(st).unwrap().iter().all(|p| near(p.d.own_line_m().abs(), 2.0)));
+        drag(&mut a, st, false);
+        assert!(a.w.net.station_spread(st).unwrap().is_empty(), "tracks back to drawn spacing");
+    }
+    // T-7878: a pre-T-7878 station laid at 10 m on 9 m tracks (stored ±0.5 m push) returns to 9 m when dragged out.
+    {
+        let mut a = api();
+        a.set_track_spacing(9.0);
+        let e = route(&mut a, 2);
+        a.w.net.spreads_known = false;
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+        let st = station(&a);
+        a.w.net.init_legacy_spreads();
+        assert!(a.w.net.station_spread(st).unwrap().iter().all(|p| near(p.d.own_line_m().abs(), 0.5)));
+        drag(&mut a, st, false);
+        assert!(a.w.net.station_spread(st).unwrap().is_empty(), "9 m tracks return to 0 push");
+    }
+    // T-7878 Finding 1: two separately-stored islands bridged into one cluster by a midway single still edit cleanly.
+    {
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let ea = a.route_pieces[0];
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 19.0 * k, 0.0, 0.0, 0.0, 4000.0, 19.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let eb = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, ea, 2000.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", a.issues());
+        let sta = station_on(&a, ea);
+        assert_eq!(a.add_station_as(3, eb, 2000.0, 19.0 * k, 200, "B".into(), TEMPLATE_ISLAND, 2, 2000.0, 19.0 * k), 0, "{}", a.issues());
+        // Single midway (7.5 m from each inner track, under LANE_GAP_M = 8.5 m) joins both into one lanes_around run.
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 9.5 * k, 0.0, 0.0, 0.0, 4000.0, 9.5 * k, 0.0], &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.set_station_props(sta, 220, "A".into()), 0, "Finding 1 lengthen bridged cluster: {}", a.issues());
+    }
+    // T-7878 Finding 2: a built station with stored pushes + a held side in a 4 m gap allows a neighbour edit under its bend.
+    {
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        let e = route(&mut a, 4);
+        // Island on tracks 0-1 at x = 800, then construct so pushes are stored and track is built.
+        assert_eq!(a.add_station_as(3, e, 800.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 800.0, 4.0 * k), 0, "{}", a.issues());
+        let sta = station_on(&a, e);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        // Add a held island on tracks 2-3 (a 4 m gap with no stored push yet).
+        assert_eq!(a.add_station_as(3, e, 800.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 800.0, -4.0 * k), 0, "{}", a.issues());
+        assert!(a.w.net.station_planned(sta), "tracks 2-3 island should be held");
+        // Place a neighbouring station under A's bend (A ends at 900, bend runs to ~1047; B at 1100 starts at 1000).
+        assert_eq!(a.add_station_as(3, e, 1100.0, 0.0, 200, "B".into(), TEMPLATE_ISLAND, 2, 1100.0, 4.0 * k), 0, "Finding 2 neighbour under bend: {}", a.issues());
+    }
+    // T-7878 review 2 Finding 1: joining a 6-track station (with two identical +6 m pushes on an added outer track)
+    // to a second station outside its side-by-side group keeps both +6 m pushes in Before::combined.
+    {
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        let e = route(&mut a, 6);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 6, 0.0), 0, "{}", a.issues());
+        let s = station_on(&a, e);
+        add_quoted(&mut a, e, 1);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 40.0 * k, 0.0, 0.0, 0.0, 4000.0, 40.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e2 = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e2, 2000.0, 40.0 * k, 200, "T".into(), TEMPLATE_ISLAND, 2, 2000.0, 40.0 * k), 0, "{}", a.issues());
+        let t = station_on(&a, e2);
+        assert_eq!(a.join_station(s, t), 0, "join 6-track added station to T: {}", a.issues());
     }
 }
 
@@ -3145,7 +3313,6 @@ fn t7207_a_platform_facing_a_beside_track_moves_nothing() {
             face: 2,
         }];
         let (ghost_pushes, _) = a.pick_pushes(Some(st), &new, 200);
-        let (ghost_shifts, _) = a.pick_shifts(Some(st), &new, 200, true);
 
         let pv = a.preview_station_pick(h, 2000.0, hy, 200, TEMPLATE_SINGLE, 1, 2000.0, hy - 2.0 * k);
         assert_eq!(pv[0], 1.0, "block 1 preview: {}", a.issues());
@@ -3178,11 +3345,6 @@ fn t7207_a_platform_facing_a_beside_track_moves_nothing() {
         for (g, p) in ghost_pushes.iter().zip(&placed_pushes) {
             assert_eq!((g.piece, g.key), (p.piece, p.key));
             assert!(g.d.gap(p.d).abs() < 1e-6 && (g.s[0] - p.s[0]).abs() < 1e-6 && (g.s[1] - p.s[1]).abs() < 1e-6, "ghost {g:?} != placed {p:?}");
-        }
-        assert_eq!(ghost_shifts.len(), placed_pushes.len(), "fast ghost {ghost_shifts:?} != placed {placed_pushes:?}");
-        for (&(gp, gk, gd), p) in ghost_shifts.iter().zip(&placed_pushes) {
-            assert_eq!((gp, gk), (p.piece, p.key));
-            assert!((gd - p.d.own_line_m()).abs() < 1e-6, "fast ghost ({gp}, {gk}, {gd}) != placed {p:?}");
         }
 
         let after_save = a.save();

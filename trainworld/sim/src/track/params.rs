@@ -69,8 +69,11 @@ pub const END_GAP_M: f64 = 4.0;
 /// T-3976: the strip a platform between two tracks stands on, m (an island's, notes/T-4758.md decision 7): the tracks
 /// either side are pushed apart to `TRACK_PITCH_M` plus this (`Network::station_spread`).
 pub const PLATFORM_STRIP_M: f64 = 6.0;
-/// T-3976: the least a spread's S keeps from a node, another station's platform or a ramp, m.
-pub const SPREAD_CLEAR_M: f64 = 20.0;
+/// T-7878: the narrowest platform strip between two tracks when 6 m doesn't fit, m (and the threshold from which
+/// already-spaced tracks stay put: `TRACK_PITCH_M + PLATFORM_STRIP_MIN_M`).
+pub const PLATFORM_STRIP_MIN_M: f64 = 4.0;
+/// T-3976, T-7878: the least a spread's S keeps from a node, another station's platform or a ramp, m.
+pub const SPREAD_CLEAR_M: f64 = 5.0;
 /// T-4940: the least speed a drawn crossover, parted double or shunt S is laid for where room is short, m/s (40 km/h).
 pub const S_LEAST_V: f64 = 40.0 / 3.6;
 /// T-5462: the speed an auto-laid crossover is sized and priced for, or its track's own where lower, m/s (58 m on 4 m

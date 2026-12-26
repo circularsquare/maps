@@ -1773,7 +1773,7 @@ pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candid
 pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;
 #[cfg(test)]
-pub(crate) use spread::CLEAR_OTHER_M;
+pub(crate) use spread::{CLEAR_OTHER_M, SPREAD_OPEN_CLEAR_M};
 pub(crate) use spread::{split_parts, Before, Covered, Room, SpreadAsk, StationEdit};
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 

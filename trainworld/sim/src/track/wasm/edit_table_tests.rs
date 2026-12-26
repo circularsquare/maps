@@ -1,6 +1,6 @@
 use super::offset_tests::snapshot_rails;
 use crate::track::net::{face_plan, Network, PlatformAt, FACE_LEFT, FACE_RIGHT};
-use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
+use crate::track::params::{PLATFORM_STRIP_MIN_M, TRACK_PITCH_M};
 use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
 use crate::track::wasm::polylines::polylines_tests::i5_breaks;
 use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near, scenes::piece_near};
@@ -248,7 +248,7 @@ fn overlap(net: &Network, before: &[Rail]) -> Option<String> {
                 if s < 5.0 || net.edge_len[*e as usize] - s < 5.0 { continue; }
                 let gap = dist_to(xy, line) / net.k_at(xy[1]);
                 let min = if spans.iter().any(|&(mid, half)| (mid - s).abs() <= half) {
-                    TRACK_PITCH_M + PLATFORM_STRIP_M - 0.1
+                    TRACK_PITCH_M + PLATFORM_STRIP_MIN_M - 0.1
                 } else { TRACK_PITCH_M - 0.5 };
                 if gap < min {
                     return Some(format!("piece {e}, new rail {key} to {other} at {s:.2} m: {gap:.3} m < {min} m"));
@@ -569,7 +569,18 @@ fn berlin_steps() {
             rows.push(Row::laid(format!("{n} tracks: {seq}"), move || plain_pieces(n), edits));
         }
     }
+    rows.push(Row::laid("narrow 4 m island, add left, undo".into(), narrow_island_layout, vec![Add(1), Undo]));
     run_rows("Berlin steps", rows);
+}
+
+fn narrow_island_layout() -> Layout {
+    let mut a = api_rich();
+    let e = route(&mut a, free(0.0, 0.0), free(0.0, -800.0), 2);
+    // Side station at -120 (platform [-20..-220]), island at -340 (platform [-240..-440]): 20 m gap fits only at 4 m.
+    assert_eq!(a.add_station_as(3, e, 0.0, -120.0, 200, "North".into(), TEMPLATE_SIDE, 2, 0.0, -120.0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.add_station_as(3, e, 0.0, -340.0, 200, "Narrow".into(), TEMPLATE_ISLAND, 2, 0.0, -340.0), 0, "{}", a.issue_kinds());
+    let st = node_near(&a, 0.0, -340.0);
+    Layout { api: a, piece: e, station: st, stretch: vec![] }
 }
 
 // Northbound like piece 43. Straighten the approaches, retaining the distances to the fork and crossover.

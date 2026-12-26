@@ -1,6 +1,6 @@
 //! T-3979, T-5166: unified sim geometry rule for joined facing side platforms and Y wedges.
 //! One derived rule (`island_stretch`, no saved island record): same track family, within 2 m height and 45 deg,
-//! no live track between at that level, clear platform width strictly > 5 m up to 30 m (track centres > 9 m to 34 m),
+//! no live track between at that level, clear platform width 4 m and over up to 30 m (track centres 8 m to 34 m),
 //! over the longest contiguous qualifying stretch >= family minimum platform length (60 m rail, 20 m tram).
 
 use super::super::draw::{Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE};
@@ -11,11 +11,11 @@ use crate::track::frame::wrap_dx;
 use crate::track::net::{face_blueprint, face_planned, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::MAX_TRACKS;
 
-/// Minimum clear platform width between facing tracks of a joined island or Y wedge, ground m (strictly > 5 m).
-pub const ISLAND_MIN_WIDTH_M: f64 = 5.0;
+/// Minimum clear platform width between facing tracks of a joined island or Y wedge, ground m (>= 4 m).
+pub const ISLAND_MIN_WIDTH_M: f64 = PLATFORM_STRIP_MIN_M;
 /// Maximum clear platform width between facing tracks of a joined island or Y wedge, ground m (<= 30 m).
 pub const ISLAND_MAX_WIDTH_M: f64 = 30.0;
-/// Minimum centre-to-centre gap (strictly > 9 m: 4 m track pitch + >5 m platform).
+/// Minimum centre-to-centre gap (>= 8 m: 4 m track pitch + 4 m platform).
 pub const ISLAND_MIN_GAP_M: f64 = TRACK_PITCH_M + ISLAND_MIN_WIDTH_M;
 /// Maximum centre-to-centre gap (<= 34 m: 4 m track pitch + 30 m platform).
 pub const ISLAND_MAX_GAP_M: f64 = TRACK_PITCH_M + ISLAND_MAX_WIDTH_M;
@@ -226,7 +226,7 @@ impl TrackApi {
     /// Measures the longest contiguous stretch along `(ea, slot_a)` facing `(eb, slot_b)` where:
     /// - same track family, heights within 2 m, headings within 45 deg, lateral sign never flips (no crossing)
     /// - each slot is the facing-side outer slot of its piece (no own-piece track between)
-    /// - clear platform width `gap - TRACK_PITCH_M` is strictly `> 5 m` and `<= 30 m` (centres `> 9 m` to `<= 34 m`)
+    /// - clear platform width `gap - TRACK_PITCH_M` is `>= 4 m` and `<= 30 m` (centres `8 m` to `<= 34 m`)
     /// - stretch length is at least the family's minimum platform length (60 m rail, 20 m tram)
     /// - no other live track at that level (2 m) enters or crosses the island polygon over the stretch.
     /// When `allow_unfaced` is true, a platform with `face == 0` counts as eligible to face either way (used when
@@ -314,8 +314,8 @@ impl TrackApi {
             }
             let gap = dx.hypot(dy) / ka;
             let width = gap - TRACK_PITCH_M;
-            // Strictly > 5 m clear width up to 30 m (track centres > 9 m to 34 m)
-            if width <= ISLAND_MIN_WIDTH_M + 1e-6 || width > ISLAND_MAX_WIDTH_M + 1e-6 {
+            // Clear width >= 4 m up to 30 m (track centres 8 m to 34 m)
+            if width < ISLAND_MIN_WIDTH_M - 1e-6 || width > ISLAND_MAX_WIDTH_M + 1e-6 {
                 return None;
             }
             Some((sb, side, turned, gap, need_a, need_b))
@@ -405,7 +405,7 @@ impl TrackApi {
         Some(IslandStretch { turned, a0, a1, b0, b1, face_a: need_a, face_b: need_b, min_gap, max_gap })
     }
 
-    /// True if `(ea, slot_a)` and `(eb, slot_b)` run near each other at the same level & family with a gap <= `ISLAND_MIN_GAP_M`
+    /// True if `(ea, slot_a)` and `(eb, slot_b)` run near each other at the same level & family with a gap < `ISLAND_MIN_GAP_M`
     /// along their platforms (used by `wedge_parts` to report `TooNarrow` when hovering a tight Y tip).
     #[allow(clippy::too_many_arguments)]
     fn is_narrow_wedge(&self, ea: u32, ma: f64, slot_a: usize, plat_a: f64, eb: u32, mb: f64, slot_b: usize, plat_b: f64) -> bool {
@@ -429,7 +429,7 @@ impl TrackApi {
                 continue;
             }
             let gap = wrap_dx(bx - ax).hypot(by - ay) / ka;
-            if gap <= ISLAND_MIN_GAP_M + 1e-6 {
+            if gap < ISLAND_MIN_GAP_M - 1e-6 {
                 return true;
             }
         }
@@ -439,7 +439,7 @@ impl TrackApi {
     /// T-3979, T-5166: Island auto-wedge in a Y. Called when `TEMPLATE_ISLAND` hovers piece `e` and `across_parts`
     /// found no parallel neighbour. Finds the nearest diverging leg `f` on the pointer's side of `e` (or either side
     /// for single track when hovering near the centreline) that satisfies `island_stretch`. Returns `TooNarrow` when
-    /// a diverging leg exists but has no qualifying stretch because its gap is <= `ISLAND_MIN_GAP_M` (9 m).
+    /// a diverging leg exists but has no qualifying stretch because its gap is < `ISLAND_MIN_GAP_M` (8 m).
     pub(in super::super) fn wedge_parts(&self, e: u32, s: f64, platform: u16, pick: Pick) -> Option<WedgePick> {
         let pt = pick.pt.filter(|_| pick.template == TEMPLATE_ISLAND)?;
         let net = &self.w.net;

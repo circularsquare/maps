@@ -154,20 +154,6 @@ impl TrackApi {
         }
     }
 
-    /// Track shift `(piece, key, d)` and cluster nodes for `preview_station_pick`: skips `spread_clear` when `fast` is true
-    /// (caller already validated the placement via `trial_check`).
-    pub(super) fn pick_shifts(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16, fast: bool) -> (Vec<(u32, u8, f64)>, Vec<u32>) {
-        if fast {
-            let (nodes, plats) = self.pick_spread_inputs(joined, new, platform);
-            let before = self.pick_before(joined);
-            let (cluster_nodes, shifts) = self.w.net.spread_shifts_with_nodes(&nodes, &plats, before.as_ref());
-            (shifts, cluster_nodes)
-        } else {
-            let (pushes, cluster_nodes) = self.pick_pushes(joined, new, platform);
-            (pushes.into_iter().map(|p| (p.piece, p.key, p.d.own_line_m())).collect(), cluster_nodes)
-        }
-    }
-
     /// The unbroken run of tracks of `e`'s family side by side at chainage `s` of piece `e` for a platform `platform` m
     /// long: a click lays platforms of one kind at that kind's length (`Network::lanes_around` still sees every track).
     pub(super) fn lanes_at(&self, e: u32, s: f64, platform: u16) -> Vec<Lane> {
@@ -409,12 +395,12 @@ impl TrackApi {
     /// blueprints when built: T-5066); on a multi-piece pick, pieces whose station already has all picked tracks are
     /// left out, and new anchors join that station while it is a blueprint with no upgrades (`joins_into`), else form
     /// a station of their own named alike. One undoable edit.
-    pub(super) fn place_planned(&mut self, plan: &StationPlan, st: &StationData, dry: bool, fast_check: bool, pick: Pick) -> u32 {
+    pub(super) fn place_planned(&mut self, plan: &StationPlan, st: &StationData, dry: bool, trial: Option<&mut Option<(Vec<Push>, Vec<u32>)>>, pick: Pick) -> u32 {
         if plan.parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.from) || self.w.net.move_plan.touches_edge(&self.w.net, p.piece)) {
             return self.refuse(Issue::PendingMove);
         }
         if plan.parts.len() <= 1 {
-            return self.station_ops_with(None, &plan.parts, plan.facing, st, dry, fast_check, pick, &[]);
+            return self.station_ops_with(None, &plan.parts, plan.facing, st, dry, trial, pick, &[]);
         }
         let net = &self.w.net;
         let mut parts_in: Vec<PlannedPiece> = vec![];
@@ -440,7 +426,7 @@ impl TrackApi {
             Some(m) => self.joining(m, &st),
             None => st,
         };
-        self.station_ops_with(None, &parts_in, plan.facing, &st, dry, fast_check, pick, &[])
+        self.station_ops_with(None, &parts_in, plan.facing, &st, dry, trial, pick, &[])
     }
 
     /// T-4827, T-5034: whether new platforms joining station `m`'s go in that station: while it is a blueprint with no
@@ -463,7 +449,7 @@ impl TrackApi {
     /// `[joined, count, island, x0, y0, x1, y1, way, state, off, face, ...]`. When `plan.parts` stays wholly on one
     /// piece, emits that piece's tracks only; when it covers multiple pieces, emits every track side by side in
     /// `plan.lanes`, left to right in `e`'s direction.
-    pub(super) fn station_pick_with(&self, e: u32, s: f64, platform: u16, plan: &StationPlan, fast_spread: bool) -> Vec<f64> {
+    pub(super) fn station_pick_with(&self, e: u32, s: f64, platform: u16, plan: &StationPlan, trial: Option<(Vec<Push>, Vec<u32>)>) -> Vec<f64> {
         let net = &self.w.net;
         let mut joined = -1.0;
         let mut snapped: Option<u32> = None;
@@ -532,7 +518,7 @@ impl TrackApi {
                 }
             }
         }
-        let (shifts, joined_nodes) = self.pick_shifts((joined >= 0.0).then_some(joined as u32), &added, platform, fast_spread);
+        let (pushes, joined_nodes) = trial.unwrap_or_else(|| self.pick_pushes((joined >= 0.0).then_some(joined as u32), &added, platform));
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
         let header: [f64; super::stations::STATION_PICK_HEADER] = [joined, plan.lanes.len() as f64, is_island as u8 as f64];
         let mut out = header.to_vec();
@@ -549,7 +535,7 @@ impl TrackApi {
             let rail = net.rail(l.piece, l.key);
             let own = rail.off_at(mid).own_line_m() * k;
             let ease = rail.unpushed_at(mid).gap(rail.own);
-            let pushed: f64 = shifts.iter().filter(|p| p.0 == l.piece && p.1 == l.key).map(|p| p.2).sum();
+            let pushed: f64 = pushes.iter().filter(|p| p.piece == l.piece && p.key == l.key).map(|p| p.d.own_line_m()).sum();
             let post_push = self.pushed_at_excluding(l.piece, l.key, mid, &joined_nodes) + pushed;
             let ci = match ends_cache.iter().position(|c| c.0 == l.piece && c.1 == mid.to_bits() && c.2 == plat) {
                 Some(i) => i,

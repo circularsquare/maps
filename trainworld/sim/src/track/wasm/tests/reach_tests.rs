@@ -103,7 +103,7 @@ fn t6315_end_station_spans_a_short_piece_with_a_speed_limit() {
 #[test]
 fn t6315_bay_ghost_and_placement_choose_the_end_before_a_station_beside_it() {
     let (mut a, main) = terminus_track(4000.0);
-    let y = -12.0 * a.w.net.k_at(0.0);
+    let y = -10.0 * a.w.net.k_at(0.0);
     assert_eq!(a.add_route(&[free(0.0, y), free(2060.0, y)].concat(), &[], 2, false), 0, "{}", a.issues());
     let bay = a.route_pieces[0];
     assert_eq!(a.add_station_as(3, main[0], 2000.0, 0.0, 200, "Main".into(), scenes::TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());

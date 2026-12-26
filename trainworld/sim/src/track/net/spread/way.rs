@@ -234,13 +234,13 @@ impl Network {
             let all_same_held = slot_hits.iter().all(|h| h.is_some_and(|(at, sh)| sh && (at - min_at).abs() < 1e-3));
             if all_same_held {
                 Some(Stop::Loose(min_at))
-            } else if min_at - SPREAD_CLEAR_M - start >= full - 1e-9 {
+            } else if min_at - SPREAD_OPEN_CLEAR_M - start >= full - 1e-9 {
                 Some(Stop::Hard(min_at))
             } else {
                 None
             }
         };
-        let reach = if allowed.is_none() { out.main.legs[first].at + 4.0 * full + SPREAD_CLEAR_M } else { f64::INFINITY };
+        let reach = if allowed.is_none() { out.main.legs[first].at + 4.0 * full + SPREAD_OPEN_CLEAR_M } else { f64::INFINITY };
         let mut seen: std::collections::HashSet<_> = out.main.legs.iter().map(|g| (g.piece, g.slot)).collect();
         let mut pending = Vec::new();
         let allow = |piece: u32, slot: usize| allowed.is_none_or(|a| a.has_track(piece, self.edge_recs[piece as usize].recs()[slot].key));

@@ -3,7 +3,7 @@
 use super::*;
 use super::crossovers::{Laid, MovedCrossovers, Relay};
 use crate::track::lateral::LineOff;
-use crate::track::net::{END_PAD, Meets, PlatformAt, PlatformChain, PlatformHop, PlatformStop, PlatformsAt};
+use crate::track::net::{END_PAD, Meets, PlatformAt, PlatformChain, PlatformHop, PlatformStop, PlatformsAt, Push};
 use crate::track::world::{carry_lines, TrackRemap};
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -192,14 +192,14 @@ impl TrackApi {
             }
         };
         self.preview_way = self.preview_way_for(edge, s, platform, &plan.parts);
+        let mut trial = None;
         let ok = if self.w.net.move_plan.touches_edge(&self.w.net, edge) {
             self.refuse(Issue::PendingMove);
             false
         } else {
-            self.place_planned(&plan, &st, true, true, pick) == 0
+            self.place_planned(&plan, &st, true, Some(&mut trial), pick) == 0
         };
-        // Refused previews run `fast_spread = false` so `pick_pushes` drops unbuildable spreads cleanly.
-        let rows = self.station_pick_with(edge, s, platform, &plan, ok);
+        let rows = self.station_pick_with(edge, s, platform, &plan, trial);
         let mut out = Vec::with_capacity(1 + rows.len());
         out.push(if ok { 1.0 } else { 0.0 });
         out.extend(rows);
@@ -397,16 +397,35 @@ impl TrackApi {
     /// edit itself (25-80 ms on her Asia save), and a click arriving meanwhile waited behind it.
     /// T-4272: no money check, as the click is never refused for money (`run_answered`).
     pub(super) fn attempt(&mut self, op: Op, dry: bool) -> u32 {
-        self.attempt_with(op, dry, false, &[])
+        self.attempt_with(op, dry, None, &[])
     }
 
-    pub(super) fn attempt_with(&mut self, op: Op, dry: bool, fast_check: bool, want: &[u32]) -> u32 {
+    pub(super) fn attempt_with(&mut self, op: Op, dry: bool, trial: Option<(&[u32], &mut Option<(Vec<Push>, Vec<u32>)>)>, want: &[u32]) -> u32 {
         if !dry {
             return self.run_answered(op);
         }
-        if fast_check {
-            return match self.w.trial_check(op, |_| ()) {
-                Ok(()) => {
+        if let Some((made, out)) = trial {
+            return match self.w.trial_check(op, |w| {
+                let mut leaders = vec![];
+                let mut pushes = vec![];
+                let mut cluster = vec![];
+                for &m in made {
+                    if !w.net.node_ok(m) { continue; }
+                    let sn = w.net.spread_node(m);
+                    if w.net.station_planned(sn) { return None; }
+                    let (leader, members) = w.net.stored_spread_group(sn);
+                    if !leaders.contains(&leader) {
+                        leaders.push(leader);
+                        pushes.extend_from_slice(w.net.stored_spread(leader));
+                        for n in members {
+                            if !cluster.contains(&n) { cluster.push(n); }
+                        }
+                    }
+                }
+                Some((pushes, cluster))
+            }) {
+                Ok(spread) => {
+                    *out = spread;
                     self.station_cost = 0.0;
                     self.issues.clear();
                     self.money_short = None;
@@ -520,7 +539,7 @@ impl TrackApi {
         if dry {
             self.preview_way = self.preview_way_for(id, s, platform, &plan.parts);
         }
-        self.place_planned(&plan, &st, dry, false, pick)
+        self.place_planned(&plan, &st, dry, None, pick)
     }
 
     /// Resolve where one planned part stands along its piece: join an aligned station, else slide against a loose end
@@ -714,7 +733,7 @@ impl TrackApi {
         let own = self.new_own(&name);
         let st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
         let want: &[u32] = if dry { &ne } else { &[] };
-        let r = self.station_ops_with(Some(&route), &planned, None, &st, dry, false, pick, want);
+        let r = self.station_ops_with(Some(&route), &planned, None, &st, dry, None, pick, want);
         if r != 0 || dry {
             self.release(&nn, &ne);
         }
@@ -725,7 +744,7 @@ impl TrackApi {
     /// `free_station`), leaving the track whole (`anchor_ops`). `route`: new track laid first in the same edit
     /// (`add_free_station`, T-794), sketched while the station is placed on it.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn station_ops_with(&mut self, route: Option<&Op>, planned: &[across::PlannedPiece], facing: Option<across::wedge::FacingJoin>, st: &StationData, dry: bool, fast_check: bool, pick: Pick, drawn_want: &[u32]) -> u32 {
+    pub(super) fn station_ops_with(&mut self, route: Option<&Op>, planned: &[across::PlannedPiece], facing: Option<across::wedge::FacingJoin>, st: &StationData, dry: bool, trial: Option<&mut Option<(Vec<Push>, Vec<u32>)>>, pick: Pick, drawn_want: &[u32]) -> u32 {
         let mut ops = vec![];
         let sketched = match route {
             Some(r) => match self.w.sketch(r.clone(), false) {
@@ -902,9 +921,9 @@ impl TrackApi {
                     let mut touched: Vec<u32> = planned.iter().map(|p| p.piece).collect();
                     touched.sort_unstable();
                     touched.dedup();
-                    self.commit_station_relay(ops, &touched, &[], |a, op| a.attempt_with(op, dry, fast_check, &want))
+                    self.commit_station_relay(ops, &touched, &[], |a, op| a.attempt_with(op, dry, None, &want))
                 } else {
-                    self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
+                    self.attempt_with(Op::Batch(ops), dry, trial.map(|out| (made.as_slice(), out)), &want)
                 }
             }
         };

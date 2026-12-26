@@ -168,8 +168,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   take room"), each track it pushes aside is drawn moved along its platforms and over each S beyond them, two equal
   curves as the sim lays them (T-4828, `ClockEdge.spread` from `TrackApi::spreads`), as soon as the station is placed, blueprint or
   built; the station's box covers its tracks there, as wide as they are (`station_slots`). The station tool's ghost does the
-  same for its box before the click (T-4991): `preview_station_pick`'s rows hold each track's offset with the platforms' push (`pick_shifts`,
-  the sim's own `spread_shifts_with_nodes` / `spread_groups`), while the track arrow ends stay at each track's current (pre-spread) drawn position (`pushed_at`, T-5090).
+  same for its box before the click (T-4991): `preview_station_pick`'s rows hold each track's offset with the platforms' push (handed over from `trial_check` on accepted hovers, else `pick_pushes` / `spread_groups`), while the track arrow ends stay at each track's current (pre-spread) drawn position (`pushed_at`, T-5090).
   For bare track, two tracks of a piece are drawn as one stroke
   at their middle with their gap as its lanes, unless they run ways of their own (T-4038, `ClockEdge.ways`,
   `Network::drawn_by_track`: one track of the double reversed or two-way) or a station pushes them apart; such a double, and a piece of more tracks,

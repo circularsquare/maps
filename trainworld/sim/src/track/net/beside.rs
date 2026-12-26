@@ -77,7 +77,7 @@ impl Network {
             return (tracks, [false, false]);
         }
         let pitch = old.pitch_m();
-        let strip_min = TRACK_PITCH_M + PLATFORM_STRIP_M;
+        let strip_min = spread::platform_gap_need(pitch, PLATFORM_STRIP_M, false);
         let set_off = |r: &mut TrackRec, slot: usize, off: LineOff| r.off = Tracks::own_off(new_n, slot, off);
         let mut widened = [false, false];
         if left > 0 && pitch < strip_min - 1e-6 && widen(true) {
@@ -125,7 +125,6 @@ impl Network {
         if !items.iter().any(|x| x.2[0] || x.2[1]) {
             return;
         }
-        let strip_min = TRACK_PITCH_M + PLATFORM_STRIP_M;
         loop {
             let mut changed = false;
             for i in 0..items.len() {
@@ -139,6 +138,7 @@ impl Network {
                     continue;
                 }
                 let pitch = old.pitch_m();
+                let strip_min = spread::platform_gap_need(pitch, PLATFORM_STRIP_M, false);
                 if pitch >= strip_min - 1e-6 {
                     continue;
                 }
