@@ -18,7 +18,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | What | Where it is | My next step |
 |---|---|---|
 | **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | both landings on master 12-25 | look at its screenshots before she tests |
-| **T-7864**: a click with exact stops changes one stop; ends where trains turn | plan passed its third check, handed over 12-25; two landings after T-7863 and T-7859 (same functions), both in one release | none; look at her Krakow line's ends when landing 2 is in |
+| **T-7864**: a click with exact stops changes one stop; ends where trains turn | on 8800 12-26 (0ceb3fcca), tried by an agent; an exact click does no more work than before (counts at the end of `notes/T-7864.md`) | none; the orchestrator has asked her to try it, with a-2026-12-26-9 and -10: don't ask again. T-7556: a platform circle doesn't warn that its stop breaks the line |
 | **T-7884, T-7885, T-7886**: three small ones (T-7863 is on 8800) | 12-26: T-7884 folds into T-7782; T-7885 planned, after T-7806 landing 3 and T-7546; T-7886 planned, after T-7847 landing 2; the orchestrator runs the checks | none; T-7885 has one new string for her review |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
@@ -27,7 +27,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-7782, T-7781, T-7783, T-7805**: waypoints as stops | T-7782, T-7781 (after T-7727 L2 and T-7864) and T-7805 (after T-7777 L2 and T-7727 L2) planned; the orchestrator runs the checks | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
 | **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
 | Normal lines as a ring | "might be nice... idk" | after T-7864: count what reads run 0 and 1 as out and back |
-| **T-7855, T-7546** landing 2, **T-7302** | not started | plan in the order below. **T-7878** (platforms down to 4 m, 5 m clear past the bend) on 8800 12-26; its drawn width was missed: **T-7894**, plan 12-26, look at its pictures before she tests. T-7895: no fault, close. **T-7881** (new quads ABAB, a setting for AABB, off by default): planned, checked, handed over 12-25 |
+| **T-7855, T-7546** landing 2, **T-7302** | not started | plan in the order below. **T-7878** (platforms down to 4 m, 5 m clear past the bend) on 8800 12-26; its drawn width was missed: **T-7894**, plan 12-26, look at its pictures before she tests. T-7895: no fault, closed. **T-7881** (new quads ABAB, a setting for AABB, off by default): planned, checked, handed over 12-25 |
 | Poland "parted rails", Boston 233 "drawn gap" (red strips tour) | page's drawing only, sim rows agree to 0.5 m | look again on the next 8800; a task only if still there |
 | No task until a save shows it: Seoul line 6 "1/1 trains an hour", fanassymic's bypass on a running line, javer's crossover that can't be removed, Boston 126 "routed rows apart" | reports judged 12-25 | none; reopen on a save |
 
