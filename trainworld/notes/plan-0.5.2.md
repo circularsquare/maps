@@ -26,7 +26,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7831 | One notice with both costs when a construction buys trains | on master 4f9a08c82 |
 | T-7828 | Track drawn beside a curve follows it smoothly | on master f0c704bcf, full run green |
 | T-7851 | The grey detour text gives the way trains really go (60 of 99 were false) | on master f11f651ee, full run green |
-| T-7852 | Trains no longer come back by themselves: T-7739 comes out, as in live | being built since 18:32 |
+| T-7852 | Trains no longer come back by themselves: T-7739 comes out, as in live | done and compared with live (38 of 51 lines fixed, the other 13 are T-7859); in review |
 | T-7853 | A full track hover names the right kind of track | on master c6170ce81 |
 | T-7856 | Pages that can't get graphics at the start are counted | on master 401c96a43 |
 | T-7847 | Opening a 0.4 save never makes a line's way longer | cause found, plan checked; three landings (60, 60, 40 min), the first starts when T-7851 is in |
@@ -41,6 +41,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7848 | Any city with track can be deactivated, and a line on track there goes inactive | plan written, being checked; 60 to 75 min after T-7852. **Must be in 0.5.2**: live has no deactivated cities, so no player's line changes; later it would stop running lines |
 | T-7751 | A broken line runs again once its missing track is drawn | plan ready, last reads running; being built since 18:58, about 60 min; R33 approved ("yyes thanks") |
 | T-7858 (P1) | A new intercity line gets its intercity riders at once (Anita's playtest, 12-25) | cause being found since 19:40 |
+| T-7859 (P1) | A stop taken off and put back costs a line no trains (13 lines on 3 saves lose some, live loses none) | cause being found since 19:45; must be in |
 | T-7857 | The track hover says calculating trips while it calculates (Anita, 12-25) | being planned with T-7858 |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
