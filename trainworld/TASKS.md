@@ -289,7 +289,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7790 [P3] {L:demand-ideas} {after:T-7798 and T-6846} Domestic long trips switch to the two new rules
+- T-7790 [P3] {L:demand-ideas} {after:T-7798 and T-6846} Domestic long trips switch to the two new rules (taking, 2026-12-26, agent t7790)
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Domestic long trips (T-7600), landing C. It changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
@@ -390,6 +390,14 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: First part of landing 10 of the new modes plan (T-7581), her look of 12-24. The map draws monorail track as train track today. App drawing files only: no button and no text, so no player sees it, and it waits for neither T-7692 nor T-7694.
   - Goal: Monorail track shows as a thin beam with a dot at each pillar, planned, being drawn and built
   - Other: Plan: notes/T-7924-plan.md
+- T-7927 [P2] {L:other-modes} {after:T-7926} The app reads a line's train type from the sim
+  - Context: Landing 4 of the new modes plan (T-7581), second of three. The app asks about 25 times whether a line is high speed; with four train types it must ask which type. Players see nothing yet.
+  - Goal: Every price, speed, icon and rider count in the app comes from the line's train type
+  - Other: Plan: notes/T-7581-landing4-plan.md, part B
+- T-7928 [P2] {L:other-modes} {after:T-7927} Stop and turning times come from the train type
+  - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
+  - Goal: One function answers stop and turning times for every line, and no line stores them
+  - Other: Plan: notes/T-7581-landing4-plan.md, part C
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -543,6 +551,30 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Folds in T-7388 (a double click on track stops at the first crossover; her 12-21: 'yes but doesnt matter that much'). The game decides whether a short link is a crossover in five ways, though it stores a mark when it lays one. First count on the players' saves how often the answers differ.
   - Goal: The mark is written when track is laid or an old save loads, everything reads it, and a double click carries on past a crossover
   - Other: notes/T-7746-stations.md family 1; makes T-7388 small
+- T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
+  - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
+  - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
+  - Other: notes/T-7746-drawing.md family 4
+- T-7754 [P3] {L:track-simplify} The sim says which region a charge belongs to
+  - Context: From the bug fix review (T-7746): after a paid edit the page compares the map before and after to guess where the money went. First check the sim can list costs by place for every kind of edit. With or after T-7236.
+  - Goal: The page's before and after comparison is gone (about 100 lines fewer) with the same money per region
+  - Other: notes/T-7746-app-state.md family 3
+- T-7756 [P3] {L:track-simplify} A line's boardings are stored one way
+  - Context: From the bug fix review (T-7746): both directions are added together or listed one after the other, and some 30 places must know which. Medium risk, medium to large, so last of the five. T-7753 moved part of this into the sim 12-26: count the readers again first.
+  - Goal: One layout for boardings, with no reader asking which it has
+  - Other: notes/T-7746-app-state.md family 5
+- T-7758 [P3] {L:track-simplify} Pasting an old blueprint uses the save's own repairs
+  - Context: From the bug fix review (T-7746): paste keeps its own shorter list of the repairs a save gets when it opens, so T-7381 was written twice and T-5706 had the same cause. No test pastes a real 0.4 blueprint: that test comes first.
+  - Goal: One function repairs old track for a save and for a paste
+  - Other: notes/T-7746-saves.md family 2
+- T-7761 [P3] {L:track-simplify} {after:T-7760} One list of crossovers a planned station will remove
+  - Context: From the bug fix review (T-7746): that fact is handed through a dozen functions in two forms. About 55 to 85 lines fewer. An out-of-date list would fail quietly, so it is worked out where it is read or checked by a test.
+  - Goal: One shared list replaces the two forms, with nothing changed for players
+  - Other: notes/T-7746-stations.md family 2
+- T-7763 [P3] {L:track-simplify} The delete tool asks the sim where a delete stops
+  - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
+  - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
+  - Other: notes/T-7746-app-rest.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -678,7 +710,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
-  - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files.
+  - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files. Also T-7808's two island pair loops, wasm/wedge.rs join_island_pairs and station_islands_list; they differ on purpose, so the shared one takes that as an argument.
   - Goal: Each pair is one function, with nothing changed for a player
 - T-7696 [P2] {L:code-health} Correct the last four reviewed docs
   - Context: Round one landed 12-24: SPEC.md and 22 docs (notes/T-7696.md). Left are the 'wrong now' and 'contradicts' finds for track-and-service, track-rules, ui-building and code-map in notes/docs-review. A track rule's wording changes only on Anita's OK. After T-7661 and T-7727, which edit the same docs.
@@ -762,6 +794,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
+- T-7926 [P3] {L:board} The board's live version follows each publish
+  - Context: The board and handoff.py status still say live v0.4.7.4 with 0.5.2 out: nobody sets that field by hand any more. deploy.py already records every published build in tools/feedback-inbox/builds.json. About 20 minutes, two readers.
+  - Goal: After a publish the board names the new version with nobody typing it
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

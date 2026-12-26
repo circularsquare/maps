@@ -1,7 +1,8 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session bee0f665-2711-4543-8060-9d0d267e325d, name trainworld orchestrator 22, account 1 (app), since 2026-12-24 22:03
-Updated: 2026-12-26 15:40
+Orchestrator: session a0a286b0-606b-4b2c-9471-0eb71b02477d, name trainworld orchestrator 15, account 1 (app), since 2026-12-26 15:43
+Previous: session bee0f665-2711-4543-8060-9d0d267e325d, name trainworld orchestrator 22, handed over 2026-12-26 15:43, finishing in-flight work
+Updated: 2026-12-26 15:43
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **0.5.2 is live since 12-26 15:35** (commit ef1135a2e, build my4usnvj, freeze 20261225-120044, website 4ad6e8a, open source 76d525c; all checks of the live page passed; merged back in 250fc89a4). What is left of the release: the end of notes/plan-0.5.2.md. A hotfix is built from ef1135a2e on that freeze, which stays marked as kept until the next release's freeze is chosen. **8800 is on 24c489a6c**, the same game code.
@@ -19,12 +20,12 @@ Updated: 2026-12-26 15:40
 - T-7842 landing 2 with lane3.patch, after those.
 
 **2. Next starts, as soon as cores and files are free**
-- **T-7790 run 1** (Astra, its own switch tree): notes/T-7600-plan.md "### C. The switch", "Run 1, sim and app", once the domestic session has taken the three fixes of notes/T-7790-check.md into the plan (asked 15:41). Nothing of the switch tree lands before all four steps are in (order: notes/T-7600-joint.md section 4: domestic, holiday places H3, trips abroad F with D). Keep a build of the last commit before the switch, with its freeze. C's rows are made after world data's sync.
+- **T-7790 run 1 is running** (Astra, tree t7790 = the switch tree, since 15:44): notes/T-7600-plan.md "### C. The switch", "Run 1, sim and app". Nothing of the switch tree lands before all four steps are in (order: notes/T-7600-joint.md section 4: domestic, holiday places H3, trips abroad F with D). Keep a build of the last commit before the switch, with its freeze. C's rows are made after world data's sync.
 - **T-7922** (Astra, P1, hers: the station tool's trip count) once T-7919 has landed or been dropped (both may touch cityBubbles.ts): notes/T-7922-plan.md, checked, fixes in.
 - **T-7883** (cable cars run and save; Opus or Astra, about 100 min) once t7777c is through (net.rs); checked twice, notes/T-7883-check2.md.
 - **T-7813** (Neon, its own small tree, 45-60 min) once world data's sync is on master, and before the switch makes its last rows; else it waits.
 - **T-7925** (P2): two old saves keep more memory after opening than in 0.5.1.1; a diagnosis runs, notes/T-7925.md.
-- T-7920 (bubbles when a second save is opened, planned and checked) after T-7919; T-7921 (line alerts only once sure, hers, no hurry) needs a plan.
+- T-7920 (bubbles when a second save is opened, planned and checked) after T-7919; T-7921 (line alerts only once sure, hers, no hurry) is being planned (Opus helper plan-t7921).
 - New modes (its session, 12-26 15:42): T-7924 (monorail drawn, Astra) first; then T-7883; T-7595 (notes/T-7595-plan.md) once T-7692 and T-7694 are in; landing 4 after T-7595, its plan is being written; cable car prices after T-7883.
 - Track order from the track lead: T-7727 L2, T-7750 before T-7760, then T-7782 (its plan first takes in notes/T-7782-check.md section 6), T-7781 (strings to Anita first), T-7783. In a gap: T-7869, T-7819 (need plans), T-7900, T-7885, T-7805, T-7778, and two quick looks that could close T-6838 (`?patch=check` on na640.save) and T-6187 (a very tight curve on 8800).
 - Later: T-7669, T-7266; T-7696 round 2, then T-7697; T-7718, T-7720, T-7732, T-7734, T-7827, T-7839, T-7855; T-7838 (top of its plan; her rule: a rare faster train must not lower a place's riders). T-7840's sim half is ours, after the switch.
@@ -49,7 +50,7 @@ New modes: landings go to master hidden, on for 8800 at their own address once T
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Server:** leaderboard account uc342fbceb991cf93 hidden 12-19 (lift on her word). Backup sign-in may expire around 12-26 (notes/backup-403-2026-12-20.md).
 **0.4 saves:** notes/old-saves-0.5.md is the one list; update a row whenever its task lands. **Unchecked:** "I5 parted rails, 4 places, Line 1a" on caracas-day-45; Vicar Lane grey wedge z16.4 Leeds.
-**Task ids:** next free T-7926; the track lead, the planning sessions and world data file from the same range, so grep first.
+**Task ids:** next free T-7927; the track lead, the planning sessions and world data file from the same range, so grep first.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
