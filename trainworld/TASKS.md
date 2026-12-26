@@ -163,9 +163,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 is in: a waypoint hover on the big save's four longest lines costs 3 to 8 G instructions instead of 28 to 406. Landings 2 and 3 of notes/T-7777-plan.md are left. The typical save's edit-work count was never taken for landing 1. Track the line doesn't use is T-7805.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
   - Other: notes/T-7777-plan.md; T-7744 keeps the loops
-- T-7778 [P2] {L:edit-speed} The platform button of a one-way station is quick
-  - Context: T-7724 made pointing at such a station quick, but its platform button still prices 51 places on the big save's line 50 at station 4991: about 60 s for two clicks. One side can't reach its platform at the best place, so every place is tried, and no estimate holds for those tries.
-  - Goal: A click on the platform button of a one-way station takes under about 2 seconds on either side
+- T-7778 [P2] {L:edit-speed} A platform click for a stop is quick
+  - Context: Pointing is quick since T-7724, but a platform click still prices every place where one side can't reach its platform: big save, line 50 at 4991, about 60 s for two clicks (one-way station); line 28 at 621, about 1,000 searches and 70 s a click with Auto-build off (T-7727, 12-25). The same on master before T-7727.
+  - Goal: On the big save, a platform click answers in under about 2 seconds on either side, same result
   - Other: notes/T-7724.md; after T-7724 and T-7744
 - T-7792 [P3] {L:edit-speed} One-way platform lines are rebuilt only by edits near them
   - Context: From T-7589's review (r-9a59ccf6), by reading: every edit anywhere on the map rebuilds each line that stops at a one-way platform (Network::back_watch), though the rule says only edits nearby. Not measured.
