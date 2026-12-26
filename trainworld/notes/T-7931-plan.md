@@ -59,7 +59,7 @@ So about 7 jobs instead of 5, and keeping 8 GB instead of 4 costs almost nothing
 - **A new job** counts in full for 60 s, then only through what the cores show. It is counted twice while it warms up, which is on the safe side.
 - **Several jobs peaking at once** run slower. Nothing breaks: jobs are below normal priority and her two cores are outside their set. The start check stays shut until it passes. In the simulation demand peaked at 23 of 14.
 - **Reading:** each call of `cores.py` keeps the per-core idle counters with their time in `cores.json.load`, and works out the mean since the kept ones once those are 20 s old. If the file is missing or over 2 minutes old, a claim takes a fresh 2-second reading before the lock. The file has that name because the write guard lets a worker write anything starting with `cores.json` (`twpaths.py#writable`), so `twpaths.py` needs no change. A write that fails is ignored: the next call takes its own reading. The board's `list` every minute keeps it current. If no reading is possible (Linux, AWS), every claim counts in full, as before T-7551.
-- **Timing runs:** `bench_hold.ps1` claims with a new `--alone <mask>`. Those cores leave the shared set: the ledger drops them from both the 14 and the busy reading while the hold lives. The hold keeps pushing everything else off them.
+- **Timing runs:** `bench_hold.ps1` claims with a new `--alone <mask>`. Those cores leave the shared set: the ledger drops them from both the number of job cores and the busy reading while the hold lives. The hold keeps pushing everything else off them.
   - **New jobs don't avoid the held cores themselves** (the check suggested it): a job pinned around them would stay off those cores after the hold ends, since the hold gives back only what it moved. The cost is up to 3 s on a held core per new job, as today.
   - **Two holds can't collide.** A hold doesn't pick like `corePlan`: it always takes the top cores, and only while it has `hold.lock` open, which it takes before the claim. The second waits.
   - **A fault this fixes:** the browser watcher re-pins every check's Chrome every 2 s, against the hold's push every 3 s. The last holds list 935, 422, 261 and 135 Chrome moves. With shared cores this would hit every check, so the re-pinning has to go in the same landing.
@@ -73,7 +73,7 @@ So about 7 jobs instead of 5, and keeping 8 GB instead of 4 costs almost nothing
 - **Time limits:** I found 224 lines with limits. Loads and trip results get 1 to 30 minutes and are safe. The tight ones are the 3-10 s waits for a panel, a click or a stroke in `checks/lib/actions.mjs` and `checks/lib/play.mjs`, `t4214-waiting-clicks.mjs` (3 s) and `t2192-ferry-routes.mjs` (5 s of compute). Change none now. A check can also use more than its 2-3 cores at its peak, which helps it. Compare failures before and after (below).
 - **World data:** the pool of 6 stays, counted by the jobs' numbers for their whole life, because it limits how much world data runs at once. `rebuildq.py` asks the same start check instead of doing its own sum. It still starts nothing while someone waits, and waits get shorter.
 - **Other projects:** `isochrone/tools/terrain/launch.py`, `liveddensity/run_epochs.py` and hand claims keep the same commands, exit codes and last line. No edits.
-- **Old copies in worktrees:** 15 of the 16 checkouts have today's `cores.py`, which adds up the numbers in the ledger. Left alone, they would wait forever behind a ledger adding to more than 14. So each write by the new copy adds one row, `in-use`, with no pid, whose cores make the old sum come out at 14 minus the measured room. It can be negative; the old code only adds it. New copies drop and rewrite it. Its `t` is set 5 h 55 min in the past, so old copies drop it themselves (their 6-hour rule) 5 minutes after the last new copy wrote it: a stale one can't mislead them for hours.
+- **Old copies in worktrees:** 15 of the 16 checkouts have today's `cores.py`, which adds up the numbers in the ledger. Left alone, they would wait forever behind a ledger adding to more than the cap. So each write by the new copy adds one row, `in-use`, with no pid, whose cores make the old sum come out at `cap` minus the measured room. It can be negative; the old code only adds it. New copies drop and rewrite it. Its `t` is set 5 h 55 min in the past, so old copies drop it themselves (their 6-hour rule) 5 minutes after the last new copy wrote it: a stale one can't mislead them for hours.
   - **Old benchmarks:** an old tree's `bench_gate.mjs` and `edit_bench.mjs` call `total` on the main tree's `cores.py`. So `total` stays until the follow-up, always answering 0 (fine). Without it they would refuse to run.
   - **`claimed(claims, pool)` keeps its form,** since the main tree's `rebuildq.py` calls it between the two landings, and for the world pool afterwards.
 
@@ -83,7 +83,7 @@ So about 7 jobs instead of 5, and keeping 8 GB instead of 4 costs almost nothing
   - `cmd_claim` uses `refusal` and prints its reason ("waiting for 2 cores: 13 of 14 busy", "waiting for memory: 7 GB free"). `--timeout 0` works as now.
   - `cmd_list` marks jobs in their first minute. Its last line keeps its form, `claimed N of cap 14 (machine 16), free F`, with the measured numbers, so the board, `tasks.py`, `handoff.py` and old copies read it unchanged.
 - **`win_pin.py`:** `job_cores` replaces `compute_reserved`. Builds already call `pin_self()` when they start, so callers of `pin_claimed` and `release_claimed` call `tie` and `untie` instead. `riders_check.py` never pinned itself at the start, so it also calls `pin_self()`.
-- **`cores.mjs`:** `corePlan` claims, pins its own process to the shared set (or to `TW_CORE_MASK`) and returns the worker count. Chrome inherits the pin. `watchChrome` only waits for the check to end and then stops its Chrome.
+- **`cores.mjs`:** `corePlan` claims, pins its own process to the shared set (or to `TW_CORE_MASK`) and returns the worker count. **`PLAN.n` is the granted number (or `TW_CORES`) and `PLAN.workers` is `Math.max(1, n - 1)`, never counted from the mask.** Today both come from the mask's cores: on the shared 14 a check would start 13 workers, and each side of a pair under a 6-core hold would start 5. The `cores:` log line prints `n` and the mask. Chrome inherits the pin. `watchChrome` only waits for the check to end and then stops its Chrome.
 - **`lib.mjs#launchChrome`:** pins Chrome once, only when `TW_CORE_MASK` is set (the laptop bench needs it).
 - **`play.mjs`:** takes its claim once at the start and keeps it, since a quiet game holds nobody back.
 - **`bench_gate.mjs`:** one function `held()` replaces the cap and noise tests.
@@ -151,7 +151,7 @@ In `test_cores.py`, with made-up readings, clocks and memory; nothing waits a mi
 - With no reading, claims count in full. A missing or old reading file makes a claim take its own 2-second one, and a refused write to it changes nothing.
 - With cap 10, job cores are 6-15 and room is counted out of 10.
 - An old copy's 6-hour rule drops the `in-use` row 5 minutes after it was written.
-- The sum an old copy would make equals 14 minus the measured room, also when the `in-use` row is negative.
+- The sum an old copy would make equals `cap` minus the measured room, with cap 14 and cap 10, also when the `in-use` row is negative.
 - The existing tests of the waiting line, the pool, nesting and the lock pass unchanged.
 
 `test_win_pin.py`: a build and its child run on every job core and never on 0-1. Existing tie tests stay.
@@ -160,7 +160,7 @@ In `test_cores.py`, with made-up readings, clocks and memory; nothing waits a mi
 
 **Done command:** `venv/Scripts/python.exe -m unittest trainworld/tools/test_cores.py trainworld/tools/test_win_pin.py trainworld/tools/test_rebuildq.py trainworld/tools/test_agent_cargo.py`
 
-**Then one game, on the tree's own Vite** (both commands are allowed for workers): `node trainworld/checks/play.mjs start nyc --port <port>`, then `node trainworld/checks/play.mjs stop --port <port>`. The game's log must say `chrome at close` with affinity 0xFFFC only. Build the tree's WASM before editing `cores.py`, and run this game only after the tests pass: from then on the tree's new `cores.py` writes the shared ledger.
+**Then one game, on the tree's own Vite** (both commands are allowed for workers): `node trainworld/checks/play.mjs start nyc --port <port>`, then `node trainworld/checks/play.mjs stop --port <port>`. The game's log must say `chrome at close` with affinity 0xFFFC only, and its `cores:` line `demandWorkers 2` (3 granted, minus one). Build the tree's WASM before editing `cores.py`, and run this game only after the tests pass: from then on the tree's new `cores.py` writes the shared ledger.
 
 `trainworld/tools/ops/test_bench_hold.py` is refused for workers, so the orchestrator runs it (step B3).
 
@@ -178,10 +178,12 @@ From the maps root in Git Bash, for a tree named `t7931`. Nothing here stops a r
 | A5 | `venv/Scripts/python.exe cores.py list` | Same jobs as in A1, last line `claimed N of cap 14`, N near the real use. No traceback | as A4 |
 | A6 | `venv/Scripts/python.exe cores.py claim 1 switch-test --timeout 120 "switch check"`, then `venv/Scripts/python.exe cores.py release switch-test` | Prints 1, or the reason it waits; then `released switch-test` | as A4 |
 | A7 | `venv/Scripts/python.exe .tw-trees/<any older tree>/cores.py list` | An old copy reads the new ledger: an `in-use` row, and `claimed` within 1 of A5's plus any job started since | as A4 |
-| A8 | `cp .tw-trees/t7931/.gitignore .gitignore`, and paste the `CLAUDE.md` text above with Edit | `git diff --stat -- cores.py CLAUDE.md .gitignore` lists those three only | `git restore CLAUDE.md .gitignore` |
-| A9 | `git commit -m "Cores are shared: a job waits only until the computer has room (T-7931)." -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" -- cores.py CLAUDE.md .gitignore` | `git show --stat HEAD` lists those three | `git revert --no-edit <that commit>` |
+| A8 | `cp .tw-trees/t7931/.gitignore .gitignore`, and paste the `CLAUDE.md` text above with Edit | `git diff --stat -- cores.py CLAUDE.md .gitignore` lists those three only | `git restore CLAUDE.md .gitignore`, and as A4 |
+| A9 | `node trainworld/checks/agent-tree.mjs commit -m "Cores are shared: a job waits only until the computer has room (T-7931)." -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" -- cores.py CLAUDE.md .gitignore` | `git show --stat HEAD` lists those three. This command takes `landing.lock`, so no landing can come in between | See below |
 
-After any step back, old code reads the ledger as it is and the `in-use` row goes by itself within 5 minutes. If more than 14 cores are claimed by then, nothing new starts until some jobs end.
+**Going back after A9:** `git diff --stat <A9's commit> -- cores.py CLAUDE.md .gitignore` must print nothing (otherwise take A9's lines out by hand). Then `git restore --source=<A9's commit>~1 -- CLAUDE.md .gitignore`, `cores.py` as A4, and `node trainworld/checks/agent-tree.mjs commit -m "Take back the shared cores (T-7931)." -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" -- cores.py CLAUDE.md .gitignore`. Not `git revert`: it skips `landing.lock` and rewrites `cores.py` while jobs may be reading it.
+
+After any step back, old code reads the ledger as it is and the `in-use` row goes by itself within 5 minutes. If more cores than the cap are claimed by then, nothing new starts until some jobs end.
 
 **B. The `trainworld/` part, straight after**
 
@@ -190,7 +192,7 @@ After any step back, old code reads the ledger as it is and the `in-use` row goe
 | B1 | `git -C .tw-trees/t7931 restore --staged --worktree cores.py .gitignore` | `git -C .tw-trees/t7931 status --short` shows only `trainworld/` paths (`agent-tree.mjs` refuses others). The edits are safe in A9's commit | - |
 | B2 | `node trainworld/checks/agent-tree.mjs rebase t7931` | `git -C .tw-trees/t7931 diff --stat master -- cores.py` prints nothing | - |
 | B3 | In the tree: `../../venv/Scripts/python.exe -m unittest trainworld/tools/ops/test_bench_hold.py` | OK | - |
-| B4 | The usual `agent-tree.mjs finish t7931 ...`, then the `DECISIONS.md` line | It lands | Revert this commit first, then A9's |
+| B4 | The usual `agent-tree.mjs finish t7931 ...`, then the `DECISIONS.md` line | It lands | With no `landing.lock` there, `git revert --no-edit <this landing's commit>`; then go back after A9 as above |
 | B5 | The next real timing run through `bench_hold.ps1` | Its summary's `lateNames` has few or no `chrome` | as B4 |
 
 Between A and B, old pinning may put two jobs on the same cores: slower for some minutes, nothing worse. Running jobs finish on their old cores, and old trees keep pinning separate cores until they rebase, so the full gain comes as they do.
