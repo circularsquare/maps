@@ -1,5 +1,7 @@
 # T-7497: a line with no room to turn at its last station
 
+**Closed 2026-12-26, nothing built.** Anita: "this is for like 2 stops really close together right? sure." (no automatic crossover further back), and on R33 with track direction: "i think this might cause some counterintuitive ehavior", "the direction cases should be pretty rare". R33 and the hint stay as they are. Kept in case players ask.
+
 Rewritten 2026-12-26 by the track lead. The 12-22 plan is in git (`git show d3d97cded:trainworld/notes/T-7497-plan.md`). **Waits for Anita (a-2026-12-26-9 and a-2026-12-26-10 for the wording of R33); then one landing, about 60 min, Claude Opus.** Waits for no other task.
 
 **Anita's idea, 12-22**: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. "no last station idea for now".

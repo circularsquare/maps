@@ -2,6 +2,8 @@
 
 I read the code and ran nothing, so anything marked "check first" is from reading only. Rust paths without a prefix are under `trainworld/sim/src/track/`.
 
+**Anita, 12-26:** yes, and "if it could be simplified that would also be nice". Before landing 3 starts, the track lead looks at which special case can go. First to weigh: a move that is switched off (steps 5 and 7, R78), and the discard that is refused.
+
 ## Context
 
 Moving built track or a station leaves a planned move until Construct. Drawing track or placing a station onto it is refused with "Construct or discard the pending move first." Anita, 12-23: that shouldn't be a refusal. The T-4864 design agent added it as a "scope guard" (`notes/T-4864.md:99, 184`); she never asked for it.

@@ -18,7 +18,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | What | Where it is | My next step |
 |---|---|---|
 | **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | both landings on master 12-25 | look at its screenshots before she tests |
-| **T-7864**: a click with exact stops changes one stop; ends where trains turn | on 8800 12-26 (0ceb3fcca), tried by an agent; an exact click does no more work than before (counts at the end of `notes/T-7864.md`) | none; the orchestrator has asked her to try it, with a-2026-12-26-9 and -10: don't ask again. T-7556: a platform circle doesn't warn that its stop breaks the line; short plan 12-26, P2, waypoints get it with T-7781 |
+| **T-7864**: a click with exact stops changes one stop; ends where trains turn | on 8800 12-26 (0ceb3fcca), tried by an agent; an exact click does no more work than before (counts at the end of `notes/T-7864.md`) | none; the orchestrator has asked her to try it: don't ask again. T-7556: a platform circle doesn't warn that its stop breaks the line; short plan 12-26, P2, waypoints get it with T-7781 |
 | **T-7884, T-7885, T-7886**: three small ones (T-7863 is on 8800) | 12-26: T-7884 folds into T-7782; T-7885 planned, after T-7806 landing 3 and T-7546; T-7886 planned, after T-7847 landing 2; the orchestrator runs the checks | none; T-7885 has one new string for her review |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
@@ -119,8 +119,8 @@ saves have stay out of the row. The new wording goes into `docs/track-rules.md` 
 - 12-24, rules: "you really shoudl be giving me the text before. especially for the rules we're dropping!"
 - 12-23, line drawing: "i liek new line drawing i thinkits fine as is basically". No more work on the drawing itself.
 - 12-23, on wavy track: "can we drop the correction and do this the right way? and make certain we dont just patch more  corrections?"
-- 12-23: drawing onto track with a planned move shouldn't be a refusal (T-7546).
-- 12-26: her last station idea (T-7497): asked to leave the automatic version unbuilt (a-2026-12-26-9; R33 wording a-2026-12-26-10); the plan is a small landing instead. T-7892 (an edit never leaves a crossover no line uses): same release as T-7864; R81 stays, its question withdrawn 12-26.
+- 12-23: drawing onto track with a planned move shouldn't be a refusal (T-7546). 12-26: yes to the plan, "if it could be simplified that would also be nice": before landing 3, see which special case can go.
+- 12-26: T-7497 closed, nothing built. A crossover further back by itself: "this is for like 2 stops really close together right? sure." (not built). R33 with track direction: "i think this might cause some counterintuitive ehavior", "the direction cases should be pretty rare": R33 and the hint stay; so in T-7751 a direction change lays no crossover. T-7892 (an edit never leaves a crossover no line uses): same release as T-7864; R81 stays, its question withdrawn 12-26.
 - 12-25: a longer platform may grow to either side; no hover for it; new wording of E31 and E32 fine (T-7818).
 
 ## Causes found, and what each recurring bug has had tried
