@@ -42,6 +42,21 @@ pub(crate) fn lay_piece(net: &Network, id: u32, data: EdgeData) -> Op {
     Op::Batch(ops)
 }
 
+/// Write an Auto stand-in `(serves -> stand_in)` into whichever run of line `l` doesn't list `serves`,
+/// as a save would hold it, and re-route the line.
+pub(crate) fn store_stand_in(a: &mut TrackApi, l: u32, serves: u32, stand_in: u32) {
+    let mut d = a.w.net.line_data(l).expect("line data");
+    let k = d.stops.iter().position(|&s| s == serves).expect("serves in stops");
+    let r = (0..2).find(|&r| !d.runs[r].iter().any(|s| s.serves == serves)).expect("a run missing serves");
+    let pos = d.runs[r].iter().position(|s| {
+        d.stops.iter().position(|&x| x == s.serves).is_some_and(|i| if r == 0 { i > k } else { i < k })
+    }).unwrap_or(d.runs[r].len());
+    d.runs[r].insert(pos, crate::track::runs::RunStop { serves, ..crate::track::runs::RunStop::auto(stand_in) });
+    assert!(crate::track::net::CycleInput::on_track(&a.w.net, l, &mut d, crate::track::net::View::Planned), "route with stored stand-in");
+    a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+    a.settle_owed();
+}
+
 /// Only for an older save's shape or a break a rule check must catch, never for track the player's tools can lay.
 pub(crate) fn from_old_save(id: u32, data: EdgeData) -> Op {
     Op::Edge { id, data: Some(data) }

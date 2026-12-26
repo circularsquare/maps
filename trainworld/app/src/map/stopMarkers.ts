@@ -121,18 +121,21 @@ export function sizeAt(zoom: number): number {
 const TIER_NAMES: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "noTrack", "oneWay"];
 
 /**
- * Tiers from the clock worker (T-237, T-5794): per station node `[node, tier, -1]`. `TrackApi::marker_tiers` gives every
+ * Tiers from the clock worker (T-237, T-5794): per station node `[node, tier, oneWay]`. `TrackApi::marker_tiers` gives every
  * station's: 0 on, 1 route, 2 reroute, 3 cut, 6 open, 10 noTrack; `TrackApi::loop_tiers` the stops with a loop offer: 5 close,
- * 7 turn, 8 unturn (4 reverse, 9 tram, 11 oneWay and 12 room come from `clickPath` on hover).
+ * 7 turn, 8 unturn (4 reverse, 9 tram, 11 oneWay and 12 room come from `clickPath` on hover). `oneWay` is 1 for a one-way
+ * station (`Network::one_way_station`), else -1.
  */
-function tiersFrom(d: Float64Array, byNum: ReadonlyMap<number, string>): Map<string, StopTier> {
-  const out = new Map<string, StopTier>();
+function tiersFrom(d: Float64Array, byNum: ReadonlyMap<number, string>): { tiers: Map<string, StopTier>; oneWayStations: Set<string> } {
+  const tiers = new Map<string, StopTier>();
+  const oneWayStations = new Set<string>();
   for (let i = 0; i + 2 < d.length; i += 3) {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
-    out.set(id, TIER_NAMES[d[i + 1]] ?? "cut");
+    tiers.set(id, TIER_NAMES[d[i + 1]] ?? "cut");
+    if (d[i + 2] === 1) oneWayStations.add(id);
   }
-  return out;
+  return { tiers, oneWayStations };
 }
 
 /** T-4929: a waypoint's dot, with the drawn line it was last placed on (a track of a piece of several is found by its slot) */
@@ -189,9 +192,9 @@ function platsFrom(rows: Float64Array, dim: Float64Array | null, w: WorldView, n
       const id = byNum.get(d[i]);
       if (id === undefined) continue;
       const on = d[i + 3] === 1;
-      const side = d[i + 1], place = d[i + 4], pin = d[i + 6];
+      const side = d[i + 1], place = d[i + 4], standIn = d[i + 6] >= 3, pin = d[i + 6] - (standIn ? 3 : 0);
       const num = on || pin === 2 ? nums?.get(`${d[i]}/${side}/${pin === 2 ? ANY_PLACE : place}`) : undefined;
-      (out.get(id) ?? out.set(id, []).get(id)!).push({ side, heading: d[i + 2], on, place, across: d[i + 5], pin, num, against: d === dim });
+      (out.get(id) ?? out.set(id, []).get(id)!).push({ side, heading: d[i + 2], on, place, across: d[i + 5], pin, standIn, num, against: d === dim });
     }
   }
   return out;
@@ -220,6 +223,8 @@ export class StopMarkers {
   private tag: HTMLDivElement;
   private marks = new Map<string, Mark>();
   private tiers = new Map<string, StopTier>();
+  /** T-7764: stations whose own platforms serve one direction only (`marker_tiers` column 2 == 1) */
+  private oneWayStations = new Set<string>();
   private names = new Map<string, string>();
   private line: LineInput | null = null;
   private colour = "#888";
@@ -347,6 +352,7 @@ export class StopMarkers {
         this.loopWait = null;
         this.endRest();
         this.tiers = new Map();
+        this.oneWayStations = new Set();
         this.plats = new Map();
         this.platUsers = new Map();
         this.clearPlats();
@@ -415,7 +421,9 @@ export class StopMarkers {
       const asked = ++this.asked;
       void queryClock({ what: "markerTiers", line: id }).then((d) => {
         if (!d || asked !== this.asked || world.peek() !== w || this.line?.num !== id) return;
-        this.tiers = tiersFrom(d, this.byNum);
+        const parsed = tiersFrom(d, this.byNum);
+        this.tiers = parsed.tiers;
+        this.oneWayStations = parsed.oneWayStations;
         this.applyGuesses();
         this.place();
         this.overlay.invalidate();
@@ -465,6 +473,11 @@ export class StopMarkers {
     if (p.against) return false;
     if (this.exact) return p.on;
     return this.line ? this.platGuess.get(`${this.line.num}:${id}/${p.side}/${p.place}`)?.on ?? p.on : p.on;
+  }
+
+  /** T-7764: a train stops here in place of another station: the click adds a stop, and the circle stays on */
+  private platStandsIn(id: string, p: Plat): boolean {
+    return !!p.standIn && !this.platGuess.has(`${this.line?.num}:${id}/${p.side}/${p.place}`);
   }
 
   /** Clear hovered circle/station highlight (e.g. after a rejected stop click). */
@@ -649,7 +662,7 @@ export class StopMarkers {
     const rows = this.plats.get(id)?.filter((q) => q.side === side);
     const p = rows?.find((q) => q.place === place);
     if (!p || !rows || !this.line) return;
-    const on = !this.platOn(id, p);
+    const on = !this.platOn(id, p) || this.platStandsIn(id, p);
     const moves = on && this.platMoves(id, side, place);
     for (const q of rows) {
       if (q !== p && !(moves && this.platOn(id, q))) continue;
@@ -1212,7 +1225,7 @@ export class StopMarkers {
       const pin = isOn ? (p.pin ?? -1) : -1;
       const pinNote = pin === 1 ? [t("exactStops.pinnedTip")] : pin === 0 ? [t("exactStops.autoTip")] : [];
       const action = isOn
-        ? [...pinNote, t("stopMarkers.platformOff")]
+        ? [...pinNote, t(this.platStandsIn(id, p) ? "stopMarkers.platformOn" : "stopMarkers.platformOff")]
         : reach === false
           ? [this.platWhy(id, p)]
           : reach === true
@@ -1227,7 +1240,9 @@ export class StopMarkers {
     const passedEnd = this.oneWay.has(id) && (id === ends[0] || id === ends[ends.length - 1]);
     const canOne = !this.exact && !this.closedLine() && ends.length >= 3 && !passedEnd;
     const shift = touchInput.peek() ? [] : this.oneStops.has(id) ? [t("stopMarkers.shiftBothWays")] : canOne && !this.oneRun.has(id) ? [t("stopMarkers.shiftOneWay")] : [];
-    const shiftAdd = touchInput.peek() || this.closedLine() ? [] : [t("stopMarkers.shiftAddOneWay")];
+    const isOneWayStation = this.oneWayStations.has(id);
+    const oneWayNote = isOneWayStation ? [t("stopMarkers.oneWay")] : [];
+    const shiftAdd = touchInput.peek() || this.closedLine() || isOneWayStation ? [] : [t("stopMarkers.shiftAddOneWay")];
     const hv = this.line ? hoverTier(this.line.num, Number(id)) : null;
     const tier = hv ? (TIER_NAMES[hv.tier] ?? "cut") : this.tierOf(id);
     const loop = this.loopHint(id);
@@ -1238,14 +1253,14 @@ export class StopMarkers {
       case "unturn":
       case "turn": return [name, t("stopMarkers.remove"), ...shift, ...loop];
       case "route":
-      case "reroute": return [name, t("stopMarkers.add"), ...shiftAdd];
+      case "reroute": return [name, ...oneWayNote, t("stopMarkers.add"), ...shiftAdd];
       case "reverse": {
         const at = hv ? (this.byNum.get(hv.reversal) ?? "") : undefined;
-        return [name, at === "" ? t("stopMarkers.reverseEnd", { tram: this.tram }) : this.names.get(at ?? "") ? t("stopMarkers.reverseAt", { name: this.names.get(at ?? ""), tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram }), ...shiftAdd];
+        return [name, ...oneWayNote, at === "" ? t("stopMarkers.reverseEnd", { tram: this.tram }) : this.names.get(at ?? "") ? t("stopMarkers.reverseAt", { name: this.names.get(at ?? ""), tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram }), ...shiftAdd];
       }
       case "tram": return [name, t("issues.tramTrack")];
       case "oneWay": return [name, t("stopMarkers.wrongWay")];
-      default: return [name, t("stopMarkers.add"), ...shiftAdd];
+      default: return [name, ...oneWayNote, t("stopMarkers.add"), ...shiftAdd];
     }
   }
 
@@ -1449,7 +1464,7 @@ export class StopMarkers {
         this.loops = null;
         return d ? "skipped" : "none";
       }
-      mine.offers = tiersFrom(d, this.byNum);
+      mine.offers = tiersFrom(d, this.byNum).tiers;
       if (this.rest) this.reword(this.rest.id);
       return "in";
     });

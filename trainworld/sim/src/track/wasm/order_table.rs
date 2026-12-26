@@ -1,6 +1,6 @@
 //! Estimates for ranking stop orders only. R21 still prices the complete runs on the router.
 
-use super::platforms::Price;
+use super::platforms::{Price, RouteMemo};
 use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, XO_TIE_S};
 use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, PathHint, Runs};
 use crate::track::net::{path_edge, with_part, LineView, RouteCost, TurnCosts, View};
@@ -456,24 +456,28 @@ impl Solve<'_> {
     }
 }
 
-pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option<Runs> {
+pub(super) fn quickest_runs(
+    api: &mut TrackApi,
+    id: u32,
+    d: &LineData,
+) -> (Option<(Runs, RouteMemo)>, Option<RouteMemo>) {
     #[cfg(test)]
     PRICED.set(0);
     #[cfg(test)]
-    if !ORDER.get() { return None; }
+    if !ORDER.get() { return (None, None); }
     let net = &api.w.net;
-    if d.exact || d.balloon() || exact_closed(&d.runs[0]) { return None; }
+    if d.exact || d.balloon() || exact_closed(&d.runs[0]) { return (None, None); }
     let old = if net.line_ok(id) { net.line_stops(id) } else { &[] };
-    if super::route_search::closed(old) { return None; }
+    if super::route_search::closed(old) { return (None, None); }
     let before: HashSet<_> = old.iter().copied().collect();
     let after: HashSet<_> = d.runs.iter().flatten().map(|s| s.serves).collect();
-    if after.len() < 3 || before == after { return None; }
+    if after.len() < 3 || before == after { return (None, None); }
 
     // Runs are authoritative here. The edit still carries the previous line's stop list.
     let mut view = d.clone();
     view.sync_stops(net);
     let stops = &view.stops;
-    if stops.len() != after.len() || !after.iter().all(|n| stops.contains(n)) { return None; }
+    if stops.len() != after.len() || !after.iter().all(|n| stops.contains(n)) { return (None, None); }
     let anchor = old.iter().find(|s| after.contains(s)).copied().unwrap_or(stops[0]);
     let mut changed: Vec<_> = stops.iter().enumerate().filter_map(|(i,s)| (!before.contains(s)).then_some(i)).collect();
     for pair in old.windows(2) {
@@ -484,7 +488,7 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     let auto = api.turnbacks_enabled();
     let mut base = d.clone();
     if net.line_ok(id) { base.runs = net.line_runs(id).clone(); }
-    let pick_price = api.w.stop_memo.pick.as_ref().and_then(|((pid, _, _, p_auto), res)| {
+    let pick_price = api.w.stop_memo.pick.as_ref().and_then(|((pid, _, p_auto), res)| {
         let pick = res.as_ref().ok()?;
         (*pid == id && *p_auto == auto && pick.runs == d.runs && pick.price.cost.is_finite()
             && net.line_data(id).as_ref() == Some(&base))
@@ -494,9 +498,10 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         #[cfg(test)]
         PRICED.set(PRICED.get() + 1);
         super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(runs), auto, initial)
-            .map(|v| v.1).filter(|p| p.cost.is_finite())
+            .map(|v| (v.1, v.3)).filter(|v| v.0.cost.is_finite())
     };
-    let current_best = |net: &Network, best: &mut Option<Price>| {
+    let mut clicked_route: Option<RouteMemo> = None;
+    let current_best = |net: &Network, best: &mut Option<Price>, clicked_route: &mut Option<RouteMemo>| {
         if best.is_none() {
             if let Some(p) = pick_price {
                 #[cfg(test)]
@@ -507,8 +512,9 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
                     assert_eq!(fresh.map(key), Some(key(p)), "stale pick price for line {id}");
                 }
                 *best = Some(p);
-            } else {
-                *best = price(net, &d.runs, None);
+            } else if let Some((own, route)) = price(net, &d.runs, None) {
+                *best = Some(own);
+                *clicked_route = Some(route);
             }
         }
         *best
@@ -516,15 +522,16 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     // The stored path gives a search radius without routing the edit.
     let mut best = None;
     let from = net.edit_from(id);
-    let limit = net.line_data(id).filter(|line| !line.path.is_empty() && !net.line_broken[id as usize])
+    let Some(limit) = net.line_data(id).filter(|line| !line.path.is_empty() && !net.line_broken[id as usize])
         .and_then(|line| {
             let inp = crate::track::net::CycleInput::filled(net, id, &line, from.see(net, &line))?;
             let back = super::route_search::line_back(net, &line);
             net.cycle_rank(&inp.runs(), &[line.path.clone(), back])
         })
         .filter(|c| c.is_finite())
-        .or_else(|| current_best(net, &mut best).map(|p| p.cost))?
-        .search_limit();
+        .or_else(|| current_best(net, &mut best, &mut clicked_route).map(|p| p.cost))
+        .map(|c| c.search_limit())
+    else { return (None, clicked_route); };
     let turns = TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 };
     let sees = from.see(net, d);
     HopTable::prepare_with(&mut api.w, id, stops, limit, turns, sees);
@@ -567,7 +574,8 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     if (!own.is_finite() || own.past) && best.is_none() {
         // An extension (or a past-only route) can reach beyond the old round trip. Populate the longer hops
         // before rebuilding the distances that choose a run for one-way stations.
-        solve.limit = current_best(net, &mut best)?.cost.search_limit();
+        let Some(held) = current_best(net, &mut best, &mut clicked_route) else { return (None, clicked_route); };
+        solve.limit = held.cost.search_limit();
         solve.steps.fill(None);
         solve.cost(&clicked);
         (solve.near, solve.distance) = neighbours(solve.table);
@@ -578,26 +586,223 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
 
     let cx = crate::track::complexes::ComplexesOnce::new();
     let mut seen = vec![stops.clone()];
-    let mut winner = None;
+    let mut winner: Option<(Runs, RouteMemo)> = None;
     for indices in orders {
         let mut order: Vec<_> = indices.iter().map(|&i| stops[i]).collect();
         if order.iter().position(|&s| s == anchor).unwrap() * 2 >= n { order.reverse(); }
         if seen.contains(&order) { continue; }
+        seen.push(order.clone());
+        if !solve.cost(&indices).better_than(own, EPS) { continue; }
         let runs = autofill_in(net, &d.runs, &order, d.one_way, PathHint::Search(sees), &cx);
-        seen.push(order);
         if !d.runs.iter().flatten().filter(|s| s.one || s.is_pinned()).all(|s| runs.iter().flatten().any(|t|
             s.serves == t.serves && (!s.one || t.one) && (!s.is_pinned() || t.is_pinned() && s.same_plat(t))
         )) { continue; }
-        if !solve.cost(&indices).better_than(own, EPS) { continue; }
-        let bound = current_best(net, &mut best)?;
-        if let Some(own) = price(net, &runs, Some(bound)) {
+        let Some(bound) = current_best(net, &mut best, &mut clicked_route) else { return (winner, clicked_route); };
+        if let Some((own, route)) = price(net, &runs, Some(bound)) {
             if own.ahead(bound, auto, EPS) {
                 best = Some(own);
-                winner = Some(runs);
+                winner = Some((runs, route));
             }
         }
     }
-    winner
+    (winner, clicked_route)
+}
+
+/// Stored path time between consecutive stops of `run` along `path`.
+fn run_seg_times(net: &Network, run: &[RunStop], path: &[PathEntry]) -> Vec<f64> {
+    if run.len() < 2 || path.is_empty() {
+        return vec![0.0; run.len().saturating_sub(1)];
+    }
+    let nodes: Vec<u32> = run.iter().map(|s| s.node).collect();
+    let sn = net.stop_nodes_for(path, &nodes);
+    let turns = net.stop_turns(&sn, path);
+    let Some((at, _)) = net.match_run(&sn.nodes, &nodes, &turns, crate::track::net::StopRules::NONE, &sn.arr) else {
+        return vec![0.0; run.len() - 1];
+    };
+    let mut prefix = Vec::with_capacity(sn.arr.len() + 1);
+    prefix.push(0.0);
+    for &p in &sn.arr {
+        prefix.push(prefix[prefix.len() - 1] + net.entry_time(p));
+    }
+    at.windows(2).map(|w| (prefix[w[1]] - prefix[w[0]]).max(0.0)).collect()
+}
+
+/// Candidate place returned by `unpassed_one_way_places`: interior insertion already has its runs;
+/// a line end (`true` = front, `false` = back) is filled lazily only when tried.
+#[derive(Clone)]
+pub(super) enum OneWayPlace {
+    Mid(Runs),
+    End(bool),
+}
+
+/// Ranked candidate places for an unpassed one-way station on an open simple two-way line,
+/// using two `HopTable::search` calls (forward and backward) bounded by the line's present round trip.
+/// Best first: no unbuilt track, then least extra time, the price of new crossovers included. Empty where hop times
+/// give no place (another kind of station or line, no stored round trip, or none within the limit): the caller
+/// then prices every place.
+pub(super) fn unpassed_one_way_places(
+    net: &Network,
+    id: u32,
+    d: &LineData,
+    station: u32,
+    auto_xo: bool,
+) -> Vec<OneWayPlace> {
+    if d.exact
+        || crate::track::runs::stops_closed(&d.stops)
+        || d.stops.len() < 2
+        || d.runs[1].is_empty()
+        || !net.one_way_station(station)
+        || !net.one_way_kept(station)
+    {
+        return vec![];
+    }
+    let stored_ok = !d.path.is_empty()
+        && net.path_runs(&d.path)
+        && d.back.as_ref().is_some_and(|b| !b.path.is_empty() && net.path_runs(&b.path));
+    let passed = stored_ok
+        && (net.path_serves(&d.path, station, &[])
+            || d.back.as_ref().is_some_and(|b| net.path_serves(&b.path, station, &[])));
+    if passed || !stored_ok {
+        return vec![];
+    }
+    let from = net.edit_from(id);
+    let view = from.see(net, d);
+    let turns = TurnCosts::line(net, id);
+    let back_path = d.back.as_ref().map(|b| b.path.as_slice()).unwrap_or(&[]);
+    let Some(limit) = crate::track::net::CycleInput::of(net, id, d, view.view)
+        .and_then(|inp| net.cycle_rank(&inp.runs(), &[d.path.clone(), back_path.to_vec()]))
+        .map(|rc| rc.search_limit())
+    else {
+        return vec![];
+    };
+
+    let mut stops_set: HashSet<u32> = d.runs.iter().flatten().map(|s| s.node).collect();
+    stops_set.insert(station);
+    let mut all_stops = d.stops.clone();
+    all_stops.push(station);
+    let tram = net.stops_tram(&all_stops);
+    let mut table = HopTable {
+        key: (id, tram, turns, view.view, view.own.concat()),
+        stations: stops_set.clone(),
+        times: HashMap::new(),
+        turns: HashMap::new(),
+        misses: HashMap::new(),
+        #[cfg(test)]
+        searches: 0,
+    };
+    for &n in &stops_set {
+        for p in entries(net, n, true, tram) {
+            let Some(h) = heading(net, p, true) else { continue };
+            let ok = |q| !net.edge_barred(path_edge(q), tram) && net.entry_d(q).is_some();
+            let (mut has_turn, mut has_past) = (false, false);
+            let mut add_turn = |q, past| if ok(q) {
+                if past || net.waits_on(view, q) { has_past = true; } else { has_turn = true; }
+            };
+            for (q, _) in net.turns_from(p) { add_turn(q, false); }
+            for (q, _, _, past) in net.stub_steps(p, Some(0.0)) {
+                if net.turns_back(p, q) { add_turn(q, past.in_way(view.view)); }
+            }
+            if has_turn {
+                table.turns.insert(h, false);
+            } else if has_past {
+                table.turns.entry(h).or_insert(true);
+            }
+        }
+    }
+    let mut st_sides: Vec<u8> = entries(net, station, true, tram)
+        .into_iter()
+        .filter_map(|p| heading(net, p, true).map(|h| h.1))
+        .collect();
+    st_sides.sort_unstable();
+    st_sides.dedup();
+    for &side in &st_sides {
+        table.search(net, (station, side), false, &stops_set, limit, None);
+        table.search(net, (station, side), true, &stops_set, limit, None);
+        if !st_sides.contains(&(1 - side)) {
+            table.search(net, (station, 1 - side), false, &stops_set, limit, None);
+        }
+    }
+
+    let hop = |from_h: Heading, to_h: Heading| -> RouteCost {
+        table.times.get(&(from_h, to_h, false)).copied()
+            .or_else(|| table.times.get(&(from_h, to_h, true)).copied())
+            .unwrap_or(RouteCost::INF)
+    };
+    let seg_times = [run_seg_times(net, &d.runs[0], &d.path), run_seg_times(net, &d.runs[1], back_path)];
+    enum Cand {
+        Mid(usize, usize),
+        End(bool),
+    }
+    let mut scored: Vec<((bool, u64, bool, usize, usize), Cand)> = vec![];
+    // Interior places: insert `station` between consecutive stops of run 0 or run 1.
+    for r in 0..2 {
+        for k in 0..d.runs[r].len().saturating_sub(1) {
+            let (a, b) = (d.runs[r][k], d.runs[r][k + 1]);
+            let a_sides: &[u8] = if a.side < 2 { std::slice::from_ref(&a.side) } else { &[0, 1] };
+            let b_sides: &[u8] = if b.side < 2 { std::slice::from_ref(&b.side) } else { &[0, 1] };
+            let mut best: Option<(bool, f64)> = None;
+            for &ss in &st_sides {
+                for &sa in a_sides {
+                    for da in 0..2u8 {
+                        let h1 = hop((a.node, da), (station, ss));
+                        if !h1.is_finite() { continue; }
+                        let ta = if k == 0 { RouteCost::new(false, 0.0) } else { table.turn((a.node, sa), da, false, auto_xo) };
+                        if !ta.is_finite() { continue; }
+                        for &sb in b_sides {
+                            let h2 = hop((station, ss), (b.node, sb));
+                            if !h2.is_finite() { continue; }
+                            let extra = h1.secs + h2.secs + ta.secs - seg_times[r][k];
+                            let past = h1.past || h2.past || ta.past;
+                            if best.is_none_or(|cur| (past, extra) < cur) {
+                                best = Some((past, extra));
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some((past, extra)) = best {
+                let extra_ms = (extra.max(0.0) * 1000.0).round() as u64;
+                scored.push(((past, extra_ms, true, r, k + 1), Cand::Mid(r, k + 1)));
+            }
+        }
+    }
+    // End places: before first stop or after last stop.
+    for front in [true, false] {
+        let anchor = if front { d.stops[0] } else { d.stops[d.stops.len() - 1] };
+        let mut best: Option<(bool, f64)> = None;
+        for &ss in &st_sides {
+            for s_out in 0..2u8 {
+                let h_out = hop((anchor, s_out), (station, ss));
+                if !h_out.is_finite() { continue; }
+                for &leave_s in &[1 - ss, ss] {
+                    let t_end = if leave_s == ss { RouteCost::new(false, 0.0) } else { table.turn((station, ss), leave_s, true, auto_xo) };
+                    if !t_end.is_finite() { continue; }
+                    for s_back in 0..2u8 {
+                        let h_back = hop((station, leave_s), (anchor, s_back));
+                        if !h_back.is_finite() { continue; }
+                        let extra = h_out.secs + h_back.secs + t_end.secs;
+                        let past = h_out.past || h_back.past || t_end.past;
+                        if best.is_none_or(|cur| (past, extra) < cur) {
+                            best = Some((past, extra));
+                        }
+                    }
+                }
+            }
+        }
+        if let Some((past, extra)) = best {
+            let extra_ms = (extra.max(0.0) * 1000.0).round() as u64;
+            scored.push(((past, extra_ms, false, 0, usize::from(!front)), Cand::End(front)));
+        }
+    }
+    scored.sort_by_key(|x| x.0);
+    scored.into_iter().map(|(_, c)| match c {
+        Cand::Mid(r, pos) => {
+            let mut runs = d.runs.clone();
+            runs[r].insert(pos, RunStop::auto(station));
+            OneWayPlace::Mid(runs)
+        }
+        Cand::End(front) => OneWayPlace::End(front),
+    }).collect()
 }
 
 #[cfg(test)]

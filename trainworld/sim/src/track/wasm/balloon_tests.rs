@@ -267,7 +267,7 @@ fn t5695_run_end_turnaround_counted_once() {
     };
     let cy = a.w.net.route_cycle(&cr_open).expect("open cycle turning on tail behind First");
     assert!((a.w.net.cycle_cost(&cr_open, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "tail-turn open cycle_cost matches router");
-    let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[s.first, s.mid], false, crate::track::runs::PathHint::Run0(&cy.runs[0]));
+    let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[s.first, s.mid], false, crate::track::runs::PathHint::Run0(&cy.runs[0], Some(&cy.runs[1])));
     let mut d = LineData {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "O".into(), colour: 0,
         stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,

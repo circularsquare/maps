@@ -294,8 +294,10 @@ impl TrackWorld {
             } else {
                 let touched_stop = net.line_stops(l).iter().any(|st| nodes.binary_search(st).is_ok())
                     || net.line_runs(l).iter().flatten().any(|s| s.node != s.serves && nodes.binary_search(&s.node).is_ok());
-                let stale = touched_stop
-                    && resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), View::of_built(was.built.get(l as usize).copied().unwrap_or(false)), cx).is_some();
+                let stale = touched_stop && {
+                    let bp = net.back_path(l).unwrap_or_default();
+                    resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some([net.line_path(l), &bp]), View::of_built(was.built.get(l as usize).copied().unwrap_or(false)), cx).is_some()
+                };
                 if stale {
                     affected.push((l, Why::Kept));
                 } else if net.line_issue_in(l, fresh).is_some() {
@@ -361,7 +363,7 @@ impl TrackWorld {
             // Both laps are routed for the stops they get, so a missing one gets its stops first.
             if exact_closed(&d.runs[0]) && !d.one_way && d.runs[1].is_empty() {
                 let path = if net.gone_entry([&d.path, &[]]).is_none() { d.path.clone() } else { vec![] };
-                seed_empty_lap1(net, &mut d, &path, cx);
+                seed_empty_lap1(net, &mut d, &path);
                 if d.runs[1].is_empty() { continue; }
             }
             // (the return it ran: kept, else its partner run back)
@@ -415,6 +417,7 @@ impl TrackWorld {
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !off { continue; }
             }
+            crate::track::runs::drop_unserved_one_way(net, &mut d.runs, &d.stops, d.exact, None);
             let Some((mut runs, ())) = route_once(&d) else {
                 if why == Why::Bridged {
                     let old_runs = d.runs.clone();
@@ -429,7 +432,7 @@ impl TrackWorld {
                 continue;
             };
             if !d.exact && d.runs[0].is_empty() {
-                d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, PathHint::Run0(&runs[0]), cx);
+                d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, PathHint::Run0(&runs[0], (!runs[1].is_empty()).then_some(&runs[1])), cx);
             } else if let Some((cand, runs2, ())) = resplit_routed(net, l, &d, Some([&runs[0], &runs[1]]), view, cx, route_once) {
                 d.runs = cand;
                 runs = runs2;

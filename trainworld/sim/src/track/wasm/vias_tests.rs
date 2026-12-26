@@ -1102,7 +1102,7 @@ fn t7785_broken_line_waypoint_survives_stop_edit_and_save() {
 
         // Commit `[west, mid, east]` unrouted so `unrouted` re-hops the waypoint to hop 1 `(mid, east)`.
         let mut d = a.w.net.line_data(line).unwrap();
-        d.runs = crate::track::runs::autofill(&a.w.net, &d.runs, &[west, mid, east], d.one_way, crate::track::runs::PathHint::Run0(&[]));
+        d.runs = crate::track::runs::autofill(&a.w.net, &d.runs, &[west, mid, east], d.one_way, crate::track::runs::PathHint::Run0(&[], None));
         assert_eq!(a.commit_unrouted(line, &d, vec![], super::crossovers::EditKind::Add), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_vias(line)[0].hop_idx, 1);
         assert_eq!(a.line_vias(line)[4], 1.0);

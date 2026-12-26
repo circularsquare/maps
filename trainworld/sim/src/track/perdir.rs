@@ -41,6 +41,26 @@ impl Network {
             })
     }
 
+    /// Whether station `n` has platforms for one direction only: `way_limited(n)` and no other node of the same
+    /// multi-track station serves the other way.
+    pub(crate) fn one_way_station(&self, n: u32) -> bool {
+        if !self.node_ok(n) || !self.way_limited(n) {
+            return false;
+        }
+        let Some(st) = self.station_of(n) else { return true };
+        let others = self.station_nodes(st);
+        if others.len() <= 1 {
+            return true;
+        }
+        let h = self.node_heading[n as usize];
+        for th in [h, h + PI] {
+            if !self.serves_heading(n, th) && others.iter().any(|&m| m != n && self.serves_heading(m, th)) {
+                return false;
+            }
+        }
+        true
+    }
+
     /// T-4770: the port sides of node station `m` trains arrive by, and those where a track they arrive on has a
     /// platform (`stop_point`), as bits (1 side 0, 2 side 1): what `anchor_serves` asks of an anchor.
     fn side_stops(&self, m: u32) -> (u8, u8) {
@@ -69,7 +89,7 @@ impl Network {
 
     /// Whether trains running through station `m` along its heading (`along`), or against it, can
     /// stop at its platform.
-    fn serves_way(&self, m: u32, along: bool) -> bool {
+    pub(crate) fn serves_way(&self, m: u32, along: bool) -> bool {
         if let Some((e, _)) = self.anchor_of(m) {
             return self.anchor_serves(m, e, if along { 0 } else { 1 });
         }
@@ -86,17 +106,12 @@ impl Network {
         self.port_moves(m, i, j)
     }
 
-    /// The other stations of `s`'s complex a stop at `s` may use on a run its own platform does not serve, nearest
-    /// first; of its family of track, no port. `legs`: one-way stations too; without, the rule saves from before
-    /// stored picks are read by (T-3605: none for a one-way station, nor is one in any group).
-    fn way_group(&self, s: u32, legs: bool, cx: &ComplexesOnce) -> Vec<u32> {
-        if !legs && self.leg_heading(s).is_some() {
-            return vec![];
-        }
+    /// Other stations of `s`'s complex of the same track family, nearest first (no trackless ports).
+    pub(crate) fn way_group(&self, s: u32, cx: &ComplexesOnce) -> Vec<u32> {
         let i = s as usize;
         let family = self.node_kind(s).spec().family;
         let dist = |m: u32| crate::track::frame::wrap_dx(self.node_x[m as usize] - self.node_x[i]).hypot(self.node_y[m as usize] - self.node_y[i]);
-        let ok = |m: u32| m != s && self.is_station(m) && !self.trackless(m) && self.node_kind(m).spec().family == family && (legs || self.leg_heading(m).is_none());
+        let ok = |m: u32| m != s && self.is_station(m) && !self.trackless(m) && self.node_kind(m).spec().family == family;
         let mut out: Vec<u32> = self.complexes_in(cx).members(s).filter(|&m| ok(m)).collect();
         out.sort_by(|&a, &b| dist(a).total_cmp(&dist(b)));
         out
@@ -115,24 +130,12 @@ impl Network {
     }
 
     /// Other stations of `s`'s complex of the same track family that serve heading `th` (radians, world frame) and
-    /// are not in `skip`, nearest first. Shared by `autofill_in` (writer), `serving_station` (a shift-click) and `stop_ways` (chip).
+    /// are not in `skip`, nearest first. Used by the stop list's track chip (`stop_ways`).
     pub(crate) fn serving_members(&self, s: u32, th: f64, skip: &[u32], cx: &ComplexesOnce) -> Vec<u32> {
         if !self.node_ok(s) || !self.is_station(s) {
             return vec![];
         }
-        self.way_group(s, true, cx).into_iter().filter(|&m| !skip.contains(&m) && self.serves_heading(m, th)).collect()
-    }
-
-    /// Station of `s`'s complex serving heading `th` (radians, world frame): `s` itself when it serves that way,
-    /// else the nearest of `serving_members`.
-    pub(crate) fn serving_station(&self, s: u32, th: f64, skip: &[u32], cx: &ComplexesOnce) -> Option<u32> {
-        if !self.node_ok(s) || !self.is_station(s) {
-            return None;
-        }
-        if self.serves_heading(s, th) {
-            return Some(s);
-        }
-        self.serving_members(s, th, skip, cx).into_iter().next()
+        self.way_group(s, cx).into_iter().filter(|&m| !skip.contains(&m) && self.serves_heading(m, th)).collect()
     }
 
     /// Whether station `s`'s own platform serves the forward (`[0]`) and return (`[1]`) runs on path entries `pin` and `pout`.
@@ -546,12 +549,9 @@ impl Network {
         Some(self.node_heading[fwd[j] as usize] + if side == 0 { 0.0 } else { PI })
     }
 
-    pub(crate) fn stand_nodes(&self, s: u32, cx: &ComplexesOnce) -> Vec<u32> {
+    pub(crate) fn stand_nodes(&self, s: u32) -> Vec<u32> {
         let mut nodes = self.station_of(s).map_or_else(Vec::new, |st| self.station_nodes(st).to_vec());
         nodes.retain(|&m| m != s);
-        if self.way_limited(s) {
-            nodes.extend(self.way_group(s, false, cx));
-        }
         nodes
     }
 

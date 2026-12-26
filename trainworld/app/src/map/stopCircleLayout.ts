@@ -22,6 +22,8 @@ export interface CirclePlat {
   against?: boolean;
   /** -1 off, 0 Auto, 1 Pinned, 2 used by Any (only the A button is on). */
   pin?: number;
+  /** the stop here stands in for another station's, and a click makes it a stop of its own */
+  standIn?: boolean;
   /** T-6207: 1-based stop number(s) from the sim's `line_platform_visits`, e.g. "1" or "3, 9". */
   num?: string;
 }

@@ -231,13 +231,14 @@ impl TrackApi {
             if pinned_ok && super::platforms::routes_simply(&d) && !d.path.is_empty() {
                 let once = net.runs_once(l, &d.stops, &d.path);
                 let back = net.line_back[l as usize].as_ref();
+                let back_path = net.back_path(l).unwrap_or_default();
                 let old_runs = d.runs.clone();
-                let next_runs = crate::track::runs::autofill_in(net, &d.runs, &d.stops, d.one_way, crate::track::runs::PathHint::Run0(&d.path), &cx);
+                let hint = crate::track::runs::PathHint::Run0(&d.path, (!back_path.is_empty() && net.path_runs(&back_path)).then_some(&back_path));
+                let next_runs = crate::track::runs::autofill_in(net, &d.runs, &d.stops, d.one_way, hint, &cx);
                 if net.check_route_with(l, &d.stops, &d.path, once, back, net.line_rules(l), &next_runs).is_ok() {
                     d.runs = next_runs;
                     d.sync_stops(net);
                     let balloon = d.balloon();
-                    let back_path = net.back_path(l).unwrap_or_default();
                     crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back_path.clone()], balloon, d.exact, &d.vias);
                     if !net.runs_off_path(&d.runs, [&d.path, &back_path], balloon) {
                         if d.runs != old_runs {

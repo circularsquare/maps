@@ -241,6 +241,7 @@ fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
 
     let l1 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l1, &[sa, m1, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
+    super::test_util::store_stand_in(&mut a, l1, m1, m2);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let one_side_before = a.w.net.one_side(m1);
     let served_before = a.w.net.served_ways(m1);

@@ -81,6 +81,53 @@ impl TrackWorld {
         self.rebuild_service();
     }
 
+    /// Old saves: record passed complex neighbors as stand-ins on `runs[r]` along `path`.
+    /// When `only_missing` is false, checks every stop the run should make; when true, only
+    /// one-way stops missing from `runs[r]` (not marked `one`, stations on one-way track included).
+    fn keep_route_stand_ins(
+        &self,
+        runs: &mut crate::track::runs::Runs,
+        stops: &[u32],
+        r: usize,
+        path: &[PathEntry],
+        mig: Option<&super::net::SavedStops>,
+        only_missing: bool,
+        cx: &crate::track::complexes::ComplexesOnce,
+    ) -> bool {
+        let picks: &[(u32, u32)] = mig.map_or(&[], |s| s.picks.as_slice());
+        let want: Vec<u32> = if only_missing {
+            let one_marked = |st: u32| {
+                runs.iter().flatten().any(|s| s.serves == st && s.one)
+                    || mig.is_some_and(|s| s.ones.iter().any(|x| x.0 == st))
+            };
+            stops[1..stops.len().saturating_sub(1)]
+                .iter()
+                .copied()
+                .filter(|&st| {
+                    self.net.node_ok(st)
+                        && self.net.way_limited(st)
+                        && !one_marked(st)
+                        && !runs[r].iter().any(|s| s.serves == st)
+                })
+                .collect()
+        } else if let Some(saved) = mig {
+            stops[1..stops.len().saturating_sub(1)]
+                .iter()
+                .copied()
+                .filter(|&st| {
+                    !saved.ones.iter().any(|x| x.0 == st)
+                        && !(self.net.legacy_04 && self.net.leg_stop(st))
+                })
+                .collect()
+        } else {
+            runs[r].iter().map(|s| s.serves).collect()
+        };
+        if want.is_empty() {
+            return false;
+        }
+        crate::track::runs::stops_on_route(&self.net, runs, r, stops, path, &want, picks, cx)
+    }
+
     pub(crate) fn reload_with(&mut self, merge: bool, load: bool) {
         // (posted only inside a load, its later reloads included: `progress` is off at any other time)
         use crate::progress::step;
@@ -110,7 +157,31 @@ impl TrackWorld {
             .then(|| (0..self.net.line_count() as u32).map(|l| self.net.retraced(l)).collect());
         // T-5416 / T-5677: migrate pre-level-72 saves (without `LRS1`) from `load_table` into `line_runs` before
         // `keep_backs` judges stored returns against the real runs and before `merge_old_stations` emits `Op::Line`.
-        let mut fill_ops = self.net.migrate_runs();
+        let migrated = self.net.migrate_runs();
+        let mut fill_ops = !migrated.is_empty();
+        // Old saves: keep every stop a line's stored route makes by recording passed complex neighbors as stand-ins
+        // before `keep_backs`, fills and `settle_lines`.
+        if load {
+            let cx = crate::track::complexes::ComplexesOnce::new();
+            for l in 0..self.net.line_count() as u32 {
+                if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) || self.net.line_exact[l as usize] { continue; }
+                let stops = self.net.line_stops(l);
+                let path0 = self.net.line_path(l);
+                if path0.is_empty() || stops.len() < 3 || crate::track::runs::stops_closed(stops) { continue; }
+                if !stops[1..stops.len() - 1].iter().any(|&st| self.net.node_ok(st) && self.net.way_limited(st)) { continue; }
+                let mig = migrated.iter().find(|x| x.0 == l).map(|x| &x.1);
+                let mut runs = self.net.line_runs(l).clone();
+                let mut changed = self.keep_route_stand_ins(&mut runs, stops, 0, path0, mig, false, &cx);
+                if let Some(b) = self.net.line_back[l as usize].as_ref().filter(|b| !b.path.is_empty()) {
+                    changed |= self.keep_route_stand_ins(&mut runs, stops, 1, &b.path, mig, false, &cx);
+                }
+                if changed {
+                    let mut d = self.net.line_data(l).unwrap();
+                    d.runs = runs;
+                    fill_ops |= self.net.set_line(l, Some(d)).is_ok();
+                }
+            }
+        }
         if let Some(retraced) = retraced {
             self.load_lines = Some(retraced.into_iter().enumerate().map(|(l, retraced)| {
                 let mut was = LineNote::of(&self.net, l as u32);
@@ -160,7 +231,7 @@ impl TrackWorld {
                 if !d.exact { crate::track::runs::serve_unserved(&mut d.runs, &d.stops); }
             } else if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
                 let keep_outward = forward && !d.runs[0].is_empty();
-                let hint = if forward { crate::track::runs::PathHint::Run0(path) } else { crate::track::runs::PathHint::Search(view.into()) };
+                let hint = if forward { crate::track::runs::PathHint::Run0(path, None) } else { crate::track::runs::PathHint::Search(view.into()) };
                 let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
                 d.runs[1] = back;
                 if !keep_outward {
@@ -173,12 +244,25 @@ impl TrackWorld {
                 if load && self.net.legacy_04 && !super::net::stops_closed(&d.stops) {
                     self.net.keep_leg_stops(&mut d);
                 }
+                if load && !forward && !super::net::stops_closed(&d.stops) {
+                    let mig = migrated.iter().find(|x| x.0 == l).map(|x| &x.1);
+                    self.keep_route_stand_ins(&mut d.runs, &d.stops, 0, path, mig, true, &cx);
+                }
             } else if d.runs[1].is_empty() {
-                crate::track::runs::seed_empty_lap1(&self.net, &mut d, path, &cx);
+                crate::track::runs::seed_empty_lap1(&self.net, &mut d, path);
             }
             // The mend needs both runs' stops even if the writer changes the saved path or finds no cycle.
             let mut routed = d.clone();
-            let cycle = if forward { super::net::CycleInput::route(&self.net, l, &routed, view) } else { None };
+            let mut cycle = if forward { super::net::CycleInput::route(&self.net, l, &routed, view) } else { None };
+            if load && !routed.exact && !super::net::stops_closed(&routed.stops) {
+                if let Some(ref cy_runs) = cycle {
+                    let mig = migrated.iter().find(|x| x.0 == l).map(|x| &x.1);
+                    if self.keep_route_stand_ins(&mut routed.runs, &routed.stops, 1, &cy_runs[1], mig, false, &cx) {
+                        d.runs = routed.runs.clone();
+                        cycle = super::net::CycleInput::route(&self.net, l, &routed, view).or(cycle);
+                    }
+                }
+            }
             if forward && cycle.is_none() {
                 unrouted.push(l);
             }
@@ -248,12 +332,7 @@ impl TrackWorld {
             {
                 d.runs = crate::track::runs::autofill(&self.net, &d.runs, &d.stops, d.one_way, crate::track::runs::PathHint::Search(view.into()));
             } else if d.exact && needs_r1 && d.runs[1].is_empty() {
-                crate::track::runs::seed_empty_lap1(
-                    &self.net,
-                    &mut d,
-                    &[],
-                    &crate::track::complexes::ComplexesOnce::new(),
-                );
+                crate::track::runs::seed_empty_lap1(&self.net, &mut d, &[]);
             }
             let mut routed = d.clone();
             if super::net::CycleInput::on_track(&self.net, l, &mut routed, view) {

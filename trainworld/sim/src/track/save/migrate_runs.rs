@@ -205,11 +205,12 @@ impl Network {
     }
 
     /// T-5416 / T-5677: take `load_table` and populate `line_runs` for every rail line decoded without `LRS1` (and
-    /// lenient exact lines whose stops are off path, T-5533). Returns whether any line was converted.
-    pub fn migrate_runs(&mut self) -> bool {
+    /// lenient exact lines whose stops are off path, T-5533). Returns `(line_id, saved)` for every line migrated
+    /// without stored runs.
+    pub fn migrate_runs(&mut self) -> Vec<(u32, SavedStops)> {
         let table = std::mem::take(&mut self.load_table);
         let empty = SavedStops::default();
-        let mut changed = false;
+        let mut migrated = vec![];
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_stops(l).is_empty() { continue; }
@@ -227,9 +228,9 @@ impl Network {
             crate::track::runs::share_ends(&mut runs, self.line_kind[i]);
             self.line_runs[i] = runs;
             if offered.is_some() { self.line_back[i] = offered; }
-            changed = true;
+            migrated.push((l, saved.clone()));
         }
         self.refresh_line_views();
-        changed
+        migrated
     }
 }

@@ -1320,13 +1320,15 @@ running line's trains stop at then wins over one they do; then the nearest.
   takes out every visit of it (`toggleStop`), and a loop that loses its first stop closes again on its new first stop.
   A **shift-click** (T-3711, mouse only; `oneWayStop`, `TrackApi::one_way_stop`) adds the station as a stop served
   one way only, or makes a stop one way, or serves a stop so made both ways again (track-and-service.md "One-way
-  stops the player sets"); its stop list row and marker show it as any stop served one way. On a station on one-way
-  track (T-3960) it adds the station served one way (no pick on the other leg), or drops a stop's pick, or makes it again
-  (track-and-service.md "Per-direction stops and smart allocation"). The tag offers it under
-  the click's row: "Shift click to add a one way stop" on a station that can be added (not on a loop), "Shift click
-  to stop one way only" on a stop served both ways of an open line with three stops or more, its ends too but for a half dot (an end
-  trains can't pass is refused on the click, T-7496), "Shift click to stop both
-  ways" on one made one way.
+  stops the player sets"); its stop list row and marker show it as any stop served one way. On a one-way station
+  (T-7764, `Network::one_way_station`) a plain click already adds it one way (and clicking a station standing in for
+  another promotes it to its own stop), so a shift-click adds it the same way when off the line, drops a stored
+  stand-in or keeps the quicker run when served both ways, and is refused (`OneTrackStop`) when already on the line
+  in one run. The tag offers "One way stop" above "Click to add a stop" on a one-way station that can be added
+  (dropping the shift-click line), "Shift click to add a one way stop" on other stations that can be added (not on a
+  loop), "Shift click to stop one way only" on a stop served both ways of an open line with three stops or more, its
+  ends too but for a half dot (an end trains can't pass is refused on the click, T-7496), and "Shift click to stop
+  both ways" on one made one way.
   **Waypoints** (T-4929, T-4984; `lineVia`, `dropVia`, `moveVia`, `TrackApi::add_line_via`, `drop_line_via`, `move_line_via`, `line_vias`; the rules in
   track-and-service.md "Waypoints"): Shift held over a track (a station's marker and a waypoint's dot come first, and a
   station drawn under the pointer is still a stop click) the tag says "Add waypoint", and a click puts a waypoint on the one track

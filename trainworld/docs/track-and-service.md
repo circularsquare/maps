@@ -1755,30 +1755,26 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   twice, even twice in a row on different platforms with Exact stops. In the station list, consecutive
   repeats count once (`distinct_stops` in
   `sim/src/track/wasm/lines.rs`), so taking out a loop's only middle stop leaves a one-stop line.
-- **Per-direction stops and smart allocation** (T-3348 stage 1, T-3960, T-5674; `runs::autofill`,
-  `perdir.rs` `serving_members`): a line stops at a station, and each run stops at the platform on its own track.
-  One click makes a two-way stop: where a stop between the ends serves one way only (a one-track station on double
-  track, or a station on one-way track, below) `autofill` lists, for the run going the other way, the nearest station of the
-  stop's complex whose platform its trains pass on their own track running roughly its way (within 60 degrees), that
-  is no other stop's stand-in. So a click on either leg of a split takes
-  the other leg's station in the complex for the other way; where no station of the complex serves that way, or the line
-  already lists one that does, that run passes the station. A run has to pass only the stops it makes itself: one only the
-  other run makes may lie on track it never takes (`match_rows`). A run stops at its own station wherever that station serves its way, where that makes its round
-  trip no slower. Otherwise it keeps its stand-in while that station is still in the complex, still serves the way and is no
-  other stop's stand-in, else it is filled as above. A re-split takes effect only where the line then routes
-  on existing track, its new route splits it the same way, and its round trip is no slower than with the runs it has;
-  otherwise the line keeps its runs and route. Which run takes such a station is read from the line's quickest round
-  trip through its other stops (`autofill`), never from a route stop to stop, ties to the way out, as for any clicked stop (D4). Lines re-split on an edit touching their
-  stops or stand-ins, and on reload. A click asking a stop to serve both ways where nothing in its complex serves the
-  other way is refused. A stand-in that becomes a stop of the line is dropped (two stations listed are two stops,
-  T-3605), and one whose station goes or no longer serves that way is re-split in the same edit, the run passing where
-  none is left. The line still lists one stop; the run its station doesn't serve goes round by the other station; ends and stops where
-  trains turn back keep their own. A plain tap takes out the stop at its listed node or where it stands
-  at another node of its station or a staggered partner. A separate one-way leg remains a stop of its own.
+- **Per-direction stops and smart allocation** (T-3348 stage 1, T-3960, T-5674, T-7764; `runs::autofill`,
+  `perdir.rs` `serving_members`): a line stops at a station only in the directions that station's own platforms serve
+  (including another platform of the same multi-track station). Clicking a one-way station adds only that station; click
+  the station on the other track to stop there too. A stand-in already stored (from an older save or picked in the stop
+  list's track chip) stays while that station is still in the complex, still serves the way and is no other stop's
+  stand-in; clicking a stored stand-in turns it into its own stop in that run. A run has to pass only the stops it makes
+  itself: one only the other run makes may lie on track it never takes (`match_rows`). Both runs keep a one-way middle
+  stop where both already stand at its own node (saved detours are left as they are until edited), while `resplit` drops
+  a run's copy if its stored path still runs but no longer stands there (track just made one way). On load of an older
+  save (`stops_on_route`), each run keeps every stop its stored route makes by storing passed complex neighbors as
+  stand-ins. A free click adds a station where the round trip is quickest, using a hop-time estimate where neither stored
+  run passes a one-way station (its hover draws nothing for interior places; adding after a station or waypoint puts it
+  right after that row, splitting any later waypoints). Clicking another platform of a station moves the line's stop there
+  (or adds another stop on an unstopped second pass, or when Exact stops has a picked platform). Shift-clicking a one-way
+  station adds it when not on the line, refuses when served one way (`OneTrackStop`), and drops a stand-in or keeps the
+  quicker run when served both ways. Ends and stops where trains turn back keep both directions. A plain tap takes out the
+  stop at its listed node or another node of the same station. A separate one-way leg remains a stop of its own.
   These nodes show as stops. Other nodes use the ordinary route tiers. A tap on a free node applies the platform
   click rule (R67) to each side in one edit, keeping the listed stop, boarding restrictions and one-way setting. A save from before stored picks gets its stand-ins from the load's settle (R44), including run 0's stand-ins at stations whose listed platform serves only the return direction. Capacity, boarding, money and the stop ways read each run's own
-  stations; a stop served both ways this way has no half dot. A click adding a one-track station also
-  tries the others of its complex that do, and keeps the one whose route costs least (the clicked one on a tie).
+  stations; a stop served both ways this way has no half dot.
   Demand follows: the snapshot gives a line's run stations where they differ (`stops` from
   `TrackApi::line_fwd_stops`, `backStops` from `line_back_stops`), demand's route node stands at that station
   (`demand::Network::back_stops`, `set_back_stops`), so its riders board and alight there and it counts as the
@@ -1800,12 +1796,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   It can miss a shortcut that needs a new crossover. Only a routed improvement greater than 0.001 s wins.
   A refused reorder or one that would stop a running line falls back to the edit's own order.
   Hover previews, station deletion, End the line here and edits that first change the track skip this comparison.
-  Clicked alone, a station on one-way track is a two-way
-  stop by its pick on the other leg (above); listed with that station, each is a stop of its own served one way
-  (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
-  side out leaves the other served one way (its pick is not made again). Shift-clicked, the stop at a station on one-way track
-  drops its pick (served one way), or makes one again. Any number may sit on a leg, none on the other included. Half
-  dots and the departures board show each one served once one way. A line's end at a station on one-way track (T-4748,
+  While you point at a station, the other markers and the stop order keep to the line's stored route (E25).
+  Clicked alone, a station on one-way track is added only for the direction its own platform serves (T-7764, R44);
+  clicking the station on the other leg adds a second stop served the other way (T-3605, Anita 2026-11-17), so the
+  stop list and its half dot say where trains stop, and taking one out leaves the other served one way. Shift-clicking
+  a one-way station on the line in both runs (a stored stand-in or kept detour) drops the stand-in or keeps the
+  quicker run; on the line in one run it is refused (`OneTrackStop`). Any number may sit on a leg, none on the other
+  included. Half dots and the departures board show each one served once one way. A line's end at a station on
+  one-way track (T-4748,
   `Network::end_once`) is served once too, by the run arriving there, where the train turns back before the leaving
   run's next stop: it carries on along its leg to turn back further on, and the run leaving passes it (riders only
   disembark at a last stop there, only board at a first one). A run that goes on round a one-way loop without turning
@@ -1848,7 +1846,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   through station's two are one stop (it is served as any stop there) and either click takes it out. T-4773: where a
   side has two or more platforms (a station on 4 tracks, or 3 or more with platforms by track) it has a button for each,
   `line_platforms` giving each its key (`place`) and where it lies across the station (`across`); the one the line's pick
-  (`RunStop::place`) names is on. A click on another platform of that station or one R44 allows moves the visit
+  (`RunStop::place`) names is on. A click on another platform of that station moves the visit
   going that way (`move_target`). A platform passed that way without stopping on another pass adds a stop there.
   On an exact line another node also adds a stop (R67). The line is routed with its other picks as they
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the

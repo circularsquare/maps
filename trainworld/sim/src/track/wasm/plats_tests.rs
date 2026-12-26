@@ -126,7 +126,7 @@ fn real_auto_beats_departing_copy() {
     assert_eq!(old.node, t);
     let others: Vec<_> = a.w.net.side_places(t, old.side).into_iter().filter(|&p| Some(p) != old.place).collect();
     d.runs[1].insert(1, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old });
-    let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[1] as u32, &crate::track::complexes::ComplexesOnce::new());
+    let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[1] as u32);
     assert_eq!(at, Some((1, 1)));
     super::platforms::move_visit(&mut d.runs, at.unwrap(), t, old.side, Some(others[1]), false);
     assert_eq!(d.runs[1][2], old);
@@ -134,7 +134,7 @@ fn real_auto_beats_departing_copy() {
 
     let chosen = d.runs[1][1];
     d.runs[1].insert(2, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old });
-    let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[2] as u32, &crate::track::complexes::ComplexesOnce::new());
+    let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[2] as u32);
     assert_eq!(at, Some((1, 2)));
     super::platforms::move_visit(&mut d.runs, at.unwrap(), t, old.side, Some(others[2]), false);
     assert_eq!(d.runs[1][1..], [chosen, RunStop::pinned(t, old.side, Some(others[2])), old]);
