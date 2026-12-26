@@ -1,0 +1,25 @@
+VERDICT: simplest
+rule: in a zone with holiday visitors and hotels, the holiday share of arriving long trips spreads over its 600 m squares by hotel rooms, and the rest by people and jobs as today; exceptions: none
+- Mixing rooms into each square's single arriving share (`(1 - x) * today + x * rooms_share`) keeps one arriving access list (`access_work`, up to 8 stations) and one zone-pair solve ([pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/pass.rs#L129-L456)), while collapsing four copies of the share formula ([selection.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/selection.rs#L387), [selection.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/selection.rs#L595), [selection.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/selection.rs#L1174), [market_trip.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/market_trip.rs#L93)) into `Market::square_shares` + `Market::arriving`. No old path stays beside it and nothing is saved.
+
+2. edit time ok
+- No new scan inside a loop over stops, pairs, or lines, and no cache skipped. `pass.rs` is untouched; `set_access` ([setup.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/setup.rs#L446-L483)) already visits every square once on layout changes and adds only an `x > 0` check plus one binary search over hotel squares when `x > 0` (at most 311,471 squares across all 4,944 places, ~19 steps).
+
+3. derived state: none
+- `Zone::x` and the sorted hotel-square room-share list are built once in `build_for` ([build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/build.rs#L181-L358)) from the zone files and never change after edits; nothing to refresh or keep in sync.
+
+4. visible: as asked
+- Matches Anita's 12-25 approval in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L948-L951) ("In Orlando's hotel zones, holiday arrivals follow hotel rooms; ordinary arrivals and all totals are unchanged"); the unasked idea of moving return departures to hotels is explicitly left out.
+
+5. limits: ok
+- No fixed speed or memory stop rule (the stop rule compares all-modes whole-place totals against master in the same test). No penalty, rule, or test limit removed, and no track rule rows added or rewritten.
+
+6. gaps: none
+- Readers: `git grep` across `sim/src/demand` and `app/src` confirms every reader of `w_attr`, `jobs[c]`/`jobs[ci]`, `access_work`, `attr_w`, `selected_weights`, `trip_weights`, and `commute_weights` matches the plan's table (`market_trip.rs`, `selection.rs`, `setup.rs`, `pass.rs`, `exports.rs`, `mem.rs`, `t2216.rs`, `build.rs`). Minor notes (not blockers): `zone_streets` ([build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/build.rs#L685-L691)) does weight `Streets.visit` by each square's `attr` (leaving it on `attr` is right since it also covers outings), and sorting or checking `hol_sq` order per pack in `build_for` guards binary search against unsorted test inputs.
+- Master claims & commands: `hol_sq` is already written by [market_zones.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/market_zones.py#L779) and checked by [market_check.py](file:///C:/Users/anita/projects/maps/trainworld/checks/market_check.py#L45-L56); all cited files, test helpers ([tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/tests.rs#L721-L752), [tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/tests.rs#L1325)), doc headings ([regional.md](file:///C:/Users/anita/projects/maps/trainworld/docs/regional.md#L308-L322), [demand-market.md](file:///C:/Users/anita/projects/maps/trainworld/docs/demand-market.md#L157-L160)), and changelog area `demand` ([changelog.py](file:///C:/Users/anita/projects/maps/trainworld/tools/changelog.py#L58-L61)) exist on master. All three done commands (`agent_cargo.py test --demand`, `agent_cargo.py wasm`, `gates.mjs --change feature`) are valid ([agent_cargo.py](file:///C:/Users/anita/projects/maps/trainworld/tools/agent_cargo.py#L5-L30), [gates.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/gates.mjs#L17)) and permitted by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L86-L91) / [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L274-L297) (verified by reading the file; non-search commands are not runnable in this check). Budget matches "Trip figures, sim" ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L120)), and the new non-track test cites `docs/regional.md` "5.2 Where a long-distance trip starts and ends".
+
+## Goals
+- No goal id is in T-7840's head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L948)).
+- goals: none further away (checked all goals in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L1-L55); no refusals added, no solve slowdown or save breakage, and Demand 3 moves closer).
+
+CHECK: PASS

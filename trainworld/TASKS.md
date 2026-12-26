@@ -202,6 +202,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
+- T-7893 [P3] {L:small-fixes} A running train keeps its riders over midnight
+  - Context: Seen once while building T-7753, not checked on master: a Tokaido Shinkansen train under way when its line goes from Friday to Saturday shows 'Calculating trips', and stays so while paused. Probably the new day has no trip at that departure.
+  - Goal: A running train's panel shows its riders across midnight, or the note says it can't happen
+- T-7896 [P3] {L:small-fixes} The schematic fits the view after each city choice (taking, 2026-12-26, agent t7896)
+  - Context: Seen on 8800 (5feabe446): untick New York, tick it again, and the view stays on Philadelphia with New York off screen. docs/ui-diagram.md says the camera fits the new drawing. Not known whether T-7867 or an older change did it.
+  - Goal: Each change of the chosen cities brings the whole new drawing into view
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -488,6 +494,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 8800 at a1fb7c35c, 12-26: the save opens with the red banner 'I5 parted rails, 2 places, worst 2.00 m, line 19 (Katowice - Rydultowy)', again after a reload. Her own diagnostics had it before this build.
   - Goal: The save opens with no gap banner and the line is drawn whole
   - Other: save: artifacts/trainworld/scratch/try0226/krakow.save; T-7295 was a like case, closed 12-20
+- T-7895 [P3] {L:track-drawing} Station hover beside a double agrees with the click
+  - Context: Seen twice on 8800, and in 0.5.1.1: pointer 9 m beside a lone double, the hover says 'Click to start a station here', the click refuses with 'No room to spread out tracks here.' Shots: artifacts/trainworld/scratch/try0226b/01b-hover.png, 01b-hover-click-differ.png.
+  - Goal: Hover and click give the same answer beside a double track
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -533,10 +542,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; T-7497 takes the crossovers a direction change needs (notes/T-7497-plan.md)
-- T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop (taking, 2026-12-26, agent t7753)
-  - Context: From the bug fix review (T-7746): the app has a hand-made copy of the sim's rule for what share of riders leaves at each stop, for its panels. They agree today, but no test compares them.
-  - Goal: The app's copy is gone and panels show the same shares
-  - Other: notes/T-7746-app-state.md family 2
 - T-7754 [P3] {L:track-simplify} The sim says which region a charge belongs to
   - Context: From the bug fix review (T-7746): after a paid edit the page compares the map before and after to guess where the money went. First check the sim can list costs by place for every kind of edit. With or after T-7236.
   - Goal: The page's before and after comparison is gone (about 100 lines fewer) with the same money per region
@@ -615,10 +620,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7434 [P3] {L:track-rework} Track that lies fully on top of another is refused
-  - Context: A single drawn between two doubles, straight over the single already there, is laid on top of it with no warning. Anita 12-25: 'my issue is just with if they actually like fully overlap. if they have same endpoitns but curve differently thats totally fine.' Every other way to draw track on track is refused already.
-  - Goal: Track that runs directly over an identical track is refused, with the text the game already has
-  - Other: notes/T-7434-plan.md; after T-7868. Not for 0.5.2.
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
@@ -692,6 +693,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7892 [P1] {L:track-rework} {after:T-7864} An edit never leaves a crossover no line uses
   - Context: Comes with T-7864, so both go out together. Taking the last stop off an exact line can lay two crossovers though the line uses one. Closing Edit stops removes the spare, but Construct all with Edit stops open builds it: 40.1 paid, 20.1 is right.
   - Goal: A stop edit lays only crossovers a line uses or waits for, so Construct all has no spare to build
+- T-7894 [P2] {L:track-rework} A narrow platform is drawn as narrow as it is
+  - Context: Seen on 8800 (5feabe446), after T-7878: doubles with 9 m between their inner track centers, station on one. The side platform is drawn at full width, about 9 m, so its edge lies on the neighbor's track. Shot: artifacts/trainworld/scratch/try0226b/01-narrow.png.
+  - Goal: A platform beside close track is drawn clear of that track, in the hover and built
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
