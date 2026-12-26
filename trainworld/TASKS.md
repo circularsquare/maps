@@ -370,7 +370,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A 20 km bus takes 22 min without stops and 26 with one (Discord 1586123671695786127). A stop costs 28 s, but road class is chosen per hop, so splitting a hop seems to turn a highway into local street. Worked out by hand, not replayed.
   - Goal: Adding a stop on the way costs about its stand and braking time
   - Other: notes/player-bugs-2026-12-24.md, Sixth look; moves bus riders
-- T-7883 [P2] {L:other-modes} {after:T-7546} Cable car lines run and save in the simulation
+- T-7883 [P2] {L:other-modes} Cable car lines run and save in the simulation
   - Context: Stage C1 of T-4336, landing 13 of the new modes plan (T-7581). Cable lines run in the simulation as ferry routes in the air, with cabins of 10, and are saved. No button makes one yet, so nobody sees it. The rope's prices are stage C2.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Plan: notes/T-7883-plan.md
@@ -620,9 +620,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7546 [P2] {L:track-rework} Track can join track that is planned to move
-  - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
-  - Goal: Drawing onto track with a planned move works, and joins it where it will be
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
   - Context: Folds in T-7591: built again from today's sources, 51 lines on eight networks stop, mostly since the builder adds a turnback and then refuses it for a curve too tight. In the files players get, 30 of 1,838 lines stop when a new game opens (12-23). All ran on 12-14. After T-7751, which may fix part.
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens, and when a network is built again
@@ -639,7 +636,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7727 [P1] {L:track-rework} {after:T-7546} Crossovers for line edits, landing 2
+- T-7727 [P1] {L:track-rework} Crossovers for line edits, landing 2
   - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
@@ -674,7 +671,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
-- T-7885 [P3] {L:track-rework} {after:T-7546} Built stations on blueprint track keep their level
+- T-7885 [P3] {L:track-rework} Built stations on blueprint track keep their level
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
