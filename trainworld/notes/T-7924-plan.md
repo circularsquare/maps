@@ -37,11 +37,17 @@ be a third boolean in each.
    this track (no wires), so no varying is added. In the fragment shader, before the colour is worked out:
    - along the beam, coverage is the stroke's own with its half width less the inset, round ends included;
    - at each multiple of the spacing along the piece (`v_along`), a disc of the stroke's full half width;
-   - the pixel's alpha is the larger of the two.
+   - the pixel's alpha is the larger of the two, and a pixel with none is discarded (the Reach view writes a depth for every pixel it keeps, so an empty
+     one would cut a hole in track it crosses).
+
+   A pillar belongs to one straight segment of the stroke: draw its disc only where the nearest multiple of the spacing falls on this segment's own length
+   (`v_cap.x + (nearest - v_along)` between 0 and `v_cap.x + v_cap.y`), never out in its round ends. Else a dot near a bend is drawn twice, and one past a piece's end beside
+   the next piece's first. The tram's wire branch (from `float dWire`, rendererShaders.ts:872) must be skipped for `BEAM`: it would read the inset as a wire.
 
    Every pass (casing, blueprint rails and middle, the ghost's three layers, the selected pass) goes through the same lines with its own width,
    so the casing follows the beam and the dots without a rule of its own.
    In the pass that paints the track's colour, the disc is that colour mixed 0.35 towards black (towards white in the dark theme; a uniform set beside `u_wire` in rendererDraw.ts).
+   The fragment shader can't tell that pass from the casing and outline passes, so the vertex shader hands it the strength in `v_wire.w`, unused on this track: 0.35 there, 0 in the others.
    `BEAM_K = 0.6` and the 0.35 go in strokeWidth.ts beside `WIRE_SHARE`.
    Spacing: `max(5 track widths, 30 m)`, as the busway's dashes follow the zoom. Real pillars stand 20 to 30 m apart.
    `BEAM` takes bit 10 of `v_stroke_flags`; the Reach view's rail number there (`rail << 10` and `>> 10`) moves to 11, its only two places.
@@ -66,9 +72,9 @@ One table read per piece in place of three tests. A few more operations a pixel,
 
 ## Tests
 
-- `strokeWidth.test.ts` runs the vertex shader's text: one case added, that monorail track's width, casing and place equal regular track's at every zoom
+- `strokeWidth.test.ts` runs the vertex shader's text (its list of names needs `BEAM` and `monorail`): one case added, that monorail track's width, casing and place equal regular track's at every zoom
   it already walks, single and double. Its comment cites R38. No expected result changes; if one would, stop and ask.
-- Existing checks: `node trainworld/checks/shader-varyings.mjs`, `node trainworld/checks/preview-strokes.mjs` (it calls `strokesFromPreview`: change its arguments, no assertion).
+- Existing checks: `node trainworld/checks/shader-varyings.mjs`, `node trainworld/checks/preview-strokes.mjs` (no edit unless the arguments it passes to `strokesFromPreview` change).
 - One game run in the tree (`play.mjs`), a new game: a double and a single monorail piece with a curve and a ramp (the `route` edit with `track: 5`, as no tool
   offers it), planned, then built; beside it regular, high-speed, tram and busway track. Screenshots at zoom 13, 15 and 17, light and dark, and one of the Level view. The
   other four kinds must look as on master.
