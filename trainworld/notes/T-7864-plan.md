@@ -91,9 +91,9 @@ Checks: as landing 1, plus one game run, which the brief has to allow on top of 
 
 One row more in a table meant to shrink (goal Track 8); she approved the row itself. T-6334, which folds the rows, takes it in with R22.
 
-## Production files
+New functions in `runs.rs`: `ring` and `cut`, not in the list below because an unknown name counts as the whole file. The list is landing 1's; when it is in, the one under "Files of landing 2" takes its place.
 
-Landing 1. When it is in, the list under "Files of landing 2" takes this block's place.
+## Production files
 
 - trainworld/sim/src/track/runs.rs#remove_at#drop_station#drop_stops_where
 - trainworld/sim/src/track/vias.rs#rehop_vias
@@ -106,8 +106,6 @@ Landing 1. When it is in, the list under "Files of landing 2" takes this block's
 - trainworld/sim/src/track/runs_tests.rs#t7155_turn_stop_removal_keeps_runs_joined
 - trainworld/docs/track-and-service.md (Exact stops)
 - trainworld/docs/track-rules.md (R48)
-
-`ring` and `cut` are new functions in `runs.rs`, left out of the list because `overlap.mjs` takes an unknown name as the whole file.
 
 ## Files of landing 2
 
