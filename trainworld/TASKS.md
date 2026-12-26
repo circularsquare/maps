@@ -646,9 +646,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7434 [P3] {L:track-rework} A second single drawn between doubles lands beside the first
-  - Context: Where a single forks into a double at both ends, a second single drawn from one double's track to the other's is laid exactly on top of the first, with no warning (replayed without the pointer). R70 says it becomes one more track beside it. The + stays as it is, ends loose: Anita 12-25, 'kinda on the plyaer'.
-  - Goal: Drawing the second track by hand gives two tracks side by side, joined where the player clicked
+- T-7434 [P3] {L:track-rework} Track drawn exactly over another track is refused
+  - Context: A single drawn between two doubles, over a single that splits into both, is laid on top of it with no warning. Anita 12-25: 'i think this should reject. i dont think we should have a track with the exact same endpoints as another track.' The check skips hits near shared ends, and here both ends are shared.
+  - Goal: Track that runs directly over an identical track is refused, with the text the game already has
   - Other: notes/T-7434-plan.md; after T-7868. Not for 0.5.2.
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
