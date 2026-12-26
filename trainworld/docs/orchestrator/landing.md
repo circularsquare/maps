@@ -63,6 +63,9 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   `--skip-checks` only for a known failure on master.
 - **Before landing a sim/ change** (until T-7780 is judged), run `agent_cargo.py test` with no test names in the rebased tree before
   `finish`, or name the run that passed on that exact code. Cover every module the change touches, even those the builder left out.
+- **A change to how lines, stops or saves work runs the full Rust tests before the merge** (Anita, 12-25: "can run all the tests before merging changes to those";
+  twice that night the full run failed after a merge and held up every other landing): `agent_cargo.py test --full` in the rebased tree, after
+  the review. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.
 - **A sim/ landing runs the full Rust tests after it is on master** (a trial until 12-27, T-7780), in its last tree, which `finish` removes when
   they end; tasks, reports and the board are done by then. A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
