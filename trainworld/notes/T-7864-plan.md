@@ -1,6 +1,6 @@
 # T-7864: an exact line is one ring of stops, and a click changes one of them
 
-Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landings, each Claude Opus, budget row "Trip figures, sim". After T-7863 landing 1 (same files, and landing 2 here needs its stop places). Cause and Anita's words: `notes/T-7864.md`. Checked twice 12-25 (`notes/T-7864-check.md`, `T-7864-check2.md`, both FAIL); everything they found is decided below. Both landings go in the same release: until the second is in, a line cut badly before can still be offered the longer way. Replays: `artifacts/trainworld/scratch/loopstop/` (`ring*.mjs`, `ends2.mjs`, `helper-click/`).
+Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landings, each Claude Opus, budget row "Trip figures, sim". After T-7863 landing 1 (same files, and landing 2 here needs its stop places). Cause and Anita's words: `notes/T-7864.md`. Ready to build: third check PASS 12-25 (`notes/T-7864-check3.md`; the first two FAILs are settled below). Keep `pin_with_twin`'s balloon branch, which `balloon_tests.rs` calls directly. Both landings go in the same release: until the second is in, a line cut badly before can still be offered the longer way. Replays: `artifacts/trainworld/scratch/loopstop/` (`ring*.mjs`, `ends2.mjs`, `helper-click/`).
 
 Anita, 12-25: "every click in exact mode changes literally just one stop. every other stop is fixed." Zoomed out, a click on a station of the line still takes off all its stops there ("exception: yeah thats fine").
 
