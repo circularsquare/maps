@@ -879,6 +879,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25 20:55: the watch began to park t7806 ('ENOTEMPTY') while the landing agent's full Rust run was starting in it; the build folder went missing and the run was recorded as master not compiling, which held up landings. Parking judges by the last write an hour ago.
   - Goal: A tree with a running process or core claim is never parked
   - Other: agent-tree.mjs park, board/watch.py
+- T-7876 [P2] {L:checks} A commit during a landing never breaks the merge
+  - Context: 12-25 21:47: my commit in the main tree fell inside T-7848's landing; git had written its 30 files and could not move master. Orchestrators only looked for the lock (at a wrong path), and ffMerge in agent-tree.mjs leaves the files there.
+  - Goal: Commits in the main tree take landing.lock through one command, and a merge that master outran puts back the files it wrote and retries
+  - Other: checks/agent-tree.mjs ffMerge, takeLock
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

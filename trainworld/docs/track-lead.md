@@ -51,7 +51,7 @@ the orchestrator for it.
   causes found, and what each recurring bug has had tried; the order of work; what is handed over and what is waiting. State is rewritten in place, and the
   whole file stays under 150 lines. Read it again after every compaction, before doing anything.
 - It edits and commits, by explicit path, only that file, its tasks' `notes/T-###*.md` and the track entries in `notes/repeats.md`. Look
-  at `artifacts/trainworld/landing.lock` before a commit, and wait while it is held.
+  at `trainworld/data/work/landing.lock` before a commit, and wait while it is held.
 - It may change tasks on its own lines through `tools/tasks.py` (add, edit, order). Dropping or merging away a task she asked for needs her yes. It tells the
   orchestrator, who commits `TASKS.md`.
 - Helpers it starts read and write notes only, one or two at a time. They count towards the agents running, so say so to the orchestrator
