@@ -1,6 +1,6 @@
 # T-7935: a stop click that lays a crossover is quick
 
-Written 2026-12-26 by the track lead, from the code on master 490907d5a. Counts are from tree t7777c's build. Three landings, each useful alone. **Landing 1 first: it is the biggest and helps every edit of track.**
+Written 2026-12-26 by the track lead, from the code on master 490907d5a. Counts are from tree t7777c's build. T-7935-check.md's fixes are in. Three landings, each useful alone. **Landing 1 first: it is the biggest and helps every edit of track.**
 G = billion WASM instructions; on Connor's Boston about 10 G is a second.
 
 ## What the click does, counted
@@ -40,9 +40,17 @@ No rule row changes, no strings. **The crossovers laid, the route and the price 
 - `on_loop`: the pieces beyond a loop's far ends, whether they are single;
 - `push_shunt_legs`: at most `WALK_LEGS` pieces.
 
-So walk by whole pieces from the touched nodes, taking in the full `loop_run` of each piece reached. Stop only at the second built station on the way, counting stations along a piece, which leaves room for what `on_loop` reads past a loop. T-6562 chose the whole part because "a corridor rule is easy to get quietly wrong". That holds, so the check comes first:
+**The walk:**
+1. **Start** from the nodes `track_part` starts from, and add `loops::beside_node` of each: the stations whose `on_loop` reads that node. That function exists and station prices already rely on it. No second list of what `on_loop` reads.
+2. **Go on** by whole pieces. For each piece reached take in its whole loop run, both `loop_run(e, false)` and `loop_run(e, true)`.
+3. **Stop** at the second built station on the way. A station the walk starts from doesn't count, nor does one along a loop run. `stub_walk` stops at the first, so this leaves one to spare.
+
+Why step 1 (T-7935-check.md found it): S2 - n - double - station B1 - double - k. Building a station at k means B1 is on no loop any more, and that takes away the stub turn of single S2 at the other end. Counting stations from k would stop at B1 or just past it. With step 1 the walk starts at B1 as well. The same goes for a loop run with two or more stations along it.
+
+T-6562 chose the whole part because "a corridor rule is easy to get quietly wrong". That holds, so the proof comes with it:
 - `derive_with` already asserts in every test that the stored stub turns equal `compile_stub_turns` over the whole network. That covers every edit in the suite.
-- Add a scratch run, not kept: Connor's Boston and the big save in a test build with that assertion on, at least 300 edits each: crossovers laid and removed, a station placed and removed, a piece deleted, a track added beside another, each undone. No failure.
+- Two scenes added to `wasm/passloop_tests.rs` `t4932_node_station_both_sides_loop_pairs_straight_through_only` (it has the node station with a double on both sides): the case above, and a loop run with two stations along it. In each a station is built, constructed and removed at the loop's far end. Run them once with step 1 left out and the walk stopping at the first station: the assertion must fail in the first scene, or the scene doesn't show the case.
+- A scratch run, not kept: Connor's Boston and the big save in a test build with that assertion on, 300 edits each: crossovers laid and removed, a station placed and removed, a piece deleted, a track added beside another, each undone. **Half of them within two stations of a passing loop** (a piece where `passing_loop_end` is true), since plain edits would seldom meet one. No failure.
 - If one fails and the reason isn't one of the four reads above, stop and report it.
 
 Expected: a derive on Boston from about 1 G to 0.3, this click from 211 G to about 145. Drawing track, placing stations and ghosts there gain as well: count `edit-work.mjs` steps before and after.
@@ -52,18 +60,18 @@ Expected: a derive on Boston from about 1 G to 0.3, this click from 211 G to abo
 `wasm/turns.rs` `lay_used`: keep the first laying instead of doing it again.
 1. After the first `lay`, where some crossover is unused, take its sketches back but keep its ops, node and piece ids, singles, specs and previews (don't `release` the ids).
 2. Try with the used ones, as today. If that is kept, release the first laying's ids.
-3. If not, take the second back and sketch the first's ops again as one batch: one derive, not a search. The first's answer (`res` in `lay_edit`, the same in the callers at crossovers.rs:1432 and detour.rs:268) is the one that counts.
+3. If not, take the second back and sketch the first's ops again as one batch: one derive, not a search. The first's answer is the one that counts: `lay_edit` overwrites `res` on the second try, so keep the first's. The callers at crossovers.rs:1432 and detour.rs:268 already guard with `if !again`.
 
-Test: a scene where the second try loses. The ops committed equal master's, and `propose_cycle` isn't asked after the second try. Ids may differ from master's only where the second try wins.
+Test: in `wasm/tests/reach_tests.rs` `t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints`, a scene where the second try loses. The ops committed equal master's, and `propose_cycle` isn't asked after the second try. Ids may differ from master's only where the second try wins.
 
 Expected: about 40 G off this click after landing 1.
 
 ## Landing 3: the search isn't offered what can't be laid (Opus, about 75 min)
 
-1. **The same turn isn't offered again.** `Candidates` gets the turns already asked for (`Asked::Turn`: station, side, track keys, past the stop or not), and the search leaves out candidates that match, where it leaves out `disabled` ones (`net/propose.rs`). `lay_input` keeps that list in step with `laid_for`, so a turn whose crossovers are taken out can be offered again.
-2. **The search's room check agrees with the placer.** Name first which part of `TurnRoom` lets the 4 refused ones through (`walk`, `mate` or `split`): print it on the first refusal. My guess is `split`: it asks only that the two tracks part (`split_pair`), while the placer asks `spot_past_split` for a real spot. Then have that part ask the placer's own question, only where `walk` is false. It must stay an upper bound: the test in `lay_candidate` (`pre_fits`) says so.
+1. **The same turn isn't offered again.** `Candidates` gets the turns already asked for (`Asked::Turn`: station, side, track keys, past the stop or not), and the search leaves out candidates that match, where it leaves out `disabled` ones (`net/propose.rs`): in `cands` after its cached list, in `into_cands` and in `far_cand`. The place that builds a `Candidates` by hand (propose.rs:429) passes the list on. `lay_input` keeps that list in step with `laid_for`, so a turn whose crossovers are taken out can be offered again.
+2. **The search's room check agrees with the placer.** Name first which part of `TurnRoom` lets the 4 refused ones through (`walk`, `mate` or `split`): print it on the first refusal. My guess is `split`: it asks only that the two tracks part (`split_pair`), while the placer asks `spot_past_split` for a real spot. Then have that part ask the placer's own question, only where `walk` is false. It must stay an upper bound, or a crossover that fits is never offered; `lay_candidate` asserts it (`pre_fits`). With no trip to ask, `split_pair` returns only the first pair of singles, so where a track has more than one way on, leave the answer yes or ask for every pair.
    If the placer's answer depends on the round trip, which the search doesn't know yet, leave the check as it is and do 3 alone.
-3. **A refused crossover stays refused after a cut.** Carry `disabled` through the `Op::Split`s laid since, as `CycleInput::past_splits` does for waypoints: past the cut it goes to `new_edge`, less the cut's distance, with its part counted on the new piece. One that spans the cut is dropped.
+3. **A refused crossover stays refused after a cut.** Carry `disabled` through the `Op::Split`s laid since, as `CycleInput::past_splits` does for waypoints: past the cut it goes to `new_edge`, less the cut's distance, with its part counted on the new piece. One that spans the cut is dropped. Keep each refused one as it was, with how many ops there were then, and work out its place now from the ops since. Changing the list in place would leave pieces in it that `unlay_to` has taken out again.
 
 Could an answer change? Only where a refused crossover got a second try by its new name and then fitted. After a cut there is less room, so I expect none. Compare the suite, and `clicks.mjs` (same folder as `lay3.mjs`; it prints a hash of stops, paths and plan for each click, about 10 s a click) on 20 stop clicks on Boston, the three above among them, on the build before and yours. Any difference: stop, and send me the case with both routes.
 
@@ -79,16 +87,19 @@ Landing 1:
 - trainworld/sim/src/track/net/derive.rs#derive_with
 - trainworld/sim/src/track/net/paths.rs#track_part
 - trainworld/sim/src/track/stubturn.rs#update_stub_turns
+- trainworld/sim/src/track/wasm/passloop_tests.rs#t4932_node_station_both_sides_loop_pairs_straight_through_only
 
 Landing 2:
 - trainworld/sim/src/track/wasm/turns.rs#lay_used#lay_edit#unlay_to
 - trainworld/sim/src/track/wasm/crossovers.rs, the caller of `lay_used` at 1432
 - trainworld/sim/src/track/wasm/detour.rs, the caller of `lay_used` at 268
+- trainworld/sim/src/track/wasm/tests/reach_tests.rs#t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints
 
 Landing 3:
 - trainworld/sim/src/track/wasm/turns.rs#lay_input#Asked
 - trainworld/sim/src/track/net/propose.rs#Candidates#cands#far_cand#into_cands#turn_fits
 - trainworld/sim/src/track/net/xo_room.rs#turn_room
+- trainworld/sim/src/track/wasm/crossovers.rs#spot_past_split (it moves to `Network`, so that the search can ask it)
 
 All: trainworld/changelog/next.json
 
@@ -98,4 +109,4 @@ All: trainworld/changelog/next.json
 - `agent_cargo.py test --full`, `track-rules.mjs`, `agent_cargo.py wasm`, `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step does more work.
 - Changelog, one item over the three landings: "clicking a stop is faster on big connected networks when it builds crossovers", area performance.
 
-**Stop** if a stop, route or price changes, or if landing 1 leaves a derive on Boston above 0.5 G.
+**Stop** if a stop, route or price changes, or if landing 1 leaves a derive on Boston above half of master's in the same run.
