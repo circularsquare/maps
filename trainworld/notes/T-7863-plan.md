@@ -55,7 +55,13 @@ Then her save: the waypoint goes in on the 4-stop line (`brk.mjs`, `hyp.mjs` aga
 
 **Changelog:** one item, area as `docs/changelog-style.md` has it: a line can stop at a one-way platform after going past it round a loop.
 
-## Landing 2: a click adds only the stop that was clicked
+## Landing 2: to be rewritten (2026-12-25 evening, after Anita's question)
+
+**What stands below is partly wrong.** It says the end extension was the only place left for D-s. It isn't. Put in by hand after L-sw (`add_exact_stop_after`, run 1, after 0) the line is K-sw > L-sw, back L-sw > D-s > L-ne > K-sw: it runs, goes round the loop once, adds nothing, and then takes K-ne, which is her own order (`artifacts/trainworld/scratch/loopstop/ring.mjs`, `ring2.mjs`). `plan_click` seems to offer that place too (`run_inserts(1)`), yet the click picks the extension, with automatic crossovers on or off (`ring3.mjs`). Why is not known; `price_slots` is where to look. Find that first.
+
+**Direction (Anita 12-25: "i dont really understand the concept of "end". this isn't really something that ahs an intuitive meaning here right? is this something that we can fix generally?"):** an exact line is one ring of stops. A click puts the stop in the gap between two stops in a row where the round trip is quickest, and changes no other stop. No end extension, no shared end. Where the ring is cut into out and back is storage only, and an "end" is worked out only for names and the diagram (T-7864). Plan the two together.
+
+## Landing 2, first version: a click adds only the stop that was clicked
 
 **Cause.** `plan_click` (`wasm/platforms.rs`), "Terminus-extension candidates": a platform clicked past an end keeps the old end's stop in both directions. Klonowa was the end, so its other platform became a stop. The other end could not be offered: extending at Lipowa keeps L-sw on the way back too, where it has no platform. So the only extension left was the one that runs the loop twice.
 
