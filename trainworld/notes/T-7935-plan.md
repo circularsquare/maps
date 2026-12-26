@@ -65,7 +65,7 @@ Expected: about 40 G off this click after landing 1.
    If the placer's answer depends on the round trip, which the search doesn't know yet, leave the check as it is and do 3 alone.
 3. **A refused crossover stays refused after a cut.** Carry `disabled` through the `Op::Split`s laid since, as `CycleInput::past_splits` does for waypoints: past the cut it goes to `new_edge`, less the cut's distance, with its part counted on the new piece. One that spans the cut is dropped.
 
-Could an answer change? Only where a refused crossover got a second try by its new name and then fitted. After a cut there is less room, so I expect none. Compare the three clicks above, the suite, and 50 stop clicks on Boston (`pclick.mjs` prints stops and path lengths) against the build before. Any difference: stop, and send me the case with both routes.
+Could an answer change? Only where a refused crossover got a second try by its new name and then fitted. After a cut there is less room, so I expect none. Compare the suite, and `clicks.mjs` (same folder as `lay3.mjs`; it prints a hash of stops, paths and plan for each click, about 10 s a click) on 20 stop clicks on Boston, the three above among them, on the build before and yours. Any difference: stop, and send me the case with both routes.
 
 Expected: this click at about 50 G, 5 s.
 
@@ -94,7 +94,7 @@ All: trainworld/changelog/next.json
 
 ## Checks, each landing
 
-- Before coding and at the end, from `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7912lead`: `node lay3.mjs connor 50:4991 <tree>/trainworld/app/src/wasm/track`, the same with `52:12481` and `245:4961`, and `big 226:2232`. About a minute each, three at a time. The first line gives the stops, path lengths and G, then each step's count; `all` at the end prints every step in order. The stops and path lengths must not change.
+- Before coding and at the end: `node artifacts/trainworld/scratch/t7912lead/lay3.mjs connor 50:4991 <build folder>` (a tree's `trainworld/app/src/wasm/track`), the same with `52:12481` and `245:4961`, and `big 226:2232`. About a minute each, three at a time. The first line gives the stops, path lengths and G, then each step's count; `all` at the end prints every step in order. The stops and path lengths must not change.
 - `agent_cargo.py test --full`, `track-rules.mjs`, `agent_cargo.py wasm`, `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step does more work.
 - Changelog, one item over the three landings: "clicking a stop is faster on big connected networks when it builds crossovers", area performance.
 

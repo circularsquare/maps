@@ -1,6 +1,6 @@
 # T-7778: a platform click for a stop is quick
 
-Written 2026-12-26 by the track lead, from the code on master b075429d7 and `net/cut_off.rs` in tree t7777c. One landing, Claude Opus, about 60 min. **After T-7777 landing 2** (makes `cut_off`). It shares no function with T-7727 landing 2.
+Written 2026-12-26 by the track lead, from the code on master b075429d7 and `net/cut_off.rs` in tree t7777c. T-7778-check.md's four fixes are in. One landing, Claude Opus, about 60 min. **After T-7777 landing 2** (makes `cut_off`). It shares no function with T-7727 landing 2.
 
 ## Worth it on its own beside T-7805: yes
 
@@ -28,14 +28,14 @@ Step 2 is needed: the platform can work in another place. But it runs in two cas
 
 ## The change (paths under `trainworld/sim/src/track/`)
 
-1. `net/cut_off.rs` `cut_off` takes the stop as a `RunStop`: with `Pin::Pinned`, a train stops there only by an arrival that serves that side and place, else by any arrival, as now. The test for one arrival is the search's own (`Pass::stops`, by `stand_at`), never a second copy.
+1. `net/cut_off.rs` `cut_off` takes the stop as a `RunStop`: with `Pin::Pinned`, a train stops there only by an arrival that serves that side and place, else by any arrival, as now. The test for one arrival is `stand_at`, which the search's `Pass::stops` asks too. Don't call `Pass::stops` itself: a `Pass::bare` has no `plats`, so it panics for a stop that isn't pinned.
    It must keep erring towards "there may be a way":
-   - **arriving**: an arrival that serves the pinned platform, or, with new crossovers, any arrival from which `into_cands` could cross in behind it. Where that can't be asked without a layer, any arrival at the station counts when `with` is given;
+   - **arriving**: an arrival that serves the pinned platform, or, with new crossovers, any arrival from which `into_cands` could cross in behind it. `into_cands` needs only the stop's `stand` from its layer, so split off a helper that takes the `stand`. Don't count every arrival at the station instead: case B would then never be proved;
    - **leaving**: from those arrivals, and, with new crossovers, from every entry leaving the station (a train that crossed in behind a platform leaves without having arrived on the track it leaves on), as today.
    `StopPlaces::choose` passes the free stop: same answers and work as before.
 2. `plan_click`: `quickest` asks it once, before anything is filled in, for `new_stop`. `with` is the new crossovers of `StopPlaces::choose`, since the pricing may offer them with Auto-build off too. Where the answer is no, it goes straight to what it does today when nothing has a route: `nearest_runs` over the same candidates, and only when `left_out` is empty.
-   For that, the three callers hand `quickest` a way to make the candidates, not the finished list, and step 3's own search (`unpassed_one_way_places`, `choose`) comes after the question.
-3. `nearest_runs` sorts every candidate by straight-line length and tries them in turn, so it still needs the places filled in. **Count what is left after 1 and 2**, then stop there if the goal is met. If filling in is most of it: sort the places by length before filling them in (the length needs only the stop order) and fill in one at a time. The order of ties must stay as it is.
+   For that, the four callers (`ring.insertions`, step 3, `pair_cands`, `run_inserts`) hand `quickest` a way to make the candidates, not the finished list. Step 3's own search (`unpassed_one_way_places`, `choose`) comes after the question, and its call of `quickest` gets that answer and doesn't ask again: once a click.
+3. `nearest_runs` sorts every candidate by straight-line length and tries them in turn, so it still needs the places filled in. **Count what is left after 1 and 2**, then stop there if the goal is met. If filling in is most of it: work out each candidate's exact key first, then fill in one at a time. The key isn't the stop order's length: an inside place takes the stop out of the other run, an end place keeps it in both, and the line may have one-way stops already. Under `Bound::Check`, assert that the pick equals `nearest_runs`' over all filled-in candidates, ties too.
 
 No strings, no rule rows, nothing a player reads. About 40 lines in, 15 out.
 
@@ -55,7 +55,7 @@ No strings, no rule rows, nothing a player reads. About 40 lines in, 15 out.
 
 ## Checks
 
-- **First, before coding**, on the tree's own WASM: `node artifacts/trainworld/scratch/t7727/many.mjs connor 50:4991p1 <tree>/trainworld/app/src/wasm/track`, and `big` with `28:621p0` and `28:621p1` (it needs a build with function names, as a tree's is; 8800's has none). Each takes a few minutes: run two at a time, in the background. `artifacts/trainworld/scratch/t7912lead/pclick.mjs connor 50:4991:1:0` gives seconds and the answer in about 25 s.
+- **First, before coding**, on the tree's own WASM: `node artifacts/trainworld/scratch/t7727/many.mjs connor 50:4991p1 trainworld/app/src/wasm/track`, and `big` with `28:621p0` and `28:621p1` (it needs a build with function names, as a tree's is; 8800's has none). Each takes a few minutes: run two at a time, in the background. Run it from your tree's root with the build's relative path, `trainworld/app/src/wasm/track`. No timed runs.
 - `Bound::Check` prices the candidates where `cut_off` says no and asserts that none has a route, as `choose` does. That covers every platform click in the suite.
 - `t7618_a_bound_drops_no_winner` gains two clicks in scenes it has: a platform on track joined to nothing, and at a one-way station the side trains can't come in by. For both, no place is priced and the line is the one master commits.
 - `agent_cargo.py test --full`, `track-rules.mjs`, `agent_cargo.py wasm`; then the three counts and `connor 50:4991p0` (8.4 G, has a route) again, with the same answers (`many.mjs` compares two builds when given both), `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step does more work.
