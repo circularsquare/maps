@@ -695,6 +695,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7894 [P2] {L:track-rework} A narrow platform is drawn as narrow as it is (taking, 2026-12-26, agent t7894)
   - Context: Seen on 8800 (5feabe446), after T-7878: doubles with 9 m between their inner track centers, station on one. The side platform is drawn at full width, about 9 m, so its edge lies on the neighbor's track. Shot: artifacts/trainworld/scratch/try0226b/01-narrow.png.
   - Goal: A platform beside close track is drawn clear of that track, in the hover and built
+- T-7899 [P2] {L:track-rework} {after:T-7892} A crossover's price counts its junctions wherever it's shown
+  - Context: The offer to build a crossover, and the note when Edit stops closes without enough money, add up its track alone (1.3M); the player then pays 20.1M, with two junctions. Also in 0.5.1.1. Found by T-7892's builder, by reading: notes/crossover-price-diagnosis.md.
+  - Goal: Every price shown for a crossover is the price paid
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
