@@ -99,8 +99,8 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 **Published 12-26 15:24** on Anita's "i think we can go ahead": commit ef1135a2e, build my4usnvj (artifacts/trainworld/publish/20261225-120044-r2/dist, the same game as the tested build but for the build number and the privacy page's date), data folder v0.5.2 on R2 (every upload check passed), website 4ad6e8a, open source copy 76d525c.
 
 **Left**
-- [ ] `deploy.py --verify --page --version v0.5.2` once the live page switches (rel052/verify.log), then `freeze.py keep 20261225-120044 --off`.
-- [ ] Merge tw/rel052 back, `perf_bench.mjs published`, release-findings.md, release-timings.md (landing agent).
+- Live since 15:35, `--verify --page` passed all 13 checks (rel052/verify.log). tw/rel052 is merged back (250fc89a4), the publish records are committed.
+- [ ] A minute's play on the live page (agent, 12-26 15:36).
 - [ ] Held saves `--detours` review (doesn't block).
 - Station tool without its trip count (Anita on 8800, 12-26): the count's code is as in 0.5.1.1; T-7922, the update after. Holds 0.5.2 only if she says the count stays away after trips are calculated and the map is still.
 - Opening old saves, live against the release build (rel052/firstopen-*.log), until trips are calculated: polska 96.6 > 88.8 s, Korea 394.5 > 387.5 s, both "same". game-day-324 261 > 279 s, "same" (its first run 313 > 259 s). Settled memory, one run each: game-day-324 3,051 > 3,360 MB (+10%), polska +4%, Korea -1.8%, typical and big lower; highest memory the same on all.
