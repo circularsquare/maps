@@ -1,6 +1,6 @@
 # Track lead: state
 
-Role and limits: `docs/track-lead.md`. This file is state only, rewritten in place, under 150 lines.
+Role and limits: `docs/track-lead.md`. This file is state only, rewritten in place, under 150 lines. Orchestrator since 12-26 15:43: "trainworld orchestrator 15", `local_7b8b1e3c-1c3d-428d-a154-0422599c2cb3` (`notes/handoff.md` names the current one).
 
 ## Why this session exists
 
@@ -11,7 +11,7 @@ The case for it, from that day's look at the setup: about 15 of the 21 entries i
 of the open tasks are too, and most track plans were written by a fresh agent each time. It is worth keeping if she repeats herself less on track and
 track tasks need fewer runs. Look back at that around 2027-01-01.
 
-## Open, all of it (12-25 21:30)
+## Open, all of it (12-26; 0.5.2 live since 15:35, so what waited for it can start)
 
 Every open thing I owe someone is a row here; a row goes when it is done or handed over. Read this first after a compaction. She asked 12-25: "please make sure u dont let anything drop / lay forgotten. use subagents where appropriate".
 
@@ -34,7 +34,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 With the orchestrator, nothing for me (12-26 evening): T-7727 landing 2, T-7885, T-7757 (built, waits to land), T-7760, T-7917, T-7869, and `trackAt` giving -1 on built track. Done and landed: T-7878, T-7847, T-7806, T-7434, T-7881, T-7546.
 
 ## Settled, don't ask again
-- 12-26 sweep of 52 open track tasks ("are these all things that would actually be helpful to do?"): 14 closed, reasons in `ARCHIVE.md`. **Code tidying**, her words the same day: "in cases where code tidying would help us make fewer mistakes / develop more easily in the future, its probably worth keeping." So a clean-up stays when the same thing is written in two places that must agree, has caused bugs or gets in the way of new work; it goes when it only saves lines, or when a mistake in it costs more than the mess. Reopened by that: T-7748, T-7754, T-7756, T-7758, T-7761, T-7763. A rare fault found by reading gets no task until a player meets it.
+- 12-26 sweep of 52 open track tasks ("are these all things that would actually be helpful to do?"): 14 closed, reasons in `ARCHIVE.md`. **Code tidying**, her words the same day: "in cases where code tidying would help us make fewer mistakes / develop more easily in the future, its probably worth keeping." So a clean-up stays when the same thing is written in two places that must agree, has caused bugs or gets in the way of new work; it goes when it only saves lines, or when a mistake in it costs more than the mess. Asked 12-26 to be reopened by that (check they are back in `TASKS.md`): T-7748, T-7754, T-7756, T-7758, T-7761, T-7763. A rare fault found by reading gets no task until a player meets it.
 
 - Opening a save never makes a line's way longer: T-7847 gets the fix its cause needs, small or not (141 km for 1.8 km, by our own load). Lines not touched keep their way (R33). Lines with exact stops get the grey text and nothing else.
 - The "Find a shorter route" button is dropped ("a bit clunky and ideally we would jut automatically do it at some pt"): T-7850, Someday.
