@@ -57,7 +57,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
   - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
   - Other: notes/T-7709-plan.md 'Follow-up B'
-- T-7898 [P3] {L:world-tooling} A worker never starts in a tree far behind master (taking, 2026-12-26, agent t7898)
+- T-7898 [P3] {L:world-tooling} A worker never starts in a tree far behind master
   - Context: 12-26: brief.py started Astra on T-7692 in an empty tree left from an earlier launch, 885 commits behind master. Seen by chance in handoff.py status. agent-tree.mjs rebase fixes such a tree in seconds.
   - Goal: Launching in a clean tree with no work of its own brings it to master first
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
@@ -202,13 +202,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7893 [P3] {L:small-fixes} A running train keeps its riders over midnight (taking, 2026-12-26, agent t7893)
-  - Context: Seen once while building T-7753, not checked on master: a Tokaido Shinkansen train under way when its line goes from Friday to Saturday shows 'Calculating trips', and stays so while paused. Probably the new day has no trip at that departure.
-  - Goal: A running train's panel shows its riders across midnight, or the note says it can't happen
 - T-7905 [P1] {L:small-fixes} 0.5.2's texts are translated in all 15 languages (taking, 2026-12-26, agent t7905)
   - Context: 12-26: 59 keys missing and 6 stale in each language, plus the changelog's lines once it is published (notes/changelog-review.md). Starts on Anita's OK of the new texts, in the release tree; brief.py --kind translate makes the job (docs/orchestrator/publish.md, Release prep 1).
   - Goal: i18n.mjs --stale lists nothing missing or stale in 0.5.2
-- T-7910 [P2] {L:small-fixes} Year labels under the history charts stay readable
+- T-7910 [P2] {L:small-fixes} Year labels under the history charts stay readable (taking, 2026-12-26, agent t7910)
   - Context: Anita, 12-26, screenshot: in a long game the labels under 'Transit rides in Katowice' lie on top of each other. MoneyHistory.tsx writes 'Year N' at every year's start, however narrow the years are.
   - Goal: The labels never overlap, however many years a game has run
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -369,7 +366,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays.
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md
-- T-7866 [P2] {L:other-modes} One more bus stop adds only its stopping time (taking, 2026-12-26, agent t7866)
+- T-7866 [P2] {L:other-modes} One more bus stop adds only its stopping time
   - Context: A 20 km bus takes 22 min without stops and 26 with one (Discord 1586123671695786127). A stop costs 28 s, but road class is chosen per hop, so splitting a hop seems to turn a highway into local street. Worked out by hand, not replayed.
   - Goal: Adding a stop on the way costs about its stand and braking time
   - Other: notes/player-bugs-2026-12-24.md, Sixth look; moves bus riders
@@ -582,7 +579,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The two sides of an island platform are paired up in more than one place. About 55 lines, from the T-7802 plan. Nothing a player sees.
   - Goal: One function finds island pairs and the copies are gone
   - Other: notes/T-7802-plan.md, 'separate tasks'
-- T-7897 [P3] {L:track-simplify} {after:T-7893} Train fill needs no texture per line sample
+- T-7897 [P3] {L:track-simplify} Train fill needs no texture per line sample
   - Context: After T-7893, u_fill (demandLayers.ts, rendererShaders.ts) only says striped or solid, one fact per line, yet it is still a texture with a value per sample, patched on each change. Found by T-7893's planner and builder. Players see no change.
   - Goal: Each line carries that one fact once, and the texture and its patching code are gone
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
@@ -699,6 +696,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7908 [P1] {L:track-rework} Switching to exact stops keeps all of a line's trains
   - Context: Measured by T-7902's builder, 12-26: on the typical save 5 of 49 lines lose trains at the switch (line 5: 35 to 19), and switching back doesn't return them. Likely the switch pins the end to one platform where trains turned on any; R48 allows an end open to any platform. The track lead decides; notes/T-7902.md has the figures.
   - Goal: A line switched to exact stops, or back, keeps its trains and trains per hour
+- T-7911 [P3] {L:track-rework} Terminals work the way players expect
+  - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
+  - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
+  - Other: notes/T-7911.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
