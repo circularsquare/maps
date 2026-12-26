@@ -60,6 +60,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
   - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
   - Other: notes/T-7709-plan.md 'Follow-up B'
+- T-7898 [P3] {L:world-tooling} A worker never starts in a tree far behind master
+  - Context: 12-26: brief.py started Astra on T-7692 in an empty tree left from an earlier launch, 885 commits behind master. Seen by chance in handoff.py status. agent-tree.mjs rebase fixes such a tree in seconds.
+  - Goal: Launching in a clean tree with no work of its own brings it to master first
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
@@ -202,12 +205,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7893 [P3] {L:small-fixes} A running train keeps its riders over midnight
+- T-7893 [P3] {L:small-fixes} A running train keeps its riders over midnight (taking, 2026-12-26, agent t7893)
   - Context: Seen once while building T-7753, not checked on master: a Tokaido Shinkansen train under way when its line goes from Friday to Saturday shows 'Calculating trips', and stays so while paused. Probably the new day has no trip at that departure.
   - Goal: A running train's panel shows its riders across midnight, or the note says it can't happen
-- T-7896 [P3] {L:small-fixes} The schematic fits the view after each city choice (taking, 2026-12-26, agent t7896)
-  - Context: Seen on 8800 (5feabe446): untick New York, tick it again, and the view stays on Philadelphia with New York off screen. docs/ui-diagram.md says the camera fits the new drawing. Not known whether T-7867 or an older change did it.
-  - Goal: Each change of the chosen cities brings the whole new drawing into view
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -292,8 +292,8 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
-- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow (taking, 2026-12-26, agent t7842)
-  - Context: Anita 12-25: split long trips 'so that we can see where resort towns are', 'we can do holidays as yellow'. Goes with the long trips switch in 0.6. Each zone needs the holiday share of its draw stored before H2 and H3 run, or it costs another run. Needs a plan; notes/T-7842.md.
+- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
+  - Context: Landing 1 is in: one walk loads all weighted copies, 0.6% less work per solve on the players' build, every figure equal to the bit on both saves. Left, for 0.6: landing 2, the holiday share as a third weight. It is accepted at +0.85 G on the typical save; the patch is artifacts/trainworld/scratch/t7842/lane3.patch, the figures are in notes/T-7842.md.
   - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
@@ -586,6 +586,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The two sides of an island platform are paired up in more than one place. About 55 lines, from the T-7802 plan. Nothing a player sees.
   - Goal: One function finds island pairs and the copies are gone
   - Other: notes/T-7802-plan.md, 'separate tasks'
+- T-7897 [P3] {L:track-simplify} {after:T-7893} Train fill needs no texture per line sample
+  - Context: After T-7893, u_fill (demandLayers.ts, rendererShaders.ts) only says striped or solid, one fact per line, yet it is still a texture with a value per sample, patched on each change. Found by T-7893's planner and builder. Players see no change.
+  - Goal: Each line carries that one fact once, and the texture and its patching code are gone
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
