@@ -173,6 +173,41 @@ fn stations_on_the_picked_track_move_with_it_unpicked() {
     assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 1), "stations moved");
     assert_eq!(a.w.net.station_data(st[0]).unwrap().name, "S0");
     assert!(a.w.svc.lines[line as usize].running);
+
+    let mut a = api();
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5000.0, 0.0, 1.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let st = stations_at(&mut a, &[500.0, 4500.0]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let edges = live(&a);
+    assert_eq!(edges.len(), 1);
+    assert_eq!(a.w.net.node_level[st[0] as usize], 0);
+    assert_eq!(a.w.net.node_level[st[1] as usize], 1);
+    let (_, _, charged) = a.rebuild_plan(&edges, &st, 1.0, 0);
+    assert_eq!(charged, [st[0]]);
+    let q = a.rebuild_quote(&edges, &[], 1.0, 0);
+    assert_eq!((q[1], q[2], q[3]), (1.0, 1.0, 0.0), "{q:?}");
+    let cash = a.cash();
+    assert_eq!(a.rebuild_pieces(&edges, &[], 1.0, 0), 0, "{}", a.issues());
+    assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 1));
+    assert!((cash - a.cash() - q[0]).abs() < 1e-9);
+    assert!((q[0] - a.w.net.built_edge_cost(edges[0]) - a.w.net.station_build_price(st[0])).abs() < 1e-9);
+
+    // The walk across the unpicked middle piece reaches a built station on the other picked piece.
+    let mut a = api();
+    a.set_cash(1e6);
+    let nodes = drawn(&mut a, &[0.0, 2000.0, 4000.0, 6000.0]);
+    let st = stations_at(&mut a, &[1850.0, 4150.0]);
+    let pick = [piece_at(&a, 1000.0, 0.0), piece_at(&a, 5000.0, 0.0)];
+    assert_eq!(a.construct(&[], &st[1..]), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(st[1]) && !a.w.net.edge_built[pick[1] as usize]);
+    assert_eq!(a.set_edges_level(&pick, 1.0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_level[st[1] as usize], 0);
+    assert_eq!(a.w.net.node_level[nodes[2] as usize], 0);
+    assert_eq!(a.w.net.node_level[st[0] as usize], 1);
+    assert_eq!(a.w.net.node_level[nodes[1] as usize], 1);
+    all_valid(&a);
 }
 
 /// Heights along `e` from node `from` every 10 m, in levels: (metres from `from`, level).
@@ -246,9 +281,114 @@ fn all_valid(a: &TrackApi) {
 /// - track beyond that curves: the ramp goes on the first straight it fits on (before the curve for one level, after it
 ///   for two), the shape and speed limit of that piece kept, on ordinary and on high-speed track;
 /// - a station at the end of the track just moves; a short piece from a station to a loose end moves whole.
-/// Its stations are joints themselves, as older saves hold them: only those ramp on the track beyond a pick.
+/// A station placed with the tool belongs to one of the pieces at the joint. Older saves also have joint stations.
 #[test]
 fn ramps_beyond_a_rebuilt_piece() {
+    let rebuilt = |length: f64, steps: &[f64]| {
+        let mut a = api();
+        a.set_cash(1e6);
+        drawn(&mut a, &[0.0, 2000.0, 2000.0 + length]);
+        let other = piece_at(&a, 2200.0, 0.0);
+        if length == 2000.0 {
+            let mut d = a.w.net.edge_data(other).unwrap();
+            d.pis = vec![
+                Pi::new(3000.0, 0.0, 0.0, Lv::of(0)),
+                Pi::new(3200.01, 0.0, 0.0, Lv::of(1)),
+                Pi::new(3400.0, 0.0, 0.0, Lv::of(1)),
+                Pi::new(3600.01, 0.0, 0.0, Lv::of(0)),
+            ];
+            let op = crate::track::wasm::test_util::lay_piece(&a.w.net, other, d);
+            a.w.apply_and_derive(op).unwrap();
+        }
+        stations_at(&mut a, &[1950.0]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let home = piece_at(&a, 1000.0, 0.0);
+        let original = a.w.net.edge_data(other).unwrap().pis;
+        let profile = a.w.net.edge_vert(other).to_vec();
+        for &l in steps {
+            assert_eq!(a.rebuild_pieces(&[home], &[], l, 0), 0, "{}", a.issues());
+            if l == 0.0 {
+                assert_eq!(a.w.net.edge_data(other).unwrap().pis, original);
+                assert_eq!(a.w.net.edge_vert(other), profile);
+            }
+        }
+        let q = a.rebuild_quote(&[home], &[], 2.0, 0);
+        assert_eq!((q[1], q[2], q[3]), (1.0, 1.0, 0.0), "{q:?}");
+        let cash = a.cash();
+        assert_eq!(a.rebuild_pieces(&[home], &[], 2.0, 0), 0, "{}", a.issues());
+        assert!((cash - a.cash() - q[0]).abs() < 1e-9);
+        all_valid(&a);
+        let pis = a.w.net.edge_data(other).unwrap().pis;
+        assert_eq!(&pis[2..], original);
+        (q, pis, a.w.net.edge_vert(other).to_vec())
+    };
+    for length in [2000.0, 550.0] {
+        let direct = rebuilt(length, &[]);
+        assert_eq!(rebuilt(length, &[1.0]), direct);
+        assert_eq!(rebuilt(length, &[1.0, 0.0]), direct);
+    }
+
+    for pick_home in [true, false] {
+        let mut a = api();
+        a.set_cash(1e6);
+        let joint = drawn(&mut a, &[0.0, 2000.0, 4000.0])[1];
+        let st = tool_station(&mut a, joint, 200, "S");
+        let (home, _) = a.w.net.anchor_of(st).unwrap();
+        let other = live(&a).into_iter().find(|&e| e != home).unwrap();
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let pick = [if pick_home { home } else { other }];
+        let q = a.rebuild_quote(&pick, &[], 1.0, 0);
+        assert_eq!((q[1], q[2], q[3]), (1.0, pick_home as u8 as f64, 0.0), "{q:?} {}", a.issue_kinds());
+        let beyond = beyond_of(&q);
+        if pick_home {
+            assert_eq!(beyond.len(), 1);
+            let (edge, from, length) = beyond[0];
+            assert_eq!((edge, from), (other, joint));
+            assert!((length - 302.0).abs() < 0.5, "{length}");
+        } else {
+            assert!(beyond.is_empty());
+        }
+        let cash = a.cash();
+        assert_eq!(a.rebuild_pieces(&pick, &[], 1.0, 0), 0, "{}", a.issues());
+        assert!((cash - a.cash() - q[0]).abs() < 1e-9);
+        assert_eq!(a.w.net.node_level[st as usize], pick_home as i8);
+        assert_eq!(a.w.net.node_level[joint as usize], pick_home as i8);
+        let profile = profile_from(&a, other, joint);
+        assert!(profile[..=10].iter().all(|&(_, h)| h == pick_home as u8 as f64));
+        assert_eq!(profile.last().unwrap().1, (!pick_home) as u8 as f64);
+        all_valid(&a);
+    }
+
+    let mut a = api();
+    a.set_cash(1e6);
+    let joint = drawn(&mut a, &[0.0, 2000.0, 4000.0])[1];
+    let st = tool_station(&mut a, joint, 200, "S");
+    let (home, _) = a.w.net.anchor_of(st).unwrap();
+    assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_built[home as usize]);
+    assert!(a.w.net.station_built(st));
+    for pick in [vec![home], live(&a)] {
+        a.set_edges_level(&pick, 1.0);
+        assert_eq!(a.w.net.node_level[st as usize], 0);
+        assert_eq!(a.w.net.node_level[joint as usize], 0);
+    }
+    all_valid(&a);
+
+    // Even a loose end cannot take the next station along when the ramp would reach its platform.
+    let mut a = api();
+    a.set_cash(1e6);
+    let joint = drawn(&mut a, &[0.0, 2000.0, 4000.0])[1];
+    joint_station(&mut a, joint, "West");
+    let east = stations_at(&mut a, &[2500.0])[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let pick = [piece_at(&a, 1000.0, 0.0)];
+    let q = a.rebuild_quote(&pick, &[], -3.0, 0);
+    assert_eq!((q[1], q[2], q[3]), (1.0, 0.0, 0.0), "{q:?}");
+    assert!(beyond_of(&q).is_empty());
+    assert_eq!(a.rebuild_pieces(&pick, &[], -3.0, 0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_level[east as usize], 0);
+    flat_at(&a, piece_at(&a, 3000.0, 0.0), 0);
+
     for level in [-2i8, 1] {
         let mut a = api();
         a.set_cash(1e6);

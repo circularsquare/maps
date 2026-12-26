@@ -297,7 +297,8 @@ export class BlueprintBox {
     this.overlay.renderer.setPickShapes(shapes.size ? shapes : null);
     const edges = hover ? bpHover.peek() : picked && !plain ? p.edges : [];
     const quote = picked ? rebuildQuote.peek() : null;
-    if (!n || !edges.length) {
+    const beyond = hover ? [] : quote?.beyond ?? [];
+    if (!n || (!edges.length && !beyond.length)) {
       this.overlay.renderer.setHighlight(null);
     } else {
       // (the lines of single tracks first, drawn single width: `strokesFromEdges`)
@@ -308,14 +309,14 @@ export class BlueprintBox {
         else if (l) pts.push(...l.on);
       }
       // Station ramps can extend beyond the pick.
-      if (quote && wv && !hover) for (const b of quote.beyond) {
+      if (wv) for (const b of beyond) {
         const e = edgeOf(wv, b.edge), a = n.edgePts.get(b.edge);
         if (a && e && e.lengthM > 0) pts.push(e.a === b.from ? spanOf(a, 0, b.m, e.lengthM) : spanOf(a, e.lengthM - b.m, e.lengthM, e.lengthM));
       }
       this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length));
     }
     // T-3059: the pieces a rebuild would refuse, in red over the pick (T-3088)
-    const refused = quote?.red ?? [];
+    const refused = quote?.refused ?? [];
     const rOnes: Float32Array[] = [], rPts: Float32Array[] = [];
     if (n && !bpHover.peek().length) for (const e of refused) {
       const l = pickedLines(e, true);

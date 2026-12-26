@@ -2619,11 +2619,15 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   constructed edges and stations change level (as `set_edges_level` does for blueprint) and double track changes
   between regular, high speed and tram (T-3088), in place, with the same edge, node and station ids, so lines,
   names and upgrades stay and no train is removed. **Stations go with the track** (T-3241, Anita 2026-11-11):
-  every station on the picked track takes the new level, picked or not. A station at an end of the pick ramps on
-  the track beyond it, outside the pick: the ramp (the piece's own length a level) starts 2 m past the platform's end, held by two
+  a station on the picked track goes with it, picked or not. At a joint this includes a platform on the picked
+  piece within one level's ramp length of the end. A station on the neighbouring piece stays, as does a built
+  station beside a blueprint pick. The ramp on the track beyond starts 2 m past the joint or the end of any
+  platform reaching over it. It uses the piece's own ramp length per level, or the shortest if needed on a piece
+  with no other ramps. It is held by two
   new vertices with no turn on a straight (as a bridge's; on high-speed track at its design radius, so no speed is
   lost) or by the corners up to one put on the new level, whichever changes less track, the shape kept. Where the
-  next piece has no room it moves whole and the ramp runs on through plain joints, up to 8 pieces. Track that
+  next piece has no room it moves whole and the ramp runs on through plain joints, up to 8 pieces. A piece
+  with a station on it can take the ramp before the platform but never moves whole outside the pick. Track that
   runs on to another station that moves, or back into the pick, moves whole; a short piece to a loose end moves
   whole with its end; a station at a dead end just moves. A station whose ramp has no room (a junction or a
   station that stays too close, constructed track beyond a blueprint pick) stays, and the picked piece ramps to it
@@ -2640,7 +2644,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   family get a platform their new kind allows (a tram stop's 20 to 80 m, a rail station's 60 m and up; a piece that
   would leave a station where the two meet is refused), and lines on it become tram or train lines by their stops, losing high-speed trains and
   taking the new kind's dwell and turnaround where they had the old kind's defaults. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
-  stations whose level or type changed and of every station whose track changed family, and of the track beyond
+  stations whose level at the platform middle or track type changed and of every station whose track changed family, and of the track beyond
   the pick as far as it changes (its track and road crossings over that stretch), as if built new at the new
   settings, with nothing back for the old (`TrackWorld::apply_priced` sets the charge), plus the trains the lines
   then need. The Select tool's bar does it ([ui-building.md](ui-building.md) "The Select tool").

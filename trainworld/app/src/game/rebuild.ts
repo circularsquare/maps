@@ -34,8 +34,6 @@ export interface RebuildQuote {
   refused: number[];
   /** T-5439: why picked pieces keep what they have, in words ("" for no such reason) */
   why: string;
-  /** Refused edges for the map highlight. */
-  red: number[];
   /** T-3241: track outside the pick that the ramps of the stations at its ends take: the edge, the node the
    * change starts at, and how far along the edge it reaches, m */
   beyond: { edge: number; from: number; m: number }[];
@@ -79,7 +77,6 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live
     stations: d[2],
     refused,
     why: kinds.length ? describeIssues(kinds, undefined, undefined, false, refusalSpec({ op: "rebuild", ...op })) : "",
-    red: refused,
     beyond,
     looks,
     v,

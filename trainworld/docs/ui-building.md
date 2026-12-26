@@ -1116,8 +1116,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   rail the other way. Every station on the picked track takes the new level, picked or not, and one at an end of
   the pick ramps on the track beyond it, outside the pick (T-3241, the rule in
   [track-and-service.md](track-and-service.md) "Rebuilding constructed track"): that stretch is drawn in the
-  pick's band as far as it changes, and counted in the hover's length, the question and the price. A piece the
-  track model refuses (no room to ramp to unpicked track or beyond a station, a crossing, a curve too tight for
+  pick's band as far as it changes, even when selecting normally, and counted in the hover's length, the
+  question and the price. A piece the track model refuses (no room to ramp inside it to an end that stays,
+  a crossing, a curve too tight for
   trains, track under a train line that would then run on tram track, one side of a station only) is **refused**: the quote names it, the map outlines it in red over the pick's band,
   and the hover and the question count it ("3 of 12 pieces can't change"); it stays as it was, and the rest
   ramps to it (T-3087). While choices stand, the changed pieces are drawn on the map at their new track type

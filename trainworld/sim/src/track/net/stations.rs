@@ -493,14 +493,17 @@ impl Network {
             return false;
         }
         let c = self.node_ports[n as usize].ends()[0];
-        let (e, at_b) = (c >> 1, c & 1 == 1);
+        self.anchors_at_end(n, c >> 1).next().is_some()
+    }
+    pub(crate) fn anchors_at_end(&self, n: u32, e: u32) -> impl Iterator<Item = u32> + '_ {
+        let at_b = self.edge_b[e as usize] == n;
         let len = self.edge_len[e as usize];
         let k = self.k_at(self.node_y[n as usize]);
         let reach = self.edge_ramps(e).per_level * k;
-        self.stops_cut_on(e).any(|st| {
-            let Some((_, mid)) = self.anchor_of(st) else { return false };
+        self.cuts_of(e).iter().filter_map(move |&(_, mid, st)| {
             let half = self.platform_len(st) as f64 / 2.0 * k;
-            if at_b { len - (mid + half) < reach } else { mid - half < reach }
+            let gap = if at_b { len - (mid + half) } else { mid - half };
+            (gap < reach).then_some(st)
         })
     }
     /// T-4037: where an anchor's platforms go on piece `e`, their middle at `mid`, for `one` (`StationData::one`):
