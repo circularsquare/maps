@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { parseSync } from '../app/node_modules/vite/dist/node/index.js';
 import { loadApp } from './lib.mjs';
 
 const {
@@ -39,29 +40,40 @@ const {
 
 const VALID_CLASSES = new Set(['preQueue', 'pass', 'preview', 'edit', 'wait', 'flush']);
 
-// Parse every ToClock["kind"] and query q.what directly from the protocol sources (no hand-kept second list).
-const protoEdits = readFileSync(new URL('../app/src/workers/protocolEdits.ts', import.meta.url), 'utf8');
-const protoWorked = readFileSync(new URL('../app/src/workers/protocolWorked.ts', import.meta.url), 'utf8');
 const workerSrc = readFileSync(new URL('../app/src/workers/clock.worker.ts', import.meta.url), 'utf8');
 
-const toClockIdx = protoEdits.indexOf('export type ToClock =');
-assert.ok(toClockIdx >= 0, 'ToClock union not found in protocolEdits.ts');
-const toClockSrc = protoEdits.slice(toClockIdx);
-
-const protocolKinds = new Set();
-for (const m of toClockSrc.matchAll(/\bkind:\s*"([^"]+)"/g)) {
-  // Ignore the `kind: 0 | 1 | 2 | 3` field inside `rebuildQuote` (not a string literal anyway)
-  protocolKinds.add(m[1]);
+// Payloads such as constructCost.target have their own kind. Only the union's direct property identifies a message.
+const declarations = new Map();
+for (const file of ['protocolEdits.ts', 'protocolWorked.ts']) {
+  const source = readFileSync(new URL(`../app/src/workers/${file}`, import.meta.url), 'utf8');
+  const { program, errors } = parseSync(file, source);
+  assert.deepEqual(errors, []);
+  for (const { declaration } of program.body) {
+    if (declaration?.id) declarations.set(declaration.id.name, declaration);
+  }
 }
-for (const [, name] of toClockSrc.matchAll(/^ *\| ([A-Z]\w*);?\r?$/gm)) {
-  const found = (protoEdits + protoWorked).match(new RegExp(`export interface ${name}\\s*\\{[^}]*?\\bkind:\\s*"([^"]+)"`));
-  assert.ok(found, `${name}'s kind not found in protocolEdits.ts or protocolWorked.ts`);
-  protocolKinds.add(found[1]);
+function members(type) {
+  if (type.type === 'TSTypeReference') return members(declarations.get(type.typeName.name));
+  if (type.type === 'TSInterfaceDeclaration') return type.body.body;
+  if (type.type === 'TSParenthesizedType') return members(type.typeAnnotation);
+  if (type.type === 'TSIntersectionType') return type.types.flatMap(members);
+  return type.members;
 }
-
-const queryStart = toClockSrc.indexOf('kind: "query"');
-assert.ok(queryStart >= 0, 'query variant not found in ToClock');
-const queryWhats = [...new Set([...toClockSrc.slice(queryStart).matchAll(/\bwhat:\s*"([^"]+)"/g)].map((m) => m[1]))];
+function field(type, name) {
+  const property = members(type).find((p) => p.key?.name === name);
+  assert.ok(property, `missing protocol property ${name}`);
+  return property.typeAnnotation.typeAnnotation;
+}
+function variants(union, name) {
+  return new Map(union.types.map((type) => {
+    const value = field(type, name).literal?.value;
+    assert.equal(typeof value, 'string', `expected a string literal for ${name}`);
+    return [value, type];
+  }));
+}
+const messages = variants(declarations.get('ToClock').typeAnnotation, 'kind');
+const protocolKinds = new Set(messages.keys());
+const queryWhats = [...variants(field(messages.get('query'), 'q'), 'what').keys()];
 assert.ok(queryWhats.length > 20, `expected >20 query variants, found ${queryWhats.length}`);
 
 // 1. Exact 1-to-1 coverage of ToClock["kind"] in CLOCK_MSG_CLASS (and T-5494 removed kinds absent).
