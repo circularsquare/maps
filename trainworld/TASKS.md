@@ -211,9 +211,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7921 [P2] {L:small-fixes} Line alerts show only once the game is sure (taking, 2026-12-26, agent t7921)
-  - Context: Anita 12-26 on 8800: a new line flashes 'no route' at the top before the game has really looked; often it goes once crossovers are considered or a route is found, and things move around. 'would be nice if we only showed these sorts of alerts once we are sure'. Covers every alert in the line panel.
-  - Goal: A new line shows no alert that goes away by itself, and nothing in the panel jumps
 - T-7922 [P1] {L:small-fixes} The station tool always shows its trip count
   - Context: Anita 12-26 on 8800: placing a station often shows no 'trips within 1km', with bubbles all around (Romont). It reads only the zone under the view's centre, and only once that zone's trips are answered. The code is as in 0.5.1.1; bubbles now come earlier than the count. Diagnosis and fix: notes/T-7922.md.
   - Goal: Where bubbles show within 1 km, the tag shows a count, across city borders too
@@ -793,13 +790,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes (taking, 2026-12-26, agent t7903)
-  - Context: landings 2 to 4
+- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
+  - Context: landings 3 (only a new fault fails a call) and 4 (one read for a line or a station, framed pictures); landing 5 waits to be judged a few days after landing 2
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7931 [P1] {L:landings} Cores are shared by real use, not reserved
+- T-7931 [P1] {L:landings} Cores are shared by real use, not reserved (taking, 2026-12-26, agent t7931)
   - Context: Anita 12-26, asked before. T-7551 only drops claims that do almost nothing for 10 minutes. On 12-26 all 14 cores were reserved and 5 to 7 used by those jobs, with others waiting: game checks reserve 3 and use about 1, Rust builds use about 2, each on cores nobody else may use. Being planned.
   - Goal: Jobs start whenever the 14 job cores really have room, Anita's 2 stay free, and timing runs still get cores to themselves
   - Other: notes/T-7551.md

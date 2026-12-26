@@ -1,0 +1,18 @@
+{
+  "release": "next",
+  "line": "",
+  "items": [
+    {
+      "id": "c001",
+      "text": "a new line no longer flashes “No route between these stops” before its trains are worked out",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7921",
+      "by": "t7921",
+      "at": "2026-12-26T21:40:30Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    }
+  ]
+}

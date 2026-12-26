@@ -2497,3 +2497,10 @@
 {"t": "2026-12-26T17:06:41Z", "name": "t7913", "tasks": ["T-7913"], "tree": "t7913", "trivial": "Two small tool fixes with the cause known."}
 {"t": "2026-12-26T17:45:31Z", "name": "t7914", "tasks": ["T-7914"], "tree": "t7914", "trivial": "About 2 lines, cause and fix worked out in notes/T-7914.md."}
 {"t": "2026-12-26T17:49:54Z", "name": "t7915", "tasks": ["T-7915"], "tree": "t7915", "trivial": "One timed check inside the smoke that already opens these saves; no new standing check file."}
+{"t": "2026-12-26T20:03:50Z", "name": "t7919", "tasks": ["T-7919"], "tree": "t7919"}
+{"t": "2026-12-26T20:20:16Z", "name": "t7923", "tasks": ["T-7923"], "tree": "t7923", "trivial": "One place shortens the text (board/build.py), bench_hold.ps1 gives a short name; about 20 minutes."}
+{"t": "2026-12-26T20:41:11Z", "name": "t7924", "tasks": ["T-7924"], "tree": "t7924"}
+{"t": "2026-12-26T20:43:55Z", "name": "t7790", "tasks": ["T-7790"], "tree": "t7790"}
+{"t": "2026-12-26T20:47:08Z", "name": "t7926", "tasks": ["T-7926"], "tree": "t7926", "trivial": "One helper that names the newest live release from the list deploy.py already writes, read in two places; about 20 minutes."}
+{"t": "2026-12-26T20:53:54Z", "name": "t7921", "tasks": ["T-7921"], "tree": "t7921"}
+{"t": "2026-12-26T21:35:57Z", "name": "t7931", "tasks": ["T-7931"], "tree": "t7931"}
