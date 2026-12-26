@@ -53,7 +53,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
-- T-7813 [P3] {L:world-tooling} The unused near-line fade is gone from the commute solve
+- T-7813 [P3] {L:world-tooling} The unused near-line fade is gone from the commute solve (taking, 2026-12-26, agent t7813)
   - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
   - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
   - Other: notes/T-7709-plan.md 'Follow-up B'
@@ -156,8 +156,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick (taking, 2026-12-26, agent t7777c)
-  - Context: Landings 1 and 3 are in: waypoint hovers on the big save's four longest lines cost 3 to 8 G instructions instead of 28 to 406, and a preview the pointer left no longer holds up a click. Landing 2 of notes/T-7777-plan.md is left. Track the line doesn't use is T-7805.
+- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
+  - Context: Nothing left to build: landing 2 of 2 is in. To close; T-7805 and T-7778 stay open for what it doesn't cover.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
   - Other: notes/T-7777-plan.md; T-7744 keeps the loops
 - T-7778 [P2] {L:edit-speed} A platform click for a stop is quick
@@ -291,7 +291,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7790 [P3] {L:demand-ideas} {after:T-7798 and T-6846} Domestic long trips switch to the two new rules (taking, 2026-12-26, agent t7790)
+- T-7790 [P3] {L:demand-ideas} {after:T-6846} Domestic long trips switch to the two new rules (taking, 2026-12-26, agent t7790)
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Domestic long trips (T-7600), landing C. It changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
@@ -309,6 +309,14 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Hers, 12-24: 'ok with 0.7 and 0.75', trips abroad too: 'yes i think so, consistent'. Step 2 of the switch days, on top of T-7790 in its tree (t7790), uncommitted there, never landed alone.
   - Goal: People in a country's richer regions make more of its faraway trips and people in poorer ones fewer, and the country's total stays
   - Other: Plan: notes/T-7600-income.md; notes/T-7600-joint.md section 4
+- T-7939 [P3] {L:demand-ideas} {after:T-7933} The game sends more domestic trips to holiday places
+  - Context: Step 3a of the switch, in tree t7790. The zone files already hold each holiday place's extra visitors, unread. The sim reads them, and the old resort rules leave the sim and the app. The rows of T-7790 and T-7933 must be made and copied before this starts, because it changes the row builder.
+  - Goal: The sim's tests pass with extra visitors in the zone files, and no old resort rule is left in the sim or the app
+  - Other: Plan: notes/T-7600-h3a.md
+- T-7940 [P3] {L:demand-ideas} {after:T-7939} Data, docs and wiki for domestic trips to holiday places
+  - Context: Step 3b of the switch, right after T-7939 in the same tree, by the same kind of builder. Python, docs, wiki and deletions. It needs no turn in the world queue; one rows run by the orchestrator follows it.
+  - Goal: New York - Orlando and Tokyo - Okinawa get about twice the trips they have after T-7933, and no country makes more trips because of its holiday places
+  - Other: Plan: notes/T-7600-h3b.md
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -408,6 +416,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
+- T-7941 [P2] {L:other-modes} Monorail pillars stay put on the ground when zooming (taking, 2026-12-26, agent t7941)
+  - Context: Anita 12-26: pillars shouldn't get closer together or farther apart on the ground as you zoom, and may fade out far away. Today they spread out and slide along the track when zoomed out, and so do the dashes on a busway.
+  - Goal: Pillars are 30 m apart and busway dashes 12 m at every zoom, and fade out where they would run together
+  - Other: Plan: notes/T-7941-plan.md. Same shader as T-7934
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -545,10 +557,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left: checks t1174 and edit-size, the AWS timing runs, and Rust tests that only run on request. t1174 finds trips 61 off, of 7.6 million, after a crashed calculation is replaced; cause unknown. Its patch and logs: artifacts/trainworld/scratch/t7592. Anita 12-23: get rid of any tests that only look at New York.
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
+- T-7938 [P2] {L:releases} A publish doesn't leave 18 GB on the drive
+  - Context: Each release build copies all packs (6.9 GB) and the upload leaves another 3.3 GB. freeze.py should link the packs (TW_LINK_PACKS=1, about 60 MB a build), deploy.py remove its upload folder after a good upload, and disk.py --prune old publish folders already online. Anita has been asked to clear old builds twice in three days.
+  - Goal: The drive keeps its free space through a release
+  - Other: notes/disk-2026-12-26.md
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-7750 [P2] {L:track-simplify} Removing a crossover never changes a track's direction
+- T-7750 [P2] {L:track-simplify} Removing a crossover never changes a track's direction (taking, 2026-12-26, agent t7750)
   - Context: From the bug fix review (T-7746): the game stopped making track two-way for turning on 12-04 (R12), but every load still guesses which directions to put back when a crossover goes. Track a player made two-way beside an automatic crossover may turn one-way after a reload; test that first.
   - Goal: The guess at load and the put-back are gone (about 260 lines), and a test shows a removed crossover leaves directions alone
   - Other: track lead, 12-26: the game sets no such direction today, so reconstruct_turnback_record and TurnbackRecord's contents can go (about 200 lines; wasm/turns.rs, crossovers.rs, saves.rs), see notes/T-7497-read-saves.md; notes/T-7746-crossovers.md family 1
@@ -630,7 +646,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a broken line the hover can't tell what's reachable; with Shift, 'Unreachable stop' shows above the one way hint (T-7793). Platform circles warn since landing 1.
   - Goal: An unreachable station says so on a broken line, and with Shift the hover says only what the click does
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7727 [P1] {L:track-rework} Crossovers for line edits, landing 2
+- T-7727 [P1] {L:track-rework} Crossovers for line edits, landing 2 (taking, 2026-12-26, agent t7727)
   - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
@@ -663,8 +679,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
   - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
   - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
-- T-7906 [P1] {L:track-rework} One-way track under a two-track station keeps its lines running (taking, 2026-12-26, agent t7906)
-  - Context: 0.5.2's release review, by reading, new since T-7764: one station across two single tracks, a line stops both ways on track 1. Making track 1 one way breaks the line; 0.5.1.1 moves the way back to the station's other track. runs.rs one_way_station is false when the other stop node serves that way, so kept_both keeps the old stop.
+- T-7906 [P1] {L:track-rework} One-way track under a two-track station keeps its lines running
+  - Context: Nothing left to build: landed with the full run. To close.
   - Goal: The way back moves to the station's other track, as in 0.5.1.1, whichever way track 1 points
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
