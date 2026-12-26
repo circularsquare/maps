@@ -187,6 +187,12 @@ pub(crate) fn tool_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) 
     a.last_stations()[0]
 }
 
+/// Click the platform line `l`'s way out ends at, which sets it there.
+pub(crate) fn set_end(a: &mut TrackApi, l: u32) {
+    let end = *a.w.net.line_runs(l)[0].last().unwrap();
+    assert_eq!(a.platform_stop(l, end.node, end.side as u32, end.place.unwrap() as u32), 0, "{}", a.issues());
+}
+
 /// T-6267: a line of three rows in a game of three at the default hours, built and run.
 pub(crate) fn three_row_line() -> (TrackApi, u32) {
     let mut a = api_bare();

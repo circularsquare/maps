@@ -133,7 +133,7 @@ impl TrackApi {
         self.w.net.line_ok(id) && self.w.net.line_exact[id as usize]
     }
     /// T-3980 / T-5416 §2.5: switch a rail line between simple and exact stops, one undoable edit that changes no run,
-    /// path or figure. On: every stop becomes `Pinned`. Off: every stop becomes `Auto` and asymmetric runs stay.
+    /// path or figure. On: every stop but an open end becomes `Pinned`. Off: every stop becomes `Auto` and asymmetric runs stay.
     pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if d.bus.is_some() || d.ferry.is_some() {
@@ -143,6 +143,7 @@ impl TrackApi {
             return 1;
         }
         d.exact = on;
+        let set = d.runs.each_ref().map(|run| run.last().is_some_and(|s| s.is_pinned()));
         // pinned where the runs stop now: an Auto stop's place may predate a reroute
         if on && !d.path.is_empty() {
             let back_p = self.w.net.back_run(id).map_or_else(Vec::new, |(_, p)| p);
@@ -161,6 +162,13 @@ impl TrackApi {
         if d.path.is_empty() {
             return self.commit_unrouted(id, &d, vec![], crossovers::EditKind::Priced);
         }
+        // an end the player set no platform at stays open to any: one platform turns fewer trains
+        for r in (0..2).filter(|_| on) {
+            let Some(stop) = d.runs[r].last().copied() else { continue };
+            let (_, end) = super::platforms::open_end(&self.w.net, &d, stop.node, stop.side);
+            if let Some(end) = end.filter(|e| e.visits().all(|(r, _)| !set[r])) { end.open(&mut d); }
+        }
+        d.sync_kept(&self.w.net);
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3980, T-5244, T-5416: a rail line's stops as stop points in running order, out and back, seven numbers each:

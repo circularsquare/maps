@@ -316,6 +316,7 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
 
     // Exact (picked platform): keeps to its own platform, X still laid
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::set_end(&mut a, l);
     a.w.settle_owed();
     assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == es));
     assert_eq!(picture_line_platforms(&a, es, l), 1);
@@ -835,9 +836,11 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_why(&a, Some(EndWhy::MissingCrossover));
 
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::set_end(&mut a, l);
     a.w.settle_owed();
     assert_why(&a, Some(EndWhy::Set));
     assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.undo(), 0, "{}", a.issues());
     a.w.settle_owed();
     assert_why(&a, Some(EndWhy::MissingCrossover));

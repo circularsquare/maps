@@ -100,24 +100,31 @@ fn heading(net: &Network, s: u32, side: u8) -> Option<f64> {
 
 pub(super) use crate::track::runs::leave_copy;
 
-struct OpenEnd {
+pub(super) struct OpenEnd {
     arrivals: [Option<usize>; 2],
     twins: [Option<(usize, usize)>; 2],
     lit: bool,
 }
 
 impl OpenEnd {
-    fn visits(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+    pub(super) fn visits(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.arrivals.iter().enumerate().filter_map(|(r, i)| i.map(|i| (r, i)))
     }
 
     fn copies(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.visits().flat_map(move |(r, i)| std::iter::once((r, i)).chain(self.twins[r]))
     }
+
+    pub(super) fn open(&self, d: &mut LineData) {
+        for (r, i) in self.visits() {
+            d.runs[r][i].pin = if d.exact { Pin::Any } else { Pin::Auto };
+            if let Some((rr, j)) = self.twins[r] { d.runs[rr][j].pin = Pin::Auto; }
+        }
+    }
 }
 
 /// Normal ends with extra room offer the same flexible tracks as exact ends.
-fn open_end(net: &Network, d: &LineData, s: u32, side: u8) -> (Vec<u8>, Option<OpenEnd>) {
+pub(super) fn open_end(net: &Network, d: &LineData, s: u32, side: u8) -> (Vec<u8>, Option<OpenEnd>) {
     if side >= 2 || !net.by_track(s) {
         return (vec![], None);
     }
@@ -1659,12 +1666,7 @@ impl TrackApi {
                 }
                 return Ok((d, EditKind::Removal, false));
             }
-            for (r, i) in end.visits() {
-                d.runs[r][i].pin = if d.exact { Pin::Any } else { Pin::Auto };
-                if let Some((rr, j)) = end.twins[r] {
-                    d.runs[rr][j].pin = Pin::Auto;
-                }
-            }
+            end.open(&mut d);
             return Ok((d, EditKind::Add, false));
         }
 

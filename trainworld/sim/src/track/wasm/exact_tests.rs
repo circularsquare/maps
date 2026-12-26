@@ -1065,6 +1065,7 @@ fn t6827_stop_clicks_never_change_ways() {
 #[test]
 fn t7152_exact_toggle_unrouted_and_stop_passed() {
     use crate::track::runs::{Pin, RunStop};
+    a_switch_keeps_the_line_running();
     let mut s = crate::track::wasm::test_util::scenes::double_line();
 
     // Unrouted two-stop line toggled to exact: no blank stops remain, all are Auto until first route.
@@ -1609,4 +1610,60 @@ fn t7864_ends_are_where_trains_turn() {
     assert!(line.end_at_turns(net).is_some());
     assert_eq!((&line.runs, &line.path, &line.back.as_ref().unwrap().path), (&right.runs, &right.path, &back));
     assert_eq!((&line.vias, &line.only), (&right.vias, &right.only));
+}
+
+/// T-7902: switching a line to exact stops and back changes only who picks its stops, also where a station is served one
+/// way only: its trains keep their stops, tracks, times and waypoints. A save with the other mode's list for the way back
+/// opens with the line running.
+fn a_switch_keeps_the_line_running() {
+    use crate::track::wasm::test_util::scenes::{piece_near, station_named, straight};
+    let mut s = straight(2, 9000.0, &[(300.0, "A"), (8700.0, "D")]);
+    // B has a platform on one track only and C on the other, so each serves one way
+    for (x, y, name) in [(2700.0, -2.0, "B"), (5700.0, 2.0, "C")] {
+        let e = piece_near(&s.a, x, 0.0);
+        s.a.set_station_one(&[x, y]);
+        assert_eq!(s.a.add_station(2, e, x, 0.0, 160, name.into()), 0, "{}", s.a.issues());
+    }
+    s.a.set_station_one(&[]);
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    let stops = ["A", "B", "C", "D"].map(|n| station_named(&s.a, n));
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+    let e = piece_near(&s.a, 7200.0, 0.0);
+    for slot in [0, 1] {
+        assert_eq!(s.a.add_line_via(l, e, slot, 0.5), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    let shown = |a: &mut TrackApi| {
+        a.settle_owed();
+        let net = &a.w.net;
+        let (d, svc) = (net.line_data(l).unwrap(), &a.w.svc.lines[l as usize]);
+        assert!(svc.ok && svc.running && !a.line_broken(l), "exact {}: the line stopped (ok {}, built {}, broken {})", d.exact, svc.ok, svc.built, a.line_broken(l));
+        assert_eq!(d.back.as_ref().unwrap().stops, d.return_rows(net).0);
+        assert_eq!(net.vias_now(l), d.vias, "exact {}: a waypoint counted along the old stops", d.exact);
+        let stops: Vec<Vec<_>> = d.runs.iter().map(|r| r.iter().map(|x| x.plat_key()).collect()).collect();
+        let vias: Vec<_> = d.vias.iter().map(|v| (v.run, v.piece, v.key, v.s)).collect();
+        (stops, d.path, d.back.unwrap().path, d.trains, svc.round_trip, vias)
+    };
+    let before = shown(&mut s.a);
+    assert_eq!(before.5.iter().map(|v| v.0).collect::<Vec<_>>(), [0, 1], "premise: a waypoint each way");
+    let mut lists = vec![];
+    for on in [false, true] {
+        lists.push(s.a.w.net.line_back[l as usize].clone().unwrap().stops);
+        assert_eq!(s.a.set_line_exact(l, on), 0, "{}", s.a.issues());
+        assert_eq!(shown(&mut s.a), before, "exact {on}");
+    }
+    assert_ne!(lists[0], lists[1], "premise: the two modes list the way back differently");
+
+    for (on, stale) in [(true, 1), (false, 0)] {
+        assert!(s.a.set_line_exact(l, on) <= 1);
+        let mut old = s.a.w.net.line_data(l).unwrap();
+        old.back.as_mut().unwrap().stops = lists[stale].clone();
+        s.a.w.net.put_line_with_service(l, Some(old), false).unwrap();
+        assert!(!crate::track::service::build_line(&s.a.w.net, l).ok, "premise: the old list stops the line");
+        let mut opened = api();
+        assert!(opened.load(&s.a.save()));
+        assert_eq!(shown(&mut opened), before, "opened, exact {on}");
+    }
 }

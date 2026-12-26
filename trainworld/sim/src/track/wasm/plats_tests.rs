@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
-use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of, tool_station};
+use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of, set_end, tool_station};
 use super::platforms::ANY_PLACE;
 use crate::track::wasm::test_util::scenes;
 
@@ -176,6 +176,7 @@ fn t6901_any_marks_the_platforms_it_uses() {
     };
     check(&mut a);
     assert_eq!(a.set_line_exact(l, true), 0);
+    set_end(&mut a, l);
     let (side, _) = any_button(&a, l, east).unwrap();
     assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0);
     check(&mut a);
@@ -184,13 +185,15 @@ fn t6901_any_marks_the_platforms_it_uses() {
     let (side, place) = check(&mut b);
     assert_eq!(b.platform_stop(l, east, side, place), 0);
     b.w.settle_owed();
-    assert!(b.line_platforms(l).chunks_exact(7).all(|r| r[6] != 2.0));
+    assert!(b.line_platforms(l).chunks_exact(7).filter(|r| r[0] as u32 == east).all(|r| r[6] != 2.0));
 }
 
 #[test]
 fn t6543_exact_end_uses_all_turning_room() {
     let scenes::DoubleLine { mut a, line: l, east, mid, .. } = scenes::double_line();
     assert_eq!(a.set_line_exact(l, true), 0);
+    assert!(any_button(&a, l, east).unwrap().1, "open after the switch, no platform was set");
+    set_end(&mut a, l);
     let (side, lit) = any_button(&a, l, east).unwrap();
     assert!(!lit);
     let open = |a: &mut TrackApi| {
@@ -217,6 +220,34 @@ fn t6543_exact_end_uses_all_turning_room() {
     b.w.settle_owed();
     assert_eq!(any_button(&b, l, east), Some((side, false)));
     assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 1);
+}
+
+/// T-7908 (R48): a line whose trains fill two platforms at its ends keeps them all when it is switched to exact stops and
+/// back, and an end the player set a platform at stays there.
+#[test]
+fn t7908_a_switch_leaves_ends_open() {
+    use crate::track::runs::Pin;
+    let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
+    let runs = |a: &mut TrackApi| {
+        a.w.settle_owed();
+        let svc = &a.w.svc.lines[l as usize];
+        (a.w.net.trains_of(l as usize), a.w.net.line_tph[l as usize], svc.end_places(&a.w.net, l as usize))
+    };
+    assert_eq!(a.set_line_row_trains(l, vec![40; 3]), 0, "{}", a.issues());
+    let before = runs(&mut a);
+    assert!(before.1[0] > 15.5, "premise: more trains than one platform turns: {before:?}");
+    for on in [true, false, true] {
+        assert_eq!(a.set_line_exact(l, on), 0, "{}", a.issues());
+        assert_eq!(runs(&mut a), before, "exact {on}");
+    }
+    assert_eq!(a.remove_exact_stop(l, 0, 1), 0, "{}", a.issues());
+    assert!(a.w.net.line_runs(l).iter().all(|r| r.last().unwrap().pin == Pin::Any), "a click elsewhere leaves the ends open");
+
+    let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
+    set_end(&mut a, l);
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let ends = a.w.net.line_runs(l).each_ref().map(|r| r.last().unwrap().pin);
+    assert_eq!(ends, [Pin::Pinned, Pin::Any]);
 }
 
 #[test]
@@ -263,6 +294,7 @@ fn t6902_any_end_turns_from_the_quicker_side() {
     let plan = a.plan_crossover(tail, [lo, hi], slots, 3, true, Fit::Normal).expect("east tail crossover");
     assert_eq!(a.commit(Op::Batch(plan.ops), EditMode::free(false)), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    set_end(&mut a, l);
     let old = *a.w.net.line_runs(l)[0].last().unwrap();
     let side1_place = a.w.net.side_places(east, 1)[0];
     assert_eq!(a.platform_stop(l, east, 1, side1_place as u32), 0, "{}", a.issues());

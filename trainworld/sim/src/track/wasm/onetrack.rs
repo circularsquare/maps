@@ -240,6 +240,7 @@ impl TrackApi {
                     d.sync_stops(net);
                     let balloon = d.balloon();
                     crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back_path.clone()], balloon, d.exact, &d.vias);
+                    d.sync_kept(net);
                     if !net.runs_off_path(&d.runs, [&d.path, &back_path], balloon) {
                         if d.runs != old_runs {
                             ops.push(Op::Line { id: l, data: Some(d) });

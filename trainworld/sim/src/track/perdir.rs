@@ -704,12 +704,12 @@ impl Network {
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
-            // Saves up to 0.5.1 list only the stops a loop's way back makes.
-            if crate::track::runs::exact_closed(&self.line_runs[i][0]) && !self.line_runs[i][1].is_empty() && self.line_back[i].is_some() {
-                let rows = self.line_data(l).unwrap().routed_back_stops(self, l);
-                let back = self.line_back[i].as_mut().unwrap();
-                if back.stops != rows {
-                    back.stops = rows;
+            // Saves up to 0.5.1 list only the stops a loop's way back makes, and later ones may hold a line switched to or
+            // from exact stops with the list it had before.
+            if !self.line_runs[i][1].is_empty() && self.line_back[i].is_some() {
+                let mut d = self.line_data(l).unwrap();
+                if d.sync_back(self) {
+                    self.line_back[i] = d.back;
                     self.line_vias[i] = self.vias_now(l);
                     changed = true;
                 }

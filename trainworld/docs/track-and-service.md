@@ -405,7 +405,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   so an undo puts it back); `back_run` reads only that store (and `None` for a line that runs once), and `build_run`
   builds the return run from it (a rail line runs only when all its track, stations and platforms are built; a loop that runs one way
   has no return run and needs none). On load and reload
-  (`Network::keep_backs`), any two-way rail line saved without a return — or with a stale one that fails the route check
+  (`Network::keep_backs`, which also lists each return's stops as the line's mode has them), any two-way rail line saved without a return — or with a stale one that fails the route check
   while the worked-out return passes — stores its return (`Network::partner_back`
   where every step is a valid move or turn, else the cycle router). A return that passes the route and gap
   checks stays put. After repairs, a running line whose return failed those checks or whose route was repaired
@@ -1882,7 +1882,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   out and back (`TrackApi::line_visits`: per visit the run, the stop's place in the list, the station the run stops at there
   and whether it stops or goes by). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
-  stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is
+  stop time, path, train or demand array (an end the player set no platform at stays open to any platform), and switching back restores the line's data exactly. What exact changes is
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). At a shared end of an open line the pin
   is stored once, on the arriving copy, and the departing copy mirrors it unpinned (`runs::share_ends`, `runs::end_pin`,

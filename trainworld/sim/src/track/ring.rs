@@ -396,9 +396,7 @@ impl LineData {
         let [out, back] = paths;
         self.path = out;
         self.back = Some(RoutedBack { stops: vec![], path: back });
-        self.sync_stops(net);
-        let stops = self.routed_back_stops(net, 0);
-        self.back.as_mut().unwrap().stops = stops;
+        self.sync_kept(net);
         Some(first)
     }
 

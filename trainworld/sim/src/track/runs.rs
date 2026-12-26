@@ -1514,16 +1514,38 @@ impl LineData {
                     // The runs are as they were, so nothing need route the line again: what is stored by a stop's place
                     // in the list moves with it here.
                     self.stops = stops;
-                    if self.back.is_some() {
-                        let rows = self.return_rows(net).0;
-                        self.back.as_mut().unwrap().stops = rows;
-                    }
-                    net.rehop_vias(self, rules);
+                    self.sync_places(net);
                     return;
                 }
             }
         }
         self.stops = stops;
+    }
+
+    /// `sync_stops` for an edit that keeps both paths: no routing follows to write the return's list and the waypoints'
+    /// hops, which count along the lists.
+    pub(crate) fn sync_kept(&mut self, net: &Network) {
+        self.sync_stops(net);
+        self.sync_places(net);
+    }
+
+    fn sync_places(&mut self, net: &Network) {
+        self.sync_back(net);
+        let (ones, vias) = (ones_of(net, &self.runs), self.vias.clone());
+        net.rehop_vias(self, crate::track::net::StopRules { ones: &ones, vias: &vias, ..crate::track::net::StopRules::NONE });
+    }
+
+    /// Write the stored return's list as `return_rows` has it, which the service matches it against: a normal line's has
+    /// the stops made only on the way out, an exact line's has not. Whether it differed.
+    pub(crate) fn sync_back(&mut self, net: &Network) -> bool {
+        if self.back.is_none() {
+            return false;
+        }
+        let rows = self.return_rows(net).0;
+        let back = self.back.as_mut().unwrap();
+        let differs = back.stops != rows;
+        back.stops = rows;
+        differs
     }
 
     /// Derive owned `ones` and `plats` from `self.runs` for one `StopRules` borrow.
