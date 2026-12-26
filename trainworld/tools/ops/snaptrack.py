@@ -87,12 +87,12 @@ def main(argv):
             granted = 2
         wasm_env = dict(env, TW_CORES=str(granted), CARGO_BUILD_JOBS=str(max(1, granted // 2)),
                         BINARYEN_CORES=str(max(1, granted // 2)), RAYON_NUM_THREADS=str(granted))
-        win_pin.pin_claimed(granted)
+        win_pin.tie()
         try:
             run([sys.executable, MAPS / "trainworld" / "tools" / "snap_wasm.py", "--if-light",
                  MAPS / ".tw-snap-track-target", MAPS / ".tw-snap-track-target-demand", APP], MAPS, wasm_env)
         finally:
-            win_pin.release_claimed()
+            win_pin.untie()
             subprocess.run([sys.executable, str(MAPS / "cores.py"), "release", "snaptrack"], cwd=str(MAPS), creationflags=NO_WINDOW, **child_io())
     for d in ("dist-new", "dist-old"):
         shutil.rmtree(APP / d, ignore_errors=True)

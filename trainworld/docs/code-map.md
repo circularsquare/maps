@@ -568,7 +568,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 
 ### Benches, deploy and tables
 
-- `perf_bench.mjs`, `edit_bench.mjs`, `fps_bench.mjs`, `bench_gate.mjs`, `perf_threads.ps1`: load/memory/edit/fps benchmarks and their shared core claim, NOISY stamp, dist identity/serving/page verification (`readDistIdentity`, `serveBenchDist`, `verifyBenchPage`), and hidden source-map decoder (`createSourceMapper`)
+- `perf_bench.mjs`, `edit_bench.mjs`, `fps_bench.mjs`, `bench_gate.mjs`, `perf_threads.ps1`: load/memory/edit/fps benchmarks and their shared core claim, whether a run's times count (`held`), dist identity/serving/page verification (`readDistIdentity`, `serveBenchDist`, `verifyBenchPage`), and hidden source-map decoder (`createSourceMapper`)
 - `diag_report.mjs`: reads player diagnostics downloads
 - `frontier.py`, `frontier_chart.py`, `frontier_fares.ts`, `frontier_shim.js`: mode frontier runner and chart
 - `deploy.py`, `packzip.py`, `keep_assets.py`, `r2_purge.py`: R2/website publish, pack gzip, asset retention, R2 cleanup
@@ -579,7 +579,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 
 ### ops/, aws/ and country/
 
-- `ops/bench_hold.ps1`: physical-core hold for timing runs
+- `ops/bench_hold.ps1`: physical-core hold for timing runs, the only thing that gives a job cores of its own
 - `ops/graphics_losses.py FOLDER` counts running graphics losses and startup refusals by build and device from `crashes.json` and `playtime.json`.
 - `perf_compare.mjs`: what `perf_bench.mjs compare` must find alike in two builds, the normal ranges and the verdict
 - `ops/laptop_bench.mjs`: the openings of `perf_bench.mjs compare --on laptop` on Anita's laptop over ssh (fit check, files, result, clean-up); `ops/own_job.mjs`: a process and all it starts end together, also when its ssh connection drops

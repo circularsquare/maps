@@ -254,18 +254,16 @@ def compile_modules(app, track_dir, demand_dir, granted):
 
 
 def build(app, track_dir, demand_dir, key):
-    win_pin.tie()  # pin_claimed ties too, but is skipped when the caller holds the claim (TW_CORES)
+    win_pin.tie()
     granted, claim_name = claim_cores()
     try:
-        if claim_name:
-            win_pin.pin_claimed(granted)
         compile_modules(app, track_dir, demand_dir, granted)
         verify(app, key)
         shared_lock.write_atomic(app / MARK, json.dumps(dict(source=key, **module_hashes(app))))
         put(app, key)
     finally:
         if claim_name:
-            win_pin.release_claimed()
+            win_pin.untie()
             release_cores(claim_name)
 
 

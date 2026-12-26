@@ -10,7 +10,8 @@
 #  1. picks the top whole physical cores (an SMT sibling pair counts as one core, so no outside thread shares a held
 #     core's other half), never physical core 0 (logical 0-1, hers). -Cores counts logical processors (default 4 = 2
 #     physical cores, the size the stored numbers were taken on); an odd number rounds up to whole cores.
-#  2. claims them in cores.py as 'benchhold' (waits up to -Timeout s for the ledger, then exits 2 and runs nothing).
+#  2. claims them in cores.py as 'benchhold', with --alone so no other job counts on them (waits up to -Timeout s for
+#     room, then exits 2 and runs nothing).
 #  3. starts the command line through cmd /c (no new window: it shares this console), pins it and every descendant to the held cores, and
 #     sets TW_CORE_HOLD=<count> and TW_CORE_MASK=<mask> for it: perf_bench and edit_bench then take the held cores
 #     instead of claiming again, and Chrome is pinned to them.
@@ -118,7 +119,7 @@ $null = Restore-State
 
 # ledger claim (the number printed last is what was granted; all of it is needed)
 $left = [Math]::Max(0, [int]($deadline - (Get-Date)).TotalSeconds)
-$claimOut = & python (Join-Path $maps 'cores.py') claim $held.Count $Name --pid $PID --timeout $left "bench hold: $($Cmd -join ' ')" 2>&1
+$claimOut = & python (Join-Path $maps 'cores.py') claim $held.Count $Name --pid $PID --alone $holdMask --timeout $left "bench hold: $($Cmd -join ' ')" 2>&1
 if ($LASTEXITCODE -ne 0 -or ([string]($claimOut | Select-Object -Last 1)).Trim() -ne [string]$held.Count) {
   & python (Join-Path $maps 'cores.py') release $Name | Out-Null
   Write-Output ("ledger would not give {0} cores: {1}" -f $held.Count, ($claimOut -join ' | ')); $lock.Dispose(); exit 2

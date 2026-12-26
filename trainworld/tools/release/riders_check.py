@@ -82,8 +82,9 @@ def build_both(old, new, dists, cleanup):
             sys.exit("no cores for riders builds")
         if claimed:
             stack.callback(snap8800.release_cores, "riders")
-            win_pin.pin_claimed(granted)
-            stack.callback(win_pin.release_claimed)
+            win_pin.pin_self()
+            win_pin.tie()
+            stack.callback(win_pin.untie)
         for key, value in snap8800.build_env(granted).items():
             if os.environ.get(key) == value:
                 continue

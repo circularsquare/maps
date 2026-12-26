@@ -24,7 +24,7 @@ import testroot  # noqa: E402
 
 
 class FigureClaimTests(unittest.TestCase):
-    def run_fake(self, *, reduction_error=None, build_error=False):
+    def run_fake(self, *, build_error=False):
         events = []
         name = "rust-" + os.path.basename(agent_cargo.TREE)
 
@@ -43,11 +43,6 @@ class FigureClaimTests(unittest.TestCase):
                 return
             self.assertEqual(cmd[4:7], [name, "--pid", str(os.getpid())])
             events.append(cmd[2:4])
-            if cmd[3] == "1":
-                self.assertEqual(cmd[7:9], ["--timeout", "0"])
-                self.assertGreater(kwargs["timeout"], 0)
-                if reduction_error:
-                    raise reduction_error
             return subprocess.CompletedProcess(cmd, 0, cmd[3])
 
         def fake_call(cmd, **kwargs):
@@ -60,23 +55,19 @@ class FigureClaimTests(unittest.TestCase):
                 mock.patch.object(agent_cargo, "master_game_json", return_value="master-json"), \
                 mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                 mock.patch.object(agent_cargo, "_find_lld_link", return_value=None), \
-                mock.patch.object(agent_cargo.win_pin, "pin_claimed", events.append), \
-                mock.patch.object(agent_cargo.win_pin, "release_claimed", lambda: events.append("unpin")), \
+                mock.patch.object(agent_cargo.win_pin, "tie", lambda: events.append("tie")), \
+                mock.patch.object(agent_cargo.win_pin, "untie", lambda: events.append("untie")), \
                 mock.patch.object(subprocess, "run", fake_run), mock.patch.object(subprocess, "call", fake_call), \
                 self.assertRaises(SystemExit) as exit_code:
             agent_cargo._run("figures", ["--rounds", "3"])
         self.assertEqual(exit_code.exception.code, 101 if build_error else 7)
         return events
 
-    def test_run_never_depends_on_reduction(self):
-        for error in (None, subprocess.CalledProcessError(2, "claim"), subprocess.TimeoutExpired("claim", 5), OSError()):
-            with self.subTest(error=error):
-                self.assertEqual(self.run_fake(reduction_error=error), [
-                    ["claim", "3"], 3, "build", 1, ["claim", "1"], ["built.exe", "--rounds", "3"], "unpin", "release",
-                ])
+    def test_the_builds_claim_covers_the_run(self):
+        self.assertEqual(self.run_fake(), [["claim", "3"], "tie", "build", ["built.exe", "--rounds", "3"], "untie", "release"])
 
     def test_build_failure_releases_without_running(self):
-        self.assertEqual(self.run_fake(build_error=True), [["claim", "3"], 3, "build", "unpin", "release"])
+        self.assertEqual(self.run_fake(build_error=True), [["claim", "3"], "tie", "build", "untie", "release"])
 
 
 class DemandTouchedTests(unittest.TestCase):
@@ -183,8 +174,8 @@ class TestPlanTests(unittest.TestCase):
                 with mock.patch.object(agent_cargo, "claim", return_value=2), \
                      mock.patch.object(agent_cargo, "seed_target"), \
                      mock.patch.object(agent_cargo.win_pin, "pin_self"), \
-                     mock.patch.object(agent_cargo.win_pin, "pin_claimed"), \
-                     mock.patch.object(agent_cargo.win_pin, "release_claimed"), \
+                     mock.patch.object(agent_cargo.win_pin, "tie"), \
+                     mock.patch.object(agent_cargo.win_pin, "untie"), \
                      mock.patch.object(agent_cargo, "sim_tree", side_effect=lambda: after if m_run.called or m_check.called and check_rc else "abc123"), \
                      mock.patch.object(agent_cargo, "sim_changed_files", return_value=list(changed)), \
                      mock.patch.object(agent_cargo, "stamp_matches", return_value=stamped), \
@@ -513,7 +504,7 @@ class TestPlanTests(unittest.TestCase):
 
 
 class WasmPlanTests(unittest.TestCase):
-    def test_landing_pins_through_compile_even_without_a_grant(self):
+    def test_landing_is_tied_through_compile_even_without_a_grant(self):
         testroot.make(self)
         for modules, script, grant, rc in [
             (["track", "demand"], "wasm:agent", 2, 1),
@@ -538,12 +529,12 @@ class WasmPlanTests(unittest.TestCase):
             with self.subTest(modules=modules), mock.patch.object(agent_cargo.subprocess, "run", ledger), \
                     mock.patch.object(agent_cargo, "_find_lld_link", return_value=None), \
                     mock.patch.object(agent_cargo, "run_cargo_captured", compile_wasm), \
-                    mock.patch.object(agent_cargo.win_pin, "pin_claimed", events.append), \
-                    mock.patch.object(agent_cargo.win_pin, "release_claimed", lambda: events.append("unpin")), \
+                    mock.patch.object(agent_cargo.win_pin, "tie", lambda: events.append("tie")), \
+                    mock.patch.object(agent_cargo.win_pin, "untie", lambda: events.append("untie")), \
                     self.assertRaises(SystemExit) as ex:
                 agent_cargo._run("landing-wasm", modules)
             self.assertEqual(ex.exception.code, rc)
-            self.assertEqual(events, ["claim", grant or 1, script, "unpin"] + (["release"] if grant else []))
+            self.assertEqual(events, ["claim", "tie", script, "untie"] + (["release"] if grant else []))
 
     def test_parse_wasm_args(self):
         self.assertFalse(agent_cargo.parse_wasm_args([]))
@@ -808,8 +799,8 @@ class Lnk1120RetryTests(unittest.TestCase):
                      mock.patch.object(agent_cargo, "claim", return_value=2), \
                      mock.patch.object(agent_cargo, "seed_target"), \
                      mock.patch.object(agent_cargo.win_pin, "pin_self"), \
-                     mock.patch.object(agent_cargo.win_pin, "pin_claimed"), \
-                     mock.patch.object(agent_cargo.win_pin, "release_claimed"), \
+                     mock.patch.object(agent_cargo.win_pin, "tie"), \
+                     mock.patch.object(agent_cargo.win_pin, "untie"), \
                      mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
                      mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]), \
                      mock.patch.object(agent_cargo, "demand_wasm_fresh", return_value=True), \

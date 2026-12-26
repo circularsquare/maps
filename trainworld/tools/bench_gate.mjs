@@ -1,4 +1,4 @@
-// What perf_bench, edit_bench, and fps_bench share: paths, core claims, NOISY stamp, dist serving/verification, and source-map decoding.
+// What perf_bench, edit_bench, and fps_bench share: paths, core claims, whether a run's times count, dist serving/verification, and source-map decoding.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -9,7 +9,6 @@ export const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const TREE = resolve(HERE, '../..');
 export const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+$/, '');
 export const TREE_NAME = TREE === MAPS ? null : basename(TREE);
-export const NOISY_OTHERS = 4;
 
 /** `asked` (--baseline, published) sets the stored numbers every tree's run is judged against: the main tree's only */
 export function refuseReferenceInTree(asked) {
@@ -18,30 +17,12 @@ export function refuseReferenceInTree(asked) {
   process.exit(2);
 }
 
-/** `--no-core-ledger`: every core counts as free and none is claimed, on a computer without cores.py (ops/laptop_bench.mjs) */
+/** `--no-core-ledger`: no core is claimed, on a computer without cores.py (ops/laptop_bench.mjs) */
 export const CORE_LEDGER = !process.argv.includes('--no-core-ledger');
 if (!CORE_LEDGER && existsSync(join(MAPS, 'cores.py'))) throw new Error('--no-core-ledger is for a computer without cores.py: this one shares its cores through it');
 
-/** cores.py total: false when the ledger is over the cap now, or was at any point since `since` (epoch s) */
-export const withinCap = (since) => !CORE_LEDGER || spawnSync('python', [join(MAPS, 'cores.py'), 'total', ...(since ? ['--since', String(since)] : [])], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status === 0;
-
-/** cores claimed by anyone, from the ledger (cores.py list's last line); null when unreadable */
-export function claimedNow() {
-  if (!CORE_LEDGER) return null;
-  const r = spawnSync('python', [join(MAPS, 'cores.py'), 'list'], { encoding: 'utf8', windowsHide: true, cwd: MAPS });
-  const m = /claimed (\d+) of cap (\d+)/.exec(r.stdout ?? '');
-  return m ? Number(m[1]) : null;
-}
-
-/** Cores claimed beyond the run's own, tracked at the start and the end: sample() at each, then stamp() */
-export function noiseWatch(own) {
-  const seen = [];
-  return {
-    sample() { const c = claimedNow(); if (c != null) seen.push(Math.max(0, c - own)); },
-    /** the most others seen when it was over the limit, else null */
-    stamp() { if (process.env.TW_CORE_HOLD) return null; /* cores held (bench_hold.ps1): other claims no longer share them */ const m = Math.max(0, ...seen); return m > NOISY_OTHERS ? m : null; },
-  };
-}
+/** whether this run has cores to itself, so its times count: a hold (ops/bench_hold.ps1), or a computer that runs nothing else */
+export const held = () => !!process.env.TW_CORE_HOLD || !CORE_LEDGER || process.platform !== 'win32';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const r1 = (x, d = 1) => (typeof x === 'number' ? Math.round(x * 10 ** d) / 10 ** d : x);

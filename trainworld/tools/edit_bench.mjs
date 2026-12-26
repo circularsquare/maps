@@ -14,8 +14,7 @@
 //   Without --url it times this tree's own app, on a Vite it starts on a free port and stops at the end.
 //   Inside .tw-trees/<name>/ --runs defaults to 1, the save to typical, and a run is diffed against master's stored lines
 //   (editbench/baseline.json) by itself, a lone sample against the baseline's first (T-4293). Only the main tree writes
-//   the baseline, with --baseline (replaces the file with this run's lines). A run with more than 4 other cores claimed at its start
-//   or end is stamped NOISY (n) on its lines.
+//   the baseline, with --baseline (replaces the file with this run's lines).
 //
 //   (default)        paused clock, trips final first: the edits' own wait
 //   --calculating    also a second pass (`--calculating only`: just that pass) in a game opened with the demand cache missing
@@ -41,8 +40,8 @@
 // the try that decided it (its edits found by the press's naming ticket), the first click apart from the later ones,
 // which wait on the ones before). The ledger is the main tree's notes/edit-ledger.jsonl, from any tree.
 //
-// Steady numbers: it claims cores in the root ledger (cores.py) and pins the Chrome and its workers to them, holds
-// a lock so two benches never run together, and records how busy those cores were before it started (`loaded`).
+// Steady numbers: it runs only on cores of its own (ops/bench_hold.ps1 -Run "node trainworld/tools/edit_bench.mjs ..."),
+// holds a lock so two benches never run together, and records how busy those cores were before it started (`loaded`).
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -50,7 +49,7 @@ import { ownerAlive } from '../checks/cores.mjs';
 import { setReadyWait } from '../checks/lib/ready.mjs';
 import { playerSave, PLAYER_SAVES } from '../checks/lib/player-saves.mjs';
 import { join, resolve } from 'node:path';
-import { TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
+import { TREE, MAPS, TREE_NAME, refuseReferenceInTree, held, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'edit-ledger.jsonl');
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'editbench');
@@ -1127,7 +1126,7 @@ async function main() {
   }
   const hash = String(opt('build', meta ? meta.label + '-' + meta.commit : hashNow()));
   const name = 'editbench-' + process.pid;
-  if (spawnSync('python', [join(MAPS, 'cores.py'), 'total'], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status !== 0) throw new Error('the cores ledger is over its cap: not measured (no measuring on an overbooked machine)');
+  if (!held()) throw new Error('not measured: an edit bench needs cores of its own. powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/edit_bench.mjs ..."');
   const drop = await takeLock();
   // T-5762: a landing's or agent's WASM build is light; the bench times the shipped profile
   if (!dist) {
@@ -1138,17 +1137,12 @@ async function main() {
   const cores = claim(want, name, 'edit_bench ' + hash, Math.min(want, 3));
   if (!cores) throw new Error('no free cores within 30 minutes: not measured');
   process.env.TW_CORES = String(cores);
-  // the quietest cores (above Anita's two), so another session's work on the machine lands on them least
-  const q0 = coreTimes(); await sleep(3000); const q1 = coreTimes();
-  const quietest = [...Array(q0.length).keys()].filter((i) => i >= 2).map((i) => [i, busyOn(q0, q1, [i])]).sort((a, b) => a[1] - b[1] || b[0] - a[0]).slice(0, cores).map(([i]) => i);
-  if (!process.env.TW_CORE_MASK) process.env.TW_CORE_MASK = String(quietest.reduce((m, i) => m | (1 << i), 0));
   const { openGame } = await import('../checks/lib/play.mjs');
   const { dismissLoadDialogs, pickFreePort, startVite } = await import('../checks/lib.mjs');
   const { corePlan } = await import('../checks/cores.mjs');
   const plan = corePlan();
-  const noise = noiseWatch(cores);
-  noise.sample();
-  const since = Math.floor(Date.now() / 1000);
+  const mask = Number(process.env.TW_CORE_MASK) || null;
+  const own = coreTimes().map((_, i) => i).filter((i) => !mask || mask & (1 << i));
   const RUN = hash + '@' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '-' + process.pid;
   const all = [];
   const splits = [];
@@ -1168,11 +1162,11 @@ async function main() {
       if (!existsSync(file)) throw new Error('no save ' + file);
       for (const [index, pass] of passes.entries()) {
         const t = Date.now();
-        // how busy the claimed cores are with nothing of ours running
+        // how busy the held cores are with nothing of ours running
         const c0 = coreTimes(); await sleep(2500);
-        const pre = plan ? busyOn(c0, coreTimes(), plan.cores) : null;
+        const pre = busyOn(c0, coreTimes(), own);
         const c1 = coreTimes();
-        log(`\n${sn} / pass ${index + 1} of ${passes.length} (${pass}): cores ` + (plan?.cores.join(',') ?? 'unpinned') + ', those cores ' + pre + '% busy before the game');
+        log(`\n${sn} / pass ${index + 1} of ${passes.length} (${pass}): cores ` + own.join(',') + ', those cores ' + pre + '% busy before the game');
         // calc: a flag no code reads, so the cached result of this save (or of the quiet pass before) is not found
         const query = pass === 'calc' ? { perfOff: 'nocache' + process.pid + '-' + Date.now() } : '';
         const banners = [];
@@ -1220,9 +1214,9 @@ async function main() {
             if (!(await loading(g)) && finalAtS === null) finalAtS = Math.round((Date.now() - t0) / 1000);
             log('  trips ' + (finalAtS === null ? 'were still calculating at the end of the pass' : 'went final ' + finalAtS + ' s into the pass (of ' + Math.round((Date.now() - t0) / 1000) + ' s): the edits after that ran quiet') + '; demand view v' + d.version + ', newest solve v' + d.newest);
           }
-          const busy = plan ? busyOn(c1, coreTimes(), plan.cores) : null;
+          const busy = busyOn(c1, coreTimes(), own);
           const rows = Object.entries(acc).map(([action, v]) => ({ action, median: r1(median(v), action.includes('px') ? 1 : 0), p90: r1(pct(v, 0.9), action.includes('px') ? 1 : 0), n: v.length, all: v.map((x) => r1(x, 1)) }));
-          const line = { run: RUN, date: new Date().toISOString().slice(0, 16), hash, label: opt('label', null), save: sn, pass, final, ...(pass === 'calc' ? { finalAtS } : {}), cores: plan?.n ?? null, mask: plan?.cores.join(',') ?? null, loaded: pre != null && pre >= 15, preBusy: pre, busy, workers: plan?.workers ?? null };
+          const line = { run: RUN, date: new Date().toISOString().slice(0, 16), hash, label: opt('label', null), save: sn, pass, final, ...(pass === 'calc' ? { finalAtS } : {}), cores: plan?.n ?? null, mask: own.join(','), loaded: pre >= 15, preBusy: pre, busy, workers: plan?.workers ?? null };
           for (const r of rows) all.push({ ...line, ...r });
           log(tableFrom(rows));
           log('  ' + Math.round((Date.now() - t) / 1000) + ' s, those cores ' + busy + '% busy over the game' + (g.pageErrors().length ? ', ' + g.pageErrors().length + ' page errors: ' + String(g.pageErrors()[0]).slice(0, 120) : ''));
@@ -1235,24 +1229,19 @@ async function main() {
         }
       }
     }
-    noise.sample();
   } finally { srv?.close(); vite?.child.kill(); release(name); drop(); }
-  const noisy = noise.stamp();
-  if (noisy) { log('\nNOISY: ' + noisy + ' other cores were claimed during the run (limit 4): report these numbers as noisy and stop'); for (const r of all) r.noisy = noisy; }
   if (TREE_NAME) for (const r of all) r.tree = TREE_NAME;
-  const fair = spawnSync('python', [join(MAPS, 'cores.py'), 'total', '--since', String(since)], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status === 0;
-  if (!fair) log('\nTHE CORES LEDGER WENT OVER ITS CAP DURING THE RUN: nothing appended to the ledger');
   const prior = readLedger();
   if (opt('baseline', false)) {
-    if (fair && !noisy) { writeFileSync(BASELINE, JSON.stringify(all)); log('\nbaseline written (' + all.length + ' lines): ' + BASELINE); }
-    else log('\nBASELINE NOT WRITTEN: ' + (noisy ? 'the run was noisy' : 'the cores ledger went over its cap'));
+    writeFileSync(BASELINE, JSON.stringify(all));
+    log('\nbaseline written (' + all.length + ' lines): ' + BASELINE);
   }
   if (TREE_NAME && existsSync(BASELINE)) {
     const bl = JSON.parse(readFileSync(BASELINE, 'utf8'));
     if (bl.length) { log('\nagainst master\'s baseline (' + bl[0].hash + ', run ' + bl[0].run + '):'); for (const l of compare(bl, all, bl[0].run)) log('  ' + l); }
   } else if (TREE_NAME) log('\nNO MASTER BASELINE (' + BASELINE + '): nothing to diff against');
   if (opt('compare', false)) { { const b = linesOf(prior, String(opt('compare'))); log('\nagainst ' + opt('compare') + (b.size ? ' (run ' + runOf([...b.values()][0]) + ')' : '') + ':'); } for (const l of compare(prior, all, String(opt('compare')))) log('  ' + l); }
-  if (!opt('no-ledger', false) && fair) {
+  if (!opt('no-ledger', false)) {
     mkdirSync(join(MAPS, 'trainworld', 'notes'), { recursive: true });
     appendFileSync(LEDGER, all.map((r) => JSON.stringify(r)).join('\n') + '\n');
     log('\n' + all.length + ' lines in notes/edit-ledger.jsonl for build ' + hash + ', run ' + RUN);

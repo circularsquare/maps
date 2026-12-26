@@ -56,6 +56,8 @@ second run, consider whether it was sized wrong, and tell her which.
   --bench-only "Measure NYC edit time"` (no `--files`), then `gemini_agent.py start <name> --model helium`. Its command:
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
   (same for `edit_bench.mjs`).
+- **Two trees compared side by side**: for counts or figures (`edit-work.mjs`) start both, with no hold. For seconds, one hold and one script that
+  starts both, each with `TW_CORES=3`: `bench_hold.ps1 -Cores 6 -Run "<script>"`; `perf_bench.mjs compare` is better where it fits.
 - A bench or measuring brief names only the commands the worker runs; never `reports.py show` (orchestrator-only, `tree_guard` refuses it and the worker stops on it).
 - A resume note after a run with more than 10 failures says so: agent_cargo.py's rerun-note check needs a NEW `## Before rerun N` section each time and reads its cause table only with leading pipes (`| cause | count | what to do |`).
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done. In the Claude app never tick its Worktree

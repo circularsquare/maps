@@ -143,7 +143,7 @@ class PinProcessWindowsTest(unittest.TestCase):
         res = win_pin.pin_process(child_pid, priority="above_normal", io_priority=None)
         self.assertTrue(res["pinned"], res)
 
-        expected_mask = win_pin.compute_allowed_mask(total_cores, 10) & sys_mask
+        expected_mask = sum(1 << c for c in win_pin.cores.job_cores(10, total_cores)) & sys_mask
         after = win_pin.query_process(child_pid)
         self.assertEqual(after["affinity"] & 0x3, 0)
         self.assertEqual(after["affinity"], expected_mask)
@@ -173,6 +173,26 @@ class PinProcessWindowsTest(unittest.TestCase):
         self.assertEqual(after["priority_class"], win_pin.BELOW_NORMAL_PRIORITY_CLASS)
 
         proc.communicate("go\n", timeout=30)
+
+    def test_a_build_and_its_child_run_on_every_job_core(self):
+        """CLAUDE.md "Sharing CPU cores": no job picks cores of its own, and none runs on Anita's."""
+        _run(CORES, "cap", "14")
+        script = (
+            "import subprocess, sys; sys.path.insert(0, sys.argv[1]); import win_pin; "
+            "sys.stdin.readline(); win_pin.pin_self(); win_pin.tie(); "
+            "print(win_pin.query_process()['affinity'], flush=True); "
+            "subprocess.run([sys.executable, sys.argv[1] + '/win_pin.py', '--query', '--json'], stdout=sys.stdout, creationflags=0x08000000)"
+        )
+        build = subprocess.Popen([sys.executable, "-c", "import os; print(os.getpid(), flush=True); " + script, str(WIN_PIN.parent)],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, creationflags=NO_WINDOW)
+        self.addCleanup(lambda: build.kill() if build.poll() is None else None)
+        pid = int(build.stdout.readline())
+        everything = win_pin.query_process(pid)["system_affinity"]
+        _set_affinity(pid, everything)      # this test may itself run on fewer
+        own, child = build.communicate("go\n", timeout=30)[0].splitlines()
+        want = sum(1 << c for c in win_pin.cores.job_cores(14, everything.bit_length()))
+        self.assertEqual((int(own), json.loads(child)["affinity"]), (want, want))
+        self.assertEqual(want & 0x3, 0)
 
     def test_start_hidden_pins_detached_cmd_and_child(self):
         with tempfile.TemporaryDirectory(prefix="tw-start-hidden-") as tmp:

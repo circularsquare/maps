@@ -42,6 +42,31 @@ class OneHold(unittest.TestCase):
             for args in (["-Timeout", "0", "-Run", "exit 0"], ["-Restore"]):
                 self.assertIn("another bench hold is running (pid 1 the first hold)", self.invoke(*args))
 
+    def test_two_holds_started_together_claim_one_after_the_other(self):
+        """CLAUDE.md "Sharing CPU cores": a timing run gets cores to itself. Both would take the same ones."""
+        root = self.script.parents[3]
+        (root / "cores.py").write_text("import pathlib, sys, time\n"
+                                       "if sys.argv[1] == 'claim':\n"
+                                       "    start = time.time()\n"
+                                       "    time.sleep(3)\n"
+                                       "    log = pathlib.Path(__file__).with_name(f'claim-{sys.argv[5]}')\n"
+                                       "    log.write_text(f'{start} {time.time()} {sys.argv[6:8]}')\n"
+                                       "    sys.exit(2)\n", encoding="utf-8")
+        holds = [subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.script),
+                                   "-Timeout", "60", "-Run", "exit 0"], env=self.env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, creationflags=subprocess.CREATE_NO_WINDOW) for _ in range(2)]
+        for p in holds:
+            self.addCleanup(lambda p=p: p.poll() is None and p.kill())
+        for p in holds:
+            out = p.communicate(timeout=60)[0]
+            self.assertEqual(p.returncode, 2, out)
+            self.assertIn("ledger would not give 4 cores", out)
+        logs = [f.read_text().split(" ", 2) for f in root.glob("claim-*")]
+        self.assertEqual(len(logs), 2, logs)
+        self.assertTrue(all("--alone" in asked for _, _, asked in logs), logs)
+        first, second = sorted((float(start), float(end)) for start, end, _ in logs)
+        self.assertGreaterEqual(second[0], first[1])
+
     def test_worker_verdict_before_lock(self):
         stub = self.script.parents[1] / "worker_allowlist.py"
         stub.write_text("import json, os, sys, pathlib\n"

@@ -12,7 +12,7 @@ ceiling/run_ceil.py | fixture | - | 0 | 2026-10-24 | data file read by a check
 ceiling/t1056_ceiling.rs | fixture | - | 0 | 2026-12-10 | data file read by a check
 chain.test.mjs | tool | - | 0 | 2026-12-21 | (no header comment)
 city-browser.mjs | tool | - | 0 | 2026-12-23 | A new city in the real app (T-364, from T-288's London check): a new game, a jump to the city's...
-cores.mjs | tool | - | 0 | 2026-12-22 | a check's Chrome keeps to its own CPU cores
+cores.mjs | tool | - | 0 | 2026-12-22 | a check waits here until the computer has room for it, then shares the job cores with every other job
 country_preflight.py | tool | - | 1 | 2026-12-17 | a country's preflight on its dry plan, in one call (docs/adding-a-country.md 3), with a picture
 deletes.mjs | tool | - | 6 | 2026-12-21 | the deletion-defined task gate
 deletes.test.mjs | tool | - | 0 | 2026-12-07 | node --test trainworld/checks/deletes.test.mjs

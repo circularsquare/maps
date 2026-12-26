@@ -29,7 +29,7 @@ start returns at once and the run goes on detached (agy, up to --timeout minutes
 then stopped; worker_clock.py). Its tree is
 maps/.tw-trees/<tree> (default: the name), made with agent-tree.mjs when --new-tree is given. With --task it marks
 the task on the board (tasks.py start). The run claims no cores of its own (T-5048): agent_cargo.py and the checks claim
-for what they run, and the --game test game claims the checks' core count only while it works (checks/cores.mjs).
+for what they run, the --game test game too (checks/cores.mjs).
 A refusal (a command rule, agent_cargo.py's gates) is the refused call's answer and the session goes on (T-5754); a
 report that arrives while sim/ changed since its last passing compile check (agent_cargo.py checked) goes back to the same
 session as a message (T-5755). Only the time limit or `stop` ends a session: warned first, then at the limit the same

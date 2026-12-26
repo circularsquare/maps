@@ -669,17 +669,13 @@ def figure_args(argv):
     return out
 
 
-def _request_cores(name, count, limits, note, **kwargs):
-    return subprocess.run([sys.executable, MAPS_CORES, "claim", str(count), name, "--pid", str(os.getpid()),
-                           *limits, note], stdout=subprocess.PIPE, text=True, creationflags=CREATE_NO_WINDOW, **kwargs)
-
-
 def claim(name, *, landing=False):
     limits = ["--min", "1", "--timeout", "10"] if landing else ["--min", "2"]
-    r = _request_cores(name, WANT, limits, "Rust build")
+    r = subprocess.run([sys.executable, MAPS_CORES, "claim", str(WANT), name, "--pid", str(os.getpid()), *limits, "Rust build"],
+                       stdout=subprocess.PIPE, text=True, creationflags=CREATE_NO_WINDOW)
     if r.returncode:
         if landing:
-            print("no core grant for the landing; rebuilding on one pinned core", file=sys.stderr)
+            print("no core grant for the landing; rebuilding with one job", file=sys.stderr)
             return 0
         sys.exit("no cores from the ledger (see above); not building")
     last = (r.stdout.strip().splitlines() or ["1"])[-1]
@@ -765,8 +761,8 @@ def _find_lld_link():
 def _cargo_env(jobs, target_dir=None):
     # wasm-pack's wasm-opt, rayon pools and Rust test binaries otherwise take every core, outside the claim.
     # Avoid RUSTFLAGS/-C codegen-units here: changing RUSTFLAGS alters Cargo fingerprints and invalidates
-    # .tw-trees/_seed/target whenever claimed cores vary (2 vs 3). Disjoint core pinning (win_pin.pin_claimed)
-    # hard-caps rustc LLVM threads and link.exe to the claimed cores with zero warm-seed cache impact.
+    # .tw-trees/_seed/target whenever claimed cores vary (2 vs 3). So rustc's LLVM
+    # threads and link.exe may use more than the claim, on the job cores only (win_pin.pin_self).
     s = str(jobs)
     env = dict(os.environ, CARGO_BUILD_JOBS=s, BINARYEN_CORES=s, RAYON_NUM_THREADS=s, RUST_TEST_THREADS=s)
     twpaths.dedupe_path(env, os.path.join(os.environ.get("USERPROFILE", ""), ".cargo", "bin"))
@@ -1560,7 +1556,7 @@ def warm_seed(argv):
 
         built_sim, built_commit = master_sim_info(maps)
         jobs = claim("rust-warm-seed")
-        win_pin.pin_claimed(jobs)
+        win_pin.tie()
         env = _cargo_env(jobs, target_dir=staging)
         sh = os.name == "nt"
         rc = 0
@@ -1578,7 +1574,7 @@ def warm_seed(argv):
                     print(f"warm-seed failed ({' '.join(cmd)}, exit {rc})", file=sys.stderr)
                     return rc
         finally:
-            win_pin.release_claimed()
+            win_pin.untie()
             subprocess.run([sys.executable, MAPS_CORES, "release", "rust-warm-seed"],
                            capture_output=True, creationflags=CREATE_NO_WINDOW)
 
@@ -1677,7 +1673,7 @@ def _build_binary(env, command, *args):
     return binary
 
 
-def run_figures(name, env, args):
+def run_figures(env, args):
     env["TW_GAME_JSON"] = master_game_json()
     argv = figure_args(args)
     try:
@@ -1685,12 +1681,6 @@ def run_figures(name, env, args):
     except subprocess.CalledProcessError as e:
         return e.returncode
 
-    # The build grant already covers the run. Never queue for a reduction or release it between phases.
-    win_pin.pin_claimed(1)
-    try:
-        _request_cores(name, 1, ["--timeout", "0"], "Trip figures", timeout=5, check=True)
-    except (OSError, subprocess.SubprocessError) as e:
-        print(f"Could not reduce the build claim, continuing on one core ({e})", file=sys.stderr)
     env["RAYON_NUM_THREADS"] = "1"
     sys.stdout.flush()
     # Named, or a windowless child prints nowhere when no console is attached.
@@ -1833,7 +1823,7 @@ def _execute(cmd, rest, cleanup):
         granted = claim(name, landing=landing)
     jobs = granted or 1
     try:
-        win_pin.pin_claimed(jobs)
+        win_pin.tie()
         env = _cargo_env(jobs)
         sh = os.name == "nt"
         rc = 0
@@ -1904,7 +1894,7 @@ def _execute(cmd, rest, cleanup):
                 with open(os.path.join(APP, "src", "wasm", ".sim-tree"), "w") as f:
                     f.write(built_from + "\n")
         elif cmd == "figures":
-            rc = run_figures(name, env, rest)
+            rc = run_figures(env, rest)
         else:
             try:
                 env["TW_GAME_JSON"] = master_game_json()
@@ -1912,7 +1902,7 @@ def _execute(cmd, rest, cleanup):
                 pass   # no master branch to read: the bins use the tree's own json
             rc = subprocess.call([cargo_exe(env)] + cargo_passthrough_args(rest), cwd=SIM, env=env)
     finally:
-        win_pin.release_claimed()
+        win_pin.untie()
         if granted:
             subprocess.run([sys.executable, MAPS_CORES, "release", name], capture_output=True, creationflags=CREATE_NO_WINDOW)
     sys.exit(rc)

@@ -61,8 +61,7 @@ A job starts only when all of these hold (status prints the first that doesn't):
   - no claim is waiting in cores.py (cores-waiting.json): claims coming in stop new starts; a running job finishes
   - the disk keeps MIN_FREE_GB free beyond the job's need_gb, a packs writer's room to rewrite packs; FLOOR_GB for any
     other job (REBUILDQ_MIN_FREE_GB overrides MIN_FREE_GB, for tests)
-  - the job's cores fit inside the world pool (cores.py POOLS["world"]) and the ledger has them free under the shared
-    cap
+  - the job's cores fit inside the world pool (cores.py POOLS["world"]) and there is room to start it (cores.py refusal)
   - a packs writer: no world run owns data/packs (no batch-*, gate-* or packs lock held) and 8800 isn't building
     (data/work/snapbuild.lock, snap8800.py)
   - nothing running shares one of its writes tags
@@ -537,15 +536,12 @@ def why_not(job, rows, world_cores=None):
     claims, _ = ledger.prune(claims)
     pool_cap = ledger.POOLS[WORLD_POOL]
     pool_held = ledger.claimed(claims, WORLD_POOL)
-    free = cap - ledger.claimed(claims)
     _, need = job_cores(job, world_cores)
     if need is None:
         return f"{job['id']} has no cores and world_cores is not set"
     if need > pool_cap - pool_held:
         return f"{WORLD_POOL} pool uses {pool_held} of {pool_cap}; it needs {need}"
-    if need > free:
-        return f"{free} of cap {cap} free; it needs {need}"
-    return None
+    return ledger.refusal(cap, claims, need, ledger.reading())
 
 
 def top_ready(rows):

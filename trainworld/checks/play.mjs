@@ -1,5 +1,5 @@
 // T-3666: a game kept open for probes. `start` opens it once in a headless Chrome of its own (a background
-// process, one per Vite port, claiming its cores from the ledger only while it works, T-5048); each later command runs in that open game and
+// process, one per Vite port, with one claim in the cores ledger for as long as it is open); each later command runs in that open game and
 // answers with one line of JSON in a few seconds, waiting on conditions, never fixed times.
 //
 //   node trainworld/checks/play.mjs start <city|file.save> --port 6195 [--cores 3] [--mode sandbox] [--run] [--ready <seconds>]
@@ -284,7 +284,7 @@ function killChrome(profile) {
 async function serve(conf) {
   const { launchGames } = await import('./lib/play.mjs');
   const { corePlan } = await import('./cores.mjs');
-  // Chrome stays pinned between commands, even when the lease is dropped after 8 quiet seconds.
+  // lazy: a blocking claim would leave the control port dead while it waits for room
   const plan = corePlan({ lazy: true }), lease = plan?.lease ?? null;
   const state = { port: conf.port, pid: process.pid, tree: TREE, what: conf.what, bannerTask: conf.bannerTask ?? null, openingBanners: [], phase: 'starting', startedAt: Date.now(), log: logPath(conf.port), token: randomBytes(12).toString('hex'), ctl: null, cores: plan?.n ?? null, profile: null };
   const save = (patch) => { Object.assign(state, patch); writeState(state); };
@@ -292,7 +292,6 @@ async function serve(conf) {
   save({});
 
   const coreWait = `${state.cores} free cores from the ledger (cores.py list shows the queue)`;
-  let inFlight = 0, quietSince = 0, ticking = false;
   let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded;
   const calls = { sim, editedAfter: null };
   const ready = new Promise((r) => { loaded = r; });
@@ -351,13 +350,7 @@ async function serve(conf) {
       busy = mine;
       let out;
       try {
-        const run = (async () => {
-          inFlight++;
-          try {
-            if (lease) await Promise.race([lease.take(), timeoutAt(deadline, () => coreWait)]);
-            return await handle(what, body, deadline);
-          } finally { inFlight--; }
-        })();
+        const run = handle(what, body, deadline);
         // a body still running at its timeout keeps the game for 10 s more at most
         run.finally(() => { if (busy === mine) { busy = null; done(); } }).catch(() => {});
         setTimeout(() => { if (busy === mine) { log(`${what}: still running 10 s past its timeout; the next call goes ahead`); busy = null; done(); } }, deadline - Date.now() + 10000);
@@ -410,17 +403,7 @@ async function serve(conf) {
     return g.page.evaluate(PAGE_EXPR, read);
   }
 
-  async function tick() {
-    if (ticking || stopping) return;
-    ticking = true;
-    try {
-      const working = inFlight > 0 || await g.page.evaluate(PAGE_BUSY).catch(() => true);
-      if (working) { quietSince = 0; if (!lease.held) lease.take().catch(() => {}); }
-      else if (lease.held) { quietSince ||= Date.now(); if (Date.now() - quietSince > 8000) { lease.drop(); quietSince = 0; } }
-    } finally { ticking = false; }
-  }
-
-  // stop after `idle` minutes unused, so a forgotten game does not hold its cores
+  // stop after `idle` minutes unused, so a forgotten game does not keep its memory
   setInterval(() => { if (Date.now() - lastUsed > conf.idle * 60000) { log(`unused for ${conf.idle} min`); shutdown(0); } }, 30000).unref();
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown(0));
 
@@ -435,7 +418,6 @@ async function serve(conf) {
     save({ phase: 'ready', loadS: Math.round((Date.now() - t0) / 100) / 10 });
     loaded();
     lastUsed = Date.now();
-    if (lease) setInterval(tick, 2000).unref();
   } catch (e) {
     log('failed:', e.message);
     // After start times out, the worker may only connect after the failure. Keep the control
@@ -447,12 +429,6 @@ async function serve(conf) {
     lease?.drop();
   }
 }
-
-/** whether the page is working: the clock runs, or the demand is not final (the same test as demandFinal) */
-const PAGE_BUSY = () => {
-  const d = window.twDemand, v = d?.view?.();
-  return !v || !v.final || !!d.client?.waiting || !!window.tw?.clock?.running?.peek?.();
-};
 
 /** a page expression's value as JSON text: Maps as objects, Sets and typed arrays as arrays, long lists cut */
 const PAGE_EXPR = async (src) => {

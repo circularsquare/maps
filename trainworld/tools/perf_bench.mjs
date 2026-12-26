@@ -14,8 +14,8 @@
 //
 // The saves are players' (checks/player-saves.json). Inside .tw-trees/<name>/ the default is typical and a run is diffed against master's stored numbers
 // (perfbench/baseline.json) by itself; only the main tree writes the baseline, with `run <dist> --label L --baseline`
-// (both saves, replaces those saves' lines). A run with more than 4 other cores claimed at its start or end is
-// stamped NOISY (n) in the output and its ledger line: report its numbers as noisy and stop.
+// (both saves, replaces those saves' lines). Times count only under a core hold (ops/bench_hold.ps1 -Run "node ... run ..."):
+// a bare run gives bytes and memory, and writes no ledger line and no baseline.
 //   node trainworld/tools/perf_bench.mjs compare <old> <new> [--saves typical] [--pairs 3] [--on laptop] [--first-open] [--setup]
 //                                                     two builds in turns: the only fair wall-clock. Each side a release (v0.5.0.6), a build's
 //                                                     folder, or the live game (https://anita.garden/trainsworld/). It makes the saves, checks that both sides are alike, times them
@@ -39,7 +39,7 @@
 // From the maps root or a tree; the ledger is always the main tree's. Builds go through checks/agent-tree.mjs; dists,
 // Cargo target dirs, saves and each run's full record live in the main tree's artifacts/trainworld/perfbench/. Each run
 // is a fresh headless Chrome with its own profile and by default 3 demand workers whatever the cores (compare: Auto, as Anita plays), so the work counts compare
-// however busy the machine is; the cores claimed in cores.py only decide how fast it goes.
+// however busy the machine is.
 import { spawn, spawnSync } from 'node:child_process';
 import { ownerAlive } from '../checks/cores.mjs';
 import { progress } from '../checks/lib/progress.mjs';
@@ -48,7 +48,7 @@ import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendF
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
-import { HERE, TREE, MAPS, TREE_NAME, FILE_HOSTS, onlyHosts, readOnly, readDrawn, verifyBenchPage, refuseReferenceInTree, noiseWatch, CORE_LEDGER, withinCap, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
+import { HERE, TREE, MAPS, TREE_NAME, FILE_HOSTS, onlyHosts, readOnly, readDrawn, verifyBenchPage, refuseReferenceInTree, CORE_LEDGER, held, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 import { PANS, PLACES, matchDemand, points } from '../checks/lib/memory.mjs';
 import { keptSave, PLAYER_SAVES } from '../checks/lib/player-saves.mjs';
 import { STATE } from '../checks/lib/reads.mjs';
@@ -849,11 +849,9 @@ function fetchSaves(items) {
 async function measure(dist, names, runs, name) {
   const cores = claim(WANT_CORES, name, 'perf_bench ' + names.join(','), Number(opt('min-cores', 3)));
   if (!cores) throw new Error('no ' + opt('min-cores', 3) + ' free cores within 30 minutes: not measured');
-  process.env.TW_CORES = String(cores);  // lib.mjs pins Chrome to them and claims no more
+  process.env.TW_CORES = String(cores);  // lib.mjs claims no more
   const srv = await serve(resolve(dist));
   const out = {};
-  const noise = noiseWatch(cores);
-  noise.sample();
   try {
     for (let i = 0; i < runs; i++) for (const n of names) {
       const t = Date.now();
@@ -863,9 +861,8 @@ async function measure(dist, names, runs, name) {
       (out[n] ??= []).push(summarise(rec));
       console.log('  ' + n + ' run ' + (i + 1) + ': ' + Math.round((Date.now() - t) / 1000) + ' s' + (rec.failed ? ' FAILED ' + rec.failed : ''));
     }
-    noise.sample();
   } finally { srv.close(); release(name); }
-  return { cores, out, noisy: noise.stamp() };
+  return { cores, out };
 }
 
 // ---------------------------------------------------------------------------------------------- compare
@@ -1010,17 +1007,14 @@ async function compareSave(name, sides, { pairs, laptop, firstOpen, setupOnly, w
   }
   if (!base.length) return refuse(['no pair finished: ' + record[name].dropped.map((d) => d.why[0]).join('; ')]);
   const dropped = record[name].dropped;
-  const spoiled = !laptop && !withinCap(Math.floor(since / 1000)) ? 'more cores were claimed than this PC may use while it ran' : null;
-  record[name].notFair = spoiled;
-  write();
-  console.log('\n' + report({ title: title + ', ' + base.length + (base.length === 1 ? ' pair' : ' pairs') + ' in turns on ' + (laptop ? 'the laptop' : 'this PC') + ', Cores on ' + (AS_PLAYERS.workers === 'auto' ? 'Auto' : AS_PLAYERS.workers), oldName: a.name, newName: b.name, base, head, machine, unfair: spoiled, live: sides.filter((s) => s.live).map((s) => s.name), notes: [
+  console.log('\n' + report({ title: title + ', ' + base.length + (base.length === 1 ? ' pair' : ' pairs') + ' in turns on ' + (laptop ? 'the laptop' : 'this PC') + ', Cores on ' + (AS_PLAYERS.workers === 'auto' ? 'Auto' : AS_PLAYERS.workers), oldName: a.name, newName: b.name, base, head, machine, live: sides.filter((s) => s.live).map((s) => s.name), notes: [
     workDone(a.name, base), workDone(b.name, head), ...sides.map((s) => s.name + ': kept out, so a test never counts as a player: ' + (untimed[s.key].facts.blocked.join(', ') || 'nothing asked for') + '.'),
     ...(laptop ? [] : ['Pictures: ' + [...new Set(sides.map((s) => untimed[s.key].picture))].join(' and ') + '.']), 'Data: ' + a.name + ' on ' + dataOf(a) + '. ' + b.name + ' on ' + dataOf(b) + '.',
     ...(dropped.length ? ['Dropped and run again: ' + dropped.length + ' (' + [...new Set(dropped.map((d) => d.why[0]))].join('; ') + ').'] : []),
     ...(base.length < pairs ? ['STOPPED after ' + base.length + ' of ' + pairs + ' pairs: too many runs did other work than before timing.'] : []),
     `The comparison took ${minutes()} minutes, waiting for free cores included.`,
   ] }));
-  return base.length === pairs && !spoiled;
+  return base.length === pairs;
 }
 
 async function compare() {
@@ -1042,7 +1036,6 @@ async function compare() {
   const file = join(HOME, 'compare-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '') + '.json');
   const record = { sides, machine: on, pairs, page: AS_PLAYERS, res: { base: {}, head: {} } };
   const write = () => writeFileSync(file, JSON.stringify(record, null, 1));
-  if (!withinCap()) throw new Error('the cores ledger is over its cap: not compared');
   let fine = true;
   try {
     for (const name of names) fine = await compareSave(name, sides, { pairs, laptop, firstOpen: !!opt('first-open', false), setupOnly, write, record }) && fine;
@@ -1075,26 +1068,23 @@ async function main() {
     const info = { build: id.build, commit: id.commit, wasm: id.wasm, bundle: id.bundle };
     touchDist(dist);
     const t = Date.now();
-    const since = Math.floor(Date.now() / 1000);
-    if (!withinCap()) throw new Error('the cores ledger is over its cap: not measured (Anita: no measuring on an overbooked machine)');
-    const { cores, out, noisy } = await measure(dist, names, runs, 'perfbench-' + label);
-    if (noisy) console.log('NOISY: ' + noisy + ' other cores were claimed during the run (limit 4): report these numbers as noisy and stop');
-    const fair = withinCap(since);
-    if (!fair) console.log('THE CORES LEDGER WENT OVER ITS CAP DURING THE RUN: nothing appended to the ledger');
+    const { cores, out } = await measure(dist, names, runs, 'perfbench-' + label);
+    const fair = held();
+    if (!fair) console.log('NO CORE HOLD: bytes and memory count, the times do not. Nothing written to the ledger (for times: tools/ops/bench_hold.ps1 -Run "...")');
     const ledger = readLedger();
-    const rows = names.map((n) => ({ date: new Date().toISOString().slice(0, 16), label, ...info, published: published === true ? null : published, save: n, cores, workers: WORKERS, ...combine(out[n]), ...(noisy ? { noisy } : {}), ...(TREE_NAME ? { tree: TREE_NAME } : {}) }));
+    const rows = names.map((n) => ({ date: new Date().toISOString().slice(0, 16), label, ...info, published: published === true ? null : published, save: n, cores, workers: WORKERS, ...combine(out[n]), ...(TREE_NAME ? { tree: TREE_NAME } : {}) }));
     if (opt('baseline', false)) {
       const b = readBaseline();
       for (const r of rows) if (!r.failed) b[r.save] = r;
-      if (fair && !noisy) { writeFileSync(BASELINE, JSON.stringify(b, null, 1)); console.log('baseline written for ' + rows.map((r) => r.save).join(', ') + ': ' + BASELINE); }
-      else console.log('BASELINE NOT WRITTEN: ' + (noisy ? 'the run was noisy' : 'the cores ledger went over its cap'));
+      if (fair) { writeFileSync(BASELINE, JSON.stringify(b, null, 1)); console.log('baseline written for ' + rows.map((r) => r.save).join(', ') + ': ' + BASELINE); }
+      else console.log('BASELINE NOT WRITTEN: the run had no core hold');
     }
     const base = TREE_NAME ? readBaseline() : {};
     for (const r of rows) {
       const ref = base[r.save] ? { ...base[r.save], label: 'master baseline ' + base[r.save].label } : lastPublished(ledger, r.save, r);
       r.flags = flags(r, ref);
       r.vs = ref ? ref.label : null;
-      console.log((r.noisy ? 'NOISY (' + r.noisy + ') ' : '') + line(r));
+      console.log(line(r));
       if (TREE_NAME && !base[r.save]) console.log('    NO MASTER BASELINE FOR ' + r.save + ' (' + BASELINE + '): ' + (ref ? 'judged against the last published line' : 'nothing to judge against'));
       else if (!ref && !r.published) console.log('    NO PUBLISHED LINE FOR ' + r.save + ' IN ' + LEDGER + ': nothing to judge against');
       for (const f of r.flags) console.log('    ' + f + '  (vs ' + ref.label + ')');

@@ -83,7 +83,7 @@ export async function tempProfile(prefix = 'tw-check-') {
  * @returns {Promise<{ ctx: import('playwright').BrowserContext, close: () => Promise<void>, profile: string }>}
  */
 export async function launchChrome({ prefix = 'tw-check-', profile, fresh = true, size = [1400, 900], args = GL, ...options } = {}) {
-  // T-4154: the claim comes first, so no Chrome exists before the cores it may use (a claim can wait at the cap for minutes)
+  // the claim and this process's pin come first: Chrome inherits the pin, and a claim can wait for room for minutes
   const plan = corePlan();
   const { chromium } = await playwright();
   const temp = profile ? null : await tempProfile(prefix);
@@ -91,13 +91,12 @@ export async function launchChrome({ prefix = 'tw-check-', profile, fresh = true
   else if (fresh) await rm(profile, { recursive: true, force: true });
   try {
     const ctx = await chromium.launchPersistentContext(profile, { executablePath: CHROME, headless: true, viewport: { width: size[0], height: size[1] }, args, ...options });
-    // T-2630: Chrome keeps to this check's cores, and the page to a matching worker count
     let unwatch = () => {};
     if (plan) {
       await ctx.addInitScript(workersInit(plan.workers));
-      const a = chromeAffinity({ profile, mask: plan.mask });
-      console.log(`      chrome pinned: ${a.count} processes, affinity ${a.masks.join(' ')}`);
-      unwatch = watchChrome({ profile, mask: plan.mask });
+      // (a timing run on Anita's laptop names its cores but leaves this process unpinned, so there is nothing to inherit)
+      if (process.env.TW_CORE_MASK) chromeAffinity({ profile, mask: plan.mask });
+      unwatch = watchChrome({ profile });
     }
     return { ctx, profile, close: async () => {
       try {

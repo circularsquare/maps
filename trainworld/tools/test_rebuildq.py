@@ -304,7 +304,7 @@ class WorldAllowance(unittest.TestCase):
         claims = [{"name": "cargo-t1", "cores": 6}, {"name": "t5900", "cores": 2}]
         got = self.why({"id": "j", "cores": 4}, cap=10, claims=claims)
         self.assertIsNotNone(got)
-        self.assertIn("2 of cap 10 free", got)
+        self.assertIn("waiting for 4 cores: cap 10, claimed 8", got)
 
     def test_exec_job_sets_world_pool_env(self):
         import subprocess

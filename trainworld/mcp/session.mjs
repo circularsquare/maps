@@ -63,7 +63,7 @@ const SEE_CLOCK = () => {
   };
 };
 
-/** Page-busy check for lazy core release (matches checks/play.mjs). */
+/** Page-busy check for lazy core release. */
 const PAGE_BUSY = () => {
   const d = window.twDemand, v = d?.view?.();
   return !v || !v.final || !!d.client?.waiting || !!window.tw?.clock?.running?.peek?.();

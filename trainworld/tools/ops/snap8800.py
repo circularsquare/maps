@@ -184,7 +184,7 @@ def main(argv):
         if granted is None:
             return 2
         if claimed:
-            win_pin.pin_claimed(granted)
+            win_pin.tie()
         env = build_env(granted)
         out = open(log, "w", encoding="utf-8", errors="replace") if log else None
         # CREATE_NO_WINDOW: started from a console-less parent, cmd would otherwise open a window on her screen
@@ -192,7 +192,7 @@ def main(argv):
                             creationflags=CREATE_NO_WINDOW).returncode
     finally:
         if claimed:
-            win_pin.release_claimed()
+            win_pin.untie()
             release_cores()
         lock.unlink(missing_ok=True)
         if out:
@@ -216,7 +216,7 @@ def main(argv):
                            cwd=str(MAPS), creationflags=CREATE_NO_WINDOW, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             print(f"walk: not asked ({e})")
-    # the old build, renamed by snapbuild.cmd: deleted here, since a delete started before release_claimed is cut short when
+    # the old build, renamed by snapbuild.cmd: deleted here, since a delete started before untie() is cut short when
     # this process ends, and deploy.py refuses a .tw-snap with a leftover folder in it
     for trash in (MAPS / ".tw-snap" / "trainworld" / "app").glob("dist-trash-*"):
         subprocess.run(["cmd", "/c", "rmdir", "/s", "/q", str(trash)], cwd=str(MAPS), creationflags=CREATE_NO_WINDOW)

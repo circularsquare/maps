@@ -160,7 +160,8 @@ def dedupe_path(env, *prepend):
 
 
 def ledgers():
-    """The shared core records: the ledger and its waiting list (cores.py), and the pinned cores (win_pin.py)."""
+    """The shared core records: the ledger and its waiting list (cores.py), and the cores that checks and
+    builds of trees from before T-7931 pinned themselves to (their tools still write it)."""
     m = maps()
     return {"cores": m / "cores.json", "waiting": m / "cores-waiting.json",
             "pins": m / "artifacts" / "trainworld" / "check-cores.json"}

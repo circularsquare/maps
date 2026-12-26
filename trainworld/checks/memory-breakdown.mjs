@@ -5,7 +5,7 @@
 //        [--pan na|asia|<lng,lat,zoom;...>] [--label name] [--qs "demandWorkers=2&..."] [--edit] [--snap] [--no-dump] [--port n]
 //   node trainworld/checks/memory-breakdown.mjs compare <alone label> <big label>
 // Its own Vite (dev server: about 30 MB a context above production, T-2485) and a headless Chrome with a throwaway
-// profile, 1400 x 900, pinned to TW_CORES_WANT cores (default 4) claimed by launchChrome; `?demandWorkers=auto`, so the
+// profile, 1400 x 900, with a claim of TW_CORES_WANT cores (default 4) by launchChrome; `?demandWorkers=auto`, so the
 // page's own pool rule runs (`--qs` overrides). --snap adds a heap snapshot summary of the page and the clock worker
 // (lib/heapsnap.mjs); --edit adds a stage 20 s into a train count edit.
 // Writes artifacts/trainworld/t5382/<label>.json.
