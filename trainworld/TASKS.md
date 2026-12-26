@@ -206,7 +206,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7867 [P3] {L:small-fixes} The schematic lists every city it can draw (taking, 2026-12-26, agent t7867)
+- T-7867 [P3] {L:small-fixes} The schematic lists every city it can draw
   - Context: With blueprints in two regions the diagram draws their lines, but the city list counts only built stations, so a region can't be chosen (Discord 1586176374450954323, probably 1585784642299236432). listedCities, ui/DiagramButton.tsx.
   - Goal: Every city with a line on the schematic can be chosen in its list
   - Other: notes/player-bugs-2026-12-24.md, Sixth look
@@ -703,7 +703,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
 - T-7892 [P1] {L:track-rework} {after:T-7864} Construct all leaves out automatic crossovers no line uses
   - Context: Comes with T-7864, so both go out together. Taking the last stop off an exact line can lay two crossovers though the line uses one. Closing Edit stops removes the spare, but Construct all with Edit stops open builds it: 40.1 paid, 20.1 is right.
-  - Goal: Construct all first drops automatic blueprint crossovers no line uses or waits for, in the same undo step, and the quoted cost leaves them out
+  - Goal: Construct all leaves out automatic blueprint crossovers no line uses or waits for, and so does its quote
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
