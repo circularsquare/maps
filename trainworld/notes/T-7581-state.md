@@ -48,7 +48,7 @@ brings each next landing with its plan, its check and its files.
 | Task | What | State |
 |---|---|---|
 | T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
-| T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | plan checked, can start now |
+| T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | landed 12-26 (8f1d2e01f), pictures looked at and fine: artifacts/trainworld/review/monorail-beam.png |
 | T-7883 | cable cars as track, stage 1 of 6 | design in notes/T-7883-track-design.md; plan to be written after T-7928 |
 | T-7930 | boats in the type table | design in notes/T-7581-simplify.md; plan to be written after T-7928 |
 | T-7595 | landing 2, a tram's riders | plan checked; after T-7692 and T-7694 |
