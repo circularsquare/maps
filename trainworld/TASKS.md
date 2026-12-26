@@ -255,10 +255,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
-- T-7858 [P1] {L:solve-speed} A new intercity line gets its intercity riders at once (taking, 2026-12-25, agent t7858)
-  - Context: Anita 12-25, playtesting: Indochina (2,590 km) had no intercity riders. Her diagnostics: the line left the network at 19:28:35 and came back at 19:28:38 while trips were being calculated; that solve ended as a city edit (19:28:43, final, no whole solve), so intercity riders came only with the idle refresh, 19:31:18. For 0.5.2.
-  - Goal: After an edit that adds or changes an intercity line, calculating trips ends only once its intercity riders are in
-  - Other: Save and diagnostics: artifacts/trainworld/scratch/t7858/
 - T-7859 [P1] {L:solve-speed} A stop put back costs a line no trains
   - Context: Found 12-25 comparing with live (T-7852): on 3 of 11 saves, 13 lines lose 6 to 100% of their trains in a period when a stop is taken off and put back; live loses none. New since live, from 12-24 between 11:50 and 17:59, likely T-7654. Must be in 0.5.2.
   - Goal: On the 160 cases compared, no line loses trains it keeps on live
@@ -680,7 +676,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
+- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764)
   - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Leung Choi Lane: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
@@ -715,8 +711,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
-- T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer (taking, 2026-12-25, agent t7847)
-  - Context: Track lead, 12-25: of the ten longest detours, opening the save makes 3 (Rybnik - Katowice 141 km for 1.8, polska line 54 31 for 1.5, game-day-324 line 76 41 for 2.3), the same in live 0.5.1.1. Tarnow - Kielce's way back is 646.6 km in live and 736.6 now; T-7618 (8409dc2c1) suspected, not tested. Code: wasm/mend.rs, turns.rs.
+- T-7847 [P2] {L:track-rework} Detours on old saves, landings 2 and 3
+  - Context: Landing 1 is in. Landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). Landing 3: a running line with a detour in a save from 0.5 on is routed again once, on existing track only. See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
 - T-7860 [P3] {L:track-rework} Repairing a broken line gives no takes another way warning (taking, 2026-12-25, agent t7860)
   - Context: Found 12-25 trying 8800: turning one-way track back to two-way says 'Line 2 takes another way' though the line is broken and the change repairs it. Split from T-7751 by the track lead's plan.
@@ -726,15 +722,23 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-25, after the gap tour: 'let trains run both ways there' is a poor hint, since often the track should be flipped. She wants it to send the player to the Direction view to see the problem.
   - Goal: A line broken by one-way track suggests changing track direction in Direction view
   - Other: Plan: notes/T-7862.md; must be in 0.5.2
-- T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and add stops
+- T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines
   - Need from Anita: a yes to R48's added words (landing 2 only)
-  - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and clicking a 4th stop adds a 5th and runs the loop twice. A stop is matched where the train first passes the station, even on the wrong track, and a click past an end keeps the old end's stop both ways.
-  - Goal: On her save the waypoint goes in, and a click adds only the stop clicked, with the loop run once
-  - Other: notes/T-7863-plan.md; after 0.5.2 unless she says otherwise
-- T-7864 [P2] {L:track-rework} An exact line's ends are where its trains turn
-  - Context: javer 12-25: a terminus badge stands on a station the line runs past, and line names use it. The page takes the first and last stop of the outward run as the ends, and on an exact line that split depends on which stops were clicked first. Same trains, four click orders, four pairs of ends.
-  - Goal: The same exact line shows the same ends however its stops were clicked, in names, on the diagram and as stop 1
-  - Other: notes/T-7864.md; plan to be written by the track lead
+  - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and a line that goes past a one-way station before stopping there breaks. The check after routing takes the stop where the train first passes. Planned and checked, one landing; the extra stop moved to T-7864.
+  - Goal: On her save the waypoint goes in, and Dzialkowcow to Lipowa runs round the loop
+  - Other: Plan: notes/T-7863-plan.md; one landing, after T-7764 (same files)
+- T-7864 [P2] {L:track-rework} In exact mode a click changes one stop
+  - Context: Anita 12-25: clicking a 4th stop added a 5th and ran the loop twice. javer 12-25: a terminus badge on a station the line runs past. Both come from cutting an exact line's ring of stops in two at the wrong places. Planned in two landings, the click and the ends; after T-7863.
+  - Goal: Every exact stop click changes one stop, and a line shows the same ends however its stops were clicked
+  - Other: Plan: notes/T-7864-plan.md; two landings, after T-7863
+- T-7868 [P1] {L:track-rework} Deleting one track of a double cuts the other
+  - Context: Found 12-25 in a player's Lisbon save. Deleting one track along several pieces of double at once leaves the kept track unjoined at up to every joint, though it looks whole. Lines break or go far around. Replayed on master; piece by piece is fine. The new minus button uses the same code.
+  - Goal: One delete along a stretch keeps every joint of the kept track, and saves already cut are joined again
+  - Other: notes/T-7868-plan.md
+- T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves
+  - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
+  - Goal: A station either way already stops at is not offered as passed
+  - Other: after T-7764 (same file)
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
