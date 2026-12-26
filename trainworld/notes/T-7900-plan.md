@@ -9,6 +9,8 @@ Code read on master. The answers below come from the WASM in `app/src/wasm/track
 parallel track working in more cases"; about two tracks 6.6 degrees apart: "i can't really get it to place anywhere"; then "i got it to work if i used a
 4 car+ station for some reason. it just didtn work with 3 car."
 
+**Anita, 12-26, on this plan and the new text:** "yeah that sounds good. not urgent to get this in."
+
 ## Cause
 
 `island_stretch` (`wasm/wedge.rs`) wants the part where both platforms face each other to be at least the shortest platform long: 60 m for
