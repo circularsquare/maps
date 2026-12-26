@@ -180,6 +180,8 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
   make it u could have just decided to not include it like once we are actually starting the process of deploying the update. not like a whole day
   before then"). A task that runs long or turns up faults keeps going; its risk to saves is weighed then, on what is built. Until then never tell
   her something is out because it may take too long.
+- **The next version's work starts as soon as anything is free** (Anita, 2026-12-25: "i dont want long periods of mostly dead time when we could be working"):
+  don't wait for the current update's last tasks. The current update has first call on slots, cores and files.
 - **Check in on blocking agents every 40 minutes**: ask each running agent that other work or a release waits on for a few lines of
   where it is (SendMessage a builder or helper; read a Codex or Gemini worker's log tail), without hurrying it; clear anything
   small that holds it.

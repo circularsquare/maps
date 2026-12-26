@@ -100,7 +100,7 @@ old `anitabuilder-track` database in her browser is left alone.
 ## Production files
 - `trainworld/sim/src/track/params.rs#TRACK_SPECS#NEXT_TRACK_SPECS#NEXT_TRAIN_TYPES#use_next_rules#TrackKind#TrainType#kind_tests` (new: NEXT_TRACK_SPECS, NEXT_TRAIN_TYPES, use_next_rules)
 - `trainworld/sim/src/app_tables.rs#render_ts`
-- `trainworld/sim/src/track/wasm/tram_tests.rs#t7694_next_rules_take_a_15_m_tram_curve` (new function)
+- `trainworld/sim/src/track/wasm/limits_tests.rs#t7694_next_rules_take_a_15_m_tram_curve` (new function)
 - `trainworld/app/src/game/trackSpecs.ts#*`
 - `trainworld/app/src/game/trackBuild.ts#*`
 - `trainworld/app/src/game/trackBuild.test.ts#*` (new)
