@@ -146,7 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
+- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick (taking, 2026-12-26, agent t7777c)
   - Context: Landings 1 and 3 are in: waypoint hovers on the big save's four longest lines cost 3 to 8 G instructions instead of 28 to 406, and a preview the pointer left no longer holds up a click. Landing 2 of notes/T-7777-plan.md is left. Track the line doesn't use is T-7805.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
   - Other: notes/T-7777-plan.md; T-7744 keeps the loops
@@ -358,7 +358,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route keeps ending at the station it was drawn to, also when that station was blueprint
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section
-- T-7692 [P2] {L:other-modes} {goal:T6} Each train type can have its own acceleration (taking, 2026-12-26, agent t7692)
+- T-7692 [P2] {L:other-modes} {goal:T6} Each train type can have its own acceleration
   - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
   - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
   - Other: Plan: notes/T-7692-plan.md
@@ -639,8 +639,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Two of the three single lines run now. C06 L415 needs a search four to eight times longer, about ten lines of code and a slower load; its way back would be twice as long. The update card names it. The card does not name qmdm82q3 L4, partly built: that save has no record of which lines ran in 0.4.
   - Goal: C06 L415 runs after loading if that costs other saves nothing, and the card names qmdm82q3 L4
   - Other: Landing 2 of notes/T-7554-plan.md, after 0.5.1 and T-7508. notes/T-7506.md causes 11, 13, 14, 15
-- T-7556 [P3] {L:track-rework} The Unreachable stop hover is right everywhere
-  - Context: Folds in T-7793: with Shift held over a stop reached one way, 'Unreachable stop' shows above 'Shift click to add a one way stop'. On a broken line the hover can't tell a reachable station, and platform circles never say it. click_path must say whether the station can be reached from any stop and back.
+- T-7556 [P2] {L:track-rework} The Unreachable stop hover is right everywhere
+  - Context: Platform circles never warn, and exact stops are only clicked there: on Anita's Krakow line, adding Dzialkowcow's northbound platform breaks the line, but the hover only says 'Add a stop at this platform'. Its answer already has no route. On a broken line the hover can't tell what's reachable. With Shift, 'Unreachable stop' shows above the one way hint (T-7793).
   - Goal: An unreachable station says so on a broken line and on platform circles, and with Shift the hover says only what the click does
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
 - T-7594 [P3] {L:track-rework} Deleting a line beside passing tracks settles the others immediately
