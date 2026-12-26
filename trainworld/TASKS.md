@@ -670,7 +670,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764b)
+- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
   - Context: On master and complete: a one-way station is served only the way its own platforms allow, the station on the other track takes its own click, and stand-ins stored in saves stay. Left: only the full Rust run after the merge; close the task when it passes.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
@@ -724,10 +724,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
-- T-7878 [P4] {L:track-rework} Narrower island platforms where the full width doesn't fit
-  - Context: On hold: Anita, 12-25: 'we dont necessarily need to lower the min width', 'no need to act yet'. How it works now is in the note: tracks must be 10 m apart, centre to centre, for a 6 m island.
-  - Goal: Only if she comes back to it
+- T-7878 [P3] {L:track-rework} Platforms as narrow as 4 m, less room past them
+  - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
+  - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
+- T-7881 [P3] {L:track-rework} New quad track runs ABAB, with a setting
+  - Context: Anita 12-25: players asked to set default track directions; she finds AABB quads confusing and the odd one out. A check in Settings, Game, on by default. Existing quads stay as they are.
+  - Goal: A new quad alternates directions unless the player turns that off
+  - Other: notes/T-7881-plan.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -856,11 +860,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7870 [P2] {L:checks} Parking leaves a tree alone while a run uses it (taking, 2026-12-25, agent t7870)
-  - Context: 12-25 20:55: the watch began to park t7806 ('ENOTEMPTY') while the landing agent's full Rust run was starting in it; the build folder went missing and the run was recorded as master not compiling, which held up landings. Parking judges by the last write an hour ago.
-  - Goal: A tree with a running process or core claim is never parked
-  - Other: agent-tree.mjs park, board/watch.py
-- T-7879 [P2] {L:checks} Closing a task reads its newest report, whoever built it
+- T-7879 [P2] {L:checks} Closing a task reads its newest report, whoever built it (taking, 2026-12-25, agent t7879)
   - Context: 12-25: finish --task refused T-7764 because it reads only the last Gemini or Astra report, never a Claude builder's hand-back. The retry limit in tasks.py also counts runs whose work landed, so T-7847 needed a diagnosis for nothing.
   - Goal: A task closes on its newest report, and landed runs don't count toward the retry limit
   - Other: tasks.py done, run_history.py, agent-tree.mjs finish
