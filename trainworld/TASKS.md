@@ -62,7 +62,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: notes/T-7709-plan.md 'Follow-up B'
 - T-7837 [P3] {L:world-tooling} Sites split between two map extracts are lost
   - Context: Counted 12-26 on 14 extracts (55 US and Canadian packs): only parks are lost, too few to matter, so no general fix. Nine campuses worldwide are split (Bristol, Lyon, Karlsruhe among them, about half their pack's students). They are in the caches now and go at each pack's next fresh read. Left: a small table that puts them back.
-  - Goal: A count by kind says whether it matters; if so, the closed rings an extract holds are kept
+  - Goal: Bristol, Lyon, Karlsruhe and the other six keep their campus when their pack is rebuilt
   - Other: notes/T-6921.md. Assembling relations across extracts was judged too heavy 12-25
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
