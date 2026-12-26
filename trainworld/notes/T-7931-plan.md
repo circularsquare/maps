@@ -134,6 +134,7 @@ So about 7 jobs instead of 5, and keeping 8 GB instead of 4 costs almost nothing
 - `trainworld/docs/orchestrator/agents.md`
 - `trainworld/docs/code-map.md`
 
+## By hand, outside trainworld
 Outside `trainworld/`: the worker edits and tests `cores.py` and `.gitignore` (add `cores.json.load` and `cores-waiting.json`) in its tree and leaves both uncommitted. The orchestrator lands them, and writes what a worker may not: `CLAUDE.md` and `trainworld/DECISIONS.md`.
 
 **`CLAUDE.md`, "Sharing CPU cores", the two bullets become:**
