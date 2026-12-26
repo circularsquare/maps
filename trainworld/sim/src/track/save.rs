@@ -509,6 +509,10 @@ const _: () = assert!(LEVEL >= END_STATIONS_LEVEL);
 /// load (`move_off_through_tracks`, no new bytes).
 pub const LOCALS_OUT_LEVEL: u32 = 110;
 const _: () = assert!(LEVEL >= LOCALS_OUT_LEVEL);
+/// First level whose lines hold no detour an older load's repairs stored; a save below it, but from after 0.4, has its
+/// lines with one routed again once on load (`relay_detours`, no new bytes).
+pub const DETOURS_LEVEL: u32 = 116;
+const _: () = assert!(LEVEL >= DETOURS_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

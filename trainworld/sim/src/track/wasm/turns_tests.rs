@@ -535,14 +535,14 @@ fn t7526_a_last_try_keeps_a_crossover_for_five_percent_or_a_minute() {
         assert_eq!(kept, usize::from(share || minute), "{past} m past B, saves {saved} s, {saves}");
     }
 
-    // T-7847: a repaired line's last try stays only where it is quicker and no other line breaks.
+    // T-7847: a repaired line's last try stays only where it is quicker and shorter, and no other line breaks.
     let mut a = scene(5000.0);
     let stops = a.w.net.line_stops(0).to_vec();
     add_line(&mut a, 1, stops[0], stops[1]);
     let mut laid = Laid::default();
     assert!(a.try_turns(0, Some((true, MidRun::LastTry)), &mut laid, |_, _| true) && a.w.net.check_line(1).is_ok());
     let now = secs(&a);
-    let keeps = |a: &TrackApi, was: f64| a.keeps_mend(0, &laid, &[true; 2], Some(RouteCost::new(false, was)));
+    let keeps = |a: &TrackApi, was: f64| a.keeps_mend(0, &laid, &[true; 2], Some((RouteCost::new(false, was), f64::INFINITY)));
     assert_eq!([now - 1.0, now + 1.0].map(|was| keeps(&a, was)), [false, true]);
     a.w.allow_invariant_breaks();
     let mut d = a.w.net.line_data(1).unwrap();
@@ -555,6 +555,42 @@ fn t7526_a_last_try_keeps_a_crossover_for_five_percent_or_a_minute() {
         assert_eq!(a.load_mended(), [0, 1], "{far:?}");
         assert!([0, 1].iter().all(|&l| !a.line_broken(l)), "{far:?}: both lines run, {}", a.issues());
         assert!(laid == usize::from(short) && back.iter().all(|&m| (m < far[1]) == short), "{far:?}: {laid} crossovers at the fork, {back:?} m back");
+        if short {
+            check_saved_detours(a);
+        }
+    }
+}
+
+/// T-7847: a 0.5 save holding lines 0 and 1 on a long way round takes line 0 to the short one on existing track, once.
+/// Line 1 has a platform the player picked, so it keeps its way.
+fn check_saved_detours(mut a: TrackApi) {
+    use crate::track::save::DETOURS_LEVEL;
+    let trip = |a: &TrackApi, l: u32| -> f64 { a.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
+    let short = [0, 1].map(|l| trip(&a, l));
+    let net = &a.w.net;
+    let around = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).max_by(|&x, &y| net.edge_len[x as usize].total_cmp(&net.edge_len[y as usize])).unwrap();
+    (a.auto_crossovers, a.auto_turnbacks) = (false, false);
+    for l in [0, 1] {
+        assert!((0..2).any(|slot| a.add_line_via(l, around, slot, 0.5) == 0), "{}", a.issues());
+        let mut d = a.w.net.line_data(l).unwrap();
+        d.vias.clear();
+        if l == 1 {
+            d.runs[0][1].pin = crate::track::runs::Pin::Pinned;
+        }
+        a.w.net.set_line(l, Some(d)).unwrap();
+    }
+    a.w.derive_pending();
+    let long = [0, 1].map(|l| trip(&a, l));
+    assert!([0, 1].iter().all(|&l| !a.line_broken(l) && a.w.net.line_constructed(l) && long[l as usize] > short[l as usize] + 2000.0), "{short:?} > {long:?} m, {}", a.issues());
+    let (save, laid) = (a.save(), singles(&a).len());
+    for (level, want) in [(DETOURS_LEVEL - 1, [short[0], long[1]]), (DETOURS_LEVEL, long)] {
+        let mut b = api();
+        b.set_auto_crossovers(true);
+        b.set_load_level(level);
+        assert!(b.load(&save));
+        let got = [0, 1].map(|l| trip(&b, l));
+        assert!([0, 1].iter().all(|&l| !b.line_broken(l as u32) && (got[l] - want[l]).abs() < 1.0), "level {level}: {got:?} m, want {want:?}");
+        assert_eq!((singles(&b).len(), b.load_changes(&[0, 1])), (laid, vec![]), "level {level}");
     }
 }
 

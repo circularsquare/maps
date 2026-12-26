@@ -1045,7 +1045,7 @@ impl Fork {
     }
 }
 
-/// Two lines from B to stops at `far` as a 0.4 save holds them, loaded: neither has a way back, and a single from the
+/// Two lines from B to stops at `far` as a 0.4 save holds them, loaded: neither has a way back, and the track from the
 /// double's west end round to B is a long one. Returns the game, the crossovers at the fork and each line's way back, m.
 pub(in crate::track::wasm) fn load_detour(far: [f64; 2]) -> (TrackApi, usize, [f64; 2]) {
     use crate::track::wasm::test_util::{at_node, auto_off};

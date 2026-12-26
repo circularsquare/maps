@@ -1465,7 +1465,7 @@ fn a_load_repair_leaves_a_drawn_leg_planned() {
     let was = host(&a);
     assert_eq!((was.0.as_slice(), was.1), (&[drawn][..], 2));
 
-    a.relay_load_lines(vec![l], crate::track::wasm::crossovers::MidRun::UntilClosed);
+    a.relay_load_lines(vec![l], Some(crate::track::wasm::crossovers::MidRun::UntilClosed));
     a.w.rebuild_service();
     assert!(a.line_running(l) && a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "the line runs after the load, on built track");
     assert!(!a.w.net.edge_built[drawn as usize], "the drawn crossover is still planned");

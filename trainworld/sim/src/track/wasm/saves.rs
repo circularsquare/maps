@@ -343,7 +343,7 @@ impl TrackApi {
                     routed.extend(self.far_end_lines());
                 }
                 routed.retain(|l| self.mend.mended.binary_search(l).is_err());
-                self.relay_load_lines(routed, super::crossovers::MidRun::UntilClosed);
+                self.relay_load_lines(routed, Some(super::crossovers::MidRun::UntilClosed));
                 // Both old cycles and relayed lines need their original joins to place turnbacks.
                 if self.w.net.conns_old {
                     let broken = self.broken_by_joins(Network::settle_old_joins);
@@ -368,7 +368,7 @@ impl TrackApi {
                 if level < save::LOCALS_OUT_LEVEL {
                     self.move_lines_once(move_off_through_tracks);
                 }
-                self.relay_detours();
+                self.relay_detours(level > save::LEGACY_04_LEVEL && level < save::DETOURS_LEVEL);
                 if level <= save::LEGACY_04_LEVEL {
                     self.build_old_returns();
                 }

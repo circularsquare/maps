@@ -34,7 +34,7 @@ fn visit_s(run: &crate::track::service::Run, k: usize) -> Option<f64> {
         .map(|v| v.s)
 }
 
-fn cycle_len_m(net: &Network, cycle: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> f64 {
+pub(in crate::track::wasm) fn cycle_len_m(net: &Network, cycle: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> f64 {
     let e = net.shunt_m(&cycle.runs);
     (0..2)
         .filter(|&r| !runs[r].is_empty())

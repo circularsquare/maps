@@ -458,7 +458,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   save's track joins are converted, and may then get a crossover anywhere an edit would lay one.
   Once the line has a round trip, that last try keeps another crossover only if it also makes the trip at least 5% or a minute shorter.
   A repaired line that still takes a detour once the load's track steps are done gets the same last try, kept only if its
-  round trip is quicker.
+  round trip is quicker and shorter. A save from 0.5 (save levels 42 to 115) doesn't say which lines were repaired, so every
+  built line in it with a detour is routed again once, on existing track and by the same rule, unless the player picked a
+  platform, a one-way stop, Exact stops or a waypoint on it or removed a crossover.
   A working real turn stays even if it runs slowly. A line still without a cycle loads broken, as it would in a new game,
   except a loop set both ways whose track goes around only one way, which is set One way (E26).
   0.4 served a middle stop on one-way track once a round trip and stored no mark, so it loads as a one-way stop on the

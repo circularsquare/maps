@@ -1513,7 +1513,7 @@ fn t7422_load_repair_keeps_running_line_on_built_route() {
             crate::track::wasm::test_util::auto_off(&mut a);
         }
         assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "runs on the slower built arc");
-        a.relay_load_lines(vec![l], crate::track::wasm::crossovers::MidRun::UntilClosed);
+        a.relay_load_lines(vec![l], Some(crate::track::wasm::crossovers::MidRun::UntilClosed));
         a.w.rebuild_service();
         assert!(bypass.iter().all(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize]), "the bypass stays blueprint");
         assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "the line keeps running, crossovers {crossovers}");
