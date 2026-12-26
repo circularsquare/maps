@@ -11,21 +11,19 @@ It changes games people have, so it is under the switch: today's rules keep both
 
 ## Steps
 
-1. **params.rs**: `TrainSpec` gets `account_scale: f64`, "The share of a car's riders one of its cars takes in the boarding account; the same as
-   `riders_scale` but for today's tram". 1.0 in every row of today's; the next set's tram row is `account_scale: 0.75`. `app_tables.rs` writes it as `accountScale`, so
-   `NEXT_CHANGES` carries it. T-7795 (delete the switch) deletes the field and reads `riders_scale` in its place: one line added to its plan's list, in the report.
+1. **params.rs**: `riders_scale` says 1.0 in today's tram row and 0.75 in the next set's (T-7694's `NEXT_` rows; `NEXT_CHANGES` carries it to the app). No new field: nothing in the game reads `riders_scale` today, and it now means the riders a car takes when they board.
+   The trip model keeps its own 0.75 (`TRAM_CARS`) under both sets of rules, as today. T-7795 (delete the switch) makes them one: add that line to its row, in the report. (An earlier draft added a second field, `account_scale`; dropped by the simplification pass of 12-26.)
 2. **service.rs**: `LineSvc` gets `car_crush: f64`, the riders one car takes at crush, set in service/build.rs where a rail line's type is read
-   (`CRUSH_PER_CAR * spec.account_scale`). `crush()`'s rail arm is `car_crush * cars`. `same_build`'s pattern (service/build.rs:751) names every field: compare it there. A `LineSvc::default()` has 0 there, and `crush()` must not answer 0: give the field a car's crush as its default.
+   (`CRUSH_PER_CAR * spec.riders_scale`). `crush()`'s rail arm is `car_crush * cars`. `same_build`'s pattern (service/build.rs:751) names every field: compare it there. A `LineSvc::default()` has 0 there, and `crush()` must not answer 0: give the field a car's crush as its default.
    **A kept account must notice the change**: `Boarding::key` (boarding.rs:717) hashes `cars` and not `crush()`, so add `h.f(ls.crush())`. The other keys have it. `rated()` follows it. The boarding account asks only these two
    (boarding.rs:1170, :1245, :1338, :1743; boarding/day.rs:104, :126, :190; wasm/crowding.rs:29), and its kept days are keyed by both.
-3. **game/boarding.ts**: `accountCars(line)`: a rail line's cars times its type's `accountScale`, a bus's or boat's as `vehicleCarCapacity`. `vehicleCars` (game/vehicle.ts) calls it, so
+3. **game/boarding.ts**: `accountCars(line)`: a rail line's cars times its type's `ridersScale`, a bus's or boat's as `vehicleCarCapacity`. `vehicleCars` (game/vehicle.ts) calls it, so
    the train panel, schedule, crowding panel and network hovers follow. Three places work it out themselves and change to it: map/networkLines.ts:952 (the trains' fill on
    the map; pass `tram` and `fast`), ui/inspector/LineInspector.tsx:410 (the length hover's riders), map/trackHover.ts:114 (a stretch's load; `stretchLoad`'s `cars`).
    Only rail lines reach trackHover.ts:114 (a bus or ferry line's hover is `busLineTip`, which has no average load). The length hover passes the cars being picked (`{ ...st, cars }`).
 
-**Left as it is, on purpose:** the trip model's side. The app sends whole cars and `demand/api/service.rs:399` takes `TRAM_CARS` of them. Sending scaled cars would change
-the key of every kept answer with a tram in it (workers/demandCache.ts:158) and make those saves work out their trips again, for no gain. Landing 4 sends the type and moves it.
-`fleet_tests.rs:433` already holds `TRAM_CARS` equal to the tram's `riders_scale`.
+**Left as it is, on purpose:** the trip model's side. The app sends whole cars and `demand/api/service.rs:399` takes `TRAM_CARS` of them. T-7795 deletes
+that multiply with the switch and has the app send a tram's cars times its scale.
 
 ## What the player will see
 
@@ -44,7 +42,7 @@ One multiplication when a line is built. No scan. Derived state: `car_crush`, se
 
 - **`t7595_a_tram_section_boards_180`** (boarding/tests.rs, comment citing docs/track-and-service.md "Trains and lines"): one tram line of 2 sections and one train of 2 cars. T-7694 has only `live_rules_for_test()`: add its twin, `next_rules_for_test()`, in params.rs. Under today's rules both
   take 480; under the next (T-7694's guard) the tram 360, the train 480, and `rated()` two thirds of each. With 400 waiting for one tram, the next rules leave 40.
-- In `fleet_tests.rs`'s table of rows: the new column, today's 1.0 for all, next's tram 0.75 and equal to its `riders_scale`.
+- `fleet_tests.rs:433` compares `TRAM_CARS` with today's tram row: it compares it with the next set's row, and today's row says 1.0.
 - `buses.test.ts` or beside it: `accountCars` for a tram of 2 is 2 under today's and 1.5 under next's; bus and boat unchanged.
 - No expected result changes under today's rules. Under `--next`, tests that load trams may: list them, change none, and ask.
 
@@ -78,3 +76,4 @@ Doc: one sentence at "Demand counts a tram car as 0.75 of a car", that boarding 
 About 60 lines, 40 minutes. A sim builder (Opus or Astra), since it moves trip figures under the next rules.
 
 Checked 12-26 (notes/T-7595-check.md): passed with fixes, all folded in above.
+The three extra reads (undo, saves, readers; notes/T-7595-read-*.md) found nothing missed.
