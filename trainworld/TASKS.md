@@ -57,7 +57,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
   - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
   - Other: notes/T-7709-plan.md 'Follow-up B'
-- T-7898 [P3] {L:world-tooling} A worker never starts in a tree far behind master
+- T-7898 [P3] {L:world-tooling} A worker never starts in a tree far behind master (taking, 2026-12-26, agent t7898)
   - Context: 12-26: brief.py started Astra on T-7692 in an empty tree left from an earlier launch, 885 commits behind master. Seen by chance in handoff.py status. agent-tree.mjs rebase fixes such a tree in seconds.
   - Goal: Launching in a clean tree with no work of its own brings it to master first
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
@@ -675,18 +675,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7892 [P1] {L:track-rework} An edit never leaves a crossover no line uses (taking, 2026-12-26, agent t7892)
-  - Context: Comes with T-7864, so both go out together. Taking the last stop off an exact line can lay two crossovers though the line uses one. Closing Edit stops removes the spare, but Construct all with Edit stops open builds it: 40.1 paid, 20.1 is right.
-  - Goal: A stop edit lays only crossovers a line uses or waits for, so Construct all has no spare to build
 - T-7894 [P2] {L:track-rework} A narrow platform is drawn as narrow as it is (taking, 2026-12-26, agent t7894)
   - Context: Seen on 8800 (5feabe446), after T-7878: doubles with 9 m between their inner track centers, station on one. The side platform is drawn at full width, about 9 m, so its edge lies on the neighbor's track. Shot: artifacts/trainworld/scratch/try0226b/01-narrow.png.
   - Goal: A platform beside close track is drawn clear of that track, in the hover and built
-- T-7899 [P2] {L:track-rework} {after:T-7892} A crossover's price counts its junctions wherever it's shown
+- T-7899 [P2] {L:track-rework} A crossover's price counts its junctions wherever it's shown (taking, 2026-12-26, agent t7899)
   - Context: The offer to build a crossover, and the note when Edit stops closes without enough money, add up its track alone (1.3M); the player then pays 20.1M, with two junctions. Also in 0.5.1.1. Found by T-7892's builder, by reading: notes/crossover-price-diagnosis.md.
   - Goal: Every price shown for a crossover is the price paid
 - T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
   - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
   - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
+- T-7902 [P2] {L:track-rework} Switching a running line to exact stops keeps it running
+  - Context: Anita, 12-26, Krakow Line 1: a normal line runs; Use exact stops then says No route between these stops. Replaying her clicks in Node doesn't break it, so a game run comes first. Second, only if small: a stop clicked on a line with no route goes where no track runs the wrong way. notes/T-7902.md
+  - Goal: Use exact stops changes no route: a running line keeps its platforms, stop order and trains
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
