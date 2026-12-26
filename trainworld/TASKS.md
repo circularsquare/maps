@@ -384,7 +384,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
   - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
   - Other: Plan: notes/T-7692-plan.md
-- T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6 (taking, 2026-12-25, agent t7694)
+- T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6
   - Context: Anita 12-24: new modes go out as 0.6, and before that 'we can just hide the new modes part so that people cant actually build any of this stuff'. Hiding buttons doesn't cover changed prices and speeds, so one set of rules is picked at start: today's in published builds, the new ones at their own address on 8800.
   - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
   - Other: Plan: notes/T-7694-plan.md; after T-7780. T-7595 waits for it
@@ -860,6 +860,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25 20:55: the watch began to park t7806 ('ENOTEMPTY') while the landing agent's full Rust run was starting in it; the build folder went missing and the run was recorded as master not compiling, which held up landings. Parking judges by the last write an hour ago.
   - Goal: A tree with a running process or core claim is never parked
   - Other: agent-tree.mjs park, board/watch.py
+- T-7879 [P2] {L:checks} Closing a task reads its newest report, whoever built it
+  - Context: 12-25: finish --task refused T-7764 because it reads only the last Gemini or Astra report, never a Claude builder's hand-back. The retry limit in tasks.py also counts runs whose work landed, so T-7847 needed a diagnosis for nothing.
+  - Goal: A task closes on its newest report, and landed runs don't count toward the retry limit
+  - Other: tasks.py done, run_history.py, agent-tree.mjs finish
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
