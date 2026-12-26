@@ -183,6 +183,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
+- T-7877 [P2] {L:edit-speed} Taking a stop off costs a line no trains
+  - Context: Split from T-7859: taking a stop off and leaving it off can cost the line trains on full track, since lines waiting for room take what it leaves in the same settle (line 361 of 7dtde7br loses 41%). Prototype: 361 and two others lose none, one still 50%.
+  - Goal: A line that loses a stop keeps the trains and headway it had wherever the track still has room for them
+  - Other: notes/T-7859-plan.md 'Not covered'; needs its own plan with counts
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -222,9 +226,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7848 [P2] {L:small-fixes} Any city with track can be deactivated, with its lines (taking, 2026-12-25, agent t7848)
-  - Context: Anita 12-25: cities with track but no stops have no bubble, so their upkeep can't be turned off. Hers on the board: "if a line runs on track in a deactivated city, it should deactiate the line." Today only lines that stop there go inactive. Being planned: notes/T-7848-plan.md.
-  - Goal: Every city with built track can be deactivated; a line with track or a stop in a deactivated city is inactive
 - T-7867 [P3] {L:small-fixes} The schematic lists every city it can draw
   - Context: With blueprints in two regions the diagram draws their lines, but the city list counts only built stations, so a region can't be chosen (Discord 1586176374450954323, probably 1585784642299236432). listedCities, ui/DiagramButton.tsx.
   - Goal: Every city with a line on the schematic can be chosen in its list
@@ -233,10 +234,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: After some edits a click or hover on built track finds nothing, while box select works; live has it too. The pick grid of a zoom level nobody pointed at between two edits is caught up from an array already rewritten. Reproduced 12-25 in a sandbox game.
   - Goal: A click on any built track selects it at every zoom, whatever was edited before
   - Other: Plan: notes/T-7871-plan.md; must be in 0.5.2
-- T-7872 [P2] {L:small-fixes} The curve handle's diamond shows up in dark mode (taking, 2026-12-25, agent t7872)
-  - Context: Anita, 12-25, from a Discord complaint: the diamond that adjusts a curve is a hollow black outline, hard to see on the dark map. She wants it white inside with a black outline.
-  - Goal: The diamond is white with a black outline, like the square handles, in both modes
-  - Other: Plan: notes/T-7872-plan.md; must be in 0.5.2
 - T-7874 [P3] {L:small-fixes} Undo's instant preview shows the track as it was
   - Context: Read in code 12-25 beside T-7871, not tried: map/lineAhead.ts (undoAhead, warmUndo) reads the older network's strokes from game/pending.ts after the newer network was written into the same arrays. A player might see a wrong preview for a moment.
   - Goal: The preview an undo shows at once matches the network that follows
@@ -727,10 +724,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} Detours on old saves, landings 2 and 3
   - Context: Landing 1 is in. Landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). Landing 3: a running line with a detour in a save from 0.5 on is routed again once, on existing track only. See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7862 [P2] {L:track-rework} The one-way hint points to the Direction view
-  - Context: Anita, 12-25, after the gap tour: 'let trains run both ways there' is a poor hint, since often the track should be flipped. She wants it to send the player to the Direction view to see the problem.
-  - Goal: A line broken by one-way track suggests changing track direction in Direction view
-  - Other: Plan: notes/T-7862.md; must be in 0.5.2
 - T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines
   - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and a line that goes past a one-way station before stopping there breaks. The check after routing takes the stop where the train first passes. Planned and checked, one landing; the extra stop moved to T-7864.
   - Goal: On her save the waypoint goes in, and Dzialkowcow to Lipowa runs round the loop
@@ -879,7 +872,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25 20:55: the watch began to park t7806 ('ENOTEMPTY') while the landing agent's full Rust run was starting in it; the build folder went missing and the run was recorded as master not compiling, which held up landings. Parking judges by the last write an hour ago.
   - Goal: A tree with a running process or core claim is never parked
   - Other: agent-tree.mjs park, board/watch.py
-- T-7876 [P2] {L:checks} A commit during a landing never breaks the merge
+- T-7876 [P2] {L:checks} A commit during a landing never breaks the merge (taking, 2026-12-25, agent t7876)
   - Context: 12-25 21:47: my commit in the main tree fell inside T-7848's landing; git had written its 30 files and could not move master. Orchestrators only looked for the lock (at a wrong path), and ffMerge in agent-tree.mjs leaves the files there.
   - Goal: Commits in the main tree take landing.lock through one command, and a merge that master outran puts back the files it wrote and retries
   - Other: checks/agent-tree.mjs ffMerge, takeLock
