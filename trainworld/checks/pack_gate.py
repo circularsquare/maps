@@ -70,8 +70,10 @@ THRESHOLDS = {
     "university_rate": {"fail": (0.001, 0.08)},
     # plausibility
     "pop_vs_plan": {"fail": (0.7, 1.5), "warn": (0.85, 1.2)},    # pack people / the plan row's GHSL people
-    "pop_vs_fua": {"fail": (0.7, 1.5), "warn": (0.8, 1.3)},      # pack people / its FUAs' GHSL 2015 people
-    "pop_vs_fua_other": {"warn": (0.8, 1.3)},                    # census-built pack / the same
+    "pop_vs_fua": {"fail": (0.7, 1.5), "warn": (0.8, 1.3)},          # pack people / its FUAs' GHSL 2015 people
+    "pop_vs_fua_units": {"fail": (0.7, None), "warn": (0.8, None)},  # whole-unit row: lower limits only
+    "pop_vs_fua_other": {"warn": (0.8, 1.3)},                        # census-built pack / the same
+    "pop_vs_fua_other_units": {"warn": (0.8, None)},                 # census-built whole-unit row: lower limit only
     "pop_vs_ghsl": {"fail": (0.7, 1.4), "warn": (0.85, 1.2)},    # GHSL-built pack / GHSL 2025 in its outline
     "pop_vs_ghsl_other": {"warn": (0.7, 1.4)},                   # census-built pack / the same
     # the worst plan unit's GHSL people inside the outline: 0.004 where the unit was left out (Mettmann), 0.25-0.67 where
@@ -491,6 +493,11 @@ def read_json(path):
     return _files[path][1]
 
 
+def whole_units_row(row):
+    """True when a world_plan row is built from whole admin units."""
+    return bool((row or {}).get("units"))
+
+
 def plan_row(city, header):
     if not os.path.exists(PLAN):
         return None
@@ -594,6 +601,7 @@ def figures(city, reg, logs):
     row = plan_row(city, header)
     out["plan_people"] = row.get("people") if row else None
     out["gate_relax"] = (row or {}).get("gate_relax") or {}
+    out["whole_units"] = whole_units_row(row)
     with timed(city, "plan_unit_people_in_pack"):
         out["plan_units"] = plan_unit_people(of["moll"], row)
     if reg.get("kind") != "zone":
@@ -778,7 +786,9 @@ def checks_of(city, f, rates, browser, joint=None):
     elif not fua[0]:
         c.append(skip("pop_vs_fua", "no FUA in the outline"))
     else:
-        c.append(judge("pop_vs_fua" if f["ghsl_pop"] else "pop_vs_fua_other", pop / fua[0], f"{fua[0]:,.0f} in {', '.join(fua[1][:6])}"))
+        name = "pop_vs_fua" if f["ghsl_pop"] else "pop_vs_fua_other"
+        c.append(judge(name, pop / fua[0], f"{fua[0]:,.0f} in {', '.join(fua[1][:6])}",
+                       key=f"{name}_units" if f.get("whole_units") else None))
     c.append(judge("pop_vs_ghsl" if f["ghsl_pop"] else "pop_vs_ghsl_other", pop / f["ghsl"] if f["ghsl"] else None,
                    f"GHSL 2025 {f['ghsl']:,.0f}"))
     if f["kind"] == "zone":  # whole admin units: their islands are theirs

@@ -231,7 +231,7 @@ It prints PASS, WARN, FAIL or SKIP a check and `wor SHIP` or `wor PARK` with the
 pack is not shipped until its fault is fixed. `pack_gate.py snapshot <file>` before the build makes
 `--since` check that no other pack changed beyond its own gravity group's factors. The thresholds
 and what each check catches: notes/T-538.md (`THRESHOLDS` in the script); a zone's `drive_factor_median`
-fails only above 3.0 and WARNs from 2.0, a metro's fails above 2.0 (T-1985: hills, deltas and fjords). Where Anita accepts a failure for one row, its plan row
+fails only above 3.0 and WARNs from 2.0, a metro's fails above 2.0 (T-1985: hills, deltas and fjords), and a row built from whole admin units (plan row has `units`) has no upper limit on `pop_vs_fua` (its lower fail and warn limits stay). Where Anita accepts a failure for one row, its plan row
 carries `"gate_relax": {"<check>": "<why>"}` and that check's FAIL counts as a WARN (dus, T-725).
 
 The gate uses no network. Its OSM stations (railway=station|halt nodes, for `stations_on_land` and
