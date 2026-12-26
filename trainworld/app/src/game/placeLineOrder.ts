@@ -1,7 +1,7 @@
 // T-5703: the order of the lines at a place (station, stop, track, junction). Every list of them is built in its own
 // order and passed through here, which leaves it be on Default; a picked order's ties keep the list's own.
 
-import { MODE_RANK } from "./modes";
+import { MODE_RANK, MODES } from "./modes";
 import { lineBoardingsAt, today } from "./today";
 import type { LineInput, LineStats, WorldView } from "./types";
 import { display } from "./ui";
@@ -14,6 +14,13 @@ export const natural = new Intl.Collator(undefined, { numeric: true, sensitivity
 
 /** T-3798, T-4479: a line's place in the order of modes (game/modes.ts) */
 export const lineTypeRank = (st: LineStats | undefined) => (st ? MODE_RANK[modeOf(st)] : 0);
+
+/** T-3798: a group goes with the type most of its lines are, the earlier type on a tie */
+export function typeOfLines(ls: readonly LineInput[], lineStats: WorldView["lineStats"]): number {
+  const n = MODES.map(() => 0);
+  for (const l of ls) n[lineTypeRank(lineStats[l.id])]++;
+  return n.indexOf(Math.max(...n));
+}
 
 /** `riders` is the count the list shows or sorts by for a line at this place; else the line's own past 24 hours. */
 export function sortByLine<T>(items: readonly T[], lineOf: (x: T) => LineInput, riders?: (x: T) => number): T[] {

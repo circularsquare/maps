@@ -43,7 +43,7 @@ import { normalise } from "../game/nameMatch";
 import { linesCalculating, linesPending, pendingLabel, type PendingKind } from "../game/lineFigures";
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
 import { vehicleOf } from "../game/vehicle";
-import { lineTypeRank } from "../game/placeLineOrder";
+import { lineTypeRank, typeOfLines } from "../game/placeLineOrder";
 import { stationCity } from "../game/money";
 import { linesView, type LineCol } from "../game/linesView";
 import { LinesGear, TYPE_ICONS, typeName } from "./LinesGear";
@@ -331,13 +331,6 @@ function buildFiltered(
   const shownIds = new Set(sc.lines.map((l) => l.id));
   const listedItems = allItems.filter((it) => it.ls.some((l) => shownIds.has(l.id) && shows(l)));
   return { leftOut, passes, shows, cityOf, showCity, listedItems };
-}
-
-/** T-3798: a group goes with the type most of its lines are, the earlier type on a tie */
-function typeOfLines(ls: readonly LineInput[], lineStats: WorldView["lineStats"]): number {
-  const n = [0, 0, 0, 0, 0];
-  for (const l of ls) n[lineTypeRank(lineStats[l.id])]++;
-  return n.indexOf(Math.max(...n));
 }
 
 function nearOfLines(ls: readonly LineInput[], lineDist: ReadonlyMap<string, number>): number | undefined {

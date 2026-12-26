@@ -10,8 +10,8 @@ import { runsOf } from "./lineRuns";
 import type { DemandView } from "./demand";
 import type { CityId } from "./cities";
 import { stationZone } from "./listScope";
-import { lineKind } from "./newHeadway";
 import { display } from "./ui";
+import { modeOf } from "./vehicle";
 import { linesById, stopsById, world } from "./world";
 import { metresBetween } from "./frame";
 import { zonesLoaded } from "./zones";
@@ -40,15 +40,12 @@ export const transitOn = (): boolean => display.value.transitModes;
 
 /** The kind of line `id` is; high speed is the line's train kind (T-817), whatever track it runs on. */
 export function lineMode(id: string): TransitMode | null {
-  switch (lineKind(id)) {
-    case "ferry": return "ferry";
-    case "bus": return "bus";
-    case "tram": return "tram";
-    case "fast": return "hsr";
-    case "rail": return "train";
-    default: return null;
-  }
+  const st = world.value?.lineStats[id];
+  return st ? modeOf(st) : null;
 }
+
+/** A zero per kind, in `TRANSIT_MODES` order. */
+const noShares = (): number[] => TRANSIT_MODES.map(() => 0);
 
 type Sums = Map<CityId, number[]>;
 /** per day's lines (every zone's view shares them): the world they were placed with and each zone's boardings by
@@ -66,7 +63,7 @@ function sumsOf(v: DemandView): { within: Sums; between: Sums } | null {
   const within: Sums = new Map(), between: Sums = new Map();
   const add = (m: Sums, zone: CityId, k: number, n: number) => {
     let a = m.get(zone);
-    if (!a) m.set(zone, (a = [0, 0, 0, 0, 0]));
+    if (!a) m.set(zone, (a = noShares()));
     a[k] += n;
   };
   for (const [id, d] of v.lines) {
@@ -107,7 +104,7 @@ export function zoneTransit(v: DemandView | null | undefined, zone: CityId | nul
 
 /** Several zones' transit trips together: each zone's shares weighted by its transit trips `rail`. */
 export function sumTransit(parts: Iterable<{ shares: TransitShares | null; rail: number }>): TransitShares | null {
-  const a = [0, 0, 0, 0, 0];
+  const a = noShares();
   for (const { shares, rail } of parts) if (shares && rail > 0) TRANSIT_MODES.forEach((m, k) => (a[k] += shares[m] * rail));
   return sharesOf(a);
 }
@@ -118,9 +115,9 @@ export function sumTransit(parts: Iterable<{ shares: TransitShares | null; rail:
 export function tripTransit(routes: readonly { share: number; legs: readonly { kind: "ride" | "walk"; line: string; stations: string[] }[] }[]): TransitShares | null {
   const w = world.value;
   if (!transitOn() || !w) return null;
-  const byStop = stopsById(w), a = [0, 0, 0, 0, 0];
+  const byStop = stopsById(w), a = noShares();
   for (const r of routes) {
-    const km = [0, 0, 0, 0, 0];
+    const km = noShares();
     for (const l of r.legs) {
       const mode = l.kind === "ride" ? lineMode(l.line) : null;
       if (!mode) continue;

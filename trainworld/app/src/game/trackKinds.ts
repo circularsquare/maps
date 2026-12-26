@@ -1,3 +1,7 @@
+import type { MessageKey } from "../i18n";
+import type { Icon } from "../map/icons";
+import type { MODE_ICON_COLOURS } from "./palette";
+import type { TransitMode } from "./transitModes";
 import { fifths, LEVEL_MAX } from "./types";
 import { TRACK_SPECS, STATION_LEVEL_200 } from "./trackSpecs";
 export { TRACK_SPECS, TRAM_STOP_UPKEEP } from "./trackSpecs";
@@ -18,12 +22,16 @@ export const joins = (a: TrackSpec, b: TrackSpec) => a.joinGroup === b.joinGroup
 export const isTram = (e: Piece) => specOf(e).family === TRACK_SPECS.tram.family;
 
 // A busway shares tram strokes and design settings, but has its own joins and no street snap.
+// `icon` and `colour` are keys, not values: workers read this file and must not pull in the icons or the palette.
 export const TRACK_TYPES = {
-  2: { kind: TRACK_SPECS.regular, look: "rail", snaps: "rail", real: "rail", plain: false },
-  hsr: { kind: TRACK_SPECS.highSpeed, look: "hsr", snaps: "rail", real: "rail", plain: false },
-  tram: { kind: TRACK_SPECS.tram, look: "tram", snaps: "tram", real: "tram", plain: false },
-  busway: { kind: TRACK_SPECS.busway, look: "tram", snaps: null, real: null, plain: true },
-} as const;
+  2: { type: 2, mode: "train", name: "toolBar.regular", icon: "train", colour: "rail", kind: TRACK_SPECS.regular, look: "rail", snaps: "rail", real: "rail", plain: false },
+  hsr: { type: "hsr", mode: "hsr", name: "toolBar.highSpeed", icon: "highSpeed", colour: "hsr", kind: TRACK_SPECS.highSpeed, look: "hsr", snaps: "rail", real: "rail", plain: false },
+  tram: { type: "tram", mode: "tram", name: "toolBar.tram", icon: "tram", colour: "tram", kind: TRACK_SPECS.tram, look: "tram", snaps: "tram", real: "tram", plain: false },
+  busway: { type: "busway", mode: "bus", name: "toolBar.busway", icon: "brt", colour: "brt", kind: TRACK_SPECS.busway, look: "tram", snaps: null, real: null, plain: true },
+} as const satisfies Record<PropertyKey, {
+  type: PropertyKey; mode: TransitMode; name: MessageKey; icon: keyof typeof Icon; colour: keyof typeof MODE_ICON_COLOURS;
+  kind: TrackSpec; look: string; snaps: string | null; real: string | null; plain: boolean;
+}>;
 export type TrackType = keyof typeof TRACK_TYPES;
 export const drawingSpec = (type: TrackType, street = false) =>
   street && TRACK_TYPES[type].snaps === "tram" ? TRACK_SPECS.streetTram : TRACK_TYPES[type].kind;

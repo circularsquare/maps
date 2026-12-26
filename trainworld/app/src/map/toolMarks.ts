@@ -27,7 +27,7 @@ import { localCamera, viewPlanes } from "./gl";
 import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { keepKids, placeAt, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
-import { MODE_ICON_COLOURS } from "../game/palette";
+import { STATION_KINDS } from "../game/modes";
 import { drawingSpec } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
@@ -380,9 +380,6 @@ export function placeMarks(tk: Tools) {
   } else tk.tag.style.display = "none";
 }
 
-const KIND_ICON = { rail: Icon.train, tram: Icon.tram, bus: Icon.brt, port: Icon.anchor };
-const KIND_COLOUR = { rail: MODE_ICON_COLOURS.rail, tram: MODE_ICON_COLOURS.tram, bus: MODE_ICON_COLOURS.brt, port: MODE_ICON_COLOURS.ferry };
-
 /** The cursor tag with `content`, red when `bad`, by the screen point (x, y). */
 export function showTag(tk: Tools, content: string | (string | Node)[], bad: boolean, x: number, y: number) {
   tk.tag.style.display = "";
@@ -409,7 +406,7 @@ export function helpLines(tk: Tools, h: Snap, first: string | null): HTMLDivElem
   if (last) lines.push(row(tr("tools.fromLast", { distance: distance(metresBetween(lng, lat, last.lng, last.lat)), name: last.name })));
   const trips = tripsNear(tk, lng, lat), kind = stationKind.peek();
   if (trips && kind) {
-    const colour = KIND_COLOUR[kind];
+    const { colour, icon: kindIcon } = STATION_KINDS[kind];
     const bar = Object.assign(document.createElement("div"), { className: "size-bar" });
     bar.style.setProperty("--kind", colour);
     const fill = document.createElement("i");
@@ -419,7 +416,7 @@ export function helpLines(tk: Tools, h: Snap, first: string | null): HTMLDivElem
     // T-4105, T-4135: the row starts with the icon of the kind a click would place; no row names the kind
     const icon = Object.assign(document.createElement("span"), { className: "kind-icon" });
     icon.style.color = colour;
-    render(KIND_ICON[kind](), icon);
+    render(Icon[kindIcon](), icon);
     text.prepend(icon);
     text.className = "near-row";
     lines.push(text, bar);

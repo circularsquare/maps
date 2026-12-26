@@ -8,9 +8,9 @@ import { useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { distUnit, kmhFromShown, kmhToShown, levelLabel, levelName, millions, shortFromShown, shortLength, shortToShown, speed } from "../game/format";
 import { linking } from "../game/links";
-import { stationKindShown, trackTypeShown } from "../game/modes";
+import { STATION_KINDS, stationKindShown, trackTypeShown } from "../game/modes";
 import { moneyState } from "../game/money";
-import { CLICK_MODE_COLOURS, inkOn, levelColour, legibleOn, MODE_ICON_COLOURS, TRACK_TYPE_COLOURS } from "../game/palette";
+import { CLICK_MODE_COLOURS, inkOn, levelColour, legibleOn, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode } from "../game/buildMode";
 import { linesByNum, rightHand, wideTrack, world } from "../game/world";
 import { defaultWayFor } from "../game/trackShare";
@@ -272,10 +272,12 @@ function TrackBar() {
   );
 }
 
-/** T-3999, T-4010: what the station tool places, a train station, a tram stop, a BRT station or a port. */
-const allStationKinds = (): [StationKind, string, () => JSX.Element][] => [["rail", t("toolBar.kindRail"), Icon.train], ["tram", t("toolBar.kindTram"), Icon.tram], ["bus", t("stationInspector.brtStation"), Icon.brt], ["port", t("stationInspector.port"), Icon.anchor]];
 /** T-4205: the kind's mode colour for its icon; "auto" keeps the button's own. */
-const KIND_COLOUR: Partial<Record<StationChoice, string>> = { rail: MODE_ICON_COLOURS.rail, tram: MODE_ICON_COLOURS.tram, bus: MODE_ICON_COLOURS.brt, port: MODE_ICON_COLOURS.ferry };
+function stationOption(k: StationChoice): { value: StationChoice; label: string; icon: () => JSX.Element; colour?: string } {
+  if (k === "auto") return { value: k, label: t("toolBar.kindAuto"), icon: Icon.auto };
+  const { name, icon, colour } = STATION_KINDS[k];
+  return { value: k, label: t(name), icon: Icon[icon], colour };
+}
 
 function StationBar() {
   const tram = stationOnTram.value;
@@ -283,21 +285,21 @@ function StationBar() {
   const kind = stationChoice.value;
   const applies = kind === "auto" || stationKind.value === "rail" || stationKind.value === "tram";
   const [open, setOpen] = useState(false);
-  const visible = allStationKinds().filter(([k]) => stationKindShown(k));
+  const visible = (Object.keys(STATION_KINDS) as StationKind[]).filter(stationKindShown);
   const hasKinds = visible.length > 1;
-  const choices: [StationChoice, string, () => JSX.Element][] = hasKinds ? [["auto", t("toolBar.kindAuto"), Icon.auto], ...visible] : visible;
-  const kindOptions = choices.map(([k, label, icon]) => ({ value: k, label, icon, colour: KIND_COLOUR[k] }));
+  const choices: StationChoice[] = hasKinds ? ["auto", ...visible] : visible;
+  const kindOptions = choices.map(stationOption);
   const kinds = (pick: (k: StationChoice) => void, cls = "") => (
     <ModeIcons options={kindOptions} isOn={(k) => kind === k} onPick={pick} label={t("toolBar.stationKind")} cls={"tb-kind" + cls} />
   );
-  const [, kindLabel, KindIcon] = choices.find(([k]) => k === kind) ?? choices[0];
+  const { label: kindLabel, icon: KindIcon, colour: kindColour } = kindOptions.find((o) => o.value === kind) ?? kindOptions[0];
   return (
     <>
     <div class="tool-bar station-bar" role="group" aria-label={t("toolBar.station")} style={{ "--mode": CLICK_MODE_COLOURS.station }}>
       <div class="tb-row">
         {hasKinds && kinds((k) => inClickOrder(() => (stationChoice.value = k)), " tb-wide")}
         {/* on a phone the kind is one button that opens the choices above the bar, as the track type; hidden when only Train is left (T-4481) */}
-        {hasKinds && <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: KIND_COLOUR[kind] }} onClick={() => setOpen(!open)}><KindIcon /></button>}
+        {hasKinds && <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: kindColour }} onClick={() => setOpen(!open)}><KindIcon /></button>}
         {/* T-5033, T-5251: under an explicit kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move; Auto keeps them active */}
         <>
           <span class={"tb-wide" + (applies ? "" : " dim")}>{t("toolBar.platformLength")}</span>

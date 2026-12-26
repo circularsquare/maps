@@ -11,7 +11,7 @@ import { distFromCentre, stationZone, viewCentre } from "../game/listScope";
 import { profitKnown, runningToday, today, todayService, upkeepToday, type LineToday } from "../game/today";
 import type { LineInput, LineStats, WorldView } from "../game/types";
 import { lineSort } from "../game/ui";
-import { lineTypeRank, natural, sortLines as inPickedOrder } from "../game/placeLineOrder";
+import { natural, sortLines as inPickedOrder, typeOfLines } from "../game/placeLineOrder";
 import { stationsById, stopsById } from "../game/world";
 import { tPlace } from "../i18n/places";
 import { byNear } from "./listParts";
@@ -56,12 +56,6 @@ export function stationLineOrder(w: WorldView, lineDist?: Map<string, number>): 
     const riders = (ls: LineInput[]) => sum(ls, (l) => tod.get(l.id)?.riders ?? 0);
     const net = (ls: LineInput[]) => untracked(() => sum(ls, (l) => lineNet(tod.get(l.id), l, w.lineStats[l.id])));
     const trains = (ls: LineInput[]) => untracked(() => sum(ls, (l) => (w.lineStats[l.id]?.status === "running" ? trainsNowAt(l.id) : 0)));
-    const typeOf = (ls: LineInput[]) => {
-      const n = [0, 0, 0, 0, 0];
-      for (const l of ls) n[lineTypeRank(w.lineStats[l.id])]++;
-      return n.indexOf(Math.max(...n));
-    };
-
     let distMap = lineDist;
     if (key === "near" && !distMap) {
       const c = viewCentre.value;
@@ -87,7 +81,7 @@ export function stationLineOrder(w: WorldView, lineDist?: Map<string, number>): 
     const order = (a: number, b: number) => {
       const la = lsOf(a), lb = lsOf(b);
       return (
-        (key === "kind" ? (typeOf(la) - typeOf(lb)) * dir
+        (key === "kind" ? (typeOfLines(la, w.lineStats) - typeOfLines(lb, w.lineStats)) * dir
           : key === "city" ? natural(cityOf(la[0]), cityOf(lb[0])) * dir
           : key === "riders" ? (riders(la) - riders(lb)) * dir
           : key === "money" ? (net(la) - net(lb)) * dir

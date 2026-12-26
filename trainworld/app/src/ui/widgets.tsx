@@ -11,7 +11,8 @@ import { BULLET_WRAP_W, bulletDraw, bulletEpoch, bulletText, bulletTextSoon, typ
 import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
 import { fifths, LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
-import { display, pickLevels, selection, uiScale, type ListSort, type TrackType } from "../game/ui";
+import { display, pickLevels, selection, uiScale, type ListSort } from "../game/ui";
+import { TRACK_TYPES } from "../game/trackKinds";
 import { knock } from "../game/world";
 import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
@@ -473,12 +474,9 @@ export function ModeIcons<T>({ options, isOn, onPick, label, cls = "" }: {
 }
 
 /** One table of track types with their mode icons and colours, shared by the track bar and selection bar. */
-export const trackTypeIcons = () => [
-  { value: 2 as TrackType, kind: "regular" as const, label: t("toolBar.regular"), icon: Icon.train, colour: MODE_ICON_COLOURS.rail },
-  { value: "hsr" as TrackType, kind: "hsr" as const, label: t("toolBar.highSpeed"), icon: Icon.highSpeed, colour: MODE_ICON_COLOURS.hsr },
-  { value: "tram" as TrackType, kind: "tram" as const, label: t("toolBar.tram"), icon: Icon.tram, colour: MODE_ICON_COLOURS.tram },
-  { value: "busway" as TrackType, kind: "busway" as const, label: t("toolBar.busway"), icon: Icon.brt, colour: MODE_ICON_COLOURS.brt },
-];
+export const trackTypeIcons = () => Object.values(TRACK_TYPES).map((row) => ({
+  value: row.type, kind: row.type === 2 ? "regular" as const : row.type, label: t(row.name), icon: Icon[row.icon], colour: MODE_ICON_COLOURS[row.colour],
+}));
 
 /** The track count's icon buttons for the track tool's bar: 1 line, 2 lines, and More (3 to 16, picked by the Advanced row's stepper). */
 export function TrackCountButtons({ value, onPick, onMore, moreCount = 4, single = true }: { value: number | null; onPick: (n: 1 | 2) => void; onMore?: () => void; moreCount?: number; single?: boolean }) {
