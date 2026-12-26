@@ -1544,8 +1544,8 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     assert_eq!(lim.len(), 1);
     let r = lim[0];
     assert_eq!((cap.wire_kind(r), cap.users_of(r).len()), (15, 2));
-    assert!((cap.fill(&w.net, &[(l, 10.0)], &[], HIGH)[0] - 10.0).abs() < 1e-9);
-    assert!(cap.fill(&w.net, &[(l, 20.0)], &[], HIGH)[0] <= 15.0 + 1e-9);
+    assert!((cap.fill(&w.net, &[(l, 10.0)], &[], &[], HIGH)[0] - 10.0).abs() < 1e-9);
+    assert!(cap.fill(&w.net, &[(l, 20.0)], &[], &[], HIGH)[0] <= 15.0 + 1e-9);
     assert!((0..cap.res.len()).any(|r| cap.res[r].node == x && cap.res[r].kind == ResKind::Terminus && cap.wire_kind(r) == 15));
     assert!(!(0..cap.res.len()).any(|r| cap.res[r].node == t && cap.res[r].kind == ResKind::Platform && cap.users_of(r).iter().any(|u| u.stop >= 0)));
     // more trains than the end takes are held at the ends of the line

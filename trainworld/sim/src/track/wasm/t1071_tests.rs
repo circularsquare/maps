@@ -700,6 +700,25 @@ fn t7517_a_line_rerouted_onto_full_track_takes_nothing() {
     let now = first_row_tph(&a, x);
     assert!((now[0] - was.0[0]).abs() < 0.001 * was.0[0], "{now:?}, not {:?}", was.0);
     assert_eq!(a.line_row_headways(x), was.1);
+
+    // T-7877: a line keeps what it ran when a stop comes off: one waiting for room for its last train gets only what is over
+    let (mut a, x, stops) = long_line();
+    assert_eq!(a.set_line_row_trains(x, vec![4; 3]), 0, "{}", a.issues());
+    let [b, c] = [0; 2].map(|_| second_line(&mut a, x));
+    run_every(&mut a, b, vec![600; 3]);
+    assert_eq!(a.set_line_weekend_share(b, 80), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_trains(c, vec![40; 3]), 0, "{}", a.issues());
+    assert_eq!(a.set_line_weekend_share(c, 200), 0, "{}", a.issues());
+    assert!(a.line_held(c)[0] > 0.1, "part of a train waits: {:?}", a.line_held(c));
+    let runs = |a: &TrackApi| [x, b, c].map(|l| first_row_tph(a, l));
+    let (was, set) = (runs(&a), a.line_row_trains(x));
+    assert_eq!(a.set_stops(x, &[stops[0], stops[2]]), 0, "{}", a.issues());
+    a.settle_owed();
+    let now = runs(&a);
+    for (now, was) in now.iter().flatten().zip(was.iter().flatten()) {
+        assert!((now - was).abs() <= 0.001 * was, "{now} trains an hour, not {was}");
+    }
+    assert_eq!(a.line_row_trains(x), set);
 }
 
 #[test]

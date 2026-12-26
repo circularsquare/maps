@@ -19,24 +19,27 @@ impl Capacity {
     /// resource exceeds its capacity. First come, first served: `base` (one per wanted line) is what each line already
     /// runs, and only the room left goes to what it wants past that. Where even those don't fit, or several lines want
     /// the same room, they are cut by the same percentage. An empty `base`: every line starts level.
+    /// `next` (one per wanted line, or empty): the rate a line gets of the room left before any line gets more, which is what
+    /// a line whose stops or route the edit changed ran before it.
     /// Lines not in `want` keep their rates and only take room. A rate that fits comes back unchanged.
     /// A wanted line takes room where it cannot be held back at the rate this fill gives it.
-    pub fn fill(&self, net: &Network, want: &[(u32, f64)], base: &[f64], lev: usize) -> Vec<f64> {
+    pub fn fill(&self, net: &Network, want: &[(u32, f64)], base: &[f64], next: &[f64], lev: usize) -> Vec<f64> {
         debug_assert!(base.is_empty() || base.len() == want.len());
+        debug_assert!(next.is_empty() || next.len() == want.len());
         let mut slot = vec![u32::MAX; net.line_count()];
         for (i, w) in want.iter().enumerate() {
             slot[w.0 as usize] = i as u32;
         }
         let lines: Vec<u32> = want.iter().map(|w| w.0).collect();
         self.read_lines(&lines, |rs| {
-            let (rates, retry) = self.fill_pass(net, want, base, lev, &slot, rs, None);
-            if retry { self.fill_pass(net, want, base, lev, &slot, rs, Some(&rates)).0 } else { rates }
+            let (rates, retry) = self.fill_pass(net, want, base, next, lev, &slot, rs, None);
+            if retry { self.fill_pass(net, want, base, next, lev, &slot, rs, Some(&rates)).0 } else { rates }
         })
     }
 
     /// One pass of `fill` over the resources `rs`.
     #[allow(clippy::too_many_arguments)]
-    fn fill_pass(&self, net: &Network, want: &[(u32, f64)], base: &[f64], lev: usize, slot: &[u32], rs: &[u32], first_rates: Option<&[f64]>) -> (Vec<f64>, bool) {
+    fn fill_pass(&self, net: &Network, want: &[(u32, f64)], base: &[f64], next: &[f64], lev: usize, slot: &[u32], rs: &[u32], first_rates: Option<&[f64]>) -> (Vec<f64>, bool) {
         let mut retry = false;
         let mut limits: Vec<Limit> = vec![];
         for r in rs.iter().map(|&r| r as usize).filter(|&r| self.limits(r)) {
@@ -90,16 +93,22 @@ impl Capacity {
         }
         let keep: Vec<f64> = all.iter().zip(base).map(|(w, b)| w.min(*b)).collect();
         let cut = grow(limits.iter().filter(|l| l.at_base), &none, &keep, BASE_FITS);
-        let kept: Vec<f64> = keep.iter().zip(&cut).map(|(k, x)| x.map_or(*k, |s| floored(k * s))).collect();
-        // a line cut below what it ran is on full track: nothing more for it
-        let more: Vec<f64> = all.iter().zip(&kept).zip(&cut).map(|((w, k), x)| if x.is_some() { 0.0 } else { w - k }).collect();
-        let rest = grow(limits.iter(), &kept, &more, 1.0);
-        let rates = (0..want.len()).map(|i| match rest[i] {
-            _ if more[i] <= 0.0 => kept[i],
-            None => all[i],
-            Some(s) if s <= 0.0 => kept[i],
-            Some(s) => floored(kept[i] + more[i] * s),
-        }).collect();
+        let mut rates: Vec<f64> = keep.iter().zip(&cut).map(|(k, x)| x.map_or(*k, |s| floored(k * s))).collect();
+        // a line cut short in one round is on full track: nothing more for it in a later one
+        let mut full: Vec<bool> = cut.iter().map(|x| x.is_some()).collect();
+        let next: Vec<f64> = all.iter().zip(next).map(|(w, n)| w.min(*n)).collect();
+        for up_to in [&next, &all].into_iter().filter(|u| !u.is_empty()) {
+            let more: Vec<f64> = (0..want.len()).map(|i| if full[i] { 0.0 } else { (up_to[i] - rates[i]).max(0.0) }).collect();
+            let got = grow(limits.iter(), &rates, &more, 1.0);
+            for i in (0..want.len()).filter(|&i| more[i] > 0.0) {
+                full[i] = got[i].is_some();
+                rates[i] = match got[i] {
+                    None => up_to[i],
+                    Some(s) if s <= 0.0 => rates[i],
+                    Some(s) => floored(rates[i] + more[i] * s),
+                };
+            }
+        }
         (rates, retry)
     }
 }

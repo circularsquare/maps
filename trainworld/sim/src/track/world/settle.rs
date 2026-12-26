@@ -16,7 +16,8 @@ pub(super) const SETTLE_ROUNDS: usize = 80;
 const EDITED_SETTLED_TPH: f32 = 0.01;
 
 /// T-7517: what each line ran just before an edit, which is its place on full track: `Capacity::fill` gives each line
-/// that first, and only the room left to what it wants past it. Nothing about it is saved: the saved rates are it.
+/// that first, then each line whose stops or route the edit changed what it ran, and only the room left to what a line
+/// wants past it. Nothing about it is saved: the saved rates are it.
 pub(super) struct FirstCome {
     /// trains an hour per slot, 0 for a line that ran nothing or whose stops or route the edit changed
     rates: Vec<[f32; SLOTS]>,
@@ -29,6 +30,8 @@ pub(super) struct FirstCome {
     /// line with no trains before finds its share. The timing settles both kinds of day again, from these.
     placed: Option<Vec<[f32; SLOTS]>>,
     placed_rest: Option<Vec<[f32; SLOTS]>>,
+    /// the lines whose stops or route the edit changed, sorted, with what they ran on this kind of day and on the other
+    moved: Vec<(u32, [[f32; SLOTS]; 2])>,
 }
 
 impl FirstCome {
@@ -37,21 +40,34 @@ impl FirstCome {
         set.sort_unstable();
         set.dedup();
         let was = snap.tables.schedule();
+        let ran = |l: usize| snap.line_ok.get(l) == Some(&true) && snap.lines.get(l).is_some_and(|s| s.ok && s.running);
+        let rates = |l: usize, row: usize| -> [f32; SLOTS] { std::array::from_fn(|s| was.line_tph_on(l, row, s)) };
         let on = |row: usize| (0..snap.line_ok.len()).map(|l| {
-            let ran = snap.line_ok[l] && snap.lines.get(l).is_some_and(|s| s.ok && s.running) && routed.binary_search(&(l as u32)).is_err();
-            if ran { std::array::from_fn(|s| was.line_tph_on(l, row, s)) } else { [0.0; SLOTS] }
+            if ran(l) && routed.binary_search(&(l as u32)).is_err() { rates(l, row) } else { [0.0; SLOTS] }
         }).collect();
-        FirstCome { rates: on(WEEKDAYS), rest: on(WEEKEND), set, placed: None, placed_rest: None }
+        let moved = routed.iter().filter(|&&l| ran(l as usize)).map(|&l| (l, [WEEKDAYS, WEEKEND].map(|row| rates(l as usize, row)))).collect();
+        FirstCome { rates: on(WEEKDAYS), rest: on(WEEKEND), set, placed: None, placed_rest: None, moved }
     }
 
     /// A load's: every line's place is its saved rates, and every line is set to what it runs.
     pub(super) fn saved(net: &Network) -> FirstCome {
         let on = |row: usize| (0..net.line_count()).map(|l| std::array::from_fn(|s| net.line_tph_on(l, row, s))).collect();
-        FirstCome { rates: on(WEEKDAYS), rest: on(WEEKEND), set: (0..net.line_count() as u32).collect(), placed: None, placed_rest: None }
+        FirstCome { rates: on(WEEKDAYS), rest: on(WEEKEND), set: (0..net.line_count() as u32).collect(), placed: None, placed_rest: None, moved: vec![] }
     }
 
     fn base(&self, l: u32, lev: usize) -> f32 {
         self.rates.get(l as usize).map_or(0.0, |r| r[lev])
+    }
+
+    /// What line `l` ran, where the edit changed its stops or route; 0 for any other.
+    fn before(&self, l: u32, lev: usize) -> f32 {
+        self.moved.binary_search_by_key(&l, |m| m.0).map_or(0.0, |i| self.moved[i].1[0][lev])
+    }
+
+    /// `Capacity::fill`'s `next` for `ids`: in the first settle only, after which what a line got is its place.
+    fn next(&self, ids: &[u32], lev: usize) -> Vec<f64> {
+        if self.placed.is_some() || self.moved.is_empty() { return vec![]; }
+        ids.iter().map(|&id| self.before(id, lev) as f64).collect()
     }
 
     /// The rate line `l` has first call on.
@@ -68,6 +84,7 @@ impl FirstCome {
     fn swap_days(&mut self) {
         std::mem::swap(&mut self.rates, &mut self.rest);
         std::mem::swap(&mut self.placed, &mut self.placed_rest);
+        for m in &mut self.moved { m.1.swap(0, 1); }
     }
 }
 
@@ -530,7 +547,7 @@ impl TrackWorld {
             for (k, slots) in self.net.row_slots(l) {
                 let (n, h) = (fleet.trains[k], fleet.auto.map_or(0, |a| a[k]));
                 if n == 0 && h == 0 { continue; }
-                let ran = self.first.as_ref().map_or(true, |f| slots.iter().any(|&s| f.base(id, s) > 0.0));
+                let ran = self.first.as_ref().map_or(true, |f| slots.iter().any(|&s| f.base(id, s) > 0.0 || (self.net.line_tph[l][s] > 0.0 && f.before(id, s) > 0.0)));
                 // per slot that can't run what is set: the headway it runs, and the whole trains that takes
                 let short: Vec<(f64, u32, bool)> = slots.iter().filter(|&&s| !Self::over_full(worst[l][s].0)).filter_map(|&s| {
                     let tph = self.net.place_tph(l, s, k, self.net.line_tph[l][s], trip[s]) as f64;
@@ -885,8 +902,9 @@ impl TrackWorld {
     fn fill_rates(&mut self, ids: &[u32], active: &[bool; SLOTS], probe: bool) {
         for lev in (0..SLOTS).filter(|&lev| active[lev]) {
             let want: Vec<(u32, f64)> = ids.iter().map(|&id| (id, self.net.line_tph[id as usize][lev] as f64)).collect();
-            let base: Vec<f64> = self.first.as_ref().filter(|_| !probe).map_or(vec![], |f| ids.iter().map(|&id| f.place(id, lev) as f64).collect());
-            for (&id, got) in ids.iter().zip(self.svc.cap.fill(&self.net, &want, &base, lev)) {
+            let (base, next): (Vec<f64>, Vec<f64>) = self.first.as_ref().filter(|_| !probe)
+                .map_or((vec![], vec![]), |f| (ids.iter().map(|&id| f.place(id, lev) as f64).collect(), f.next(ids, lev)));
+            for (&id, got) in ids.iter().zip(self.svc.cap.fill(&self.net, &want, &base, &next, lev)) {
                 self.net.line_tph[id as usize][lev] = got as f32;
             }
         }

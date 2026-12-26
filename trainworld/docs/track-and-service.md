@@ -1620,8 +1620,8 @@ that asks. Nothing extra is saved: the saved rates are each line's place, and a 
   its place, so the last train of a line set by count, which may wait, takes nothing from the others.
 - **Lines that start in one edit** (constructed together, or put on headways or counts together) share what is left by the
   same percent of what they ask.
-- **A line whose stops, route or run times the edit changed** starts over with the room left. One whose track was only
-  split under it has not moved.
+- **A line whose stops, waypoints, route or run times the edit changed** gets the room left before any line gets more, up to what it
+  ran. Several share it by the same percent. One whose track was only split under it has not moved.
 - **Exact daily timetables** are never cut.
 - Track 99.99% full (`FULL_RHO`) has no room.
 
