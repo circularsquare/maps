@@ -53,6 +53,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7893 | A running train keeps its riders over midnight | in review |
 | T-7899 | A crossover's shown price is the price paid | being built since 12-26 09:37 (Sonnet, tree t7899) |
 | T-7902 (P1) | Switching a line to exact stops, or back, keeps its trains running (Anita 12-26) | cause found, being built since 12-26 (Opus, tree t7902); 0.5.2 waits for it |
+| T-7908 (P1) | Switching to exact stops leaves ends open to any platform, so no line loses trains | in tree t7902 after T-7902; goes in if its tests pass, old fault |
 | T-7906 (P1) | Track made one way under a station across two single tracks keeps its lines (release review) | in tree t7902, right after T-7902 |
 | T-7907 (P1) | A level rebuild takes only the chosen piece away from the equator (release review) | in tree t7894, lands with T-7894 |
 | T-7556 | A platform circle trains can't reach warns on hover | reviewed clean, being merged |
