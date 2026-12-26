@@ -221,7 +221,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7848 [P2] {L:small-fixes} Any city with track can be deactivated, with its lines (taking, 2026-12-25, agent t7848)
   - Context: Anita 12-25: cities with track but no stops have no bubble, so their upkeep can't be turned off. Hers on the board: "if a line runs on track in a deactivated city, it should deactiate the line." Today only lines that stop there go inactive. Being planned: notes/T-7848-plan.md.
   - Goal: Every city with built track can be deactivated; a line with track or a stop in a deactivated city is inactive
-- T-7857 [P2] {L:small-fixes} Track hover says calculating trips while it calculates
+- T-7857 [P2] {L:small-fixes} Track hover says calculating trips while it calculates (taking, 2026-12-25, agent t7857)
   - Context: Anita 12-25, playtesting: 'while its calculating itd probably be best to say omething other than 0% 1% etc. without any "calculating trips" in the tooltip', then 'i do wanna see the fares / profit / riders it should just also say calculating'. For 0.5.2. Plan: notes/T-7857-plan.md.
   - Goal: While a line's trips are calculated, its hovers and panel keep their figures and say calculating trips, until the intercity riders are in
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -548,7 +548,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The guess at load and the put-back are gone (about 260 lines), and a test shows a removed crossover leaves directions alone
   - Other: notes/T-7746-crossovers.md family 1
 - T-7751 [P2] {L:track-simplify} One function for a crossover's place, time or refusal
-  - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along. Plan: notes/T-7751-plan.md.
+  - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
 - T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop
