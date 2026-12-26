@@ -55,9 +55,9 @@ The update's whole list is `notes/plan-0.5.2.md` (orchestrator's), closed: only 
 2. **T-7847, opening an old save makes no detours.** Done: no held save opens with a line longer than the way it was saved with, where that way still exists. Planned and checked 12-25 (`notes/T-7847.md`, three landings: 1 after T-7851, 2 after T-7727 landing 1). Tarnow - Kielce keeps its detour: no room for its crossover. On load a crossover past a closed round trip stays if it saves at least 5% or over 60 s, one repair, no second try (her 12-25, to the orchestrator: "ok we can just use like 5% or over a minute or something as the check. in this case. idk."). Edits stay at 20 s. Settled, don't ask.
 3. **T-7845, a broken line says what's wrong and where.** Done: she has seen the icons and texts on 8800. On master 12-25 (0cb2a6cce); she has not looked yet.
 4. **T-7851, the grey detour text is true** (60 of 99 were false; a fault in what is already in). Done: every grey length equals what trains run (`line_stop_s`).
-5. **T-7764, a click on a one-way station adds only that station** (back in, Anita 12-25 18:35: "please try doing one way stations."). Done: its plan's tests, and she has tried it. Order: T-7727 landing 1, then T-7764, then T-7727 landing 2; T-7751 landing 1 can run beside any (plan checked, handed over).
+5. **T-7764, a click on a one-way station adds only that station** (back in, Anita 12-25 18:35: "please try doing one way stations."). Done: its plan's tests, and she has tried it. Order: T-7727 landing 1, then T-7764, then T-7727 landing 2; T-7751 landing 1 is in.
 
-Still to look at before she tests: T-7830, T-6172, T-7844. Looked at: T-7828 (new track is 10 m off the platform track at Pasig River Ferry, as at Comandante St; the outline is drawn wider than the platform, so it touches the track), T-7387 landing 2, T-7845's panel. In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7782.
+Still to look at before she tests: T-7830, T-6172. Looked at: T-7844 (marked where the tracks cross), T-7828 (new track is 10 m off the platform track at Pasig River Ferry, as at Comandante St, again in the tester's pictures 12-25, no fault; the outline is drawn wider than the platform, so it touches the track), T-7387 landing 2, T-7845's panel. In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7782.
 
 How I keep to it:
 - A new find goes on the list for after, unless it breaks one of the five or she says otherwise. Tell her in one line, with what a player sees.
@@ -146,4 +146,4 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 ## Handed over, and waiting
 
-T-7751 landing 1: can start now; R33's wording is approved (12-25), nothing else waits.
+T-7751 landing 1 is on master (6e1aa9084); my gap replay runs as asked (gap drawn: the line runs; one of two gaps: nothing laid). Not tried in the game yet. The tester's small finds are in `notes/T-7751.md`.
