@@ -130,7 +130,8 @@ const QUERY_HANDLERS: QueryHandlers = {
 
 export async function handleQuery(msg: QueryMsg) {
   const q = msg.q;
-  if (q.what === "loopTiers" && await editWaitsBehind()) {
+  const pointer = q.what === "loopTiers" || q.what === "clickPath" || q.what === "viaPath" || q.what === "platformReach";
+  if (pointer && await editWaitsBehind()) {
     return send({ kind: "answer", seq: msg.seq, skipped: true, data: new Float64Array(0) });
   }
   const a = cs.api!;

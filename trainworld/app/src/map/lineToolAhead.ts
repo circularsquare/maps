@@ -5,7 +5,7 @@ import { stopsQueued, world } from "../game/world";
 import { rgb } from "../game/palette";
 import { editsSentCount, type Show } from "../game/pending";
 import type { EditOp } from "../workers/protocol";
-import { gameStamp, queryClock } from "../workers/clockClient";
+import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
 import { pointerRead } from "../workers/oneRead";
 import { drawnRows, lineRailsOf, pathTail } from "../workers/railPolylines";
 import { edgesInStretches, edgesWithoutEnd, LINE_PATH_AHEAD } from "./lineAhead";
@@ -38,16 +38,20 @@ function readFor(target: PathTarget) {
 }
 
 function askPath(target: PathTarget, landed?: (data: Float64Array | null) => void) {
-  if (readFor(target)) return target;
   pointerRead.ask(() => {
     if (readFor(target)) return;
     const request: PathRead = { game: gameStamp.peek(), after: editsSentCount(), target, data: null };
     read = request;
     return queryClock(target).then((data) => {
+      if (data === SKIPPED_QUERY) {
+        read = null;
+        return data;
+      }
       if (readFor(target) !== request) return;
       request.data = data;
       hoverPath();
       landed?.(data);
+      return data;
     });
   }, "map");
   return target;

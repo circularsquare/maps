@@ -1,4 +1,6 @@
-import { POLL_LOST_MS } from "./clockClient";
+import { SKIPPED_QUERY } from "./clockClient";
+
+type Job = { start: () => Promise<unknown> | void; owner?: string };
 
 /**
  * Invariant: at most one read asked by pointer movement is in the clock worker at a time, and at
@@ -7,34 +9,33 @@ import { POLL_LOST_MS } from "./clockClient";
  */
 export class OneRead {
   private readonly onIdle?: () => void;
-  constructor(onIdle?: () => void) { this.onIdle = onIdle; }
+  private readonly timeout?: number;
+  constructor(onIdle?: () => void, timeout?: number) { this.onIdle = onIdle; this.timeout = timeout; }
 
-  private running = false;
-  get busy() { return this.running; }
-  private gen = 0;
-  private next: { start: () => Promise<unknown> | void; owner?: string } | null = null;
+  private running: Job | null = null;
+  get busy() { return this.running !== null; }
+  private latest: Job | null = null;
 
   ask(start: () => Promise<unknown> | void, owner?: string) {
-    if (!this.busy) this.run(start);
-    else this.next = { start, owner };
+    this.latest = { start, owner };
+    if (!this.busy) this.run();
   }
 
   drop(owner?: string) {
-    if (!owner || this.next?.owner === owner) this.next = null;
+    if (!owner || this.latest?.owner === owner) this.latest = null;
   }
 
-  private run(start: (() => Promise<unknown> | void) | null) {
-    let cur = start;
-    while (cur) {
-      this.running = true;
+  private run() {
+    while (this.latest) {
+      const job: Job = this.latest;
+      this.running = job;
       let p: Promise<unknown> | void;
       try {
-        p = cur();
+        p = job.start();
       } catch (err) {
-        this.running = false;
-        cur = this.next?.start ?? null;
-        this.next = null;
-        if (!cur) {
+        this.running = null;
+        if (this.latest === job) this.latest = null;
+        if (!this.latest) {
           this.onIdle?.();
           throw err;
         }
@@ -42,28 +43,22 @@ export class OneRead {
         continue;
       }
       if (p) {
-        const gen = ++this.gen;
-        const timer = setTimeout(() => this.done(gen), POLL_LOST_MS);
-        const finish = () => {
+        const finish = (result?: unknown) => {
+          if (this.running !== job) return;
           clearTimeout(timer);
-          this.done(gen);
+          this.running = null;
+          // A skipped read still belongs to the pointer unless it moved or left while the edit waited.
+          if (result !== SKIPPED_QUERY && this.latest === job) this.latest = null;
+          this.run();
         };
-        void p.then(finish, finish);
+        const timer = this.timeout === undefined ? undefined : setTimeout(finish, this.timeout);
+        void p.then(finish, () => finish());
         return;
       }
-      this.running = false;
-      cur = this.next?.start ?? null;
-      this.next = null;
+      this.running = null;
+      if (this.latest === job) this.latest = null;
     }
     this.onIdle?.();
-  }
-
-  private done(gen: number) {
-    if (!this.busy || gen !== this.gen) return;
-    this.running = false;
-    const next = this.next;
-    this.next = null;
-    this.run(next?.start ?? null);
   }
 }
 

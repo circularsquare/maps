@@ -545,7 +545,7 @@ export class StopMarkers {
     return r?.[0] === 2 ? t("stopMarkers.wrongWay") : r?.[0] === 3 ? t("issues.tramTrack") : t("issues.linePath");
   }
 
-  private recordPlatReach(id: string, side: number, place: number, key: string, line: number, stamp: string, d: Float64Array | null | undefined) {
+  private recordPlatReach(id: string, side: number, place: number, key: string, line: number, stamp: string, d: Float64Array | null) {
     if (!d || this.line?.num !== line || this.syncPlatReach() !== stamp) return;
     this.platReachAsked.add(key);
     if (d.length >= 6) {
@@ -562,7 +562,7 @@ export class StopMarkers {
   /** One owner for platform circle reads: hovered button first (with `path` when it can show a ghost), then the rest. */
   private askPlatReach(id: string) {
     if (!this.line || this.hoverPlat?.id !== id) return;
-    const stamp = this.syncPlatReach();
+    this.syncPlatReach();
     const line = this.line.num;
     const keyOf = (p: Pick<Plat, "side" | "place">) => `${id}/${p.side}/${p.place}`;
     const h = this.hoverPlat;
@@ -572,7 +572,7 @@ export class StopMarkers {
     if (h.ghost && !hasHoverPlatform(line, Number(id), h.side, h.place)) {
       const key = keyOf(hovered);
       hoverPlatform(line, Number(id), h.side, h.place, (d) =>
-        this.recordPlatReach(id, h.side, h.place, key, line, stamp, d),
+        this.recordPlatReach(id, h.side, h.place, key, line, this.stamp(), d),
       );
       return;
     }
@@ -600,9 +600,9 @@ export class StopMarkers {
       if (!next) return;
       const { side, place } = next;
       const key = keyOf(next);
-      this.platReachAsked.add(key);
       return queryClock({ what: "platformReach", line: curLine, station: Number(id), side, place }).then((d) => {
-        this.recordPlatReach(id, side, place, key, curLine, curStamp, d);
+        if (d !== SKIPPED_QUERY) this.recordPlatReach(id, side, place, key, curLine, curStamp, d);
+        return d;
       });
     }, "map");
   }

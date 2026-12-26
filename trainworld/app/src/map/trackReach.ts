@@ -3,7 +3,7 @@ import { trackWay } from "../game/trackShare";
 import { tool } from "../game/ui";
 import { rightHand, world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
-import { queryClock } from "../workers/clockClient";
+import { POLL_LOST_MS, queryClock } from "../workers/clockClient";
 import { OneRead } from "../workers/oneRead";
 import { trackPoint } from "./lineTool";
 import { live } from "./live";
@@ -24,7 +24,7 @@ export const reachOn = signal(false);
 export const pinned = signal<Pick | null>(null);
 export const calculating = signal(false);
 const hover = signal<Pick | null>(null);
-const reads = new OneRead(() => { calculating.value = false; });
+const reads = new OneRead(() => { calculating.value = false; }, POLL_LOST_MS);
 export const answer = signal<Reach | null>(null);
 export const offsets = signal<number[]>([]);
 
