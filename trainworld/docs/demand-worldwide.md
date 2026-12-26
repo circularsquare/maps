@@ -1405,9 +1405,6 @@ notes/T-420.md has the tables.
   National borders default to 0.05. Open-area land borders take 0.07 except Italy–Slovenia (0.05).
   Mexico-US takes 0.08 (T-2578), closed borders 0 (Ukraine with Russia and Belarus,
   T-2344).
-  An optional near-line domestic commute taper (`borders.json` `domestic_taper_km`, 0 off by default until fitted;
-  US and `domestic_taper_off` off) smoothly eases domestic pack-line pairs near the boundary via
-  `base + (1 - base) * exp(-(d_g + d_h) / L)` and records `taper_km` in each solved pack's `gravity.joint`.
   Checked against LODES jobs between packs (notes/T-268.md). Check cross-border flows against
   published worker counts, especially around Basel, Geneva and Luxembourg.
   **Cross-border job-magnet hubs** (`pipeline/net_commuting.json`, `sim/src/demand/border_slice.rs`,

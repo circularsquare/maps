@@ -354,14 +354,6 @@ pub fn commute_reach(borders: &Value, country: &str) -> Option<f32> {
     km(&borders["commute_reach_km"][country.to_uppercase()]).or_else(|| km(&borders["commute_reach_default_km"]))
 }
 
-pub fn line_factor(borders: &Value, country: &str) -> f64 {
-    if commute_reach(borders, country).is_some() {
-        1.0
-    } else {
-        borders["admin1_default"][country.to_uppercase()].as_f64().or(borders["pack_line_default"].as_f64()).unwrap_or(1.0)
-    }
-}
-
 /// The border factor between two packs' countries: 1 inside a country, `borders.json`'s national
 /// factor across a national border (as the commutes take it).
 pub fn border(borders: &Value, a: &str, b: &str) -> f64 {
@@ -775,20 +767,16 @@ mod tests {
         }
     }
 
+    // docs/zones.md "4. Commutes between zones"
     #[test]
-    fn commute_reach_sets_the_domestic_line_factor() {
-        let b = json!({"commute_reach_km": {"FR": 16}, "commute_reach_default_km": 10, "admin1_default": {"FR": 0.4, "US": 0.23}, "pack_line_default": 0.5});
+    fn commute_reach_prefers_country_then_default() {
+        let b = json!({"commute_reach_km": {"FR": 16}, "commute_reach_default_km": 10});
         assert_eq!(commute_reach(&b, "fr"), Some(16.0));
-        assert_eq!(line_factor(&b, "fr"), 1.0);
         assert_eq!(commute_reach(&b, "US"), Some(10.0));
-        assert_eq!(line_factor(&b, "US"), 1.0);
         assert_eq!(commute_reach(&b, "KR"), Some(10.0));
-        assert_eq!(line_factor(&b, "KR"), 1.0);
-        let no_default = json!({"commute_reach_km": {"FR": 16}, "admin1_default": {"US": 0.23}, "pack_line_default": 0.5});
+        let no_default = json!({"commute_reach_km": {"FR": 16}});
         assert_eq!(commute_reach(&no_default, "US"), None);
-        assert_eq!(line_factor(&no_default, "US"), 0.23);
         assert_eq!(commute_reach(&no_default, "KR"), None);
-        assert_eq!(line_factor(&no_default, "KR"), 0.5);
     }
 
     #[test]
@@ -809,16 +797,12 @@ mod tests {
         assert_eq!(border(&b, "US", "US"), 1.0);
         assert_eq!(border(&b, "JP", "JP"), 1.0);
         assert_eq!(border(&b, "FI", "FI"), 1.0);
-        assert_eq!(line_factor(&b, "US"), 1.0);
-        assert_eq!(line_factor(&b, "JP"), 1.0);
-        assert_eq!(line_factor(&b, "KR"), 1.0);
         let reaches = b["commute_reach_km"].as_object().unwrap();
         assert!(!reaches.is_empty());
         for (cc, v) in reaches {
             let km = v.as_f64().unwrap();
             assert!(km > 0.0 && km.is_finite(), "{cc}: {v}");
             assert_eq!(commute_reach(&b, cc), Some(km as f32), "{cc}");
-            assert_eq!(line_factor(&b, cc), 1.0, "{cc}");
         }
         let default_km = b["commute_reach_default_km"].as_f64().unwrap();
         assert!(default_km > 0.0 && default_km.is_finite(), "commute_reach_default_km: {}", b["commute_reach_default_km"]);

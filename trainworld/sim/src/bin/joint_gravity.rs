@@ -3,8 +3,6 @@
 //!   cargo run --release --features demand --bin joint_gravity -- --packs a,b,.. --out FILE [--root ..]
 //!       [--cut-km 150] [--tol 1e-8] [--threads 3] [--dry] [--check] [--report data/work/joint_report.json]
 //!       [--dump factors.json] [--anderson 12] [--max-iters 500]
-//!       [--admin1 F]  (F in place of borders.json's domestic line factor, for fitting it)
-//!       [--taper-km L]  (near-line domestic commute taper decay length in km, 0 disables; US off)
 //!       [--fixed c,d [--init F] [--hold-report F [--new a,b]]]
 //!
 //! `--packs` (T-463) names the packs to solve (a group: Japan's, the Northeast's, ...), and
@@ -31,8 +29,8 @@
 //! - A pair across packs uses the straight-line distance between the two zones' squares in the
 //!   world frame (a conformal conic, true to 0.4% within 5 degrees of latitude of New York), the home
 //!   pack's curve, cut at `--cut-km`, and a border factor per region pair (`pipeline/borders.json`):
-//!   a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984), else the factor of the pack holding both regions, else the country's line factor, and a national factor across a
-//!   national border.
+//!   a hand-listed pair of packs (`pipeline/border_pairs.json`, T-2984), else the factor of the pack holding both regions,
+//!   else 1 inside a country or the national factor across a border.
 //!
 //! Writes each pack's gravity (new balancing factors, `zone_home` and `zone_work`: the trips each
 //! zone keeps in the pack, and a `joint` block), and the `--out` file: the
@@ -43,7 +41,7 @@
 //! balance, listed with the cross-pack commutes, their own pack's included.
 //!
 //! Each solved pack takes its country's commute reach (`commute_reach_km`, else `commute_reach_default_km`) with power one,
-//! no flat near end, and its domestic line factor inside the pack and across packs. Fixed packs keep their curves and border factors.
+//! no flat near end and a border factor of 1. Fixed packs keep their curves and border factors.
 //!
 //! The balance (T-297) runs per group of packs joined by any pair within the cut, each to `--tol`
 //! on every column (rows exact), with Anderson mixing; `--check` re-measures both after the solve,

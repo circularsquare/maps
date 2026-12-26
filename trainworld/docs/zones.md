@@ -413,11 +413,7 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   packs 0, the Jerusalem halves 0.2), else the factor of the pack that holds both regions (for solved packs
   this is now 1, written into the header; fixed packs keep their header's). Otherwise every country takes
   1 between its packs (every country has a commute reach in `commute_reach_km` or `commute_reach_default_km` 10 km).
-  A **near-line domestic
-  commute taper** (`--taper-km L` or `borders.json` `domestic_taper_km`, off at 0 by default until
-  fitted; US and `domestic_taper_off` always off) lifts domestic pack-line pairs near the line by
-  `base + (1 - base) * exp(-(d_g + d_h) / L)`, where `d_g` and `d_h` are each zone's distance to the
-  other pack's nearest zone. Each solved pack records `taper_km` in `gravity.joint`. National borders take a factor per country pair
+  National borders take a factor per country pair
   (US-Canada 0.05 for now, judgement from Windsor-Detroit's few thousand cross-border commuters
   against a gravity that would send several times more; fitted when a zone pair across the border
   is built). A sandbox's border multiplier scales a pair's commutes by the ratio it scales the long trips by, held
