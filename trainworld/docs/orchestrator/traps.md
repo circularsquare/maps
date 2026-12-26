@@ -17,7 +17,7 @@ mistakes no tool refuses belong here: one a command already refuses with a messa
   stage can put keys after the closing brace. After `tasks.py` moved a task block (launch, finish), keep_hunks on TASKS.md can commit a
   duplicate or drop a task: count the ids in `git show HEAD:trainworld/TASKS.md` after staging.
 - `git stash` is shared by all trees: name it, apply by SHA, drop it by name, never a bare pop.
-- `git commit -- <paths>` commits the paths' whole working copy, not the staged hunks: after keep_hunks, commit with no paths.
+- `git commit -- <paths>` commits the paths' whole working copy, not the staged hunks: after keep_hunks, use `node trainworld/checks/agent-tree.mjs commit --staged -m "..." -- <all staged paths>`.
 - Persistent processes, never kill: `serve.py` (8800, restart only with `tools/ops/restart_serve.py`) and `rebuildq.py run`.
 - Never clear the pre-T5548 world copy: Anita wants it kept indefinitely, on Drive only:
   `gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz` (3.6 GB). It is the only copy. The queue's disk limit is 40 GB.

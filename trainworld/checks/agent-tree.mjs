@@ -1,4 +1,5 @@
 // Agent worktrees (T-792): one git worktree per code agent, in maps/.tw-trees/<name> on branch tw/<name>. Run from anywhere.
+//   node trainworld/checks/agent-tree.mjs commit [--wait-seconds <0-600>] [--staged] -m <message> [-m <trailer>] -- <paths>
 //   node trainworld/checks/agent-tree.mjs new <name> [commit]   from master's tip unless a commit is given
 //   node trainworld/checks/agent-tree.mjs list [--json]
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
@@ -62,6 +63,7 @@ import { mergeRuleRows, ruleChanges, TRACK_RULES } from './track-rules.mjs';
 import { gateDeletes, landingChecks, ruffOwn, touchesSim, worldTables } from './landing-checks.mjs';
 import { alignBranch, benchName, freeBench, takeBench } from './lib/chain.mjs';
 import { landing } from './lib/landing.mjs';
+import { commitPaths, restoreMerge, stagedFiles } from './lib/main-tree.mjs';
 import { RUST_AFTER, redRefusal, testMaster } from './lib/master-tests.mjs';
 import { closedTrees, markFinishing, parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
@@ -981,14 +983,15 @@ function rulesOk(dir, given = '') {
     + 'Show her these rows, then land with finish and --rules-ok "<her words>" or --rules-ok <id of the ask she answered>');
 }
 
-// Match pipeline/run_commit.py and tools/tasks.py so a brief concurrent index.lock does not abort a landing.
+// Match pipeline/run_commit.py so a brief concurrent index.lock does not abort a landing.
 const INDEX_LOCK_ATTEMPTS = 6;
 const INDEX_LOCK_WAIT_MS = 2000;
 
 export function ffMerge(root, branch, base, { attempts = INDEX_LOCK_ATTEMPTS, waitMs = INDEX_LOCK_WAIT_MS, sleep = sleepMs, onRetry = say } = {}) {
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    const stagedBefore = stagedFiles(root);
     const r = spawnSync('git', ['-C', root, 'merge', '-q', '--ff-only', branch], {
-      encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 30,
+      encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 30, env: { ...process.env, LC_ALL: 'C' },
     });
     const out = r.stdout ?? '';
     const err = r.stderr ?? '';
@@ -1000,8 +1003,14 @@ export function ffMerge(root, branch, base, { attempts = INDEX_LOCK_ATTEMPTS, wa
       }
       return { ok: true };
     }
-    if (git(root, 'rev-parse', 'master') !== base) return { ok: false, moved: true };
     const detail = (err || out || r.error?.message || '').trim();
+    const current = git(root, 'rev-parse', 'master');
+    if (current !== base) {
+      // Earlier failures (including a dirty checkout) did not write the fast-forward.
+      if (/(?:update_ref failed for ref|cannot lock ref) '(?:HEAD|refs\/heads\/master)'/.test(detail))
+        restoreMerge(root, base, branch, current, stagedBefore, onRetry);
+      return { ok: false, moved: true };
+    }
     const locked = !r.error && /index\.lock/.test(detail);
     if (locked && attempt < attempts) {
       onRetry?.(`master merge hit .git/index.lock; waiting ${waitMs} ms (attempt ${attempt} of ${attempts})`);
@@ -1118,7 +1127,8 @@ function landTree(s, turn) {
 // never interleave. A queued landing waits for it as long as its holder lives; a dead holder's, or one 45 minutes old, is taken over.
 // Gates and rebuildq wait for it on the same terms. A merge window (hold) is the same file with no pid, a tree and an until: other
 // trees' landings refuse until that tree lands or the time is up. Gates don't wait for a window: master stands still.
-const workDir = path.join(twMaps(), 'trainworld', 'data', 'work');
+const mainRoot = twMaps();
+const workDir = path.join(mainRoot, 'trainworld', 'data', 'work');
 const landingLock = path.join(workDir, 'landing.lock');
 const LOCK_STALE_MIN = 45;
 // T-5149: on Windows, process.kill(pid, 0) uses OpenProcess without checking GetExitCodeProcess, so an exited process
@@ -1175,9 +1185,10 @@ function takeLock(body, mine, waitMin, pollMs = 3000) {
       continue;
     }
     if (h.until) fail(`landing.lock: ${holderText(h)}, so nothing was landed. Land after it, or end it: node trainworld/checks/agent-tree.mjs release`);
-    if (Date.now() - t0 > waitMin * 60e3) fail(`landing.lock: ${holderText(h)}, for over ${waitMin} minutes, so nothing was landed`);
+    const remaining = t0 + waitMin * 60e3 - Date.now();
+    if (remaining <= 0) fail(`landing.lock: ${holderText(h)}, wait limit reached`);
     if (!said) { tell(`waiting for landing.lock: ${holderText(h)}`); said = true; }
-    sleepMs(pollMs);
+    sleepMs(Math.min(pollMs, remaining));
   }
 }
 let holdingLanding = false, releaseHooked = false;
@@ -1187,13 +1198,13 @@ function requireLanding() {
 
 // Strict lock-order invariant (T-5375): never acquire landing.lock while holding a wasm-rebuild marker, and never wait
 // on wasm-rebuild while holding landing.lock.
-function holdLanding(mine, pollMs = 3000) {
+function holdLanding(mine, pollMs = 3000, waitMin = Infinity) {
   if (owing && !holdingLanding) {
     throw new Error('lock-order violation: cannot acquire landing.lock while holding a wasm-rebuild marker');
   }
   const body = JSON.stringify({ pid: process.pid, since: new Date().toISOString() });
   if (holdingLanding) { fs.writeFileSync(landingLock, body); return; }
-  takeLock(body, mine, Infinity, pollMs);
+  takeLock(body, mine, waitMin, pollMs);
   if (!releaseHooked) { process.on('exit', releaseLanding); releaseHooked = true; }
   holdingLanding = true;
 }
@@ -1795,13 +1806,20 @@ export function workerRefusal(env, cmd, name, rest) {
     : 'agent-tree.mjs: a worker runs only rebase, continue, restore or delete on its own tree';
 }
 
+export function commitMain(args) {
+  return commitPaths(mainRoot, args, holdLanding, releaseLanding);
+}
+
 export function main(listProcesses) {
 const [cmd, name, ...rest] = process.argv.slice(2);
 const refused = workerRefusal(process.env, cmd, name, rest);
 if (refused) { console.error(refused); process.exit(2); }
 pinSelf();
 
-if (cmd === 'delete') {
+if (cmd === 'commit') {
+  try { console.log(commitMain(process.argv.slice(3))); }
+  catch (e) { console.error(e.message); process.exitCode = 1; }
+} else if (cmd === 'delete') {
   const { dir } = treeOf(name);
   deleteAdded(dir, rest, readCopies(copiedFile(dir)));
 } else if (cmd === 'restore') {

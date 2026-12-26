@@ -324,8 +324,10 @@ def record_message(state, asked, message):
     except (OSError, twpaths.Refused) as exc:
         print(f"plan: {exc}, add the message by hand")
         return
+    # One answer can apply to several plans. They share one wait for the landing.
+    deadline = time.monotonic() + tasks.PLAN_WAIT_SECONDS
     for tid in ids:
-        print(tasks.add_plan_call(root, tid, line, f"{tid}: mid-build call {source}."))
+        print(tasks.add_plan_call(root, tid, line, f"{tid}: mid-build call {source}.", deadline=deadline))
 
 
 def say_cmd(a, runs_dir, label):

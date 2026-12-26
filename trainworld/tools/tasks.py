@@ -450,18 +450,10 @@ def plan_check(plan):
     return plan.removesuffix(".md").removesuffix("-plan") + "-check.md"
 
 
-def _plan_git(root, *args):
-    for attempt in range(6):
-        result = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, encoding="utf-8",
-                                errors="replace", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if not result.returncode:
-            return
-        if "index.lock" not in result.stderr or attempt == 5:
-            raise RuntimeError((result.stderr or result.stdout).strip()[-300:])
-        time.sleep(2)
+PLAN_WAIT_SECONDS = 120
 
 
-def add_plan_call(r, tid, line, msg):
+def add_plan_call(r, tid, line, msg, *, deadline=None):
     if not PURE_ID.fullmatch(tid):
         return f"plan: invalid task id {tid!r}"
     rel = tid
@@ -485,14 +477,17 @@ def add_plan_call(r, tid, line, msg):
                 text = text.lstrip("\n")
             write(path, head + line + "\n\n" + text, eol)
             written = True
-        branch = git_out(r.root, "rev-parse", "--abbrev-ref", "HEAD").strip()
-        if branch != "master":
-            return f"plan: wrote {rel}, not on master ({branch or 'no Git branch'}), commit it by hand"
-        if not git_out(r.root, "ls-files", "--", rel):
-            _plan_git(r.root, "add", "--", rel)
-        _plan_git(r.root, "commit", "-m", msg, "--", rel)
-        commit = git_out(r.root, "rev-parse", "--short", "HEAD").strip()
-        return f"plan: committed {commit} {rel}"
+        if Path(r.root).resolve() != twpaths.main().resolve():
+            raise RuntimeError("outside the main tree")
+        wait = PLAN_WAIT_SECONDS if deadline is None else max(0, int(deadline - time.monotonic()))
+        script = Path(HERE).parent / "checks" / "agent-tree.mjs"
+        result = subprocess.run(["node", script, "commit", "--wait-seconds", str(wait), "-m", msg, "--", f"trainworld/{rel}"],
+                                cwd=Path(r.root).parent, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                timeout=wait + 60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if result.returncode:
+            why = (result.stderr or result.stdout).strip()[-300:]
+            raise RuntimeError(f"note written but uncommitted ({why})")
+        return f"plan: committed {rel}"
     except (OSError, RuntimeError, UnicodeError, PlanError, subprocess.SubprocessError) as exc:
         action = "commit it by hand" if written else "add the message by hand"
         return f"plan: {rel}: {' '.join(str(exc).splitlines())}, {action}"

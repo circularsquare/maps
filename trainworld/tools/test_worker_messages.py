@@ -15,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import inbox  # noqa: E402
 import run_history  # noqa: E402
+import tasks  # noqa: E402
 import testroot  # noqa: E402
 import worker_messages as wm  # noqa: E402
 
@@ -43,7 +44,8 @@ class WorkerMessages(unittest.TestCase):
                                  "1 question (1 answered)"])
 
     def say(self, label="Astra"):
-        with mock.patch.object(run_history, "run_alive", return_value=True), redirect_stdout(io.StringIO()):
+        self.output = io.StringIO()
+        with mock.patch.object(run_history, "run_alive", return_value=True), redirect_stdout(self.output):
             return wm.say_cmd(self.args, self.root, label)
 
     def hook(self, env=None):
@@ -78,8 +80,12 @@ class WorkerMessages(unittest.TestCase):
         self.assertIn("PLUM", wm.load_json(self.run_dir / "reply.json", {})["text"])
         self.assertEqual(self.hook(), "")
 
-    def test_say_commits_answer_then_correction_on_each_plan_separately(self):
+    def plan_repo(self):
         tw = testroot.make(self)
+        # Only the test repository's orchestrator issues commits.
+        env = mock.patch.dict(os.environ, TW_WORKER_RUN="", TW_NOPIN="1")
+        env.start()
+        self.addCleanup(env.stop)
 
         def git(*args):
             return subprocess.run(["git", "-C", str(tw.parent), *args], check=True, capture_output=True,
@@ -94,8 +100,10 @@ class WorkerMessages(unittest.TestCase):
         other.write_text("base", encoding="utf-8")
         git("add", ".")
         git("commit", "-qm", "base")
-        other.write_text("staged", encoding="utf-8")
-        git("add", "trainworld/other")
+        return tw, git, plan, other
+
+    def test_say_commits_answer_then_correction_on_each_plan_separately(self):
+        tw, git, plan, other = self.plan_repo()
         other.write_text("dirty", encoding="utf-8")
         before = git("status", "--porcelain")
         self.state.update(task="T-1, T-2", questions=[{"n": 2}])
@@ -122,6 +130,44 @@ class WorkerMessages(unittest.TestCase):
             self.assertTrue(lines[4].endswith("(orchestrator, to demo):** Correction: PEAR"))
         self.assertTrue(plan.read_text(encoding="utf-8").endswith("\n\nbody\n"))
         self.assertEqual(git("status", "--porcelain"), before)
+
+    def check_deferred(self, git, plan, reason):
+        self.state.update(task="T-1")
+        wm.save_json(self.path, self.state)
+        before = git("rev-parse", "HEAD")
+        self.assertEqual(self.say(), 0)
+        self.assertIn("PLUM", self.hook())
+        self.assertIn("PLUM", plan.read_text(encoding="utf-8"))
+        self.assertEqual(git("rev-parse", "HEAD"), before)
+        line, = [s for s in self.output.getvalue().splitlines() if s.startswith("plan:")]
+        self.assertIn("uncommitted", line)
+        self.assertIn(reason, line)
+
+    def test_say_keeps_the_note_when_a_landing_outlasts_the_wait(self):
+        tw, git, plan, _ = self.plan_repo()
+        lock = tw / "data/work/landing.lock"
+        lock.parent.mkdir(parents=True)
+        owner = json.dumps({"pid": os.getpid(), "since": "now"})
+        lock.write_text(owner, encoding="utf-8")
+        with mock.patch.object(tasks, "PLAN_WAIT_SECONDS", 0):
+            self.check_deferred(git, plan, "landing.lock")
+        self.assertEqual(lock.read_text(encoding="utf-8"), owner)
+        self.assertEqual(git("diff", "--cached", "--name-only"), "")
+
+    def test_say_preserves_a_staged_stranger_and_commits_both_notes_next_time(self):
+        _, git, plan, other = self.plan_repo()
+        other.write_text("staged", encoding="utf-8")
+        git("add", "trainworld/other")
+        other.write_text("dirty", encoding="utf-8")
+        self.check_deferred(git, plan, "trainworld/other")
+        self.assertEqual(git("show", ":trainworld/other"), "staged")
+        self.assertEqual(other.read_text(encoding="utf-8"), "dirty")
+        git("restore", "--staged", "trainworld/other")
+        self.args.text = "PEAR"
+        self.assertEqual(self.say(), 0)
+        saved = git("show", "HEAD:trainworld/notes/T-1-plan.md")
+        self.assertIn("PLUM", saved)
+        self.assertIn("PEAR", saved)
 
     def test_legacy_runs(self):
         legacy = {"messages_delivered": 3}

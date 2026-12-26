@@ -263,14 +263,18 @@ for (const file of ['sim/base.rs', 'notes/shared.md']) test('a real rebase confl
   assert.equal(git(a.dir, 'show', ':3:trainworld/' + file), 'worker');
 });
 
-test('a round tests a simulation after an app landing with the lock free, and its failure leaves master at the app commit', async t => {
-  const f = fixture(t);
+function useRoot(t, f) {
   const previous = process.env.TW_TEST_ROOT;
   process.env.TW_TEST_ROOT = f.main;
   t.after(() => {
     if (previous === undefined) delete process.env.TW_TEST_ROOT;
     else process.env.TW_TEST_ROOT = previous;
   });
+}
+
+test('a round tests a simulation after an app landing with the lock free, and its failure leaves master at the app commit', async t => {
+  const f = fixture(t);
+  useRoot(t, f);
   const { runLandingRound } = await import('./agent-tree.mjs?commit-round');
   const lock = path.join(f.main, 'trainworld/data/work/landing.lock');
   const a = f.tree('one', { file: 'app/game.ts' }), b = f.tree('two');
@@ -284,4 +288,111 @@ test('a round tests a simulation after an app landing with the lock free, and it
   assert.equal(head(f.main), f.calls[0].commit);
   assert.equal(simAt(f.main, 'HEAD'), f.calls[0].sim);
   assert.equal(fs.existsSync(lock), false);
+});
+
+function hook(main, name, script) {
+  // Linked worktrees share these hooks, but their .git is a file.
+  fs.writeFileSync(path.join(main, '.git/hooks', name), '#!/bin/sh\nset -e\ntest -d .git || exit 0\n' + script + '\n', { mode: 0o755 });
+}
+
+function advanceDuringMerge(f, edits = '') {
+  const other = git(f.main, 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'other');
+  hook(f.main, 'post-index-change', `if test -f trainworld/sim/one.rs && test "$(git rev-parse HEAD)" = ${f.base}; then
+    git update-ref refs/heads/master ${other} ${f.base}
+    ${edits}
+  fi`);
+  return other;
+}
+
+test('a commit after checkout but before the ref update leaves a clean tree for the landing retry', t => {
+  const f = fixture(t), a = f.tree();
+  write(a.dir, 'notes/shared.md', 'landing');
+  fs.unlinkSync(path.join(a.dir, 'trainworld/sim/base.rs'));
+  const other = advanceDuringMerge(f);
+  let attempts = 0;
+  a.ops.race = () => {
+    attempts++;
+    assert.equal(git(f.main, 'status', '--porcelain'), '');
+  };
+  a.publish(f.turn);
+  assert.equal(attempts, 2);
+  assert.equal(git(f.main, 'rev-parse', 'HEAD^'), other);
+  assert.equal(git(f.main, 'status', '--porcelain'), '');
+});
+
+test('a moved master leaves both later working edits and index edits named and intact', t => {
+  const f = fixture(t), a = f.tree();
+  write(a.dir, 'notes/shared.md', 'landing');
+  fs.unlinkSync(path.join(a.dir, 'trainworld/sim/base.rs'));
+  const { commit } = a.testCommit();
+  advanceDuringMerge(f, `
+    echo later >trainworld/sim/one.rs
+    echo recreated >trainworld/sim/base.rs
+    git restore --source=HEAD --staged -- trainworld/notes/shared.md
+  `);
+  const logs = [];
+  assert.ok(ffMerge(f.main, commit, f.base, { onRetry: line => logs.push(line) }).moved);
+  for (const file of ['shared.md', 'one.rs', 'base.rs']) assert.ok(logs.join(' ').includes(file), logs.join(' '));
+  assert.equal(git(f.main, 'show', ':trainworld/notes/shared.md'), f.note);
+  for (const [file, text] of [['notes/shared.md', 'landing'], ['sim/one.rs', 'later'], ['sim/base.rs', 'recreated']])
+    assert.equal(fs.readFileSync(path.join(f.main, 'trainworld', file), 'utf8').trim(), text);
+});
+
+test('main commit refuses missing paths and staged strangers before adding a new file', async t => {
+  const f = fixture(t);
+  useRoot(t, f);
+  const { commitMain } = await import('./agent-tree.mjs?whole-files');
+  const file = 'trainworld/new file', lock = path.join(f.main, 'trainworld/data/work/landing.lock');
+  write(f.main, 'new file');
+  write(f.main, 'notes/shared.md', 'other');
+  git(f.main, 'add', 'trainworld/notes/shared.md');
+  const args = ['-m', 'main', '-m', 'Trailer: test', '--'];
+  assert.throws(() => commitMain(args), /<paths>/);
+  for (const flags of [[], ['--staged']])
+    assert.throws(() => commitMain([...flags, ...args, file]), /shared.md/);
+  assert.equal(head(f.main), f.base);
+  assert.equal(git(f.main, 'diff', '--cached', '--name-only'), 'trainworld/notes/shared.md');
+  assert.ok(!fs.existsSync(lock));
+  git(f.main, 'restore', '--staged', 'trainworld/notes/shared.md');
+  hook(f.main, 'pre-commit', 'test -f trainworld/data/work/landing.lock');
+  commitMain([...args, file]);
+  assert.ok(!fs.existsSync(lock));
+  assert.equal(git(f.main, 'log', '-1', '--format=%B'), 'main\n\nTrailer: test');
+  assert.equal(git(f.main, 'diff', '--name-only', f.base, 'HEAD'), file);
+});
+
+test('a rejected commit unstages only its own additions and leaves the next commit free', async t => {
+  const f = fixture(t);
+  useRoot(t, f);
+  const { commitMain } = await import('./agent-tree.mjs?failed-commit');
+  const staged = 'trainworld/notes/shared.md', added = 'trainworld/new file';
+  write(f.main, 'notes/shared.md', 'already staged');
+  git(f.main, 'add', '--', staged);
+  const before = git(f.main, 'write-tree');
+  write(f.main, 'new file', 'keep me');
+  hook(f.main, 'pre-commit', 'echo "hook refused" >&2\nexit 1');
+  assert.throws(() => commitMain(['-m', 'rejected', '--', staged, added]), /hook refused/);
+  assert.equal(head(f.main), f.base);
+  assert.equal(git(f.main, 'write-tree'), before);
+  assert.equal(fs.readFileSync(path.join(f.main, added), 'utf8'), 'keep me\n');
+  assert.ok(!fs.existsSync(path.join(f.main, 'trainworld/data/work/landing.lock')));
+  hook(f.main, 'pre-commit', 'exit 0');
+  commitMain(['-m', 'next', '--', staged]);
+  assert.equal(git(f.main, 'diff', '--name-only', f.base, 'HEAD'), staged);
+});
+
+test('only --staged accepts selected hunks and it leaves the other edit uncommitted', async t => {
+  const f = fixture(t);
+  useRoot(t, f);
+  const { commitMain } = await import('./agent-tree.mjs?selected-hunks');
+  const file = 'trainworld/notes/shared.md', args = ['-m', 'mine', '--', file];
+  const mine = f.note.replace('one', 'first');
+  write(f.main, 'notes/shared.md', mine);
+  git(f.main, 'add', file);
+  write(f.main, 'notes/shared.md', mine.replace('ten', 'last'));
+  assert.throws(() => commitMain(args), /shared.md/);
+  assert.throws(() => commitMain(['--staged', ...args, 'trainworld/sim/base.rs']), /base.rs/);
+  commitMain(['--staged', ...args]);
+  assert.equal(git(f.main, 'show', 'HEAD:' + file), mine);
+  assert.match(git(f.main, 'diff'), /\+last/);
 });

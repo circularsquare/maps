@@ -445,7 +445,7 @@ export function mainBlockers(files, root = twMaps()) {
 }
 export const blockerMessage = (blockers, root = twMaps()) =>
   `the main tree has uncommitted or untracked ${blockers.join(', ')}, which the landing also changes, so git would refuse the fast-forward; nothing was landed or changed.\n` +
-  `Commit them (git -C ${root} add -- <file> then commit) or, when the tree has the same text, delete the main tree's copy; then land again`;
+  `Commit them from ${root} with node trainworld/checks/agent-tree.mjs commit -m "<message>" -- <paths> or, when the tree has the same text, delete the main tree's copy; then land again`;
 
 function main() {
   const args = process.argv.slice(2);

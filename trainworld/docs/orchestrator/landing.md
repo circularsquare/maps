@@ -44,12 +44,12 @@ orchestrator doesn't. The orchestrator forwards it one line per report and resum
 
 ## Commits
 
-- **Commit without asking**: explicit `trainworld/` paths (and root `serve.py` for board changes), one plain sentence (`git commit -m "..." --
-  <paths>`, `git add` new files first). Check the staged diff of shared docs right before.
+- **Commit without asking** in the main tree with `node trainworld/checks/agent-tree.mjs commit -m "<one plain sentence>" -- <paths>`
+  using explicit `trainworld/` files (and root `serve.py` for board changes). Check the staged diff of shared docs right before.
 - **Game json** is never committed by hand: runs, joins and queue jobs sync it (`pipeline/run_commit.py sync`); by hand only when a report says sync was
   skipped or refused.
 - **Shared files** (`notes/handoff*.md`, `TASKS.md`, `ARCHIVE.md`, `LINES.md`, `DECISIONS.md`): small edits, never rewritten wholesale; stage only
-  your own lines (`checks/keep_hunks.py`), then commit with no `--` paths. The other orchestrator may have uncommitted lines there.
+  your own lines (`checks/keep_hunks.py`), then use `agent-tree.mjs commit --staged -m "..." -- <all staged paths>`. The other orchestrator may have uncommitted lines there.
 - **Uncommitted on purpose**: `TODO.md` (hers), `notes/asks-log.jsonl`, `board-live.json`, `orch-messages.jsonl`, `agent-rounds.json`, `changelog/roadmap.json`, `.claude/settings.json`, `app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json`, `pipeline/{world_plan,borders}.json`.
 - **A figure-diff script in a tree** ends with `git -C .tw-trees/<t> checkout -- trainworld/app/src/game/`, or the tree's removal is refused.
 - **Taking back a rule or doc change**: retype the lines by hand; revert a file only when it is many lines.
@@ -61,6 +61,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 
 - Each tree rebases, makes its commit and runs the checks that apply by itself; `finish` prints when it runs them again and why. Use
   `--skip-checks` only for a known failure on master.
+- **Before landing a sim/ change** (until T-7780 is judged), run `agent_cargo.py test` with no test names in the rebased tree before
+  `finish`, or name the run that passed on that exact code. Cover every module the change touches, even those the builder left out.
 - **A sim/ landing runs the full Rust tests after it is on master** (a trial until 12-27, T-7780), in its last tree, which `finish` removes when
   they end; tasks, reports and the board are done by then. A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
