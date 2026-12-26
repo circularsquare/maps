@@ -120,7 +120,7 @@ saves have stay out of the row. The new wording goes into `docs/track-rules.md` 
 - 12-23, line drawing: "i liek new line drawing i thinkits fine as is basically". No more work on the drawing itself.
 - 12-23, on wavy track: "can we drop the correction and do this the right way? and make certain we dont just patch more  corrections?"
 - 12-23: drawing onto track with a planned move shouldn't be a refusal (T-7546).
-- 12-26: her last station idea (T-7497): asked to leave the automatic version unbuilt (a-2026-12-26-9); the plan is a small landing instead.
+- 12-26: her last station idea (T-7497): asked to leave the automatic version unbuilt (a-2026-12-26-9; R33 wording a-2026-12-26-10); the plan is a small landing instead.
 - 12-25: a longer platform may grow to either side; no hover for it; new wording of E31 and E32 fine (T-7818).
 
 ## Causes found, and what each recurring bug has had tried

@@ -1,6 +1,6 @@
 # T-7497: a line with no room to turn at its last station
 
-Rewritten 2026-12-26 by the track lead. The 12-22 plan is in git (`git show d3d97cded:trainworld/notes/T-7497-plan.md`). **Waits for Anita (a-2026-12-26-9 and the wording of R33); then one landing, about 60 min, Claude Opus.** Waits for no other task.
+Rewritten 2026-12-26 by the track lead. The 12-22 plan is in git (`git show d3d97cded:trainworld/notes/T-7497-plan.md`). **Waits for Anita (a-2026-12-26-9 and a-2026-12-26-10 for the wording of R33); then one landing, about 60 min, Claude Opus.** Waits for no other task.
 
 **Anita's idea, 12-22**: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. "no last station idea for now".
 
@@ -39,12 +39,12 @@ Run on master's build of 12-26 (d3d97cded), nothing saved; scripts `artifacts/tr
 
 R33, reworded (needs her yes):
 - Old: "A touched line is routed again; a new station, platform or track lays the crossovers lines then need, but a built line keeps its route until they are constructed."
-- New: "A touched line is routed again; a new station, platform, track **or track direction** lays the crossovers lines then need, but a built line keeps its route until they are constructed."
+- New: "A touched line is routed again; a new station, platform, track **or direction** lays the crossovers lines then need, but a built line keeps its route until they are constructed."
 
 ## The change
 
 1. `relay_connected` (`wasm/draw.rs`) splits: finding the lines stays with the drawing; laying for a list of lines, joined into the edit's undo step, becomes a function of its own, `relay_after(lines)`. The drawing calls it as today.
-2. `run_way_plan` (`wasm/oneway.rs`): when the change went through, and outside a dry run and with Auto-build on, `relay_after` gets the rail and tram lines that are still broken and stop at a station on a piece the change touched (the pieces in the `Op`, so all that the change spread to).
+2. `run_way_plan` (`wasm/oneway.rs`): when the change went through, and outside a dry run and with Auto-build on, `relay_after` gets the rail and tram lines that are still broken and have a stop or a waypoint on a piece the change touched (the pieces in the `Op`, so all that the change spread to). A stop counts whether its station sits along the piece or at its end.
    Turning track one way goes through here too. A line that this change breaks is not in the list: only lines broken before it, so a change never lays a crossover to mend its own damage. Take the list of broken lines before the commit.
 3. String `routeFault.tryCrossover`, one hint for both cures, no new logic:
    - Old: "Try: build a crossover next to the station"
@@ -60,22 +60,26 @@ About 30 lines in, 5 out. Capacity, search and saves are untouched.
 
 - trainworld/sim/src/track/wasm/draw.rs#relay_connected
 - trainworld/sim/src/track/wasm/oneway.rs#run_way_plan
+- trainworld/sim/src/track/wasm/gap_tests.rs#t7736_the_joint_that_stops_a_line_is_marked
 - trainworld/app/src/i18n/messages/en.json
+- trainworld/app/src/game/routeFaults.test.ts#*
 - trainworld/docs/track-and-service.md
 - trainworld/docs/track-rules.md
 - trainworld/changelog/next.json
 
-(and the other language files, as `docs/text-style.md` says)
-
 ## Checks
 
-- One new test in `wasm/gap_tests.rs`, from its scene `no_crossover_at_the_end`: a line stopped for want of room at its last station; that track set both ways: the line gets its crossover and runs; undo gives back both, in one step. Named under R33 if it has room (5 at most), else in place of its weakest.
-- A line broken by the same change gets nothing laid (a step in the same test).
+- No new test function: R33 already names five. A block in `t7736_the_joint_that_stops_a_line_is_marked`, after its T-7751 blocks, on its scene `no_crossover_at_the_end`: a line stopped for want of room at its last station; that track set both ways: the line gets its crossover and runs; undo gives back both, in one step.
+- A line broken by the same change gets nothing laid (same block).
 - The drawing tests of T-7751 landing 1 pass unchanged.
-- `agent_cargo.py test --full`, `track-rules.mjs`, `edit-work.mjs <tree> --saves typical`, then `--saves big`. Then a copy of `byhand.mjs` on the tree's build: S36 L21 and Berlin 131 and 132 say "by itself: RUNS".
-- One game run: S36, Direction view, Shift-click a track at Chopera, the tram's first stop, screenshot, undo.
-- **Stop** if a direction change on the big save does over 10% more work than master's: report the count.
+- `routeFaults.test.ts` has the old hint in it (`const crossover`): change it to the new text and run `npm run test:ts --prefix trainworld/app src/game/routeFaults.test.ts`.
+- `agent_cargo.py test --full`, `track-rules.mjs`, typecheck. No `edit-work.mjs`: it has no direction change among its steps, and the new work only runs for lines that were already stopped. Then a copy of `byhand.mjs` on the tree's build: S36 L21 and Berlin 131 and 132 say "by itself: RUNS".
+- One game run: S36 is `artifacts/trainworld/held-saves/saves/trainsworld-world-sandbox-day-73.save`. Direction view, Shift-click a track at Chopera, the tram's first stop, screenshot, undo.
 - Changelog, one item: `tools/changelog.py add "setting a track to both ways also builds the crossovers a stopped line needs to run" --area track --fix --task T-7497`.
+
+## Not in this landing
+
+After a save and load, `reconstruct_turnback_record` guesses which two-way tracks the game itself had set beside its crossover, and removing that crossover turns them back (`T-7497-read-saves.md`). That can undo a player's own choice, against R12. The game sets none today: every record made today is empty (`turns.rs` 400 and 698). So the cure is to delete the guess and the record, about 200 lines out, as a task of its own. Tried on master's build with `reload.mjs` on S36 L21 and Berlin 131, where the crossover comes and goes: no direction was lost, so it needs a rarer shape and this landing doesn't wait for it.
 
 ## For T-7549 (premade networks)
 
