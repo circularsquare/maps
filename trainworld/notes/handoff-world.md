@@ -42,7 +42,7 @@ Successor: `reports.py register <your session id>` at takeover, else builders' r
 
 ## Keep
 
-- Freezes 20261223-183010 (live, 0.5.1) and 20261224-212851; trees t5900 and r051. Tree t6846 is superseded (12-17 design; saved in artifacts/trainworld/scratch/treesweep-2026-12-23/t6846) and may go on Anita's yes: auto mode refused `agent-tree.mjs remove t6846 --force` on 12-26. **For good**: gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz. pre-T6995's retired/ (147 files, in no freeze); its pre/ (1 GB) may go. scratch/commute-check/fetched (179 MB) may go.
+- Freezes 20261223-183010 (live, 0.5.1) and 20261224-212851; trees t5900 and r051. Tree t6846 is gone (12-26, her yes; saved in artifacts/trainworld/scratch/treesweep-2026-12-23/t6846). **For good**: gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz. pre-T6995's retired/ (147 files, in no freeze); its pre/ (1 GB) may go. scratch/commute-check/fetched (179 MB) may go.
 - Uncommitted on purpose: pipeline/world_plan.json, files runs write in app/src/game/. Never run `realnet.py ship` for nyc hon tor ber mos osa mad sai fuk before T-7569.
 - registry.json's `legacyFrame` has no reader (T-7289): drop it with the next registry change. A job resumed after a sim landing gets its solve stage dropped first. A second zone needing Moose Jaw's `gate_relax` on school_rate goes to her.
 
