@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7941 [P2] {L:other-modes} Monorail pillars stay put on the ground when zooming (2026-12-26): Monorail pillars stand every 30 m and busway dashes every 12 m on the ground at every zoom, and fade away when zoomed out too far to tell them apart. Close check (Neon): done.
 - T-7906 [P1] {L:track-rework} One-way track under a two-track station keeps its lines running (2026-12-26): closed without code: Done, landed 4aaff363e 12-26: when one of a station's two single tracks is made one way, a normal line's way back moves to the station's other track (rows R44 and R18). Closed by hand because done reads the builder's older 'left' report. Not tried on a save 0.5.2 broke this way: by reading it mends on load.
 - T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick (2026-12-26): Pointing at a stop or waypoint on very long lines no longer prices routes to stops trains can't reach: 0.7 to 1.7 G instructions where master took 10 to 97 G, same answers. Rest: T-7805, T-7778.
 - T-7798 [P3] {L:world-rebuild} The border fit uses the agreed rule for trips abroad (2026-12-26): The border fit follows the agreed rule: closed borders have no real figure, and the 1.2 comes last. border_factors.json holds 18,700 pairs, 13.8M trips abroad a day against 19.4M today, 7 pairs over 1% off; the preview shows them. The switch reads the table, after one more fit on its own rows.

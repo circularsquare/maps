@@ -412,10 +412,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
-- T-7941 [P2] {L:other-modes} Monorail pillars stay put on the ground when zooming (taking, 2026-12-26, agent t7941)
-  - Context: Anita 12-26: pillars shouldn't get closer together or farther apart on the ground as you zoom, and may fade out far away. Today they spread out and slide along the track when zoomed out, and so do the dashes on a busway.
-  - Goal: Pillars are 30 m apart and busway dashes 12 m at every zoom, and fade out where they would run together
-  - Other: Plan: notes/T-7941-plan.md. Same shader as T-7934
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
