@@ -86,7 +86,7 @@ So the open loop question is answered: a track edit beside the loop leaves RE an
 
 ### Production files
 - `sim/src/track/runs.rs`, `sim/src/track/perdir.rs`
-- `sim/src/track/wasm/stop_places.rs`, `sim/src/track/wasm/order_table.rs`, `sim/src/track/wasm/lines.rs`, `sim/src/track/wasm/platforms.rs`, `sim/src/track/wasm/mend.rs#undo_worse`, `sim/src/track/wasm/onetrack.rs`
+- `sim/src/track/wasm/stop_places.rs`, `sim/src/track/wasm/order_table.rs`, `sim/src/track/wasm/lines.rs`, `sim/src/track/wasm/platforms.rs`, `sim/src/track/wasm/mend.rs#cycle_line`, `sim/src/track/wasm/onetrack.rs`
 - `sim/src/track/world.rs`, `sim/src/track/world/impact.rs`, `sim/src/track/world/load.rs`, `sim/src/track/save/migrate_runs.rs`
 - `app/src/map/stopMarkers.ts`
 - `docs/track-rules.md`, `docs/track-and-service.md`, `docs/ui-building.md`, `changelog/next.json`
