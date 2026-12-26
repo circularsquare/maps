@@ -4,7 +4,7 @@ import { IntercityApi } from "../wasm/demand/sim";
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import type { DemandNetwork } from "./demandProtocol";
 import { VIEW_TOLERANCE } from "./demandView";
-import { capRatio, cityOn, heldOn, marketFare, marketNet, marketOn, marketSt, sharedMkt, sharedTrail, state, trail, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
+import { cityOn, held, heldOn, marketFare, marketNet, marketSt, state, trail, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
 
 /** T-1862: the settle moves lines no edit touched by float noise (0.12 s and 0.08% seen, T-1850);
  * one train on a line of under 500 an hour is past 0.2%. Span is compared exactly */
@@ -69,7 +69,7 @@ export function faresMoved(a: FareOf, b: FareOf): boolean {
 
 /** T-1733: route node of network `a` -> route node of network `b` (-1: none), by line id and stop
  * station id (the k-th visit of a station on a run to the k-th) */
-export function nodeMap(a: NetIds, b: NetIds): Int32Array {
+function nodeMap(a: Layout, b: Layout): Int32Array {
   const out = new Int32Array(2 * a.stops.length).fill(-1);
   const at = new Map<string, [number, number]>();
   let o = 0;
@@ -118,7 +118,7 @@ export const WINDOW_FLOOR = 800;
 export const WINDOW_EDIT_MIN = 20;
 /** T-2188: an edit is an intercity one, its solve going on to the whole solve, when against the network the market
  * last solved on it changes the market's fares (`faresMoved`), switches a line on or off (`switched`), adds or drops a
- * stop on a run of `WINDOW_EDIT_MIN` or more, or moves a line's run time end to end by this many minutes or more (a
+ * stop on a run (`stopMinutes`) of `WINDOW_EDIT_MIN` or more, or moves a line's run time end to end by this many minutes or more (a
  * faster or slower line). A train-count
  * edit moves run times only here and there (dwell, trains on shared track): 0.2-1.5 minutes on the Asia save's lines,
  * which would otherwise open a window, and a whole solve, for a city line (notes/T-2188.md) */
@@ -127,8 +127,9 @@ export const RUN_SHIFT_MIN = 3;
 /** T-1735: the stations network `b` changed from `a` (a stop added or dropped there, or a hop's run
  * time changed, or, T-3600, every station of a line whose trains at some level went to or from none),
  * as masks over `b`'s and `a`'s stations; `map` is `nodeMap(a, b)`; `switched`: such a line.
- * `minutes`: the longest run between a line's first and last changed stops, the window's reach (a
- * pair goes out of its way for a new service only about as far as the service itself goes) */
+ * `minutes`: the longest run between the unchanged stops either side of a line's changed ones (to the line's end where
+ * there is none), so one far stop counts as far: the window's reach (a pair goes out of its way for a new service only
+ * about as far as the service itself goes). `stopMinutes`: the same of stops added or dropped alone */
 export function editedStations(a: NetIds, b: NetIds, map: Int32Array): { now: Uint8Array; was: Uint8Array; minutes: number; switched: boolean; stopMinutes: number; shift: number } {
   const now = new Uint8Array(b.stations.length), was = new Uint8Array(a.stations.length);
   const atB = new Map(b.stations.map((id, k) => [id, k]));
@@ -163,7 +164,7 @@ export function editedStations(a: NetIds, b: NetIds, map: Int32Array): { now: Ui
   // (run times are seconds, the first row each hop's on from its stop one way at the first period)
   const run = (n: NetIds, o: number[], spans: Map<number, [number, number]>) => {
     let most = 0;
-    for (const [l, [i, j]] of spans) { let s = 0; for (let k = i; k < j; k++) s += n.times[TIMES_PER_STOP * o[l] + (k - o[l])] || 0; most = Math.max(most, s); }
+    for (const [l, [i, j]] of spans) { let s = 0; for (let k = Math.max(o[l], i - 1); k < Math.min(o[l] + n.lineN[l] - 1, j + 1); k++) s += n.times[TIMES_PER_STOP * o[l] + (k - o[l])] || 0; most = Math.max(most, s); }
     return most / 60;
   };
   // (tph: five periods per line, T-3542)
@@ -194,31 +195,105 @@ export function editedStations(a: NetIds, b: NetIds, map: Int32Array): { now: Ui
   return { now, was, minutes: Math.min(WINDOW_REACH_MIN, Math.max(run(a, oa, spanA), run(b, ob, spanB))), switched, stopMinutes: Math.max(run(a, oa, stopA), run(b, ob, stopB)), shift };
 }
 
-/** T-1733: carry the route-node state kept across solves (`marketOn`, `sharedMkt`, `capRatio`) to a
- * new network; without both networks' ids it is dropped */
-export function remapKept(next: NetIds | null) {
-  const prev = lastNet;
-  lastNet = next;
-  netBefore = prev;
-  if (!prev || !next) { marketOn.clear(); marketSt.clear(); sharedMkt.clear(); sharedTrail.clear(); capRatio.clear(); marketNet.clear(); return; }
-  const same = prev.lines.join("\n") === next.lines.join("\n") && prev.stations.join("\n") === next.stations.join("\n")
-    && prev.lineN.length === next.lineN.length && prev.lineN.every((v, k) => v === next.lineN[k]) && prev.stops.length === next.stops.length && prev.stops.every((v, k) => v === next.stops[k]);
-  if (same) return;
-  const map = nodeMap(prev, next), N0 = map.length, N1 = 2 * next.stops.length;
-  for (const [p, g] of marketOn) marketOn.set(p, g.map((v) => (v === NONE || map[v] < 0 ? NONE : map[v])));
-  const move = (t: PartSum): PartSum => {
-    const out = t instanceof Float64Array ? new Float64Array(3 * N1) : new Float32Array(3 * N1);
-    for (let k = 0; k < N0; k++) { const m = map[k]; if (m >= 0) for (let b = 0; b < 3; b++) out[b * N1 + m] = t[b * N0 + k]; }
+/** what `nodeMap` reads of a network: all a kept figure holds of the one it was made on */
+type Layout = Pick<NetIds, "lines" | "stations" | "lineN" | "stops">;
+/** `lastNet`'s: the same object while its lines and stops stay the same, so figures kept from those networks share it */
+let layout: Layout | null = null;
+const sameIds = (a: readonly string[], b: readonly string[]) => a.join("\n") === b.join("\n");
+const sameInts = (a: Uint32Array, b: Uint32Array) => a.length === b.length && a.every((v, k) => v === b[k]);
+const sameLayout = (a: Layout, b: Layout) => sameIds(a.lines, b.lines) && sameIds(a.stations, b.stations) && sameInts(a.lineN, b.lineN) && sameInts(a.stops, b.stops);
+
+/** by a network's `stops`: `nodeMap` from it to `lastNet`, made once a solve */
+const maps = new Map<Uint32Array, Int32Array>();
+export function mapFrom(a: Layout): Int32Array {
+  let m = maps.get(a.stops);
+  if (!m) maps.set(a.stops, (m = nodeMap(a, lastNet!)));
+  return m;
+}
+
+type Made<T> = { on: Layout; made: T } | undefined;
+/** T-7858: figures on the network's route nodes that outlive a solve, one per key and period. Each is kept as made, with
+ * the network it was made on, and read through the one map from that network to `lastNet`: carried through the networks
+ * in between, it would lose what a line gone for a moment (back at blueprint, undone) had. A figure is never written into,
+ * only replaced, so periods made on different networks stay apart and two keys may share them */
+class Kept<K, T> {
+  private at = new Map<K, Made<T>[]>();
+  /** what was read of it on `lastNet` */
+  private read = new Map<K, (T | undefined)[]>();
+  constructor(private move: (v: T, map: Int32Array, nodes: number) => T, private max = Infinity) {}
+  has(k: K) { return this.at.has(k); }
+  delete(k: K) { this.read.delete(k); this.at.delete(k); }
+  clear() { this.at.clear(); this.read.clear(); }
+  /** `lastNet` is another network */
+  turn() { this.read.clear(); }
+  /** drops every key but `use`'s */
+  only(use: ReadonlySet<K>) { for (const k of [...this.at.keys()]) if (!use.has(k)) this.delete(k); }
+  set(k: K, v: T | undefined, q = 0) {
+    if (!layout) return;
+    const list = this.at.get(k)?.slice() ?? [];
+    list[q] = v === undefined ? undefined : { on: layout, made: v };
+    this.put(k, list);
+  }
+  /** per period, on `lastNet`'s route nodes */
+  get(k: K): (T | undefined)[] | undefined {
+    const list = this.at.get(k);
+    if (!list || !lastNet) return undefined;
+    let out = this.read.get(k);
+    if (!out) {
+      const nodes = 2 * lastNet.stops.length;
+      out = Array.from(list, (e) => e && (e.on === layout ? e.made : this.move(e.made, mapFrom(e.on), nodes)));
+      this.read.set(k, out);
+    }
     return out;
-  };
-  for (const [p, list] of sharedMkt) sharedMkt.set(p, list.map((t) => t && move(t)));
-  for (const [p, list] of sharedTrail) sharedTrail.set(p, list.map((rs) => rs?.map(move)));
-  for (const [sig, list] of capRatio) capRatio.set(sig, list.map((r) => {
-    if (!r) return r;
-    const idx: number[] = [], v: number[] = [];
-    for (let i = 0; i < r.idx.length; i++) { const b = Math.floor(r.idx[i] / N0), m = map[r.idx[i] % N0]; if (m >= 0) { idx.push(b * N1 + m); v.push(r.v[i]); } }
-    return idx.length ? { idx: Uint32Array.from(idx), v: Float32Array.from(v) } : null;
-  }));
+  }
+  /** `to` keeps what `from` does, as made */
+  same(from: K, to: K) { const list = this.at.get(from); if (list) this.put(to, list); }
+  private put(k: K, list: Made<T>[]) {
+    this.delete(k);
+    this.at.set(k, list);
+    while (this.at.size > this.max) this.delete(this.at.keys().next().value!);
+  }
+}
+const moveSum = (t: PartSum, map: Int32Array, N1: number): PartSum => {
+  const N0 = map.length, out = t instanceof Float64Array ? new Float64Array(3 * N1) : new Float32Array(3 * N1);
+  for (let k = 0; k < N0; k++) { const m = map[k]; if (m >= 0) for (let b = 0; b < 3; b++) out[b * N1 + m] = t[b * N0 + k]; }
+  return out;
+};
+/** T-1733: a market part's route nodes, for the network it holds solved, untouched since (one figure, no periods) */
+export const marketOn = new Kept<IntercityApi, Uint32Array>((g, map) => g.map((v) => (v === NONE || map[v] < 0 ? NONE : map[v])));
+/** T-1607, T-1733: the cities' side of a shared period keeps the market's last loads there (the other
+ * worker's), whole-network route nodes */
+export const sharedMkt = new Kept<IntercityApi, PartSum>(moveSum);
+/** T-1733: the same per round as each was priced on (`trail`), round 0 to the last */
+export const sharedTrail = new Kept<IntercityApi, PartSum[]>((rounds, map, N1) => rounds.map((t) => moveSum(t, map, N1)));
+/** T-1609: per cluster `sig` and period, the last whole solve's loads before the capacity fit over
+ * those after it, where they differ (route nodes of the whole network, the three blocks as `step`'s
+ * totals): the frozen loads a local refine crowds on are the populations' capped loads times this */
+export const capRatio = new Kept<string, { idx: Uint32Array; v: Float32Array }>((r, map, N1) => {
+  const N0 = map.length, idx: number[] = [], v: number[] = [];
+  for (let i = 0; i < r.idx.length; i++) { const b = Math.floor(r.idx[i] / N0), m = map[r.idx[i] % N0]; if (m >= 0) { idx.push(b * N1 + m); v.push(r.v[i]); } }
+  return { idx: Uint32Array.from(idx), v: Float32Array.from(v) };
+}, 32);
+export function keepCapRatio(sig: string, q: number, before: Float32Array, after: Float32Array) {
+  const idx: number[] = [], v: number[] = [];
+  for (let k = 0; k < before.length; k++) if (after[k] > 0 && before[k] !== after[k]) { idx.push(k); v.push(before[k] / after[k]); }
+  capRatio.set(sig, idx.length ? { idx: Uint32Array.from(idx), v: Float32Array.from(v) } : undefined, q);
+}
+
+/** T-1733: `next` is the network a solve starts on (`lastNet`). Without its ids, or the last one's, nothing kept can be
+ * read on it */
+export function remapKept(next: NetIds | null) {
+  const same = !!next && !!layout && sameLayout(layout, next);
+  netBefore = lastNet;
+  // (the same `stops` while the layout stays, which `maps` goes by)
+  lastNet = same ? { ...next, stops: layout!.stops } : next;
+  if (!same) layout = next && { lines: next.lines, stations: next.stations, lineN: next.lineN, stops: next.stops };
+  maps.clear();
+  if (!netBefore || !next) { marketOn.clear(); marketSt.clear(); sharedMkt.clear(); sharedTrail.clear(); capRatio.clear(); marketNet.clear(); return; }
+  for (const t of [marketOn, sharedMkt, sharedTrail, capRatio]) t.turn();
+  // (a ratio is read only by a cluster its populations hold, or that the last solve had; one left behind would hold on to
+  // its network)
+  capRatio.only(new Set([...held.values(), ...state.jobClusters.map((c) => c.sig)]));
 }
 
 /** T-1733: a population set on a network again no longer holds what it solved */

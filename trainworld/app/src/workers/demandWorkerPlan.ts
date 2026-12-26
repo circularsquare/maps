@@ -7,12 +7,12 @@ import { EARLY_ROUND, type ClusterFacts, type DemandNetwork, type SplitPlan } fr
 import { evenOut } from "./demandPlan";
 import { sameView } from "./demandView";
 import { cellBox, cityReach, clusterView, reachView, splitClusters, type Cluster, type PopView } from "./demandClusters";
-import { editedStations, fareOf, faresMoved, lastNet, nodeMap, remapKept, RUN_SHIFT_MIN, WINDOW_EDIT_MIN, withinNoise } from "./demandWorkerNet";
+import { capRatio, editedStations, fareOf, faresMoved, lastNet, mapFrom, marketOn, remapKept, RUN_SHIFT_MIN, sharedMkt, WINDOW_EDIT_MIN, withinNoise } from "./demandWorkerNet";
 import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
 import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
-import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, pruneVersions, type Agreed, type FareOf, type JobCluster, type Population, type Side, type SolveJob, type Sums } from "./demandWorkerState";
+import { auxJobs, boxes, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, pruneVersions, type Agreed, type FareOf, type JobCluster, type Population, type Side, type SolveJob, type Sums } from "./demandWorkerState";
 
 export type EditInfo = {
   fresh: Population[];
@@ -148,7 +148,7 @@ export async function prepareJob(rawJob: SolveJob) {
     if (c.part) {
       const prev = prevByKey.get(c.marketKey);
       if (prev) { prevOf.set(c, prev); c.views.set(c.part, whole); }
-      const part = prev ?? c.part, nodes = marketOn.get(part);
+      const part = prev ?? c.part, nodes = marketOn.get(part)?.[0];
       c.views.set(part, nodes ? { ...whole, nodeGlobal: nodes } : whole);
     }
   }
@@ -254,7 +254,7 @@ async function agreeSplit(
     const mNeed = c.part ? maskOfPop(c.part) : 0, ok = !mPart || (marketOn.has(mPart) && (mPart.solved_mask() & mNeed) === mNeed);
     const kept = mPart ?? c.pops.find((p) => !fresh.includes(p));
     const base = kept && lastNet ? marketNet.get(kept) : undefined;
-    const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
+    const ed = base ? editedStations(base, lastNet!, mapFrom(base)) : null;
     const fares = kept ? (!marketFare.has(kept) || faresMoved(marketFare.get(kept)!, getFareNow())) : undefined;
     const intercity = kept ? (!!prev || fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN))) : undefined;
     const zones = citiesOf(c, fresh);
@@ -379,8 +379,8 @@ export async function planJob(r: Prep) {
         on.sig = c.sig;
         on.psig = c.psig;
       }
-      const ratio = capRatio.get(was);
-      if (ratio) { capRatio.delete(was); capRatio.set(c.sig, ratio); }
+      capRatio.same(was, c.sig);
+      capRatio.delete(was);
       noiseKept++;
     }
     if (import.meta.env.DEV && noiseKept) console.info(`T1862 v${job.version}: ${noiseKept} clusters kept within noise of the network they solved on`);
@@ -469,7 +469,7 @@ export async function planJob(r: Prep) {
       const prev = prevOf.get(c), mPart = prev ?? c.part;
       const kept = mPart ?? c.pops.find((p) => !fresh.includes(p)) ?? c.pops[0];
       const base = lastNet ? marketNet.get(kept) : undefined;
-      const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
+      const ed = base ? editedStations(base, lastNet!, mapFrom(base)) : null;
       const reach = ed && ed.minutes >= WINDOW_EDIT_MIN ? ed.minutes : 0;
       const win = ae.window && mPart && ed && (!!prev || reach > 0 || ed.switched) ? { part: mPart, ed, reach } : null;
       editOf.set(c, { fresh, sig: held.get(kept), ed, window: win, intercity: ae.intercity, fares: false, whole: ae.whole, ...(prev ? { prev } : {}) });
@@ -491,7 +491,7 @@ export async function planJob(r: Prep) {
       const kept = mPart ?? c.pops.find((p) => !fresh.includes(p))!;
       // T-4237: against the network what stays frozen last solved on: the market part's, else a kept city's
       const base = lastNet ? marketNet.get(kept) : undefined;
-      const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
+      const ed = base ? editedStations(base, lastNet!, mapFrom(base)) : null;
       const reach = ed && ed.minutes >= WINDOW_EDIT_MIN ? ed.minutes : 0;
       const fares = !marketFare.has(kept) || faresMoved(marketFare.get(kept)!, getFareNow());
       const intercity = !!prev || fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN));

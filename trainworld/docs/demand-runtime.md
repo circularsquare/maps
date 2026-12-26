@@ -510,8 +510,8 @@ keeps its local solve. Each
 round crowds on the others' loads as that round of their last solve was priced on (kept per
 population, period and round, `trail`; a shared period's market loads per round as the other worker
 sent them), plus their own, so with nothing changed it repeats the whole solve; the market's are
-read through its old route nodes, carried to the new network's by line and station ids
-(`solve.ids`). Each is sent as a cluster result marked `local`, its cities the touched zones, after
+read through its old route nodes, mapped from the network they were made on to the new one by line and station ids
+(`solve.ids`), never through the networks between (`Kept`, demandWorkerNet.ts). Each is sent as a cluster result marked `local`, its cities the touched zones, after
 those zones' subzone sums (marked `local`, kept apart on the page until the whole solve's of the same
 round are all in, T-2532), so their bubbles follow the figures: the page
 puts its lines (not one shown at other fares, T-3303), their stations and those zones' views in (never the market's own figures) and
@@ -532,13 +532,13 @@ within that time is solved locally too; the whole solves follow as above and rep
 **A city edit ends at its local result** (T-2188, notes/T-2188.md): an edit is an
 intercity one when, against the network the market part last solved on, it changes what the market's trips pay (the
 fares, a line's own multiple or distance fare, a station's fare zone), switches a line on or off at some level, adds or
-drops a stop on a run of 20 minutes or more, or moves a line's run time end to end by 3 minutes or more in some period (`RUN_SHIFT_MIN`; a train-count edit's dwell
+drops stops where the run between the unchanged stops either side is 20 minutes or more (one far stop is enough; at a line's end, to that end), or moves a line's run time end to end by 3 minutes or more in some period (`RUN_SHIFT_MIN`; a train-count edit's dwell
 and shared-track changes stay under it); any other edit is a city edit. One that touches no population past the views' tolerance (more trains on a line at its most trains
 an hour) ends at once with nothing solved. A worker whose edited clusters are all a city edit's says so in its
 `plan` (`final`), and its local solve opens no window (below: the market stays frozen). Once every solving worker has
 said so, the page sends `endLocal` instead of `whole`: each edited cluster keeps its local result as solved on the new
 network (every population's periods solved locally marked `LOCAL`, the market read through the route nodes it last
-solved on), the solve's final goes at once, and the zones it did not touch keep their bubbles' sums. A worker that
+solved on, mapped straight from that network to this one, so a line or stop gone for a moment and back still has its long trips' riders), the solve's final goes at once, and the zones it did not touch keep their bubbles' sums. A worker that
 solves nothing locally makes it `whole` as before. So a city edit's "calculating trips" ends with its local result. The lie: until a whole solve, the zones
 the edit did not touch and the market keep the loads they last solved, so they do not react to the edit's crowding,
 and the market keeps its routes. A later local solve takes a period held from a local solve as it is when its inputs
@@ -557,7 +557,7 @@ for the refresh, which then shows as a whole solve does).
 line changes no key and starts no solve; their positions still reach zones, whose packs open ahead
 of the line. The line then comes as one edit against the last solve, solved locally like any other.
 **The market's pairs in a window** (T-1735, notes/T-1735.md): when the
-edit's longest changed run (between a line's first and last changed stops: a stop added or dropped,
+edit's longest changed run (between the unchanged stops either side of a line's changed ones: a stop added or dropped,
 or a hop's run time past 1%, trains an hour not counted; the edit diffed against the network the
 market part last solved on) is at least 20 minutes, the local solve also re-solves
 the market's pairs with an end in a window of zones, in a population of their own beside the

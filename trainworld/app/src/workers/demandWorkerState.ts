@@ -342,19 +342,6 @@ export function holeIn(cs: readonly JobCluster[], q: number, pick: ((p: Populati
   }
   return undefined;
 }
-/** T-1609: per cluster `sig` and period, the last whole solve's loads before the capacity fit over
- * those after it, where they differ (route nodes of the whole network, the three blocks as `step`'s
- * totals): the frozen loads a local refine crowds on are the populations' capped loads times this */
-export const capRatio = new Map<string, ({ idx: Uint32Array; v: Float32Array } | null)[]>();
-export function keepCapRatio(sig: string, q: number, before: Float32Array, after: Float32Array) {
-  const idx: number[] = [], v: number[] = [];
-  for (let k = 0; k < before.length; k++) if (after[k] > 0 && before[k] !== after[k]) { idx.push(k); v.push(before[k] / after[k]); }
-  const list = capRatio.get(sig) ?? [];
-  capRatio.delete(sig);
-  list[q] = idx.length ? { idx: Uint32Array.from(idx), v: Float32Array.from(v) } : null;
-  capRatio.set(sig, list);
-  while (capRatio.size > 32) capRatio.delete(capRatio.keys().next().value!);
-}
 /** T-1862: per population, the cluster it holds whole-solved (`sig` and `psig` as `held` and `heldQ`
  * hold them, re-keyed by a keep within noise), its `shape`, and the network it was solved on */
 export const heldOn = new WeakMap<Population, { sig: string; psig: string[]; shape: string; net: DemandNetwork }>();
@@ -373,19 +360,10 @@ export const marketFare = new Map<Population, FareOf>();
 /** T-1733: the view each city population holds every one of its periods solved on, untouched since
  * (a population set on a network again is dropped from it) */
 export const cityOn = new Map<Population, PopView>();
-/** T-1733: a market part's route nodes on the network now, for the network it holds solved, untouched
- * since; remapped as each solve starts */
-export const marketOn = new Map<IntercityApi, Uint32Array>();
 /** T-4640: per solved market part, its cluster's `stLocal` and station count on `marketNet`'s network (for `zones_at`) */
 export const marketSt = new Map<IntercityApi, { stLocal: Int32Array; n: number }>();
 /** T-4640: solved market parts from a superseded composition, kept by their old `marketKey` through an edit's local stage */
 export const spareParts = new Map<string, IntercityApi>();
-/** T-1607, T-1733: the cities' side of a shared period keeps the market's last loads there (the other
- * worker's), whole-network route nodes, remapped as each solve starts */
-export const sharedMkt = new Map<IntercityApi, (PartSum | undefined)[]>();
-/** T-1733: the same per round as each was priced on (`trail`), round 0 to the last */
-export const sharedTrail = new Map<IntercityApi, (PartSum[] | undefined)[]>();
-
 export const boxes = new Map<CityId, Box>();
 /** T-3373 B: the boxes of the city packs in `cityInfo`, for the page to send to workers not holding them */
 export function boxesOf(cityInfo: Record<CityId, number[]>): { boxes: Record<CityId, Box>; kinds: Record<CityId, number> } {

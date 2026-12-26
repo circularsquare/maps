@@ -5,13 +5,13 @@ import type { CityId } from "../game/cities";
 import { PERIODS } from "../game/periods";
 import { comeMax, EARLY_ROUND, MARKET_POP } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
-import { disturbed, lastNet, localOrder, netBefore, NONE, WINDOW_FLOOR, WINDOW_SHARE } from "./demandWorkerNet";
+import { capRatio, disturbed, keepCapRatio, lastNet, localOrder, marketOn, netBefore, NONE, sharedMkt, sharedTrail, WINDOW_FLOOR, WINDOW_SHARE } from "./demandWorkerNet";
 import { closeDeferred, dropSpareParts, roughReady, setRough } from "./demandWorkerPacks";
 import { answerWaiting } from "./demandWorkerQuery";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
 import { layoutKeep } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, type RefusalInfo } from "./crowdRefusal";
-import { addPass, asF32, boardsOf, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, noteRecovered, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, state, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepSums, keepTrail, keepTrails, LOCAL, marketSt, maskOf, newSum, noteRecovered, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedParts, state, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;
@@ -521,8 +521,7 @@ async function runEditLocal(r: RunState) {
       for (const q of state.mine) if (solvesQ(p, q) && !(keep & (1 << q))) h[q] = c.psig[q] + LOCAL;
       heldQ.set(p, h);
     }
-    const ratio = e.sig === undefined ? undefined : capRatio.get(e.sig);
-    if (ratio) capRatio.set(c.sig, ratio);
+    if (e.sig !== undefined) capRatio.same(e.sig, c.sig);
   }
   else if (ends && !r.stale) {
     // (T-2188: `whole` came instead, as when another worker solves nothing locally)
@@ -831,14 +830,10 @@ function finishJob(r: RunState) {
     for (const q of state.mine) {
       const t = shared(q) ? inbox.get(`${job.version}:${i}:${q}:${job.rounds}`) : undefined;
       if (!t) continue;
-      const list = sharedMkt.get(c.part) ?? [];
-      list[q] = t.slice();
-      sharedMkt.set(c.part, list);
+      sharedMkt.set(c.part, t.slice(), q);
       const rounds: PartSum[] = [];
       for (let rd = 0; rd <= job.rounds; rd++) { const v = inbox.get(`${job.version}:${i}:${q}:${rd}`); if (v) rounds.push(v.slice()); }
-      const trails = sharedTrail.get(c.part) ?? [];
-      trails[q] = rounds.length === job.rounds + 1 ? rounds : undefined;
-      sharedTrail.set(c.part, trails);
+      sharedTrail.set(c.part, rounds.length === job.rounds + 1 ? rounds : undefined, q);
     }
   });
   if (state.work && import.meta.env.DEV) console.info(`T2729 v${job.version} units ${state.work.done.join("+")} of ${state.work.of.join("+")}, ${unitMsLast.map((v) => Math.round(v)).join(" and ")} ms each`); // i18n-ignore

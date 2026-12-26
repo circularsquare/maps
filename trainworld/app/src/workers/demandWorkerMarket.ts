@@ -8,7 +8,8 @@ import { PURPOSE_KEYS } from "../game/purposeTable";
 import type { CorridorBook, CorridorRows } from "../game/demand";
 import type { Cluster } from "./demandClusters";
 import { dropSpareParts, forget } from "./demandWorkerPacks";
-import { cities, composedOf, everyday, inOrder, isEveryday, kindOf, marketOn, marketParts, newSum, spareParts, state, termOf, viewOf, type JobCluster, type PartSum, type Population } from "./demandWorkerState";
+import { cities, composedOf, everyday, inOrder, isEveryday, kindOf, marketParts, newSum, spareParts, state, termOf, viewOf, type JobCluster, type PartSum, type Population } from "./demandWorkerState";
+import { marketOn } from "./demandWorkerNet";
 
 /**
  * T-1008, T-2136: the market's corridor table (the pairs with longer trips or commutes, which depend on
