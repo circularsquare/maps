@@ -54,7 +54,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7899 | A crossover's shown price is the price paid | 0.5.2 no longer waits for it (12-26): pricing beside a station needs kept::PriceReader, being built in tree t7899; goes in only if ready before the last of the others |
 | T-7902 (P1) | Switching a line to exact stops, or back, keeps its trains running (Anita 12-26) | cause found, being built since 12-26 (Opus, tree t7902); 0.5.2 waits for it |
 | T-7908 (P1) | Switching to exact stops leaves ends open to any platform, so no line loses trains | in tree t7902 after T-7902; goes in if its tests pass, old fault |
-| T-7906 (P1) | Track made one way under a station across two single tracks keeps its lines (release review) | in tree t7902, right after T-7902 |
+| T-7906 (P1) | Track made one way under a station across two single tracks keeps its lines (release review) | out of 0.5.2 (12-26): the review found two more cases, about 10 more lines; patch in notes/T-7906.patch once tree t7902 lands |
 | T-7907 (P1) | A level rebuild takes only the chosen piece away from the equator (release review) | in tree t7894, lands with T-7894 |
 | T-7556 | A platform circle trains can't reach warns on hover | reviewed clean, being merged |
 | T-7546 | Track can be drawn onto a planned move | last tests; placing a station onto one stays refused (Anita 12-26) |
