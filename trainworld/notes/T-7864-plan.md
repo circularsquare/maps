@@ -4,6 +4,18 @@ Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landing
 
 Anita, 12-25: "every click in exact mode changes literally just one stop. every other stop is fixed." Zoomed out, a click on a station of the line still takes off all its stops there ("exception: yeah thats fine").
 
+## The last two tests (track lead, 12-26, third round; the tree's build replayed)
+
+**`t5199`: the crossover past C is the fault, and the test goes back to what master expects: 0 past C after C is taken off, 1 after the click on C's other platform, 0 after the undo.** This replaces point 2's counts below; its extra `lay_test_turnback` comes back too. Turning just past B is right: both of B's stops stay, and the way is shorter.
+- Cause, by reading and by the piece ids in a replay (`artifacts/trainworld/scratch/t7864lead/off2.mjs`; the one past C has the lower id, so it is laid first): `lay_input` lays the one past C, then `lay_far_end` finds a spot nearer the end, beside B, and returns the better trip. Nobody takes the first one off again: `sketch_cleanup_turnbacks` only looks at `old_xos`, the crossovers the line ran over before the edit. No line ever runs over the stray, so no later edit looks at it either, and the next click lays its own beside it. The code is the same on master; this edit is the first seen to reach it.
+- The rule, D1: a crossover laid in an edit stays only if a line runs over it when the edit is done. Best place: that same cleanup after `lay_edit` in `run_line_turnbacks_core`, given this edit's own singles as well (`laid.placed`; they are not in `placed_turnbacks` yet). Not for the leg of a Terminal's scissors (D2), nor one a running line waits for, which `turnbacks_unwanted` knows. If another caller of `lay_edit` or `relay_broken` has the same gap, the same line there.
+- Over about 25 lines, or any other test's result changes: stop. Then it is a task of its own, and this test waits for it.
+- With nothing built past B (all blueprints), one past C is right, and the click on C's other platform uses it: there trains can only turn at the end of the track. Seen in the same replay (`off.mjs`). No test needed.
+
+**`t7863_a_stop_is_where_the_train_can_stand`: yes, for the three clicks First, Mid, Back.** Run 0 is First, Mid; run 1 Mid, Back, First. That is landing 2's rule: Mid is the stop nearest the middle of the loop. The test is there to show each stop stands after the loop, so keep that for all three: Mid on run 0 past `loop_out`, Back found on run 1's way, before and after the waypoint. The two cases with two clicks stay as they are.
+
+**The two steps not built (ends as they are first on a tie, one function for the next best place): agreed.** They were only for tests that still failed.
+
 ## Answers on the six tests (track lead, 12-26, second round; master's build tried, the tree only read)
 
 **1. `t6348_router_price_is_the_stored_price`: yes.** The same words as `t6030_shared_end_pin_stored_once`: C was one stop, the end. Only the runs change, to A C D, D A. The price assert stays.
@@ -149,7 +161,9 @@ New functions in `runs.rs`: `ring` and `cut`, not in the list below because an u
 - trainworld/sim/src/track/wasm/exact_tests.rs#t7864_ends_are_where_trains_turn
 - trainworld/sim/src/track/runs_tests.rs#t7155_reload_syncs_and_routes_unjoined_line
 - trainworld/sim/src/track/wasm/cycle_price_tests.rs#t6348_router_price_is_the_stored_price
-- trainworld/sim/src/track/wasm/plats_tests.rs#t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks
+- trainworld/sim/src/track/wasm/exact_tests.rs#t7863_a_stop_is_where_the_train_can_stand
+- trainworld/sim/src/track/wasm/crossovers.rs#run_line_turnbacks_core
+- trainworld/sim/src/track/wasm/turns.rs#sketch_cleanup_turnbacks
 - trainworld/docs/test-scenes.md
 - trainworld/docs/track-and-service.md (Exact stops)
 - trainworld/docs/track-rules.md (the new row)
