@@ -136,6 +136,7 @@ NODE_TEST_DIRS = ("tools", "board", "checks")
 # written by its main-tree path, outside the tree.
 JUNCTIONS = ("trainworld/data", "trainworld/app/node_modules", "artifacts/trainworld", "venv")
 VENV_PY = "venv/Scripts/python.exe"
+COPY_COMMAND = f"{VENV_PY} trainworld/tools/worker_copy.py SOURCE NEW_DEST"
 # Bare names that are the venv's python in a worker run, as venv_scripts() comes first on its PATH (gemini_agent.worker_env).
 # Not python3 or py: the venv has no python3.exe, and py is the launcher, which picks an install itself.
 BARE_PY = ("python",)
@@ -596,7 +597,6 @@ def prompt_lines(tree=None):
         f"...; {py} -m " + " | ".join(PY_MODULES) + f" ...; {py} -m py_compile [-q] trainworld/<path>.py ...; "
         f"{py} -m ruff check [options] [trainworld/<path> ...]; "
         "your python writes only in your tree, your scratch folder and the temp folder",
-        f"{py} trainworld/tools/worker_copy.py SOURCE NEW_DEST   (file or folder from maps or temp, existing parent, no overwrite or merge)",
         f"{py} trainworld/pipeline/<script>.py, read-only forms only: " + reads,
         "  (not tools/ops, tools/aws or the orchestrator's " + ", ".join(REFUSED_SCRIPTS[:3]) + " and the like)",
         "node --check trainworld/<file>.mjs; node [--test] trainworld/<tools|board|checks>/<name>.test.mjs ...; "
@@ -806,6 +806,13 @@ def _programs(tree):
     return {_shell_form(r[5:-1].split(":*")[0]).split(" ")[0] for r in claude_agent.worker_allow_rules(tree) if r.startswith("Bash(")}
 
 
+def _command_refusal(why, command, parts):
+    message = f"refused: {why} ({command})"
+    if len(parts) == 1 and _shell_form(command).partition(" ")[0] in ("cp", "copy", "copy-item"):
+        return f"{message}. To copy to a new destination, use {COPY_COMMAND}"
+    return message
+
+
 def claude_refusal(cmd, deny, tree=None):
     """Why tree_guard.py --worker refuses a Claude worker's Bash command on `tree`, or None. The settings allow whole
     programs (claude_allow); per part as bash splits the command (_split, which also refuses writes into files,
@@ -819,11 +826,11 @@ def claude_refusal(cmd, deny, tree=None):
     for raw in parts:
         full = _shell_form(raw)
         part = re.sub(_WRAPPERS, "", full)
-        if part.split(" ")[0] not in programs:
-            return f"refused: {part.split(' ')[0]} is not a program a worker runs ({full})"
-        why = _part_refusal(raw, full, part, tree, rules)
+        program = part.split(" ", 1)[0]
+        why = (_part_refusal(raw, full, part, tree, rules) if program in programs
+               else f"{program} is not a program a worker runs")
         if why:
-            return f"refused: {why} ({full})"
+            return _command_refusal(why, full, parts)
     return None
 
 
@@ -867,9 +874,9 @@ def claude_rules_refusal(cmd, allow, deny, diagnosis=False):
     for raw in parts:
         bare = re.sub(_CLAUDE_WRAPPERS, "", raw)
         if any(r.fullmatch(p) for r in denied for p in (raw, bare)):
-            return f"refused: a worker's deny rule matches it ({raw})"
+            return _command_refusal("a worker's deny rule matches it", raw, parts)
         if not any(r.fullmatch(bare) for r in allowed):
-            return f"refused: no rule of a worker's allows it ({raw})"
+            return _command_refusal("no rule of a worker's allows it", raw, parts)
     return None
 
 

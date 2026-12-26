@@ -152,6 +152,21 @@ class Rooted(unittest.TestCase):
 
 
 class SharedRules(Rooted):
+    def test_copy_refusals_end_with_the_worker_command(self):
+        _, c = rules()
+        helper = "venv/Scripts/python.exe trainworld/tools/worker_copy.py SOURCE NEW_DEST"
+        self.assertIn(helper, gemini_agent.WORKER_RULES)
+        for cmd in ("cp a b", "copy a b", "Copy-Item a b"):
+            self.assertEqual(wl.verdict(cmd), {"gemini": False, "claude": False}, cmd)
+            self.assertTrue(wl.claude_refusal(cmd, c["deny"]).endswith(helper), cmd)
+            self.assertTrue(wl.claude_rules_refusal(cmd, **c).endswith(helper), cmd)
+        for cmd in ("mv a b", "cp a b && rm -rf x", "cp a b | cat", "git status && cp a b", "timeout 5 cp a b",
+                    'python -c "import shutil; shutil.rmtree(x)"', 'python -c "import shutil; shutil.copy(a, b)"',
+                    'venv/Scripts/python.exe -I -c "from shutil import copytree"'):
+            self.assertEqual(wl.verdict(cmd), {"gemini": False, "claude": False}, cmd)
+            self.assertNotIn(helper, wl.claude_refusal(cmd, c["deny"]))
+            self.assertNotIn(helper, wl.claude_rules_refusal(cmd, **c) or "")
+
     def test_diagnosis_blocks_other_test_runners(self):
         g = gemini_agent.settings("mine", diagnosis=True)["permissions"]
         c = claude_agent.worker_settings("mine")["permissions"]

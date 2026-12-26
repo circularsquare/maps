@@ -451,9 +451,11 @@ def judge(data, log):
     elif name in READS:
         verdict = ("allow", "")
     elif name == "Bash":
+        import worker_allowlist
         why = check_launch(data, run, tree, diagnosis="diagnosis" in state)
-        verdict = ("deny", f"{why}. Don't work around it: stop and say which command and why you need it.") if why \
-            else ("allow", "")
+        if why and not why.endswith(worker_allowlist.COPY_COMMAND):
+            why += ". Don't work around it: stop and say which command and why you need it."
+        verdict = ("deny", why) if why else ("allow", "")
     elif name in EDITS:
         why = edit_refusal(data, tree)
         verdict = ("deny", f"Refused: {why}.") if why else ("allow", "")
