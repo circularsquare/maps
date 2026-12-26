@@ -528,7 +528,7 @@ export async function enableAll() {
 
 
 /** T-815: the picked blueprint track on one elevation, one undoable edit; pieces that cannot
- * change (a flat crossing would form, no corners to raise, a ramp with no room) are left as they
+ * change (a flat crossing would form, a ramp with no room) are left as they
  * are and counted. */
 export async function levelPicked(level: Level) {
   const p = bpPicked.peek();

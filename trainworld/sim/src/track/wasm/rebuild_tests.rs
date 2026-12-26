@@ -239,8 +239,8 @@ fn all_valid(a: &TrackApi) {
 /// - the players' case (a 4.3 km stretch between Roissy-en-Brie and Ozoir-la-Ferriere to -2), and to +1: nothing is
 ///   refused, the line runs, and the price is the piece, the two stations and the ramps beyond as built new; as a
 ///   blueprint, the level button does the same, free and in one undo;
-/// - the piece beyond a station too short for its ramp and ending at a junction: the station stays, so the picked piece
-///   cannot change, and the refusal says there is no room to change level;
+/// - the piece beyond a station too short for its ramp and ending at a junction: the station stays, and the picked
+///   piece ramps inside itself past the platform that stays;
 /// - a short piece beyond the station running on through a plain joint: it and the joint go to the level whole, and
 ///   the ramp is on the piece after, from the joint;
 /// - track beyond that curves: the ramp goes on the first straight it fits on (before the curve for one level, after it
@@ -316,7 +316,7 @@ fn ramps_beyond_a_rebuilt_piece() {
     assert_eq!(live(&a), pieces, "one undo");
     assert!(live(&a).iter().all(|&e| a.w.net.edge_data(e).unwrap().pis.is_empty()), "the ramps' corners gone with the undo");
 
-    // no room beyond a station before a junction
+    // no room beyond a station before a junction: S1 stays, and `mid` ramps inside itself past S1's platform
     let mut a = api();
     a.set_cash(1e6);
     let nodes = drawn(&mut a, &[0.0, 1000.0, 7000.0, 8000.0]);
@@ -330,10 +330,22 @@ fn ramps_beyond_a_rebuilt_piece() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     let mid = piece_at(&a, 4000.0, 0.0);
     let q = a.rebuild_quote(&[mid], &[], -2.0, 0);
-    assert_eq!((q[1], q[3]), (0.0, 1.0), "{q:?}");
-    assert!(a.issue_kinds().contains("RampTooShort"), "{}", a.issue_kinds());
-    assert_eq!(a.rebuild_pieces(&[mid], &[], -2.0, 0), 1);
-    assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 0));
+    assert_eq!((q[1], q[3]), (1.0, 0.0), "{q:?} {}", a.issue_kinds());
+    assert_eq!(a.issue_kinds(), "");
+    let cash = a.cash();
+    assert_eq!(a.rebuild_pieces(&[mid], &[], -2.0, 0), 0, "{}", a.issue_kinds());
+    assert!((cash - a.cash() - q[0]).abs() < 1e-9, "charged {} quoted {}", cash - a.cash(), q[0]);
+    assert_eq!((a.w.net.node_level[st[0] as usize], a.w.net.node_level[st[1] as usize]), (Lv::of(-2), Lv::of(0)));
+    for (s, h) in profile_from(&a, mid, st[1]) {
+        if s <= 102.0 {
+            assert!(h.abs() < 1e-9, "S1's platform stays flat at 0, {s} m: {h}");
+        }
+        if s >= 503.0 {
+            assert!((h + 2.0).abs() < 1e-9, "mid at -2 past the ramp, {s} m: {h}");
+        }
+    }
+    all_valid(&a);
+    assert!(a.w.svc.lines[line as usize].running);
 
     // a short piece beyond carries the ramp on through a joint
     let mut a = api();
@@ -449,8 +461,146 @@ fn ramps_beyond_a_rebuilt_piece() {
     assert_eq!(a.rebuild_pieces(&[mid], &[], -1.0, 0), 0, "{}", a.issue_kinds());
     assert_eq!((a.w.net.node_level[t as usize], a.w.net.node_level[s as usize], a.w.net.node_level[end as usize]), (Lv::of(-1), Lv::of(-1), Lv::of(-1)));
     flat_at(&a, piece_at(&a, 3980.0, 0.0), -1);
+    // straight piece between two joints, at a junction, and one too short (T-7806)
+    let (mut a, _, line) = run_with_joints();
+    let middle = piece_at(&a, 4000.0, 0.0);
+    let left = piece_at(&a, 1000.0, 0.0);
+    let right = piece_at(&a, 7000.0, 0.0);
+    let q = a.rebuild_quote(&[middle], &[], 1.0, 0);
+    assert_eq!((q[1], q[2], q[3]), (1.0, 0.0, 0.0), "{q:?} {}", a.issue_kinds());
+    assert_eq!(a.issue_kinds(), "");
+    assert!(beyond_of(&q).is_empty(), "ramps inside itself: {:?}", beyond_of(&q));
+    let cash = a.cash();
+    assert_eq!(a.rebuild_pieces(&[middle], &[], 1.0, 0), 0, "{}", a.issue_kinds());
+    assert!((cash - a.cash() - q[0]).abs() < 1e-9, "charged {} quoted {}", cash - a.cash(), q[0]);
+    flat_at(&a, left, 0);
+    flat_at(&a, right, 0);
+    for (s, h) in profile_from(&a, middle, ends_of(&a, middle)[0]) {
+        if s >= 203.0 && s <= 3797.0 {
+            assert!((h - 1.0).abs() < 1e-9, "middle at +1 between ramps, {s} m: {h}");
+        }
+    }
     all_valid(&a);
     assert!(a.w.svc.lines[line as usize].running);
+    assert_eq!(a.rebuild_pieces(&[middle], &[], 1.0, 0), 1, "already there: nothing to do");
+
+    // straight piece ending at a junction (300 m fits with shortest 120 m ramps) and a 200 m piece too short
+    let mut a = api();
+    a.set_cash(1e6);
+    let nodes = drawn(&mut a, &[0.0, 300.0, 500.0, 1000.0]);
+    let ends = [1.0, nodes[1] as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 600.0, 400.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    let at_junc = piece_at(&a, 150.0, 0.0);
+    let short = piece_at(&a, 400.0, 0.0);
+    let q = a.rebuild_quote(&[short], &[], 1.0, 0);
+    assert_eq!((q[1], q[3]), (0.0, 1.0), "200 m between staying ends too short: {q:?}");
+    assert_eq!(a.issue_kinds(), "Geom:RampTooShort:120");
+    assert_eq!(a.rebuild_pieces(&[short], &[], 1.0, 0), 1);
+    assert!(nodes.iter().all(|&n| a.w.net.node_level[n as usize] == 0), "a wholly refused level change moves no node");
+    let q = a.rebuild_quote(&[at_junc], &[], 1.0, 0);
+    assert_eq!((q[1], q[3]), (1.0, 0.0), "300 m ending at a junction fits: {q:?} {}", a.issue_kinds());
+    let cash = a.cash();
+    assert_eq!(a.rebuild_pieces(&[at_junc], &[], 1.0, 0), 0, "{}", a.issue_kinds());
+    assert!((cash - a.cash() - q[0]).abs() < 1e-9, "charged {} quoted {}", cash - a.cash(), q[0]);
+    assert_eq!(a.w.net.node_level[nodes[1] as usize], 0, "junction stays");
+    flat_at(&a, short, 0);
+    all_valid(&a);
+
+    // steep fallback on an unpicked piece beyond S1 must not reshape an existing bridge or ramp on it (R3):
+    // (1) 3,000 m piece with station at 500 m and bridge at 1000..1600 m (rebuilt to -2);
+    // (2) 450 m piece with a 200 m ramp at its far end (248..448 m) and no platform in the way (rebuilt to -1,
+    //     where 120 m would fit in 102..222 m but 200 m does not).
+    for with_station in [true, false] {
+        let mut a = api();
+        a.set_cash(1e6);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let s1 = a.route_end();
+        let (junc_x, junc_l, target_l) = if with_station { (4000.0, 0.0, -2.0) } else { (1450.0, 1.0, -1.0) };
+        assert_eq!(a.add_route(&[1.0, s1 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, junc_x, 0.0, junc_l], &[], 2, false), 0, "{}", a.issues());
+        let junc = a.route_end();
+        assert_eq!(a.add_route(&[1.0, junc as f64, 0.0, 0.0, 0.0, 0.0, 0.0, junc_x + 1000.0, 0.0, junc_l], &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&[1.0, junc as f64, 0.0, 0.0, 0.0, 0.0, 0.0, junc_x + 1000.0, 1000.0, junc_l], &[], 2, false), 0, "{}", a.issues());
+        joint_station(&mut a, s1, "S1");
+        let unpicked = piece_at(&a, (1000.0 + junc_x) / 2.0, 0.0);
+        assert_eq!(ends_of(&a, unpicked), [s1, junc], "{with_station}: one unpicked piece to the junction");
+        let mut d = a.w.net.edge_data(unpicked).unwrap();
+        d.pis = if with_station {
+            vec![
+                Pi::new(2000.0, 0.0, 0.0, Lv::of(0)),
+                Pi::new(2200.01, 0.0, 0.0, Lv::of(1)),
+                Pi::new(2400.0, 0.0, 0.0, Lv::of(1)),
+                Pi::new(2600.01, 0.0, 0.0, Lv::of(0)),
+            ]
+        } else {
+            vec![Pi::new(1248.0, 0.0, 0.0, Lv::of(0)), Pi::new(1448.01, 0.0, 0.0, Lv::of(1))]
+        };
+        let op = crate::track::wasm::test_util::lay_piece(&a.w.net, unpicked, d);
+        a.w.apply_and_derive(op).unwrap_or_else(|i| panic!("{i:?}"));
+        if with_station {
+            assert_eq!(a.add_station(3, unpicked, 1500.0, 0.0, 200, "S2".into()), 0, "{}", a.issues());
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let picked = piece_at(&a, 500.0, 0.0);
+        let before_vert = a.w.net.edge_vert(unpicked).to_vec();
+        let before_ramp = a.w.net.edge_ramp[unpicked as usize];
+        let q = a.rebuild_quote(&[picked], &[], target_l, 0);
+        assert_eq!((q[1], q[3]), (1.0, 0.0), "{with_station}: {q:?} {}", a.issue_kinds());
+        assert!(beyond_of(&q).is_empty(), "{with_station}: S1 stays and unpicked bridge/ramp is untouched: {:?}", beyond_of(&q));
+        assert_eq!(a.rebuild_pieces(&[picked], &[], target_l, 0), 0, "{}", a.issue_kinds());
+        assert_eq!(a.w.net.node_level[s1 as usize], 0, "{with_station}: S1 stays");
+        assert_eq!(a.w.net.edge_vert(unpicked), before_vert.as_slice(), "{with_station}: existing ramps on unpicked piece stay put");
+        assert_eq!(a.w.net.edge_ramp[unpicked as usize], before_ramp);
+        all_valid(&a);
+    }
+
+    // +1 then +2 matches +2 directly, +2 then +1 matches +1 directly (600 m and 4 km straight pieces), and repeating does nothing
+    for xs in [vec![0.0, 500.0, 1100.0, 1600.0], vec![0.0, 2000.0, 6000.0, 8000.0]] {
+        let mid_x = (xs[1] + xs[2]) / 2.0;
+        for (first, second) in [(1.0, 2.0), (2.0, 1.0)] {
+            let (mut step, mut direct) = (api(), api());
+            for a in [&mut step, &mut direct] {
+                a.set_cash(1e6);
+                drawn(a, &xs);
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            let m_step = piece_at(&step, mid_x, 0.0);
+            let m_dir = piece_at(&direct, mid_x, 0.0);
+            assert_eq!(step.rebuild_pieces(&[m_step], &[], first, 0), 0, "{}", step.issue_kinds());
+            let q_step = step.rebuild_quote(&[m_step], &[], second, 0);
+            let q_dir = direct.rebuild_quote(&[m_dir], &[], second, 0);
+            assert_eq!((q_step[1], q_step[3]), (1.0, 0.0), "{first}->{second} fits: {q_step:?} {}", step.issue_kinds());
+            assert!((q_step[0] - q_dir[0]).abs() < 1e-9, "{first}->{second} quote matches direct: {} vs {}", q_step[0], q_dir[0]);
+            assert_eq!(step.rebuild_pieces(&[m_step], &[], second, 0), 0, "{}", step.issue_kinds());
+            assert_eq!(direct.rebuild_pieces(&[m_dir], &[], second, 0), 0, "{}", direct.issue_kinds());
+            assert_eq!(step.w.net.edge_data(m_step).unwrap().pis, direct.w.net.edge_data(m_dir).unwrap().pis);
+            assert_eq!(step.w.net.edge_ramp[m_step as usize], direct.w.net.edge_ramp[m_dir as usize]);
+            assert_eq!(step.w.net.edge_vert(m_step), direct.w.net.edge_vert(m_dir));
+            assert!((step.w.net.edge_cost[m_step as usize] - direct.w.net.edge_cost[m_dir as usize]).abs() < 1e-9);
+            let cash = step.cash();
+            assert_eq!(step.rebuild_pieces(&[m_step], &[], second, 0), 1, "repeating {second} does nothing");
+            assert_eq!(step.cash(), cash, "repeating {second} costs nothing");
+            all_valid(&step);
+        }
+    }
+
+    // a three-corner piece (automatic radii) rebuilt to +1 again does nothing and costs nothing
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&[0.0, 0.0, -1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let n0 = a.route_end();
+    let corners = [2000.0, 0.0, 0.0, 0.0, 4000.0, 1000.0, 0.0, 0.0, 6000.0, 0.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&[1.0, n0 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 1000.0, 0.0], &corners, 2, false), 0, "{}", a.issues());
+    let n1 = a.route_end();
+    assert_eq!(a.add_route(&[1.0, n1 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 9000.0, 1000.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let zig = piece_at(&a, 1000.0, 0.0);
+    assert_eq!(a.rebuild_pieces(&[zig], &[], 1.0, 0), 0, "{}", a.issue_kinds());
+    let cash = a.cash();
+    assert_eq!(a.rebuild_quote(&[zig], &[], 1.0, 0), [0.0; 4]);
+    assert_eq!(a.rebuild_pieces(&[zig], &[], 1.0, 0), 1, "repeating +1 on three-corner piece does nothing");
+    assert_eq!(a.cash(), cash);
+    all_valid(&a);
 }
 
 /// Water where x (from the frame's origin at the api's place) lies in any of the bands.
@@ -519,11 +669,19 @@ fn all_down_but(a: &TrackApi, edges: &[u32], refused: &[u32], kept: &[u32], befo
             assert_eq!(levels(a, e), before[i], "{e} left as it was");
             continue;
         }
-        assert!(levels(a, e).iter().all(|&l| l == -1), "{e}: {:?}", levels(a, e));
         let (na, nb) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
         if !near_refused(na) && !near_refused(nb) {
+            assert!(levels(a, e).iter().all(|&l| l == -1), "{e}: {:?}", levels(a, e));
             assert_eq!((a.w.net.node_level[na as usize], a.w.net.node_level[nb as usize]), (Lv::of(-1), Lv::of(-1)), "{e}: no ramp inside the pick");
             flat_at(a, e, -1);
+        } else {
+            let (stay, far) = if near_refused(na) { (na, nb) } else { (nb, na) };
+            assert_eq!(a.w.net.node_level[far as usize], -1, "{e}: far end goes to -1");
+            for (s, h) in profile_from(a, e, stay) {
+                if s >= 203.0 {
+                    assert!((h + 1.0).abs() < 1e-9, "{e}: ramps only at the refused side, {s} m: {h}");
+                }
+            }
         }
     }
     let nodes: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect();
@@ -575,8 +733,7 @@ fn one_refused_piece_does_not_leave_the_rest_ramping_at_every_node() {
     let x = |n: u32| a.w.net.node_x[n as usize] - a.from_lonlat(-73.985, 40.758)[0];
     let crossing = |e: u32| x(a.w.net.edge_a[e as usize]) < 2500.0 && x(a.w.net.edge_b[e as usize]) > 2500.0;
     assert!(refused.len() == 1 && crossing(refused[0]), "only the piece over the tunnel: {refused:?} {}", a.issue_kinds());
-    let has_corners = a.w.net.edge_data(refused[0]).is_some_and(|d| !d.pis.is_empty());
-    assert_eq!(dry_calls, 2 + u64::from(has_corners) + 1, "rounds + solo pass 1 (corners={has_corners}) + price, no pass-2 retry");
+    assert_eq!(dry_calls, 4, "rounds + solo pass 1 + price, no pass-2 retry");
     let before: Vec<Vec<i8>> = edges.iter().map(|&e| levels(&a, e)).collect();
     assert_eq!(a.rebuild_pieces(&edges, &st, -1.0, 0), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped() as usize, refused.len());
@@ -686,9 +843,6 @@ fn rebuilds_between_rail_and_tram() {
     let (mut a, st, line) = run_with_joints();
     let edges = live(&a);
     let middle = piece_at(&a, 4000.0, 0.0);
-    let q = a.rebuild_quote(&[middle], &[], 1.0, 0);
-    assert_eq!(q, [0.0, 0.0, 0.0, 1.0, middle as f64]);
-    assert_eq!(a.issue_kinds(), "Geom:RampTooShort:120");
     let q = a.rebuild_quote(&[middle], &[], 99.0, 3);
     assert_eq!((q[1], q[3]), (0.0, 1.0), "{q:?}");
     assert!(a.issue_kinds().contains("TramTrack"), "{}", a.issue_kinds());

@@ -1093,13 +1093,14 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   on that level, one undoable edit: each piece's corners, and every node all of whose track is picked (a joint, a
   loose end, a
   junction, a blueprint station with its platform), so a picked run has no ramps at its joints. A
-  node with other track keeps its elevation and the picked piece ramps to it, except a blueprint
+  node with other track keeps its elevation and the picked piece ramps to it inside itself (straight or with corners),
+  except a blueprint
   station: it goes with the pick and ramps on the blueprint track beyond it (T-3241,
   [track-and-service.md](track-and-service.md) "Rebuilding constructed track"). Pieces that cannot
-  change are left as they are: a piece with no corners whose two ends cannot both
-  move, and pieces the track model refuses there (a ramp with no room, a crossing between levels)
+  change are left as they are: a piece with no room for its ramps to staying ends, and pieces the track model refuses
+  there (a ramp with no room, a crossing between levels)
   or that would make a flat crossing not there before; those are tried group by group (pieces
-  joined through moving nodes), then a refused group's pieces with corners one by one with their
+  joined through moving nodes), then a refused group's pieces one by one with their
   ends kept. The message says how many changed ("9 of 12 pieces set to level +1. 3 could not
   change."), or that none could. The phone bar's one button's hover is the level's name ("Viaduct"),
   or "Level of the selected track: mixed".

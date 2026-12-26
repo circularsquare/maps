@@ -2626,7 +2626,10 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   runs on to another station that moves, or back into the pick, moves whole; a short piece to a loose end moves
   whole with its end; a station at a dead end just moves. A station whose ramp has no room (a junction or a
   station that stays too close, constructed track beyond a blueprint pick) stays, and the picked piece ramps to it
-  inside itself as before or is refused, saying there is no room to change level.
+  inside itself as for any staying end. Any picked piece whose end stays at another level (a joint with unpicked track,
+  a junction, or a station that stayed), straight or with corners, ramps inside itself from that end (starting 2 m past
+  any platform reaching in over the joint, ending before any platform on the piece, using its own ramp length per level
+  or the kind's shortest where that fits); with no room it is refused, saying there is no room to change level.
   The whole pick is tried at once; a refusal blames the pieces its problems name (a ramp with no room, a crossing,
   for a problem on the track beyond, the picked piece at that station), which stay as they were while the rest
   changes whole, ramping only to them (T-3087).
