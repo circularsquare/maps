@@ -68,8 +68,9 @@ impl Laid {
 /// The most times one line's cycle is searched again while laying its crossovers or after a refusal (T-5462: short
 /// auto-crossovers split a throat into more pieces, each a candidate the search may try and refuse, t5228 Way B).
 const LAY_ROUNDS: usize = 32;
-/// The share of the round trip's time each lane change must save for a load's last try to lay it once one closes.
-const LAST_TRY_SAVES: f64 = 0.05;
+/// What each crossover must save for a load's last try to lay it once a round trip closes: this share of the trip's
+/// time, or this many seconds where that is less.
+const LAST_TRY_SAVES: (f64, f64) = (0.05, 60.0);
 
 /// Why `lay_input` / `lay_line` could not close a cycle: a candidate the placer refused, or a short crossover named
 /// by `name_short` when strict `propose_cycle` found no cycle.
@@ -707,7 +708,7 @@ impl TrackApi {
         // (each candidate laid, with the index in `out.singles` and the id of the first single laid for it)
         let mut laid_for: Vec<(Candidate, usize, u32)> = vec![];
         // The seconds `n` more crossovers must save on closed cycle `b` to stay.
-        let must_save = |b: RouteCost, n: usize| if mid == MidRun::LastTry { (LAST_TRY_SAVES * b.secs * n as f64).max(1e-3) } else { 1e-3 };
+        let must_save = |b: RouteCost, n: usize| if mid == MidRun::LastTry { ((LAST_TRY_SAVES.0 * b.secs).min(LAST_TRY_SAVES.1) * n as f64).max(1e-3) } else { 1e-3 };
         for _ in 0..LAY_ROUNDS {
             let mut now = read.past_splits(&out.ops[read_at..]);
             let mut existing = self.existing_cycle(&now, out, known);

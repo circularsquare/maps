@@ -500,34 +500,61 @@ fn t7460_a_bare_track_end_partway_gets_its_crossover() {
 }
 
 /// T-7526: once a load's last try has a round trip, it keeps one more crossover only where the laid route is at least 5%
-/// shorter. Line A - B turns at a crossover `past` metres beyond B; a closer one saves more the further off that is.
+/// or a minute shorter. Line A - B turns at a crossover `past` metres beyond B (short of it where negative); a closer one saves more the further off that is.
 #[test]
-fn t7526_a_last_try_keeps_a_crossover_only_for_five_percent() {
-    let lay = |past: f64, mid: MidRun| {
+fn t7526_a_last_try_keeps_a_crossover_for_five_percent_or_a_minute() {
+    let scene = |past: f64| {
         let scenes::Straight { mut a, stations } = scenes::straight(2, 80000.0, &[(1500.0, "A"), (60000.0, "B")]);
         (a.auto_crossovers, a.auto_turnbacks) = (false, false);
         draw_xo(&mut a, 1700.0, 2.0, 1810.0, -2.0);
-        draw_xo(&mut a, 60000.0 + past, -2.0, 60110.0 + past, 2.0);
+        draw_xo(&mut a, 60000.0 + past, -2.0, 60000.0 + past + 110.0 * past.signum(), 2.0);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         add_line(&mut a, 0, stations[0], stations[1]);
         assert!(!a.line_broken(0) && a.runs_join(0), "{}", a.issues());
         (a.auto_crossovers, a.auto_turnbacks) = (true, true);
-        let secs = |a: &TrackApi| {
-            let net = &a.w.net;
-            let inp = CycleInput::line(net, 0, View::AsBuilt).unwrap();
-            net.cycle_rank(&inp.runs(), &[net.line_path(0).to_vec(), net.back_path(0).unwrap()]).unwrap().secs
-        };
+        a
+    };
+    let secs = |a: &TrackApi| {
+        let net = &a.w.net;
+        let inp = CycleInput::line(net, 0, View::AsBuilt).unwrap();
+        net.cycle_rank(&inp.runs(), &[net.line_path(0).to_vec(), net.back_path(0).unwrap()]).unwrap().secs
+    };
+    let lay = |past: f64, mid: MidRun| {
+        let mut a = scene(past);
         let before = secs(&a);
         let mut laid = Laid::default();
         assert!(a.try_turns(0, Some((true, mid)), &mut laid, |_, _| true));
-        (laid.singles.len(), 1.0 - secs(&a) / before)
+        let saved = before - secs(&a);
+        (laid.singles.len(), saved, saved / before)
     };
     // (a crossover is offered from 20 s saved: D1)
-    for (past, enough) in [(500.0, false), (5000.0, true)] {
-        let (n, saves) = lay(past, MidRun::UntilClosed);
-        assert!(n == 1 && saves > 0.0 && (saves >= 0.05) == enough, "{past} m past B: {n} laid, saves {saves}");
-        let (kept, _) = lay(past, MidRun::LastTry);
-        assert_eq!(kept, usize::from(enough), "{past} m past B, saves {saves}");
+    for (past, share, minute) in [(-1000.0, false, false), (500.0, false, true), (5000.0, true, true)] {
+        let (n, saved, saves) = lay(past, MidRun::UntilClosed);
+        assert!(n == 1 && saves > 0.0 && (saves >= 0.05, saved > 60.0) == (share, minute), "{past} m past B: {n} laid, saves {saved} s, {saves}");
+        let (kept, ..) = lay(past, MidRun::LastTry);
+        assert_eq!(kept, usize::from(share || minute), "{past} m past B, saves {saved} s, {saves}");
+    }
+
+    // T-7847: a repaired line's last try stays only where it is quicker and no other line breaks.
+    let mut a = scene(5000.0);
+    let stops = a.w.net.line_stops(0).to_vec();
+    add_line(&mut a, 1, stops[0], stops[1]);
+    let mut laid = Laid::default();
+    assert!(a.try_turns(0, Some((true, MidRun::LastTry)), &mut laid, |_, _| true) && a.w.net.check_line(1).is_ok());
+    let now = secs(&a);
+    let keeps = |a: &TrackApi, was: f64| a.keeps_mend(0, &laid, &[true; 2], Some(RouteCost::new(false, was)));
+    assert_eq!([now - 1.0, now + 1.0].map(|was| keeps(&a, was)), [false, true]);
+    a.w.allow_invariant_breaks();
+    let mut d = a.w.net.line_data(1).unwrap();
+    d.path.remove(1);
+    a.w.net.set_line(1, Some(d)).unwrap();
+    assert!(a.w.net.check_line(1).is_err() && !keeps(&a, now + 1.0), "line 1 no longer runs over the piece it split");
+    // Two lines' first repair takes the long way round. They move to the short one only where theirs is a detour.
+    for (far, short) in [([2500.0, 3500.0], true), ([60000.0, 61000.0], false)] {
+        let (a, laid, back) = crate::track::wasm::tests::crossover_tests::load_detour(far);
+        assert_eq!(a.load_mended(), [0, 1], "{far:?}");
+        assert!([0, 1].iter().all(|&l| !a.line_broken(l)), "{far:?}: both lines run, {}", a.issues());
+        assert!(laid == usize::from(short) && back.iter().all(|&m| (m < far[1]) == short), "{far:?}: {laid} crossovers at the fork, {back:?} m back");
     }
 }
 

@@ -4,6 +4,7 @@
 
 use super::*;
 use super::crossovers::{Laid, MidRun};
+use crate::track::net::{CycleInput, RouteCost, View};
 use crate::track::runs::RunStop;
 
 /// What the last load's mend did.
@@ -115,7 +116,6 @@ impl TrackApi {
     /// its return lap after the mends is set One way, on its saved lap where that runs. Call it once the load has stored
     /// every join: one stored since the mends can give the loop its return lap, so it looks for both laps first.
     pub(super) fn one_way_old_loops(&mut self) {
-        use crate::track::net::{CycleInput, View};
         let mut set = vec![];
         for l in self.rail_lines() {
             let net = &self.w.net;
@@ -211,7 +211,7 @@ impl TrackApi {
             .enumerate()
             .filter(|&(k, l)| {
                 crate::progress::step_of("mending old lines", crate::progress::Unit::Lines, k, lines.len());
-                let added = self.mend_one(l, &ok, mids[k]);
+                let added = self.mend_one(l, &ok, mids[k], None);
                 if added.is_some_and(|n| n > 0) {
                     self.mend.laid.push(l);
                 }
@@ -225,15 +225,35 @@ impl TrackApi {
     pub(super) fn far_end_lines(&self) -> Vec<u32> {
         let net = &self.w.net;
         self.rail_lines().filter(|&l| {
-            !net.line_broken[l as usize] && crate::track::net::CycleInput::line(net, l, crate::track::net::View::of_built(net.line_constructed(l)))
+            !net.line_broken[l as usize] && CycleInput::line(net, l, View::of_built(net.line_constructed(l)))
                 .is_some_and(|inp| !net.far_end_turns(&inp.runs(), self.stored_paths(l)).is_empty())
         }).collect()
     }
 
-    pub(super) fn relay_load_lines(&mut self, mut lines: Vec<u32>) {
+    /// A mend keeps the first repair that runs, found before the save's joins were all stored. Call it once every join and
+    /// track step is done: each mended line left with a detour gets a last try, kept only where its round trip is quicker.
+    pub(super) fn relay_detours(&mut self) {
+        let lines = self.mend.mended.iter().copied().filter(|&l| self.has_detour(l)).collect();
+        let laid = self.relay_load_lines(lines, MidRun::LastTry);
+        self.mend.laid.extend(laid);
+        self.mend.laid.sort_unstable();
+        self.mend.laid.dedup();
+    }
+
+    /// What line `l`'s stored round trip costs.
+    fn stored_rank(&self, l: u32) -> RouteCost {
+        let net = &self.w.net;
+        CycleInput::line(net, l, View::of_built(self.w.was_built(l)))
+            .and_then(|inp| net.cycle_rank(&inp.runs(), &self.stored_paths(l).map(|p| p.to_vec())))
+            .unwrap_or(RouteCost::INF)
+    }
+
+    /// Lay each running line of `lines` again, as `mid` allows; a last try only onto a quicker round trip. Returns the
+    /// lines given crossovers, in id order.
+    pub(super) fn relay_load_lines(&mut self, mut lines: Vec<u32>, mid: MidRun) -> Vec<u32> {
+        let mut laid = vec![];
         lines.sort_unstable();
         lines.dedup();
-        lines.retain(|l| self.mend.mended.binary_search(l).is_err());
         if !lines.is_empty() {
             let net = &self.w.net;
             let ok: Vec<_> = (0..net.line_count() as u32)
@@ -245,40 +265,49 @@ impl TrackApi {
             // Even a rejected relay leaves a running line to protect from later splits.
             let kept: Vec<_> = lines.iter().enumerate().filter_map(|(k, &l)| {
                 crate::progress::step_of("line repairs", crate::progress::Unit::Lines, k, lines.len());
-                let keep = if enabled {
-                    self.mend_one(l, &ok, MidRun::UntilClosed).is_some()
+                let was = (mid == MidRun::LastTry).then(|| self.stored_rank(l));
+                let added = if enabled {
+                    self.mend_one(l, &ok, mid, was)
                 } else {
-                    self.mend_on_track(l, &ok)
+                    self.mend_on_track(l, &ok, was).then_some(0)
                 };
-                keep.then_some(l)
+                if added.is_some_and(|n| n > 0) {
+                    laid.push(l);
+                }
+                added.map(|_| l)
             }).collect();
             fleet.restore(&mut self.w.net);
             if !kept.is_empty() {
-                self.settle_mended(&kept, None);
+                // (after a last try the other lines keep their routes past the crossovers laid for these)
+                self.settle_mended(&kept, (mid == MidRun::LastTry).then_some(&kept[..]));
             }
         }
+        laid
     }
 
-    fn mend_on_track(&mut self, l: u32, ok: &[bool]) -> bool {
-        self.try_turns(l, None, &mut Laid::default(), |api, plan| api.keeps_mend(l, plan, ok))
+    fn mend_on_track(&mut self, l: u32, ok: &[bool], was: Option<RouteCost>) -> bool {
+        self.try_turns(l, None, &mut Laid::default(), |api, plan| api.keeps_mend(l, plan, ok, was))
     }
 
-    fn keeps_mend(&self, l: u32, laid: &Laid, ok: &[bool]) -> bool {
+    /// Whether line `l` runs as `laid` leaves it, on a round trip quicker than `was` where given, and every line of `ok`
+    /// on a piece it split still runs.
+    pub(super) fn keeps_mend(&self, l: u32, laid: &Laid, ok: &[bool], was: Option<RouteCost>) -> bool {
         let net = &self.w.net;
         let on_new = |x| self.stored_paths(x).into_iter().flatten().any(|&p| laid.edges.contains(&path_edge(p)));
         !laid.sketched.is_empty()
             && net.check_line(l).is_ok()
+            && was.is_none_or(|was| self.stored_rank(l).better_than(was, 1e-3))
             && (laid.edges.is_empty() || self.rail_lines().filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok()))
     }
 
     /// A kept mend can add zero pieces when a new route works on existing track.
-    fn mend_one(&mut self, l: u32, ok: &[bool], mid: MidRun) -> Option<usize> {
+    fn mend_one(&mut self, l: u32, ok: &[bool], mid: MidRun, was: Option<RouteCost>) -> Option<usize> {
         let mut laid = Laid::default();
         let mark = laid.mark();
         let mut sketched = false;
         let mut keep = self.try_turns(l, Some((true, mid)), &mut laid, |api, plan| {
             sketched |= !plan.sketched.is_empty();
-            api.keeps_mend(l, plan, ok)
+            api.keeps_mend(l, plan, ok, was)
         });
         if keep {
             let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
@@ -291,7 +320,7 @@ impl TrackApi {
             let joined = self.w.lay_joins(&nodes, &laid_ends, None, false, false, &mut inv, &mut Default::default(), &mut Default::default()).is_ok();
             // Storing the joins can drop one of a laid piece's, never one between two other pieces: those are stored
             // already, and only a pair added here can be dropped.
-            if !joined || !self.keeps_mend(l, &laid, ok) {
+            if !joined || !self.keeps_mend(l, &laid, ok, was) {
                 self.w.unsketch(inv);
                 keep = false;
             }
@@ -307,7 +336,7 @@ impl TrackApi {
             self.unlay_to(&mut laid, mark);
             // A crossover can break a neighbour even when this cycle needs no new track.
             if sketched {
-                keep = self.mend_on_track(l, ok);
+                keep = self.mend_on_track(l, ok, was);
             }
         }
         keep.then_some(laid.edges.len())

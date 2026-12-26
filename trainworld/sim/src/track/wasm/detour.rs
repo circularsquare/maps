@@ -132,30 +132,13 @@ impl TrackApi {
         if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) || self.line_broken(id) {
             return out;
         }
-        let Some(d) = net.line_data(id) else { return out };
-        if line_runs_once(&d) {
-            return out;
-        }
-        let edit = net.edit_from(id);
-        let view = edit.see(net, &d);
-        let tram = net.line_tram(id);
         let frame = net.frame();
         let Some(ls) = self.svc_line(id) else { return out };
-        let Some(input) = CycleInput::of(net, id, &d, view) else { return out };
-        let cycle = input.runs();
-        let shunt_m = net.shunt_m(&cycle.runs);
-        line_hops(net, &d, &cycle, |h| {
+        let real_m = |h: &Hop| {
             let run = &ls.runs[h.run];
-            let (Some(s0), Some(s1)) = (visit_s(run, h.start), visit_s(run, h.end)) else { return };
-            let real = s1 - s0;
-            let limit = (real / HOP_RATIO).min(real - HOP_EXTRA_M);
-            let Some((least, short)) = net.least_hop_m(h.from, h.to, tram, view, limit) else { return };
-            let short_s: f64 = short.iter().map(|&p| net.entry_time(p)).sum();
-            let served = h.visits.nodes(net, h.run_path);
-            let real_s: f64 = net.entry_runs(shunt_m, &served, h.run_path)[h.start..h.end].iter().map(|x| x.1).sum();
-            if real_s <= short_s {
-                return;
-            }
+            Some(visit_s(run, h.end)? - visit_s(run, h.start)?)
+        };
+        self.each_detour(id, real_m, |h, view, real, least, short| {
             let place = detour_place(net, view, h.arrival, &short, h.onward);
             let (lng, lat) = place.map_or((f64::NAN, f64::NAN), |n| frame.to_lonlat(net.node_x[n as usize], net.node_y[n as usize]));
             let windows: Vec<[f64; 2]> = short.iter().map(|&p| net.path_window(p).unwrap().into()).collect();
@@ -197,6 +180,38 @@ fn is_detour(actual_len: f64, actual_time: f64, short_len: f64, short_time: f64)
 }
 
 impl TrackApi {
+    /// Calls `found` with each hop of rail line `id` that is past the detour limit, its length by `real_m`, and the
+    /// shortest way with its length. A shorter way that is no quicker is no detour.
+    fn each_detour(&self, id: u32, real_m: impl Fn(&Hop) -> Option<f64>, mut found: impl FnMut(&Hop, LineView, f64, f64, Vec<PathEntry>)) {
+        let net = &self.w.net;
+        let Some(d) = net.line_data(id).filter(|d| !line_runs_once(d)) else { return };
+        let edit = net.edit_from(id);
+        let view = edit.see(net, &d);
+        let tram = net.line_tram(id);
+        let Some(input) = CycleInput::of(net, id, &d, view) else { return };
+        let cycle = input.runs();
+        let shunt_m = net.shunt_m(&cycle.runs);
+        line_hops(net, &d, &cycle, |h| {
+            let Some(real) = real_m(&h) else { return };
+            let limit = (real / HOP_RATIO).min(real - HOP_EXTRA_M);
+            let Some((least, short)) = net.least_hop_m(h.from, h.to, tram, view, limit) else { return };
+            let short_s: f64 = short.iter().map(|&p| net.entry_time(p)).sum();
+            let served = h.visits.nodes(net, h.run_path);
+            let real_s: f64 = net.entry_runs(shunt_m, &served, h.run_path)[h.start..h.end].iter().map(|x| x.1).sum();
+            if real_s > short_s {
+                found(&h, view, real, least, short);
+            }
+        });
+    }
+
+    /// Whether running rail line `id` has a detour, by whole pieces: a load asks before the service is built.
+    pub(in crate::track::wasm) fn has_detour(&self, id: u32) -> bool {
+        let mut any = false;
+        let whole_m = |h: &Hop| Some(h.run_path[h.start..h.end].iter().map(|&p| self.w.net.entry_len(p)).sum());
+        self.each_detour(id, whole_m, |_, _, _, _, _| any = true);
+        any
+    }
+
     /// Snapshot every hop `(from, to, hop_path)` of line `id`'s forward and return runs before a line edit,
     /// so `check_detour_offer` only inspects hops added or changed by this edit (preventing re-nagging on
     /// previously declined detours).

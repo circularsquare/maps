@@ -1045,6 +1045,34 @@ impl Fork {
     }
 }
 
+/// Two lines from B to stops at `far` as a 0.4 save holds them, loaded: neither has a way back, and a single from the
+/// double's west end round to B is a long one. Returns the game, the crossovers at the fork and each line's way back, m.
+pub(in crate::track::wasm) fn load_detour(far: [f64; 2]) -> (TrackApi, usize, [f64; 2]) {
+    use crate::track::wasm::test_util::{at_node, auto_off};
+    let mut a = api();
+    a.set_cash(1e9);
+    auto_off(&mut a);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(far[1] + 1000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let stops = far.map(|x| stop_on(&mut a, [x, 0.0]));
+    let mut f = Fork::new(a, [2000.0, 0.0], -400.0);
+    let ends = [node_on(&f.a, [0.0, 0.0]).unwrap(), f.b].map(|n| at_node(&f.a, n));
+    let around = [[-3500.0, 0.0], [-3500.0, -1400.0], [-1500.0, -1400.0]].map(|[x, y]| [x, y, 0.0, 0.0]).concat();
+    assert_eq!(f.a.add_route(&ends.concat(), &around, 1, false), 0, "{}", f.a.issues());
+    assert_eq!(f.a.construct_all(), 0, "{}", f.a.issues());
+    for l in 0..2 {
+        crate::track::wasm::mend::mend_tests::old_line(&mut f.a, l, &[f.b, stops[0], stops[1]]);
+        assert!(f.a.line_broken(l), "line {l} has no way back");
+    }
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_load_level(crate::track::save::OLD_CYCLES);
+    assert!(a.load(&f.a.save()));
+    f.a = a;
+    let back = [0, 1].map(|l| f.a.w.net.back_path(l).unwrap_or_default().iter().map(|&p| f.a.w.net.entry_len(p)).sum());
+    let laid = f.crossovers().len();
+    (f.a, laid, back)
+}
+
 fn stop_on(a: &mut TrackApi, at: [f64; 2]) -> u32 {
     let e = piece_on(a, at);
     assert_eq!(a.add_station(3, e, at[0], at[1], 120, format!("S{}", at[0].round())), 0, "{}", a.issues());
