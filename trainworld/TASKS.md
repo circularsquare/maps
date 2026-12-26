@@ -217,6 +217,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7921 [P2] {L:small-fixes} Line alerts show only once the game is sure
   - Context: Anita 12-26 on 8800: a new line flashes 'no route' at the top before the game has really looked; often it goes once crossovers are considered or a route is found, and things move around. 'would be nice if we only showed these sorts of alerts once we are sure'. Covers every alert in the line panel.
   - Goal: A new line shows no alert that goes away by itself, and nothing in the panel jumps
+- T-7922 [P1] {L:small-fixes} The station tool always shows its trip count
+  - Context: Anita 12-26 on 8800: placing a station often shows no 'trips within 1km', with bubbles all around (Romont). It reads only the zone under the view's centre, and only once that zone's trips are answered. The code is as in 0.5.1.1; bubbles now come earlier than the count. Diagnosis and fix: notes/T-7922.md.
+  - Goal: Where bubbles show within 1 km, the tag shows a count, across city borders too
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.

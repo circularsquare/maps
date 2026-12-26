@@ -99,7 +99,7 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 **Running or waiting**
 - [ ] Held saves `--detours` review (doesn't block).
 - [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; the server keeps 7 off-site backups, as the page says (read 12-26, `BACKUP_KEEP=7`).
-- [ ] Anita on 8800, 12-26 14:28: placing a station often shows no trip count ("trips within 1km"), Romont in Switzerland, with colored bubbles around. **The yes waits for the cause, and for a fix if 0.5.2 made it worse.**
+- Station tool without its trip count (Anita on 8800, 12-26): the count's code is as in 0.5.1.1; T-7922, the update after. Holds 0.5.2 only if she says the count stays away after trips are calculated and the map is still.
 - [ ] Opening three old saves (polska, game-day-324, Korea), live against the release build, one at a time, nothing else running. 12-25 on a development build: 35 > 51 s, 191 > 307 s, 310 > 505 s, which proves nothing. Slower on the release build too: find out why before asking for the yes.
 - [ ] Afghanistan's trips to other zones were up 20-30% in freeze 20261224-142150: if the final freeze still shows it, say so to players.
 - [ ] Her yes (no playtest list, she said so 12-26). Then deploy, website push, `--verify`, open-source export, merge tw/rel052 back.
