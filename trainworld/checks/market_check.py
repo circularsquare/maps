@@ -9,7 +9,12 @@ file market_pack would refuse or whose neighbours would read it wrongly:
   - a commute or outing whose home zone, place or zone index is out of range, or whose place has no file
     ("invalid commute between zones", T-2702)
   - zones that the file's own sites do not give (the 6 km squares in first-seen order)
-  - a `near_open` (T-7797) not over 0 and at most 1, or missing where other files have it (no file having it is fine)
+  - a `near_open` (T-7797) missing, or not over 0 and at most 1
+  - holiday fields (T-6846: `hol`, `hol_sq`, `zone_nh`) missing where other files have them (no file having them is
+    fine until the switch), of the wrong shape, made from another rooms file or list than today's (`hol_key`), or a
+    `hol` that doesn't add up to its place's extras (pipeline/holiday_places.py)
+  - with those, a row of pipeline/holiday_places.csv that is left out, whose point is in another place than its id
+    says, or whose place's people are over 20% off the row's
 With --cells the zones are also worked out from the pack's cells as a later run without a rewrite would do
 (slower: reads every pack); a file written under older code then differs (thl: 159 zones against its file's 158).
 --save writes each pack's zone count and row counts; --against compares to such a file and lists packs that changed,
@@ -33,6 +38,29 @@ def zone_keys(sites):
     return [list(k) for k in keys]
 
 
+def holiday_faults(m, H, cid, filled, files):
+    """What is wrong with a file's holiday fields against its place's extras, `H` being pipeline/holiday_places.py's."""
+    if "hol_key" not in m:
+        return [f"no holiday fields, which {filled} of {files} files have (market_zones.py --holidays)"]
+    gone = [k for k in ("hol", "hol_sq", "zone_nh") if k not in m]
+    if gone:
+        return [f"hol_key without {', '.join(gone)} (market_zones.py --holidays --full)"]
+    out = []
+    if m["hol_key"] != H.key:
+        out.append("its near sums are from another rooms file or holiday list than today's (market_zones.py --holidays)")
+    z = [h[0] for h in m["hol"]]
+    if any(len(h) != 4 or min(h[1:]) < 0 for h in m["hol"]) or z != sorted(set(z)) or z and not 0 <= z[0] <= z[-1] < len(m["zones"]):
+        return out + ["hol is not one [zone, faraway, nearby, visits] for each of its own zones"]
+    sq = [s for s, _ in m["hol_sq"]]
+    if sq != sorted(set(sq)) or sq and not 0 <= sq[0] <= sq[-1] < len(m["sites"]):
+        out.append("hol_sq names a site that does not exist, or one twice")
+    for k, (name, want) in enumerate(zip(("faraway", "nearby", "visits"), H.totals(cid)), 1):
+        got = sum(h[k] for h in m["hol"])
+        if abs(got - want) > 1 + 1e-4 * want:
+            out.append(f"hol {name} adds up to {got:,.0f}, its place's extras to {want:,.0f} (market_zones.py --holidays)")
+    return out
+
+
 def load(tw):
     with open(os.path.join(tw, "app/src/game/registry.json"), encoding="utf8") as f:
         reg = json.load(f)
@@ -54,9 +82,15 @@ def check(tw, cells=False, only=None):
     for n in sorted(os.listdir(packs)):
         if n.endswith(".market.json") and n[:-12] not in live:
             bad.append((n[:-12], "market file of a zone not in the registry"))
-    opened = sum("near_open" in m for m in files.values())
-    if not opened:
-        print("no market file has near_open yet (market_zones.py --near-open)")
+    filled, H = sum("hol_key" in m for m in files.values()), None
+    if filled:
+        sys.path.insert(0, os.path.join(tw, "pipeline"))
+        import holiday_places
+        import market_rows
+        H = holiday_places.load(reg, market_rows.load(tw))
+        bad += [("holiday_places.csv", why) for why in H.misplaced()]
+    else:
+        print("no market file has the holiday fields yet (market_zones.py --holidays)")
     nz = {m["place"]: len(m["zones"]) for m in files.values()}
     snap = {}
     own = None
@@ -69,11 +103,12 @@ def check(tw, cells=False, only=None):
             continue
         if m["place"] != live[cid]["place"]:
             bad.append((cid, f"place {m['place']} in the file, {live[cid]['place']} in the registry"))
-        if opened and not 0 < m.get("near_open", 0) <= 1:
-            bad.append((cid, f"near_open {m['near_open']}, not over 0 and at most 1" if "near_open" in m
-                        else f"no near_open, which {opened} of {len(files)} files have (market_zones.py --near-open)"))
+        if not 0 < m.get("near_open", 0) <= 1:
+            bad.append((cid, f"near_open {m.get('near_open', 'missing')}, not over 0 and at most 1 (market_zones.py --holidays)"))
+        if H:
+            bad += [(cid, why) for why in holiday_faults(m, H, cid, filled, len(files))]
         z = len(m["zones"])
-        for k in ("zone_ng", "zone_nt", "zone_parts", "zone_dg", "zone_dt"):
+        for k in ("zone_ng", "zone_nh", "zone_nt", "zone_parts", "zone_dg", "zone_dt"):
             if k in m and len(m[k]) != z:
                 bad.append((cid, f"{k} has {len(m[k])} entries for {z} zones"))
         ns = len(m["sites"])

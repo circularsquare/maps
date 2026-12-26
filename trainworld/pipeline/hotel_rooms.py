@@ -1,7 +1,7 @@
 """After the OSM sweep, run python pipeline/hotel_rooms.py [--dry] with current market rows.
 
-data/built/hotels/rooms.json.gz holds [lon, lat, rooms] per occupied H3 r7 cell, including
-hotels outside today's places. The country rates stay fixed between sweeps so that building
+data/built/hotels/rooms.json.gz holds [lon, lat, rooms] per occupied H3 r9 cell (about 0.1 km2, finer
+than the zone files' 600 m squares), including hotels outside today's places. The country rates stay fixed between sweeps so that building
 a place doesn't change all its neighbours. No trip weights or list strengths enter this file.
 """
 import argparse
@@ -106,7 +106,7 @@ def fill(points, country):
 
 def cells(lon, lat, rooms):
     # Use the hotels' mean point, since coastal cells often have their centre at sea.
-    keys = [h3.latlng_to_cell(y, x, 7) for x, y in zip(lon, lat)]
+    keys = [h3.latlng_to_cell(y, x, 9) for x, y in zip(lon, lat)]
     _, group, count = np.unique(keys, return_inverse=True, return_counts=True)
     x = np.bincount(group, lon) / count
     y = np.bincount(group, lat) / count
@@ -121,7 +121,8 @@ def rates(rows, mapped_rooms, targets, covered):
         rooms[c] += amount
     for pair, legs in targets.items():
         origin, dest = pair.split(">")
-        # Daily legs per million residents of the origin, two legs per visit.
+        # Daily legs per million residents of the origin's places, to the destination's places only, so visitors
+        # and `people` are of the same built part. Two legs per visit.
         visitors[dest] += legs * people[origin] / 1e6 * 365 / 2
     return {c: {"usual": rooms[c] / p, "home": 1.9 * p / (1.9 * p + visitors[c])}
             for c, p in sorted(people.items()) if c in covered and p and rooms[c]}

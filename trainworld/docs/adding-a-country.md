@@ -234,7 +234,11 @@ Done when: `world_run.py status` shows the gated rows shipped.
    orchestrator the server needs a deploy.
 9. **Docs**: the register row, `DECISIONS.md` for a new kind of relaxation or hand patch, a changelog item
    (`tools/changelog.py add`), the entries used up in `notes/zone-fixes-by-country.md`.
-10. **Clean**: your tree, kit and raw downloads. The queue removes its own backups.
+10. **Hotels** (`docs/regional.md` "Holiday places"): `attractions_osm.py run` reads the new extracts, `hotel_rooms.py` makes
+    the rooms again, `market_zones.py --holidays --workers N` puts them in every zone file (about 20 minutes on 4 cores)
+    and `--rows` redoes the rows. Several countries can share one go. Until then the country's places get no extra people
+    from hotel rooms, and `market_zones.py` names it.
+11. **Clean**: your tree, kit and raw downloads. The queue removes its own backups.
 
 ## 9. When to stop and hand back
 

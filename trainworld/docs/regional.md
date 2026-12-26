@@ -50,6 +50,15 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
     `registry.market.rule`), else 0. Each 6 km zone's two normalisers are computed offline at its centre.
     Each place also stores `near_open` in its pack and its row (T-7797): at its people's centre, the ground
     normaliser over the same sum with every `b` at 1 (New York 0.99, Singapore 0.26). No trip reads it yet.
+- **Holiday places** (T-6846; in the zone files, read by no trip yet): a place's hotel rooms beyond its country's usual
+  number a resident, times the country's share of guests from home, count as 100 extra people a room for faraway trips
+  and 50 for nearby ones. A place listed in `pipeline/holiday_places.csv` goes 70% of the way from that to its listed
+  faraway number and takes a listed nearby number whole. Japan's resort towns take their nearby number at the hotels
+  within 5 km, which leave the nearby count of the place they are in. `pipeline/holiday_places.py` has the rule,
+  `pipeline/hotel_rooms.py` the rooms. A zone file's `hol` has its zones' extras in people before the income factor
+  (faraway, nearby, a resort town's visits a year), `hol_sq` the rooms by 600 m square, `zone_nh` each zone's ground
+  normaliser with every place's nearby extra in it. `near_open` counts those extras too. `market_zones.py --holidays`
+  makes them again in the files as they are, after a change to the rooms or the list.
 - **Closed borders** (T-4634): `b` is 0 between two countries `pipeline/borders.json` gives a commute factor of
   0 (the two Koreas, India and Pakistan, Ukraine with Russia and Belarus, Armenia with Azerbaijan and Turkey,
   Azerbaijan with Georgia and Russia, Algeria and Morocco, Finland and Russia), which reach the market as the world's `closed`
