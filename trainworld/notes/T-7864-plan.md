@@ -19,6 +19,9 @@ Expected, for the exact one-way case only: one crossover past C after C is taken
 
 **4. The addition in `nearest_runs`: keep, for exact lines.** With no route there are no turns, so the farthest apart is the nearest thing to the rule she approved, and it measures with `passage_m` as `cut_at_turns` does. Level there too, as with a second platform at the end's own station: the ends as they are.
 
+**5. `t7155_reload_syncs_and_routes_unjoined_line`: the ends move, also while a save opens.** One rule: the ends are put right whenever a route is stored. "Loading changes no run" is for a line that opens with a route that holds. This one opens without a route, and gets one there: nothing ran on it whose times or riders could shift. Leaving its ends would take a flag through `put_on` and `on_track`, for a line that the next click changes anyway. So take the default out.
+Expected: run 0 Bukhara, Mirabad, Turn; run 1 Turn, Mirabad, Bukhara; `line_stops` follows run 0; routed and not broken, as now. Add to `t7864_ends_are_where_trains_turn`: a line cut badly, with its route, saved and opened, keeps its runs and its way. On the held saves, ends may differ only on lines that got a route while opening (`load_routed`, or no route before); on any other line: stop and report.
+
 ## Answers to landing 1's builder (track lead, 12-26, from reading the tree, nothing run)
 
 **1. A station's click past an end, zoomed out: the exception for a station the trains already pass both ways is not enough. Replace it.** It is there because one stop is always cheaper than a stop each way, so the "as that end" candidates win on price wherever they are offered. That also holds for a station the trains do not pass: M on a track of its own between A and B. `ring_places` offers A > M > B > A with M as an end, it costs less than going by M both ways, and M ends up served one way in the middle of the line. This plan says a new station gets a stop each way, "as now".
@@ -83,7 +86,7 @@ Docs: `docs/track-and-service.md` "Exact stops", the sentences on a shared end. 
 
 ## Landing 2: the ends
 
-`cut_at_turns` puts the joints where trains turn. It runs in two places: in `CycleInput::apply_runs` (`net/cycle.rs`), the one place a new route is stored for an exact line, and on the line's copy at the start of a click, so a line cut badly before is offered the right places too. Not at the other callers of `settle_auto`: loading, switching Exact on, and `impact.rs` promise to change no run. It searches nothing and changes no route.
+`cut_at_turns` puts the joints where trains turn. It runs in two places: in `CycleInput::apply_runs` (`net/cycle.rs`), the one place a new route is stored for an exact line, and on the line's copy at the start of a click, so a line cut badly before is offered the right places too. Not at the other callers of `settle_auto`: loading a line with its route, switching Exact on, and `impact.rs` promise to change no run. It searches nothing and changes no route.
 
 **A turn** is a stretch of the round trip between trains passing a piece of track one way and next passing the same piece (either of its tracks) the other way, with no smaller such stretch inside. Reversing at a platform is a stretch of no length; a loop is a long one. **Its stop is the one nearest the middle of the stretch**, along the trip; level, the one trains make first.
 
@@ -104,7 +107,7 @@ Docs: `docs/track-and-service.md` "Exact stops", the sentences on a shared end. 
 
 **Hand-set departures and moved trains** (`line_daily`, `line_moves`) keep their times and count from the new first stop. That is what every edit that gives a line a new first stop does now, and it needs no code. What a player could see: on an exact line with its own timetable or a moved train, and with ends that were wrong, trains run some minutes earlier or later after its next edit, once. The run that was first stays first, so nothing swaps direction.
 
-**Saves:** nothing is converted on load. A line not touched since keeps its cut, its timetable and its riders, and shows the right ends once it is next edited or routed. That is how routes work already (R33).
+**Saves:** nothing is converted on load; a line that gets a new route while the save opens gets its ends then. A line not touched since keeps its cut, its timetable and its riders, and shows the right ends once it is next edited or routed. That is how routes work already (R33).
 
 Then every reader of a line's first and last stop is right: names, "to X", the diagram's bullets, stop 1.
 
@@ -144,6 +147,7 @@ New functions in `runs.rs`: `ring` and `cut`, not in the list below because an u
 - trainworld/sim/src/track/wasm/platforms.rs#plan_click#add_exact_stop_after#remove_exact_stop
 - trainworld/sim/src/track/wasm/stop_places.rs#best_runs
 - trainworld/sim/src/track/wasm/exact_tests.rs#t7864_ends_are_where_trains_turn
+- trainworld/sim/src/track/runs_tests.rs#t7155_reload_syncs_and_routes_unjoined_line
 - trainworld/sim/src/track/wasm/cycle_price_tests.rs#t6348_router_price_is_the_stored_price
 - trainworld/sim/src/track/wasm/plats_tests.rs#t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks
 - trainworld/docs/test-scenes.md
