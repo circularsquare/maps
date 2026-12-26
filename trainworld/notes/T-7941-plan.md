@@ -1,5 +1,7 @@
 # T-7941: pillars and busway dashes stay at their place on the ground when you zoom
 
+**Call made mid-build, 12-26 17:24 (orchestrator, answering t7941's question 1):** Yes, the high byte, one named helper to pack and one to read it, and run shader-varyings. Two things to check: every reader of v_stroke_flags masks the low part, not only the rail read, and the value stays exact if the varying is a float (all bits together under 2^24) or is a flat int. If either fails, use your alternative and work the period out again in the fragment shader. Question: "The draft calls for a flat fade varying. A separate float would take the stroke shader from 32 to 33 components, exceeding the Firefox eight-vector budget. I would keep the plan by passing fade in the existing flat v_stroke_flags high byte, masking the rail read below it, with 256 opacity levels and unchanged full precision period. Alternative is to reuse the period slot for fade and derive period again in the fragment shader. Approve the high byte and checking shader-varyings?"
+
 Anita, 12-26, on the monorail look (T-7924): "for these line styles with like pillars, the pillars should ideally not get closer or farther apart in world space as we zoom. to give the sense of groundedness. i guess like as the thickness of the line grows relative to world space as u zoom out, this maybe necessitates the pillars kinda disappearing so that its not that distinguishable zoomed out, that would be ok"
 
 ## The fault
