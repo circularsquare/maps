@@ -57,9 +57,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
   - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
   - Other: notes/T-7709-plan.md 'Follow-up B'
-- T-7898 [P3] {L:world-tooling} A worker never starts in a tree far behind master
-  - Context: 12-26: brief.py started Astra on T-7692 in an empty tree left from an earlier launch, 885 commits behind master. Seen by chance in handoff.py status. agent-tree.mjs rebase fixes such a tree in seconds.
-  - Goal: Launching in a clean tree with no work of its own brings it to master first
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
@@ -765,9 +762,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use
-  - Context: 12-15 gave workers tools/worker_copy.py (T-6696), but a refused cp doesn't mention it. On 12-26 T-7757's builder wrote its own copy scripts instead, and others went without. Anita 12-26: 'yes can copy files. did we not do this earlier?'
-  - Goal: The refusal of cp gives the worker_copy.py command to run, and the worker rules name it
 - T-7923 [P3] {L:board} Running now on the board stays short (taking, 2026-12-26, agent t7923)
   - Context: Anita 12-26, with a picture: a speed test's row shows its whole command, with a coded argument of hundreds of characters and full file paths. 'there shouldnt be things this long in twboard'. The text is a cores.py claim's (ops/bench_hold.ps1 puts the full command in). Holds for any long claim text or path.
   - Goal: No row in Running now is longer than one line; a speed test says in plain words what it measures
