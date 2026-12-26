@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7798 [P3] {L:world-rebuild} The border fit uses the agreed rule for trips abroad (2026-12-26): The border fit follows the agreed rule: closed borders have no real figure, and the 1.2 comes last. border_factors.json holds 18,700 pairs, 13.8M trips abroad a day against 19.4M today, 7 pairs over 1% off; the preview shows them. The switch reads the table, after one more fit on its own rows.
 - T-7931 [P1] {L:landings} Cores are shared by real use, not reserved (2026-12-26): a job waits only until the job cores and memory measurably have room, 8 GB kept free; after a minute its claim holds nothing back. Rest: T-7936. Close check (Neon): done.
 - T-7924 [P2] {L:other-modes} Monorail track is drawn as a beam on pillars (2026-12-26): Monorail track, built or planned, is a thin beam with a dot at each pillar; no button makes it yet. A busway being drawn has the dashed middle a planned busway has. Close check (Neon): done.
 - T-7921 [P2] {L:small-fixes} Line alerts show only once the game is sure (2026-12-26): A new line no longer flashes 'No route between these stops' before its trains are worked out; a truly broken line shows only its real reason. notes/T-7921.md. Close check (Neon): done. (on the worker's report; tree unchanged).
