@@ -21,11 +21,11 @@ Updated: 2026-12-26 15:40
 **2. Next starts, as soon as cores and files are free**
 - **T-7790 run 1** (Astra, its own switch tree): notes/T-7600-plan.md "### C. The switch", "Run 1, sim and app", once the domestic session has taken the three fixes of notes/T-7790-check.md into the plan (asked 15:41). Nothing of the switch tree lands before all four steps are in (order: notes/T-7600-joint.md section 4: domestic, holiday places H3, trips abroad F with D). Keep a build of the last commit before the switch, with its freeze. C's rows are made after world data's sync.
 - **T-7922** (Astra, P1, hers: the station tool's trip count) once T-7919 has landed or been dropped (both may touch cityBubbles.ts): notes/T-7922-plan.md, checked, fixes in.
-- **T-7883** (cable cars run and save; Opus or Astra, about 100 min) once t7777c is through; its ferry.rs part gets one more read by the new modes session.
+- **T-7883** (cable cars run and save; Opus or Astra, about 100 min) once t7777c is through (net.rs); checked twice, notes/T-7883-check2.md.
 - **T-7813** (Neon, its own small tree, 45-60 min) once world data's sync is on master, and before the switch makes its last rows; else it waits.
 - **T-7925** (P2): two old saves keep more memory after opening than in 0.5.1.1; a diagnosis runs, notes/T-7925.md.
 - T-7920 (bubbles when a second save is opened, planned and checked) after T-7919; T-7921 (line alerts only once sure, hers, no hurry) needs a plan.
-- The new modes session sends, in order: monorail drawn, upkeep in one place, landing 2 (T-7595) and landing 4, cable car prices.
+- New modes (its session, 12-26 15:42): T-7924 (monorail drawn, Astra) first; then T-7883; T-7595 (notes/T-7595-plan.md) once T-7692 and T-7694 are in; landing 4 after T-7595, its plan is being written; cable car prices after T-7883.
 - Track order from the track lead: T-7727 L2, T-7750 before T-7760, then T-7782 (its plan first takes in notes/T-7782-check.md section 6), T-7781 (strings to Anita first), T-7783. In a gap: T-7869, T-7819 (need plans), T-7900, T-7885, T-7805, T-7778, and two quick looks that could close T-6838 (`?patch=check` on na640.save) and T-6187 (a very tight curve on 8800).
 - Later: T-7669, T-7266; T-7696 round 2, then T-7697; T-7718, T-7720, T-7732, T-7734, T-7827, T-7839, T-7855; T-7838 (top of its plan; her rule: a rare faster train must not lower a place's riders). T-7840's sim half is ours, after the switch.
 
