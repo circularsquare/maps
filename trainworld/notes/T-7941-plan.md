@@ -23,12 +23,15 @@ Two looks have marks that stand for things on the ground, and both have a floor 
 What this gives, by arithmetic at New York's latitude (30 m is about 16 px at zoom 15 and 65 px at zoom 17): on built monorail the pillars are full from about zoom 14.3 and gone by about 13; on planned track, which is wider, full from about 16.5 and gone by about 15.3.
 If planned pillars go too early to the eye, lower both numbers of the pair, never bring back a floor.
 
-Left alone: `v_dash` (a dash that marks a state, not a thing on the ground). `u_band_m` uses the latitude of the drawing's anchor, so the spacing doesn't change while zooming; it can shift by a hair when the map is dragged far enough north or south for the anchor to move.
+**Fixed places** (Anita again, 12-26: "yeah idelly like the pillars have fixed locations"). Pillars are counted from the piece's own start (`a_full.y`, in ground units), so with one spacing in metres each has one place on the ground: at every zoom, and the same on planned track as once it is built (today the two differ,
+because the spacing follows the drawn width). They move only when the piece itself is changed, as when a station splits it, or by a hair after a move of about 100 km, when the drawing's anchor and its latitude change (`u_band_m`). Both are fine.
+
+Left alone: `v_dash` (a dash that marks a state, not a thing on the ground).
 
 ## Test and pictures
 
 - strokeWidth.test.ts runs the vertex shader's text: one case added, that the period over `u_band_m` is 30 (pillars) and 12 (busway) at zooms 12, 14, 16 and 18, and the fade 0 at 12 and 1 at 18.
-- Typecheck, and one page with the four monorail tracks and a busway of T-7924's review scene, the same spot at zooms 14, 15, 16 and 17, light. Compare two zooms: a pillar beside a street corner stays beside it. Other track is unchanged. No benchmark.
+- Typecheck, and one page with the four monorail tracks and a busway of T-7924's review scene, the same spot at zooms 14, 15, 16 and 17, light. Compare two zooms: a pillar beside a street corner stays beside it. Compare planned and built on the same line too: the pillars stand at the same places. Other track is unchanged. No benchmark.
 
 ## Production files
 
