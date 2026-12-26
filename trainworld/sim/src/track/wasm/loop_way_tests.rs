@@ -91,6 +91,21 @@ fn t7553_a_04_loop_on_one_way_track_loads_one_way() {
     assert!(!c.line_one_way(l) && c.w.net.check_line(l).is_ok() && c.load_changes(&[]).is_empty());
     let serves = |runs: &crate::track::net::Runs| [0, 1].map(|r| runs[r].iter().map(|s| s.serves).collect::<Vec<_>>());
     assert_eq!(serves(c.w.net.line_runs(l)), serves(&both));
+
+    // Three rows of its own in a game of five: the slots its first row covers keep rates of their own. Called on its
+    // own, as a whole load works the rates out again.
+    assert_eq!(a.set_game_periods(5), 0, "{}", a.issues());
+    let i = l as usize;
+    a.w.net.line_rows[i] = 3;
+    let high = a.w.net.line_tph[i][0];
+    assert!(high > 0.0);
+    a.w.net.line_tph[i][1] = high * 0.5;
+    a.w.net.line_tph[i][2] = high * 0.75;
+    let rates = a.w.net.line_tph[i].map(f32::to_bits);
+    assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+    a.one_way_old_loops();
+    assert!(a.w.net.line_one_way[i]);
+    assert_eq!(a.w.net.line_tph[i].map(f32::to_bits), rates);
 }
 
 #[test]

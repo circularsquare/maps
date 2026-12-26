@@ -20,40 +20,6 @@ pub(crate) struct MendOut {
     pub no_passing: Vec<u32>,
 }
 
-/// Every line's trains, rates and departures as loaded, put back after the mend so each line runs what it was saved
-/// with (a stopped one keeps them for when it is fixed).
-struct SavedFleet {
-    tph: Vec<[f32; SLOTS]>,
-    tph_rest: Vec<[f32; SLOTS]>,
-    trains: Vec<Option<[u32; 3]>>,
-    auto: Vec<Option<[u32; 3]>>,
-    phase: [Vec<[f32; SLOTS]>; 2],
-    split: [Vec<[f32; SLOTS]>; 2],
-    end_k: Vec<[Option<[u32; 2]>; SLOTS]>,
-}
-
-impl SavedFleet {
-    fn of(n: &Network) -> SavedFleet {
-        SavedFleet {
-            tph: n.line_tph.clone(),
-            tph_rest: n.line_tph_rest.clone(),
-            trains: n.line_trains.clone(),
-            auto: n.line_auto.clone(),
-            phase: [n.line_phase.clone(), n.line_phase_rest.clone()],
-            split: [n.line_split.clone(), n.line_split_rest.clone()],
-            end_k: n.line_end_k.clone(),
-        }
-    }
-
-    fn restore(self, n: &mut Network) {
-        let [phase, phase_rest] = self.phase;
-        let [split, split_rest] = self.split;
-        (n.line_tph, n.line_tph_rest, n.line_trains, n.line_auto) = (self.tph, self.tph_rest, self.trains, self.auto);
-        (n.line_phase, n.line_phase_rest, n.line_split, n.line_split_rest) = (phase, phase_rest, split, split_rest);
-        n.line_end_k = self.end_k;
-    }
-}
-
 /// A line's data and kept return as they stood, and whether it passed the strict check then.
 pub(super) type LineWas = (LineData, bool);
 
@@ -95,7 +61,6 @@ impl TrackApi {
         if m.is_empty() {
             return m;
         }
-        let fleet = SavedFleet::of(net);
         let mended = self.mend_cycles(&m, &mids);
         // A line that loses a join after its first mend keeps only the final result.
         self.mend.mended.retain(|l| m.binary_search(l).is_err());
@@ -103,7 +68,6 @@ impl TrackApi {
         self.mend.mended.sort_unstable();
         self.mend.laid.sort_unstable();
         self.mend.laid.dedup();
-        fleet.restore(&mut self.w.net);
         // A lenient load settles its lines under the strict check only here, in the first call; any other load did so when
         // it opened. After that, a running line keeps its route past the crossovers laid for others.
         let only = (!self.w.net.conns_old).then_some(&m[..]);
@@ -147,18 +111,20 @@ impl TrackApi {
         if set.is_empty() {
             return;
         }
-        let fleet = SavedFleet::of(&self.w.net);
         let mut lines = vec![];
         for (l, d) in set {
             let one_way = d.one_way;
+            // One way is a change of service, so storing it sets the rates from the rows, which can't hold rates that
+            // differ by slot.
+            let rates = self.w.net.line_tph[l as usize];
             if self.w.net.set_line(l, Some(d)).is_ok() {
+                self.w.net.line_tph[l as usize] = rates;
                 lines.push(l);
                 if one_way {
                     self.mend.one_way.push(l);
                 }
             }
         }
-        fleet.restore(&mut self.w.net);
         self.settle_mended(&lines, Some(&lines));
     }
 
@@ -172,7 +138,6 @@ impl TrackApi {
         if waiting.is_empty() {
             return;
         }
-        let fleet = SavedFleet::of(net);
         for l in waiting {
             let net = &self.w.net;
             let mut edges: Vec<u32> = self.stored_paths(l).into_iter().flatten().filter(|&&p| !net.entry_built(p)).map(|&p| path_edge(p)).collect();
@@ -188,7 +153,6 @@ impl TrackApi {
                 let _ = self.w.apply_rerouted(inv, false);
             }
         }
-        fleet.restore(&mut self.w.net);
     }
 
     fn settle_mended(&mut self, lines: &[u32], only: Option<&[u32]>) {
@@ -277,7 +241,6 @@ impl TrackApi {
                 .map(|l| net.line_ok(l) && !net.line_broken[l as usize] && net.check_line(l).is_ok())
                 .collect();
             lines.retain(|&l| ok[l as usize]);
-            let fleet = SavedFleet::of(net);
             let lay = mid.filter(|_| self.turnbacks_enabled());
             let only_better = mid.is_none_or(|mid| mid == MidRun::LastTry);
             // Even a rejected relay leaves a running line to protect from later splits.
@@ -294,7 +257,6 @@ impl TrackApi {
                 }
                 added.map(|_| l)
             }).collect();
-            fleet.restore(&mut self.w.net);
             if !kept.is_empty() {
                 // (the other lines keep their routes past the crossovers a last try laid for these)
                 self.settle_mended(&kept, only_better.then_some(&kept[..]));
@@ -311,11 +273,9 @@ impl TrackApi {
     /// as it was.
     pub(super) fn route_broken_lines(&mut self) {
         let lines: Vec<u32> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_err()).collect();
-        let fleet = SavedFleet::of(&self.w.net);
         for l in lines {
             self.mend_on_track(l, &[], None);
         }
-        fleet.restore(&mut self.w.net);
         self.w.derive_pending();
     }
 

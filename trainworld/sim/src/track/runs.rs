@@ -26,10 +26,6 @@ pub(crate) fn exact_stop_blank(runs: &Runs, r: usize, i: usize, balloon: bool) -
         && runs[r][i].side == EXACT_ONLY
 }
 
-pub(crate) fn has_exact_blank(runs: &Runs, balloon: bool) -> bool {
-    (0..2).any(|r| (0..runs[r].len()).any(|i| exact_stop_blank(runs, r, i, balloon)))
-}
-
 /// Fill every side-blank stop of an exact rail line with `facing_stand` as `Pin::Auto`.
 pub(crate) fn fill_exact_blanks(net: &Network, runs: &mut Runs, balloon: bool) -> bool {
     let mut changed = false;

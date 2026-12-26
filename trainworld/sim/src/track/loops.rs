@@ -646,16 +646,13 @@ impl TrackWorld {
     /// T-3971 (07-saves 9): every station saved on two-way single track with a platform each way, its passing loop only
     /// drawn (`wants_old_loop`), gets the loop as real track, free, before the service is worked out: all the pieces of a
     /// station in one edit (`loop_groups`, `loop_edit`). In a save a 0.4 build wrote the new tracks bend past the
-    /// platforms as new track does (`EndsState::PushFree`), not by the ramps that save drew. Every line keeps the rates it
-    /// was loaded with. How many pieces took loops.
+    /// platforms as new track does (`EndsState::PushFree`), not by the ramps that save drew. How many pieces took loops.
     pub fn lay_old_loops(&mut self) -> usize {
         let stations: Vec<u32> = (0..self.net.node_count() as u32).filter(|&n| wants_old_loop(&self.net, n)).collect();
         if stations.is_empty() {
             return 0;
         }
         let plans = loop_plans(&self.net, &stations, wants_old_loop);
-        // (an edit's follow-ups can make lines of their own, twins/shares: the rates are kept of the lines there are)
-        let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l)).map(|l| (l, self.net.line_tph[l as usize])).collect();
         let ends = self.net.ends_state;
         if self.net.legacy_04 {
             self.net.ends_state = EndsState::PushFree;
@@ -669,11 +666,6 @@ impl TrackWorld {
             }
         }
         self.net.ends_state = ends;
-        for (l, r) in rates {
-            if self.net.line_ok(l) {
-                self.net.line_tph[l as usize] = r;
-            }
-        }
         laid
     }
 

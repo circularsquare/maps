@@ -218,8 +218,8 @@ impl TrackWorld {
 
     /// T-3972 (07-saves 9): every station saved with passing tracks (the `PASSING` bit) gets them as real track, free,
     /// before the service is worked out, and the bit goes; where they can't be laid (single track, where the bit did
-    /// nothing, a station across pieces, no room) or a line that ran would not, only the bit goes. Every line keeps the
-    /// rates it was loaded with. Returns stations that lost working passing tracks, in node order.
+    /// nothing, a station across pieces, no room) or a line that ran would not, only the bit goes. Returns
+    /// stations that lost working passing tracks, in node order.
     /// T-6179: the whole save's passing tracks are one edit (`passing_batch`), so its follow-ups and the check of every
     /// line that ran are paid once, not per station (687 stations took 4 minutes one by one). Where that edit breaks a
     /// line, the stations on the broken lines are left out of a second one and laid one by one after it.
@@ -253,7 +253,6 @@ impl TrackWorld {
                 bits_off(self, &[n]);
             }
         }
-        let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l)).map(|l| (l, self.net.line_tph[l as usize])).collect();
         let ran: Vec<u32> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
         // one edit of every station's passing tracks: Ok with the stations it took, or (undone) Err with those and the
         // stations on the lines it broke, all of them where it was refused or none stands on one
@@ -288,11 +287,6 @@ impl TrackWorld {
             crate::progress::step("passing tracks one at a time");
             if self.lay_one_passing(n, &ran) {
                 laid.push(n);
-            }
-        }
-        for (l, r) in rates {
-            if self.net.line_ok(l) {
-                self.net.line_tph[l as usize] = r;
             }
         }
         // Joined stop nodes share one upgrade, so keep only the first affected node per station.

@@ -473,38 +473,13 @@ impl TrackWorld {
     /// One load pass per rail line: re-split open simple lines through the routed accept rule,
     /// settle Auto stops onto where the stored path and return stand, and route once through the
     /// writer if the line is still off its path (skipping lenient saves that `mend_old_cycles` handles).
-    fn settle_lines(&mut self, only: Option<&[u32]>) -> bool {
-        let (mut any, cx) = (false, crate::track::complexes::ComplexesOnce::new());
+    fn settle_lines(&mut self, only: Option<&[u32]>) {
+        let cx = crate::track::complexes::ComplexesOnce::new();
         for l in 0..self.net.line_count() as u32 {
             if only.is_some_and(|v| v.binary_search(&l).is_err()) {
                 continue;
             }
             let i = l as usize;
-            if self.net.line_ok(l)
-                && !self.net.is_bus(l)
-                && !self.net.is_ferry(l)
-                && self.net.line_exact.get(i).copied().unwrap_or(false)
-                && self.net.line_path(l).is_empty()
-            {
-                if let Some(d) = self.net.line_data(l) {
-                    let mut synced = d.clone();
-                    synced.sync_stops(&self.net);
-                    if synced.stops != d.stops {
-                        if self.net.set_line(l, Some(d)).is_ok() {
-                            any = true;
-                        }
-                        if let Some(mut r) = self.net.line_data(l) {
-                            let routed = super::net::CycleInput::on_track(&self.net, l, &mut r, super::net::View::of_built(self.was_built(l)))
-                                && {
-                                    let rr = r.run_rules(&self.net);
-                                    self.net.check_route_with(l, &r.stops, &r.path, self.net.runs_once(l, &r.stops, &r.path), r.back.as_ref(), r.rules(&rr, l), &r.runs).is_ok()
-                                }
-                                && self.net.set_line(l, Some(r)).is_ok();
-                            self.net.line_broken[i] = !routed && self.net.check_line(l).is_err();
-                        }
-                    }
-                }
-            }
             let runs = &self.net.line_runs[i];
             let open = self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l)
                 && !self.net.line_path(l).is_empty() && !self.net.runs_once(l, self.net.line_stops(l), self.net.line_path(l))
@@ -520,29 +495,18 @@ impl TrackWorld {
                             self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(&rr, l), &routed.runs).is_ok()
                         };
                         if ok && self.net.set_line(l, Some(routed)).is_ok() {
-                            any = true;
                             continue;
                         }
                     }
                 }
             }
             if !self.net.invariant_line(l) {
-                if self.net.line_ok(l)
-                    && !self.net.is_bus(l)
-                    && !self.net.is_ferry(l)
-                    && self.net.line_exact.get(i).copied().unwrap_or(false)
-                    && crate::track::runs::has_exact_blank(&self.net.line_runs[i], self.net.line_balloon(l))
-                {
-                    if let Some(d) = self.net.line_data(l) {
-                        let mut probe = d.runs.clone();
-                        if crate::track::runs::fill_exact_blanks(&self.net, &mut probe, d.balloon())
-                            && self.net.set_line(l, Some(d)).is_ok()
-                        {
-                            any = true;
-                        }
-                    }
+                if self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) && self.net.line_exact.get(i).copied().unwrap_or(false) {
+                    self.settle_exact(l);
                 }
-                continue;
+                if !self.net.invariant_line(l) {
+                    continue;
+                }
             }
             let mut runs = self.net.line_runs[i].clone();
             let paths = [self.net.line_path(l).to_vec(), self.net.back_path(l).unwrap_or_default()];
@@ -551,9 +515,7 @@ impl TrackWorld {
             if runs != self.net.line_runs[i] {
                 if let Some(mut d) = self.net.line_data(l) {
                     d.runs = runs;
-                    if self.net.set_line(l, Some(d)).is_ok() {
-                        any = true;
-                    }
+                    let _ = self.net.set_line(l, Some(d));
                 }
             }
             if self.net.stops_off_path(l) && !self.net.cycle_lenient {
@@ -564,13 +526,37 @@ impl TrackWorld {
                         let rr = d.run_rules(&self.net);
                         self.net.check_route_with(l, &d.stops, &d.path, self.net.runs_once(l, &d.stops, &d.path), d.back.as_ref(), d.rules(&rr, l), &d.runs).is_ok()
                     }
-                    && self.net.set_line(l, Some(d)).is_ok()
                 {
-                    any = true;
+                    let _ = self.net.set_line(l, Some(d));
                 }
             }
         }
-        any
+    }
+
+    /// Store exact line `l` again where that changes its stop list (only while it has no route) or fills a platform.
+    /// Only a changed stop list looks for a route: any other line without one stood still in the save, and still does.
+    fn settle_exact(&mut self, l: u32) {
+        let Some(d) = self.net.line_data(l) else { return };
+        let relisted = d.path.is_empty() && {
+            let mut synced = d.clone();
+            synced.sync_stops(&self.net);
+            synced.stops != d.stops
+        };
+        if !relisted && !crate::track::runs::fill_exact_blanks(&self.net, &mut d.runs.clone(), d.balloon()) {
+            return;
+        }
+        let _ = self.net.set_line(l, Some(d));
+        if !relisted {
+            return;
+        }
+        let Some(mut r) = self.net.line_data(l) else { return };
+        let routed = super::net::CycleInput::on_track(&self.net, l, &mut r, super::net::View::of_built(self.was_built(l)))
+            && {
+                let rr = r.run_rules(&self.net);
+                self.net.check_route_with(l, &r.stops, &r.path, self.net.runs_once(l, &r.stops, &r.path), r.back.as_ref(), r.rules(&rr, l), &r.runs).is_ok()
+            }
+            && self.net.set_line(l, Some(r)).is_ok();
+        self.net.line_broken[l as usize] = !routed && self.net.check_line(l).is_err();
     }
 
     /// T-3961 (07-saves step 6): every old station node whose two pieces join into one of the same length, to
@@ -582,9 +568,6 @@ impl TrackWorld {
     /// How many stations became anchors, in how many rounds.
     pub fn merge_old_stations(&mut self) -> (usize, usize) {
         let ran: Vec<bool> = (0..self.net.line_count() as u32).map(|l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
-        // a line written again in parts takes its rates from its rows (`set_line`), which loses a save's rates by slot
-        // (`LPD1`, custom hours): they go back as they were, merged or undone
-        let rates = self.net.line_tph.clone();
         let mut kept: std::collections::HashSet<u32> = std::collections::HashSet::new();
         let mut rounds = 0;
         loop {
@@ -633,7 +616,6 @@ impl TrackWorld {
                 .filter(|&l| ran[l as usize] && self.net.check_line(l).is_err())
                 .collect();
             if broken.is_empty() {
-                self.net.line_tph = rates;
                 return (merged, rounds);
             }
             for inv in undo.into_iter().rev() {
@@ -648,7 +630,6 @@ impl TrackWorld {
                 }
             }
             if !blamed {
-                self.net.line_tph = rates;
                 return (0, rounds);
             }
         }

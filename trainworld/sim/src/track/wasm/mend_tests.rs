@@ -202,8 +202,8 @@ fn t6299_old_save_end_without_room_runs() {
             let saved = crate::track::save::decode_at(super::super::saves::split_eras(&bytes).0, level).unwrap();
             let l = 24;
             let trains = saved.line_trains[l as usize];
-            // Both real turns now run out past the junctions, changing round-trip time and capacity at fixed train counts.
-            let tph = [10.589409, 5.570639, 10.565547, 5.600255, 2.8055484];
+            // The line's trains per hour by slot at its saved train counts, with both ends turning past the junctions.
+            let tph = [11.14015, 5.589867, 11.110845, 5.6116123, 2.8108625];
             drop(saved);
             let a = load_real_bytes(&path, level, &bytes);
             assert!(a.load_mended().contains(&l) && !a.line_broken(l));
