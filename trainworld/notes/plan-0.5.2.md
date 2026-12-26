@@ -40,6 +40,8 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7764 | Clicking a one-way station adds only that station; trains the other way go past | code ready, module tests pass (117); about 95 min left once T-7727 landing 1 is in: rebase, held saves, edit-work, full tests, review. E25 approved |
 | T-7848 | Any city with track can be deactivated, and a line on track there goes inactive | plan written, being checked; 60 to 75 min after T-7852. **Must be in 0.5.2**: live has no deactivated cities, so no player's line changes; later it would stop running lines |
 | T-7751 | A broken line runs again once its missing track is drawn | plan ready, last reads running; being built since 18:58, about 60 min; R33 approved ("yyes thanks") |
+| T-7858 (P1) | A new intercity line gets its intercity riders at once (Anita's playtest, 12-25) | cause being found since 19:40 |
+| T-7857 | The track hover says calculating trips while it calculates (Anita, 12-25) | being planned with T-7858 |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
 **Must be answered first:** which of the 95 detours in the held player saves (T-7835) our own load makes; the track lead has it. One of ours holds the update.
