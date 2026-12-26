@@ -2,12 +2,17 @@
 
 **Calls made mid-build, 12-26 (track lead, on the straight case still being laid):**
 
+0. **Last call, 12-26: a single drawn from one track of a double to its other track is a crossover, however long, and stays allowed.** `crossover_pair_exempt` is right to pass it and nothing moves above it. It isn't track on top of track: trains use it to change tracks, and a single drawn between two different tracks has always been laid as a crossover (`drawn_crossover`).
+   What tells the two apart is where it ends. Same scene, the double's own two ends, with tracks picked:
+   - from a track to the other one (0 to 1): laid, a crossover. This replaces the "down the middle, refused" test, which drew exactly this.
+   - from a track to the same one (0 to 0): refused as on top. If it is laid, it is exempt though it changes no track: exempt only a single whose two ends are on different tracks of its host. If that takes more than `crossover_pair_exempt`, stop.
+   The readings are confirmed: Helsinki is on top (caught, forgiven as old). Sao Paulo day 925 too: the pair lies on one track for more than half its length and parts only near one end. No further count.
 1. **The rule (second version, 12-26, after the 2 m run): a second track between the same two ends is on top of the first when, over the whole middle half, it stays under three quarters of a track spacing (3 m) from it.** Measured on the drawn rails at 2, 3, 4, 5 and 6 eighths of the way, under `0.75 * TRACK_PITCH_M`, less than a level apart. All five: refused. Any one at 3 m or more: laid, as today.
-   - Why 3 m: a single down the middle of a double is exactly 2 m from both rails, and it is on top (trains can't pass there). Tracks trains can pass on are 4 m apart. 3 m is a metre clear of both, so rounding can't flip either.
+   - Why 3 m: a single down the middle of a double (Delhi day 244) is exactly 2 m from both rails, so 2 m let rounding decide. Tracks trains can pass on are 4 m apart. 3 m is a metre clear of both, so rounding can't flip either.
    - Why only the middle half: near the ends a track eases to its own place in the bundle there. Two tracks that part at the ends and lie on each other between them are on top; other tracks that share only a stretch are refused already.
    - Why not the centre lines: they are the same straight for two singles that go to different tracks of a wide bundle and visibly part. Rails are what the player sees.
    - A real passing loop is 4 m out through its middle, however close it lies, so it is laid. No loop under 50 m in the test.
-   - Tests: as they stand (all refused, all loops laid, the 4 m one too), plus a single drawn down the middle of a double between its two ends: refused.
+   - Tests: as they stand (all refused, all loops laid, the 4 m one too) and the two cases in call 0.
 2. **Overlaps already in a save are forgiven**, by what is there: loading doesn't validate, and an edit is only refused for what it adds (`apply_checked_core` drops every issue that was there before, by the pair of pieces). No new code for it. An edit that cuts one of the two pieces makes a new pair, and by reading master refuses that already. It stays so: few held saves have one, and the player can delete either track.
    - Check on the Polska pair (day 15922, pieces 1628 and 1630), this tree and master: it opens with the line running; a track drawn that joins next to the pair, a station put on one of the two, and + on one of them give the same answer on both. Then a branch joined onto one of the two: only report what each says. Any other difference is a stop.
 3. **Read the Helsinki pair before the count** (day 121; the other 12 are the same game): print each piece's length and tracks, and rail distance and height at all seven eighths. The 0.5 m rule saw it on top at 2, 4 and 6 eighths, so something at another eighth let it go. Then:
