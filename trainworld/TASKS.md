@@ -212,9 +212,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7922 [P1] {L:small-fixes} The station tool always shows its trip count (taking, 2026-12-26, agent t7922)
-  - Context: Anita 12-26 on 8800: placing a station often shows no 'trips within 1km', with bubbles all around (Romont). It reads only the zone under the view's centre, and only once that zone's trips are answered. The code is as in 0.5.1.1; bubbles now come earlier than the count. Diagnosis and fix: notes/T-7922.md.
-  - Goal: Where bubbles show within 1 km, the tag shows a count, across city borders too
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -374,10 +371,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route keeps ending at the station it was drawn to, also when that station was blueprint
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section
-- T-7692 [P2] {L:other-modes} {goal:T6} Each train type can have its own acceleration (taking, 2026-12-26, agent t7692)
-  - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
-  - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
-  - Other: Plan: notes/T-7692-plan.md
 - T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6 (taking, 2026-12-26, agent t7694)
   - Context: Anita 12-24: new modes go out as 0.6, and before that 'we can just hide the new modes part so that people cant actually build any of this stuff'. Hiding buttons doesn't cover changed prices and speeds, so one set of rules is picked at start: today's in published builds, the new ones at their own address on 8800.
   - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
@@ -402,7 +395,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
   - Goal: One function answers stop and turning times for every line, and no line stores them
   - Other: Plan: notes/T-7581-landing4-plan.md, part C
-- T-7929 [P2] {L:other-modes} {after:T-7692 and T-7694 and T-7595} A line stores the type of train it runs
+- T-7929 [P2] {L:other-modes} {after:T-7694 and T-7595} A line stores the type of train it runs
   - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
   - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
   - Other: Plan: notes/T-7581-landing4-plan.md, part A. T-7927 waits for this one
@@ -562,10 +555,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed)
-- T-7757 [P2] {L:track-simplify} Opening an old save stops copying every line's schedule
-  - Context: From the bug fix review (T-7746): seven steps in opening an old save copy every line's trains per hour and put them back, which storing a line does by itself since T-4690. After T-7661. First a test: a one-way 0.4 loop in a save with four or five schedule rows.
-  - Goal: The copying is gone (about 60 lines), one rule covers stop-by-stop lines without a route (17 lines), and old saves open the same
-  - Other: notes/T-7746-saves.md families 1 and 3
 - T-7760 [P2] {L:track-simplify} One mark says what is a crossover
   - Context: Folds in T-7388 (a double click on track stops at the first crossover; her 12-21: 'yes but doesnt matter that much'). The game decides whether a short link is a crossover in five ways, though it stores a mark when it lays one. First count on the players' saves how often the answers differ.
   - Goal: The mark is written when track is laid or an old save loads, everything reads it, and a double click carries on past a crossover
