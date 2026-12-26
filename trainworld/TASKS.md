@@ -230,18 +230,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: With blueprints in two regions the diagram draws their lines, but the city list counts only built stations, so a region can't be chosen (Discord 1586176374450954323, probably 1585784642299236432). listedCities, ui/DiagramButton.tsx.
   - Goal: Every city with a line on the schematic can be chosen in its list
   - Other: notes/player-bugs-2026-12-24.md, Sixth look
-- T-7871 [P1] {L:small-fixes} Clicking built track always finds it (taking, 2026-12-25, agent t7871)
-  - Context: After some edits a click or hover on built track finds nothing, while box select works; live has it too. The pick grid of a zoom level nobody pointed at between two edits is caught up from an array already rewritten. Reproduced 12-25 in a sandbox game.
-  - Goal: A click on any built track selects it at every zoom, whatever was edited before
-  - Other: Plan: notes/T-7871-plan.md; must be in 0.5.2
-- T-7874 [P3] {L:small-fixes} Undo's instant preview shows the track as it was
-  - Context: Read in code 12-25 beside T-7871, not tried: map/lineAhead.ts (undoAhead, warmUndo) reads the older network's strokes from game/pending.ts after the newer network was written into the same arrays. A player might see a wrong preview for a moment.
-  - Goal: The preview an undo shows at once matches the network that follows
-  - Other: notes/T-7871.md; after T-7871
-- T-7875 [P3] {L:small-fixes} Three track menu switches move into Advanced
-  - Context: Anita, 12-25: clear out the default track menu. The ramp switch, keep placing and the color by distance eyedropper go into Advanced, left of the Tracks control, where there is room. Whenever.
-  - Goal: The default track menu has level, price, type, count and snaps; the three switches sit in Advanced and work as before
-  - Other: ToolBar.tsx TrackBar, AdvancedSettings; docs/ui-building.md; checks/lib/actions.mjs opens Advanced first
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -315,7 +303,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7789 [P3] {L:demand-ideas} Each side of a pair asks for its own rates (taking, 2026-12-25, agent t7789)
+- T-7789 [P3] {L:demand-ideas} Each side of a pair asks for its own rates
   - Context: Hold lifted by Anita 12-25. Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
   - Goal: Each side of a pair reads its own nearby and faraway rate, and every trip figure is equal
   - Other: Plan: notes/T-7600-plan.md; notes/T-7600-plan.md landing B; notes/T-7600-joint.md
@@ -721,8 +709,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
-- T-7847 [P2] {L:track-rework} Detours on old saves, landings 2 and 3
-  - Context: Landing 1 is in. Landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). Landing 3: a running line with a detour in a save from 0.5 on is routed again once, on existing track only. See notes/T-7847.md.
+- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks (taking, 2026-12-25, agent t7806)
+  - Context: Landings 1 and 3 are in: opening a 0.4 save sends no line a longer way around, and a save from 0.5 on (before level 116) loses stored detours once, on existing track only. Left, landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
 - T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines
   - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and a line that goes past a one-way station before stopping there breaks. The check after routing takes the stop where the train first passes. Planned and checked, one landing; the extra stop moved to T-7864.
@@ -732,8 +720,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: clicking a 4th stop added a 5th and ran the loop twice. javer 12-25: a terminus badge on a station the line runs past. Both come from cutting an exact line's ring of stops in two at the wrong places. Planned in two landings, the click and the ends; after T-7863.
   - Goal: Every exact stop click changes one stop, and a line shows the same ends however its stops were clicked
   - Other: Plan: notes/T-7864-plan.md; two landings, after T-7863
-- T-7868 [P1] {L:track-rework} Deleting one track of a double cuts the other (taking, 2026-12-25, agent t7868)
-  - Context: Found 12-25 in a player's Lisbon save. Deleting one track along several pieces of double at once leaves the kept track unjoined at up to every joint, though it looks whole. Lines break or go far around. Replayed on master; piece by piece is fine. The new minus button uses the same code.
+- T-7868 [P1] {L:track-rework} Saves already cut by deleting one track are joined again (taking, 2026-12-25, agent t7868b)
+  - Context: Landing 1 is on master: one delete along several pieces of double, by Delete or the minus button, no longer cuts the kept track (up to 23 joints in a player's Lisbon save, now 0). Left, landing 2: join saves that were already cut, once their count is known. It takes the next free save level. Plan: notes/T-7868-plan.md.
   - Goal: One delete along a stretch keeps every joint of the kept track, and saves already cut are joined again
   - Other: notes/T-7868-plan.md
 - T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves
