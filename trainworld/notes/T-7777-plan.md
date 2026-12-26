@@ -74,10 +74,9 @@ Lines: big save 322 open and 4 loops, typical save 45 and 4. 37 spots were tried
 **Readers.** `via_slot`: `vias.rs:70` only. `cuts_of`: about 20 callers, all through the function, so its signature stays.
 
 ## Production files
-- 1: `trainworld/sim/src/track/wasm/vias.rs#via_slot`, `trainworld/sim/src/track/derived.rs#cuts_of#recut`
-## Later landings
-- 2: `trainworld/sim/src/track/wasm/stop_places.rs#best_runs`
-- 3: `trainworld/app/src/workers/oneRead.ts`, `trainworld/app/src/workers/clockQueries.ts#handleQuery`, `trainworld/app/src/map/lineToolAhead.ts#askPath`
+(landing 2, the one left; 1 and 3 are on master)
+- trainworld/sim/src/track/wasm/stop_places.rs#best_runs
+- trainworld/docs/track-and-service.md (only if a rule there changes)
 
 ## Checks
 1 and 2: `agent_cargo.py test --full`; no expected result may change; `checks/edit-work.mjs <tree> --saves typical`: `long-waypoint` and `busy-waypoint` hovers under a quarter of master, no other step higher. At landing: `route_compare.mjs` (artifacts/trainworld/scratch/t7735/route_compare.mjs) with no difference, and
