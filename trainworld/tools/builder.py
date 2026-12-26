@@ -537,7 +537,7 @@ def new(a):
     import claude_agent
     import gemini_agent
     tree = child(trees_dir(), a.tree)
-    if not a.new_tree and (why := gemini_agent.tree_unready(tree)):
+    if why := gemini_agent.tree_unready(tree, refresh=True, new_tree=a.new_tree):
         print(why)
         return 1
     run = child(runs_dir(), f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}")

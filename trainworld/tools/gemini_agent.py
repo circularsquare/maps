@@ -93,6 +93,7 @@ import agent_tokens  # noqa: E402
 import brief  # noqa: E402
 import agy_session  # noqa: E402
 import git_rm_guard  # noqa: E402
+import handoff  # noqa: E402
 import inbox  # noqa: E402
 import question  # noqa: E402
 import reports  # noqa: E402
@@ -405,22 +406,49 @@ def close_game(tree, game, say):
 TREE_MARKER = "tw-copied-game-json.json"   # written last by agent-tree.mjs new (overlap.mjs's setup-complete marker)
 
 
-def tree_unready(tree):
-    """Why a tree cannot run a worker yet."""
-    if run := agent_cargo.full_run(tree):
+def tree_unready(tree, *, refresh=False, new_tree=False):
+    """Why a tree cannot run a worker yet. Refresh before detaching so the caller sees warnings and failures."""
+    # The runner records its own PID before prepare_run checks the tree again.
+    if run := run_history.busy_trees(twpaths.main(), exclude_pid=os.getpid()).get(tree.name.lower()):
         return f"wait for {run}"
+    if new_tree:
+        return None
     if not (tree / ".git").exists():
         return "no tree at %s (make it with agent-tree.mjs new, or pass --new-tree)" % tree
-    try:
-        r = subprocess.run(["git", "-C", str(tree), "rev-parse", "--absolute-git-dir"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, **hidden())
-    except (OSError, subprocess.TimeoutExpired):
-        r = None
-    git_dir = r.stdout.strip() if r and r.returncode == 0 else ""
+    git_dir = handoff.git(tree, "rev-parse", "--absolute-git-dir")
     if not git_dir or not (Path(git_dir) / TREE_MARKER).is_file():
         return ("tree at %s is half-made (missing %s from agent-tree.mjs new; "
                 "remove with agent-tree.mjs remove --force %s and remake with agent-tree.mjs new)"
                 % (tree, TREE_MARKER, Path(tree).name))
+    for marker, operation in (("tw-finish", "landing"), ("rebase-merge", "rebase"), ("rebase-apply", "rebase"),
+                              ("MERGE_HEAD", "merge"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert")):
+        if (Path(git_dir) / marker).exists():
+            return f"{tree.name} has a {operation} in progress ({marker})"
+    if not refresh:
+        return None
+    ahead, behind = handoff.master_counts(tree)
+    if behind == "?":
+        return f"could not compare {tree} with master"
+    if not behind:
+        return None
+    dirty = handoff.git(tree, "status", "--porcelain", "--untracked-files=normal") if not ahead else ""
+    if dirty is None:
+        return f"could not check for uncommitted files in {tree}"
+    if ahead or dirty:
+        if behind > 100:
+            print(f"warning: {tree.name} is {behind} commits behind master and has local work, starting unchanged")
+        return None
+    try:
+        code, out = sh(["git", "merge", "--ff-only", "master"], cwd=tree)
+    except subprocess.TimeoutExpired as ex:
+        detail = ex.stderr or ex.stdout or ""
+        if isinstance(detail, bytes):
+            detail = detail.decode(errors="replace")
+        return f"git merge --ff-only master timed out in {tree}: {detail.strip()}"
+    except OSError as ex:
+        return f"could not run git merge in {tree}: {ex}"
+    if code:
+        return f"git merge --ff-only master failed in {tree} (exit {code}): {out.strip()}"
     return None
 
 
@@ -458,7 +486,8 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
         say("agent-tree new: exit %d\n%s" % (code, out))
         if code != 0:
             raise RuntimeError("agent-tree.mjs new %s failed: %s" % (a.tree, out.strip()[-300:]))
-    why = tree_unready(tree)
+    # Detached runs and builders already checked before creating the run folder.
+    why = tree_unready(tree, refresh=getattr(a, "cmd", None) == "run" and not a.run_dir)
     if why:
         raise RuntimeError(why)
     if getattr(a, "diagnosis", False) and not state.get("diagnosis"):
@@ -1059,8 +1088,8 @@ def run_args(script, a, run_dir):
 
 
 def start_run(a, runs_dir, script, label, extra=()):
-    if run := agent_cargo.full_run(trees_dir() / a.tree):
-        print(f"can't start {a.name}: wait for {run}")
+    if why := tree_unready(trees_dir() / a.tree, refresh=True, new_tree=a.new_tree):
+        print(f"can't start {a.name}: {why}")
         return 1
     win_pin.pin_self()
     run_dir = runs_dir / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
@@ -1086,7 +1115,7 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
     why = ("it is still running" if run_history.run_alive(r) else
            "it has no %s" % key.replace("_", " ") if not r.get(key) else
            "its tree %s is gone" % r["tree"] if not (trees_dir() / r["tree"] / ".git").exists() else
-           agent_cargo.full_run(trees_dir() / r["tree"]) or held(r))
+           held(r) or tree_unready(trees_dir() / r["tree"], refresh=True))
     if why:
         print("can't resume %s: %s (run folder %s)" % (a.name, why, r["dir"]))
         return 1

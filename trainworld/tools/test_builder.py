@@ -296,7 +296,7 @@ class BuilderGuardTests(unittest.TestCase):
         brief.write_text("Do T-2.\n", encoding="utf-8")
         a = argparse.Namespace(name="b2", brief=str(brief), task=None, tree="t1", new_tree=False, model="sonnet")
         bad = io.StringIO()
-        with redirect_stdout(bad):
+        with mock.patch.object(builder, "session_open", return_value=False), redirect_stdout(bad):
             self.assertEqual(builder.new(a), 1)
         self.assertIn("half-made", bad.getvalue())
         self.assertEqual(list(builder.runs_dir().glob("b2-*")), [])

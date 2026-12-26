@@ -221,6 +221,9 @@ class ResumeTests(unittest.TestCase):
         self.addCleanup(rounds.stop)
         maps = self.root.parent
         (maps / ".tw-trees" / "fix-a" / ".git").mkdir(parents=True)
+        ready = mock.patch.object(gemini_agent, "tree_unready", return_value=None)
+        ready.start()
+        self.addCleanup(ready.stop)
         self.dir = claude_agent.runs_dir() / "fix-a-1"
         self.dir.mkdir(parents=True)
         self.state = {"name": "fix-a", "status": "done", "tree": "fix-a", "task": "T-1", "model": "sonnet", "account": 1,

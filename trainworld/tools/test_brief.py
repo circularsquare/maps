@@ -477,14 +477,14 @@ class CommittedPlan(unittest.TestCase):
         self.git("commit", "-q", "-m", "plan")
         diagnosis = 'tested "a b" against the old premise'
         messages = "T-100: marked\nboard: t100 on T-100\nup next: dropped T-100\nwarning: w\ncaution: c\nRECONSIDER x\n"
-        out, (launch, start) = self.invoke("--model", "astra", "--diagnosis", diagnosis, results=[(0, messages), (0, "worker")])
+        out, (launch, start) = self.invoke("--model", "astra", "--diagnosis", diagnosis, results=[(0, messages), (0, "worker\nwarning: stale")])
         path = self.maps / "artifacts/trainworld/scratch/orchestrator/brief-t100.md"
         files = "trainworld/sim/src/net/a.rs#Alias#one,trainworld/sim/src/net/new.rs#*,trainworld/app/src/i18n/en.json"
         common = ("--task", "T-100", "--tree", "t100", "--model", "gpt-6.3-astra")
         self.assertEqual(launch, ("tasks.py", "launch", "t100", *common, "--files", files, "--diagnosis", diagnosis))
         self.assertEqual(start, ("codex_agent.py", "start", "t100", "--brief", str(path), *common, "--new-tree"))
         self.assertIn("Kind: Trip figures, sim", path.read_text(encoding="utf-8"))
-        self.assertIn("warning: w\ncaution: c\nRECONSIDER x\nstarted t100: Astra on T-100, sim budget, 3 files held", out)
+        self.assertIn("warning: w\ncaution: c\nRECONSIDER x\nwarning: stale\nstarted t100: Astra on T-100, sim budget, 3 files held", out)
         self.assertIn("sim/src/net/new.rs (held), not held: sim/src/net/a.rs#missing", out)
         self.assertNotIn("board:", out)
         preview, calls = self.invoke("--no-start", results=[])

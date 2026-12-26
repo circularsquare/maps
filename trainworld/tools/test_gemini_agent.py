@@ -344,6 +344,65 @@ class PrepareRunTreeTests(unittest.TestCase):
         return gemini_agent.prepare_run(a, self.maps / ".tw-trees" / tree_name, self.run_dir,
                                         self.state, self.state_path, lambda _m: None)
 
+    def ready_tree(self):
+        tree = self.maps / ".tw-trees" / "wt1"
+        self.git("worktree", "add", "-q", "-b", "tw/wt1", str(tree), "master")
+        (self.maps / ".git" / "worktrees" / "wt1" / gemini_agent.TREE_MARKER).write_text("{}", encoding="utf-8")
+        return tree
+
+    def test_busy_or_interrupted_tree_never_moves(self):
+        tree = self.ready_tree()
+        with mock.patch.object(gemini_agent, "sh") as merge:
+            state = dict(self.state, pid=123, status="running")
+            gemini_agent.save_json(self.state_path, state)
+            with mock.patch.object(gemini_agent.run_history, "same_process", return_value=True):
+                self.assertIn("w1-1", gemini_agent.tree_unready(tree, refresh=True))
+                for updates in (dict(status="done"), dict(pid=os.getpid())):
+                    gemini_agent.save_json(self.state_path, {**state, **updates})
+                    self.assertIsNone(gemini_agent.tree_unready(tree, refresh=True))
+            for marker in ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "tw-finish"):
+                path = twpaths.git_dir(tree) / marker
+                path.touch()
+                for behind in (0, 885):
+                    with mock.patch.object(gemini_agent.handoff, "master_counts", return_value=(0, behind)):
+                        self.assertIn(marker, gemini_agent.tree_unready(tree, refresh=True))
+                path.unlink()
+            merge.assert_not_called()
+
+    def test_refresh_before_spawning(self):
+        tree = self.ready_tree()
+        a = argparse.Namespace(name="w1", tree="wt1", new_tree=False, brief=self.brief, timeout=30,
+                               task=None, effort="", game=None, model="m", trial=False)
+        with (mock.patch.object(gemini_agent, "sh") as merge,
+              mock.patch.object(gemini_agent, "spawn_detached") as spawn,
+              mock.patch.object(gemini_agent.win_pin, "pin_self"),
+              mock.patch.object(gemini_agent.handoff, "master_counts", return_value=(0, 885)) as counts,
+              redirect_stdout(io.StringIO()) as output):
+            merge.return_value = (1, "index locked")
+            self.assertEqual(gemini_agent.start(a), 1)
+            merge.assert_called_once_with(["git", "merge", "--ff-only", "master"], cwd=tree)
+            self.assertIn("index locked", output.getvalue())
+            merge.side_effect = subprocess.TimeoutExpired("git", 600, stderr=b"waiting on lock")
+            self.assertEqual(gemini_agent.start(a), 1)
+            self.assertIn("waiting on lock", output.getvalue())
+            spawn.assert_not_called()
+            merge.reset_mock(side_effect=True)
+            merge.return_value = (0, "ok")
+            counts.return_value = (0, 1)
+            self.assertEqual(gemini_agent.start(a), 0)
+            merge.assert_called_once()
+            spawn.assert_called_once()
+            merge.reset_mock()
+            counts.return_value = (1, 101)
+            self.assertEqual(gemini_agent.start(a), 0)
+            (tree / "local.txt").write_text("work", encoding="utf-8")
+            for behind in (100, 101):
+                counts.return_value = (0, behind)
+                self.assertEqual(gemini_agent.start(a), 0)
+            merge.assert_not_called()
+            self.assertEqual(output.getvalue().count("warning: wt1 is 101 commits behind"), 2)
+            self.assertNotIn("100 commits behind", output.getvalue())
+
     def test_diagnosis_start_and_report(self):
         tree = self.maps / ".tw-trees" / "wt1"
         self.git("worktree", "add", "-q", "-b", "tw/wt1", str(tree), "master")
@@ -405,7 +464,7 @@ class PrepareRunTreeTests(unittest.TestCase):
         cargo = gemini_agent.agent_cargo
         tree = self.maps / ".tw-trees" / "wt1"
         (tree / ".git").mkdir(parents=True)
-        args = argparse.Namespace(name="w1", tree="wt1", trial=False)
+        args = argparse.Namespace(name="w1", tree="wt1", trial=False, new_tree=False)
         out = io.StringIO()
 
         def hashing():

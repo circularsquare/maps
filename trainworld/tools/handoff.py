@@ -241,6 +241,14 @@ def tree_paths(main):
             if "prunable" not in t and "/.tw-trees/" in t["worktree"].replace("\\", "/")]
 
 
+def master_counts(path):
+    """Commits unique to the worker and to master, from the same pair of tips."""
+    counts = (git(path, "rev-list", "--count", "--left-right", "HEAD...master") or "").split()
+    if len(counts) != 2 or not all(n.isdecimal() for n in counts):
+        return "?", "?"
+    return int(counts[0]), int(counts[1])
+
+
 def tree_health(root, path, board, now=None, src=None):
     """T-5502: one tree's cumulative cost, so a task on its third pass shows: runs and agent hours on the tree or its board
     tasks (run_history), trainworld files changed against master, commits behind master."""
@@ -252,7 +260,7 @@ def tree_health(root, path, board, now=None, src=None):
     files = set((git(path, "diff", "--name-only", base, "--", "trainworld") or "").split("\n")) if base else set()
     files |= set((git(path, "ls-files", "--others", "--exclude-standard", "--", "trainworld") or "").split("\n"))
     files.discard("")
-    behind = git(path, "rev-list", "--count", "HEAD..master") or "?"
+    _, behind = master_counts(path)
     loud = " [RETRY LIMIT: launch needs --diagnosis]" if h["runs"] >= tasks.RETRY_RUNS else ""
     return f"{name}: runs {h['runs']}, {h['hours']:.1f} h, {len(files) if base else '?'} files changed, {behind} behind{loud}"
 
@@ -280,8 +288,7 @@ def section_trees(main, board, out, procs, *, now=None):
         path = t["worktree"]
         name = os.path.basename(path.rstrip("/\\"))
         branch = t.get("branch", "(detached)").replace("refs/heads/", "")
-        ahead = git(path, "rev-list", "--count", "master..HEAD") or "?"
-        behind = git(path, "rev-list", "--count", "HEAD..master") or "?"
+        ahead, behind = master_counts(path)
         dirty = (git(path, "status", "--porcelain", "-uno") or "").split("\n")
         dirty = [d for d in dirty if d.strip()]
         newest = float(git(path, "log", "-1", "--format=%ct") or 0)

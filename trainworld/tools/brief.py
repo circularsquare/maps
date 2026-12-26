@@ -541,6 +541,9 @@ def start(a, path, files):
     if builder:
         print(result.stdout.rstrip())
     else:
+        for line in result.stdout.splitlines():
+            if line.startswith("warning:"):
+                print(line)
         label = worker_models.display_name(a.model)
         print(f"started {a.tree}: {label} on {a.task}, {a.kind} budget, {len(files)} files held")
 
