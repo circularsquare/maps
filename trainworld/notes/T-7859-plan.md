@@ -1,5 +1,9 @@
 # T-7859 plan: a stop put back gives the line back what it had
 
+**After the second check (notes/T-7859-check2.md, PASS WITH FIXES); these win over the text below:**
+- The match has a direction: `take_stop` matches only when the station is a stop now and is not one in the inverse, `add_stop_in` the other way round, `toggle_stops` the exact flips, `drop_line_via` exactly the vias without that one.
+- Owed work: match only `OwedFrom::Click { first }` or `OwedFrom::Redo { first, .. }` with `later == 0` and `first + 1 == self.undo.len()`, so an owed undo never matches.
+
 Written 2026-12-25 for master with T-7852 in (95df2d375). Production code unchanged. Figures are WASM replays in node of the three saves, on builds from either side of the 12-24 commits and on throwaway prototypes. Rust paths are under `trainworld/sim/src/track/`. Scripts and logs: `artifacts/trainworld/scratch/t7859/`.
 
 ## Cause
