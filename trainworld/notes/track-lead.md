@@ -99,6 +99,7 @@ saves have stay out of the row. The new wording goes into `docs/track-rules.md` 
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)
 
+- 12-25, exact stops: "every click in exact mode changes literally just one stop. every other stop is fixed." And both kinds of line as a circle, without ends, "might be nice... idk" (T-7864).
 - 12-25, Auto-build crossovers off, a new stop whose way on existing track is slow (T-7727 C): "yeah we should do whats consistent". So it goes in on existing track and the usual offer comes with the minutes saved.
   Later that day: "anyone whos using auto build off probably doesn't really want to rely on auto crossovers so we should mostly juts be looking at whats already there idk".
 - 12-25, the one-way warning only between joined tracks (R58, T-7829): "i think this rule is fine".
