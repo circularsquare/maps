@@ -392,6 +392,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A 20 km bus takes 22 min without stops and 26 with one (Discord 1586123671695786127). A stop costs 28 s, but road class is chosen per hop, so splitting a hop seems to turn a highway into local street. Worked out by hand, not replayed.
   - Goal: Adding a stop on the way costs about its stand and braking time
   - Other: notes/player-bugs-2026-12-24.md, Sixth look; moves bus riders
+- T-7882 [P2] {L:other-modes} App lists of track and station kinds have one source
+  - Context: First run of landing 9 of the new modes plan (T-7581). Names, icons and colors of track types, station kinds and line kinds are written by hand in up to four places, and a new kind like monorail would have to be added in each. Nothing visible changes. The second run has the visible part.
+  - Goal: Adding a track type or station kind is one row, and a missing one fails the typecheck
+  - Other: Plan: notes/T-7882-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
