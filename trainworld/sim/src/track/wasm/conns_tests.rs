@@ -1,6 +1,7 @@
 use super::trackpaths_tests::{api, at_node, ends, free, lay_auto, node_near};
 use crate::track::wasm::test_util::scenes::{chain, piece_between as piece, Chain};
 use super::*;
+use crate::track::wasm::lines::HopWay;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::wasm::test_util::{api_rich, api_rich_side, tool_station};
 
@@ -616,6 +617,38 @@ fn t6551_delete_tracks_keeps_straight_joins() {
                     }
                 }
             }
+        }
+    }
+
+    // T-7868: a stretch of double narrowed in one edit, by either delete tool, keeps every joint of the kept track
+    for minus in [false, true] {
+        for side in 0..2u8 {
+            let case = format!("minus={minus} side={side}");
+            // auto crossovers on: a line between end stations gets its turnbacks, as in the game
+            let mut a = api_rich_side(true);
+            a.set_auto_crossovers(true);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            for k in 1..5 {
+                let from = node_near(&a, k as f64 * 1000.0, 0.0);
+                assert_eq!(a.add_route(&ends(at_node(&a, from), free((k + 1) as f64 * 1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            }
+            let n: Vec<u32> = (0..6).map(|k| node_near(&a, k as f64 * 1000.0, 0.0)).collect();
+            let stops = [tool_station(&mut a, n[0], 200, "W"), tool_station(&mut a, n[5], 200, "E")];
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            // the turnbacks split the end pieces; the three middle ones are whole
+            let mid: Vec<u32> = (1..4).map(|k| piece(&a, n[k], n[k + 1])).collect();
+            // how many of the four inner joints pass a train from one piece to another
+            let joined = |a: &TrackApi| (1..5).filter(|&k| moves(a, n[k]).iter().any(|&((x, _), (y, _))| x != y)).count();
+            let runs = |a: &TrackApi| [(0, 1), (1, 0)].map(|(i, j)| a.hop_way(stops[i], stops[j], false, true) == HopWay::Reaches);
+            assert_eq!((joined(&a), runs(&a)), (4, [true, true]), "{case}");
+            let r = if minus { a.remove_outer_track(&mid, side as i32 * 2 - 1) } else { a.delete_tracks(&mid, &[side; 3]) };
+            assert_eq!(r, 0, "{case}: {}", a.issues());
+            assert!(mid.iter().all(|&x| a.w.net.edge_tracks[x as usize] == 1), "{case}");
+            // one one-way track is left in the middle, so trains still get through, one way only
+            let after = runs(&a);
+            assert_eq!((joined(&a), after[0] != after[1]), (4, true), "{case}: {after:?}");
         }
     }
 }
