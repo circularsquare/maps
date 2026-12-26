@@ -171,16 +171,17 @@ export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
  * A check that reads the log the same way takes `d.log.findLast((x) => !d.client.fversions?.has(x.version))`.
  */
 export const demandFinal = async (page, { timeout = 300000, polling = 500, strict = true, after = null, held = false, lines = null } = {}) => {
-  const check = ({ strict, after, held, lines, describe }) => {
-    const d = window.twDemand, s = d?.log?.findLast((x) => !d.client.fversions?.has(x.version)), v = d?.view?.();
-    if (describe) return `round ${v?.round ?? '?'}, view v${v?.version ?? '?'}, newest solve v${s?.version ?? '?'}`;
-    return !!v && (!strict || (s && v.version === s.version && v.version !== 0)) && v.final && !d.client.waiting
-      && (after === null || v.version > after) && (!held || !window.tw.clock.held.peek()) && (lines === null || v.lines.size > lines);
-  };
-  const status = progress('waiting for trips', { sample: () => page.evaluate(check, { describe: true }) });
-  try { return await page.waitForFunction(check, { strict, after, held, lines }, { timeout, polling }); }
+  const status = progress('waiting for trips', { sample: () => page.evaluate(finalInPage, { describe: true }) });
+  try { return await page.waitForFunction(finalInPage, { strict, after, held, lines }, { timeout, polling }); }
   finally { status.done(); }
 };
+/** `demandFinal`'s test, run in the page: it can use nothing from this file */
+export function finalInPage({ strict = true, after = null, held = false, lines = null, describe = false } = {}) {
+  const d = window.twDemand, s = d?.log?.findLast((x) => !d.client.fversions?.has(x.version)), v = d?.view?.();
+  if (describe) return `round ${v?.round ?? '?'}, view v${v?.version ?? '?'}, newest solve v${s?.version ?? '?'}`;
+  return !!v && (!strict || (s && v.version === s.version && v.version !== 0)) && v.final && !d.client.waiting
+    && (after === null || v.version > after) && (!held || !window.tw.clock.held.peek()) && (lines === null || v.lines.size > lines);
+}
 
 /**
  * A line of stations through `pts` ([lng, lat] each), built with the edit API: track between them,
