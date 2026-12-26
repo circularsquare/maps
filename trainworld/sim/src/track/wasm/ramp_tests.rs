@@ -65,6 +65,47 @@ fn at_grade_the_route_ramps_over_and_off_it_crosses_flat() {
     let ((lo, hi), n, pv, built) = cross(0, true, 4, false);
     assert_eq!((lo, hi, n), (0.0, LEVEL_H, 0));
     assert!((pv - built).abs() < 1e-6, "preview {pv} built {built}");
+
+    // T-7912: a new end with no room for the ramp back stays a level further from the ground; an end
+    // on existing track does not, nor does street tram track.
+    // a line across x = 500 at `level`, with a 200 m platform on it where the route crosses
+    let crossed = |level: i8| {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(&a, (500.0, -600.0), (500.0, 600.0), level), &[], 2, false), 0, "{}", a.issue_kinds());
+        if level != 0 {
+            let (bx, by) = base(&a);
+            let line = alive(&a)[0];
+            assert_eq!(a.add_station(0, line, bx + 500.0, by, 200, "Over".into()), 0, "{}", a.issues());
+        }
+        a.set_route_ramp(true);
+        a
+    };
+    for level in [1i8, -1] {
+        let mut a = crossed(level);
+        let before = alive(&a);
+        let e = ends(&a, (0.0, 0.0), (560.0, 0.0), level);
+        assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+        let (own, far) = (level as f64 * LEVEL_H, 2.0 * level as f64 * LEVEL_H);
+        assert_eq!((span(&a, &before), flats(&a)), ((own.min(far), own.max(far)), 0));
+        let end = a.from_lonlat(-73.985, 40.758)[0] + 560.0;
+        let m = (0..a.w.net.node_count()).find(|&m| a.w.net.node_ok(m as u32) && (a.w.net.node_x[m] - end).abs() < 1.0).unwrap();
+        assert_eq!(a.w.net.node_level[m], Lv::of(2 * level));
+
+        // onto existing track at the level there: the ramp back has to fit
+        let mut b = crossed(level);
+        assert_eq!(b.add_route(&ends(&b, (560.0, 0.0), (1500.0, 0.0), level), &[], 2, false), 0, "{}", b.issue_kinds());
+        let end = b.from_lonlat(-73.985, 40.758)[0] + 560.0;
+        let m = (0..b.w.net.node_count()).find(|&m| b.w.net.node_ok(m as u32) && (b.w.net.node_x[m] - end).abs() < 1.0).unwrap();
+        let mut e = ends(&b, (0.0, 0.0), (560.0, 0.0), level);
+        (e[5], e[6]) = (1.0, m as f64);
+        assert_ne!(b.add_route(&e, &[], 2, false), 0);
+    }
+    let mut a = crossed(0);
+    a.set_route_kind(TrackKind::StreetTram as u8);
+    let before = alive(&a);
+    let e = ends(&a, (0.0, 0.0), (560.0, 0.0), 0);
+    assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!(span(&a, &before), (0.0, 0.0));
 }
 
 #[test]

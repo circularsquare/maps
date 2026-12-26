@@ -178,7 +178,10 @@ impl TrackApi {
         }
         self.ramp_found = true;
         let up = (base >= Lv::GROUND) == (self.ramp_try == Ramp::First);
-        let wet = up && base.is_ground() && self.route_kind != TrackKind::StreetTram;
+        // street tram track stays on its street: neither raised over water nor left off the ground at an end
+        let street = self.route_kind == TrackKind::StreetTram;
+        let wet = up && base.is_ground() && !street;
+        let lift = if street { [false; 2] } else { lift };
         let water = bridge::water(net.water_mask.as_ref());
         // seen from `ramp_over`, the route runs at level 0. T-1708: first with room for a station
         // beside each crossed track's station, then without.
@@ -199,7 +202,7 @@ impl TrackApi {
                 }
                 s
             };
-            r = bridge::ramp_over(shape, scaled, &spans, base, up, if wet { lift } else { [false; 2] }, n > LONG_ROUTE_VERTS, self.level_reach);
+            r = bridge::ramp_over(shape, scaled, &spans, base, up, lift, n > LONG_ROUTE_VERTS, self.level_reach);
             if r.is_ok() {
                 break;
             }

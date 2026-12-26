@@ -826,7 +826,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   within 400 m of it (any track's) is a stretch half that station's platform plus 10 m each way
   instead, so the bridge keeps a level stretch for a station of the new track there; where its
   ramps have no room that way, the point is tried (T-1708). At level 0 going up the water
-  is bridged in the same pass. The route tries the preferred way, then the other, then a flat
+  is bridged in the same pass. A new end with no room for the ramp back stays on the other level,
+  as over water, except on street tram track. The route tries the preferred way, then the other, then a flat
   crossing as with the switch off: a way is skipped where the ramps have no room, where it would
   go away from the ground past +3 or -3 (+5 or -5 with the setting above on; track already further out may still
   ramp toward the ground), where it would make a flat crossing at the new level, or where the edit's checks

@@ -116,7 +116,7 @@ pub fn water(mask: &dyn WaterMask) -> impl Fn(&Fit, bool) -> Vec<[f64; 2]> + '_ 
 /// an alignment that is invalid anyway. An end up already stays up to the water, or comes down
 /// at once where there is room to go up again before it. `lift`: an end that is a new node, not
 /// track already there, may stay at the bridge's level with no ramp on its side: over water
-/// (T-1269), or on land where its ramp has no room (T-2414).
+/// (T-1269), or where its ramp has no room (T-2414; `ramp_over`'s crossed track too, T-7912).
 pub fn bridge(verts: &[Pi], scaled: bool, mask: &dyn WaterMask, lift: [bool; 2]) -> Result<Option<Vec<Pi>>, NoRoom> {
     if mask.is_empty() {
         return Ok(None);
