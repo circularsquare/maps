@@ -126,18 +126,11 @@ Done when: the rooms file gives about 25.1M rooms and 1,347 places over their us
 **H2 also writes rooms by 600 m square** (`hol_sq`, beside `hol`: [square, rooms], only squares with rooms), so T-7840 needs no second pass. Measured 12-25: 321,865 squares, about 2.6 MB on 1,636 MB of zone files (0.2%); median 19 squares a place, at most 1,803 (Innsbruck). The rooms file has cells of 5 km2 today, too coarse for this: `hotel_rooms.py` writes finer ones first (H3 res 9 mean points in place of res 7, one list for both uses; a 36 s run). Nothing reads `hol_sq` until T-7840's sim half; the sim skips fields it doesn't know (no `deny_unknown_fields` in it), and H2 proves that the game loads a file with it and gives the same trips, and measures load time and size again. **If it costs more than that, leave it out and tell the trainworld orchestrator**: Anita wants T-7840 only if it is easy.
 Done when: master's rows come out the same byte for byte but for `near_open` (then corridor file, freeze, sync); with the extras left out the pass gives ten places' `zone_ng` back within 1e-5; each place's summed `hol` is what `extras()` says (`market_check.py`, a standing check). The near sum has no distance limit, so an extra moves every sum a little.
 
-**H3a.** `ZoneRaw`, `ZoneIn`, `build.rs` read `hol` and `zone_nh`; the pull goes, in Rust and `marketRule.ts`; `set_tourism` takes the visits. A file without `zone_nh` is refused.
-**H3b.** `Field` adds the extras to Q; everything in section 3 goes; docs (`regional.md`, `demand-worldwide.md`, `demand-market.md`, `code-map.md`, `data-register.md`), wiki `between-cities.md`, one changelog item. The `tx` part (list shares, rooms from abroad) is F's code; H3b gives it `extras()`. `border_fit.py` (after T-6730 A3) sums zone pairs from the zone files: H3b moves it to `zone_nh` and `hol`, or F's table lacks the extras. `checks/t1177-data.mjs` and `market_check.py:69` read `zone_ng`: they move to `zone_nh`, and `build` stops writing `zone_ng` here.
-- **H3b also writes two row fields for T-7842** (Holidays shown as their own purpose), left out where 0, display only: no trip sum reads them. `notes/T-7842-plan.md`, "Where x is stored", has the formulas and the `market_check.py` checks.
-- `hh` is the holiday extra's part of the place's faraway draw for visitors from home; `hx` is the same for visitors from abroad.
-- For this `hol` keeps the faraway and nearby extras apart and before the strength s, as H2 writes them.
-
-Tests that change: `long_trip_pull_by_destination_excess` (goes), `resort_towns_join_a_zones_ground_attraction` (now on `hol`), `test_longtrip_fit.py`, `t1148-market-rule.mjs`. New: a place pair is the sum of its zone pairs with extras on both sides.
-
-Done when, for step 3:
-- Every country's domestic faraway trips within 1% (countries built under 90% aside, as in C: the extras sit only in built places). **Trips abroad are not held still here**: the stored `ta` is one number for both kinds, so the old rule abroad moves too, until F replaces it. Nothing between the two steps ships. F is proved against its own table.
-- Listed places within 10% of "At 70%" in `review/holiday-places.md`; Jeju about 12M visitors a year, Rhodes and Kos about 1.9M, Dalmatia about 1.2M.
-- New York - Orlando, Tokyo - Okinawa and New York - Chicago against the table above. 
+**H3a** and **H3b**: their building plans are `T-7600-h3a.md` and `T-7600-h3b.md` (12-26), read against the switch tree's code. Where they differ from the sections above, they count:
+- The sim writes the faraway extra's part into each row (`hh`), and `fh` reads it from there, so no rows run loads the hotel table. `hx`, the same for visitors from abroad, is F's.
+- The holiday parts of a zone's draw (x), which T-7842 and T-7840 show or use, are added by the first of those two, not by H3a.
+- "Every country's domestic faraway trips within 1%" is replaced by a check against the rule's own total: 26 countries move by more, nearly all of them towards it.
+- Listed places against "At 70%" in `review/holiday-places.md` are judged after the sizes are solved again (Risks 2), not on H3b's first rows: the sizes were set before income by region, and Orlando and Las Vegas start 10 to 20% under.
 
 **Commands a worker may run** (asked of `worker_allowlist.py`, all allowed): `pytest` on `test_holidays.py` and `test_market_zones.py`, `agent_cargo.py test --demand`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `t1148-market-rule.mjs`, `market_check.py`, `longtrip_fit.py --check`, `wiki_build.py`, `gates.mjs --change feature`.
 Refused, so the orchestrator's: `hotel_rooms.py`, `market_zones.py --rows` and `--holidays`. H1 adds `hotel_rooms.py --dry` to the list.

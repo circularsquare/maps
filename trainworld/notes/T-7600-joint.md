@@ -59,11 +59,11 @@ today's rules before and after the switch, and the new rules after it). The orde
 1. T-7600 C: domestic. Trips abroad equal to the digit.
 2. Income by region: only the faraway domestic leaving weight (one factor a place, mean 1 inside each country). Country totals within 1%, trips abroad equal
    to the digit. Plan, table and check: `T-7600-income.md`.
-3. Holiday places, H3a (sim, app) and H3b (pipeline, text; it also deletes `purpose_fit.py`, which reads files this step deletes, so T-6730 F no longer does). Every country's domestic faraway trips within 1%; the named holiday pairs move as measured. Trips abroad move too, since `ta` is shared: they are proved at step 4.
+3. Holiday places, H3a (sim, app) and H3b (pipeline, text; it also deletes `purpose_fit.py`, which reads files this step deletes, so T-6730 F no longer does). Building plans: `T-7600-h3a.md`, then `T-7600-h3b.md`, by the same kind of builder. **The rows of steps 1 and 2 are made and copied before H3a's builder starts**: H3a changes the row builder. One rows run after H3b, held against `s2/inventory/h3_rows.py` (every place's draw and rate worked out again; countries end no further from the rule's own total). Trips abroad move too, since `ta` is shared: they are proved at step 4.
    Then the list's numbers are made once more on the tree's rows, `--holidays` writes the changed ones into the zone files, and rows run (`T-7600-holidays.md`, risk 2).
    Then rows in the tree and a border fit (minutes, the orchestrator's run): F lands with that table and is proved against it.
 4. T-6730 F: trips abroad, `fx` times the place's `makes_abroad` from `pipeline/place_income.csv` (step 2's table; `makes` is the domestic one), in the border fit's `fx` too. Domestic equal to
-   the digit: `s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows> domestic` (step 1 is `abroad`, step 2 `income`, step 3 `totals`).
+   the digit: `s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows> domestic` (step 1 is `abroad`, step 2 `income`; step 3 has its own, `h3_rows.py`).
 5. Rows (8 min), domestic refit (L, W), border fit again (the same trips; the table's numbers move if W does), rows again. Then solve work with its stop rule, the landing, one rows run on master, corridor file, freeze.
 6. After-checks once, on the whole: both plans' done-whens, the pile-up test, solved pairs in the three sets, a look at ten city pairs.
 7. She plays it. Then the publish, on her word.
