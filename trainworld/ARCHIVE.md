@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7923 [P3] {L:board} Running now on the board stays short (2026-12-26): closed without code: Done, landed as de28e61a4: every row in Running now is one short line with the full text on hover, and work whose agent isn't running says Paused. The older report's leftovers (the -Note option and its test) were dropped on purpose; short() has its test.
 - T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use (2026-12-26): A refused single cp, copy or Copy-Item ends with the worker_copy.py command to use; chains, pipes and wrappers keep the plain refusal, and nothing new is allowed. Close check (Neon): done.
 - T-7898 [P3] {L:world-tooling} A worker never starts in a tree far behind master (2026-12-26): A worker's start moves a clean tree with no commits of its own up to master, and refuses a busy tree, one in the middle of a git operation and one being landed. Close check (Neon): done.
 - T-7287 [P2] {L:track-simplify} Old saves' last node stations become part of the track (2026-12-26): closed without code: Track lead's sweep 12-26 (Anita: 'check that these are all things that would actually be helpful to do'): nothing is wrong in play today, and doing it would move platforms by up to half a length in old saves (goal Track 1). T-7803, which waited on it, is closed too.

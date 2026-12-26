@@ -386,7 +386,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stage C1 of T-4336, landing 13 of the new modes plan (T-7581). Cable lines run in the simulation as ferry routes in the air, with cabins of 10, and are saved. No button makes one yet, so nobody sees it. The rope's prices are stage C2.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Plan: notes/T-7883-plan.md
-- T-7924 [P2] {L:other-modes} Monorail track is drawn as a beam on pillars
+- T-7924 [P2] {L:other-modes} Monorail track is drawn as a beam on pillars (taking, 2026-12-26, agent t7924)
   - Context: First part of landing 10 of the new modes plan (T-7581), her look of 12-24. The map draws monorail track as train track today. App drawing files only: no button and no text, so no player sees it, and it waits for neither T-7692 nor T-7694.
   - Goal: Monorail track shows as a thin beam with a dot at each pillar, planned, being drawn and built
   - Other: Plan: notes/T-7924-plan.md
@@ -756,15 +756,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
+- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes (taking, 2026-12-26, agent t7903)
   - Context: landings 2 to 4
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7923 [P3] {L:board} Running now on the board stays short
-  - Context: Nothing left to build: landed, the builder's last report r-c8068cc1 says done. To close.
-  - Goal: No row in Running now is longer than one line; a speed test says in plain words what it measures
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
