@@ -114,13 +114,14 @@ km line, 36 in a dense centre), which a bus gets there on any road. Anita hasn't
 No new work per edit: a hop still sums at most five stretches of road. A load may settle a few more lines' weekends, once.
 Run times, buses needed and riders follow from `run_profile`. No new field, cache or save block.
 
-## 8. Production files
+## Production files
 - `trainworld/sim/src/track/bus.rs#hop_time#run_profile#spaced_profile`
 - `trainworld/sim/src/track/streets.rs#BUS_STOP_LOCAL_M` (new)
 - `trainworld/sim/src/track/world/settle.rs#stale_weekend_lines`
 - `trainworld/docs/track-and-service.md`
-- `trainworld/wiki/buses.md`, and the `wiki/read/` page `wiki_build.py` writes from it
-- `trainworld/changelog/next.json` (through `tools/changelog.py add`)
+- trainworld/wiki/buses.md
+- trainworld/wiki/read/buses.md
+- trainworld/changelog/next.json
 
 Tests: `trainworld/sim/src/track/bus/tests.rs`, `trainworld/sim/src/track/world_tests.rs`.
 
