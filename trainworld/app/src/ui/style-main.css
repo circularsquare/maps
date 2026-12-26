@@ -504,7 +504,7 @@ button.save-add:hover { color: var(--text); }
 .track-bar > .tb-row:first-child { padding-inline-end: 36px; }
 /* the arrows grow past the Tracks stepper's line from its edge, so the stepper stays under the pointer as the count changes */
 .tb-adv { --adv-line: 24px; display: flex; flex-direction: column; gap: 6px; }
-.tb-adv .tb-row { justify-content: flex-end; align-items: flex-start; column-gap: 10px; }
+.tb-adv .tb-row { align-items: flex-start; column-gap: 10px; }
 .tb-adv .tb-speed { align-items: flex-start; }
 .tb-adv .tb-speed > span:first-child { line-height: var(--adv-line); }
 .tb-adv .way-picker { min-height: var(--adv-line); }

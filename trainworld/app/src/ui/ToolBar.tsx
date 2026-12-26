@@ -151,26 +151,38 @@ function TargetSpeed() {
   );
 }
 
-function AdvancedSettings() {
+function AdvancedSettings({ plain }: { plain: boolean }) {
   return (
     <div class="tb-adv">
-      <div class="tb-row">
+      {!plain && <div class="tb-row">
         <TargetSpeed />
         <span class="tb-speed">
           <span data-tip={t("toolBar.flyoverSpeedTip")}>{t("toolBar.flyoverSpeed")}</span>
           <SpeedStepper sig={flyoverSpeed} label={t("toolBar.flyoverSpeedLabel")} />
         </span>
-      </div>
+      </div>}
       <div class="tb-row">
-        <span class="tb-speed">
-          <span>{t("toolBar.trackCount")}</span>
-          <TrackCountStepper />
-          <WayPicker />
+        <span class="build-toggles">
+          {!plain && <button class={"btn icon" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
+            data-tip={t("toolBar.rampTip")}
+            onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
+          <button class={"btn icon" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
+            data-tip={tipKeys(t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip"))}
+            onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
+          <button class={"btn icon" + (reachOn.value ? " on" : "")} aria-label={t("toolBar.reach")} aria-pressed={reachOn.value}
+            data-tip={t("toolBar.reachTip")} onClick={() => inClickOrder(toggleReach)}><Icon.eyedropper /></button>
         </span>
-        <span class="tb-speed">
-          <span data-tip={t("toolBar.trackSpacingTip")}>{t("toolBar.trackSpacing")}</span>
-          <SpacingStepper />
-        </span>
+        {!plain && <>
+          <span class="tb-speed">
+            <span>{t("toolBar.trackCount")}</span>
+            <TrackCountStepper />
+            <WayPicker />
+          </span>
+          <span class="tb-speed">
+            <span data-tip={t("toolBar.trackSpacingTip")}>{t("toolBar.trackSpacing")}</span>
+            <SpacingStepper />
+          </span>
+        </>}
       </div>
     </div>
   );
@@ -198,14 +210,6 @@ function TrackBar() {
           <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} /></div>
           <button class="btn lv on tb-narrow tb-level" style={{ "--lc": levelColour(lv), "--lk": inkOn(levelColour(lv)) }}
             data-tip={levelTip(lv, tt, m, n)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
-          {!plain && <button class={"btn icon tb-ramp" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
-            data-tip={t("toolBar.rampTip")}
-            onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
-          <button class={"btn icon tb-keep" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
-            data-tip={tipKeys(t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip"))}
-            onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
-          <button class={"btn icon tb-reach" + (reachOn.value ? " on" : "")} aria-label={t("toolBar.reach")} aria-pressed={reachOn.value}
-            data-tip={t("toolBar.reachTip")} onClick={() => inClickOrder(toggleReach)}><Icon.eyedropper /></button>
           <p class="muted small price tb-wide" data-tip={t(plain ? "toolBar.priceTipBusway" : tram ? "toolBar.priceTipTram" : "toolBar.priceTip", { level: levelName(lv), hsr: look === "hsr", street: tram && snapStreets.value }) + (upkeep ? "\n" + upkeep : "")}>
             {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, n)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, n) })}</span> })}
           </p>
@@ -241,12 +245,12 @@ function TrackBar() {
               data-tip={t("toolBar.snapBesideTip")}
               onClick={() => { const on = !besideOn.peek(); batch(() => { snapBeside.value = on; if (on) snapReal.value = snapRoads.value = snapRealTram.value = false; }); }}><Icon.snapBeside /></button>}
           </span>
-          {!plain && <button class={"btn icon tb-advanced" + (adv ? " on" : "")} aria-label={t("toolBar.advanced")} data-tip={t("toolBar.advanced")} aria-expanded={adv}
-            onClick={() => (buildAdvanced.value = !buildAdvanced.peek())}><Icon.gear /></button>}
+          <button class={"btn icon tb-advanced" + (adv ? " on" : "")} aria-label={t("toolBar.advanced")} data-tip={t("toolBar.advanced")} aria-expanded={adv}
+            onClick={() => (buildAdvanced.value = !buildAdvanced.peek())}><Icon.gear /></button>
           {!plain && <button class="btn tb-narrow tb-speed-btn" aria-label={t("toolBar.targetSpeed")} aria-expanded={open === "speed"}
             onClick={() => toggle("speed")}>{speedShown(designSpeed.value).split(" ")[0]}</button>}
         </div>
-        {!plain && adv && <AdvancedSettings />}
+        {adv && <AdvancedSettings plain={plain} />}
       </div>
       {!keepPlacing.value && <div class="tool-chip" role="status">{t("toolBar.keepPlacingOffChip", { touch: mobileDevice() })}</div>}
       {open === "level" && (

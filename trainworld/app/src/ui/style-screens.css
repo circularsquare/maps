@@ -347,14 +347,14 @@
   .tool-bar .btn, .tool-bar .btn.icon { height: calc(36px / var(--ui, 1)); min-width: calc(36px / var(--ui, 1)); }
   .tool-bar .btn.tb-type, .tool-bar .btn.tb-speed-btn { padding: 0 8px; }
   .tool-bar .build-toggles { gap: 4px; }
-  /* T-3516: the track bar is two rows, what to lay beside Advanced and then the switches, each fitting a 320 px screen; Advanced's settings under them */
+  /* Keep the snaps on their own line at 320 px. */
   .track-bar { flex-wrap: wrap; overflow-x: hidden; }
   .track-bar::after { content: ""; order: 2; flex: 0 0 100%; margin-top: -4px; }
   .tool-bar .tb-level { order: 0; }
   .tool-bar .tb-type, .tool-bar .tb-count, .tool-bar .tb-speed-btn { order: 1; }
-  .tool-bar .tb-ramp, .tool-bar .tb-keep, .tool-bar .tb-reach, .tool-bar .build-toggles { order: 3; }
+  .track-bar > .tb-row > .build-toggles { order: 3; }
   .tool-bar .btn.tb-advanced { top: 4px; inset-inline-end: 6px; }
-  .tb-adv { --adv-line: calc(25px / var(--ui, 1)); order: 4; flex: 0 0 100%; align-items: flex-end; }
+  .tb-adv { --adv-line: calc(25px / var(--ui, 1)); order: 4; flex: 0 0 100%; }
   .tb-adv .tb-speed { align-items: flex-end; }
   .tb-adv .stepper :is(.btn, .v) { height: var(--adv-line); min-height: 0; min-width: 24px; }
   .station-bar { gap: 8px; padding-left: 10px; }

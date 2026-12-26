@@ -113,18 +113,14 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   -5, -4, +4 and +5 have no key, T-3691) from
   any tab, by key code, 4 being 0 [T-1701, T-1834], and Shift+= / Shift+- raise or lower it by 1 within Settings' Track levels [T-5279], except that while the selection bar shows a blueprint pick
   with its level buttons they put the pick at that level, as the buttons do, and leave the drawing level alone [T-2285]; every segment's open-ground end takes the level
-  picked (`Tools.freeLevel`). Then the **ramp switch** (track humping over a line seen side on; hover
-  "Try to ramp over track you cross at the same level and build new junctions as flyovers"; on by
-  default) [T-1615, T-3092, [track-and-service.md](track-and-service.md) 6.1 "Ramping over track",
-  "Flyovers"], then the **keep placing** switch and **track reach** eyedropper (shown with every type, Busway too),
-  then the price: the picked
+  picked (`Tools.freeLevel`). Then the price: the picked
   level's price per km and multiplier, "$99M per km (1.1x cost)" (with High speed picked,
   high-speed track's: 1.5x, so 0.75x at ground), the multiplier on the track tool's tag colours:
   light yellow at 1x [T-2271], yellow growing above it, light green growing below it to 0.5 strong
   at 0.5x [T-2744] (`costTint` in
   `map/trackTagRows.ts`); its hover names the level [T-1159] (with ", high-speed track" after it)
   and gives the same upkeep line as the level buttons [T-2006].
-  The eyedropper [T-7205] ends the current drawing and paints track by shortest distance from the nearest
+  The **track reach** eyedropper in Advanced [T-7205] ends the current drawing and paints track by shortest distance from the nearest
   track point. Click or tap track to pin or move the point. Hover after pinning to see the distance.
   Click or tap off track, press Esc, use the cross or press the eyedropper again to resume placement.
   While colors show, the tool note has a color bar, labeled below at 0, 2, 50 and 3,000 km (0, 1, 30 and 1,864 mi)
@@ -155,9 +151,9 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   region to draw track parallel to another track" [T-1811]), off by default [T-1685, T-1756]: what it
   does is under [Drawing track](#drawing-track). The snap switches' icons are one family [T-3069]: the same
   magnet at the top left over what each snaps to, a line for the real network, a road for roads, a street
-  turning a corner for streets, two tracks for beside. In the bar's top right corner, on a phone too (not with Busway), a
-  gear, **Advanced** [T-3169, T-6368]: it opens the two target speeds, the track count and the track spacing under
-  the bar's rows; whether it is open is remembered per browser
+  turning a corner for streets, two tracks for beside. In the bar's top right corner, on a phone too, a
+  gear opens **Advanced** [T-3169, T-6368, T-7875] under the bar's rows. Busway has only **keep placing**
+  and **track reach** there. Closing Advanced leaves the settings in effect. The browser remembers whether it is open
   (`build.advanced`), closed at first. **Target max speed** (hover "Attempt to draw
   track straight enough to reach this speed."), a stepper through 20, 40, 60, 80, 100, 120, 140, 160,
   200, 250 and 320 km/h whose value can be clicked and typed in the shown unit, any speed from 20 to
@@ -170,6 +166,10 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   reach this speed. Faster flyovers take more room."), the same stepper, 80 km/h by default
   (`build.fly`): the speed an automatic flyover's crossing leg is laid out for where it has the room,
   never over the target max speed ([track-and-service.md](track-and-service.md) 6.1 "Flyovers") [T-3169].
+  The second row of Advanced starts with the **ramp switch** (track humping over a line seen side on; hover
+  "Try to ramp over track you cross at the same level and build new junctions as flyovers"; on by
+  default) [T-1615, T-3092, [track-and-service.md](track-and-service.md) 6.1 "Ramping over track",
+  "Flyovers"], then the **keep placing** switch and **track reach** eyedropper.
   Then **Tracks**, a stepper from 1 to 16 showing the count the tool lays: 1 and 2 pick Single and Double track, 3 and up
   More with that count, which one stroke lays as one piece [T-3968, T-4776]. Beside the stepper sits the **Track directions**
   arrow picker (`WayPicker`, `TrackApi::set_route_ways`, `buildWays`, not saved) [T-6080]: one arrow per track from left to right looking the
@@ -209,9 +209,9 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
 - **On a phone** (at most 600 px wide and at least 560 px tall) the bar is two rows of 36 px buttons on
   the map's bottom edge, 10 px in, that fit 320 px: the chosen
   level as one button in its colour, the track type as its icon, the track counts, the target max speed as a button
-  showing "160" and Advanced's gear at the right end; then the ramp, keep placing and track reach switches and the snaps.
+  showing "160" and Advanced's gear at the right end; then the snaps alone.
   A tap on the level, type or speed button opens its choices above the bar (the selection bar's pattern, T-1263),
-  and a pick of a level or type closes them. Advanced opens inside the bar, one setting a line [T-6368]. The price is not shown there. The tool notes sit right above the bar and
+  and a pick of a level or type closes them. Advanced opens inside the bar, one setting a line with the switches together [T-6368]. The price is not shown there. The tool notes sit right above the bar and
   give way while a choice is open.
 
 ## Click modes: the aura and the descriptor
@@ -339,7 +339,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
 - **Clicks**: the first click is the start, the second places a segment ending at it at once (one
   undo step), the track passing through the click, at the level selected. A click with Shift held
   places the segment and starts the next one at its end; without Shift the tool is ready for a new
-  start. The **keep placing** button (an icon right of the ramp switch) does the
+  start. The **keep placing** button in Advanced does the
   same for every click until it is switched off; it is on by default, and each press of Caps Lock
   (outside an input, textarea, select, or editable field) or click on the button flips it, whatever
   the lock's own light shows, announcing the new state via `say()`. While the track tool is active

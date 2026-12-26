@@ -167,7 +167,7 @@ export function actions(d) {
      * pressed only when it differs:
      * - track: `type` (regular, hsr, tram, busway), `tracks` (1..16), `level` (-3..3; -5..5 with Settings),
      *   `spacing` (m), `targetSpeed`, `flyoverSpeed`, `advanced`, `snap` ({ streets, real, roads, beside }),
-     *   `keepPlacing`, `ramp`
+     *   `keepPlacing`, `ramp`, `reach`
      * - station: `kind` (auto, rail, tram, bus, port), `template` (side, island, single, draw; or `oneTrack`),
      *   `tracks` (2..16 when wideTrack), `lengthSteps` (+/- steps on station length)
      * - select: `mode` (blueprint, track, demand)
@@ -185,6 +185,14 @@ export function actions(d) {
           if ((await see('toolbar')).type !== want) await d.control({ name: want, within: '.track-bar' });
         }
         if (opts.level !== undefined) await setSwitch(levelName(opts.level), true);
+        const switches = [
+          ['Ramp over track you cross', opts.ramp],
+          ['Keep placing track', opts.keepPlacing],
+          ['Track reach', opts.reach],
+        ].filter(([, on]) => on !== undefined);
+        const advanced = opts.advanced ?? (switches.length ? (await see('toolbar')).advanced : undefined);
+        const toggleAdvanced = () => d.control({ css: '.track-bar button.tb-advanced' });
+        let customCount;
         if (opts.tracks !== undefined) {
           const n = Number(opts.tracks);
           if (n === 1 || n === 2) await setSwitch(TRACK_COUNTS[n], true);
@@ -193,22 +201,19 @@ export function actions(d) {
             if (tb.moreTracks === n && `${n} tracks` in tb.pressed) {
               await setSwitch(`${n} tracks`, true);
             } else {
-              if (!tb.advanced) await d.control({ css: '.track-bar button.tb-advanced' });
-              await stepTo('tracks', n, { within: '.track-bar', count: true });
+              customCount = n;
             }
           } else throw new Error(`tracks wants 1..16, got ${opts.tracks}`);
         }
-        const needAdv = opts.spacing !== undefined || opts.targetSpeed !== undefined || opts.flyoverSpeed !== undefined;
-        if (needAdv && !(await see('toolbar')).advanced) await d.control({ css: '.track-bar button.tb-advanced' });
+        const needAdv = customCount || switches.length || opts.spacing !== undefined || opts.targetSpeed !== undefined || opts.flyoverSpeed !== undefined;
+        if (needAdv && !(await see('toolbar')).advanced) await toggleAdvanced();
+        if (customCount) await stepTo('tracks', customCount, { within: '.track-bar', count: true });
         if (opts.spacing !== undefined) await d.fill({ name: 'Type track spacing', within: '.track-bar', exact: false }, String(opts.spacing));
         if (opts.targetSpeed !== undefined) await d.fill({ name: 'Type target max speed', within: '.track-bar', exact: false }, String(opts.targetSpeed));
         if (opts.flyoverSpeed !== undefined) await d.fill({ name: 'Type flyover target max speed', within: '.track-bar', exact: false }, String(opts.flyoverSpeed));
-        if (opts.advanced !== undefined && (await see('toolbar')).advanced !== !!opts.advanced) {
-          await d.control({ css: '.track-bar button.tb-advanced' });
-        }
+        for (const [label, on] of switches) await setSwitch(label, on);
+        if (advanced !== undefined && (await see('toolbar')).advanced !== !!advanced) await toggleAdvanced();
         for (const [k, on] of Object.entries(opts.snap ?? {})) await setSwitch(SNAPS[k] ?? k, on);
-        if (opts.keepPlacing !== undefined) await setSwitch('Keep placing track', opts.keepPlacing);
-        if (opts.ramp !== undefined) await setSwitch('Ramp over track you cross', opts.ramp);
       }
       if (name === 'station') {
         if (opts.kind) await setSwitch(STATION_KINDS[opts.kind] ?? opts.kind, true);
