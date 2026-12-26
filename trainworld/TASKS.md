@@ -706,6 +706,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer (taking, 2026-12-25, agent t7847)
   - Context: Track lead, 12-25: of the ten longest detours, opening the save makes 3 (Rybnik - Katowice 141 km for 1.8, polska line 54 31 for 1.5, game-day-324 line 76 41 for 2.3), the same in live 0.5.1.1. Tarnow - Kielce's way back is 646.6 km in live and 736.6 now; T-7618 (8409dc2c1) suspected, not tested. Code: wasm/mend.rs, turns.rs.
   - Goal: Opening the held saves gives no line a detour it didn't have
+- T-7860 [P3] {L:track-rework} Repairing a broken line gives no takes another way warning
+  - Context: Found 12-25 trying 8800: turning one-way track back to two-way says 'Line 2 takes another way' though the line is broken and the change repairs it. Split from T-7751 by the track lead's plan.
+  - Goal: A direction change that repairs a line lists no effect on it
+  - Other: Plan: notes/T-7751-ways-plan.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
