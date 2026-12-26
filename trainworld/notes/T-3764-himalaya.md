@@ -81,7 +81,7 @@ All three configs pass `admin_totals.join_check` in the kit (`logs\cfgcheck.txt`
 From the docs and code, nothing run.
 - **Track cost: yes.** Ground classes come from a worldwide height model, and the blocks for all three countries are on disk (Mountains 262.5M a km at ground, 300 on viaduct,
   120 in bored tunnel). Grades do not slow trains, so a line up to Jomsom is dear but runs as if flat.
-- **Drives between zones: yes.** They slow with slope and with how much road there is.
+- **Trips between places: yes.** Their drives slow with slope and with how much road there is. Commutes and outings across a zone line don't (notes/T-7723.md).
 - **Drives inside a zone: only partly.** Distance follows OSM's roads, so the winding is there. Speed ignores slope: 44 km/h on local roads, 88 on main roads
   and 110 km/h beyond the first 10 km of each end. Hill drives will be too fast, so cars beat trains by more than they should in Nepal's hills and Bhutan.
   Worth a task of its own; it is not a reason to wait.

@@ -55,7 +55,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7723 [P3] {L:world-tooling} Driving in the hills inside a zone is too fast
   - Context: Driving times inside a zone follow winding roads but use flat-land speeds, so cars beat trains by more than they should in hilly places. Trips between zones already slow down on slopes. Found 12-24 planning Nepal; Switzerland and others may be affected, not measured.
   - Goal: A drive in hilly country takes about as long as it really does
-  - Other: notes/T-3764-himalaya.md 'Terrain'
+  - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
 - T-7813 [P3] {L:world-tooling} The unused near-line fade is gone from the commute solve
   - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
   - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
