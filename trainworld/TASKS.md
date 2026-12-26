@@ -818,6 +818,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: Track lead's count over five days, 12-26: about 1 in 4 of 2,702 play.mjs calls failed, and 571 of 661 probe files hold hand-written page code. Anita wants steady improvements to the tool builders already use, no separate one. Five parts, each landing alone: notes/T-7903.md. After 0.5.2.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
+- T-7904 [P3] {L:checks} The two unused MCP servers are gone
+  - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
+  - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
