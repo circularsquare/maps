@@ -5,7 +5,7 @@ import { git } from './lib/tree-files.mjs';
 
 export const PARK_HOURS = 1;
 
-// A finish still working in a tree it has landed, after landing.lock is free. The mark goes with the tree.
+// A landing can still owe its full Rust run after releasing landing.lock, before the test process exists.
 const finishMark = dir => path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'tw-finish');
 export const markFinishing = dir => fs.writeFileSync(finishMark(dir), String(process.pid));
 function finishing(dir) {
@@ -61,14 +61,14 @@ export function targetUse(dir, since = Infinity) {
 // Why a tree is not parked, or null when it is. `use` is targetUse(), `live` the live tree map, `lock` liveHolder().
 export function parkVerdict(name, use, live, lock, now = Date.now(), hours = PARK_HOURS) {
   if (name === '_seed' || name === 'seed-copies') return 'seed';
-  if (live.has(name.toLowerCase())) return 'a worker runs in it';
+  if (live.has(name.toLowerCase())) return live.get?.(name.toLowerCase()) || 'a worker runs in it';
   if (use && (use.recent || now - use.newest < hours * 3600e3)) return `target written in the last ${hours} h`;
   if (lock) return 'landing.lock is held, so nothing is parked now';
   return null;
 }
 
 export function parkTrees({ trees, live, lock, dry, fail, closed, remove }) {
-  if (!live) return fail('park: could not read the run folders (live_trees.py failed), so nothing was parked');
+  if (!live) return fail('park: could not check tree activity (live_trees.py failed), so nothing was parked');
   const now = Date.now();
   let freed = 0;
   let n = 0;
@@ -78,7 +78,8 @@ export function parkTrees({ trees, live, lock, dry, fail, closed, remove }) {
     const dir = path.join(trees, name);
     const target = path.join(dir, 'trainworld', 'sim', 'target');
     if (!fs.lstatSync(path.join(dir, '.git'), { throwIfNoEntry: false })?.isFile()) continue;
-    const guard = parkVerdict(name, null, live, lock(), now) ?? (finishing(dir) ? 'its finish is still running' : null);
+    const keep = use => parkVerdict(name, use, live, lock(), now) ?? (finishing(dir) ? 'its landing is still running' : null);
+    const guard = keep(null);
     if (guard) { if (guard !== 'seed') console.log(`keep ${name}: ${guard}`); continue; }
     try {
       if (closed(name)) {
@@ -95,7 +96,7 @@ export function parkTrees({ trees, live, lock, dry, fail, closed, remove }) {
     }
     if (!fs.existsSync(target)) continue;
     const use = targetUse(target, now - PARK_HOURS * 3600e3);
-    const why = parkVerdict(name, use, live, lock(), now);
+    const why = keep(use);
     if (why) { console.log(`keep ${name}: ${why}`); continue; }
     if (!dry) {
       try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 2 }); } catch (e) { console.log(`could not park ${name}: ${e.message}`); continue; }

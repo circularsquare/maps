@@ -342,7 +342,7 @@ def _review_items(procs, raw_agents, tasks_by_id):
             if script in cmd and pid.isdigit() and "handoff.py" not in cmd:
                 groups.setdefault(cmd[cmd.index(script):], []).append(pid)
         for cmd, pids in groups.items():
-            m_tree = re.search(r"(?:--tree\s+|\.tw-trees/)([\w.-]+)", cmd)
+            m_tree = run_history.COMMAND_TREE.search(cmd)
             tree = m_tree.group(1) if m_tree else ""
             m_tid = re.search(r"\bt-(\d+)\b", cmd)
             task = f"T-{m_tid.group(1)}" if m_tid else _task_for_tree(tree, raw_agents, tasks_by_id)
@@ -409,7 +409,7 @@ def _measuring_items(cores_data, procs, open_trees, raw_agents, tasks_by_id):
             if tail in seen_cmds:
                 continue
             seen_cmds.add(tail)
-            m_tree = re.search(r"(?:--tree\s+|\.tw-trees/)([\w.-]+)", cmd)
+            m_tree = run_history.COMMAND_TREE.search(cmd)
             tree = m_tree.group(1) if m_tree else ""
             m_tid = re.search(r"\bt-(\d+)\b", cmd)
             task = f"T-{m_tid.group(1)}" if m_tid else _task_for_tree(tree, raw_agents, tasks_by_id)

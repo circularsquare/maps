@@ -5,6 +5,7 @@
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 import unittest
@@ -22,12 +23,28 @@ class SharedTest(unittest.TestCase):
     def test_park_reports_removal_even_without_a_target(self):
         with mock.patch.object(watch.subprocess, "run") as run:
             run.return_value.stdout = "keep active: a worker runs in it\nparked 0 trees, 0.0 GB freed"
-            self.assertIsNone(watch.park_check())
+            self.assertIsNone(watch.park_check({}))
             removed = "removed t1: task closed, nothing unlanded"
             run.return_value.stdout = removed + "\n" + run.return_value.stdout
-            message = watch.park_check()
+            message = watch.park_check({})
             self.assertIn(removed, message)
             self.assertNotIn("active", message)
+
+    def test_park_warns_once_after_repeated_failures_and_rearms_on_success(self):
+        testroot.make(self)
+        keys = ("quiet", "shared", "busy", "disk", "idle", "floor", "upnext", "upnext_poll", "trees", "prune", "standing")
+        watch._save_state(watch.state_path(), {"due": dict.fromkeys(keys, 1e9) | {"park": 0}})
+        failed = subprocess.CalledProcessError(1, "park", stderr="park: cannot read cores.json\n")
+        timeout = subprocess.TimeoutExpired("park", 900)
+        ok = subprocess.CompletedProcess("park", 0, stdout="parked 0 trees")
+        passes = [timeout, ok, failed, failed, failed, failed, ok, timeout, timeout, timeout]
+        with mock.patch.object(watch.subprocess, "run", side_effect=passes), mock.patch.object(watch.inbox, "send") as send:
+            for i in range(len(passes)):
+                watch.tick(now=i * watch.PARK_EVERY)
+                self.assertEqual(send.call_count, int(i >= 4) + int(i >= 9))
+            self.assertIn("cannot read cores.json", send.call_args_list[0].args[0])
+            self.assertIn("timed out", send.call_args.args[0])
+            self.assertEqual(send.call_args.kwargs, {"tw": watch.tw(), "roles": ("main",), "backlog": False})
 
     def test_a_wipe_is_reported_once_with_its_size_and_on_purpose_deletes_are_not(self):
         root = testroot.make(self)

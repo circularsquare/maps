@@ -72,14 +72,29 @@ test('parking removes only the idle target and leaves both open trees', (t) => {
   assert.deepEqual(fs.readdirSync(trees).sort(), ['idle', 'warm']);
 });
 
-test('a closed tree stays while its finish is alive, and goes once it has died', (t) => {
+function landingTree(t) {
   const trees = fs.mkdtempSync(path.join(os.tmpdir(), 'park-'));
   t.after(() => fs.rmSync(trees, { recursive: true, force: true }));
-  const main = path.join(trees, 'main'), dir = path.join(trees, 'closed'), removed = [];
+  const main = path.join(trees, 'main'), dir = path.join(trees, 'closed');
   fs.mkdirSync(main);
   git(main, 'init', '-q');
   git(main, '-c', 'user.name=t', '-c', 'user.email=t@example.org', 'commit', '-q', '--allow-empty', '-m', 'one');
   git(main, 'worktree', 'add', '-q', '--detach', dir);
+  return { trees, dir };
+}
+
+test('an old target stays when a landing comes to owe a full run during the parking pass', t => {
+  const { trees, dir } = landingTree(t);
+  const target = path.join(dir, 'trainworld/sim/target');
+  fs.mkdirSync(target, { recursive: true });
+  fs.utimesSync(target, 1e9, 1e9);
+  parkTrees({ trees, live: new Map(), lock: () => null, remove: assert.fail,
+    closed() { markFinishing(dir); return false; } });
+  assert.ok(fs.existsSync(target));
+});
+
+test('a closed tree stays while its finish is alive, and goes once it has died', (t) => {
+  const { trees, dir } = landingTree(t), removed = [];
   const park = () => parkTrees({ trees, closed: () => true, live: new Map(), lock: () => null, remove: name => { removed.push(name); return null; } });
   markFinishing(dir);
   park();

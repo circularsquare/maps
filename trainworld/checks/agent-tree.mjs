@@ -1094,6 +1094,7 @@ function treeLanding(s) {
       for (const item of s.members ? tested.entries.map(x => x.s) : [s]) {
         const busy = busyRefusal(item.name, live);
         if (busy) fail(`${item.name}: ${busy}; the commit waits on the branch, nothing of master was changed`);
+        markFinishing(item.dir);
       }
       if (tested.publish) requireLanding();
     },
@@ -1541,7 +1542,6 @@ function finishLanding(s, res, line, failAt) {
   const entries = res.entries ?? [{ ...res, s }];
   for (const item of entries) {
     Object.assign(item.s.state, { landed: true, commit: item.commit });
-    markFinishing(item.s.dir);
   }
   const each = (step, work) => {
     for (const entry of entries) {
@@ -1782,13 +1782,15 @@ async function finishRound(specs, listProcesses) {
 
 export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, endLanding, runLandingRound, oweWasm, waitWasm, payWasm, othersRebuilding, unlinkJunctions, targetUse, parkVerdict, wantsMainWasm };
 
-// Trees to leave alone: Map of lower-cased tree name -> run holding it (tools/ops/live_trees.py, reading run folders).
-function liveTreeNames(since = null) {
-  const args = [path.join(here, 'trainworld', 'tools', 'ops', 'live_trees.py')];
+function liveTreeNames(since = null, ...options) {
+  const args = [path.join(here, 'trainworld', 'tools', 'ops', 'live_trees.py'), ...options];
   if (since != null) args.push('--since', String(since));
   const r = spawnSync(pythonExe(), args,
     { cwd: maps, encoding: 'utf8', windowsHide: true, timeout: 30e3, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
-  if (r.error || r.status !== 0) return null;
+  if (r.error || r.status !== 0) {
+    if (options.includes('--park')) fail(`park: ${r.error?.message || r.stderr?.trim().split('\n').at(-1) || 'live_trees.py failed'}`);
+    return null;
+  }
   try {
     const obj = JSON.parse(r.stdout);
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
@@ -1981,7 +1983,7 @@ if (cmd === 'commit') {
   process.exit(r.status ?? 1);
 } else if (cmd === 'park') {
   const closed = closedTrees(path.join(maps, 'trainworld/notes/launches.jsonl'), isArchived);
-  parkTrees({ trees, live: liveTreeNames(), lock: liveHolder, dry: [name, ...rest].includes('--dry-run'), fail, closed, remove: removeNamed });
+  parkTrees({ trees, live: liveTreeNames(null, '--park'), lock: liveHolder, dry: [name, ...rest].includes('--dry-run'), fail, closed, remove: removeNamed });
 } else if (cmd === 'remove') {
   try {
     const why = removeNamed(name, false, rest.includes('--force'));

@@ -1127,6 +1127,10 @@ def _test_lock(sim=None):
 FULL_RUN = "agent_cargo.py test --full"
 
 
+def rust_claim(tree):
+    return "rust-" + os.path.basename(tree)
+
+
 def full_run(tree):
     lock = _test_lock(Path(tree) / "trainworld" / "sim")
     pid = _live_owner(lock, float("inf"), read_only=True, action=FULL_RUN)
@@ -1810,7 +1814,7 @@ def _execute(cmd, rest, cleanup):
         if still_on(tested_on):
             master_tests.record(tested_on, ["it does not compile"])
         sys.exit(rc)
-    name = f"landing-wasm-{os.getpid()}" if landing else "rust-" + os.path.basename(TREE)
+    name = f"landing-wasm-{os.getpid()}" if landing else rust_claim(TREE)
     with progress.Progress("waiting for cores"):
         granted = claim(name, landing=landing)
     jobs = granted or 1

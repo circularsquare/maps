@@ -27,7 +27,7 @@ Looks and cadences:
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
 - idle: work to start, add or plan below tasks.TARGET_AGENTS (every 5 minutes for changed ids, repeat hourly);
 - upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
-- park: `checks/agent-tree.mjs park` hourly, messaging when a target was parked or a closed tree removed.
+- park: `checks/agent-tree.mjs park` hourly, messaging on parking, removal or repeated failure.
 - trees: unowned `.tw-trees/` folders untouched over 12 hours (tools/ops/worktrees.py, skipping `Keep trees:` / `Trees kept:` in notes/handoff.md), checked hourly, alerting at most every 12 hours; never removes a tree.
 - standing: hourly look for the nightly master checks, which send their own filing summary.
 - prune: old CLI transcripts, session scratch, Rust incremental builds and Git objects daily, messaging only after removals.
@@ -366,13 +366,20 @@ def standing_check():
         print(f"standing: {exc}", file=sys.stderr)
 
 
-def park_check():
-    """Report closed trees removed and targets parked after one idle hour without a worker."""
+def park_check(state):
+    """Report removals and parked targets, or one warning per streak of failed passes."""
     try:
         out = subprocess.run(["node", str(HOME / "checks" / "agent-tree.mjs"), "park"], cwd=twpaths.maps(), capture_output=True,
-                             text=True, encoding="utf-8", errors="replace", timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-    except (OSError, subprocess.SubprocessError):
+                             check=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        state["park_failures"] = count = state.get("park_failures", 0) + 1
+        if count == 3:
+            detail = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else None
+            reason = ((detail or "").strip() or str(exc)).splitlines()[-1]
+            return f"Parking failed {count} times in a row. {reason}"
         return None
+    state.pop("park_failures", None)
     lines = [line for line in out.splitlines() if line.startswith(("parked ", "removed ", "could not park", "could not remove"))]
     if any(line.startswith(("parked ", "removed ")) and not line.startswith("parked 0 ") for line in lines):
         return os.linesep.join(lines)
@@ -559,8 +566,13 @@ def tick(now=None):
         if l:
             send(l, ("main", "world"))
 
-    for key, every, check in (("park", PARK_EVERY, park_check), ("prune", PRUNE_EVERY, prune_check),
-                              ("standing", STANDING_EVERY, standing_check)):
+    if now >= due.setdefault("park", now + PARK_EVERY):
+        due["park"] = now + PARK_EVERY
+        l = park_check(state)
+        if l and not send(l, ("main",), backlog=False) and state.get("park_failures"):
+            state["park_failures"] -= 1
+
+    for key, every, check in (("prune", PRUNE_EVERY, prune_check), ("standing", STANDING_EVERY, standing_check)):
         if now >= due.setdefault(key, now + every):
             due[key] = now + every
             l = check()

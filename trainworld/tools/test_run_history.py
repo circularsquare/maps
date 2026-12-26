@@ -639,6 +639,44 @@ class TreeHealth(Fixture):
 
 
 class BusyTrees(Fixture):
+    def test_command_tree_reads_the_name_once_for_board_and_parking(self):
+        for arg in ("--tree t103", "--tree=t103", '--tree "t103"', "--tree c:/maps/.tw-trees/t103",
+                    '--tree "c:/maps/.tw-trees/t103"', r'--tree="c:\my maps\.tw-trees\t103"'):
+            with self.subTest(arg=arg):
+                cmd = f"agent_cargo.py {arg} figures"
+                self.assertEqual(run_history.COMMAND_TREE.search(cmd).group(1), "t103")
+                self.assertEqual(run_history.COMMAND_TREE.findall(cmd), ["t103"])
+
+    def parking(self, claims, lines):
+        for name in ("t780", "t7806", "t7806b"):
+            (self.maps / ".tw-trees" / name).mkdir(parents=True)
+        ledger = self.maps / "cores.json"
+        ledger.write_text(json.dumps({"claims": claims}), encoding="utf-8")
+        with mock.patch.object(run_history._cores(), "ledger_path", return_value=ledger) as read, \
+                mock.patch.object(handoff, "process_lines", return_value=lines) as processes:
+            busy = run_history.busy_trees(self.root, park=True)
+            read.assert_called_once()
+            processes.assert_called_once()
+            return set(busy)
+
+    def test_parking_keeps_hand_and_rust_claims_until_expired(self):
+        now = time.time()
+        self.assertEqual(self.parking([{"name": "t7806", "t": now}, {"name": "rust-t7806b", "t": now},
+                                      {"name": "rust-t780", "t": 1}], ["1 python"]), {"t7806", "t7806b"})
+
+    def test_parking_keeps_process_paths_and_tree_arguments_without_matching_prefixes(self):
+        lines = ['1 "c:/maps/.tw-trees/t7806/trainworld/sim/target/test.exe"', '2 agent_cargo.py --tree=t7806b check']
+        self.assertEqual(self.parking([], lines), {"t7806", "t7806b"})
+
+    def test_parking_stops_if_processes_are_unknown(self):
+        with self.assertRaisesRegex(RuntimeError, "list processes"):
+            self.parking([], None)
+
+    def test_parking_stops_if_claims_are_unknown(self):
+        with mock.patch.object(run_history._cores(), "ledger_path", return_value=self.maps / "missing"), \
+                self.assertRaises(FileNotFoundError):
+            run_history.busy_trees(self.root, park=True)
+
     def _builder(self, name, tree, started_s, log_lines=(), timeout=None):
         d = self.maps / "artifacts" / "trainworld" / "claude" / "builders" / f"{name}-{time.time_ns()}"
         d.mkdir(parents=True)
