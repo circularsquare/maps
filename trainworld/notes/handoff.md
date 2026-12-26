@@ -2,7 +2,7 @@
 
 Orchestrator: session a0a286b0-606b-4b2c-9471-0eb71b02477d, name trainworld orchestrator 15, account 1 (app), since 2026-12-26 15:43
 Previous: session bee0f665-2711-4543-8060-9d0d267e325d, name trainworld orchestrator 22, handed over 2026-12-26 15:43, finishing in-flight work
-Updated: 2026-12-26 18:35
+Updated: 2026-12-26 18:39
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **0.5.2 is live since 12-26 15:35** (commit ef1135a2e, build my4usnvj, freeze 20261225-120044, website 4ad6e8a, open source 76d525c; all checks of the live page passed; merged back in 250fc89a4). What is left of the release: the end of notes/plan-0.5.2.md. A hotfix is built from ef1135a2e on that freeze, which stays marked as kept until the next release's freeze is chosen. **8800 is on 24c489a6c**, the same game code.
@@ -13,7 +13,7 @@ Updated: 2026-12-26 18:35
 **1. In flight, landed by orchestrator 22's landing agent (a1f34e721b68d375f), in this order**
 - T-7923 (tree t7923): short rows and "Paused" on the board (Anita, 12-26). Look at the board page once after it.
 - T-7919 step 1 is on master (48a0e8fca, 17:23); the rest is mine (section 2).
-- T-7692 with T-7757 (full run, held saves and review going), then T-7694 (its builder settles the rebase; both change TrainSpec) and T-7866 (500 m bus stops, Belgrade figures running). T-7906 and T-7777 are done.
+- T-7692 (264729954) and T-7757 (f8d4c1268) are on master (18:37). Next there: T-7694 (its builder settles params.rs), one round with T-7866 (500 m bus stops); then orchestrator 22 is done.
 - T-7692 (t7692, Astra; the acceleration of each train type), then T-7694 (t7694, written; the switch that hides the new modes until 0.6; its reports are unread in the inbox). T-7692 lands after T-7777 L2 and adds its `motion` field to the CycleRuns literal in cut_off.rs.
 
 **2. Next starts, as soon as cores and files are free**
