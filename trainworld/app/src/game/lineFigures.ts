@@ -2,6 +2,7 @@
 
 import { batch, computed, effect, signal } from "@preact/signals";
 import { clock } from "./clock";
+import { gameStamp } from "../workers/clockSaves";
 import { editStamp, lineStopped, quietEdits, resetEdits, wideCovered, wideEdits } from "./editCap";
 import { demandBehindFrom, demandHeld, demandUpdating, finalWorld, networkWorld } from "./demand";
 import { demandStopped, loadProgress, tripsOff } from "./loading";
@@ -60,7 +61,7 @@ const settleAll = (at = Infinity) => linesSettled(since.keys(), at);
 
 /** Wall ms to wait for a solve to start before deciding the edit needs none (a line with no riders, or
  * demand idle), so the label never sticks. */
-const NO_SOLVE_MS = 8000;
+export const NO_SOLVE_MS = 8000;
 /** Wall ms after an edit with no demand update under way, when the edits noted are forgotten */
 const FORGET_EDITS_MS = 30000;
 
@@ -142,9 +143,13 @@ export function startLineFigures() {
       linesPending.value = set;
     });
     // T-2658: an edit no network came for (nothing demand reads changed) leaves the figures as they are
-    setTimeout(() => {
-      if (!demandUpdating.peek() && !demandHeld.peek() && networkWorld.peek() < w.version) settleAll(w.version);
-    }, NO_SOLVE_MS);
+    const game = gameStamp.peek(), version = w.version;
+    const check = () => {
+      if (gameStamp.peek() !== game || networkWorld.peek() >= version || !since.size) return;
+      if (demandUpdating.peek() || demandHeld.peek()) setTimeout(check, NO_SOLVE_MS);
+      else settleAll(version);
+    };
+    setTimeout(check, NO_SOLVE_MS);
   });
 
   // T-2658: the whole final for the world as it is settles every line; a final of an older network (another

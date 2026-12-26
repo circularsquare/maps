@@ -15,7 +15,8 @@
 // to the solved figure.
 
 import { effect, signal } from "@preact/signals";
-import { demandByDay, demandHeld, demandUpdating, editsSettling, finalWorld, networkWorld, refiningZone, roughZones, type DayDemand, type DemandView } from "./demand";
+import { demandByDay, demandHeld, demandUpdating, editsSettling, finalWorld, networkWorld, refiningZone, roughZones, type DayDemand } from "./demand";
+import { linesCalculating, NO_SOLVE_MS } from "./lineFigures";
 import { DAY_KINDS, DEMAND_DAY_PHRASE } from "./days";
 import { editStamp, lastEdit } from "./editCap";
 import { loadProgress } from "./loading";
@@ -33,9 +34,6 @@ import { laterTask } from "../workers/yieldNow";
 export const NOTE_MS = 8000;
 /** Wall ms the numbers take to ease up to their figures. */
 export const NOTE_COUNT_MS = 900;
-/** Wall ms after the last edit, or the last moment demand was updating, before an edit that started
- * no solve (a refused one, a blueprint) is settled with the figures as they are (lineFigures' wait). */
-const NO_SOLVE_MS = 8000;
 /** Wall ms of demand doing nothing after which edits it never settled are forgotten (a solve is working, the clock restarts: Tokyo's takes about 6 minutes). */
 const GIVE_UP_MS = 5 * 60_000;
 /** Wall ms after which they are forgotten even while demand works */
@@ -97,17 +95,6 @@ interface Figures {
  * sides at two levels. A zone with none on one side (new to the network, or left) is 0 there at any level. */
 function sameLevels(a: Figures, b: Figures): boolean {
   for (const [id, c] of a.coarse) if (b.coarse.has(id) && b.coarse.get(id) !== c) return false;
-  return true;
-}
-
-/** Whether `dv` has figures for the lines as they are now: a line whose figures are for other stops
- * is still being solved. */
-function solvedForNow(w: WorldView, dv: DemandView): boolean {
-  for (const l of w.save.lines) {
-    const d = dv.lines.get(l.id);
-    if (!d?.stops || w.lineStats[l.id]?.status !== "running") continue;
-    if (d.stops.length !== l.stops.length || d.stops.some((s, k) => s !== l.stops[k])) return false;
-  }
   return true;
 }
 
@@ -216,7 +203,7 @@ export function startEditNote() {
     // a network with nothing running has nothing for demand to solve: its train trips are 0 (a new game's
     // first line counts from there)
     const idle = !w.save.lines.some((l) => w.lineStats[l.id]?.status === "running");
-    if (updating || loading || held || !inc || !m || (!idle && (!dv?.final || !solvedForNow(w, dv)))) { laterTask("editNote", null); estimate(w, now); return; }
+    if (updating || loading || held || !inc || !m || (!idle && (!dv?.final || linesCalculating.value.size))) { laterTask("editNote", null); estimate(w, now); return; }
     // T-2658: not before a final solved with the edits in it (an older solve's final comes first while the
     // edit waits for it); an edit no network came for (nothing demand reads) settles after NO_SOLVE_MS. With
     // nothing running too: an only line is planned for a moment while its moved end's crossover is built

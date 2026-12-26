@@ -16,7 +16,8 @@ import { computed, effect, signal } from "@preact/signals";
 import { AVERAGE_DAY, DAY_KINDS, DEMAND_DAYS } from "./days";
 import { demandByDay, demandHeld, demandUpdating, finalWorld, networkWorld } from "./demand";
 import { checkPatches, sameBuilt } from "./worldDiff";
-import { loadProgress } from "./loading";
+import { linesCalculating } from "./lineFigures";
+import { demandStopped, loadProgress } from "./loading";
 import { t } from "../i18n";
 import { shorten, sig3 } from "./format";
 import { moneyState, moneyWorld, SNAP_CHECK } from "./money";
@@ -110,15 +111,9 @@ export const scoreSettled = computed<"solved" | "idle" | null>(() => {
   if (!moneyCaughtUp.value) return null;
   // (a load's focus figures come only while its whole solve runs; T-2533 can keep the pool's zone after it, a hair off)
   if (!w || demandUpdating.value || demandHeld.value || loadProgress.value || net < 0 || finalWorld.value < net) return null;
-  const running = w.save.lines.filter((l) => w.lineStats[l.id]?.status === "running");
-  if (!running.length) return "idle";
-  const dv = demandByDay.value[0]?.view;
-  if (!dv?.final) return null;
-  // every running line solved on its stops as they are (editNote's `solvedForNow`, and none missing)
-  for (const l of running) {
-    const d = dv.lines.get(l.id);
-    if (!d || (d.stops && (d.stops.length !== l.stops.length || d.stops.some((s, k) => s !== l.stops[k])))) return null;
-  }
+  if (!w.save.lines.some((l) => w.lineStats[l.id]?.status === "running")) return "idle";
+  // Wait for intercity riders too. Demand's outbound stations can differ from the listed stops even on a final.
+  if (demandStopped.value || !demandByDay.value[0]?.view?.final || linesCalculating.value.size) return null;
   return "solved";
 });
 
