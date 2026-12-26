@@ -93,12 +93,13 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 - Short agent try of 8800 (12-26 14:14, artifacts/trainworld/scratch/try052): new game, stops off and on, bubbles, crossover, blueprint, undo, history charts, dark mode all work; no console errors. Exact stops not tried. `deploy.py --dry-run --version v0.5.2` ok (rel052/dryrun.log).
 - Speed, `compare` with 0.5.1.1 on typical (rel052/compare-typical.log): processor time of the load 20% less, highest memory 8% less, everything else the same within the normal range.
 - First edits on the big save, both builds side by side, 3 cores each (rel052/pair): train count final after 8.7 s (live 13.2), undo at 4x 9.5 s (12.7), a blueprint route asks for no calculation in either. The load itself 545 s (619).
+- Memory, 0.5.2 against live, each measured once the same way (both stamped NOISY for time): big save 5,524 MB at most (5,685), settled 5,114 (5,216), 109 MB down (110); typical 1,711 (1,968), 60 MB down (62).
 - Live 0.5.1.1 against the release sim, every line's real route (41 saves, 1,962 lines; scratch/livevsnew/rel052-longer.txt, 12-26 13:14): none broken in only one of them. Longer: only game-day-324 line 125 (161.8 > 162.7 km) and 33 (198.2 > 198.4). Much shorter: polska 24, 25, 54, game-day-324 16 and 76, New York day 1 line 2. Tarnow - Kielce is no longer longer.
 
 **Running or waiting**
 - [ ] Held saves `--detours` review (doesn't block).
 - [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; the server keeps 7 off-site backups, as the page says (read 12-26, `BACKUP_KEEP=7`).
-- [ ] Memory on the big save: 0.5.2 5,524 MB at most, 5,114 settled (NOISY); the live build is being measured the same way (rel052/bench-run-live.log).
+- [ ] Anita on 8800, 12-26 14:28: placing a station often shows no trip count ("trips within 1km"), Romont in Switzerland, with colored bubbles around. **The yes waits for the cause, and for a fix if 0.5.2 made it worse.**
 - [ ] Opening three old saves (polska, game-day-324, Korea), live against the release build, one at a time, nothing else running. 12-25 on a development build: 35 > 51 s, 191 > 307 s, 310 > 505 s, which proves nothing. Slower on the release build too: find out why before asking for the yes.
 - [ ] Afghanistan's trips to other zones were up 20-30% in freeze 20261224-142150: if the final freeze still shows it, say so to players.
 - [ ] Her yes (no playtest list, she said so 12-26). Then deploy, website push, `--verify`, open-source export, merge tw/rel052 back.
