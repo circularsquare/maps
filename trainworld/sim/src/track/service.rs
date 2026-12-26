@@ -206,7 +206,7 @@ pub struct LineSvc {
     pub ok: bool,
     /// `ok` and the whole plan constructed (track, stations, platforms): the player owns its trains.
     pub built: bool,
-    /// `built` and no stop in an inactive city (`inactive::stops_inactive`): the line carries trains,
+    /// `built` and no stop or track in an inactive city (`inactive::line_inactive`): the line carries trains,
     /// loads capacity and has trips (SPEC 6.4). A line that is `ok` but not running shows its
     /// times as a preview.
     pub running: bool,
@@ -681,7 +681,7 @@ impl LineSvc {
     pub fn paired(&self) -> bool {
         self.is_loop() && !self.one_way
     }
-    /// T-7505: stopped only because it stops in an inactive city. Its trains stay reserved until that city is active again.
+    /// T-7505: stopped only because it runs through an inactive city. Its trains stay reserved until that city is active again.
     pub fn inactive(&self) -> bool {
         self.built && !self.running
     }

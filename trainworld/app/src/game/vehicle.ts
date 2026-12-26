@@ -14,7 +14,7 @@ export const vehicleOf = (st: LineStats): Vehicle => (st.bus?.ferry ? "boat" : s
  * stop, port), whether or not a line stops there yet. */
 export const stationVehicle = (s: Pick<StationInput, "port" | "brt" | "tram"> | undefined): Vehicle => (s?.port ? "boat" : s?.brt ? "bus" : s?.tram ? "tram" : "train");
 
-/** Whether the line's vehicles are bought and reserved: every built line's, one that stops in an inactive city too (T-7505). */
+/** Whether the line's vehicles are bought and reserved: every built line's, one that runs through an inactive city too (T-7505). */
 export const ownsVehicles = (st: LineStats): boolean => st.status === "running" || st.status === "inactive";
 
 /** The kind of line it is (T-3695, T-4400): high speed is its trains' kind (T-817), whatever track it runs on. */

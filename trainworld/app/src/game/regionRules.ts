@@ -220,10 +220,25 @@ export function placesUsed(w: WorldView, corners: readonly [number, number][] = 
   return out;
 }
 
-/** The region a piece of track is in: its middle's ("" outside every zone). */
+const wrapLng = (d: number): number => d > 180 ? d - 360 : d < -180 ? d + 360 : d;
+/** The region a piece of track is in: its middle's ("" outside every zone), the short way round over 180° as the sim's
+ * `edge_inactive` has it. */
 export function edgeZone(w: WorldView, e: Pick<WorldView["edges"][number], "id" | "a" | "b">): string {
   const a = w.nodes.get(e.a), b = w.nodes.get(e.b);
-  return a && b ? midZone(e.id, (a.lng + b.lng) / 2, (a.lat + b.lat) / 2) : "";
+  return a && b ? midZone(e.id, wrapLng(a.lng + wrapLng(b.lng - a.lng) / 2), (a.lat + b.lat) / 2) : "";
+}
+let trackCitiesOf: { w: WorldView; at: number; got: ReadonlyMap<number, CityId> } | null = null;
+/** The city of each built piece of track that is in one, by the piece's id. Kept for the world last asked about, while the
+ * zone boundaries are the same. */
+export function trackCities(w: WorldView): ReadonlyMap<number, CityId> {
+  if (trackCitiesOf?.w === w && trackCitiesOf.at === zonesIn()) return trackCitiesOf.got;
+  const got = new Map<number, CityId>();
+  for (const e of w.edges) {
+    const city = e.built && edgeZone(w, e);
+    if (city) got.set(e.id, city);
+  }
+  trackCitiesOf = { w, at: zonesIn(), got };
+  return got;
 }
 /** Each edge midpoint's zone, kept while the edge's ends and the zone boundaries stay (T-1209). */
 const midZones = new Map<number, { lng: number; lat: number; zone: string }>();

@@ -318,7 +318,7 @@ export interface ClockLine {
   colour: string;
   ok: boolean;
   running: boolean;
-  /** T-7505: built, and not running because it stops in an inactive city */
+  /** T-7505: built, and not running because it runs through an inactive city */
   inactive?: true;
   broken: boolean;
   /** T-5414: sim `check_line` failure variant name (e.g. `"NoWayBack"`) when broken, absent otherwise */

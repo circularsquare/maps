@@ -268,7 +268,7 @@ export type LineStatus =
   | "running"
   /** stops and path fine, some of it still blueprint */
   | "planned"
-  /** T-7505: all built, but it stops in an inactive city, so its trains don't run */
+  /** T-7505: all built, but it runs through an inactive city, so its trains don't run */
   | "inactive"
   /** its path lost track, or a stop went */
   | "broken";

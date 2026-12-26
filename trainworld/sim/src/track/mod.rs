@@ -8,7 +8,7 @@
 //! - `building`: station buildings (T-2217): outlines round stations, their members and refusals.
 //! - `bus`: bus lines (T-1464): a drawn route with no track, its stops and its trip.
 //! - `ferry`: ferry lines (T-2193): ports, a route on water the app searched, the boats' trip.
-//! - `inactive`: whether a line stops in a city the player has deactivated (T-7505), asked of the app.
+//! - `inactive`: whether a line has a stop or track in a city the player has deactivated (T-7505), asked of the app.
 //! - `cost`: build costs and the water mask interface.
 //! - `cross`: exact intersections and the 1 km grid.
 //! - `net`: the network as flat arrays with stable ids, derived geometry, ports, crossings,

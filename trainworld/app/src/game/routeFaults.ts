@@ -57,7 +57,7 @@ export function faultText(f: Pick<RouteFault, "reason" | "metres"> | undefined, 
   const vehicle = tram ? "tram" : "train";
   if (!f && issue === "NoLapBack") return [t("lineInspector.brokenNoLap")];
   if (f?.reason === REASON.oneWay) {
-    return [station === undefined ? t("stopMarkers.wrongWay") : t("routeFault.wrongWayNear", { station }), t("routeFault.tryBoth", { vehicle })];
+    return [station === undefined ? t("stopMarkers.wrongWay") : t("routeFault.wrongWayNear", { station }), t("routeFault.tryDirection")];
   }
   if (f ? f.reason === REASON.noTurn : issue === "NoWayBack") {
     const text = !f ? t("lineInspector.brokenNoTurn", { vehicle })

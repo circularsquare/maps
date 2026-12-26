@@ -456,7 +456,7 @@ pub(crate) fn build_line(net: &Network, l: u32) -> LineSvc {
             + usize::from(ls.carries_on[r]);
     }
     ls.loop_meet = loop_meet(&ls);
-    ls.running = ls.built && !crate::track::inactive::stops_inactive(net, &ls);
+    ls.running = ls.built && !crate::track::inactive::line_inactive(net, l, &ls);
     ls
 }
 

@@ -8,10 +8,13 @@ import { computed } from "@preact/signals";
 import { lineSeconds } from "./clock";
 import { FLEETS, fleetKind, type Fleet } from "./fleets";
 import { lineCountry, rowIn } from "./holidays";
-import type { LineInput, LineStats, StationId, WorldView } from "./types";
+import type { LineInput, LineStats, WorldView } from "./types";
 import { linesById, rowHeadwayShown, rowTrainsShown, rowWeekendShown, stopsById, world } from "./world";
-import { cityById } from "./cities";
-import { inactiveAt } from "./inactiveCities";
+import { cityById, type CityId } from "./cities";
+import { isInactive } from "./inactiveCities";
+import { trackCities } from "./regionRules";
+import { piecesReached } from "../map/runRows";
+import { stationZone } from "./zonePlace";
 import { tPlace } from "../i18n/places";
 import { CUTS_DEFAULT, rowAt } from "./periods";
 
@@ -63,26 +66,35 @@ export function idleWhy(id: string): IdleWhy | null {
   return null;
 }
 
-/** T-7505: every stop that makes a line inactive when it is in an inactive city: its own, and those only its way back has. */
-export const lineStops = (st: LineStats | undefined, l: LineInput): StationId[] => [...l.stops, ...(st?.backStops ?? []), ...(st?.backRun ?? [])];
-/** The name of the inactive city line `l` stops in ("" where none is found). */
-function inactiveCityOf(w: WorldView, l: LineInput): string {
-  const at = stopsById(w);
-  for (const s of lineStops(w.lineStats[l.id], l)) {
-    const p = at.get(s), id = p && inactiveAt(p.lng, p.lat);
-    if (id) return tPlace(id, cityById(id).name);
+/** T-7505: the cities a built line stops in, either way, and `all` with those it has track in too (sim `line_inactive`):
+ * it is inactive while any of `all` is. */
+export function lineCities(w: WorldView, l: LineInput): { stops: Set<CityId>; all: Set<CityId> } {
+  const st = w.lineStats[l.id], at = stopsById(w), stops = new Set<CityId>();
+  for (const id of [...l.stops, ...(st?.backStops ?? []), ...(st?.backRun ?? [])]) {
+    const s = at.get(id), city = s && stationZone(s);
+    if (city) stops.add(city);
   }
-  return "";
+  const all = new Set(stops), track = trackCities(w);
+  for (const piece of [...piecesReached(st?.runRows), ...(st?.bus?.busways ?? [])]) {
+    const city = track.get(piece);
+    if (city) all.add(city);
+  }
+  return { stops, all };
+}
+/** The name of the first inactive city line `l` runs through ("" where none is found). */
+function inactiveCity(w: WorldView, l: LineInput): string {
+  const id = [...lineCities(w, l).all].find(isInactive);
+  return id ? tPlace(id, cityById(id).name) : "";
 }
 /** Why an inactive line is, for its panel and hover. */
 export function inactiveText(w: WorldView, l: LineInput): string {
-  const city = inactiveCityOf(w, l);
+  const city = inactiveCity(w, l);
   return city ? t("lineRunning.inactive", { city }) : t("linesTab.inactive");
 }
 /** What the player is told when an edit makes a line inactive; null while the page can't tell which city it is (an outline
  * not loaded yet), and the line's own panel says it is inactive. */
 export function nowInactiveText(w: WorldView, l: LineInput): string | null {
-  const city = inactiveCityOf(w, l);
+  const city = inactiveCity(w, l);
   return city ? t("lineRunning.nowInactive", { line: l.name, city }) : null;
 }
 

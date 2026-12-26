@@ -4,13 +4,13 @@
 import { computed, signal } from "@preact/signals";
 import type { CityId } from "./cities";
 import { inactiveCities, isInactive } from "./inactiveCities";
-import { lineStops } from "./lineRunning";
-import { stationZone } from "./listScope";
+import { lineCities } from "./lineRunning";
+import { trackCities } from "./regionRules";
 import type { LineInput } from "./types";
 import { inClickOrder, selection, tool } from "./ui";
 import { ownsVehicles } from "./vehicle";
 import { builtCities } from "./worldTotals";
-import { stopsById, world } from "./world";
+import { world } from "./world";
 import { zonesLoaded } from "./zones";
 
 /** The cities that will be inactive. */
@@ -42,32 +42,25 @@ export function togglePickedCities(ids: readonly CityId[]) {
   picked.value = next;
 }
 
-/** The cities there are to pick from, the most stations first: every built one, and an inactive one with nothing built left. */
+/** The cities there are to pick from, the most stations first: every one with a built stop or built track, and an inactive
+ * one with nothing built left. */
 export const citiesToPick = computed<CityId[]>(() => {
   void zonesLoaded.value;
-  const built = builtCities();
-  return [...new Set([...built.keys(), ...inactiveCities()])].sort((a, b) => (built.get(b) ?? 0) - (built.get(a) ?? 0) || (a < b ? -1 : 1));
+  const built = builtCities(), w = world.value;
+  return [...new Set([...built.keys(), ...(w ? trackCities(w).values() : []), ...inactiveCities()])].sort((a, b) => (built.get(b) ?? 0) - (built.get(a) ?? 0) || (a < b ? -1 : 1));
 });
 
 export function pickAll(inactive: boolean) {
   picked.value = new Set(inactive ? citiesToPick.peek() : []);
 }
 
-/** Every built line with the cities it stops in, worked out once a world, whatever is picked. */
-const lineCities = computed<{ line: LineInput; cities: Set<CityId> }[]>(() => {
+/** Every built line with its cities, worked out once a world, whatever is picked. */
+const builtLines = computed(() => {
   void zonesLoaded.value;
   const w = world.value;
-  if (!w) return [];
-  const at = stopsById(w);
-  return w.save.lines.flatMap((line) => {
+  return !w ? [] : w.save.lines.flatMap((line) => {
     const st = w.lineStats[line.id];
-    if (!st || !ownsVehicles(st)) return [];
-    const cities = new Set<CityId>();
-    for (const id of lineStops(st, line)) {
-      const s = at.get(id), city = s && stationZone(s);
-      if (city) cities.add(city);
-    }
-    return [{ line, cities }];
+    return st && ownsVehicles(st) ? [{ line, ...lineCities(w, line) }] : [];
   });
 });
 
@@ -77,10 +70,11 @@ export const pickResult = computed(() => {
   /** the inactive lines that stop in an active city as well */
   const alsoActive: LineInput[] = [];
   let lines = 0;
-  for (const { line, cities } of lineCities.value) {
-    const active = [...cities].filter((id) => !off.has(id));
+  // (a city a line only runs through is not served by it)
+  for (const { line, stops, all } of builtLines.value) {
+    const active = [...stops].filter((id) => !off.has(id));
     for (const id of active) served.add(id);
-    if (active.length === cities.size) for (const id of active) runs.add(id);
+    if (![...all].some((id) => off.has(id))) for (const id of active) runs.add(id);
     else {
       lines++;
       if (active.length) alsoActive.push(line);

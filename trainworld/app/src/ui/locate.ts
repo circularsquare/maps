@@ -148,6 +148,11 @@ export function locateAllCities() {
   atHome(WORLD_HOME, at.map((s) => s.lng), at.map((s) => s.lat));
 }
 
+/** The same view of the places given (lng, lat): the cities there are to pick from (map/cityPicks.ts), of which some have track only. */
+export function locatePlaces(at: readonly [number, number][]) {
+  atHome(WORLD_HOME, at.map((p) => p[0]), at.map((p) => p[1]));
+}
+
 /** T-4631: the built stations of some regions (a country's) in view, zoomed out no further than the world view. */
 export function locateCountry(ids: readonly string[]) {
   const w = world.peek();

@@ -1,4 +1,4 @@
-//! T-7505: a line that stops in an inactive city doesn't run, keeps its route, timetable and trains, and comes back.
+//! T-7505: a line that runs through an inactive city doesn't run, keeps its route, timetable and trains, and comes back.
 //! T-7662: what is built there costs nothing to keep, in the whole upkeep and in the lines' shares alike.
 
 use crate::track::inactive::ask;
@@ -6,6 +6,8 @@ use crate::track::params::{ECONOMY, UPKEEP_GROUND_KM, UPKEEP_STATION};
 use crate::track::upgrades::{UPKEEP_SHARE, WAITING_ROOM, WAITING_ROOM_COST};
 use crate::track::wasm::test_util::{api_rich, scenes::{chain, double_line, station_named, straight}};
 use crate::track::wasm::TrackApi;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 /// No later test on this thread keeps this one's inactive city.
 struct Reset;
@@ -101,18 +103,22 @@ fn undoing_a_stop_in_an_inactive_city_leaves_the_line_running() {
     let set = |a: &mut TrackApi, stops: &[u32]| assert_eq!(a.set_line_with_trains(l, stops, 2, 2, 1, 30.0, 180.0, 0, 0, "Two".into()), 0, "{}", a.issue_text());
     set(&mut s.a, &[s.west, s.mid]);
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
-    let mut a = load(&s.a.save(), Some(2000.0));
-    assert_eq!(runs(&a, l), [true, true]);
-    let was = as_it_is(&a, l);
-    // (a load numbers the nodes again)
-    let stops = ["West", "Mid", "East"].map(|name| station_named(&a, name));
-    set(&mut a, &stops);
-    a.settle_owed(); // an edit answers before its services are worked out
-    assert_eq!(runs(&a, l), [true, false]);
-    assert_eq!(a.undo(), 0, "{}", a.issue_text());
-    a.settle_owed();
-    assert_eq!(runs(&a, l), [true, true]);
-    assert_eq!(as_it_is(&a, l), was);
+    let save = s.a.save();
+    // (East's city, then one between Mid and East, so the added stop is beyond it)
+    for city in [[2000.0, f64::INFINITY], [2000.0, 2690.0]] {
+        let mut a = load_between(&save, Some(city));
+        assert_eq!(runs(&a, l), [true, true], "{city:?}");
+        let was = as_it_is(&a, l);
+        // (a load numbers the nodes again)
+        let stops = ["West", "Mid", "East"].map(|name| station_named(&a, name));
+        set(&mut a, &stops);
+        a.settle_owed(); // an edit answers before its services are worked out
+        assert_eq!(runs(&a, l), [true, false], "{city:?}");
+        assert_eq!(a.undo(), 0, "{}", a.issue_text());
+        a.settle_owed();
+        assert_eq!(runs(&a, l), [true, true]);
+        assert_eq!(as_it_is(&a, l), was);
+    }
 }
 
 /// Two lines fill one double track between them. While the long one is inactive the short one's trains wait less, so its
@@ -194,7 +200,7 @@ fn share(a: &mut TrackApi, l: u32) -> f64 {
 }
 
 #[test]
-fn a_line_through_an_inactive_city_pays_nothing_for_its_track_there() {
+fn a_line_through_an_inactive_city_stops() {
     let _r = Reset;
     // (track in pieces 2 km long, a station at each end)
     let mut s = chain(api_rich(), None);
@@ -203,16 +209,41 @@ fn a_line_through_an_inactive_city_pays_nothing_for_its_track_there() {
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
     let save = s.a.save();
     let mut on = load(&save, None);
-    let (whole, own) = (upkeep(&mut on), share(&mut on, l));
+    let (whole, own, was) = (upkeep(&mut on), share(&mut on, l), as_it_is(&on, l));
+    assert_eq!(runs(&on, l), [true, true]);
     let mut off = load_between(&save, Some([2500.0, 5500.0]));
-    assert_eq!(runs(&off, l), [true, true]);
-    let (up, less) = (upkeep(&mut off), share(&mut off, l));
+    assert_eq!(runs(&off, l), [true, false]);
+    let up = upkeep(&mut off);
     let there = 4.0 * UPKEEP_GROUND_KM * ECONOMY / 1e6;
-    assert!(near(own - less, there) && near(whole[0] - up[0], there) && near(whole[3] - up[3], 4.0), "{own} {less} {whole:?} {up:?}");
+    assert!(own > 0.0 && share(&mut off, l) == 0.0 && near(whole[0] - up[0], there) && near(whole[3] - up[3], 4.0), "{own} {whole:?} {up:?}");
+    let mut back = load(&off.save(), None);
+    assert_eq!((runs(&back, l), as_it_is(&back, l), upkeep(&mut back)), ([true, true], was, whole));
+
+    // a city that holds no piece's middle; the load asks once about each piece, though trains cross it both ways
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let seen = asked.clone();
+    ask(Some(Box::new(move |x, _| { seen.borrow_mut().push(x); x > 3100.0 && x < 4900.0 })));
+    let mut past = api_rich();
+    assert!(past.load(&save));
+    assert_eq!(runs(&past, l), [true, true]);
+    // (clear of the crossovers at the ends)
+    let mut middles: Vec<f64> = asked.borrow().iter().map(|x| x.round()).filter(|&x| x > 1000.0 && x < 7000.0).collect();
+    middles.sort_by(f64::total_cmp);
+    assert_eq!(middles, [1133.0, 3000.0, 5000.0, 6867.0], "{:?}", asked.borrow());
+
+    ask(Some(Box::new(|x, _| x > 2500.0 && x < 5500.0)));
     let stop = off.w.net.line_stops(l)[0];
     assert_eq!(off.set_station_upgrade(&[stop], WAITING_ROOM, true), 0, "{}", off.issue_text());
     let room = WAITING_ROOM_COST * UPKEEP_SHARE;
-    assert!(near(upkeep(&mut off)[0], up[0] + room) && near(share(&mut off, l), less + room));
+    assert!(near(upkeep(&mut off)[0], up[0] + room) && share(&mut off, l) == 0.0);
+
+    // a city with only the middle (2021) of the piece under Mid (1500): the line past it stops, one that ends at Mid runs
+    let mut s = double_line();
+    let short = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(short, &[s.west, s.mid], 2, 2, 1, 30.0, 180.0, 0, 0, "S".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
+    let border = load_between(&s.a.save(), Some([2010.0, 2030.0]));
+    assert_eq!([s.line, short].map(|l| runs(&border, l)), [[true, false], [true, true]]);
 }
 
 #[test]

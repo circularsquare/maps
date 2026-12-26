@@ -1069,14 +1069,15 @@ Hovers as a city row's with the country's name. A click opens the country view
 
 **Inactive cities** [T-7505, `game/pickCities.ts`, `map/cityPicks.ts`, `ui/CitiesBar.tsx`; what one is:
 [track-and-service.md](track-and-service.md) 6.5]: a crossed skyline beside the flag (hover "Deactivate cities for
-performance") starts the tool `cities`. It is disabled with no built city. The map fits every built station, and each
-built city is one bubble with its name, all one size, in place of every trip bubble and region button whatever the demand
+performance") starts the tool `cities`. It is disabled with no built city. Each city with a built stop or
+built track is one bubble with its name, the map fits them all, and they are all one size, in place of every trip bubble and region button whatever the demand
 settings and zoom: filled with the theme colour and outlined in white while active, hollow and grey once picked. A name with no clear room shows on hover, or after zooming in. A click or tap on a bubble switches it. The
 bubbles are page elements, so the player's bubble size and opacity leave them alone.
 The dashed box at the top right of the bar switches dragging from panning to drawing a box. Shift-drag draws one either way.
 On release, every visible bubble centred inside the box becomes inactive, or active if all inside were already inactive.
 An empty box changes nothing. Esc drops a box in progress before leaving the tool.
-The bar says how many cities and lines will be inactive, which of those lines also stop in active cities
+The bar says how many cities and lines will be inactive (a line that only runs through a picked city too), which of those
+lines also stop in active cities
 (five bullets, then "+4 more") and which active cities will have no running line left. "Deactivate all" turns to
 "Activate all" once every city is picked. "Save and reload" works once the pick differs from the cities inactive now, and
 is the only thing that applies it (`reloadIntoGame({ inactive })`); Cancel, Esc, the cross or another tool drops the pick.

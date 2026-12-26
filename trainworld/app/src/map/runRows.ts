@@ -146,6 +146,16 @@ export function backPathOf(rr: RunRows | undefined): number[] {
   return rr && rr.back.length ? foldPath(rr.back, backPaths, rr) : NO_PATH;
 }
 
+/** The pieces whose middle the line's trains reach, going either way: a line may turn on a piece short of it. A mirrored
+ * run's rows back have the same windows. */
+export function piecesReached(rr: RunRows | undefined): Set<number> {
+  const out = new Set<number>();
+  for (const rows of rr ? [rr.own, rr.back] : []) {
+    for (let i = 0; i < rows.length; i += ROW) if (rows[i + 2] <= 0.5 && rows[i + 3] > 0.5) out.add(rows[i]);
+  }
+  return out;
+}
+
 /** Whether the line's trains run on track `track` of `piece`. A mirrored run's rows back are not sent: on a pair drawn
  * as one they take the other track. */
 export function runsOnTrack(rr: RunRows, piece: number, track: number): boolean {

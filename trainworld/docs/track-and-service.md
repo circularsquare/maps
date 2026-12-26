@@ -3041,18 +3041,21 @@ track wakes neither profiles nor demand until it is constructed, except a line p
 which may show a preview. Edit timings: notes/T-050.md. A save holds PIs, nodes, stations and
 lines; its format is in [architecture.md](architecture.md) 11.
 
-**Inactive cities** (T-7505). A line runs only if it is built and none of its stops is in an inactive city, on either
-way. An inactive city's people and stations take no part in trips, and what is built there costs nothing to keep, in the
-network's upkeep and in the share of a line that runs through alike: the track model leaves it out of both
+**Inactive cities** (T-7505). A line runs only if it is built and, on either way, has no stop in an inactive city and
+has no track there, crossovers at its ends included (`inactive::line_inactive`; the page's `lineCities`). A piece of track over a
+border is in the city its middle is in, and a line has track there once its trains reach that middle: one that ends at a station
+short of it keeps running, and that end of the piece costs it nothing.
+A bus line's track is its busways: on ordinary road it may drive through. An inactive city's people and stations take no part in trips, and what is built there costs nothing to keep, in the
+network's upkeep and in the lines' shares alike: the track model leaves it out of both
 (`edge_upkeep`, `upkept_station`, `inactive::bus_paid`: a bus route by the middle of each 200 m or so of its road). The
 player picks them from the Cities tab ([ui-panels.md](ui-panels.md#cities-tab)). The list is stored once, in the save
 (`SaveHeader.inactive`, left out when empty), and changes only at a reload:
 `leave` with `inactive` writes the save with the new list, and the game opens with it (`game/inactiveCities.ts`,
-`workers/clockInactive.ts`). The track model asks the app about each stop as it builds a line (`track/inactive.rs`), so
-an edit that gives a line a stop there stops it, and undo runs it again. `LineSvc::built` is the line's plan all
-constructed; `running` is `built` and no stop in an inactive city. A line that is built but not running keeps its route,
+`workers/clockInactive.ts`). The track model asks the app about each stop and each piece of track as it builds a line (`track/inactive.rs`), so
+an edit that gives a line a stop or track there stops it, and undo runs it again. `LineSvc::built` is the line's plan all
+constructed; `running` is `built` and no stop or track in an inactive city. A line that is built but not running keeps its route,
 timetable and trains (cars needed count every built line), takes no room on shared track, and its status is
-"inactive". Its trains stay reserved until its city is active again: a line on headways is counted again on every load,
+"inactive". Its trains stay reserved until every city it runs through is active again: a line on headways is counted again on every load,
 but an inactive one never for fewer (`LineSvc::inactive`). Building there costs the normal price, a loan goes on, and earned achievements stay. A place's city is the
 one zone boundaries give it (`placeAt`), a piece of track's the one its middle is in. An inactive city with nothing
 left in it leaves the list at the next load. The save keeps what it remembers of an inactive city's detail and trip-worker

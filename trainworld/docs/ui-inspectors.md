@@ -453,8 +453,8 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   row it reads the line's issue (`NoLapBack` with the `LoopDirection` row, `NoWayBack` as "Trains can't
   turn back at the end of this line", else "No route between these stops"). The broken line summary omits distance.
   The panel shows a muted suggestion below the fault, also last in the alert and map hovers.
-  Try a crossover next to the station for a turn-back, both ways for one-way track, or rebuilding
-  track or changing stops for an unknown cause. Gaps and the loop direction control need no suggestion.
+  Try a crossover next to the station for a turn-back, changing track direction in Direction view for
+  one-way track, or rebuilding track or changing stops for an unknown cause. Gaps and the loop direction control need no suggestion.
   The line panel alerts only
   on what is certainly wrong (the line is broken, or full track holds trains back). A long detour gets
   a muted row under the title with no warning sign. It names both stops, compares distances and offers

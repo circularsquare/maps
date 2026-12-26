@@ -1,7 +1,7 @@
 //! Cash, the fleet, running costs, upkeep and the quotes for what an edit costs.
 
 use super::*;
-use crate::track::inactive::{bus_paid, inactive_at};
+use crate::track::inactive::{bus_paid, edge_inactive, inactive_at};
 use crate::track::net::ConstructionBill;
 
 /// Pieces shorter than this (m) set no stretch's limit when longer ones are on it (`line_stretch_speeds`).
@@ -600,12 +600,6 @@ fn fleet_price(buy: [u32; FLEETS]) -> f64 {
     (0..FLEETS).map(|k| buy[k] as f64 * FLEET_ROWS[k].price).sum()
 }
 
-/// Whether an edge's middle, halfway between its two nodes, is in an inactive city (the app's `edgeZone`).
-fn edge_inactive(n: &Network, e: usize) -> bool {
-    use crate::track::frame::{canon_x, wrap_dx};
-    let (a, b) = (n.edge_a[e] as usize, n.edge_b[e] as usize);
-    inactive_at(canon_x(n.node_x[a] + 0.5 * wrap_dx(n.node_x[b] - n.node_x[a])), 0.5 * (n.node_y[a] + n.node_y[b]))
-}
 /// A constructed edge's upkeep a game day, US$M; None for blueprint and in an inactive city.
 pub(super) fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
     (n.edge_alive[e] && n.edge_built[e] && !edge_inactive(n, e))

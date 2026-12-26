@@ -66,7 +66,7 @@ export const LINE_COL = {
   lapM: 22,
   turnEnds: 23,
   stopDwellS: 24,
-  built: 25, // running, or stopped only because it stops in an inactive city
+  built: 25, // running, or stopped only because it runs through an inactive city
 } as const;
 
 /** `TrackApi::preview_station_pick` rows past `ok`: 3-number header (`joined`, `count`, `island`), then 8 numbers per track. */

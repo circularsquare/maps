@@ -10,7 +10,7 @@ import { type DragBox, insideBox } from "./dragBox";
 import { suppressTap } from "./touch";
 import { mapShade, tool } from "../game/ui";
 import { tPlace } from "../i18n/places";
-import { locateAllCities, playerMovedCamera } from "../ui/locate";
+import { locatePlaces, playerMovedCamera } from "../ui/locate";
 import { BoxGrid } from "./labelLayout";
 import { hiddenOnGlobe } from "./live";
 
@@ -110,7 +110,7 @@ export function startCityPicks(map: MlMap, box: DragBox) {
       map.resize();
       if (!on || !pickingCities.peek()) return;
       playerMovedCamera();
-      locateAllCities();
+      locatePlaces(picks.map((p) => p.at));
       // a narrow screen can't hold cities half a world apart, and between them there may be none: the biggest then
       if (picks.length && picks.every((p) => p.el.hidden)) map.jumpTo({ center: picks[0].at });
     });
