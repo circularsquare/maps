@@ -110,6 +110,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7920 [P2] {L:loading} A second save never gets the first one's numbers
   - Context: Review of T-7914 (12-26), by reading: figures stay in memory when a save is opened over another without a reload, and many readers don't check whose they are; the old riders also reach the new game's trains. Older than T-7914. 0.5.2 keeps the map blank there, as live. Review: artifacts/trainworld/review/t7914-T-7914-direct2-neon.md, problems 1 to 4.
   - Goal: One check at the source; a second save then shows its bubbles as early as the first
+- T-7937 [P3] {L:loading} The game starts on a slow or broken connection
+  - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 24 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
+  - Goal: A download that stalls is tried again, and the player is told what is happening
+  - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -172,6 +176,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
+- T-7935 [P2] {L:edit-speed} A stop click that lays a crossover is quick
+  - Context: Connor's Boston, line 50 at station 4991, automatic crossovers on (the default): an ordinary stop click takes 22 s, 0.3 s with them off. Nearly all of it is laying the crossover: half searches, half working the network out again after each. Track lead traces it and writes the plan.
+  - Goal: Such a click answers in under about 2 seconds, with the same answer
+  - Other: to repeat: node artifacts/trainworld/scratch/t7912lead/pclick.mjs connor 50:4991:0:1
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -473,6 +481,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
+- T-7934 [P3] {L:map-look} Built busways have darker round patches where pieces meet
+  - Context: The see-through road is drawn twice where two pieces overlap, so any built busway shows it from about zoom 16. Seen while landing T-7924, on master too (artifacts/trainworld/scratch/t7924/cmp/tree_built_16.5.png).
+  - Goal: A built busway is one even shade along its length
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -796,10 +807,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7931 [P1] {L:landings} Cores are shared by real use, not reserved (taking, 2026-12-26, agent t7931)
-  - Context: Anita 12-26, asked before. T-7551 only drops claims that do almost nothing for 10 minutes. On 12-26 all 14 cores were reserved and 5 to 7 used by those jobs, with others waiting: game checks reserve 3 and use about 1, Rust builds use about 2, each on cores nobody else may use. Being planned.
-  - Goal: Jobs start whenever the 14 job cores really have room, Anita's 2 stay free, and timing runs still get cores to themselves
-  - Other: notes/T-7551.md
+- T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
+  - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
+  - Goal: cores.py has one way of working
+  - Other: notes/T-7931-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
