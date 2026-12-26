@@ -149,17 +149,19 @@ Extend existing functions in `wasm/rebuild_tests.rs` (fixtures `run_with_joints`
   1: same pieces refused, none without a reason, the 550 split by shape. 2: a piece accepted on master and refused now is a stop and report.
 - Commands: `agent_cargo.py test`; `npm run check --prefix trainworld/app` and one game run with a screenshot (1 and 3); `gates.mjs`.
 ## Order
-**2 can't go before 1:** it rewrites the same functions (`prune`, `plan_edges`) on top of 1's record. But 1 no longer touches `blueprintBox.ts`,
-so 1 needn't wait for t7815, and 2 follows it. Only 3 waits for t7815. All three share `rebuild.rs` with t7738, which changes only
-`rebuild_pieces` there but declared `rebuild_parts`, a name T-7799 removed. `overlap.mjs` counts that as the whole file and refuses the launch
-until t7738 lands or its row names `rebuild_pieces`.
-## File lists for `--files` (`brief.py` refuses a plan with more than one block of its own, so there is none here)
-**Landing 1** (about 80 min, Astra: app code; when t7738 allows it)
-`trainworld/sim/src/track/wasm/rebuild.rs#Plan#culprits#blamed_pieces#prune#plan_edges#rebuild_quote,trainworld/sim/src/track/wasm/links.rs#set_edges_kind#set_edges_level,trainworld/sim/src/track/wasm/rebuild_tests.rs#t4483_retyping_rail_leaves_monorail_alone#the_whole_run_rebuilds_as_a_viaduct_for_its_full_price#beyond_of#one_refused_piece_does_not_leave_the_rest_ramping_at_every_node#rebuilds_between_rail_and_tram,trainworld/app/src/game/rebuild.ts#REFUSALS#RebuildQuote#fetchRebuildQuote,trainworld/app/src/game/issues.ts#use#onTram#currentSpec#TEXT#platformRoom#describeIssue#describeIssues,trainworld/app/src/game/world.ts#refusalText,trainworld/app/src/game/blueprintPick.ts#levelPicked#kindPicked#sayPicked`
-**Landing 2** (about 90 min, Neon: sim only; right after 1)
-`trainworld/sim/src/track/wasm/rebuild.rs#Beyond#ramp_in#ramp_in_at#beyond#cornerless#edge_ops#prune#culprits#groups#plan_edges,trainworld/sim/src/track/wasm/rebuild_tests.rs#ramps_beyond_a_rebuilt_piece#one_refused_piece_does_not_leave_the_rest_ramping_at_every_node#run_with_joints,trainworld/docs/track-and-service.md,trainworld/docs/ui-building.md`
-**Landing 3** (about 70 min, Astra; after 2 and t7815)
-`trainworld/sim/src/track/net/stations.rs#station_at_end,trainworld/sim/src/track/wasm/rebuild.rs#beyond#rebuild_plan,trainworld/sim/src/track/wasm/rebuild_tests.rs#ramps_beyond_a_rebuilt_piece#stations_on_the_picked_track_move_with_it_unpicked,trainworld/app/src/game/rebuild.ts#RebuildQuote#fetchRebuildQuote,trainworld/app/src/map/blueprintBox.ts#BlueprintBox,trainworld/docs/track-and-service.md,trainworld/docs/ui-building.md`
+Landings 1 and 2 are on master (123e174ff, d193d52d7), and so is t7815. Landing 3 is left: about 70 min, and it waits for nothing.
+Read on master 12-25: landing 2's function for the platform reaching in over the joint is `end_reach`, which `ramp_in_at` already uses, so `beyond` gets it through `ramp_in`. `red` still has its one reader, `refreshHighlight`.
+
+## Production files (landing 3)
+
+- trainworld/sim/src/track/net/stations.rs#station_at_end
+- trainworld/sim/src/track/wasm/rebuild.rs#beyond#Beyond#Run#rebuild_plan
+- trainworld/sim/src/track/wasm/rebuild_tests.rs#ramps_beyond_a_rebuilt_piece#stations_on_the_picked_track_move_with_it_unpicked
+- trainworld/app/src/game/rebuild.ts#RebuildQuote#fetchRebuildQuote
+- trainworld/app/src/map/blueprintBox.ts#BlueprintBox
+- trainworld/docs/track-and-service.md, trainworld/docs/ui-building.md, trainworld/changelog/next.json
+
+## Notes
 
 Minutes are guesses from similar fixes, launch to landing: T-7207 78 (+33 lines), T-7197 83 (+99), T-7435 102 (+98).
 **Not asked for (idea, not in the build):** with plain selecting, show the new level's colour on the map while choosing, as the Select tool does.

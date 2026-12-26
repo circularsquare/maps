@@ -17,12 +17,12 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 
 | What | Where it is | My next step |
 |---|---|---|
-| **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | landing 1 building (agent t7868) | none; landing 2, joining saves already cut on load, checked, goes into 0.5.2 right after landing 1 |
-| **T-7864**: a click with exact stops changes one stop; ends where trains turn | plan passed its third check, handed over 12-25; two landings after T-7863, both in one release | none; look at her Krakow line's ends when landing 2 is in |
-| **T-7863**: exact stops on a loop | planned and checked, after T-7764 | none |
+| **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | both landings on master 12-25 | look at its screenshots before she tests |
+| **T-7864**: a click with exact stops changes one stop; ends where trains turn | plan passed its third check, handed over 12-25; two landings after T-7863 and T-7859 (same functions), both in one release | none; look at her Krakow line's ends when landing 2 is in |
+| **T-7863**: exact stops on a loop | building 12-25 (agent t7863) | none |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
-| **T-7434**: track drawn exactly over another is refused (her 12-25: "ok i think this should reject") | plan checked 12-25, handed over: P3, after T-7868 | none. + joining a double by itself is not built ("kinda on the plyaer"); don't bring it up again unless players do. Then T-6660, and T-7418 (first read her 12-20 "keep the refusal", a-2026-12-20-21: it may settle it) |
+| **T-7434**: track drawn exactly over another is refused (her 12-25: "ok i think this should reject") | plan checked 12-25, handed over: P3, can start | none. + joining a double by itself is not built ("kinda on the plyaer"); don't bring it up again unless players do. Then T-6660, and T-7418 (first read her 12-20 "keep the refusal", a-2026-12-20-21: it may settle it) |
 | Rest of **T-7751**: one answer for crossovers | not designed; after T-7727 landing 2 | design; first what it costs on the Seoul save |
 | **T-7782, T-7781, T-7783**: waypoints as stops | T-7782 planned | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
 | **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
@@ -31,7 +31,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | Poland "parted rails", Boston 233 "drawn gap" (red strips tour) | page's drawing only, sim rows agree to 0.5 m | look again on the next 8800; a task only if still there |
 | No task until a save shows it: Seoul line 6 "1/1 trains an hour", fanassymic's bypass on a running line, javer's crossover that can't be removed, Boston 126 "routed rows apart" | reports judged 12-25 | none; reopen on a save |
 
-Building or landing with the orchestrator, nothing for me: T-7764, T-7727 landing 2, T-7847 landings 2 and 3, T-7860, T-7806 landing 3, T-7862, T-7869 (after T-7764), and `trackAt` giving -1 on built track.
+With the orchestrator, nothing for me (file lists read against master 12-26, order sent; her 23:55: don't hold work back for not being in 0.5.2): T-7878, T-7847 landing 2, T-7806 landing 3 and T-7434 can start, T-7727 landing 2 after T-7881 and T-7777. Also T-7860, T-7862, T-7869, and `trackAt` giving -1 on built track.
 
 ## Settled, don't ask again
 

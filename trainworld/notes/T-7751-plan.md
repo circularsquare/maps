@@ -1,5 +1,7 @@
 # T-7751 landing 1: a broken line runs again once its missing track is built
 
+**Built and on master (6e1aa9084, 12-25). Nothing here is left to launch.** Its last check is `T-7751-check.md`, pass with fixes; `check1` and `check2` (FAIL) read the two earlier versions.
+
 Written 2026-12-25 by the track lead from the code and replays on master's build (af9cf1bb1). Third version. The first laid the crossover together with the track, before the track's joins exist (`T-7751-check1.md`). The second set the line's stops again after the drawing; that path can take the drawing back when the line still can't run, and refills runs the player picked (`T-7751-check2.md`). This one keeps the second's order (the drawing first, the repair after, one undo) and repairs with `relay_broken`, which station edits already use and which leaves nothing behind when it fails. Its check passed with three small fixes, taken in (`T-7751-check.md`).
 One landing, about 60 min, Claude Opus. **It can start now**: its only code file is `wasm/draw.rs` (and a test file), which no plan or tree of T-7727, T-7764, T-7847, T-7852 or T-7806 has (12-25). It calls `relay_broken` in `wasm/turns.rs`, which T-7727 landing 1 is editing: whichever lands second rebases. The rest of T-7751 stays in `T-7751.md`. Paths are under `sim/src/track/` unless they start with `app/` or `docs/`.
 

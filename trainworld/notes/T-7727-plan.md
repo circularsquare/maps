@@ -42,23 +42,31 @@ Pricing both together needs the one search of the old B1. **That is left to T-77
 **What the player sees** (Auto-build on): Shift and a click on a track adds the waypoint, and a crossover that saves over 20 s appears with it, already in the hover. Turning a line's end does the same. It is paid on leaving Edit stops, with today's "Built 1 crossover for $X".
 Auto-build off: a stop goes in on existing track where it can. No string is added or changed.
 
-## Production files
+## Production files (landing 2; landing 1 is on master)
 
-- trainworld/sim/src/track/wasm/turns.rs, trainworld/sim/src/track/wasm/crossovers.rs, trainworld/sim/src/track/wasm/vias.rs, trainworld/sim/src/track/wasm/platforms.rs
-- trainworld/sim/src/track/wasm/stop_places.rs, trainworld/sim/src/track/wasm/lines.rs, trainworld/sim/src/track/wasm/order_table.rs
-- trainworld/app/src/workers/editTraits.ts, trainworld/docs/track-and-service.md, trainworld/docs/track-rules.md, trainworld/changelog/next.json
-
-## After T-7851 lands
-
-One line of the detour module (`DETOUR_TIME_S` readable in all of `track::wasm`), made only once T-7851, which holds that file, is on master and the tree is rebased. Until then, a local copy of the value.
+- trainworld/sim/src/track/wasm/vias.rs#add_line_via#add_line_via_at#put_line_via#via_slot#ViaSlot#ViaAsk
+- trainworld/sim/src/track/wasm/stop_places.rs#add_stop_with
+- trainworld/sim/src/track/wasm/copy.rs#named
+- trainworld/sim/src/track/net.rs#Issue
+- trainworld/sim/src/track/wasm/vias_tests.rs#t6910_via_path_is_the_click#t6022_unreachable_waypoint_breaks_line#one_way_bypass_routes_matching_direction_only_and_never_loops#t7618_a_waypoint_click_builds_what_its_hover_showed
+- trainworld/sim/src/track/wasm/turns_tests.rs#t7447_a_waypoint_counts_only_where_trains_reach_it
+- trainworld/app/src/workers/clockEdits.ts#applyInner#viaWhy
+- trainworld/app/src/workers/protocolEdits.ts#EditOp
+- trainworld/app/src/game/issues.ts#TEXT
+- trainworld/app/src/map/lineTool.ts#viaRefused
+- trainworld/app/src/i18n/context.json, trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/messages/ar.json, trainworld/app/src/i18n/messages/ca.json, trainworld/app/src/i18n/messages/de.json, trainworld/app/src/i18n/messages/es.json, trainworld/app/src/i18n/messages/fr.json, trainworld/app/src/i18n/messages/id.json, trainworld/app/src/i18n/messages/it.json, trainworld/app/src/i18n/messages/ja.json, trainworld/app/src/i18n/messages/ko.json, trainworld/app/src/i18n/messages/pl.json, trainworld/app/src/i18n/messages/pt.json, trainworld/app/src/i18n/messages/ru.json, trainworld/app/src/i18n/messages/tr.json, trainworld/app/src/i18n/messages/zh-Hans.json, trainworld/app/src/i18n/messages/zh-TW.json, trainworld/app/src/i18n/sources/ar.json, trainworld/app/src/i18n/sources/ca.json, trainworld/app/src/i18n/sources/de.json, trainworld/app/src/i18n/sources/es.json, trainworld/app/src/i18n/sources/fr.json, trainworld/app/src/i18n/sources/id.json, trainworld/app/src/i18n/sources/it.json, trainworld/app/src/i18n/sources/ja.json, trainworld/app/src/i18n/sources/ko.json, trainworld/app/src/i18n/sources/pl.json, trainworld/app/src/i18n/sources/pt.json, trainworld/app/src/i18n/sources/ru.json, trainworld/app/src/i18n/sources/tr.json, trainworld/app/src/i18n/sources/zh-Hans.json, trainworld/app/src/i18n/sources/zh-TW.json
+- trainworld/docs/track-and-service.md, trainworld/docs/track-rules.md, trainworld/changelog/next.json
 
 ## 3. Landing 2: a waypoint that can't be reached goes in (about 60 min, after landing 1)
 
-Files: `wasm/vias.rs`, `wasm/copy.rs` (`named` gets `ViaFull`, so it is put to its line), `wasm/stop_places.rs`, `wasm/platforms.rs`, `wasm.rs`, `net.rs`, `app/src/workers/clockEdits.ts`, `app/src/workers/protocolEdits.ts`, `app/src/game/issues.ts`, `app/src/map/lineTool.ts`, i18n. T-7785 (a waypoint on a broken line survives a save) is on master.
+Files: the block above, read on master 12-25. `platforms.rs` and `wasm.rs` need no change: `commit_unrouted` is called as it is, and a refusal's name comes from `Issue` itself.
 
 1. **No way at all**: the waypoint goes in on the hop with the least `via_hop_added_m`, through `commit_unrouted`, and the line shows as broken with a stop's words. The hover draws no route.
-   Still refused, each with its own `Issue`: every hop it could go in holds 4 already (`ViaFull`); it was added from a row of one direction and the track only runs the other way (`OneWayReach`). `LinePath` no longer comes from a waypoint, so `viaRoute`, `ViaRoute` and `viaWhy` go.
+   Still refused, each with its own `Issue`: every hop it could go in holds 4 already (`ViaFull`); it was added from a row of one direction and the track only runs the other way (`OneWayReach`). `LinePath` no longer comes from a waypoint, so `viaRoute`, `ViaRoute` and `viaWhy` go (the string from every language file).
+   What still answers `LinePath` is a click that no longer fits the line (a hop or waypoint gone since), as for a stop. `viaRefused` in `lineTool.ts` falls back to `tools.stopFailed`, as stops do there.
+   New string for `ViaFull`: "There can be at most 4 waypoints between two stops." `OneWayReach` has its words.
 2. **The chosen place can't be built**: `add_stop_with`'s loop over the next places becomes one function that takes candidate lines, used by both.
+   Where none of the places can be built, for want of room for a crossover too, the waypoint goes in at the first and the line shows as broken, as a stop does (`finish_line_edit`).
 3. Auto-build off and the waypoint needs a crossover: the game asks, as today.
 4. Known edge: 10 to 60 m from a dead end's end one track finds no way (T-7447). Refused today, it will go in and stop the line. Undo or moving it mends that.
 

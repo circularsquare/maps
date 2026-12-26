@@ -1,5 +1,7 @@
 # T-7751, small landing: a direction change doesn't warn about a line it fixes
 
+**Built and on master. Nothing here is left to launch.**
+
 Written 2026-12-25 by the track lead. One landing, about 30 min, Claude Sonnet. Found by the tester on 8800 (89e84d208). Everything else in T-7751 stays open.
 
 ## What is wrong

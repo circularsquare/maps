@@ -35,6 +35,16 @@ Still allowed, unchanged:
 
 **Old saves:** a save may hold such a pair. Loading must not drop, refuse or stop anything because of it, and an edit elsewhere must still go through. First step: count the pairs on the held saves. If a line runs on one, say so in the report; nothing is converted. The check read the code: load doesn't validate, and an edit elsewhere filters out what was there before. Two readers take every crossing without looking at its kind (`stations.rs`, `shift.rs`), so a station put over such a pair would meet a crossing in its middle: skip overlaps there.
 
+## Production files
+
+- trainworld/sim/src/track/net/derive.rs#find_crossings
+- trainworld/sim/src/track/net/stations.rs#check_station
+- trainworld/sim/src/track/net/stations/shift.rs#span_obstacles
+- trainworld/sim/src/track/wasm/connect_tests.rs#t6186_two_singles_double_to_double_make_one_double
+- trainworld/changelog/next.json
+
+T-7868 is on master, so this waits for nothing (read 12-26).
+
 ## Tests
 
 Extend `t6186_two_singles_double_to_double_make_one_double` (R70, three tests now): a single split into a double at both ends, a second single over it, straight, curved and under 50 m, tracks picked and not: refused as `CrossingOverlap`, nothing laid. Beside it, a passing loop drawn by hand between the same two ends, a short one too, is laid.

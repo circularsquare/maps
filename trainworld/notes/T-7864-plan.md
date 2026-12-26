@@ -95,7 +95,7 @@ One row more in a table meant to shrink (goal Track 8); she approved the row its
 
 Landing 1. When it is in, the list under "Files of landing 2" takes this block's place.
 
-- trainworld/sim/src/track/runs.rs#remove_at#drop_station#drop_stops_where#ring#cut
+- trainworld/sim/src/track/runs.rs#remove_at#drop_station#drop_stops_where
 - trainworld/sim/src/track/vias.rs#rehop_vias
 - trainworld/sim/src/track/wasm/platforms.rs#plan_click#add_exact_stop_after#remove_exact_stop#move_visit#pin_with_twin#slot_fits
 - trainworld/sim/src/track/wasm/lines.rs#stop_passed#stopped_at#one_way_stop_in#slot_cand#removal_runs_in
@@ -107,7 +107,7 @@ Landing 1. When it is in, the list under "Files of landing 2" takes this block's
 - trainworld/docs/track-and-service.md (Exact stops)
 - trainworld/docs/track-rules.md (R48)
 
-`ring` and `cut` are new functions.
+`ring` and `cut` are new functions in `runs.rs`, left out of the list because `overlap.mjs` takes an unknown name as the whole file.
 
 ## Files of landing 2
 

@@ -1,7 +1,7 @@
 # T-7878: platforms as narrow as 4 m, and less room needed past them
 
 Anita 12-25: "yeah lets look into why we keep 20m clear. i think we could also potentially go with that 4m min width. i guess applied to all platforms, so also like side platforms in bundles." and "we dont have to
-solve their exact case, just trying to generally get this to be a bit more forgivign." Her yes to this plan, told in plain words, 12-25 23:31: "ok soudns good. lets do it :)". Checked 12-25 (`notes/T-7878-check.md`: pass with fixes, taken in; three Helium reads: saves and readers taken in, undo found nothing). Background and figures: `notes/T-7878.md`. After T-7863, T-7864, T-7868. One landing.
+solve their exact case, just trying to generally get this to be a bit more forgivign." Her yes to this plan, told in plain words, 12-25 23:31: "ok soudns good. lets do it :)". Checked 12-25 (`notes/T-7878-check.md`: pass with fixes, taken in; three Helium reads: saves and readers taken in, undo found nothing). Background and figures: `notes/T-7878.md`. One landing. It waits for nothing: T-7868 is on master, and T-7863 and T-7864 change no function named here (read 12-25).
 
 ## Why 20 m
 
@@ -80,18 +80,20 @@ Screenshots for Anita: an island squeezed in at 8 m, beside a normal one.
 ## Production files
 
 - trainworld/sim/src/track/params.rs#PLATFORM_STRIP_M#SPREAD_CLEAR_M#PLATFORM_STRIP_MIN_M
-- trainworld/sim/src/track/net/spread.rs#spread_groups#spread_shifts_with_nodes#spread_of_with_nodes
+- trainworld/sim/src/track/net/spread.rs#spread_groups#spread_shifts_with_nodes#spread_of_with_nodes#throat#spread_affected_by#spread_group
 - trainworld/sim/src/track/net/spread/lanes.rs#deficit#solve_shifts#strips_clear#spread_delta#beside_delta
-- trainworld/sim/src/track/net/spread/parting.rs#together
+- trainworld/sim/src/track/net/spread/parting.rs#together#seam_choice#even_profile#first_even
 - trainworld/sim/src/track/net/spread/way.rs#even_stop
+- trainworld/sim/src/track/net/stations/shift.rs#platform_shift
+- trainworld/sim/src/track/addtrack.rs#piece_reach
 - trainworld/sim/src/track/wasm/across.rs#pick_shifts#station_pick_with
 - trainworld/sim/src/track/wasm/stations.rs#preview_station_pick
 - trainworld/sim/src/track/net/beside.rs#beside#carry_platform_strip
 - trainworld/sim/src/track/wasm/wedge.rs#island_stretch#is_narrow_wedge
-- trainworld/sim/src/track/wasm/spread_tests.rs
-- trainworld/sim/src/track/wasm/offset_tests.rs
-- trainworld/sim/src/track/wasm/edit_table_tests.rs
-- trainworld/sim/src/track/wasm/beside_tests.rs
+- trainworld/sim/src/track/wasm/spread_tests.rs#t6661_island_keeps_room_along_the_whole_taper#assert_island_room#t6443_tracks_to_loose_ends_stay_wide_all_or_none#t6769_both_orders_give_the_same_gap#t6554_passing_window_half_m_from_neighbor_platform_accepted#t7207_a_platform_facing_a_beside_track_moves_nothing#t7197_a_blueprint_platform_between_new_tracks_pushes_the_outer_one#t4940_short_of_room_the_s_is_shorter_and_slower#t3976_side_on_a_quads_middle_two_pushes_the_outer_two_6_m#t6769_station_edits_keep_or_take_the_room#t6566_island_on_built_double_holds_until_construct
+- trainworld/sim/src/track/wasm/offset_tests.rs#passing_count_joint
+- trainworld/sim/src/track/wasm/edit_table_tests.rs#overlap
+- trainworld/sim/src/track/wasm/beside_tests.rs#t6904_beside_past_a_branch_keeps_the_start_side
 - trainworld/docs/track-and-service.md (Platforms take room; Joined island platforms)
 
 ## Estimate
