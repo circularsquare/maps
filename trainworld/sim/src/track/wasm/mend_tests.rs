@@ -1462,8 +1462,12 @@ fn t7118_her_warsaw_joints_heal_on_load() {
         assert!(missing.pairs.iter().any(|&(n, _)| n == node), "unhealed load finds n{node}: {:?}", missing.pairs);
         assert!(skipped.w.net.track_on(ea, end, slot).is_none(), "n{node} e{ea} slot {slot} stays cut when heal is skipped");
     }
+    // T-7847: line 6 has a detour, and only the healed joints give `relay_detours` a shorter way for it.
+    let trip_m = [&healed, &skipped].map(|a| a.stored_trip(6).1);
+    assert!(!healed.line_broken(6) && !skipped.line_broken(6), "line 6 runs in both loads");
+    assert!(trip_m[0] < 80_000.0 && trip_m[1] > 94_000.0, "line 6's round trip, healed and not: {trip_m:?} m");
     for l in 0..healed.w.net.line_count() as u32 {
-        if healed.w.net.line_ok(l) {
+        if healed.w.net.line_ok(l) && l != 6 {
             assert_eq!(healed.w.net.line_path(l), skipped.w.net.line_path(l), "line {l} path unchanged");
             assert_eq!(healed.w.net.back_path(l), skipped.w.net.back_path(l), "line {l} back path unchanged");
         }
