@@ -4278,9 +4278,6 @@
     },
     "parked": "2026-10-19T22:16:38",
     "shipped": "2026-10-19T23:13:13"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the plan's whole units hold more people than the FUA, which only widens the playable area; no neighbouring pack overlaps (orchestrator, DECISIONS 2026-10-19)"
    }
   },
   {
@@ -4770,9 +4767,6 @@
     },
     "parked": "2026-10-19T22:24:35",
     "shipped": "2026-10-19T23:14:54"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the plan's whole units hold more people than the FUA, which only widens the playable area; no neighbouring pack overlaps (orchestrator, DECISIONS 2026-10-19)"
    }
   },
   {
@@ -5020,9 +5014,6 @@
     },
     "parked": "2026-10-19T22:31:09",
     "shipped": "2026-10-19T23:17:37"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the plan's whole units hold more people than the FUA, which only widens the playable area; no neighbouring pack overlaps (orchestrator, DECISIONS 2026-10-19)"
    }
   },
   {
@@ -5408,9 +5399,6 @@
     },
     "parked": "2026-10-19T22:35:26",
     "shipped": "2026-10-19T23:19:31"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the plan's whole units hold more people than the FUA, which only widens the playable area; no neighbouring pack overlaps (orchestrator, DECISIONS 2026-10-19)"
    }
   },
   {
@@ -5470,9 +5458,6 @@
     },
     "parked": "2026-10-19T22:31:09",
     "shipped": "2026-10-19T23:17:37"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the plan's whole units hold more people than the FUA, which only widens the playable area; no neighbouring pack overlaps (orchestrator, DECISIONS 2026-10-19)"
    }
   },
   {
@@ -7109,9 +7094,6 @@
      "why": "Kreis Mettmann (0.47M: Ratingen, Velbert, Hilden, Langenfeld, Monheim) is the ring of towns between Düsseldorf and Wuppertal, both in Düsseldorf's metro, which wraps most of it; 60% of its commutes cross its line (20th worst of 4,830). It is one NUTS-3 unit, so it cannot be split between neighbours; it joins Düsseldorf's metro whole. Wuppertal's FUA (1178), whose city the metro already holds, joins Düsseldorf's in source.fua, so pop_vs_fua reads about 1.12 instead of 2.07 (today 1.59 under a relaxation, which can then go)."
     },
     "rebuilt_for": "T-7774"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the plan's four units hold 1.66M against a 1.0M FUA, a real difference (Anita, DECISIONS 2026-10-19)"
    },
    "run": {
     "run_batch": "20261224-214701",
@@ -9267,9 +9249,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jingjinji",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:26:10",
@@ -10940,9 +10919,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangdong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:22:30",
@@ -11674,9 +11650,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "chongqing",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:27:06",
@@ -12099,9 +12072,6 @@
       "top_school_cell_pupils 6056.9365234375"
      ]
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -12200,9 +12170,6 @@
     "fua": [
      1141
     ]
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Taiwanese metro is whole townships round a GHSL urban area (FUA), as China's are, so it can hold well over the FUA's people; pop_vs_plan still guards it"
    },
    "run": {
     "run_batch": "20261023-001859",
@@ -12902,9 +12869,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "hubei",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:29:06",
@@ -13126,7 +13090,6 @@
    },
    "solve_region": "sichuan",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -13336,9 +13299,6 @@
      "json_sha256": "670479999bf6dd606290d6039d7e8870f8c435f78455f314d793299376ee3e6d",
      "bin_sha256": "10e80b49368f80db40f6e370fa7fdaea43e6d3c6fcd7dba063aab35fb4656db3"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "whole markaz round Mansoura's FUA: Sinbillawin and Tamy Al-Amdid joined so the metro is one piece (T-3033, T-3671); 1.37 before, about 1.5 with them, as jau, sap and teu"
    }
   },
   {
@@ -13518,9 +13478,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jingjinji",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T12:41:53",
@@ -13763,9 +13720,6 @@
     "parked": "2026-11-03T07:18:53",
     "gated": "2026-11-03T11:17:31",
     "shipped": "2026-11-03T16:17:19"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -13821,7 +13775,6 @@
    },
    "solve_region": "zhejiang",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
    },
    "run": {
@@ -14419,9 +14372,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "liaoning",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T12:48:26",
@@ -14884,8 +14834,7 @@
     "rebuilt_for": "T-6853"
    },
    "gate_relax": {
-    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)",
-    "pop_vs_fua": "GHS-FUA 567 is a 2015 count: GHS-POP 2025 inside its own outline is 6.85M (1.66x), Zarqa included; growth, not extra units (T-6853)"
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
    },
    "run": {
     "run_batch": "20261218-002506",
@@ -15720,9 +15669,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "shaanxi",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:30:47",
@@ -15936,9 +15882,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "fujian",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:31:54",
@@ -16021,9 +15964,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "anhui",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-022103",
     "built": "2026-12-16T02:35:41",
@@ -16235,9 +16175,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "henan",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:32:03",
@@ -16422,9 +16359,6 @@
      "json_sha256": "8e0c40a7aece3e8c89cc976ca530490f3ec1dc390bd4806633f525b1c718fc4f",
      "bin_sha256": "c9db0c481a50e407615ecd5a34369c2faa47dc8c31b61f9424ee3f6df7bae31b"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2697: the metro is its whole governorate (Dammam with Khobar, Dhahran and Qatif; Medina's), against GHS-FUA's built-up part, as Brasilia (T-2437)"
    }
   },
   {
@@ -17328,9 +17262,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "heilongjiang",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T13:14:40",
@@ -18052,9 +17983,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "shandong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:33:11",
@@ -18135,9 +18063,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangxi",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:37:35",
@@ -18283,9 +18208,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jiangxi",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:37:48",
@@ -18739,9 +18661,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "shanxi",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:33:58",
@@ -18908,9 +18827,6 @@
      "bin_sha256": "4967baf6280a9942b12a57e55bd4430f6ba6d489810a57e27e783e52327827a8"
     }
    },
-   "gate_relax": {
-    "pop_vs_fua": "the row holds Tasikmalaya and Ciamis regencies whole around the FUA's 2.46M"
-   },
    "solve_region": "java"
   },
   {
@@ -19019,9 +18935,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "shandong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:35:13",
@@ -19186,9 +19099,6 @@
     "parked": "2026-11-03T07:26:43",
     "gated": "2026-11-03T11:17:32",
     "shipped": "2026-11-03T16:17:22"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -19400,9 +19310,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "fujian",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:36:46",
@@ -19486,9 +19393,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "zhejiang",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:37:55",
@@ -19566,9 +19470,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "zhejiang",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:39:03",
@@ -19762,7 +19663,6 @@
    },
    "solve_region": "hunan",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -19845,9 +19745,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "xinjiang",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T13:59:26",
@@ -20569,9 +20466,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "liaoning",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T13:01:37",
@@ -20649,9 +20543,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jilin",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T12:56:17",
@@ -20797,9 +20688,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jingjinji",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:38:57",
@@ -21116,9 +21004,6 @@
      "task": "T-4364",
      "why": "Taitung's zone (tig, 1.29M) was the Central Range with both foothills, joined by shape across counties because the mountain townships fill the hull (T-2300). It keeps the east coast, Hualien and Taitung counties (0.45M). The west foothills go to the zone each mostly travels with (the merge rule's gravity) and its own county: Kaohsiung's hill districts and Pingtung's plain to Kaohsiung (which holds Pingtung City), Nantou's eleven townships (Puli, Zhushan) to Taichung (which holds Nantou City and Caotun), and Changhua's Ershui with them; Yunlin's east (Douliu, Dounan, Gukeng) to Huwei, making Yunlin one zone. Minxiong (mig) and Chiayi (eai, plan name East District) were two north-south strips over two first-level units: mig the coastal plain of Chiayi County with northern Tainan (Xinying, Madou, Jiali), eai Chiayi City with the hills of Chiayi County and Tainan's inland districts down to Longqi, 20 km from Tainan's centre. After: Chiayi (eai) is Chiayi City and Chiayi County whole (mig retired into it); Tainan's 21 districts from both go to Tainan's metro (taa), which makes it Tainan City whole but for its two Kaohsiung districts as before."
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Taiwanese metro is whole townships round a GHSL urban area (FUA), as China's are, so it can hold well over the FUA's people; pop_vs_plan still guards it"
    },
    "run": {
     "run_batch": "20261126-221410",
@@ -21761,9 +21646,6 @@
     "parked": "2026-11-07T00:45:31",
     "gated": "2026-11-07T01:47:52",
     "shipped": "2026-11-07T05:45:28"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2696: Pretoria's row is the whole City of Tshwane municipality (one unit, 4.0M) against GHS-FUA's built-up part, named Klipgat; as Brasilia (T-2437)"
    }
   },
   {
@@ -21932,9 +21814,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "zhejiang",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:40:47",
@@ -22087,9 +21966,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "fujian",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:45:55",
@@ -22285,9 +22161,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "yunnan",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:46:59",
@@ -22681,9 +22554,6 @@
      "json_sha256": "03d51b893baee9f6401c7b99ffa69386b728de3cf433de4a233e8b538924e30d",
      "bin_sha256": "a20374e5250d59228c719f6996fcdcd18ef31952363e3666b342d6446f44cbd3"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-3764: delta FUA metro rows: GHS-UCDB's 'Dhaka' centre is a 37M blob over the middle of the delta (Cumilla 0.44 of the FUAs it touches), Savar and Kishoreganj 2.0-2.2 of their 2015 FUAs, as T-2111's FUA rows"
    }
   },
   {
@@ -22968,9 +22838,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "shandong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:44:52",
@@ -23344,9 +23211,6 @@
     "parked": "2026-11-20T06:39:09",
     "gated": "2026-11-20T07:40:29",
     "shipped": "2026-11-20T10:20:01"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-3764: a metro of 1.97-3.62M whose GHS-FUA of 2015 holds about half its 2025 people (Sargodha 0.77M, Mardan 1.33M, Hyderabad 2.05M), as T-2111's FUA rows"
    }
   },
   {
@@ -23436,9 +23300,6 @@
      "json_sha256": "35824ab032af5945dd6e06913e3a8abc6b9c6508f452390bc92020eb3cdf8171",
      "bin_sha256": "84d2b54e17e1605fc7b0cf71cabf1d2cb25dd66206e6ec3faa6a79fb3e3a9e30"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the row is the whole Federal District (one municipio, 5,760 km2) and five Goias municipios round it; GHS-FUA holds the built-up part only"
    },
    "solve_region": "centro-oeste"
   },
@@ -23532,9 +23393,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guizhou",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:46:15",
@@ -24147,9 +24005,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "zhejiang",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:47:45",
@@ -24533,9 +24388,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jingjinji",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:47:53",
@@ -26344,7 +26196,6 @@
    },
    "solve_region": "jingjinji",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
    },
    "run": {
@@ -26425,9 +26276,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "gansu",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:47:56",
@@ -26504,7 +26352,6 @@
    },
    "solve_region": "jingjinji",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -26650,9 +26497,6 @@
      "why": "Taitung's zone (tig, 1.29M) was the Central Range with both foothills, joined by shape across counties because the mountain townships fill the hull (T-2300). It keeps the east coast, Hualien and Taitung counties (0.45M). The west foothills go to the zone each mostly travels with (the merge rule's gravity) and its own county: Kaohsiung's hill districts and Pingtung's plain to Kaohsiung (which holds Pingtung City), Nantou's eleven townships (Puli, Zhushan) to Taichung (which holds Nantou City and Caotun), and Changhua's Ershui with them; Yunlin's east (Douliu, Dounan, Gukeng) to Huwei, making Yunlin one zone. Minxiong (mig) and Chiayi (eai, plan name East District) were two north-south strips over two first-level units: mig the coastal plain of Chiayi County with northern Tainan (Xinying, Madou, Jiali), eai Chiayi City with the hills of Chiayi County and Tainan's inland districts down to Longqi, 20 km from Tainan's centre. After: Chiayi (eai) is Chiayi City and Chiayi County whole (mig retired into it); Tainan's 21 districts from both go to Tainan's metro (taa), which makes it Tainan City whole but for its two Kaohsiung districts as before."
     }
    },
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Taiwanese metro is whole townships round a GHSL urban area (FUA), as China's are, so it can hold well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261126-221410",
     "built": "2026-11-26T22:17:09",
@@ -26766,7 +26610,6 @@
    },
    "solve_region": "henan",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -26914,9 +26757,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "henan",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:52:10",
@@ -27134,9 +26974,6 @@
      "json_sha256": "9930db04d439769a324918076ba6c72b1205cfab5dc94459283fa95952c3e350",
      "bin_sha256": "b0a377445618897cf5e892116f3a4572fea16f2717b246d9da1a504a53029b7c"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -27278,9 +27115,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "henan",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:52:06",
@@ -28355,8 +28189,7 @@
     }
    },
    "gate_relax": {
-    "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
-    "pop_vs_fua": "T-3763: Mosul district (4,725 km2) holds the city and its villages and, in OSM, Tel Keppe's east-bank suburbs; GHS-FUA counts 1.22M"
+    "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
    }
   },
   {
@@ -28675,9 +28508,6 @@
      "json_sha256": "da88b4beb805f3468803116f13925244b6256a5ae334458b40b335dea0550b4f",
      "bin_sha256": "a674f801049dfa4e03bdd205b27063278276190e04c7521e86ccab5bc377b397"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "whole Pampanga units (Angeles, San Fernando, Mabalacat and more, PSA 2020 census) hold 1.50 times GHS-FUA 2015's built-up Angeles [San Fernando] (1.98M); pop_vs_ghsl 0.92 and pop_vs_plan 0.92 agree with the pack, as dav and can (T-4686)"
    }
   },
   {
@@ -28981,7 +28811,6 @@
    },
    "solve_region": "anhui",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -29141,9 +28970,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "innermongolia",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T13:17:05",
@@ -29826,9 +29652,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "fujian",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:51:17",
@@ -30187,7 +30010,6 @@
    },
    "solve_region": "shandong",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -30579,9 +30401,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "ningxia",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T13:17:06",
@@ -30661,7 +30480,6 @@
    },
    "solve_region": "shandong",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -30918,9 +30736,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "innermongolia",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T13:15:29",
@@ -31060,9 +30875,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jiangsu",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds 1.7-2.1 times the FUA's people"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:53:26",
@@ -31465,9 +31277,6 @@
      "json_sha256": "0989e70c116ddbb095ad3bd0d79a01d1d47da0291df981eb983ee70898a3afa7",
      "bin_sha256": "df258b3d0cb7a81e1e35c65aee2b38b4f86c4eab1ca3b20f52e3a5db3611227c"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the row is the whole Chuy Region with Bishkek (2.05M, one plan unit) against GHS-FUA's 2015 count of 1.18M, as Astana and Shymkent"
    }
   },
   {
@@ -32212,7 +32021,6 @@
    },
    "solve_region": "hubei",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "drive_factor_median": "T-897: the Wuling, Xuefeng and Three Gorges mountains of western Hunan and Hubei: roads wind round ridges and gorges, so a drive runs two to three times the straight line, as in the Alpine rows"
    },
    "run": {
@@ -32330,9 +32138,6 @@
      "json_sha256": "d4ae1237751c7237abac62aafb3a77d1e7c3c959b0d716870beb217e1d01e7a3",
      "bin_sha256": "0a04e89ba6a3deb753ad20806c4f2a8f72698ab705dbcaefb083e7737c4ea352"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "Davao City is one municipality of 2,400 km2 reaching far past its FUA"
    }
   },
   {
@@ -32466,9 +32271,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "hainan",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T14:14:00",
@@ -32547,9 +32349,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "anhui",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:57:20",
@@ -32715,7 +32514,6 @@
    },
    "solve_region": "henan",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -33064,9 +32862,6 @@
      "json_sha256": "eb7b2618ff2670af76756648a605322d750662eb2a6268de38d29f92bfcd06c2",
      "bin_sha256": "79741a43d38ff9e74946ba2d401ce6f01fe40847ef8d5087072577f1362828b9"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
    }
   },
   {
@@ -33150,9 +32945,6 @@
     "parked": "2026-11-03T07:27:04",
     "gated": "2026-11-03T11:17:16",
     "shipped": "2026-11-03T16:17:32"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -33296,9 +33088,6 @@
     "parked": "2026-11-20T06:39:10",
     "gated": "2026-11-20T07:40:30",
     "shipped": "2026-11-20T10:20:03"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-3764: a metro of 1.97-3.62M whose GHS-FUA of 2015 holds about half its 2025 people (Sargodha 0.77M, Mardan 1.33M, Hyderabad 2.05M), as T-2111's FUA rows"
    }
   },
   {
@@ -33420,9 +33209,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "henan",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:54:21",
@@ -33570,9 +33356,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangxi",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:55:46",
@@ -33896,7 +33679,6 @@
     "shipped": "2026-11-03T16:17:33"
    },
    "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA",
     "top_cell_jobs_vs_size": "T-2111: a one-town zone whose town centre is its peak job cell (600-760 against 600), as Indonesia's"
    }
   },
@@ -33949,9 +33731,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jiangsu",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds 1.7-2.1 times the FUA's people"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:57:04",
@@ -34031,9 +33810,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jilin",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T12:49:13",
@@ -34159,8 +33935,7 @@
     "shipped": "2026-11-17T07:35:25"
    },
    "gate_relax": {
-    "drive_factor_median": "Tegucigalpa's hill basin, roads wind round the slopes, 2.05 against the metro's 2.0 (T-3399)",
-    "pop_vs_fua": "whole municipios round GHS-FUA's built-up part (pop_vs_ghsl 0.92-0.94), as T-2695's governorates (T-3399)"
+    "drive_factor_median": "Tegucigalpa's hill basin, roads wind round the slopes, 2.05 against the metro's 2.0 (T-3399)"
    }
   },
   {
@@ -34258,9 +34033,6 @@
      "json_sha256": "ef232e505e91522a420d33a21dacc9a7f4d757927b6ff20d3c78cb2e0b69e4e4",
      "bin_sha256": "8fac04206f18332444272323ac126bdda2ad073a3c7373adf9f402701f59b463"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2697: the metro is its whole governorate (Dammam with Khobar, Dhahran and Qatif; Medina's), against GHS-FUA's built-up part, as Brasilia (T-2437)"
    }
   },
   {
@@ -34704,9 +34476,6 @@
      "json_sha256": "1855aa443b15c2c9dae75174cf0393da1b33f3439793b1455d88b37e8e0b5a32",
      "bin_sha256": "d087ae84ae07c272a888cba4348bc065af9889642ff5d97a97fe680c38e81e84"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-3764: delta FUA metro rows: GHS-UCDB's 'Dhaka' centre is a 37M blob over the middle of the delta (Cumilla 0.44 of the FUAs it touches), Savar and Kishoreganj 2.0-2.2 of their 2015 FUAs, as T-2111's FUA rows"
    }
   },
   {
@@ -34892,9 +34661,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "zhejiang",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:57:55",
@@ -34994,9 +34760,6 @@
     "parked": "2026-11-20T06:39:11",
     "gated": "2026-11-20T07:40:31",
     "shipped": "2026-11-20T10:20:05"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-3764: a metro of 1.97-3.62M whose GHS-FUA of 2015 holds about half its 2025 people (Sargodha 0.77M, Mardan 1.33M, Hyderabad 2.05M), as T-2111's FUA rows"
    }
   },
   {
@@ -35074,8 +34837,7 @@
     }
    },
    "gate_relax": {
-    "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
-    "pop_vs_fua": "T-3763: Hillah and Hindiya districts, two towns; the FUA (named Hindiya) holds 1.0M of them"
+    "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
    }
   },
   {
@@ -35122,7 +34884,6 @@
    },
    "solve_region": "jiangxi",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -35407,9 +35168,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "shanxi",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:57:54",
@@ -35590,7 +35348,6 @@
     }
    },
    "gate_relax": {
-    "pop_vs_fua": "1.82 against 1.5: the row is Can Tho's districts grown by remnants (T-1191) and the plan row agrees; GHS-FUA 2015 holds the core only (T-1738, 2026-10-28)",
     "pop_vs_plan": "T-4823: the 2019 census by district, 0.55x the plan's GHSL people (GHS-POP holds Can Tho at 1.6x the census)"
    }
   },
@@ -36192,8 +35949,7 @@
    },
    "gate_relax": {
     "pop_vs_plan": "T-2964: PCBS's mid-2025 governorates (admin_totals PS) hold about 1.21M where GHSL has 1.81M, settlements at 0 people (Anita, 2026-11-10)",
-    "jobs_per_resident": "T-2964: the World Bank's 2022 employment figure for Palestine, 0.208 a resident (low women's participation and high unemployment; PCBS's labour force survey agrees)",
-    "pop_vs_fua": "T-2964: the row is four governorates (East Jerusalem, Ramallah, Bethlehem, Jericho) round GHSL's Ramallah FUA, so it holds more than the FUA"
+    "jobs_per_resident": "T-2964: the World Bank's 2022 employment figure for Palestine, 0.208 a resident (low women's participation and high unemployment; PCBS's labour force survey agrees)"
    }
   },
   {
@@ -36642,9 +36398,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "liaoning",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T12:50:07",
@@ -36999,9 +36752,6 @@
     "parked": "2026-11-03T07:27:10",
     "gated": "2026-11-03T11:17:33",
     "shipped": "2026-11-03T16:17:36"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -37386,9 +37136,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangdong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:58:44",
@@ -37674,8 +37421,7 @@
     }
    },
    "gate_relax": {
-    "pop_vs_plan": "T-2964: CBS's 2022 census by statistical area (admin_totals IL) puts West Jerusalem and Beit Shemesh at about 0.64M against GHSL's 1.08M; Ramla and Modi'in 0.36M against 0.45M",
-    "pop_vs_fua": "T-2964: GHSL's Jerusalem FUA runs across the Green Line; the pack is West Jerusalem with Beit Shemesh only, East Jerusalem in ram (Anita, 2026-11-10)"
+    "pop_vs_plan": "T-2964: CBS's 2022 census by statistical area (admin_totals IL) puts West Jerusalem and Beit Shemesh at about 0.64M against GHSL's 1.08M; Ramla and Modi'in 0.36M against 0.45M"
    }
   },
   {
@@ -38476,9 +38222,6 @@
      "json_sha256": "6dd3fdc15c9dca8028da8fce25ab43da5f0eb9d237df1f47b27dd749ea0bb64e",
      "bin_sha256": "fa06d854b1dd5869e3de55f5289f0e261d6dc8431b55b6ac3a008002f12083b1"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
    }
   },
   {
@@ -39025,8 +38768,7 @@
     "shipped": "2026-11-22T03:15:35"
    },
    "gate_relax": {
-    "jobs_per_resident": "the World Bank's employment figure for Afghanistan is 0.186 workers a person (2025), below the check's floor on every row, as Iraq's 0.225 (T-3764)",
-    "pop_vs_fua": "Herat's GHS-FUA is of 2015, the zone's people 2025's (1.70), as Pakistan's metro rows (T-3764)"
+    "jobs_per_resident": "the World Bank's employment figure for Afghanistan is 0.186 workers a person (2025), below the check's floor on every row, as Iraq's 0.225 (T-3764)"
    }
   },
   {
@@ -39072,9 +38814,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "zhejiang",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:58:40",
@@ -39468,9 +39207,6 @@
     "parked": "2026-11-16T22:59:32",
     "gated": "2026-11-17T06:40:25",
     "shipped": "2026-11-17T07:35:25"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "whole municipios round GHS-FUA's built-up part (pop_vs_ghsl 0.92-0.94), as T-2695's governorates (T-3399)"
    }
   },
   {
@@ -39576,9 +39312,6 @@
      "json_sha256": "92e8b19707a73ad812df38a79c6f11e65cd2d1a115c331d3d16ce4c2edac67b0",
      "bin_sha256": "5a67edd0243be3d70fa7808a195fc2384d78851776086ef1840281e02d1c58af"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
    }
   },
   {
@@ -39962,9 +39695,6 @@
       "fleet_range 2"
      ]
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -40013,9 +39743,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "anhui",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:02:05",
@@ -40158,9 +39885,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "qinghai",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:01:59",
@@ -40238,9 +39962,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "henan",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:59:26",
@@ -40879,9 +40600,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guizhou",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:00:06",
@@ -41150,9 +40868,6 @@
      "json_sha256": "04a9d46c18a0c6ce311fb34a6af538702bba618794654a8329c79dd7aa6aed5e",
      "bin_sha256": "f4b6a8f9966fab4fe895297b3c0896fa4ff9a171eba813337c516ea7efedf339"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-3764: the row's whole units (Astana city and the four Akmola districts round it, T-1191 remnants) hold more people than GHS-FUA's 2015 count (844,173), which only widens the playable area (as DECISIONS 2026-10-19)"
    }
   },
   {
@@ -41413,7 +41128,6 @@
    },
    "solve_region": "shanxi",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -41680,9 +41394,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jiangxi",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:01:38",
@@ -41784,9 +41495,6 @@
     "parked": "2026-11-29T01:19:01",
     "gated": "2026-11-29T01:35:14",
     "shipped": "2026-11-29T03:14:36"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the row's two whole units (Ashgabat and the land round it) against GHS-FUA's 2015 count of 0.91M, as Astana and Shymkent"
    }
   },
   {
@@ -41995,9 +41703,6 @@
      ]
     },
     "parked": "2026-11-17T22:16:09"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-3506 merged Suchetgarh and R.S. Pura (275,589), two rural Jammu district tehsils on the border, into jau: whole tehsils round GHS-FUA's built-up Jammu (1.16M); before the merge 1.67M, about 1.44"
    }
   },
   {
@@ -43098,9 +42803,6 @@
      "why": "Taitung's zone (tig, 1.29M) was the Central Range with both foothills, joined by shape across counties because the mountain townships fill the hull (T-2300). It keeps the east coast, Hualien and Taitung counties (0.45M). The west foothills go to the zone each mostly travels with (the merge rule's gravity) and its own county: Kaohsiung's hill districts and Pingtung's plain to Kaohsiung (which holds Pingtung City), Nantou's eleven townships (Puli, Zhushan) to Taichung (which holds Nantou City and Caotun), and Changhua's Ershui with them; Yunlin's east (Douliu, Dounan, Gukeng) to Huwei, making Yunlin one zone. Minxiong (mig) and Chiayi (eai, plan name East District) were two north-south strips over two first-level units: mig the coastal plain of Chiayi County with northern Tainan (Xinying, Madou, Jiali), eai Chiayi City with the hills of Chiayi County and Tainan's inland districts down to Longqi, 20 km from Tainan's centre. After: Chiayi (eai) is Chiayi City and Chiayi County whole (mig retired into it); Tainan's 21 districts from both go to Tainan's metro (taa), which makes it Tainan City whole but for its two Kaohsiung districts as before."
     }
    },
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Taiwanese metro is whole townships round a GHSL urban area (FUA), as China's are, so it can hold well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261126-221410",
     "built": "2026-11-26T22:16:36",
@@ -43328,9 +43030,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "jiangsu",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds 1.7-2.1 times the FUA's people"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:03:08",
@@ -43449,9 +43148,6 @@
     "parked": "2026-11-03T07:42:08",
     "gated": "2026-11-03T11:17:18",
     "shipped": "2026-11-03T16:17:42"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -43646,9 +43342,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "hubei",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:02:36",
@@ -43762,9 +43455,6 @@
      "json_sha256": "85e91ef22ae76ee210016750651513f5fcd89deba57e580e1768344918829d6c",
      "bin_sha256": "587c8172b0329465c5929d9134df32e0f7994f64e4ed90b528ede398841e05d4"
     }
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-3764: the row's whole units (Shymkent city and the district round it with its satellite town) hold more people than GHS-FUA's 2015 count (928,397), which only widens the playable area (as DECISIONS 2026-10-19)"
    }
   },
   {
@@ -43902,7 +43592,6 @@
    },
    "solve_region": "anhui",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -44210,9 +43899,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangdong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:04:32",
@@ -44380,7 +44066,6 @@
    },
    "solve_region": "sichuan",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "top_cell_jobs_vs_size": "T-897: shu is Nanchong's one central district (1.17M), so its old centre holds a large part of the proxy jobs (16,212 in one cell, 2.9); GHSL there is dense but smooth (100 m pixels up to 5,000)"
    },
    "run": {
@@ -44505,9 +44190,6 @@
     "parked": "2026-11-03T07:42:09",
     "gated": "2026-11-03T11:17:19",
     "shipped": "2026-11-03T16:17:43"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -44915,9 +44597,6 @@
     "parked": "2026-11-03T07:42:10",
     "gated": "2026-11-03T11:17:00",
     "shipped": "2026-11-03T16:17:44"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -45043,9 +44722,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "hunan",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:06:27",
@@ -45468,9 +45144,6 @@
      "bin_sha256": "380f193bd56db36afdaa975d1fd2b84b6ab5ae21c635b810a27bb1e36a3d0198"
     }
    },
-   "gate_relax": {
-    "pop_vs_fua": "the FUA's urban centre runs on into Pemalang's zone along the north-coast ribbon (T-1738)"
-   },
    "solve_region": "java"
   },
   {
@@ -45560,7 +45233,6 @@
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
-    "pop_vs_fua": "T-3763: Duhok and Sumel districts with the Domiz camp; the FUA holds the city, 0.65M",
     "pop_vs_plan": "T-4656: the 2024 census by qadha, 0.66x the plan's GHSL people (Dohuk)"
    }
   },
@@ -45635,9 +45307,6 @@
     "parked": "2026-11-03T07:42:12",
     "gated": "2026-11-03T11:17:33",
     "shipped": "2026-11-03T16:17:44"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
    }
   },
   {
@@ -46789,9 +46458,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangdong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T06:24:46",
@@ -46892,9 +46558,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangdong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:07:31",
@@ -46984,9 +46647,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangdong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:08:28",
@@ -47081,7 +46741,6 @@
    },
    "solve_region": "guangdong",
    "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it",
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
@@ -47174,9 +46833,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangdong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:08:59",
@@ -47269,9 +46925,6 @@
     "rebuilt_for": "T-6709"
    },
    "solve_region": "guangdong",
-   "gate_relax": {
-    "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
-   },
    "run": {
     "run_batch": "20261216-025359",
     "built": "2026-12-16T07:10:04",
@@ -48447,9 +48100,6 @@
     "parked": "2026-10-24T00:53:29",
     "gated": "2026-10-24T01:12:07",
     "shipped": "2026-10-24T01:52:57"
-   },
-   "gate_relax": {
-    "pop_vs_fua": "the plan's whole units (Riverside and Imperial counties) hold 1.21M people outside the FUA, in Temecula, Indio and Hemet; whole counties are the US rule, and it only widens the playable area (T-1018 wave 3)"
    }
   },
   {
