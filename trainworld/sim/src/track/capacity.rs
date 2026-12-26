@@ -825,6 +825,9 @@ fn append_diamond_crossings_where(net: &Network, lines: &LineSvcs, active: bool,
     }
     let mut rows: Vec<([f64; 6], bool)> = vec![];
     for d in diamonds {
+        if net.crosses_unseen(d.e1, d.e2) {
+            continue;
+        }
         let built = net.edge_built[d.e1 as usize] && net.edge_built[d.e2 as usize];
         let is_active = built && track_in_use(net, lines, d.e1, d.track1) && track_in_use(net, lines, d.e2, d.track2);
         let row = [d.x, d.y, 0.0, d.level, built as u8 as f64, net.crossing_trams(d.e1, d.e2) as f64];

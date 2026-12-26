@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::ends::{LaidEnds, LEAD_M, MEET_M};
-use crate::track::net::LineChecks;
+use crate::track::net::{move_plan::after_cuts, LineChecks};
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
@@ -158,44 +158,23 @@ impl TrackWorld {
 
     pub(super) fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, drawn_xos: &[u32], allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
         let watch = !trial || allow_mend;
-        fn has_move_plan_op(op: &Op) -> bool {
-            match op {
-                Op::MovePlan(_) => true,
-                Op::Batch(v) => v.iter().any(has_move_plan_op),
-                _ => false,
-            }
-        }
         let spread_plan = rerouted.then(|| plan_spread_edits(&self.net, &op));
         let mp_snap = if rerouted && !self.net.move_plan.is_empty() {
-            let has_mp = has_move_plan_op(&op);
+            let has_mp = writes_move_plan(&op);
             let off_items = self.net.move_plan.off_items(&self.net);
-            let edge_ends: Vec<(u32, u32, u32)> = if has_mp {
-                vec![]
-            } else {
-                self.net
-                    .move_plan
-                    .edges
-                    .keys()
-                    .copied()
-                    .filter(|&e| self.net.edge_ok(e))
-                    .map(|e| (e, self.net.edge_a[e as usize], self.net.edge_b[e as usize]))
-                    .collect()
-            };
-            let anchor_pieces: Vec<(u32, u32, u32, u32, f64)> = if has_mp {
-                vec![]
-            } else {
-                self.net
-                    .move_plan
-                    .anchors
-                    .keys()
-                    .copied()
-                    .filter_map(|m| {
-                        let (p, _) = self.net.anchor_of(m)?;
-                        self.net.edge_ok(p).then(|| (m, p, self.net.edge_a[p as usize], self.net.edge_b[p as usize], self.net.edge_len[p as usize]))
-                    })
-                    .collect()
-            };
-            Some((has_mp, off_items, edge_ends, anchor_pieces))
+            let edge_ends: Vec<_> = self.net.move_plan.edges.keys().filter_map(|&e| Some((e, self.net.ends_on(e)?))).collect();
+            let anchor_pieces: Vec<(u32, u32, u32, u32, f64)> = self
+                .net
+                .move_plan
+                .anchors
+                .keys()
+                .copied()
+                .filter_map(|m| {
+                    let (p, _) = self.net.place_on_piece(m)?;
+                    self.net.edge_ok(p).then(|| (m, p, self.net.edge_a[p as usize], self.net.edge_b[p as usize], self.net.edge_len[p as usize]))
+                })
+                .collect();
+            Some((has_mp, off_items, edge_ends, anchor_pieces, self.net.moving(&op)))
         } else {
             None
         };
@@ -205,7 +184,8 @@ impl TrackWorld {
         });
         let outer = if rerouted { outer_stations(&op) } else { vec![] };
         let (mut inv, mut t, mut der) = self.apply_and_derive_inner(op, LineChecks::watching(watch), !trial, rerouted)?;
-        if let Some((frozen, _)) = pre.as_mut() { frozen.follow_cuts(&self.net, &std::mem::take(&mut t.op_cuts)); }
+        let op_cuts = std::mem::take(&mut t.op_cuts);
+        if let Some((frozen, _)) = pre.as_mut() { frozen.follow_cuts(&self.net, &op_cuts); }
         let laid = std::mem::take(&mut t.laid);
         let laid = rerouted.then_some(laid);
         let mut issues = vec![];
@@ -317,26 +297,38 @@ impl TrackWorld {
         }
         // T-4864: drop MovePlan entries referencing deleted, split, or merged items (so reused IDs never
         // inherit stale moves) and re-key `off` roots, folded into `inv` so Undo restores them.
-        if let Some((has_mp, off_items, edge_ends, anchor_pieces)) = mp_snap {
+        if let Some((has_mp, off_items, edge_ends, anchor_pieces, moving)) = mp_snap {
+            let cuts: Vec<(u32, u32, f64)> = op_cuts.iter().chain(&t.cuts).filter_map(|c| match *c {
+                super::TrackRemap::Split { edge, new_edge, len1, .. } => Some((edge, new_edge, len1)),
+                _ => None,
+            }).collect();
             if !self.net.move_plan.is_empty() {
                 let mut pruned = self.net.move_plan.clone();
+                // An edit that writes the plan itself writes it for the track as it leaves it.
                 if !has_mp {
-                    for (e, a, b) in edge_ends {
-                        if !self.net.edge_ok(e) || self.net.edge_a[e as usize] != a || self.net.edge_b[e as usize] != b {
+                    // What is planned on track that itself stays follows a cut of that track to the part it is on.
+                    let net = &self.net;
+                    let follows = |p: u32| cuts.iter().any(|c| c.0 == p) && !net.move_plan.edges.contains_key(&p);
+                    for (m, p, a, b, len) in anchor_pieces {
+                        let cut = follows(p);
+                        let (q, s, left) = if cut { after_cuts(&cuts, p, net.move_plan.anchors[&m], len) } else { (p, net.move_plan.anchors[&m], len) };
+                        let same_piece = net.node_ok(m)
+                            && net.place_on_piece(m).map(|x| x.0) == Some(q)
+                            && net.edge_ok(q)
+                            && (cut || (net.edge_a[q as usize], net.edge_b[q as usize]) == (a, b))
+                            && (net.edge_len[q as usize] - left).abs() <= if cut { 0.05 } else { 1e-3 };
+                        if same_piece { pruned.anchors.insert(m, s); } else { pruned.anchors.remove(&m); }
+                    }
+                    for (e, ends) in edge_ends {
+                        let kept = net.ends_on(e).is_some_and(|now| ends.iter().zip(now).all(|(&(n, p), (m, q))| {
+                            let on = p == q || p.zip(q).is_some_and(|(p, q)| follows(p) && cuts.iter().any(|c| c.1 == q));
+                            n == m && on && (pruned.anchors.contains_key(&n) || !net.move_plan.anchors.contains_key(&n))
+                        }));
+                        if !kept {
                             pruned.edges.remove(&e);
                         }
                     }
-                    for (m, p, a, b, len) in anchor_pieces {
-                        let same_piece = self.net.node_ok(m)
-                            && self.net.anchor_of(m).map(|x| x.0) == Some(p)
-                            && self.net.edge_ok(p)
-                            && self.net.edge_a[p as usize] == a
-                            && self.net.edge_b[p as usize] == b
-                            && (self.net.edge_len[p as usize] - len).abs() <= 1e-3;
-                        if !same_piece {
-                            pruned.anchors.remove(&m);
-                        }
-                    }
+                    self.net.cut_moving(&moving, &cuts, &mut pruned);
                 }
                 pruned.prune(&self.net);
                 if !has_mp {
@@ -347,6 +339,9 @@ impl TrackWorld {
                         inv = Op::Batch(vec![inv2, inv]);
                     }
                 }
+            }
+            if self.net.stuck_at_old_place(&moving, &cuts) {
+                issues.push(Issue::MoveKeepsTrack);
             }
         }
         Ok((inv, t, der, issues, rows))
@@ -715,6 +710,14 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     t.bus_routes.extend(t2.bus_routes);
     t.cuts.extend(t2.cuts);
     der.crossings.extend(der2.crossings);
+}
+
+pub(super) fn writes_move_plan(op: &Op) -> bool {
+    match op {
+        Op::MovePlan(_) => true,
+        Op::Batch(v) => v.iter().any(writes_move_plan),
+        _ => false,
+    }
 }
 
 pub(super) fn same_issue(a: &Issue, b: &Issue) -> bool {

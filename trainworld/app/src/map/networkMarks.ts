@@ -155,7 +155,7 @@ function buildOneWayTrack(
   prev: OneWayCache | null,
   side: EdgeSide,
   eb: EdgesBuildResult,
-  nodeWorld: { get(id: number): readonly [number, number] | undefined },
+  nodeWorld: { get(id: number, plan?: boolean): readonly [number, number] | undefined },
   marks: readonly number[],
 ): { oneWayTrack: Float64Array | undefined; oneWaySeen: OneWayCache | null } {
   const { edgeEnds } = side;
@@ -434,7 +434,7 @@ export function buildMarks(
   lap("rest.oneWayLoops");
   const jn = nodesSame && cache.nodes!.jn ? cache.nodes!.jn : s.nodes.filter((n) => n.ports >= 3 && n.platform === 0);
   const junctions = new Float64Array(jn.length * 2);
-  jn.forEach((n, i) => junctions.set(nodeWorld.get(n.id) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR), i * 2));
+  jn.forEach((n, i) => junctions.set(nodeWorld.get(n.id, n.builtPorts < 3) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR), i * 2));
   // the marks (T-629): a junction where moves cross at one level (T-3103) is built once three of
   // its tracks are; a crossing once both of its are
   jn.forEach((n, i) => {
@@ -446,7 +446,7 @@ export function buildMarks(
   // T-3164: one-way track no train can use, at any node but a station; pointing in wins where both
   for (const n of s.nodes) {
     if (!n.unusable || n.platform > 0) continue;
-    const p = nodeWorld.get(n.id) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR);
+    const p = nodeWorld.get(n.id, n.builtPorts < n.ports) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR);
     marks.push(p[0], p[1], n.unusable & 1 ? M_CONVERGE : M_DIVERGE, 0, n.builtPorts >= n.ports ? 0 : 1, n.level);
   }
   const cx = s.crossings;

@@ -158,7 +158,7 @@ export function placeMarks(tk: Tools) {
     placeAt(m, x, y, dx, dy);
   };
   const start = t === "track" ? tk.ghostStart : null;
-  const w = clickWorld(), n = tk.pickNet;
+  const { w, n } = tk.snapMap;
   if (t === "point" && tk.pointSpot) put(el(tk, k++, "pi-mark"), tk.pointSpot.lx, tk.pointSpot.ly);
   const pin = pinned.peek();
   const pts = pin && n?.edgePts.get(pin.edge);

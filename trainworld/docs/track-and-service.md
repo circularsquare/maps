@@ -122,7 +122,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   pieces of a route (T-244: a plain node on the straight between the corners either side of it)
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
-  Constructed track cannot be reshaped (remove it and draw it again), but its level and track type can change in place (**Rebuilding**, 6.4). notes/T-064.md.
+  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). notes/T-064.md.
 - **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station that is
   selected (ui-building.md "Reshaping blueprint") can be dragged; the
   blueprint track there follows, previewed like a reshape (each curve's radius and speed, or why
@@ -132,6 +132,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   lead-in PI as in drawing. A track end's heading follows its edge. Lines over it keep their stops
   and paths; their times change. A selected constructed node, or one where constructed track meets,
   drags into a move plan (T-4864); any unselected node leaves the drag to the map. notes/T-093.md.
+  A branch planned off constructed track has two places while that track has a planned move (T-7546,
+  `MovePlan::anchors`): trains keep to the old one, and the branch is drawn from its place on the planned
+  track, following each further move and turning with it. Dragged itself, its joint slides along the track.
+  Track drawn onto such track joins it at the planned place, where the track tool snaps, and is stored in both places.
+  Constructing it brings the move, switched off or not; Construct all leaves it with a move that is off. Until then
+  its old place, which the map doesn't show, is in no other edit's way. Discarding the move, or deleting or cutting the moved
+  constructed track, bends it back to the old place, and is refused where it doesn't fit there.
   **Several nodes together** (T-475, `move_nodes`, the Select tool's pick): each moves by the same
   offset; an edge between two of them shifts whole, PIs included; an edge to a node that stays
   follows the one-node rule above. All must be movable, or nothing moves.

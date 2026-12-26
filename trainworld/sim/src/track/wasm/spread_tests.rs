@@ -340,13 +340,6 @@ mod placed_rails {
     }
 
     #[test]
-    fn t6519_a_rename_forgives_nothing() {
-        let (mut a, e, n) = island();
-        let op = Op::Batch(vec![props(&a, n, 200), shift(&a, n, e)]);
-        check(&mut a, e, n, &op, op.clone());
-    }
-
-    #[test]
     fn t6519_a_station_edit_moves_only_its_own_tracks() {
         let (mut a, e, n) = island();
         assert_eq!(a.set_station_props(n, 220, "S".into()), 0, "{}", a.issues());
@@ -382,6 +375,10 @@ mod placed_rails {
 
     #[test]
     fn t6519_only_a_real_change_is_a_station_own_edit() {
+        let (mut a, e, n) = island();
+        let op = Op::Batch(vec![props(&a, n, 200), shift(&a, n, e)]);
+        check(&mut a, e, n, &op, op.clone());
+
         let (mut a, e, n) = island();
         let new_edge = a.w.net.alloc_edge();
         let split = Op::Split { edge: e, s: 1000.0, node: a.w.net.alloc_node(), new_edge };

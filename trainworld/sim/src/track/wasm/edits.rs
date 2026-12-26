@@ -648,7 +648,7 @@ impl TrackApi {
             d.pis = pis.clone();
             d.kind = *kind;
         }
-        let verts = net.line_points([d.a, d.b], d.shift, &d.pis, |n| net.move_plan.nodes.get(&n).copied());
+        let verts = net.line_points([d.a, d.b], d.shift, &d.pis, |n| net.planned_at(&net.move_plan, n));
         let f = net.fit_edge(id, &verts);
         let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, net.edge_ramps(id).old).collect();
         let mut out = Vec::with_capacity(d.pis.len() * EDGE_PI_N);
@@ -961,14 +961,25 @@ impl TrackApi {
 
     /// The edit moving `nodes` by (dx, dy), and each changed edge's vertices.
     pub(super) fn moved_by(&self, nodes: &[u32], dx: f64, dy: f64) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
-        self.moved_by_inner(nodes, dx, dy, false).map(|(op, shapes, _)| (op, shapes))
+        self.moved_by_inner(nodes, dx, dy, None, false).map(|(op, shapes, _)| (op, shapes))
     }
 
-    /// `moved_by` parameterized by `built_ok`, also returning the edges shifted rigidly (both ends moved).
-    pub(super) fn moved_by_inner(&self, nodes: &[u32], dx: f64, dy: f64, built_ok: bool) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>, Vec<u32>), Issue> {
+    /// `moved_by` parameterized by `built_ok`, also returning the edges shifted rigidly (both ends moved). `ways`: the way,
+    /// rad, of the track the nodes stand on before the move and after it, where it turns: the corners holding their
+    /// heading turn with it. A planned branch's joint moves with its piece where both the piece's ends do.
+    pub(super) fn moved_by_inner(&self, nodes: &[u32], dx: f64, dy: f64, ways: Option<(f64, f64)>, built_ok: bool) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>, Vec<u32>), Issue> {
         let net = &self.w.net;
+        let turn = ways.map_or(0.0, |(was, now)| geom::wrap(now - was));
         let all = nodes;
-        let kept: Vec<u32> = nodes.iter().copied().filter(|&n| net.anchor_of(n).is_none()).collect();
+        let mut kept: Vec<u32> = nodes.iter().copied().filter(|&n| net.anchor_of(n).is_none()).collect();
+        let ridden: Vec<u32> = kept
+            .iter()
+            .filter(|&&n| net.node_ok(n))
+            .flat_map(|&n| net.node_ports[n as usize].ends())
+            .filter(|&&c| kept.contains(&net.end_node(c >> 1, 1 - (c & 1))))
+            .flat_map(|&c| net.joints_on(c >> 1))
+            .collect();
+        kept.extend(ridden);
         let nodes = &kept[..];
         let mut ops = vec![];
         // (the pieces reshaped, not moved whole: their index in `shapes`)
@@ -988,7 +999,7 @@ impl TrackApi {
             moves.push((node, nd.x, nd.y));
             ops.push(Op::Node { id: node, data: Some(nd) });
         }
-        if quant(dx) == 0.0 && quant(dy) == 0.0 {
+        if quant(dx) == 0.0 && quant(dy) == 0.0 && turn == 0.0 {
             for &node in all {
                 if net.anchor_of(node).is_none() {
                     continue;
@@ -1016,13 +1027,20 @@ impl TrackApi {
             return Ok((Op::Batch(vec![]), shapes, vec![]));
         }
         let moving = |n: u32| moves.iter().any(|m| m.0 == n);
+        // A joint's stored heading is averaged with its branch's way, which is still the old one where the piece turned.
+        let heading = |n: u32| {
+            let h = net.node_heading[n as usize];
+            let along = net.blueprint_host(n).map(|(e, _, b)| geom::pos_at(net.edge_pieces(e), b.chainage()).2);
+            let now = ways.filter(|_| moving(n)).map(|w| w.1).or(along);
+            now.map_or(h, |way| if (way - h).cos() < 0.0 { way + PI } else { way })
+        };
         let mut shapes = vec![];
         let mut rigid = vec![];
         let mut done: Vec<u32> = vec![];
         for &(node, x, y) in &moves {
             let i = node as usize;
             let ports = &net.node_ports[i];
-            let h = net.node_heading[i];
+            let h = heading(node);
             // A node where two or more edge ends meet keeps its heading; a track end's follows.
             let keep = net.port_count(node) >= 2;
             for (k, &c) in ports.ends().iter().enumerate() {
@@ -1066,14 +1084,15 @@ impl TrackApi {
                 let (scaled, cap) = (net.frame().scaled(), edit_cap(self.route_cap, self.route_hsr, d.kind));
                 if keep && (v.len() >= 2 || (v.len() == 1 && !far_keep)) {
                     // its first PI holds the heading: it moves with the node
-                    v[0].x = quant(v[0].x + dx);
-                    v[0].y = quant(v[0].y + dy);
+                    let (ox, oy) = (v[0].x - net.node_x[i], v[0].y - net.node_y[i]);
+                    v[0].x = quant(v[0].x + dx + (ox * turn.cos() - oy * turn.sin() - ox));
+                    v[0].y = quant(v[0].y + dy + (ox * turn.sin() + oy * turn.cos() - oy));
                     made[0] = Some(old_r[0]);
                 } else {
                     // a far end keeping its heading gets a lead-in only where the edge has no PI
                     let fp = &net.node_ports[fi];
                     let side = fp.find(e, 1 - which).map_or(1, |q| fp.side[q]);
-                    let fdir = if side == 1 { net.node_heading[fi] } else { net.node_heading[fi] + PI };
+                    let fdir = if side == 1 { heading(far) } else { heading(far) + PI };
                     let ends = [((x, y), net.node_level[i], leave, which), ((fx, fy), net.node_level[fi], fdir, 1 - which)]
                         .map(|(at, level, dir, w)| RailEnd::of_end(at, level, dir, d.shift[w as usize], w, scaled));
                     let lead = |r: &RailEnd, t| lead_in_capped(r.x, r.y, r.level, r.dirs[0], t, scaled, cap);

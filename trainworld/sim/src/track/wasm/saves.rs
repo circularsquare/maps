@@ -396,6 +396,7 @@ impl TrackApi {
                         }
                     }
                 }
+                self.joints_onto_track();
                 self.crossover_offer = None;
                 // lines saved at a frequency, not trains, are given trains (T-1146), and derived
                 // again with them

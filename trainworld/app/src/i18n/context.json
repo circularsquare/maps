@@ -3950,6 +3950,7 @@
   "blueprint.moveGroup": "Row label in the Blueprint panel for a pending move group.",
   "issues.passageTooLong": "Refusal notice when drawing a station passage that exceeds the maximum length. {distance} is the max length (e.g. 300 m).",
   "issues.pendingMove": "Refusal notice when trying an edit while a pending track/station move is still open.",
+  "issues.moveKeepsTrack": "Refusal notice when discarding a pending track/station move whose blueprint track or stations can't be put back at the old place.",
   "movePlan.construct": "Button to construct a pending track/station move (free or sandbox).",
   "movePlan.constructFor": "Button to construct a pending track/station move with a price. {price} is formatted money (e.g. $12M).",
   "movePlan.constructed": "Notice shown after constructing a pending move. {price} is formatted money (e.g. $12M).",

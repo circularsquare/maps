@@ -1,6 +1,7 @@
 //! Re-expressing a save's network in another coordinate frame (`convert_frame`).
 
 use super::super::frame::FrameKind;
+use super::super::lateral::q64;
 use super::super::net::{PlatformAt, PlatformPlace, Where};
 use super::super::params::quant;
 use super::{decode, encode};
@@ -9,7 +10,7 @@ use super::{decode, encode};
 /// block (schedules, phases, splits, paces, offsets, moves, ranks, rows/hours, daily schedules,
 /// shares, exact stops, an older save's stop blocks (the load table), move_plan off-set) is preserved automatically. Every plane
 /// coordinate goes through longitude and latitude onto the 1 mm grid, and piece-chainage quantities
-/// (anchor mids, stored spread pushes, stored track eases, rail waypoints, move_plan anchors) rescale
+/// (anchor mids, planned branches' joints, stored spread pushes, stored track eases, rail waypoints, move_plan anchors) rescale
 /// by each piece's new-to-old length ratio.
 pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     let mut net = decode(bytes)?;
@@ -132,10 +133,15 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         }
     }
     for e in 0..net.edge_count() {
-        if !net.edge_ok(e as u32) || net.edge_recs[e].eases().is_empty() {
+        if !net.edge_ok(e as u32) || (net.edge_recs[e].eases().is_empty() && net.edge_recs[e].blueprint_nodes().is_empty()) {
             continue;
         }
         if let Some((r, now)) = ratio(e as u32) {
+            let mut joints = net.edge_recs[e].blueprint_nodes().to_vec();
+            for b in &mut joints {
+                b.s = q64((b.chainage() * r).clamp(0.0, now));
+            }
+            net.edge_recs[e].set_blueprint_nodes(joints);
             let scaled = net.edge_recs[e].eases().iter().filter_map(|te| te.scaled_chainage(r, now)).collect();
             net.edge_recs[e].set_eases(scaled);
         }
@@ -152,7 +158,7 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         .anchors
         .keys()
         .filter_map(|&m| {
-            let (e, _) = net.anchor_of(m)?;
+            let (e, _) = net.place_on_piece(m)?;
             let (r, now) = ratio(e)?;
             Some((m, r, now))
         })

@@ -29,7 +29,9 @@ export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
     k += 6;
     const pts = rows.subarray(k, k + n * 3);
     k += n * 3;
-    edges.set(id, { id, root, off, tracks, kind, pts });
+    const speeds = Float32Array.from(rows.subarray(k, k + Math.max(0, n - 1)));
+    k += speeds.length;
+    edges.set(id, { id, root, off, tracks, kind, pts, speeds });
   }
   for (let i = 0; i < nodeCount && k + 8 < rows.length; i++) {
     const id = rows[k], root = rows[k + 1], off = rows[k + 2] !== 0, x = rows[k + 3], y = rows[k + 4], level = rows[k + 5], heading = rows[k + 6], platformLen = rows[k + 7], nOff = rows[k + 8];
@@ -166,7 +168,7 @@ export function nodeHandleLocal(
   if (!cand.length) return base;
   let maxTracks = 0;
   for (const e of cand) if (e.tracks > maxTracks) maxTracks = e.tracks;
-  const [lx0, ly0] = toLocal(laid.lng, laid.lat);
+  const [lx0, ly0] = toLocal(laid.lng, laid.lat), dx = base[0] - lx0, dy = base[1] - ly0;
   let sx = 0, sy = 0, count = 0;
   for (const e of cand) {
     if (e.tracks !== maxTracks) continue;
@@ -177,12 +179,13 @@ export function nodeHandleLocal(
     const a = lines[0], b = lines[lines.length - 1];
     const ka = e.a === id ? 0 : a.length - 3;
     const kb = e.a === id ? 0 : b.length - 3;
-    sx += (a[ka] + b[kb]) * 0.5;
-    sy += (a[ka + 1] + b[kb + 1]) * 0.5;
+    // (unbuilt track is drawn at the planned place already)
+    sx += (a[ka] + b[kb]) * 0.5 + (e.built ? dx : 0);
+    sy += (a[ka + 1] + b[kb + 1]) * 0.5 + (e.built ? dy : 0);
     count++;
   }
   if (!count) return base;
-  return [sx / count + (base[0] - lx0), sy / count + (base[1] - ly0)];
+  return [sx / count, sy / count];
 }
 
 /** Convert a pack-metres `(x, y, z)` polyline into local units `(lx, ly, z)`. */
@@ -215,7 +218,7 @@ export interface MovePlanDraw {
   stationIds: number[];
 }
 
-/** Build blueprint-blue overlay strokes (every piece the plan or a held station changes, from its rails) and station boxes for `w.movePlan`. */
+/** Build blueprint-blue overlay strokes (every built piece the plan changes and every piece a held station does, from its rails) and station boxes for `w.movePlan`. */
 export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | null): MovePlanDraw | null {
   const plan = w?.movePlan;
   const held = w?.heldRails;
@@ -235,6 +238,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
       const pe = plan.edges.get(id), laid = edgeById.get(id);
       if (!r.tracks.length || (!pe && !laid)) continue;
       seenPieces.add(id);
+      if (laid && !laid.built) continue;
       const rails = r.tracks.map(packPtsToLocal);
       const kind = pe ? (pe.kind >= 2 ? pe.kind : 0) : laid!.kind;
       const pts = localEdgePts.get(id) ?? net?.edgePts.get(id) ?? rails[0];

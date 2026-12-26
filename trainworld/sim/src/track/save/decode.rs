@@ -180,6 +180,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         }
     }
     blocks::fold_ltw(&mut ctx);
+    blocks::prune_moves(&mut ctx);
     let unknown = ctx.unknown;
     let manual = ctx.manual;
     for l in manual {

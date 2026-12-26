@@ -472,6 +472,15 @@ pub(crate) fn read_lpn1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     Ok(())
 }
 
+/// What `LMP1` names is checked here: which nodes are branches' joints is not known until `LPN1` is read.
+pub(crate) fn prune_moves(c: &mut DecodeCtx) {
+    let mut plan = std::mem::take(&mut c.net.move_plan);
+    let named = plan.anchors.len();
+    plan.prune(c.net);
+    c.unknown += named - plan.anchors.len();
+    c.net.move_plan = plan;
+}
+
 // --- LEK1 ---
 
 pub(crate) fn write_lek1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {

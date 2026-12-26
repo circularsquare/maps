@@ -477,6 +477,8 @@ export interface MovePlanEdge {
   kind: number;
   /** pack metres, x, y, z triples */
   pts: Float64Array;
+  /** km/h on each stretch between them */
+  speeds: Float32Array;
 }
 
 export interface MovePlanNode {

@@ -1274,7 +1274,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
                 }
             }
             for &m in net.move_plan.anchors.keys() {
-                if !next.anchors.contains_key(&m) && net.node_ok(m) {
+                if !next.anchors.contains_key(&m) && net.anchor_of(m).is_some() {
                     plan.laid_validate.push(m);
                 }
             }

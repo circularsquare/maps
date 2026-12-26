@@ -1240,6 +1240,8 @@ On the map and diagram, daily riders and money stay visible under one “calcula
 
 ## Picking
 
+Track not built yet that a pending move bends is drawn, marked and picked only at its planned place (T-7546,
+`workers/clockMain.ts` `readPlan`); constructed track at both, the planned one in blueprint blue.
 Clicks reach only what is drawn on top [T-486]: a click never acts on something drawn beneath
 another clickable thing. Picking follows drawing order [`map/pick.ts`, `main.ts` `selectAt`], top
 first: editing handles (a selected stretch's corner squares, which take their own presses, and the

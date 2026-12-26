@@ -6,6 +6,7 @@
 //! pricing; Discard or Undo cancels cleanly.
 
 use super::*;
+use crate::track::lateral::q64;
 use crate::track::world::Op;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,7 +18,8 @@ pub struct MovePlan {
     /// Edges touching a moved node or reshaped built edges: planned PIs and track kind
     /// (e.g. `StreetTram` -> `Tram`).
     pub edges: BTreeMap<u32, (Vec<Pi>, TrackKind)>,
-    /// Built anchor stations with planned chainage `mid` on their piece.
+    /// What stands partway along a piece (`Network::place_on_piece`: an anchor station, or the joint of a branch
+    /// planned off built track) and moves: its planned chainage there. Trains keep to the one the network holds.
     pub anchors: BTreeMap<u32, f64>,
     /// Connected move-group roots switched off (excluded from Construct and quote).
     pub off: BTreeSet<u32>,
@@ -48,7 +50,7 @@ impl MovePlan {
         if self.nodes.contains_key(&n) || self.anchors.contains_key(&n) {
             return true;
         }
-        if let Some((e, _)) = net.anchor_of(n) {
+        if let Some((e, _)) = net.place_on_piece(n) {
             if self.edges.contains_key(&e) {
                 return true;
             }
@@ -56,7 +58,7 @@ impl MovePlan {
         net.node_ports[n as usize].ends().iter().any(|&c| self.edges.contains_key(&(c >> 1)))
     }
 
-    /// Whether edge `e` (or its endpoints or any anchor on it) is part of a pending move.
+    /// Whether edge `e` (or its endpoints or anything partway along it) is part of a pending move.
     pub fn touches_edge(&self, net: &Network, e: u32) -> bool {
         if self.is_empty() || !net.edge_ok(e) {
             return false;
@@ -65,10 +67,10 @@ impl MovePlan {
             return true;
         }
         let ei = e as usize;
-        if self.nodes.contains_key(&net.edge_a[ei]) || self.nodes.contains_key(&net.edge_b[ei]) {
+        if [net.edge_a[ei], net.edge_b[ei]].iter().any(|n| self.nodes.contains_key(n) || self.anchors.contains_key(n)) {
             return true;
         }
-        net.stops_cut_on(e).any(|m| self.anchors.contains_key(&m))
+        net.stops_cut_on(e).chain(net.joints_on(e)).any(|m| self.anchors.contains_key(&m))
     }
 
     /// Connected components of live items in `MovePlan`, sorted by `root`.
@@ -82,7 +84,7 @@ impl MovePlan {
             .anchors
             .keys()
             .copied()
-            .filter(|&m| net.node_ok(m) && net.anchor_of(m).is_some())
+            .filter(|&m| net.node_ok(m) && net.place_on_piece(m).is_some())
             .collect();
         let total = nodes.len() + edges.len() + anchors.len();
         if total == 0 {
@@ -106,19 +108,20 @@ impl MovePlan {
         let e_off = nodes.len();
         let a_off = nodes.len() + edges.len();
 
-        // Connect each planned edge to any moved endpoint in `nodes`.
+        // Connect each planned edge to any moved endpoint in `nodes`, or in `anchors` for a branch's joint.
         for (ei, &e) in edges.iter().enumerate() {
-            let (a, b) = (net.edge_a[e as usize], net.edge_b[e as usize]);
-            if let Ok(ni) = nodes.binary_search(&a) {
-                union(&mut parent, e_off + ei, n_off + ni);
-            }
-            if let Ok(ni) = nodes.binary_search(&b) {
-                union(&mut parent, e_off + ei, n_off + ni);
+            for n in [net.edge_a[e as usize], net.edge_b[e as usize]] {
+                if let Ok(ni) = nodes.binary_search(&n) {
+                    union(&mut parent, e_off + ei, n_off + ni);
+                }
+                if let Ok(ai) = anchors.binary_search(&n) {
+                    union(&mut parent, e_off + ei, a_off + ai);
+                }
             }
         }
         // Connect each planned anchor to its piece if that piece is in `edges`.
         for (ai, &m) in anchors.iter().enumerate() {
-            if let Some((e, _)) = net.anchor_of(m) {
+            if let Some((e, _)) = net.place_on_piece(m) {
                 if let Ok(ei) = edges.binary_search(&e) {
                     union(&mut parent, a_off + ai, e_off + ei);
                 }
@@ -229,7 +232,7 @@ impl MovePlan {
     pub fn prune(&mut self, net: &Network) {
         self.nodes.retain(|&n, _| net.node_ok(n));
         self.edges.retain(|&e, _| net.edge_ok(e));
-        self.anchors.retain(|&m, _| net.node_ok(m) && net.anchor_of(m).is_some());
+        self.anchors.retain(|&m, _| net.node_ok(m) && net.place_on_piece(m).is_some());
         let live_roots: BTreeSet<u32> = self.groups(net).into_iter().map(|g| g.root).collect();
         self.off.retain(|r| live_roots.contains(r));
     }
@@ -268,7 +271,296 @@ impl MovePlan {
     }
 }
 
+/// The planned track waiting to move before an edit (`Network::moving`).
+pub(crate) struct Moving {
+    pieces: Vec<(u32, EdgePlace)>,
+    /// Those the edit cuts.
+    cut: Vec<PlannedWhole>,
+}
+
+type EdgePlace = Option<([(f64, f64, Lv); 2], Vec<Pi>)>;
+
+/// Whether a piece lies where it did: a cut of the track its joint is on rounds
+/// the joint's place again, by a millimetre at most.
+fn same_place(a: &EdgePlace, b: &EdgePlace) -> bool {
+    let near = |p: (f64, f64, Lv), q: (f64, f64, Lv)| (p.0 - q.0).hypot(p.1 - q.1) < 0.05 && p.2 == q.2;
+    match (a, b) {
+        (Some((a, x)), Some((b, y))) => near(a[0], b[0]) && near(a[1], b[1]) && x == y,
+        _ => false,
+    }
+}
+
+/// Where chainage `s` of piece `e`, `len` long, is after `cuts` (piece, new piece, where): on which part, and that part's length.
+pub(crate) fn after_cuts(cuts: &[(u32, u32, f64)], e: u32, s: f64, len: f64) -> (u32, f64, f64) {
+    cuts.iter().fold((e, s, len), |(e, s, len), &(cut, new, at)| {
+        if cut != e {
+            (e, s, len)
+        } else if s > at {
+            (new, s - at, len - at)
+        } else {
+            (e, s, at)
+        }
+    })
+}
+
+struct PlannedWhole {
+    edge: u32,
+    kind: TrackKind,
+    ramps: geom::Ramps,
+    ends: [(u32, Option<u32>); 2],
+    points: Vec<Pi>,
+    /// Its length as laid and as planned, m.
+    len: [f64; 2],
+    /// Its stations, in order: node, middle as laid and as planned, half its platform, m.
+    stops: Vec<(u32, f64, f64, f64)>,
+}
+
+impl PlannedWhole {
+    /// Laid chainage `s` on the planned shape: a platform's edges stay as far from its middle.
+    fn planned(&self, s: f64) -> f64 {
+        let mut lo = (0.0, 0.0);
+        let edges = self.stops.iter().flat_map(|&(_, at, to, half)| [(at - half, to - half), (at + half, to + half)]);
+        for (at, to) in edges.chain([(self.len[0], self.len[1])]) {
+            if at >= s && at > lo.0 {
+                return lo.1 + (s - lo.0) * (to - lo.1) / (at - lo.0);
+            }
+            lo = (at, to);
+        }
+        self.len[1]
+    }
+}
+
 impl Network {
+    /// Whether constructing piece `e` brings the move `g`: `e` or an end of it moves, or it branches off track that does,
+    /// whether or not the joint itself moves.
+    fn brings(&self, e: u32, g: &MoveGroup) -> bool {
+        let has = |v: &[u32], x: u32| v.binary_search(&x).is_ok();
+        self.edge_ok(e)
+            && (has(&g.edges, e)
+                || [self.edge_a[e as usize], self.edge_b[e as usize]]
+                    .into_iter()
+                    .any(|n| has(&g.nodes, n) || has(&g.anchors, n) || self.blueprint_host(n).is_some_and(|h| has(&g.edges, h.0))))
+    }
+
+    /// The moves that constructing `edges` and the stations at `stops` brings, switched off or not.
+    pub(crate) fn moves_brought(&self, edges: impl Iterator<Item = u32> + Clone, stops: &[u32]) -> Vec<MoveGroup> {
+        let mut groups = self.move_plan.groups(self);
+        groups.retain(|g| {
+            edges.clone().any(|e| self.brings(e, g))
+                || stops.iter().any(|&n| g.nodes.contains(&n) || g.anchors.contains(&n) || self.anchor_of(n).is_some_and(|(e, _)| g.edges.contains(&e)))
+        });
+        groups
+    }
+
+    /// The planned track that would bring a move of `groups`, and all planned track joined to that.
+    pub(crate) fn blueprint_joined<'a>(&self, groups: impl IntoIterator<Item = &'a MoveGroup>) -> BTreeSet<u32> {
+        let groups: Vec<&MoveGroup> = groups.into_iter().collect();
+        if groups.is_empty() {
+            return BTreeSet::new();
+        }
+        let planned = |e: u32| self.edge_ok(e) && !self.edge_built[e as usize];
+        let mut next: Vec<u32> = (0..self.edge_count() as u32).filter(|&e| planned(e) && groups.iter().any(|g| self.brings(e, g))).collect();
+        let mut out: BTreeSet<u32> = next.iter().copied().collect();
+        while let Some(e) = next.pop() {
+            for n in [self.edge_a[e as usize], self.edge_b[e as usize]] {
+                if self.built_ports(n) == 0 && self.blueprint_host(n).is_none() {
+                    next.extend(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&f| planned(f) && out.insert(f)));
+                }
+            }
+        }
+        out
+    }
+
+    /// What causes problem `i`, one entry each: pieces, any of which being elsewhere would end it. Empty for a problem
+    /// that is not about where track lies.
+    pub(crate) fn causes(&self, i: &Issue) -> Vec<Vec<u32>> {
+        match *i {
+            Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } => vec![vec![edge]],
+            Issue::Crossing { e1, e2, .. } => vec![vec![e1, e2]],
+            // (planned track can be off the way of a node because of the planned track it meets there)
+            Issue::NodeHeading { node, edge } if self.edge_ok(edge) && !self.edge_built[edge as usize] => vec![self.node_ports[node as usize].ends().iter().map(|&c| c >> 1).collect()],
+            Issue::NodeHeading { edge, .. } => vec![vec![edge]],
+            Issue::PlatformRoom { node, .. } | Issue::PlatformNotLevel { node } | Issue::NoRoomToSpread { node, .. } | Issue::TrackPlatformBlock { node } | Issue::PlatformCrossing { node } if self.node_ok(node) => self.platform_causes(node, i),
+            _ => vec![],
+        }
+    }
+
+    /// Whether `e` is planned track that `plan` moves: nobody builds it where the network has it.
+    pub(crate) fn waits_to_move(&self, plan: &MovePlan, e: u32) -> bool {
+        self.edge_ok(e) && !self.edge_built[e as usize] && plan.touches_edge(self, e)
+    }
+
+    /// Whether a crossing of `e1` and `e2` is on planned track the map draws elsewhere, where its move puts it.
+    pub(crate) fn crosses_unseen(&self, e1: u32, e2: u32) -> bool {
+        !self.move_plan.is_empty() && [e1, e2].iter().any(|&e| self.waits_to_move(&self.move_plan, e))
+    }
+
+    /// Whether every cause of problem `i` involves planned track of a planned move.
+    pub(crate) fn only_moving_blueprint(&self, i: &Issue) -> bool {
+        if self.move_plan.is_empty() {
+            return false;
+        }
+        let causes = self.causes(i);
+        !causes.is_empty() && causes.iter().all(|c| c.iter().any(|&e| self.waits_to_move(&self.move_plan, e)))
+    }
+
+    /// Piece `e`'s end nodes, each with the piece it is a planned branch's joint on: a planned shape fits those alone.
+    pub(crate) fn ends_on(&self, e: u32) -> Option<[(u32, Option<u32>); 2]> {
+        self.edge_ok(e).then(|| [self.edge_a[e as usize], self.edge_b[e as usize]].map(|n| (n, self.blueprint_host(n).map(|h| h.0))))
+    }
+
+    fn edge_place(&self, e: u32) -> EdgePlace {
+        let d = self.edge_data(e)?;
+        Some(([d.a, d.b].map(|n| (self.node_x[n as usize], self.node_y[n as usize], self.node_level[n as usize])), d.pis))
+    }
+
+    /// The planned track waiting to move, before `op`.
+    pub(crate) fn moving(&self, op: &Op) -> Moving {
+        fn splits(op: &Op, out: &mut BTreeSet<u32>) {
+            match op {
+                Op::Batch(v) => v.iter().for_each(|o| splits(o, out)),
+                Op::Split { edge, .. } => _ = out.insert(*edge),
+                _ => {}
+            }
+        }
+        let plan = &self.move_plan;
+        let mut near: BTreeSet<u32> = plan.edges.keys().copied().collect();
+        for &n in plan.nodes.keys().chain(plan.anchors.keys()).filter(|&&n| self.node_ok(n)) {
+            near.extend(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
+            near.extend(self.place_on_piece(n).map(|p| p.0));
+        }
+        near.retain(|&e| self.waits_to_move(plan, e));
+        let mut cut = BTreeSet::new();
+        splits(op, &mut cut);
+        let whole = |&edge: &u32| {
+            let i = edge as usize;
+            let mut stops: Vec<_> = self.stops_cut_on(edge).filter_map(|m| {
+                let at = self.anchor_of(m)?.1;
+                Some((m, at, plan.anchors.get(&m).copied().unwrap_or(at), self.platform_len(m) as f64 / 2.0))
+            }).collect();
+            stops.sort_by(|a, b| a.1.total_cmp(&b.1));
+            Some(PlannedWhole {
+                edge,
+                kind: plan.edges.get(&edge).map_or(self.edge_kind[i], |p| p.1),
+                ramps: self.edge_ramps(edge),
+                ends: self.ends_on(edge)?,
+                points: self.planned_points(plan, edge),
+                len: [self.edge_len[i], self.planned_fit(plan, edge).len],
+                stops,
+            })
+        };
+        Moving { cut: near.intersection(&cut).filter_map(whole).collect(), pieces: near.into_iter().map(|e| (e, self.edge_place(e))).collect() }
+    }
+
+    /// The track in `was` that an edit cut (`cuts`: piece, new piece, where), cut in `plan` too, its parts where the whole
+    /// piece was planned. One that can't be cut there has no planned shape any more.
+    pub(crate) fn cut_moving(&self, was: &Moving, cuts: &[(u32, u32, f64)], plan: &mut MovePlan) {
+        'pieces: for w in &was.cut {
+            let (mut rest, mut to, mut parts) = (w.points.clone(), None, vec![]);
+            for &(_, new, s) in cuts.iter().filter(|c| c.0 == w.edge) {
+                let cut = geom::with_ramps(w.ramps, || self.cut_vertices(&rest, w.planned(s), None, w.kind.spec().min_radius, w.edge));
+                let Ok((_, first, second, at)) = cut else { continue 'pieces };
+                parts.push((new, second, at, to.replace(at)));
+                rest = first;
+            }
+            parts.push((w.edge, rest, 0.0, to));
+            let joined = |&(e, _, from, to): &(u32, Vec<Pi>, f64, Option<f64>)| {
+                self.ends_on(e).is_none_or(|n| (from > 0.0 || n[0] == w.ends[0]) && (to.is_some() || n[1] == w.ends[1]))
+            };
+            if !parts.iter().all(joined) {
+                continue;
+            }
+            for (e, v, from, to) in parts.into_iter().filter(|p| self.edge_ok(p.0)) {
+                let ends = [(from > 0.0, self.edge_a[e as usize], v[0]), (to.is_some(), self.edge_b[e as usize], v[v.len() - 1])];
+                plan.nodes.extend(ends.into_iter().filter(|n| n.0).map(|(_, n, p)| (n, (p.x, p.y, p.level))));
+                plan.edges.insert(e, (v[1..v.len() - 1].to_vec(), w.kind));
+                plan.anchors.extend(w.stops.iter().filter(|m| self.anchor_of(m.0).is_some_and(|a| a.0 == e)).map(|m| (m.0, m.2 - from)));
+            }
+        }
+    }
+
+    /// Whether planned track whose move an edit ended without building it causes a problem where it lies, one it was let off
+    /// while it waited to move (`only_moving_blueprint`): once stored, Construct takes it for a problem that was there before.
+    pub(crate) fn stuck_at_old_place(&self, was: &Moving, cuts: &[(u32, u32, f64)]) -> bool {
+        let mut left = BTreeSet::new();
+        for (e, place) in &was.pieces {
+            let mut parts = BTreeSet::from([*e]);
+            for c in cuts {
+                if parts.contains(&c.0) {
+                    parts.insert(c.1);
+                }
+            }
+            if parts.len() > 1 || same_place(&self.edge_place(*e), place) {
+                left.extend(parts.into_iter().filter(|&p| self.edge_ok(p) && !self.edge_built[p as usize] && !self.waits_to_move(&self.move_plan, p)));
+            }
+        }
+        if left.is_empty() {
+            return false;
+        }
+        let nodes: BTreeSet<u32> = left.iter().flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]].into_iter().chain(self.stops_cut_on(e))).collect();
+        let (edges, nodes): (Vec<u32>, Vec<u32>) = (left.iter().copied().collect(), nodes.into_iter().collect());
+        let mut issues = self.validate(&edges, &nodes, &[]);
+        issues.extend(nodes.iter().filter(|&&n| self.anchor_of(n).is_some() && self.station_faced(n)).filter_map(|&n| {
+            if self.station_planned(n) { self.planned_spread(n).1 } else { self.compute_station_spread(n, Default::default()).1 }.err()
+        }));
+        let stays = |c: &Vec<u32>| c.iter().any(|e| left.contains(e)) && !c.iter().any(|&e| self.waits_to_move(&self.move_plan, e));
+        issues.iter().any(|i| self.causes(i).iter().any(stays))
+    }
+
+    /// The piece an anchor station or a planned branch's joint stands partway along, and how far along it, m.
+    pub(crate) fn place_on_piece(&self, n: u32) -> Option<(u32, f64)> {
+        self.blueprint_host(n).map(|(e, _, b)| (e, b.chainage())).or_else(|| self.anchor_of(n))
+    }
+
+    /// The joints of the branches planned off built piece `e`, in chainage order.
+    pub(crate) fn joints_on(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+        self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node)
+    }
+
+    /// Piece `e` with the joints on it where `plan` has them.
+    fn joints_planned(&self, plan: &MovePlan, e: u32, data: &mut EdgeData) {
+        if self.joints_on(e).any(|n| plan.anchors.contains_key(&n)) {
+            let mut nodes = data.tracks.blueprint_nodes().to_vec();
+            for b in &mut nodes {
+                if let Some(&s) = plan.anchors.get(&b.node) {
+                    b.s = q64(s);
+                }
+            }
+            data.tracks.set_blueprint_nodes(nodes);
+        }
+    }
+
+    /// The points of piece `e`'s line as `plan` lays it.
+    fn planned_points(&self, plan: &MovePlan, e: u32) -> Vec<Pi> {
+        let i = e as usize;
+        let pis = plan.edges.get(&e).map_or_else(|| self.pis.get(self.edge_pis[i]),|p| &p.0[..]);
+        let mut v = self.line_points([self.edge_a[i], self.edge_b[i]], self.edge_shift[i], pis, |n| self.planned_at(plan, n));
+        for k in 1..v.len() {
+            v[k].x = crate::track::frame::near_x(v[k].x, v[k - 1].x);
+        }
+        v
+    }
+
+    /// Piece `e`'s shape as `plan` lays it.
+    fn planned_fit(&self, plan: &MovePlan, e: u32) -> geom::Fit {
+        self.fit_edge(e, &self.planned_points(plan, e))
+    }
+
+    /// Where `plan` puts node `n`, None where it stays: a joint goes to its place along its piece as the plan lays that.
+    pub(crate) fn planned_at(&self, plan: &MovePlan, n: u32) -> Option<(f64, f64, Lv)> {
+        plan.nodes.get(&n).copied().or_else(|| {
+            let (e, _, b) = self.blueprint_host(n)?;
+            let at = plan.anchors.get(&n);
+            if at.is_none() && !plan.edges.contains_key(&e) {
+                return None;
+            }
+            let f = self.planned_fit(plan, e);
+            let s = at.map_or(b.chainage(), |&s| s).clamp(0.0, f.len);
+            let (x, y, _) = geom::pos_at(&f.pieces, s);
+            Some((quant(x), quant(y), cost::level_of(geom::height_at(&f.vert, s))))
+        })
+    }
+
     /// Convert a `MovePlan` into primitive `Op`s (`Op::Node`, `Op::Edge`, `Op::Station`).
     /// When `include_faces` is true, also applies held `face_plan` sides on built stations so
     /// planned-view validation and spread preview see the combined move + island layout.
@@ -285,19 +577,28 @@ impl Network {
         for (&e, (pis, kind)) in &plan.edges {
             if let Some(mut ed) = self.edge_data(e) {
                 ed.pis = pis.clone();
+                self.joints_planned(plan, e, &mut ed);
                 // T-5418b: the stored records stretched onto the reshaped piece, as a frame conversion does (`save/frame.rs`),
                 // so each end keeps its value; a piece with none is laid again
                 let laid = ed.tracks.eases().is_empty();
                 if !laid {
-                    let mut v = self.line_points([ed.a, ed.b], ed.shift, pis, |n| plan.nodes.get(&n).copied());
-                    for k in 1..v.len() {
-                        v[k].x = crate::track::frame::near_x(v[k].x, v[k - 1].x);
-                    }
-                    let (old, new) = (self.edge_len[e as usize], self.fit_edge(e, &v).len);
-                    ed.tracks.rescale_eases(old, new);
+                    ed.tracks.rescale_eases(self.edge_len[e as usize], self.planned_fit(plan, e).len);
                 }
                 ed.kind = *kind;
                 if laid { ops.extend(Op::lay(e, ed)) } else { ops.push(Op::Edge { id: e, data: Some(ed) }) }
+            }
+        }
+        // A joint slid along a piece the plan leaves as it is.
+        let slid: BTreeSet<u32> = plan.anchors.keys().filter_map(|&n| Some(self.blueprint_host(n)?.0)).filter(|e| !plan.edges.contains_key(e)).collect();
+        for &e in &slid {
+            if let Some(mut ed) = self.edge_data(e) {
+                self.joints_planned(plan, e, &mut ed);
+                ops.push(Op::Edge { id: e, data: Some(ed) });
+            }
+        }
+        for n in plan.edges.keys().filter(|&&e| self.edge_ok(e)).chain(&slid).flat_map(|&e| self.joints_on(e)) {
+            if let (Some((x, y, level)), Some(nd)) = (self.planned_at(plan, n), self.node_data(n)) {
+                ops.push(Op::Node { id: n, data: Some(NodeData { x, y, level, ..nd }) });
             }
         }
         let mut faced_done = BTreeSet::new();

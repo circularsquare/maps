@@ -7,7 +7,7 @@ pub(super) mod early;
 pub(super) mod late;
 pub(super) mod mid;
 
-pub(super) use late::fold_ltw;
+pub(super) use late::{fold_ltw, prune_moves};
 
 pub(super) struct EncodeCtx<'a> {
     pub(super) net: &'a Network,

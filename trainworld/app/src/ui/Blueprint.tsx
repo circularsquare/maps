@@ -391,8 +391,7 @@ function moveGroupLabel(g: MovePlanGroupInfo): string {
   const w = world.peek();
   const stByNum = new Map<number, string>();
   if (w) for (const s of w.save.stations) stByNum.set(s.num, s.name);
-  const stNums = new Set<number>(g.anchors);
-  for (const n of g.nodes) if (stByNum.has(n)) stNums.add(n);
+  const stNums = new Set([...g.anchors, ...g.nodes].filter((n) => stByNum.has(n)));
   if (g.edges.length === 0 && stNums.size === 1) {
     const name = stByNum.get([...stNums][0]);
     if (name) return t("blueprint.moveStation", { name });

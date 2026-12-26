@@ -54,7 +54,7 @@ Two separate things (new track plus old track to demolish) would be worse. Lines
 
 ## What stays impossible
 
-**Discarding a move when the new track can't bend back** to the old place, for example because the curve would be too tight. The discard is refused, because otherwise the bad shape would be stored and a later Construct would let it through: checks forgive problems that were there before the edit (`world/history.rs:1519`).
+**Discarding a move when the new track doesn't fit at the old place**: the curve back would be too tight, or it would run through a platform there. The discard is refused, because otherwise the bad shape would be stored and a later Construct would let it through: checks forgive problems that were there before the edit (`world/history.rs`).
 
 Ordinary refusals (too tight, no room for a platform) still apply, judged at the planned place.
 
@@ -103,9 +103,11 @@ Ordinary refusals (too tight, no room for a platform) still apply, judged at the
    - planned shapes go to `MovePlan`
    - new pieces, joints and track records go to the network, with built pieces keeping their old shape. Without this, `route_op` would write the planned shape onto the track trains are using.
 3. A new joint's old distance is worked out once and stored. Scale between the nearest fixed points on the piece (its ends, platform edges, other joints), so the order along the piece never changes.
-4. The new piece's old-place shape is made by dragging its joint back with `moved_by_inner`. The commit skips checks on that shape, only for unbuilt track in a move's group. All other track is checked at the old place as today.
+4. The new piece's old-place shape is made by dragging its joint back with `moved_by_inner`. No edit is refused for a problem only that shape causes, whether or not the edit writes the plan: the player can't see it (changed 12-26; it was only for edits that write the plan). A problem is let off per piece and cause (`Network::causes`), only where each cause involves planned track of a move. Built track at its old place still refuses as today.
 5. **Real cuts.** Past 15 joints on a piece, on blueprint track, or drawing on from a station at a dead end (`end_station_shift`), the piece is really split. Make the same cut in both places with the same ids, so neither half loses its move.
-6. `discard_move_group` and `discard_move_plan` check the unbuilt track in the group with `validate_only` before discarding.
+6. **Any edit that ends a move without building it is a discard** (12-26, with the track lead): a discard, deleting the moved built track, cutting it. The commit checks the unbuilt track that stopped moving, stations it crosses included, for every kind of problem it was let off (`Network::stuck_at_old_place`, which asks `validate` and `Network::causes`), and refuses with "Track or stations added to this move don't fit at the old place. Delete them first, or keep the move." Where it fits, the edit goes in and that track stays at the old place. Built track through a platform must never come out of it.
+   An edit that cuts unbuilt track of a move cuts its planned shape too (`Network::cut_moving`), with the platforms on it kept whole.
+   A joint or station planned elsewhere on built track that itself stays follows a cut of that track to its new piece (`after_cuts`), so constructing one branch leaves another's planned move alone. Not covered: a joint dragged past the other branch's joint. The cut then falls between its two places, which `MovePlan` can't hold on different pieces, so that move ends as a discard.
 7. Constructing a selected piece includes its move even when switched off. Construct all leaves out track joined to a switched-off move.
 
 **App**
@@ -117,6 +119,12 @@ Ordinary refusals (too tight, no room for a platform) still apply, judged at the
 - R102: `t7546_discarding_the_move_keeps_the_drawn_track`. One case bends back; one is refused with nothing changed.
 
 One game run with a screenshot: move a curve, draw from it, construct.
+
+**Unbuilt track has one place on the map** (added 12-26 by the orchestrator, after the game run showed the branch twice)
+- An unbuilt piece with a planned shape is drawn, marked and picked only at its planned place, also one that was there before the move. Built track keeps both: its old place, and the planned one in blueprint blue.
+- One place decides it: `readPlan` in `workers/clockMain.ts`. Where the worker reads a piece's points and rails for the map, an unbuilt piece's come from the plan, for the network and for the edit patches (`clockPatch.ts`). The sim leaves the crossings of such a piece out of the crossing rows by its id (`Network::crosses_unseen`). The patch carries the plan rows its points were read with, so the page never lays a new shape on an old plan (`clickMap.ts`). The plan rows hold the planned shape's speeds, for the speed view.
+- `map/movePlan.ts`: the blue overlay is built track only. `workers/clockSnapshot.ts`: a moved node with nothing built at it is at its planned place. `map/networkEdges.ts`, `networkStations.ts`, `networkMarks.ts`: where built and unbuilt track meet, an unbuilt junction's mark goes with the unbuilt track.
+- Not covered, all left to landing 3 or later: a station on such a piece, a line's stroke over it, and the length, levels, cost and speed limits its panel gives, which are still the old place's. A crossing symbol at the planned place shows only once it is built.
 
 ## Landing 3: stations onto a move (60-90 minutes)
 
@@ -152,7 +160,7 @@ All of this lands after 0.5.1, T-7487 and T-7508.
 
 ## Risks
 
-- **On the edge:** the stored old-place shape of new track (landing 2, step 4). Nobody sees it unless the move is discarded. I keep it because blueprint track at a moved joint already works this way, and Discard then only has to check a shape.
+- **On the edge:** the stored old-place shape of new track (landing 2, step 4). The map leaves it out (landing 2, "Unbuilt track has one place on the map"), so nobody sees it unless the move is discarded. I keep it because blueprint track at a moved joint already works this way, and Discard then only has to check a shape.
 - **Largest risk:** step 2's split. If a planned shape leaks onto built track, running trains jump. The R37 test must compare the built piece's points and the line's times before and after drawing.
 
 Ask Anita: ack: constructing a piece joined to a planned move also builds that move, even if the move is switched off, and the price shown includes it.

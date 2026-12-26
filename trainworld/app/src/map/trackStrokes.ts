@@ -627,9 +627,15 @@ let patchedNetOf: (() => Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | null | u
 export function putShownNet(n: Pick<NetworkBuffers, "edgePts" | "edgeDraw">) { shownNet = n; }
 export function setPatchedNetReader(fn: (() => Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | null | undefined) | undefined) { patchedNetOf = fn; }
 
+const plannedRails = new WeakMap<Float32Array, DrawnEdge>();
+/** The rails along `pts`, a piece's planned line, which no drawn network holds. */
+export function putPlannedRails(pts: Float32Array, d: DrawnEdge) { plannedRails.set(pts, d); }
+
 /** T-5836, T-5837: piece `e`'s sim rails along `pts` (`NetworkBuffers.edgeDraw`), undefined for plain singles/busways
  * or another network */
 const drawnAs = (pts: Float32Array, e: Pick<ClockEdge, "id">): DrawnEdge | undefined => {
+  const planned = plannedRails.get(pts);
+  if (planned) return planned;
   const p = patchedNetOf?.();
   if (p?.edgePts.get(e.id) === pts) return p.edgeDraw?.get(e.id);
   return shownNet?.edgePts.get(e.id) === pts ? shownNet.edgeDraw?.get(e.id) : undefined;

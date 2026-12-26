@@ -1578,6 +1578,9 @@ impl Kept {
                 CrossKind::Bad => (1.0, 0.0),
                 CrossKind::Overlap => continue,
             };
+            if n.crosses_unseen(c.e1, c.e2) {
+                continue;
+            }
             let built = n.edge_built[c.e1 as usize] && n.edge_built[c.e2 as usize];
             // T-5204: flat crossings show only when active running lines use BOTH crossing tracks
             if kind == 0.0 && !(built && used(c.e1) && used(c.e2)) {
@@ -1599,6 +1602,9 @@ impl Kept {
                 CrossKind::Flat(l) => l.levels(),
                 CrossKind::Bad | CrossKind::Overlap => continue,
             };
+            if n.crosses_unseen(c.e1, c.e2) {
+                continue;
+            }
             let built = n.edge_built[c.e1 as usize] && n.edge_built[c.e2 as usize];
             if built && used(c.e1) && used(c.e2) {
                 continue;

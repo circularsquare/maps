@@ -7,14 +7,17 @@
 // layers and memos on it would otherwise all run twice per edit (79 ms for a station on New York's save).
 
 import { DrawMap, patchEdgeMap, type DrawnEdge, type NetworkBuffers } from "./networkTypes";
-import { setPatchedNetReader } from "./trackStrokes";
-import type { WorldView } from "../game/types";
+import { putPlannedRails, setPatchedNetReader } from "./trackStrokes";
+import { packPtsToLocal } from "./movePlan";
+import { drawnEdge } from "./networkEdges";
+import { groundScale, packToLngLat } from "../game/coords";
+import type { MovePlanView, WorldView } from "../game/types";
 import { world } from "../game/world";
 import { carryEdgeGrid, edgesNear } from "./snapIndex";
 import { patchEdges, pendingPatches, pendingRows } from "../game/pending";
 import { noteSide } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
-import { patchRows, toWorld } from "../workers/clockSnapshot";
+import { notePlanned, patchRows, toWorld } from "../workers/clockSnapshot";
 import { applyLinePatch } from "../workers/clockPatchLines";
 import type { ClockState, MapPatch } from "../workers/protocol";
 import { live } from "./live";
@@ -46,7 +49,7 @@ export function clickWorld(): WorldView | null {
 
 function buildWorld(from: WorldView, base: ClockState, rows: ReturnType<typeof pendingRows>) {
   const start = prefix(cached?.rows ?? null, rows);
-  let { edges, nodes, lines } = start ? cached!.state : base;
+  let { edges, nodes, lines, movePlanRows } = start ? cached!.state : base;
   const ids = { edges: new Set<number>(), nodes: new Set<number>() };
   // Diffs are relative to the published world, including the prefix already in the cache.
   for (const [i, { patch: p }] of rows.entries()) {
@@ -56,14 +59,16 @@ function buildWorld(from: WorldView, base: ClockState, rows: ReturnType<typeof p
     for (const id of p.goneNodes) ids.nodes.add(id);
     if (i < start) continue;
     lines = applyLinePatch(lines, p.lines, p.goneLines, p.newLines);
+    if ("movePlanRows" in p) movePlanRows = p.movePlanRows;
     timed("patch.rows", () => {
       edges = patchRows(edges, p.edges, p.goneEdges);
       nodes = patchRows(nodes, p.nodes, p.goneNodes);
     });
   }
   // Tool caches distinguish successive edits between the worker's whole-number versions.
-  const state = { ...base, edges, nodes, lines, version: base.version + rows.length / 1000 };
+  const state = { ...base, edges, nodes, lines, movePlanRows, version: base.version + rows.length / 1000 };
   const view = toWorld(state, false, ids);
+  notePlanned(ids.nodes, from, view);
   noteSide(from, view, ids);
   cached = { rows, state, view };
   return view;
@@ -93,13 +98,64 @@ export function clickNet(drawn: NetworkBuffers | null): NetworkBuffers | null {
   return view ?? drawn;
 }
 
+export interface ToolMap { w: WorldView | null; n: NetworkBuffers | null }
+let planned: { from: ToolMap; map: ToolMap } | null = null;
+
+/** The click map `from` with moved track and stations where their plan puts them (`WorldView.movePlan`). */
+export function plannedMap(from: ToolMap): ToolMap {
+  const { w, n } = from, plan = w?.movePlan;
+  if (!w || !n || !plan) return from;
+  if (planned?.from.w !== w || planned.from.n !== n) planned = { from, map: layPlan(w, n, plan) };
+  return planned.map;
+}
+
+function layPlan(w: WorldView, n: NetworkBuffers, plan: MovePlanView): ToolMap {
+  const set = new Map<number, Float32Array>(), draw = new Map<number, DrawnEdge | undefined>();
+  for (const id of new Set([...plan.edges.keys(), ...plan.rails.keys()])) {
+    const laid = n.edgePts.get(id), moved = plan.edges.get(id)?.pts, r = plan.rails.get(id);
+    if (!laid) continue;
+    const pts = moved && moved.length >= 6 ? packPtsToLocal(moved) : laid.slice();
+    const d = r?.tracks.length ? drawnEdge(false, pts, r.tracks.map(packPtsToLocal), r.order) : null;
+    if (d) putPlannedRails(pts, d);
+    set.set(id, pts);
+    draw.set(id, d ?? undefined);
+  }
+  const net: NetworkBuffers = { ...n, edgePts: patchEdgeMap(n.edgePts, set, new Set()), edgeDraw: new DrawMap(n.edgeDraw, draw) };
+  edgesNear(n, 0, 0, 1);
+  carryEdgeGrid(n, net, false, set.keys());
+
+  const nodes = new Map(w.nodes), ids = { edges: new Set(plan.edges.keys()), nodes: new Set<number>() };
+  for (const { id, x, y, level } of [...plan.nodes.values(), ...plan.anchors.values()]) {
+    const laid = nodes.get(id);
+    if (!laid) continue;
+    const [lng, lat] = packToLngLat(x, y);
+    nodes.set(id, { ...laid, x, y, lng, lat, level });
+    ids.nodes.add(id);
+  }
+  // (a pick's distance along a piece is on its planned shape)
+  const edges = w.edges.map((e) => {
+    const pts = plan.edges.get(e.id)?.pts;
+    return pts && pts.length >= 6 ? { ...e, lengthM: lengthOf(pts) } : e;
+  });
+  const world: WorldView = { ...w, nodes, edges };
+  noteSide(w, world, ids);
+  return { w: world, n: net };
+}
+
+/** the length of a line of pack metres (x, y, z), m on the ground */
+function lengthOf(pts: Float64Array) {
+  let m = 0;
+  for (let k = 0; k + 5 < pts.length; k += 3) m += Math.hypot(pts[k + 3] - pts[k], pts[k + 4] - pts[k + 1]) / groundScale((pts[k + 1] + pts[k + 4]) / 2);
+  return m;
+}
+
 export function clickPatched(edge: number) {
   return !!current() && drawOverlay.has(edge);
 }
 
 export function clickNetClear() {
   setClickBase(null);
-  on = view = version = null;
+  on = view = version = planned = null;
   drawOverlay = new Map();
 }
 

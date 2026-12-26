@@ -679,7 +679,7 @@ impl Network {
         })
     }
 
-    fn cut_vertices(&self, v: &[Pi], s: f64, planned: Option<f64>, min_radius: f64, e: u32) -> Result<(NodeData, Vec<Pi>, Vec<Pi>, f64), Issue> {
+    pub(super) fn cut_vertices(&self, v: &[Pi], s: f64, planned: Option<f64>, min_radius: f64, e: u32) -> Result<(NodeData, Vec<Pi>, Vec<Pi>, f64), Issue> {
         use crate::track::lateral::q64;
         let f = self.fit(v);
         let mut s = planned.unwrap_or(s);

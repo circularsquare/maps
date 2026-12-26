@@ -712,7 +712,7 @@ pub(crate) fn read_lfc1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
 
 /// T-4864: pending geometry moves (`MovePlan`), written when non-empty:
 /// nodes `(id, dx_mm, dy_mm, lv_fifths)`, edges `(id, kind, pi_count, [dx_mm, dy_mm, r_mm, lv_fifths])`,
-/// anchors `(id, mid_mm)`, and off-roots `(id << 1 | is_edge)`.
+/// anchors `(id, mid_mm)`, and off-roots `(id << 1 | is_edge)`. Checked by `late::prune_moves`.
 pub(crate) fn write_lmp1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     let plan = &c.net.move_plan;
     let nodes: Vec<_> = plan.nodes.iter().filter_map(|(&n, at)| Some((c.node(n)?, n as usize, at))).collect();
@@ -769,7 +769,7 @@ pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let id = u32::try_from(r.u()?).ok();
         let mid = r.u()? as f64 * QUANT;
-        if let Some(m) = id.filter(|&m| c.net.node_ok(m) && c.net.anchor_of(m).is_some()) {
+        if let Some(m) = id.filter(|&m| c.net.node_ok(m)) {
             c.net.move_plan.anchors.insert(m, mid);
         } else {
             c.unknown += 1;
@@ -782,9 +782,6 @@ pub(crate) fn read_lmp1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             c.unknown += 1;
         }
     }
-    let mut mp = std::mem::take(&mut c.net.move_plan);
-    mp.prune(c.net);
-    c.net.move_plan = mp;
     Ok(())
 }
 

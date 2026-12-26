@@ -11,8 +11,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import { anchor } from "../map/geo";
 import type { MapPatch } from "./protocol";
 import { drawnEdge, isApart } from "../map/networkEdges";
-import { drawnEdgeNow, planeToLocal, rowEnv, rowsCanGo, stateRows } from "./clockMain";
-import { railsByPiece } from "./railPolylines";
+import { drawnEdgeNow, drawnRailsNow, readPlan, rowEnv, rowsCanGo, stateRows } from "./clockMain";
 import { posted } from "./clockPost";
 import { cs, send } from "./clockState";
 import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
@@ -80,18 +79,19 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
   for (const l of moved.lines) patchedLines.add(l.id);
   for (const id of moved.goneLines) patchedLines.add(id);
   for (const l of moved.newLines) patchedLines.add(l.id);
+  const movePlanRows = readPlan(api)?.slice();
   const pts = edges.map((e) => drawnEdgeNow(api, e.id));
   // T-5837: rails for the touched pieces so tools pick/delete on the sim's drawn rails before the full network arrives
   // (railReach node neighbours wait for the network right after)
-  const rawRails = edges.length ? railsByPiece(api.rail_polylines_of(Uint32Array.from(liveE))) : undefined;
+  const rails = edges.length ? drawnRailsNow(api, liveE) : undefined;
   const draw = edges.map((e, i) => {
     if (e.kind === 4) return null;
-    const r = rawRails?.get(e.id);
+    const r = rails?.get(e.id);
     if (!r || r.tracks.length !== e.tracks) {
       if (import.meta.env.DEV) console.error(`T-5837: patch piece ${e.id} missing sim rails (got ${r?.tracks.length ?? "none"}, expected ${e.tracks})`); // i18n-ignore: dev only
       return null;
     }
-    return drawnEdge(isApart(e), pts[i], r.tracks.map(planeToLocal), r.order);
+    return drawnEdge(isApart(e), pts[i], r.tracks, r.order);
   });
   return {
     edges, nodes,
@@ -99,6 +99,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
     goneNodes: gone(nodeIds, liveN),
     pts,
     draw,
+    movePlanRows,
     anchor: anchor().version,
     ...(moved.lines.length ? { lines: moved.lines } : {}),
     ...(moved.goneLines.length ? { goneLines: moved.goneLines } : {}),

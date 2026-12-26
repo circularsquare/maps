@@ -104,6 +104,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   JoinFar: () => t("issues.joinFar", { distance: roughDistance(300) }),
   PassageTooLong: () => t("issues.passageTooLong", { distance: roughDistance(1000) }),
   PendingMove: () => t("issues.pendingMove"),
+  MoveKeepsTrack: () => t("issues.moveKeepsTrack"),
   JoinBuilt: () => t("issues.joinBuilt"),
   JoinKind: () => t("issues.joinKind"),
   OneTrackJoined: () => t("issues.oneTrackJoined"),

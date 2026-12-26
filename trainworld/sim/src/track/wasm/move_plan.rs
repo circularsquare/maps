@@ -1,6 +1,7 @@
 //! WASM API for pending built-track and station moves (`MovePlan`, T-4864).
 
 use super::*;
+use crate::track::lateral::q64;
 use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -39,19 +40,22 @@ impl TrackApi {
     }
 
     /// Extract updated `MovePlan` entries from a geometry `Op` produced inside `try_with_planned_view`.
-    /// For any non-rigid reshaped edge that carries anchors not directly slid by `op`, projects
-    /// each anchor's pre-edit planned `(x, y)` onto the new polyline so stations stay visually
-    /// anchored where the player put them.
-    fn merge_op_into_plan(&mut self, op: &Op, rigid_edges: &[u32]) -> MovePlan {
+    /// What stands partway along a non-rigid reshaped edge and is not directly slid by `op` (a station, a planned
+    /// branch's joint) goes to where its pre-edit planned `(x, y)` projects onto the new polyline, so it stays
+    /// visually where the player put it; a joint takes its branch along (`joints_follow`).
+    fn merge_op_into_plan(&mut self, op: &Op, rigid_edges: &[u32]) -> Result<MovePlan, Issue> {
         let off_items = self.w.net.move_plan.off_items(&self.w.net);
         let mut next = self.w.net.move_plan.clone();
         let mut touched_edges: Vec<u32> = vec![];
         let mut slid_anchors: BTreeSet<u32> = BTreeSet::new();
-        fn collect(net: &Network, op: &Op, next: &mut MovePlan, touched_edges: &mut Vec<u32>, slid_anchors: &mut BTreeSet<u32>) {
+        let mut joints: BTreeSet<u32> = BTreeSet::new();
+        fn collect(net: &Network, op: &Op, next: &mut MovePlan, touched_edges: &mut Vec<u32>, slid_anchors: &mut BTreeSet<u32>, joints: &mut BTreeSet<u32>) {
             match op {
-                Op::Batch(v) => v.iter().for_each(|o| collect(net, o, next, touched_edges, slid_anchors)),
+                Op::Batch(v) => v.iter().for_each(|o| collect(net, o, next, touched_edges, slid_anchors, joints)),
                 Op::Node { id, data: Some(nd) } => {
-                    if net.anchor_of(*id).is_none() {
+                    if net.blueprint_host(*id).is_some() {
+                        joints.insert(*id);
+                    } else if net.anchor_of(*id).is_none() {
                         next.nodes.insert(*id, (nd.x, nd.y, nd.level));
                     }
                 }
@@ -73,31 +77,37 @@ impl TrackApi {
                 _ => {}
             }
         }
-        collect(&self.w.net, op, &mut next, &mut touched_edges, &mut slid_anchors);
+        collect(&self.w.net, op, &mut next, &mut touched_edges, &mut slid_anchors, &mut joints);
 
-        // Capture pre-edit planned positions of anchors on non-rigid reshaped edges.
-        let mut follow: Vec<(u32, u32, f64, f64, f64)> = vec![];
-        for &e in &touched_edges {
+        let net = &self.w.net;
+        let reshaped: Vec<u32> = touched_edges.iter().copied().filter(|e| !rigid_edges.contains(e)).collect();
+        joints.extend(reshaped.iter().flat_map(|&e| net.joints_on(e)));
+        // Each joint, its piece and chainage, and the way that piece runs there before the edit.
+        let mut follow: Vec<(u32, u32, f64, f64)> = vec![];
+        for j in joints {
+            let Some((e, s)) = net.place_on_piece(j) else { continue };
             if rigid_edges.contains(&e) {
-                continue;
-            }
-            for m in self.w.net.stops_cut_on(e) {
-                if slid_anchors.contains(&m) {
-                    continue;
-                }
-                if let Some((_, old_mid)) = self.w.net.anchor_of(m) {
-                    let i = m as usize;
-                    follow.push((m, e, self.w.net.node_x[i], self.w.net.node_y[i], old_mid));
-                }
+                next.nodes.remove(&j);
+                next.anchors.insert(j, s);
+            } else {
+                follow.push((j, e, s, geom::pos_at(net.edge_pieces(e), s).2));
             }
         }
-        if !follow.is_empty() {
+        if !follow.is_empty() || reshaped.iter().any(|&e| net.stops_cut_on(e).next().is_some()) {
             if let Ok(inv) = self.w.sketch(op.clone(), false) {
+                let mut undo = vec![inv];
+                let branches = self.joints_follow(follow, &mut next, &mut undo);
                 let net = &self.w.net;
-                for (m, e, ox, oy, old_mid) in follow {
-                    if !net.edge_ok(e) {
-                        continue;
+                // The sketch leaves a station's node and chainage as they were.
+                let mut stations: Vec<(u32, u32, f64, f64, f64)> = vec![];
+                for e in reshaped.into_iter().chain(branches.iter().flatten().copied()).collect::<BTreeSet<u32>>() {
+                    for m in net.stops_cut_on(e).filter(|m| !slid_anchors.contains(m)) {
+                        if let Some((_, old_mid)) = net.anchor_of(m) {
+                            stations.push((m, e, net.node_x[m as usize], net.node_y[m as usize], old_mid));
+                        }
                     }
+                }
+                for (m, e, ox, oy, old_mid) in stations {
                     let (s, _) = net.project(e, ox, oy);
                     let half = net.platform_len(m) as f64 / 2.0;
                     let reach = |which: u32| {
@@ -116,11 +126,94 @@ impl TrackApi {
                         next.anchors.insert(m, s);
                     }
                 }
-                self.w.unsketch(inv);
+                for inv in undo.into_iter().rev() {
+                    self.w.unsketch(inv);
+                }
+                branches?;
             }
         }
         next.remap_off_from(&self.w.net, &off_items);
-        next
+        Ok(next)
+    }
+
+    /// Each joint (node, piece, chainage and the piece's way there before the edit) put on its piece as sketched, at
+    /// the point nearest where it was, with its branch moved and turned as the piece did there. Writes both into
+    /// `next`, keeps the sketch up to date for the joints after it (`undo`), and returns the branches reshaped.
+    fn joints_follow(&mut self, joints: Vec<(u32, u32, f64, f64)>, next: &mut MovePlan, undo: &mut Vec<Op>) -> Result<Vec<u32>, Issue> {
+        let mut branches = vec![];
+        let ends: BTreeSet<u32> = joints.iter().flat_map(|j| self.w.net.node_ports[j.0 as usize].ends()).map(|&c| c >> 1).collect();
+        for (j, e, was, way) in joints {
+            let net = &self.w.net;
+            let (nx, ny) = (net.node_x[j as usize], net.node_y[j as usize]);
+            let len = net.edge_len[e as usize];
+            let near = net.project(e, nx, ny).0;
+            let near = if len > 2.0 * CUT_ROOM { near.clamp(CUT_ROOM, len - CUT_ROOM) } else { near.clamp(0.0, len) };
+            let s = if (near - was).abs() <= 0.001 { was } else { (near * 1000.0).round() / 1000.0 };
+            let (x, y, now) = geom::pos_at(net.edge_pieces(e), s);
+            let (dx, dy, turn) = (quant(crate::track::frame::near_x(x, nx) - nx), quant(y - ny), geom::wrap(now - way));
+            let still = dx == 0.0 && dy == 0.0 && turn.abs() < 1e-6;
+            if still && s == was && !next.anchors.contains_key(&j) && !next.nodes.contains_key(&j) {
+                continue;
+            }
+            next.nodes.remove(&j);
+            next.anchors.insert(j, s);
+            if s != was {
+                let mut d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
+                let mut on = d.tracks.blueprint_nodes().to_vec();
+                on.iter_mut().filter(|b| b.node == j).for_each(|b| b.s = q64(s));
+                d.tracks.set_blueprint_nodes(on);
+                if let Ok(inv) = self.w.sketch(Op::Edge { id: e, data: Some(d) }, false) {
+                    undo.push(inv);
+                }
+            }
+            if still {
+                continue;
+            }
+            let op = self.moved_by_inner(&[j], dx, dy, Some((way, now)), true)?.0;
+            if let Op::Batch(v) = &op {
+                for o in v {
+                    if let Op::Edge { id, data: Some(d) } = o {
+                        next.edges.insert(*id, (d.pis.clone(), d.kind));
+                        branches.push(*id);
+                    }
+                }
+            }
+            if let Ok(inv) = self.w.sketch(op, false) {
+                undo.push(inv);
+            }
+        }
+        // (a crossover's corners change with its track's even where neither of its joints moves)
+        for x in ends {
+            let Some(d) = self.crossover_on_host(x).filter(|d| next.edges.contains_key(&x) || self.w.net.edge_data(x).is_some_and(|was| was.pis != d.pis)) else { continue };
+            next.edges.insert(x, (d.pis.clone(), d.kind));
+            branches.push(x);
+            if let Ok(inv) = self.w.sketch(Op::Edge { id: x, data: Some(d) }, false) {
+                undo.push(inv);
+            }
+        }
+        Ok(branches)
+    }
+
+    /// Crossover `x` with the corners its track has between its two joints, as the network has both now: dragging its
+    /// ends would bend it off that track. None for other track, and where its ends are not joints of one piece.
+    pub(super) fn crossover_on_host(&self, x: u32) -> Option<EdgeData> {
+        let net = &self.w.net;
+        if !net.edge_ok(x) || !net.edge_recs[x as usize].is_crossover() {
+            return None;
+        }
+        let on = |which: u32| net.blueprint_host(net.end_node(x, which)).map(|(e, _, b)| (e, b.chainage()));
+        let ((e, a), (f, b)) = (on(0)?, on(1)?);
+        if e != f {
+            return None;
+        }
+        let mut v = net.stretch_plan(e, a.min(b), a.max(b)).ok()?;
+        if a > b {
+            v.reverse();
+        }
+        let mut d = net.edge_data(x)?;
+        d.pis = v[1..v.len() - 1].to_vec();
+        d.tracks.rescale_eases(net.edge_len[x as usize], (b - a).abs());
+        Some(d)
     }
 
     /// Whether reshaping `id` should enter `MovePlan` (built edge or already touched by `MovePlan`).
@@ -143,10 +236,11 @@ impl TrackApi {
     /// Reshape a built or planned edge into `MovePlan`, validated against the planned view.
     pub(super) fn set_edge_pis_plan(&mut self, id: u32, pis: &[f64]) -> u32 {
         let built = self.try_with_planned_view(true, |this| {
-            this.reshaped_inner(id, pis, true).map(|r| match &r.op {
-                Op::Batch(v) if v.is_empty() => None,
-                op => Some(this.merge_op_into_plan(op, &[])),
-            })
+            let r = this.reshaped_inner(id, pis, true)?;
+            match &r.op {
+                Op::Batch(v) if v.is_empty() => Ok(None),
+                op => this.merge_op_into_plan(op, &[]).map(Some),
+            }
         });
         let next = match built {
             Ok(Some(p)) => p,
@@ -170,13 +264,12 @@ impl TrackApi {
         self.preview_corners.clear();
         let _ramps = self.w.net.edge_ok(id).then(|| geom::ramps_scope(self.w.net.edge_ramps(id)));
         let built = self.try_with_planned_view(true, |this| {
-            this.reshaped_inner(id, pis, true).map(|r| {
-                let next = match &r.op {
-                    Op::Batch(v) if v.is_empty() => this.w.net.move_plan.clone(),
-                    op => this.merge_op_into_plan(op, &[]),
-                };
-                (r, next)
-            })
+            let r = this.reshaped_inner(id, pis, true)?;
+            let next = match &r.op {
+                Op::Batch(v) if v.is_empty() => this.w.net.move_plan.clone(),
+                op => this.merge_op_into_plan(op, &[])?,
+            };
+            Ok((r, next))
         });
         let (r, next) = match built {
             Ok(v) => v,
@@ -212,10 +305,11 @@ impl TrackApi {
             } else {
                 (dx, dy)
             };
-            this.moved_by_inner(nodes, dx, dy, true).map(|(op, _, rigid)| match &op {
-                Op::Batch(v) if v.is_empty() => None,
-                op => Some(this.merge_op_into_plan(op, &rigid)),
-            })
+            let (op, _, rigid) = this.moved_by_inner(nodes, dx, dy, None, true)?;
+            match &op {
+                Op::Batch(v) if v.is_empty() => Ok(None),
+                op => this.merge_op_into_plan(op, &rigid).map(Some),
+            }
         });
         let next = match built {
             Ok(Some(p)) => p,
@@ -250,13 +344,12 @@ impl TrackApi {
             } else {
                 (dx, dy)
             };
-            this.moved_by_inner(nodes, dx, dy, true).map(|(op, shapes, rigid)| {
-                let next = match &op {
-                    Op::Batch(v) if v.is_empty() => this.w.net.move_plan.clone(),
-                    op => this.merge_op_into_plan(op, &rigid),
-                };
-                (shapes, next)
-            })
+            let (op, shapes, rigid) = this.moved_by_inner(nodes, dx, dy, None, true)?;
+            let next = match &op {
+                Op::Batch(v) if v.is_empty() => this.w.net.move_plan.clone(),
+                op => this.merge_op_into_plan(op, &rigid)?,
+            };
+            Ok((shapes, next))
         });
         let (shapes, next) = match built {
             Ok(v) => v,
@@ -367,6 +460,42 @@ impl TrackApi {
         ops.push(Op::MovePlan(remaining.clone()));
         (ops, remaining)
     }
+
+    /// A save from before T-7546 can hold a branch's joint that was dragged along by its own place, off its track. Put it
+    /// on its piece as the plan lays that, with its branch.
+    pub(super) fn joints_onto_track(&mut self) {
+        let net = &self.w.net;
+        let off: Vec<u32> = net.move_plan.nodes.keys().copied().filter(|&n| net.blueprint_host(n).is_some()).collect();
+        if off.is_empty() {
+            return;
+        }
+        let off_items = net.move_plan.off_items(net);
+        let mut next = net.move_plan.clone();
+        // Where a branch can't follow, its joint is on the track all the same.
+        let _ = self.try_with_planned_view(false, |a| {
+            let net = &a.w.net;
+            let joints = off.iter().filter_map(|&j| {
+                let (e, s) = net.place_on_piece(j)?;
+                let near = net.project(e, net.node_x[j as usize], net.node_y[j as usize]).0;
+                let way = geom::pos_at(net.edge_pieces(e), near).2;
+                // The branch's own way there, looking as the piece runs: it may not lie along the piece either.
+                let c = *net.node_ports[j as usize].ends().first()?;
+                let (f, at) = (c >> 1, if c & 1 == 0 { 0.0 } else { net.edge_len[(c >> 1) as usize] });
+                let off = geom::wrap(geom::pos_at(net.edge_pieces(f), at).2 - way);
+                Some((j, e, s, way + if off.cos() < 0.0 { geom::wrap(off + std::f64::consts::PI) } else { off }))
+            });
+            let joints = joints.collect();
+            let mut undo = vec![];
+            let r = a.joints_follow(joints, &mut next, &mut undo);
+            for inv in undo.into_iter().rev() {
+                a.w.unsketch(inv);
+            }
+            r
+        });
+        next.nodes.retain(|n, _| !off.contains(n));
+        next.remap_off_from(&self.w.net, &off_items);
+        self.w.net.move_plan = next;
+    }
 }
 
 #[wasm_bindgen]
@@ -473,6 +602,7 @@ impl TrackApi {
     /// Empty when `MovePlan` is empty. Otherwise:
     /// `[group_count, edge_count, node_count, anchor_count,
     ///   per planned edge: id, group_root, off (1/0), tracks, kind, sample_count, ...samples (x, y, z),
+    ///     ...km/h on each stretch between them (`edge_render_speeds`),
     ///   per planned node: id, group_root, off (1/0), x, y, level, heading, platform_len, slot_offs_count, ...slot_offs,
     ///   per planned anchor: id, group_root, off (1/0), piece, mid, x, y, level, heading, platform_len, slot_offs_count,
     ///     ...slot_offs, way_len, ...its platform way (`platform_way`'s layout),
@@ -503,7 +633,13 @@ impl TrackApi {
             for m in self.w.net.stops_cut_on(e) {
                 anchor_group.entry(m).or_insert((root, off));
             }
+            for n in self.w.net.joints_on(e) {
+                node_group.insert(n, (root, off));
+            }
         }
+        // A branch's joint is a plain node of the track to the map, not a station.
+        let joints: Vec<u32> = anchor_group.keys().copied().filter(|&m| self.w.net.blueprint_host(m).is_some()).collect();
+        node_group.extend(joints.into_iter().filter_map(|n| Some((n, anchor_group.remove(&n)?))));
 
         self.try_with_planned_view(true, |this| {
             let (ops, mut drawn) = planned_spreads(&this.w.net, edge_group.keys().copied(), anchor_group.keys().chain(node_group.keys()).copied(), false);
@@ -531,6 +667,7 @@ impl TrackApi {
                         (pts.len() / 3) as f64,
                     ]);
                     out.extend(pts);
+                    out.extend(render_speeds(net.edge_pieces(e), net.edge_vert(e), net.v_cap(e), net.edge_ramp[ei] == 0).into_iter().map(f64::from));
                 }
                 for (&n, &(root, off)) in &node_group {
                     if !net.node_ok(n) {

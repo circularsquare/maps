@@ -1569,6 +1569,9 @@ impl TrackWorld {
         let again = op.clone();
         let (inv, t, der, edit_issues, rows) = self.apply_rerouted_inner(op, checked, trial, &drawn_xos, mend, info.clone())?;
         let mut issues = if checked { self.check(&t, &der, op_lines.as_deref(), &der.checked) } else { vec![] };
+        let mut edit_issues = edit_issues;
+        // Nobody sees planned track that is to move where it lies now, so what only that track is in the way of goes ahead.
+        [&mut issues, &mut edit_issues].into_iter().for_each(|v| v.retain(|i| !self.net.only_moving_blueprint(i)));
         if issues.is_empty() && (!checked || edit_issues.is_empty()) {
             return Ok((inv, t, der, rows));
         }
@@ -1578,7 +1581,12 @@ impl TrackWorld {
         let watch = !trial || mend;
         let mut der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
         if !trial { self.note_lines(&t2, &mut der2, watch); }
-        let before = self.check(&t, &der, op_lines.as_deref(), &der2.checked);
+        if edit_issues.contains(&Issue::MoveKeepsTrack) {
+            return Err(vec![Issue::MoveKeepsTrack]);
+        }
+        // (a problem let off until now is no excuse for one that is real)
+        let mut before = self.check(&t, &der, op_lines.as_deref(), &der2.checked);
+        before.retain(|b| !self.net.only_moving_blueprint(b));
         let built_up: Vec<u32> = after_built.into_iter().filter(|&(e, n)| n > self.net.built_tracks(e)).map(|(e, _)| e).collect();
         issues.retain(|i| matches!(i, Issue::Geom { edge, .. } if built_up.contains(edge)) || !before.iter().any(|b| same_issue(i, b)));
         for issue in edit_issues {

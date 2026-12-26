@@ -124,6 +124,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `links.rs`: station links and passages
 - `money.rs`: construction, upkeep, running costs
 - `move_plan.rs`: pending built-track move exports
+- `move_draw.rs`: track drawn onto a pending move, kept in both its places
 - `onetrack.rs`: one-track toggle and turnaround
 - `oneway.rs`: one-way single-track flag
 - `platforms.rs`: per-platform stop toggles

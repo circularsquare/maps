@@ -58,21 +58,6 @@ impl TrackApi {
     /// ramps), it is tried again with 200 m ramps, then the kind's floor; a ramp over track is tried
     /// at every length before the route crosses flat. The last try's answer stands.
     pub(super) fn route_op(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        if !self.w.net.move_plan.is_empty() {
-            let mp = &self.w.net.move_plan;
-            if ends.len() >= 10 {
-                for end in [end_from(&ends[0..5]), end_from(&ends[5..10])] {
-                    match end {
-                        End::Node(n) if mp.touches_node(&self.w.net, n) => return Err(Issue::PendingMove),
-                        End::Edge { e, .. } if mp.touches_edge(&self.w.net, e) => return Err(Issue::PendingMove),
-                        _ => {}
-                    }
-                }
-            }
-            if self.route_beside.is_some_and(|eb| mp.touches_edge(&self.w.net, eb)) {
-                return Err(Issue::PendingMove);
-            }
-        }
         self.pick_at = self.route_pick.take().unwrap_or([None; 2]);
         #[cfg(test)]
         if let Some(at) = self.test_join.take() {

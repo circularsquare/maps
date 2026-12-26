@@ -8,7 +8,6 @@ import { besideOn, singleTrack, stationOnTram, trackSettings, tool, trackSpacing
 import { isTram, joins, specOf, TRACK_SPECS } from "../game/trackKinds";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
-import { clickWorld } from "./clickMap";
 import { edgeOf } from "../game/worldDiff";
 import { edgeOff, hidden, nodeOff } from "./visibility";
 import { world } from "../game/world";
@@ -43,8 +42,7 @@ export function railAt(rnd: NetworkRenderer, pts: Float32Array, e: TrackEdge, x:
 
 /** What is under the pointer for building: a node, a point on track, or open ground. */
 export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; lat: number }, nodes = true): Snap {
-  const w = clickWorld();
-  const n = tk.pickNet;
+  const { w, n } = tk.snapMap;
   const [fx, fy] = toLocal(lngLat.lng, lngLat.lat);
   const station = tool.peek() === "station";
   if (station) tk.alts = [];
@@ -244,7 +242,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
  * `STATION_END_SIDE_M` past its outer track width, so off-end clicks join the track instead of starting a free station. */
 function danglingEndSnap(
   tk: Tools,
-  w: NonNullable<ReturnType<typeof clickWorld>>,
+  w: NonNullable<ReturnType<typeof world.peek>>,
   n: NonNullable<Tools["pickNet"]>,
   fx: number,
   fy: number,
@@ -307,7 +305,7 @@ export function withJoin(tk: Tools, hit: Snap, px: number, py: number): Snap {
 
 export function joinPoint(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px: number, py: number) {
   if (tool.peek() !== "track") return undefined;
-  const w = clickWorld(), n = tk.pickNet;
+  const { w, n } = tk.snapMap;
   if (!w || !n) return undefined;
   const [qx, qy] = tk.screen(px, py), [nx, ny] = tk.screen(hit.lx, hit.ly);
   const count = buildMode(true).count;
@@ -509,7 +507,7 @@ export function doubleEnds(tk: Tools, w: NonNullable<ReturnType<typeof world.pee
 
 /** whether a station spot is on tram track (T-2926) */
 export function tramSpot(tk: Tools, s: Snap | null | undefined): boolean {
-  const w = clickWorld();
+  const { w } = tk.snapMap;
   if (!s || !w) return false;
   if (s.kind === "free") return false;
   const piece = s.kind === "node" ? w.nodes.get(s.node) : edgeById(tk, w).get(s.edge);
@@ -520,13 +518,12 @@ export function tramSpot(tk: Tools, s: Snap | null | undefined): boolean {
  * brought to at most the beside gap (`trackSpacing` plus outer track offsets, matching `beside_gap`) from it (local
  * units). T-5437: the sim alone puts a start that near onto the line beside the track, level with it and on its side */
 export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx: number; ly: number } | null {
-  const n = tk.pickNet;
+  const { w, n } = tk.snapMap;
   const at = pointerLocal(tk.overlay, px, py);
   if (!besideOn.peek() || !n || !at || tk.freeClick) return null;
   const spacing = trackSpacing.peek();
   const newOuter = (Math.max(1, buildMode(true).count) - 1) / 2 * spacing;
   let best = BESIDE_PX * BESIDE_PX, hit: { edge: number; lx: number; ly: number } | null = null;
-  const w = clickWorld();
   for (const { edge, pts, ks } of edgesNear(n, at[0], at[1], BESIDE_PX * at[2]) ?? []) {
     const ed = w ? edgeOf(w, edge) : undefined;
     if (ed && edgeOff(ed)) continue;

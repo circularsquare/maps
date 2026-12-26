@@ -606,6 +606,7 @@ fn t7319_blueprint_station_waited_crossover_lifecycle() {
     t7319_construct_station_alone_builds_waited_crossover();
     t7319_both_ends_waited_crossovers_independent();
     t7319_construct_all_builds_waited_crossover_even_when_switched_off();
+    t7546_construct_all_leaves_a_crossover_on_a_switched_off_move();
 }
 
 fn t7319_unbuilt_station_turnless_and_load_reroute() {
@@ -1389,6 +1390,61 @@ fn t7319_construct_all_builds_waited_crossover_even_when_switched_off() {
     assert!(a.w.net.station_built(mid) && a.w.net.edge_built[xo as usize], "Construct all builds Mid and waited crossover even when switched off");
     assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "running line never stops");
     assert!(a.line_crossovers(l).contains(&xo));
+}
+
+/// Construct all with a move switched off: a waited crossover that would bring the move waits with it, and the line too.
+/// One that would not, at an end of the moved piece that stays, is built, also where Construct takes the station alone.
+fn t7546_construct_all_leaves_a_crossover_on_a_switched_off_move() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    for (drawn, alone) in [(true, false), (false, false), (false, true)] {
+        let mut a = api_rich();
+        assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+        for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+            let e = edge_at(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        }
+        draw_xo(&mut a, 640.0, -2.0, 720.0, 2.0);
+        draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let (first, second) = (station_at(&a, 200.0, 0.0), station_at(&a, 1600.0, 0.0));
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+        let before = live(&a);
+        let e = edge_at(&a, 460.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 460.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 460.0, 0.0), 0, "{}", a.issues());
+        let mid = station_at(&a, 460.0, 0.0);
+        let waited = |a: &TrackApi| live(a).into_iter().filter(|&x| !before.contains(&x) && !a.w.net.edge_built[x as usize]).collect::<Vec<u32>>();
+        if drawn {
+            // (one drawn before Mid is placed cuts the track once the line needs it)
+            for x in waited(&a) {
+                assert_eq!(a.delete_edge(x), 0, "{}", a.issues());
+            }
+            a.set_route_join(&[290.0, -2.0, 370.0, 2.0]);
+            let e = edge_at(&a, 330.0, 0.0) as f64;
+            assert_eq!(a.add_route(&[2.0, e, 290.0, -2.0, 0.0, 2.0, e, 370.0, 2.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+            a.set_route_join(&[]);
+        }
+        let waited = waited(&a);
+        assert_eq!(waited.len(), 1);
+        let xo = waited[0];
+        let joints = [a.w.net.edge_a[xo as usize], a.w.net.edge_b[xo as usize]].map(|n| a.w.net.blueprint_host(n).is_some());
+        assert_eq!(joints, [drawn; 2], "drawn, the crossover joins the piece partway; laid for the line, it cuts it");
+        // (alone, the move is on the piece on the crossover's other side: Mid would bring one on its own)
+        let from = if alone { 40.0 } else { 380.0 };
+        let e = edge_at(&a, from, 0.0);
+        assert!(!alone || a.w.net.anchor_of(mid).unwrap().0 != e);
+        assert_eq!(a.set_edge_pis(e, &[from, 0.0, 0.0, 0.0, from + 15.0, 0.4, 0.0, 0.0, from + 30.0, 0.0, 0.0, 0.0]), 0, "{}", a.issues());
+        let root = a.w.net.move_plan.groups(&a.w.net)[0].root;
+        assert_eq!(a.set_move_plan_off(root, true), 0, "{}", a.issues());
+        let plan = a.w.net.move_plan.clone();
+        let quote: f64 = if alone { a.construct_cost(&[], &[mid]).unwrap() } else { a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum() };
+        let cash = a.cash();
+        assert_eq!(if alone { a.construct(&[], &[mid]) } else { a.construct_all() }, 0, "{}", a.issues());
+        assert!((quote - (cash - a.cash())).abs() < 1e-4, "quote {quote}, paid {}", cash - a.cash());
+        assert_eq!(a.w.net.move_plan.edges, plan.edges, "the move stays");
+        assert!(a.w.net.station_built(mid));
+        assert_eq!((a.w.net.edge_built[xo as usize], a.w.svc.lines[l as usize].running), (!drawn, !drawn), "[crossover built, line running]");
+    }
 }
 
 #[test]

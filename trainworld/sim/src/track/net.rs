@@ -1084,8 +1084,10 @@ pub enum Issue {
     NoRoomToSpread { node: u32, split: bool },
     /// T-4864: moving a station would stretch an existing passage past `PASSAGE_MAX_M`.
     PassageTooLong { a: u32, b: u32 },
-    /// T-4864: drawing a branch from or placing a station on a node/edge with a pending `MovePlan`.
+    /// T-4864: placing a station on a node/edge with a pending `MovePlan`.
     PendingMove,
+    /// T-7546: discarding a move whose planned track doesn't fit where the moved track is now.
+    MoveKeepsTrack,
     /// T-5164: a manual crossover would overlap a station platform.
     CrossoverOnPlatform { edge: u32 },
 }

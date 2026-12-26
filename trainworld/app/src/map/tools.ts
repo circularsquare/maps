@@ -35,7 +35,7 @@ import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
 import { loadRealStationsAt } from "./realStations";
-import { clickNet, clickWorld } from "./clickMap";
+import { clickNet, clickWorld, plannedMap, type ToolMap } from "./clickMap";
 import { afterStopEdits, clearBadNotice, edit, stopsQueued, world } from "../game/world";
 import { hideBusy, showBusy } from "../game/busy";
 import { type RouteEnd, type RouteTrackPick } from "../workers/protocol";
@@ -431,6 +431,12 @@ export class Tools {
   /** T-4214: the network the tools pick on: the drawn one with the edits patched in since (map/clickMap.ts) */
   get pickNet() {
     return clickNet(this.overlay.renderer.net);
+  }
+
+  /** What the tool in hand snaps to: for the track tool, moved track where its plan puts it, not where trains still run. */
+  get snapMap(): ToolMap {
+    const map = { w: clickWorld(), n: this.pickNet };
+    return tool.peek() === "track" ? plannedMap(map) : map;
   }
 
   snap(px: number, py: number, lngLat: { lng: number; lat: number }, nodes = true): Snap { return snap(this, px, py, lngLat, nodes); }

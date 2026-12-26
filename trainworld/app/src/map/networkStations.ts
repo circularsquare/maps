@@ -279,7 +279,8 @@ export interface StationsBuildResult {
   outsideSeen: Map<number, StationOutsideCache>;
   stArr: StationArrCache;
   stPatch: NetPatch["stations"];
-  nodeWorld: { get: (id: number) => readonly [number, number] | undefined };
+  /** a node's place; `plan`: where what isn't built at it is */
+  nodeWorld: { get: (id: number, plan?: boolean) => readonly [number, number] | undefined };
 }
 
 /** Build or incrementally patch station shapes, boxes, wedges, planned platforms, and turnback leads (`networkSteps` stations stage). */
@@ -395,14 +396,16 @@ export function buildStations(
   // that ends there (exact), else converted from lng/lat by the label code.
   const xy = cache.stArr?.xy ?? new WeakMap<NodeEnds, readonly [number, number]>();
   const nodeWorld = {
-    get: (id: number): readonly [number, number] | undefined => {
+    get: (id: number, plan = false): readonly [number, number] | undefined => {
       const a = nodeEnds.get(id);
       if (!a) return undefined;
+      const at = (e: ClockEdge): [number, number] => {
+        const p = edgePts.get(e.id)!, k = e.b === id ? p.length - 3 : 0;
+        return [p[k], p[k + 1]];
+      };
+      if (plan && a.lastPlan !== a.last) return at(a.lastPlan);
       let point = xy.get(a);
-      if (!point) {
-        const e = a.last, p = edgePts.get(e.id)!, k = e.b === id ? p.length - 3 : 0;
-        xy.set(a, point = [p[k], p[k + 1]]);
-      }
+      if (!point) xy.set(a, point = at(a.last));
       return point;
     },
   };

@@ -1091,11 +1091,7 @@ impl Network {
             return;
         }
         let reach = self.platform_reach(n);
-        // per end, the room for the platform's reach: the piece less 1 m and the reach of a station at its far end
-        let spare = |c: u32| {
-            let other = self.end_node(c >> 1, 1 - (c & 1));
-            self.edge_len[(c >> 1) as usize] - 1.0 - if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 }
-        };
+        let spare = |c: u32| self.reach_room(c);
         // a station at a node cannot slide: the longest platform that fits it where it stands, a terminal's on its one
         // piece, a through station's twice its shorter side
         let shorter = p.ends().iter().map(|&c| spare(c)).fold(f64::INFINITY, f64::min);
@@ -1113,7 +1109,7 @@ impl Network {
                 if geom::on_ramp(self.edge_vert(e), a, b) {
                     out.push(Issue::PlatformNotLevel { node: n });
                 }
-                for s in self.crossed_at(e) {
+                for (s, _) in self.crossed_at(e) {
                     if crossing_hits_span(s, a, b) {
                         out.push(Issue::PlatformCrossing { node: n });
                     }
@@ -1127,6 +1123,13 @@ impl Network {
             }
         }
         self.check_ground_water(n, out);
+    }
+
+    /// The room for a platform's reach on the piece at piece end `c`: its length less 1 m and the reach of a station at its
+    /// far end, m.
+    fn reach_room(&self, c: u32) -> f64 {
+        let other = self.end_node(c >> 1, 1 - (c & 1));
+        self.edge_len[(c >> 1) as usize] - 1.0 - if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 }
     }
 
     /// A station at ground level over water: nearer the ground than a whole level, as flat track is (`geom::low_over_water`),

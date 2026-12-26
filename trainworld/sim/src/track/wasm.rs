@@ -568,6 +568,7 @@ mod service;
 mod upgrades;
 mod related;
 mod move_plan;
+mod move_draw;
 #[cfg(test)]
 mod clicked_tests;
 #[cfg(test)]

@@ -669,11 +669,11 @@ impl Network {
         }
     }
 
-    /// The chainages on `e` where other track crosses it, which no platform may stand over. An overlap crosses
+    /// The chainages on `e` where other track crosses it (no platform may stand there), each with that track. An overlap crosses
     /// nothing: new track may not lie on other track, but an old save can hold some.
-    pub(super) fn crossed_at(&self, e: u32) -> impl Iterator<Item = f64> + '_ {
+    pub(super) fn crossed_at(&self, e: u32) -> impl Iterator<Item = (f64, u32)> + '_ {
         self.crossings.iter().filter(|x| x.kind != CrossKind::Overlap)
-            .filter_map(move |x| if x.e1 == e { Some(x.s1) } else if x.e2 == e { Some(x.s2) } else { None })
+            .filter_map(move |x| if x.e1 == e { Some((x.s1, x.e2)) } else if x.e2 == e { Some((x.s2, x.e1)) } else { None })
     }
 
     /// The map breaks the stroke of tracks that give way (trams and busways).

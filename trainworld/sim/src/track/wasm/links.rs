@@ -285,7 +285,8 @@ impl TrackApi {
             }
             // This act's stations are built on the sketch, and the others are in nobody's way yet.
             let needed = self.needed_crossovers(l, &ends, View { planned_stations: false, ..View::Waiting });
-            if needed.is_empty() {
+            // The line needs them all, so where one would bring a move that is switched off they all wait, and the line too.
+            if needed.is_empty() || self.w.net.moves_brought(needed.iter().copied(), &[]).iter().any(|g| g.off) {
                 continue;
             }
             let more = self.construct_ops(&needed, &[], &[]);
@@ -425,106 +426,77 @@ impl TrackApi {
     fn construct_ops_with_plan(&self, edges: &[u32], stations: &[u32], buses: &[u32], all: bool) -> Vec<Op> {
         let net = &self.w.net;
         let mut ops = vec![];
-        let stops = self.stop_nodes(stations);
-        let edges: HashSet<u32> = edges.iter().copied().collect();
-        // T-4864: include active (non-`off`) connected `MovePlan` groups atomically: all active
-        // groups for Construct all, or active groups touched by `edges`/`stations` otherwise.
+        let mut stops = self.stop_nodes(stations);
+        let mut edges: HashSet<u32> = edges.iter().copied().collect();
+        // T-4864: `MovePlan` groups go whole: for Construct all the active (non-`off`) ones, what is joined to the
+        // others waiting with them; otherwise the ones `edges`/`stations` touch, switched off or not.
         let (applying, remaining) = if net.move_plan.is_empty() {
             (crate::track::net::MovePlan::default(), crate::track::net::MovePlan::default())
         } else {
-            let roots: Vec<u32> = net
-                .move_plan
-                .groups(net)
-                .into_iter()
-                .filter(|g| {
-                    !g.off
-                        && (all
-                            || g.edges.iter().any(|e| edges.contains(e))
-                            || g.nodes.iter().any(|n| {
-                                stops.contains(n)
-                                    || edges.iter().any(|&e| net.edge_ok(e) && (net.edge_a[e as usize] == *n || net.edge_b[e as usize] == *n))
-                            })
-                            || g.anchors.iter().any(|m| stops.contains(m))
-                            || stops.iter().any(|&m| net.anchor_of(m).is_some_and(|(e, _)| g.edges.contains(&e))))
-                })
-                .map(|g| g.root)
-                .collect();
+            let groups = if all { net.move_plan.groups(net) } else { vec![] };
+            if all {
+                let waits = net.blueprint_joined(groups.iter().filter(|g| g.off));
+                edges.retain(|e| !waits.contains(e));
+                stops.retain(|&n| net.station_built(n) || match net.anchor_of(n) {
+                    Some((e, _)) => !waits.contains(&e),
+                    None => !net.node_ports[n as usize].ends().iter().any(|&c| waits.contains(&(c >> 1))),
+                });
+            }
+            let brought = if all { groups.into_iter().filter(|g| !g.off).collect() } else { net.moves_brought(edges.iter().copied(), &stops) };
+            let roots: Vec<u32> = brought.into_iter().map(|g| g.root).collect();
             if roots.is_empty() {
                 (crate::track::net::MovePlan::default(), net.move_plan.clone())
             } else {
-                (net.move_plan.subset(net, Some(&roots), false), net.move_plan.without_roots(net, &roots))
+                (net.move_plan.subset(net, Some(&roots), true), net.move_plan.without_roots(net, &roots))
             }
         };
-        for (&n, &(x, y, level)) in &applying.nodes {
-            if let Some(mut nd) = net.node_data(n) {
-                nd.x = x;
-                nd.y = y;
-                nd.level = level;
-                ops.push(Op::Node { id: n, data: Some(nd) });
+        // What the move changes, then what is built on top of it: one record per piece and station.
+        ops.extend(net.move_plan_ops(&applying, false));
+        let mut moved_edges: std::collections::BTreeMap<u32, usize> = Default::default();
+        let mut moved_stops: std::collections::BTreeMap<u32, usize> = Default::default();
+        for (i, op) in ops.iter().enumerate() {
+            match op {
+                Op::Edge { id, .. } => _ = moved_edges.insert(*id, i),
+                Op::Station { node, .. } => _ = moved_stops.insert(*node, i),
+                _ => {}
             }
         }
-        let mut all_edges: Vec<u32> = edges.iter().copied().collect();
-        all_edges.extend(applying.edges.keys().copied());
-        all_edges.sort_unstable();
-        all_edges.dedup();
-        for e in all_edges {
-            if let Some(mut d) = net.edge_data(e) {
-                let mut changed = false;
-                if let Some((pis, kind)) = applying.edges.get(&e) {
-                    d.pis = pis.clone();
-                    d.kind = *kind;
-                    changed = true;
-                    ops.push(Op::Laid(LaidEnds::of(&[e])));
-                }
-                // T-4085: and the tracks still in the blueprint on constructed track
-                if edges.contains(&e) && (!d.built || d.tracks.any_planned()) {
-                    d.built = true;
-                    d.tracks = d.tracks.all_built();
-                    changed = true;
-                }
-                if changed {
-                    ops.push(Op::Edge { id: e, data: Some(d) });
-                }
+        let mut picked: Vec<u32> = edges.iter().copied().collect();
+        picked.sort_unstable();
+        for e in picked {
+            let at = moved_edges.get(&e).copied();
+            let data = match at.map(|i| &ops[i]) {
+                Some(Op::Edge { data, .. }) => data.clone(),
+                _ => net.edge_data(e),
+            };
+            // T-4085: and the tracks still in the blueprint on constructed track
+            let Some(mut d) = data.filter(|d| !d.built || d.tracks.any_planned()) else { continue };
+            d.built = true;
+            d.tracks = d.tracks.all_built();
+            let op = Op::Edge { id: e, data: Some(d) };
+            match at {
+                Some(i) => ops[i] = op,
+                None => ops.push(op),
             }
         }
-        let mut all_stops = stops.clone();
-        all_stops.extend(applying.anchors.keys().copied());
-        all_stops.sort_unstable();
-        all_stops.dedup();
-        for n in all_stops {
-            if let Some(mut d) = net.station_data(n) {
-                let mut changed = false;
-                if let Some(&mid) = applying.anchors.get(&n) {
-                    for p in d.at.all_mut() {
-                        if let PlatformAt::On { along: Where::Mid(m), .. } = p {
-                            *m = mid;
-                        }
-                    }
-                    if let Some((piece, _)) = net.anchor_of(n) {
-                        if !applying.edges.contains_key(&piece) && net.edge_ok(piece) {
-                            if let Some(nd) = net.node_data(n) {
-                                let s = mid.clamp(0.0, net.edge_len[piece as usize]);
-                                let (x, y, _) = crate::track::geom::pos_at(net.edge_pieces(piece), s);
-                                let level = crate::track::cost::level_of(crate::track::geom::height_at(net.edge_vert(piece), s));
-                                ops.push(Op::Node { id: n, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) });
-                            }
-                        }
-                    }
-                    changed = true;
-                }
-                // T-4829: and the platform sides held until Construct on a constructed one, laid now
-                let planned = d.at.all().any(|p| matches!(p, PlatformAt::On { face, .. } if face_plan(*face) != 0));
-                if stops.contains(&n) && (!d.built || planned) {
-                    d.built = true;
-                    for p in d.at.all_mut() {
-                        let PlatformAt::On { face, .. } = p;
-                        *face = face_planned(*face);
-                    }
-                    changed = true;
-                }
-                if changed {
-                    ops.push(Op::Station { node: n, data: Some(d) });
-                }
+        for &n in &stops {
+            let at = moved_stops.get(&n).copied();
+            let data = match at.map(|i| &ops[i]) {
+                Some(Op::Station { data, .. }) => data.clone(),
+                _ => net.station_data(n),
+            };
+            // T-4829: and the platform sides held until Construct on a constructed one, laid now
+            let planned = |d: &StationData| d.at.all().any(|p| matches!(p, PlatformAt::On { face, .. } if face_plan(*face) != 0));
+            let Some(mut d) = data.filter(|d| !d.built || planned(d)) else { continue };
+            d.built = true;
+            for p in d.at.all_mut() {
+                let PlatformAt::On { face, .. } = p;
+                *face = face_planned(*face);
+            }
+            let op = Op::Station { node: n, data: Some(d) };
+            match at {
+                Some(i) => ops[i] = op,
+                None => ops.push(op),
             }
         }
         for &l in buses {

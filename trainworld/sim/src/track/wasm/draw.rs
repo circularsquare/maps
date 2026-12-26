@@ -8,6 +8,7 @@ use crate::track::lateral::LineOff;
 use crate::track::net::rail_end::move_seen;
 
 use super::crossovers::{Laid, Relay};
+use super::move_draw::Drawing;
 
 pub(super) use super::bridges::{flat_spans, stored_ramp, Ramp};
 pub(super) use super::stations::{
@@ -219,6 +220,18 @@ impl TrackApi {
     /// plain node just past the old end takes the route. The ops, that node and where it is; None
     /// for any other node, or where the edge cannot be split there.
     pub(super) fn end_station_shift(&mut self, n: u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Option<(Vec<Op>, u32, f64, f64)> {
+        let (m, e2) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
+        let Some((ops, x, y)) = self.end_station_cut(n, m, e2) else {
+            self.release(&[m], &[e2]);
+            return None;
+        };
+        nodes.push(m);
+        edges.push(e2);
+        Some((ops, m, x, y))
+    }
+
+    /// `end_station_shift`'s ops, with new node `m` and new piece `e2`, and where `m` is.
+    pub(super) fn end_station_cut(&self, n: u32, m: u32, e2: u32) -> Option<(Vec<Op>, f64, f64)> {
         let net = &self.w.net;
         let i = n as usize;
         if !net.node_ok(n) || net.platform_len(i as u32) == 0 || net.port_count(n) != 1 {
@@ -246,9 +259,6 @@ impl TrackApi {
             return None;
         }
         (old.x, old.y) = (old.x + dx / d * on, old.y + dy / d * on);
-        let (m, e2) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
-        nodes.push(m);
-        edges.push(e2);
         // the stub, lengthened by `on` at the old end, is `e2`; the station's part keeps `e`
         let (ids, shift) = if at_b { ([e, e2], [0.0, on]) } else { ([e2, e], [on, 0.0]) };
         let ([f_eases, s_eases], spread_ops) = self.w.net.slice_lateral(e, ids, cut, len, shift);
@@ -264,7 +274,7 @@ impl TrackApi {
         };
         let mut ops = vec![Op::Node { id: m, data: Some(old.clone()) }, Op::Node { id: n, data: Some(nd) }, Op::Edge { id: e, data: Some(keep) }, Op::Edge { id: e2, data: Some(stub) }, Op::Laid(LaidEnds::of(&[e2]))];
         ops.extend(spread_ops);
-        Some((ops, m, old.x, old.y))
+        Some((ops, old.x, old.y))
     }
 
     pub(super) fn release(&mut self, nodes: &[u32], edges: &[u32]) {
@@ -281,6 +291,31 @@ impl TrackApi {
     /// speed limit km/h, then the polyline as x, y, height (m) triples]. `issue_kinds()` holds
     /// the problems when not ok.
     pub fn preview_route(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Vec<f64> {
+        if self.w.net.move_plan.is_empty() {
+            return self.preview_drawn(ends, pis, tracks, flying, None);
+        }
+        let mut kept = None;
+        let mut out = match self.try_with_planned_view(false, |a| Ok(a.preview_drawn(ends, pis, tracks, flying, Some(&mut kept)))) {
+            Ok(out) => out,
+            Err(i) => {
+                self.refuse_all(i);
+                return vec![0.0; 5];
+            }
+        };
+        if let Some((drawn, nn, ne)) = kept {
+            // The same edit the click makes, on the network trains run on.
+            if let Err(i) = self.laid_drawing(&drawn).and_then(|op| self.w.trial(op)) {
+                self.refuse_all(i);
+                out[0] = 0.0;
+            }
+            self.release(&nn, &ne);
+        }
+        out
+    }
+
+    /// `preview_route` on the network as it is now; `kept`: in the planned view, the edit where its checks pass, whose
+    /// new ids the caller releases.
+    fn preview_drawn(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool, kept: Option<&mut Option<(Drawing, Vec<u32>, Vec<u32>)>>) -> Vec<f64> {
         self.preview_lanes.clear();
         self.preview_speeds.clear();
         self.preview_member = false;
@@ -313,6 +348,7 @@ impl TrackApi {
         let ex_first = self.route_express_first;
         let added_slot = self.route_added_slot;
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
+        let drawing = kept.is_some().then(|| Drawing::new(&self.w.net, &op));
         // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
         // unified evaluator (`preview_route_pieces`), matching built track with zero drift.
         let (r, route_drawn) = self.trial_drawn(
@@ -338,7 +374,7 @@ impl TrackApi {
                         slot_ways.extend(ex_ways);
                     }
                 }
-                (crosses, ways, slot_ways)
+                (crosses, ways, slot_ways, drawing.map(|d| d.read(&w.net)))
             },
             |net| {
                 let drawn = if all_pieces.is_empty() { Drawn::default() } else { preview_route_pieces(net, &all_pieces) };
@@ -353,8 +389,14 @@ impl TrackApi {
         let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
         self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .1.clone());
         self.route_slot_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .2.clone());
-        let r = r.map(|v| v.0);
-        self.release(&nn, &ne);
+        let (r, drawn) = match r {
+            Ok((r, v)) => (Ok(r), v.3),
+            Err(i) => (Err(i), None),
+        };
+        match (kept, drawn) {
+            (Some(kept), Some(d)) => *kept = Some((d, nn, ne)),
+            _ => self.release(&nn, &ne),
+        }
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
         let shape = std::mem::take(&mut self.route_bridged);
         let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), kind);
@@ -533,7 +575,8 @@ impl TrackApi {
                                 .then(|| recs.get(sl2 as usize).map(|r| r.key))
                                 .flatten()
                                 .filter(|&k2| k2 != rec.key);
-                            let chainage = if s.is_finite() { s.clamp(0.0, net.edge_len[piece as usize]) } else { f64::NAN };
+                            // (on a piece with a planned move, along its planned shape, which can be longer)
+                            let chainage = if s.is_finite() { s.max(0.0) } else { f64::NAN };
                             out[k] = Some(TrackPick { piece, key: rec.key, key2, chainage });
                         }
                     }
@@ -712,18 +755,42 @@ impl TrackApi {
         if extra.is_empty() { op } else { Op::Batch(vec![op, Op::Batch(extra)]) }
     }
 
+    /// The edit drawing a route makes on the network as it is now, and its new nodes and pieces.
+    fn drawn_op(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<u32>, Vec<u32>), Issue> {
+        let (op, _, nn, ne) = self.route_op_placed(ends, pis, tracks, flying)?;
+        let tracks = self.route_tracks;
+        Ok((self.finish_single_way(op, tracks), nn, ne))
+    }
+
     /// Draw a route as blueprint (one undoable edit). Same arguments as `preview_route`.
     pub fn add_route(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> u32 {
         self.route_express_first = None;
-        let (op, _, nn, ne) = match self.route_op_placed(ends, pis, tracks, flying) {
-            Ok(v) => v,
-            Err(i) => return self.refuse(i),
+        let planned = if self.w.net.move_plan.is_empty() {
+            self.drawn_op(ends, pis, tracks, flying).map(|(op, nn, ne)| (Ok(op), nn, ne)).map_err(|i| vec![i])
+        } else {
+            self.try_with_planned_view(false, |a| {
+                let (op, nn, ne) = a.drawn_op(ends, pis, tracks, flying)?;
+                let d = Drawing::new(&a.w.net, &op);
+                Ok((a.w.trial_light(op, |w| d.read(&w.net)).map(|r| r.1), nn, ne))
+            })
+            .map(|(d, nn, ne)| (d.and_then(|d| self.laid_drawing(&d)), nn, ne))
         };
-        let tracks = self.route_tracks;
-        let op = self.finish_single_way(op, tracks);
+        let (op, nn, ne) = match planned {
+            Ok(v) => v,
+            Err(i) => {
+                self.impact.clear();
+                return self.refuse_all(i);
+            }
+        };
         let cut_off = if self.turnbacks_enabled() && self.dry.is_none() { self.cut_off_lines() } else { vec![] };
         self.w.drawn_xos = if self.route_is_crossover { self.route_pieces.clone() } else { vec![] };
-        let r = self.run_answered(op);
+        let r = match op {
+            Ok(op) => self.run_answered(op),
+            Err(i) => {
+                self.impact.clear();
+                self.refuse_all(i)
+            }
+        };
         self.w.drawn_xos.clear();
         let net = &self.w.net;
         self.route_ways = if r == 0 { self.route_pieces.iter().map(|&e| net.edge_way(e)).collect() } else { vec![] };

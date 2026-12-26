@@ -1292,6 +1292,7 @@
   "issues.joinFar": "Stations join within {distance}.",
   "issues.passageTooLong": "A passage reaches at most {distance}.",
   "issues.pendingMove": "Construct or discard the pending move first.",
+  "issues.moveKeepsTrack": "Track or stations added to this move don't fit at the old place. Delete them first, or keep the move.",
   "movePlan.construct": "Construct move",
   "movePlan.constructFor": "Construct move for {price}",
   "movePlan.constructed": "Move constructed for {price}.",

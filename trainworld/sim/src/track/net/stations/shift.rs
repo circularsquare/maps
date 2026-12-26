@@ -18,6 +18,8 @@ pub(super) struct SpanObstacle {
     pub kind: ObstacleKind,
     pub from: f64,
     pub to: f64,
+    /// The piece it is, or for a station the piece the span is on.
+    pub by: u32,
 }
 
 impl Network {
@@ -71,18 +73,19 @@ impl Network {
         let mut out = vec![];
         for w in self.edge_vert(piece).windows(2) {
             if w[0][1] != w[1][1] && w[1][0] > from + 1e-6 && w[0][0] < to - 1e-6 {
-                out.push(SpanObstacle { kind: ObstacleKind::Ramp, from: w[0][0], to: w[1][0] });
+                out.push(SpanObstacle { kind: ObstacleKind::Ramp, from: w[0][0], to: w[1][0], by: piece });
             }
         }
-        for s in self.crossed_at(piece) {
+        for (s, by) in self.crossed_at(piece) {
             if crossing_hits_span(s, from, to) {
-                out.push(SpanObstacle { kind: ObstacleKind::Crossing, from: s, to: s });
+                out.push(SpanObstacle { kind: ObstacleKind::Crossing, from: s, to: s, by });
             }
         }
         for b in self.edge_recs[piece as usize].blueprint_nodes() {
             let s = b.chainage();
             if s < to + 1.0 && from - 1.0 < s && self.bp_branch_touches_keys(b.node, piece, keys) {
-                out.push(SpanObstacle { kind: ObstacleKind::BpBranch, from: s, to: s });
+                let by = self.node_ports[b.node as usize].ends()[0] >> 1;
+                out.push(SpanObstacle { kind: ObstacleKind::BpBranch, from: s, to: s, by });
             }
             for &port in self.node_ports[b.node as usize].ends() {
                 let xo = port >> 1;
@@ -93,7 +96,7 @@ impl Network {
                     if self.crossover_touches_keys(xo, piece, keys) {
                         for seg in &run.chain {
                             if seg.piece == piece && seg.lo < to + 1.0 && from - 1.0 < seg.hi {
-                                out.push(SpanObstacle { kind: ObstacleKind::BpCrossover, from: seg.lo, to: seg.hi });
+                                out.push(SpanObstacle { kind: ObstacleKind::BpCrossover, from: seg.lo, to: seg.hi, by: xo });
                             }
                         }
                     }
@@ -104,7 +107,7 @@ impl Network {
         if let Some(idx) = idx {
             for &(other, ofrom, oto, ref okeys) in idx.on_piece(piece) {
                 if other != node && okeys.iter().any(|k| keys.contains(k)) && from < oto && ofrom < to {
-                    out.push(SpanObstacle { kind: ObstacleKind::Station(other), from: ofrom, to: oto });
+                    out.push(SpanObstacle { kind: ObstacleKind::Station(other), from: ofrom, to: oto, by: piece });
                 }
             }
         } else {
@@ -115,9 +118,39 @@ impl Network {
                 let oh = self.platform_len(other.node) as f64 / 2.0;
                 let (ofrom, oto) = (other.mid - oh, other.mid + oh);
                 if from < oto && ofrom < to {
-                    out.push(SpanObstacle { kind: ObstacleKind::Station(other.node), from: ofrom, to: oto });
+                    out.push(SpanObstacle { kind: ObstacleKind::Station(other.node), from: ofrom, to: oto, by: piece });
                 }
             }
+        }
+        out
+    }
+
+    /// What causes station `n`'s problem `i`, one entry each: pieces, any of which being elsewhere would end it.
+    pub(in crate::track::net) fn platform_causes(&self, n: u32, i: &Issue) -> Vec<Vec<u32>> {
+        let home = self.anchor_of(n).map(|a| a.0);
+        let ports = || self.node_ports[n as usize].ends().iter().copied();
+        if matches!(i, Issue::PlatformRoom { .. } | Issue::NoRoomToSpread { .. }) {
+            let short = ports().filter(|&c| self.platform_reach(n) > self.reach_room(c)).map(|c| c >> 1);
+            return home.into_iter().chain(short).map(|e| vec![e]).collect();
+        }
+        let spans: Vec<(u32, f64, f64, Vec<u8>)> = if home.is_some() {
+            self.platform_cover(n).into_iter().map(|c| (c.piece, c.from, c.to, c.keys)).collect()
+        } else {
+            let span = |c: u32| self.node_platform_span(n, c >> 1, c & 1).map(|(a, b)| (c >> 1, a, b, self.edge_recs[(c >> 1) as usize].recs().iter().map(|r| r.key).collect()));
+            ports().filter_map(span).collect()
+        };
+        let mut out = vec![];
+        for (piece, from, to, keys) in &spans {
+            for o in self.span_obstacles(n, *piece, *from, *to, keys, None) {
+                let ramp = matches!(o.kind, ObstacleKind::Ramp);
+                if ramp == matches!(i, Issue::PlatformNotLevel { .. }) && (ramp || matches!(o.kind, ObstacleKind::Crossing | ObstacleKind::BpCrossover)) {
+                    out.push(vec![*piece, o.by]);
+                }
+            }
+        }
+        if let Some(e) = home.filter(|_| !matches!(i, Issue::PlatformNotLevel { .. })) {
+            let over = self.over_crossovers(n);
+            out.extend(self.crossovers_across(e, &self.anchor_keys(n, e)).into_iter().filter(|&x| !over || !self.edge_built[x as usize]).map(|x| vec![x]));
         }
         out
     }

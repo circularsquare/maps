@@ -14,6 +14,7 @@ import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
+import { parseMovePlan } from "../map/movePlan";
 import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails, TrafficWidths } from "./protocol";
 import { askPlaces, placeFigures, setTrafficWidths, settlePass, type PlacePass } from "./linePlaces";
 import { keepPlaces, lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
@@ -28,7 +29,7 @@ import { patchOutside } from "./clockPatch";
 import { checkRows, DiagramIn, localLoads, netForPost, NO_META, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
 import { anchorSpec, cs, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncHolidays, wallNow, worldXY } from "./clockState";
-import { EDGE_INFO_STRIDE, MARKER_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE, MARKER_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 import { ranInV04 } from "./ranInV04";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
@@ -135,6 +136,8 @@ function bendTables(nSamples: number, runs: [number, Float32Array][]): { sampleB
 export function forget(all = false) {
   if (all) {
     railStale = null;
+    planned.clear();
+    planReadAt = -1;
     edgeSpeedDrawn.clear();
     edgeMerc.clear();
     lineMerc.clear();
@@ -342,12 +345,52 @@ export const rowEnv: RowEnv = { lngLat: packLngLat, periodHours: PERIOD_HOURS, b
 /** the rows of the last states, read again only where the track model says something changed (T-1382) */
 export const stateRows = new StateRows();
 
+/** Track not built yet that a pending move bends is on the map only where the plan puts it, so its points and rails (world
+ * units) are the plan's wherever a piece's are read. Built track keeps its own: trains run on it. */
+const planned = new Map<number, { shape?: { pts: Float64Array; speeds: Float32Array }; rails: PlaneRails }>();
+let planReadAt = -1, planRows: Float64Array | undefined;
+/** The pending moves' rows as the model has them now, `planned` brought up to them; read once per edit. */
+export function readPlan(a: TrackApi): Float64Array | undefined {
+  if (planReadAt === cs.changes) return planRows;
+  planReadAt = cs.changes;
+  planRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
+  if (!planRows && !planned.size) return undefined;
+  const plan = parseMovePlan(planRows), was = new Map(planned);
+  planned.clear();
+  if (plan) {
+    const ei = a.edges_info_of(Uint32Array.from(plan.rails.keys()));
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
+      if (ei[i + EDGE_COL.built] !== 0) continue;
+      const id = ei[i + EDGE_COL.id], moved = plan.edges.get(id);
+      planned.set(id, { ...(moved ? { shape: { pts: worldOf(moved.pts), speeds: moved.speeds } } : {}), rails: worldRails(plan.rails.get(id)!) });
+    }
+  }
+  for (const id of new Set([...was.keys(), ...planned.keys()])) {
+    const x = was.get(id), y = planned.get(id);
+    if (x && y && sameBytes(x.shape?.pts, y.shape?.pts) && sameBytes(x.shape?.speeds, y.shape?.speeds) && sameRails(x.rails, y.rails)) continue;
+    edgeMerc.delete(id);
+    edgeSpeedDrawn.delete(id);
+    railStale?.add(id);
+  }
+  return planRows;
+}
+/** `pieces`' rails now, in local units (clockPatch.ts). */
+export function drawnRailsNow(a: TrackApi, pieces: Iterable<number>): Map<number, { tracks: Float32Array[]; order: number[] }> {
+  const out = new Map<number, { tracks: Float32Array[]; order: number[] }>();
+  for (const [id, r] of railsByPiece(a.rail_polylines_of(Uint32Array.from(pieces)))) {
+    const { tracks, order } = planned.get(id)?.rails ?? worldRails(r);
+    out.set(id, { tracks: tracks.map((p) => worldToLocal(p)), order });
+  }
+  return out;
+}
+
 function worldEdge(a: TrackApi, id: number): Float64Array {
   let m = edgeMerc.get(id);
   if (!m) {
-    m = worldOf(a.edge_render(id));
+    const moved = planned.get(id)?.shape;
+    m = moved?.pts ?? worldOf(a.edge_render(id));
     edgeMerc.set(id, m);
-    if (!edgeSpeedDrawn.has(id)) edgeSpeedDrawn.set(id, a.edge_render_speeds(id));
+    if (!edgeSpeedDrawn.has(id)) edgeSpeedDrawn.set(id, moved?.speeds ?? a.edge_render_speeds(id));
   }
   return m;
 }
@@ -437,11 +480,13 @@ function worldOf(p: Float64Array): Float64Array {
 /** sim plane points (x, y, height each) to local units at the current draw anchor */
 export const planeToLocal = (p: Float64Array): Float32Array => worldToLocal(worldOf(p));
 
+const worldRails = (r: PlaneRails): PlaneRails => ({ ...r, tracks: r.tracks.map(worldOf), leads: r.leads.map(worldOf) });
+
 const putRails = (got: Map<number, PlaneRails>, want: Iterable<number>) => {
   for (const id of want) if (!got.has(id)) railMerc.delete(id);
   for (const [piece, r] of got) {
     const prev = railMerc.get(piece);
-    const next = { ...r, tracks: r.tracks.map(worldOf), leads: r.leads.map(worldOf) };
+    const next = planned.get(piece)?.rails ?? worldRails(r);
     if (!prev || !sameRails(prev, next)) railMerc.set(piece, next);
   }
 };
@@ -645,6 +690,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     if (n !== ni || e !== ei) console.error(`T-4299 check: the regions hold ${n} nodes and ${e} edges, the model ${ni} and ${ei}`);
   }
   const edges = stateRows.edges(a);
+  const movePlanRows = readPlan(a)?.slice();
   const { world, speeds: speedParts } = rowsOnly ? { world: [], speeds: [] } : drawnLists(a, edges);
   const rails = rowsOnly ? {} : railLists(a, edges);
   const tq1 = performance.now(); cs.timing.sEdges = tq1 - tq0;
@@ -738,7 +784,6 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   const phases = rowsOnly ? NO_PHASES : stateRows.phases(a, meta);
   cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
   if (postCfg.patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
-  const movePlanRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
   const since = posted.read !== undefined ? stateRows.log.since(posted.read) : null;
   const heldRailsRows = !since
     ? a.held_rails_rows(new Uint32Array(0), new Uint32Array(0))

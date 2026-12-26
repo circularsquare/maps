@@ -338,22 +338,25 @@ export function leadStrokes(b: StrokeBuilder, edges: readonly ClockEdge[], rails
 /** T-4153: a node's edges (ids and rows, in edge order, an edge ending there twice listed twice) and what they make it */
 export interface NodeEnds {
   ids: number[];
-  /** the last of its edges in edge order (the one its place is taken from) */
+  /** the edges its place is taken from: the last built one in edge order (the last where none is), and the last not
+   * built, which a pending move puts elsewhere */
   last: ClockEdge;
+  lastPlan: ClockEdge;
   single: number;
   double: number;
   joined: boolean;
 }
 export function nodeEnds(node: number, ids: number[], rows: ReadonlyMap<number, ClockEdge>): NodeEnds {
-  let single = 0, double = 0, joined = false;
+  let single = 0, double = 0, joined = false, built: ClockEdge | undefined, plan: ClockEdge | undefined;
   for (const id of ids) {
     const e = rows.get(id)!;
+    if (e.built) built = e; else plan = e;
     if (e.tracks === 1) {
       single++;
       if ((e.a === node && (e.join & 3)) || (e.b === node && ((e.join >> 2) & 3))) joined = true;
     } else if (e.tracks === 2) double++;
   }
-  return { ids, last: rows.get(ids[ids.length - 1])!, single, double, joined };
+  return { ids, last: (built ?? plan)!, lastPlan: (plan ?? built)!, single, double, joined };
 }
 
 /** T-4153: what a build reads of the edges alone (their rows and given points). Rows are kept by identity while
