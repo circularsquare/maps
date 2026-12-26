@@ -756,14 +756,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes (taking, 2026-12-26, agent t7903)
-  - Context: Track lead's count over five days, 12-26: about 1 in 4 of 2,702 play.mjs calls failed, and 571 of 661 probe files hold hand-written page code. Anita wants steady improvements to the tool builders already use, no separate one. Five parts, each landing alone: notes/T-7903.md. After 0.5.2.
+- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
+  - Context: landings 2 to 4
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7923 [P3] {L:board} Running now on the board stays short (taking, 2026-12-26, agent t7923)
-  - Context: Anita 12-26, with a picture: a speed test's row shows its whole command, with a coded argument of hundreds of characters and full file paths. 'there shouldnt be things this long in twboard'. The text is a cores.py claim's (ops/bench_hold.ps1 puts the full command in). Holds for any long claim text or path.
+- T-7923 [P3] {L:board} Running now on the board stays short
+  - Context: Nothing left to build: landed, the builder's last report r-c8068cc1 says done. To close.
   - Goal: No row in Running now is longer than one line; a speed test says in plain words what it measures
 
 ## Waits on a rebuild
