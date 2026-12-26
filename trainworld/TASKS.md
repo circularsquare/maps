@@ -864,6 +864,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25: finish --task refused T-7764 because it reads only the last Gemini or Astra report, never a Claude builder's hand-back. The retry limit in tasks.py also counts runs whose work landed, so T-7847 needed a diagnosis for nothing.
   - Goal: A task closes on its newest report, and landed runs don't count toward the retry limit
   - Other: tasks.py done, run_history.py, agent-tree.mjs finish
+- T-7880 [P2] {L:checks} A landing keeps its tree when the full tests fail
+  - Context: 12-25 23:06: finish removed t7764 after its full Rust run failed, so the builder sent to fix it had no tree and a new one had to be made. After T-7870, which changes the same file.
+  - Goal: After a failed full run the tree stays, and a passing one is removed as now
+  - Other: agent-tree.mjs finish; do it together with T-7879
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
