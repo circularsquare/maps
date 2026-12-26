@@ -38,6 +38,11 @@ import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, importSave, lau
 import { actions } from './actions.mjs';
 import { SEE, STATE, formatInvariant } from './reads.mjs';
 
+export function shotPath(path) {
+  const file = /\.(png|jpe?g)$/i.test(path) ? path : path + '.png';
+  return isAbsolute(file) ? file : join(ARTIFACTS, file);
+}
+
 /** the Playwright driver under the action layer (lib/actions.mjs lists what a driver has) */
 export function playwrightDriver(page, input = 'mouse') {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -221,7 +226,7 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
     /** a screenshot to `path` (a bare name goes in artifacts/trainworld/): the page, `{ element: css }`, a lon/lat
      * `{ box: [[w, s], [e, n]], pad }`, or a page `{ clip }` */
     async shot(path, { element, box, pad = 0, clip } = {}) {
-      const file = isAbsolute(path) ? path : join(ARTIFACTS, path);
+      const file = shotPath(path);
       if (element) await page.locator(element).first().screenshot({ path: file });
       else {
         const c = box ? await d.state('clipOf', { box, pad }) : clip;

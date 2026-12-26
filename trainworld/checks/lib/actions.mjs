@@ -130,7 +130,10 @@ export function actions(d) {
   /** set a toolbar switch (by its name) to `on`, pressing it only when it differs */
   async function setSwitch(name, on) {
     const tb = await see('toolbar');
-    if (!(name in tb.pressed)) throw new Error(`no switch "${name}" on the ${tb.bar || 'tool'} bar; it has ${Object.keys(tb.pressed).join(', ')}`);
+    if (!(name in tb.pressed)) {
+      if (on === false && Object.values(SNAPS).includes(name)) return;
+      throw new Error(`no switch "${name}" on the ${tb.bar || 'tool'} bar; it has ${Object.keys(tb.pressed).join(', ')}`);
+    }
     if (tb.pressed[name] !== on) await d.control({ name, within: '.tool-bar' });
     const now = await see('toolbar');
     if (now.pressed[name] !== on) throw new Error(`the "${name}" switch would not turn ${on ? 'on' : 'off'}`);

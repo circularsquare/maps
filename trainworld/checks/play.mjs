@@ -34,6 +34,7 @@
 //                        see.notes(), state.counts(), state.edgesFrom(), state.lines(), state.snapTargets(),
 //                        state.trackPoint(), state.snapAt(), state.dragHandles(), state.bonks(), state.movePlan(),
 //                        state.picked(), state.trips(), state.bubbles({ kind }), ...
+//   state(name, arg), see(name, arg) take the raw read argument, e.g. state("edgesFrom", { from: 5 })
 //   wait.final()         the demand final, then state.trips(); after `edits` it waits for a solve newer than them
 //   wait.panel(text)     a panel shown (holding `text`);  wait.selection(kind)  a selection (of that kind)
 //   wait.blueprintBar()  the selection bar (.blueprint-bar) shown
@@ -66,7 +67,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
 import { placeStationEdit } from './lib/actions.mjs';
-import { uncoveredBanners } from './lib/reads.mjs';
+import { SEE, STATE, uncoveredBanners } from './lib/reads.mjs';
 import { setReadyWait } from './lib/ready.mjs';
 import { openTask } from './twpaths.mjs';
 
@@ -279,7 +280,6 @@ function killChrome(profile) {
 
 async function serve(conf) {
   const { launchGames } = await import('./lib/play.mjs');
-  const { STATE } = await import('./lib/reads.mjs');
   const { corePlan } = await import('./cores.mjs');
   // Chrome stays pinned between commands, even when the lease is dropped after 8 quiet seconds.
   const plan = corePlan({ lazy: true }), lease = plan?.lease ?? null;
@@ -290,7 +290,8 @@ async function serve(conf) {
 
   const coreWait = `${state.cores} free cores from the ledger (cores.py list shows the queue)`;
   let inFlight = 0, quietSince = 0, ticking = false;
-  let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded, editedAfter = null;
+  let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded;
+  const calls = { sim, editedAfter: null };
   const ready = new Promise((r) => { loaded = r; });
   const [w, h] = (conf.size ?? '1400x900').split('x').map(Number);
 
@@ -361,12 +362,12 @@ async function serve(conf) {
       } catch (e) {
         out = { ok: false, ms: 0, error: String(e?.message ?? e).split('\n').slice(0, 3).join(' ') };
         try {
+          out.status = await g.see.status().catch(() => undefined);
           out.notes = (await g.see.notes()).map((n) => n.text);
           const tags = await g.see.tags();
           if (tags.length) out.tags = tags.map((t) => (t.bad ? '[bad] ' : '') + t.text);
           const lastSound = (await g.state.bonks()).last;
           if (lastSound) out.lastSound = lastSound;
-          out.status = await g.see.status();
         } catch {}
       }
       out.ms = Date.now() - t0;
@@ -387,7 +388,7 @@ async function serve(conf) {
   const timeoutAt = (deadline, what) => new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out waiting for ${what()}`)), Math.max(0, deadline - Date.now())));
 
   async function handle(what, body, deadline) {
-    if (what === 'do') return runDo(body.code, deadline);
+    if (what === 'do') return runDo(g, body.code, deadline, calls);
     if (what === 'sim') return sim(body.read, body.arg);
     if (what === 'edits') {
       // `after`: the demand version before the edits, for wait.final({ after }) once they are in
@@ -398,7 +399,7 @@ async function serve(conf) {
         out.push(await runEdit(g.page, item));
       }
       // a plain wait.final() then wants a solve newer than the edits (none comes when every edit was refused)
-      if (out.some((e) => e?.ok !== false)) editedAfter = after;
+      if (out.some((e) => e?.ok !== false)) calls.editedAfter = after;
       return { after, edits: out };
     }
     if (what === 'reload') {
@@ -416,40 +417,6 @@ async function serve(conf) {
     if (STATE[read]) return g.page.evaluate(STATE[read], arg ?? {});
     return g.page.evaluate(PAGE_EXPR, read);
   }
-
-  async function runDo(code, deadline) {
-    // a wait ends before the call does, so its own message (what it waited for, the last value) is the answer;
-    // all but the final give up after 20 s unless given { timeout } in ms
-    const left = (cap = Infinity) => Math.max(500, Math.min(cap, deadline - Date.now() - 2000));
-    const until = (get, ok, o = {}) => g.until(get, ok, { ...o, timeout: left(o.timeout ?? 20000) });
-    const wait = {
-      final: async (o = {}) => { const t = await g.waitDemand({ polling: 250, after: editedAfter, ...o, timeout: left(o.timeout) }).then(() => g.state.trips()); if (editedAfter !== null && t.version > editedAfter) editedAfter = null; return t; },
-      panel: (text = null) => until(() => g.see.panel(), (p) => !!p?.text && (!text || p.text.includes(text)), { what: `a panel${text ? ` with "${text}"` : ''}` }),
-      blueprintBar: () => until(() => g.see.blueprintBar(), Boolean, { what: 'the selection bar' }),
-      selection: (kind = null) => until(() => g.state.selection(), (s) => !!s && (!kind || s.kind === kind), { what: `a selection${kind ? ` of kind ${kind}` : ''}` }),
-      lines: (n) => until(() => g.state.counts(), (c) => c.lines >= n, { what: `${n} lines` }),
-      bubbles: (o = {}) => until(() => g.state.bubbles(o), (b) => b.length >= (o.n ?? 1), { what: 'demand bubbles drawn', every: 300 }),
-      async days(n, o = {}) {
-        // a clock just started can be held a moment
-        const c0 = await until(() => g.state.clock(), (c) => c.running && !c.held, { timeout: 5000, what: 'the clock to run (clock({ run: true }) first)' });
-        return until(() => g.state.clock(), (c) => c.now >= c0.now + n * 86400, { what: `${n} game days`, every: 500, timeout: Infinity, ...o });
-      },
-      until,
-    };
-    const clock = ({ run, speed } = {}) => g.page.evaluate(({ run, speed }) => {
-      const c = window.tw.clock;
-      if (run !== undefined) c.setRunning(!!run);
-      if (speed !== undefined) c.setSpeed(speed);
-      return { running: c.running.peek(), speed: c.speed.peek() };
-    }, { run, speed });
-    const names = ['g', 'page', 'act', 'see', 'state', 'wait', 'clock', 'sim', 'shot'];
-    const vals = [g, g.page, g.act, g.see, g.state, wait, clock, sim, g.shot];
-    const AsyncFunction = (async () => {}).constructor;
-    let fn;
-    try { fn = new AsyncFunction(...names, `return (${code}\n);`); } catch { fn = new AsyncFunction(...names, code); }
-    return fn(...vals);
-  }
-
 
   async function tick() {
     if (ticking || stopping) return;
@@ -581,12 +548,86 @@ async function runEdit(page, item) {
   return { ok: !issues.length, line: fin.line, issues };
 }
 
-const [cmd, ...rest] = process.argv.slice(2);
-if (cmd) pinSelf();
-if (cmd === 'serve') await serve(JSON.parse(rest[0]));
-else if (cmd === 'start') await start(parseArgs(rest));
-else if (['do', 'sim', 'edits', 'reload', 'status', 'stop'].includes(cmd)) await client(cmd, parseArgs(rest));
-else {
-  console.log(readFileSync(ME, 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(0, 14).map((l) => l.slice(3)).join('\n'));
-  process.exit(cmd ? 1 : 0);
+function callTable(group, methods, reads = {}, driver) {
+  function unknown(name) {
+    const names = [...new Set([...Object.keys(methods), ...Object.keys(reads)])];
+    throw new Error(`no ${driver ? 'read' : 'call'} ${group}.${name}; ${group} has: ${names.join(', ')}`);
+  }
+  const read = (name, arg = {}) => {
+    if (!Object.hasOwn(reads, name)) unknown(name);
+    return driver[group](name, arg);
+  };
+  return new Proxy(driver ? Object.assign(read, methods) : methods, {
+    get(_, name) {
+      if (name === 'then' || name === 'toJSON' || typeof name === 'symbol') return undefined;
+      if (Object.hasOwn(methods, name)) return methods[name];
+      if (Object.hasOwn(reads, name)) return (arg) => read(name, arg);
+      unknown(name);
+    },
+  });
+}
+
+export async function runDo(g, code, deadline, calls) {
+  // a wait ends before the call does, so its own message (what it waited for, the last value) is the answer;
+  // all but the final give up after 20 s unless given { timeout } in ms
+  const left = (cap = Infinity) => Math.max(500, Math.min(cap, deadline - Date.now() - 2000));
+  const until = (get, ok, o = {}) => g.until(get, ok, { ...o, timeout: left(o.timeout ?? 20000) });
+  const wait = {
+    async final(o = {}) {
+      const opts = { polling: 250, after: calls.editedAfter, ...o, timeout: left(o.timeout) };
+      try {
+        await g.waitDemand(opts);
+      } catch (err) {
+        if (err.name !== 'TimeoutError') throw err;
+        const [d, t] = await Promise.all([g.state.demand(), g.state.trips()]).catch(() => [null, null]);
+        if (!d) throw err;
+        const hint = opts.after != null && (d.newest == null || d.newest <= opts.after)
+          ? `. No solve newer than v${opts.after} has arrived. Use wait.final({ after: null }) for the last solve.` : '';
+        throw new Error(`wait.final timed out (view v${d.version ?? '?'}, round ${t?.round ?? '?'}, newest solve v${d.newest ?? '?'})${hint}`, { cause: err });
+      }
+      const t = await g.state.trips();
+      if (calls.editedAfter !== null && t.version > calls.editedAfter) calls.editedAfter = null;
+      return t;
+    },
+    panel: (text = null) => until(() => g.see.panel(), (p) => !!p?.text && (!text || p.text.includes(text)), { what: `a panel${text ? ` with "${text}"` : ''}` }),
+    blueprintBar: () => until(() => g.see.blueprintBar(), Boolean, { what: 'the selection bar' }),
+    selection: (kind = null) => until(() => g.state.selection(), (s) => !!s && (!kind || s.kind === kind), { what: `a selection${kind ? ` of kind ${kind}` : ''}` }),
+    lines: (n) => until(() => g.state.counts(), (c) => c.lines >= n, { what: `${n} lines` }),
+    bubbles: (o = {}) => until(() => g.state.bubbles(o), (b) => b.length >= (o.n ?? 1), { what: 'demand bubbles drawn', every: 300 }),
+    async days(n, o = {}) {
+      // a clock just started can be held a moment
+      const c0 = await until(() => g.state.clock(), (c) => c.running && !c.held, { timeout: 5000, what: 'the clock to run (clock({ run: true }) first)' });
+      return until(() => g.state.clock(), (c) => c.now >= c0.now + n * 86400, { what: `${n} game days`, every: 500, timeout: Infinity, ...o });
+    },
+    until,
+  };
+  const clock = ({ run, speed } = {}) => g.page.evaluate(({ run, speed }) => {
+    const c = window.tw.clock;
+    if (run !== undefined) c.setRunning(!!run);
+    if (speed !== undefined) c.setSpeed(speed);
+    return { running: c.running.peek(), speed: c.speed.peek() };
+  }, { run, speed });
+  const scope = {
+    g, page: g.page, act: callTable('act', g.act), wait: callTable('wait', wait),
+    see: callTable('see', g.see, SEE, g.driver), state: callTable('state', g.state, STATE, g.driver),
+    clock, sim: calls.sim, shot: g.shot,
+  };
+  const AsyncFunction = (async () => {}).constructor;
+  const names = Object.keys(scope);
+  let fn;
+  try { fn = new AsyncFunction(...names, `return (${code}\n);`); }
+  catch { fn = new AsyncFunction(...names, `{\n${code}\n}`); }
+  return fn(...Object.values(scope));
+}
+
+if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === ME.toLowerCase()) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd) pinSelf();
+  if (cmd === 'serve') await serve(JSON.parse(rest[0]));
+  else if (cmd === 'start') await start(parseArgs(rest));
+  else if (['do', 'sim', 'edits', 'reload', 'status', 'stop'].includes(cmd)) await client(cmd, parseArgs(rest));
+  else {
+    console.log(readFileSync(ME, 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(0, 14).map((l) => l.slice(3)).join('\n'));
+    process.exit(cmd ? 1 : 0);
+  }
 }
