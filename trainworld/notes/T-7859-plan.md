@@ -118,6 +118,6 @@ No new state is kept: no walk, no mark in `Rates`.
 - trainworld/sim/src/track/wasm/vias.rs#drop_line_via
 - trainworld/sim/src/track/wasm/t1071_tests.rs#t7517_a_line_rerouted_onto_full_track_takes_nothing
 - trainworld/sim/src/track/wasm/stop_edit_tests.rs#t6972_accepted_click_after_hover_replays_its_op
-- trainworld/checks/lib/edit-steps.mjs
-- trainworld/checks/incremental-state-rows.mjs
+- trainworld/checks/lib/edit-steps.mjs#*
+- trainworld/checks/incremental-state-rows.mjs#*
 - trainworld/docs/track-and-service.md (one sentence)
