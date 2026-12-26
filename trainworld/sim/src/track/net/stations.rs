@@ -1113,8 +1113,7 @@ impl Network {
                 if geom::on_ramp(self.edge_vert(e), a, b) {
                     out.push(Issue::PlatformNotLevel { node: n });
                 }
-                for x in &self.crossings {
-                    let s = if x.e1 == e { x.s1 } else if x.e2 == e { x.s2 } else { continue };
+                for s in self.crossed_at(e) {
                     if crossing_hits_span(s, a, b) {
                         out.push(Issue::PlatformCrossing { node: n });
                     }

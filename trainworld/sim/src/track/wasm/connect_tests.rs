@@ -794,6 +794,87 @@ fn t6186_two_singles_double_to_double_make_one_double() {
 
     assert_eq!(a.undo(), 0, "undo failed: {}", a.issues());
     assert_eq!(a.w.net.edge_tracks[p as usize], 1);
+
+    // T-7434: a second single drawn on top of one that splits into a double at both ends is refused, straight, curved
+    // and 40 m long; a passing loop drawn by hand between the same two nodes is laid.
+    let mut wrong = vec![];
+    for (label, len, rise, loops) in [("straight", 1000.0, 0.0, &[40.0, 4.0][..]), ("curved", 2000.0, 300.0, &[40.0]), ("40 m", 40.0, 0.0, &[]), ("200 m", 200.0, 0.0, &[10.0])] {
+        let pis: &[f64] = if rise == 0.0 { &[] } else { &[700.0, 0.0, 0.0, 0.0, 1300.0, rise, 0.0, 0.0] };
+        let split = || {
+            let mut a = api(true);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(len, rise)), pis, 1, false), 0, "{label}: {}", a.issues());
+            let (m, n) = (node_near(&a, 0.0, 0.0), node_near(&a, len, rise));
+            assert_eq!(a.add_route(&ends(at_node(&a, m), free(-1500.0, 0.0)), &[], 2, false), 0, "{label}: {}", a.issues());
+            assert_eq!(a.add_route(&ends(at_node(&a, n), free(len + 1500.0, rise)), &[], 2, false), 0, "{label}: {}", a.issues());
+            (a, m, n)
+        };
+        for pick in [None, Some((0.0, 0.0)), Some((0.0, 1.0)), Some((1.0, 0.0)), Some((1.0, 1.0))] {
+            let (mut a, m, n) = split();
+            if let Some((i, j)) = pick {
+                let double_at = |node: u32| (0..a.w.net.edge_count() as u32)
+                    .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2 && a.w.net.piece_nodes(e).any(|x| x == node))
+                    .unwrap();
+                let at = |e: u32, node: u32| if a.w.net.edge_a[e as usize] == node { 0.0 } else { a.w.net.edge_len[e as usize] };
+                let (u, v) = (double_at(m), double_at(n));
+                a.set_route_pick(&[u as f64, i, at(u, m), -1.0, v as f64, j, at(v, n), -1.0]);
+            }
+            let live = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count();
+            let pieces = live(&a);
+            let code = a.add_route(&ends(at_node(&a, m), at_node(&a, n)), pis, 1, false);
+            if code == 0 || !a.issues().contains("overlap: true") || live(&a) != pieces {
+                wrong.push(format!("{label}, picked {pick:?}: {code} {}", a.issues()));
+            }
+        }
+        for &bulge in loops {
+            let (mut a, m, n) = split();
+            let around = [len * 0.25, rise * 0.25 + bulge, 0.0, 0.0, len * 0.75, rise * 0.75 + bulge, 0.0, 0.0];
+            let code = a.add_route(&ends(at_node(&a, m), at_node(&a, n)), &around, 1, false);
+            if code != 0 {
+                wrong.push(format!("{label} passing loop {bulge} m out: {code} {}", a.issues()));
+            }
+        }
+    }
+    // A single between a double's own two ends: from a track to the other one it is a crossover, however long; from a
+    // track to the same one it lies on top.
+    for (from, to) in [(0.0, 1.0), (0.0, 0.0)] {
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let (m, n) = (node_near(&a, 0.0, 0.0), node_near(&a, 1000.0, 0.0));
+        assert_eq!(a.add_route(&ends(at_node(&a, m), free(-1500.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(at_node(&a, n), free(2500.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let double = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == m && a.w.net.edge_b[e as usize] == n).unwrap();
+        a.set_route_pick(&[double as f64, from, 0.0, -1.0, double as f64, to, a.w.net.edge_len[double as usize], -1.0]);
+        let before = a.w.net.edge_count() as u32;
+        let code = a.add_route(&ends(at_node(&a, m), at_node(&a, n)), &[], 1, false);
+        let laid: Vec<u32> = (before..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+        if from != to {
+            let hosted = code == 0 && laid.iter().any(|&e| a.w.net.host_run(e).is_some_and(|r| r.chain.iter().any(|h| h.piece == double)));
+            if !hosted {
+                wrong.push(format!("track {from} to {to}: {code}, laid {laid:?} {}", a.issues()));
+            }
+        } else if code == 0 || !(a.issues().contains("overlap: true") || a.issues().contains("CrossingOverlap")) || !laid.is_empty() {
+            wrong.push(format!("track {from} to {to}: {code}, laid {laid:?} {}", a.issues()));
+        }
+    }
+    // Two doubles joined by a single from track to track: a second from the other track is laid where it changes track
+    // all the way along, and refused where a corner 60 m in puts it on the first.
+    for corner in [false, true] {
+        let mut a = api(true);
+        let k = a.w.net.k_at(0.0);
+        assert_eq!(a.add_route(&ends(free(-1500.0, 0.0), free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(1000.0, 0.0), free(2500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let (m, n) = (node_near(&a, 0.0, 0.0), node_near(&a, 1000.0, 0.0));
+        a.set_route_join(&[0.0, 2.0 * k, 1000.0, 2.0 * k]);
+        assert_eq!(a.add_route(&ends(at_node(&a, m), at_node(&a, n)), &[], 1, false), 0, "{}", a.issues());
+        a.set_route_join(&[0.0, -2.0 * k, 1000.0, 2.0 * k]);
+        let pis = if corner { vec![60.0, 2.0 * k, 0.0, 0.0] } else { vec![] };
+        let code = a.add_route(&ends(at_node(&a, m), at_node(&a, n)), &pis, 1, false);
+        let as_wanted = if corner { code != 0 && a.issues().contains("overlap: true") } else { code == 0 };
+        if !as_wanted {
+            wrong.push(format!("track to track, corner {corner}: {code} {}", a.issues()));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// T-6186 (R70): unequal-end singles and a third track beside a ramped double copy the adjacent kept track's stored

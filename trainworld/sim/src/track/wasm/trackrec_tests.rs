@@ -76,7 +76,7 @@ fn t4031_a_loose_track_end_connects_nothing_across_its_node_and_keeps_through_sa
     assert_eq!(
         b.add_route(
             &ends([2.0, host as f64, 1000.0, 0.0, 0.0], [2.0, host as f64, 3000.0, 0.0, 0.0]),
-            &[2000.0, 300.0, 0.0],
+            &[2000.0, 300.0, 0.0, 0.0],
             2,
             false,
         ),

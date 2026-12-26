@@ -74,8 +74,7 @@ impl Network {
                 out.push(SpanObstacle { kind: ObstacleKind::Ramp, from: w[0][0], to: w[1][0] });
             }
         }
-        for x in &self.crossings {
-            let s = if x.e1 == piece { x.s1 } else if x.e2 == piece { x.s2 } else { continue };
+        for s in self.crossed_at(piece) {
             if crossing_hits_span(s, from, to) {
                 out.push(SpanObstacle { kind: ObstacleKind::Crossing, from: s, to: s });
             }

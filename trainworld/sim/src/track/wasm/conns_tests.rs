@@ -1286,6 +1286,15 @@ fn t7530_a_line_turning_on_a_split_leg_runs_after_loading() {
     assert!(!b.line_broken(l) && against(&b), "it still does: {}", b.line_issue(l));
 }
 
+/// No pair of pieces is marked as lying one on the other.
+#[track_caller]
+fn assert_no_overlap(a: &TrackApi) {
+    let on_top: Vec<_> = a.w.net.crossings.iter().filter(|c| matches!(c.kind, crate::track::net::CrossKind::Overlap))
+        .map(|c| (c.e1, c.e2, [c.e1, c.e2].map(|p| a.w.net.edge_recs[p as usize].recs().iter().map(|r| r.join).collect::<Vec<_>>())))
+        .collect();
+    assert!(on_top.is_empty(), "pieces and their joins: {on_top:?}");
+}
+
 /// T-7360: a 0.4 split leg meeting a terminus spur or bare-end siding at an all-single junction stays automatic
 /// two-way as in 0.4; a split leg with a bypass stores only the leg (leaving the bypass automatic) so changing
 /// the running side after load flips both the whole leg and its bypass.
@@ -1311,7 +1320,8 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
             a.w.net.set_conns(n, vec![]);
         }
         for e in 0..a.w.net.edge_count() as u32 {
-            if !a.w.net.edge_ok(e) || a.w.net.edge_tracks[e as usize] != 1 {
+            // (the line's own crossovers keep their joins: 0.4 laid none, and this is about the legs)
+            if !a.w.net.edge_ok(e) || a.w.net.edge_tracks[e as usize] != 1 || a.w.net.is_crossover_single(e) {
                 continue;
             }
             a.w.net.edge_recs[e as usize].set_eases(vec![]);
@@ -1391,6 +1401,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
         let mut b = api_rich_side(true);
         b.set_load_level(crate::track::save::LEGACY_04_LEVEL);
         assert!(b.load(&bytes), "level-41 spur/siding save loads");
+        assert_no_overlap(&b);
         let j0_b = node_near(&b, 2000.0, 0.0);
         let j1_b = node_near(&b, 4000.0, 0.0);
         let bare_b = node_near(&b, mx + 600.0, my - 300.0);
@@ -1429,7 +1440,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
     let (p1x, p1y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south_leg), slen * 0.3);
     let (p2x, p2y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south_leg), slen * 0.7);
     assert_eq!(
-        a.add_route(&ends(on_edge(south_leg, p1x, p1y), on_edge(south_leg, p2x, p2y)), &[3000.0, -350.0, 0.0], 1, false),
+        a.add_route(&ends(on_edge(south_leg, p1x, p1y), on_edge(south_leg, p2x, p2y)), &[3000.0, -350.0, 0.0, 0.0], 1, false),
         0,
         "{}",
         a.issues()
@@ -1480,6 +1491,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
     let mut b = api_rich_side(true);
     b.set_load_level(crate::track::save::LEGACY_04_LEVEL);
     assert!(b.load(&bytes), "level-41 bypass save loads");
+    assert_no_overlap(&b);
     let m1_b = node_near(&b, p1x, p1y);
     let m2_b = node_near(&b, p2x, p2y);
     let between_b: Vec<u32> = (0..b.w.net.edge_count() as u32)
@@ -1507,6 +1519,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
     let mut r = api_rich_side(true);
     r.set_load_level(crate::track::save::LEVEL);
     assert!(r.load(&saved_again), "reloading converted save succeeds");
+    assert_no_overlap(&r);
     let j0_b = node_near(&b, 2000.0, 0.0);
     let j1_b = node_near(&b, 4000.0, 0.0);
     let j0_r = node_near(&r, 2000.0, 0.0);
@@ -1591,6 +1604,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
         let mut b = api_rich_side(true);
         b.set_load_level(crate::track::save::LEGACY_04_LEVEL);
         assert!(b.load(&bytes), "level-41 connection-to-spur save loads");
+        assert_no_overlap(&b);
         let js_b = node_near(&b, 1800.0, -700.0);
         let k_conn_b = node_near(&b, cx, cy);
         let conn_b = piece(&b, js_b, k_conn_b);
@@ -1619,7 +1633,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
         let (q1x, q1y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south_leg), slen * 0.3);
         let (q2x, q2y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south_leg), slen * 0.7);
         assert_eq!(
-            a.add_route(&ends(on_edge(south_leg, q1x, q1y), on_edge(south_leg, q2x, q2y)), &[3000.0, -350.0, 0.0], 1, false),
+            a.add_route(&ends(on_edge(south_leg, q1x, q1y), on_edge(south_leg, q2x, q2y)), &[3000.0, -350.0, 0.0, 0.0], 1, false),
             0,
             "{}",
             a.issues()
@@ -1650,6 +1664,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
         let mut b = api_rich_side(true);
         b.set_load_level(crate::track::save::LEGACY_04_LEVEL);
         assert!(b.load(&bytes), "level-41 bypass-with-siding save loads");
+        assert_no_overlap(&b);
         let j0_b = node_near(&b, 2000.0, 0.0);
         let j1_b = node_near(&b, 4000.0, 0.0);
         let m1_b = node_near(&b, q1x, q1y);
@@ -1845,7 +1860,7 @@ fn t7381_beta_split_singles_and_auto_crossovers() {
         let (p1x, p1y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south), slen * 0.3);
         let (p2x, p2y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south), slen * 0.7);
         assert_eq!(
-            a.add_route(&ends(on_edge(south, p1x, p1y), on_edge(south, p2x, p2y)), &[3000.0, -350.0, 0.0], 1, false),
+            a.add_route(&ends(on_edge(south, p1x, p1y), on_edge(south, p2x, p2y)), &[3000.0, -350.0, 0.0, 0.0], 1, false),
             0,
             "{}",
             a.issues()

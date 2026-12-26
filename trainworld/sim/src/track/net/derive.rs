@@ -557,6 +557,36 @@ impl Network {
         }
     }
 
+    /// Whether two pieces between the same two nodes are drawn on top of each other: one rail of each, the same two at
+    /// every eighth of the middle half (near the ends a track eases to its own place), under three quarters of a track
+    /// spacing apart (a single down the middle of a double is half a spacing from both, and no train could pass it) and
+    /// less than a level apart. Rails whose distance aside changes by seven sixteenths of a spacing or more across
+    /// that half are changing track (a crossover, a leg of a scissors), however close they run. All their hits are at the
+    /// shared nodes, where `find_crossings` passes them by.
+    fn lies_on(&self, e: u32, f: u32) -> bool {
+        let nodes = |p: u32| {
+            let (a, b) = (self.edge_a[p as usize], self.edge_b[p as usize]);
+            (a.min(b), a.max(b))
+        };
+        if e == f || nodes(e) != nodes(f) {
+            return false;
+        }
+        let rails = |p: u32| self.edge_recs[p as usize].recs().iter().map(move |r| self.rail(p, r.key));
+        rails(e).any(|r| rails(f).any(|q| {
+            // `r`'s distance left of `q` at each of the five points, unscaled
+            let mut aside = [0.0; 5];
+            let near = (2..=6).zip(&mut aside).all(|(i, left)| {
+                let [x, y, z] = r.point(i as f64 / 8.0 * self.edge_len[e as usize]);
+                let (o, _) = self.project(f, x, y);
+                let [qx, qy, qz] = q.point(o);
+                let (dx, dy, th) = (frame::wrap_dx(x - qx), y - qy, geom::pos_at(self.edge_pieces(f), o).2);
+                *left = (dy * th.cos() - dx * th.sin()) / self.k_at(y);
+                dx.hypot(dy) < 0.75 * TRACK_PITCH_M * self.k_at(y) && (qz - z).abs() < LEVEL_H - 1e-6
+            });
+            near && (aside[4] - aside[0]).abs() < 0.4375 * TRACK_PITCH_M
+        }))
+    }
+
     pub(super) fn find_crossings(&mut self, e: u32, f: u32, changed: &mut Vec<[f64; 3]>) {
         // The matching axis and exact mark position must be independent of which side was edited.
         let (e, f) = (e.min(f), e.max(f));
@@ -564,7 +594,17 @@ impl Network {
         if self.edge_sep[ie] && self.edge_sep[i_f] {
             return;
         }
+        // Before `lies_on`: some crossovers, as their joins name them, run a constant half spacing beside their host.
         if e != f && self.crossover_pair_exempt(e, f) {
+            return;
+        }
+        if self.lies_on(e, f) {
+            let s1 = self.edge_len[ie] / 2.0;
+            let (x, y, _) = geom::pos_at(self.edge_pieces(e), s1);
+            let (s2, _) = self.project(f, x, y);
+            let x = if self.frame.scaled() { frame::canon_x(x) } else { x };
+            changed.push([x, y, self.crossing_trams(e, f) as f64]);
+            self.crossings.push(Crossing { e1: e, s1, e2: f, s2, x, y, kind: CrossKind::Overlap });
             return;
         }
         let mut hits = vec![];
@@ -627,6 +667,13 @@ impl Network {
                 self.crossings.push(c);
             }
         }
+    }
+
+    /// The chainages on `e` where other track crosses it, which no platform may stand over. An overlap crosses
+    /// nothing: new track may not lie on other track, but an old save can hold some.
+    pub(super) fn crossed_at(&self, e: u32) -> impl Iterator<Item = f64> + '_ {
+        self.crossings.iter().filter(|x| x.kind != CrossKind::Overlap)
+            .filter_map(move |x| if x.e1 == e { Some(x.s1) } else if x.e2 == e { Some(x.s2) } else { None })
     }
 
     /// The map breaks the stroke of tracks that give way (trams and busways).
