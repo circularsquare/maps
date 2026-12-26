@@ -16,7 +16,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - track-simplify | Track simplification | Post-T-5414 core simplification chain (T-5490 -> T-5472 -> T-5484 -> T-5532 -> T-5486 -> T-5475), test trimming, and post-0.5 track model cleanup. | update:track-stations
 - rebuild-track | Rebuild built track | Changing built track's level or kind in place. Rebuilding landed; the preview before you pay is left. | update:track-stations | done:2026-11-28
 - trams | Trams | Trams after their release: snapping to real light rail, shorter ramps, crossing water on a road bridge.
-- buses | Buses, BRT and ferries | Bus balance against trams and a possible BRT upgrade, long distance buses, and small bus and ferry fixes.
+- buses | Buses, BRT and ferries | Bus balance against trams and a possible BRT upgrade, long distance buses, and small bus and ferry fixes. | done:2026-12-24
 - track-speed | Track speed, slopes and maglev | Ideas that change how fast trains go on track: slopes slowing trains, a speed cap in mountains, maglev.
 - other-modes | Monorail, cable cars and more modes | New niche modes (monorail, cable cars, later maybe planes) and a setting to hide the modes a player doesn't use.
 - terrain | Terrain | The terrain under track prices: worldwide blocks, hexagon cells, water depth. | done:2026-12-21
@@ -29,7 +29,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - trains-drawn | Trains drawn sensibly | Trains on the map should never pass through each other or run far behind their timetable. | update:scheduling-fares | done:2026-12-01
 - line-rates | Line rates | How a line's trains an hour settle when lines share track, and the bugs where that drifts. | done:2026-11-29
 - fares | Fares | Fare levels and fare controls, starting with high-speed lines losing money. | update:scheduling-fares
-- money | Money history | Money over time: per-line history, bus money by region, and how much of it a save keeps.
+- money | Money history | Money over time: per-line history, bus money by region, and how much of it a save keeps. | done:2026-12-24
 
 ## Demand and world data {area:demand}
 
@@ -45,9 +45,9 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - islands | Islands and ferries in trips | Trips between islands and across water: who drives, who flies, which ferries carry cars. | done:2026-12-24
 - car-free | Car-free homes | How many homes have no car, by country and region. | done:2026-11-16
 - route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks. | done:2026-12-21
-- ridership-checks | Checks against real ridership | Comparing the game's riders with real counts in Japan, New York and elsewhere.
+- ridership-checks | Checks against real ridership | Comparing the game's riders with real counts in Japan, New York and elsewhere. | done:2026-12-24
 - demand-ideas | Demand model ideas | Bigger changes to how trips are made, most parked or waiting for her call.
-- demand-simplification | Demand simplification | One copy of each step after trips are made: purposes, mode choice, tallies, shared draws.
+- demand-simplification | Demand simplification | One copy of each step after trips are made: purposes, mode choice, tallies, shared draws. | done:2026-12-24
 
 ## Schematic {area:schematic}
 
@@ -76,7 +76,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 ## Performance {area:performance}
 
-- memory | Memory | Memory use of big games, sharing zone data between demand workers, phones and 32-bit browsers.
+- memory | Memory | Memory use of big games, sharing zone data between demand workers, phones and 32-bit browsers. | done:2026-12-24
 - edit-speed | Edit speed | How long an edit takes on big networks like London, all of Japan and North America.
 - solve-speed | Demand solve speed | How fast the demand answer comes back after an edit or a click.
 - solve-consistency | Same answer every time | The demand answer should not depend on load order or history. | done:2026-12-21
@@ -85,8 +85,8 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 ## Ops and code health {area:ops}
 
-- board | Anita's board | This board, and her answers reaching the orchestrator.
-- landings | Landings and worker tools | How trees land on master, and what the orchestrator's and workers' tools commit on the way. | done:2026-12-18
+- board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-12-24
+- landings | Landings and worker tools | How trees land on master, and what the orchestrator's and workers' tools commit on the way.
 - code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing.
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.

@@ -101,7 +101,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7914 [P1] {L:loading} Opening a big save shows demand bubbles while it calculates
+- T-7914 [P1] {L:loading} Opening a big save shows demand bubbles while it calculates (taking, 2026-12-26, agent t7914)
   - Context: Anita 12-26, 8800 on 0ceb3fcca, a big save: no demand bubbles at all until the loading bar was full ('this is a downgrade'). T-7552 (12-23) made them show within seconds, gray first; T-7873 (0415d81d2, 12-25) made them keep their last colors, gray only where there were none. 0.5.2 waits for this.
   - Goal: Opening any save shows bubbles within seconds, as early as in 0.5.1.1 or earlier
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -685,9 +685,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
-- T-7912 [P1] {L:track-rework} Auto ramp may end on the higher level (taking, 2026-12-26, agent t7912)
-  - Context: Anita 12-26, 8800, Copenhagen: two tracks at +1 drawn past a platform at +1. Ending just past it is refused with 'A platform blocks this track.'; ending further ramps to +2 and back down to +1. She thinks it offered ending at +2 before (maybe not), as it does over water.
-  - Goal: Where there's no room to come back down, the track is offered ending at +2
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
