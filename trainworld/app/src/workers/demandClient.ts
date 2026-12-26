@@ -690,7 +690,9 @@ export class DemandClient {
     this.asides.focusSoon();
     // T-328: a whole game's network: its last final result may be kept beside the save (shown
     // already if it was found ahead of the network, T-1539)
-    if (this.hold && this.cache.cacheOn && !(early?.shown && svc === early.svc)) void this.cache.tryCache(svc);
+    const kept = !!early?.shown && svc === early.svc;
+    if (gameLoad && kept && this.cache.cacheShown()) figuresKept.value++; // (T-7914: nothing new is published for it, `map/gameDemand.ts`)
+    if (this.hold && this.cache.cacheOn && !kept) void this.cache.tryCache(svc);
     else if (this.hold && this.cache.cacheShown()) this.checkHold(); // (T-2560: shown ahead of the network)
   }
 

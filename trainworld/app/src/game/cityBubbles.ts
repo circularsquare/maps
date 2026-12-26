@@ -11,8 +11,9 @@ export const FIRST_AFTER_MS = 1000;
 /** an empty answer is asked for again after this, doubling to the most */
 const RETRY_MS = 1000, RETRY_MAX_MS = 8000;
 
-/** Bubbles wanted: the result and purpose they are for */
-export interface BubbleAsk { dv: Pick<DemandView, "version" | "day" | "final">; purpose: PurposeFilter }
+/** Bubbles wanted: the result and purpose they are for. No result (null): this game has no figures yet, so only a first
+ * drawing, which holds none, may be drawn. */
+export interface BubbleAsk { dv: Pick<DemandView, "version" | "day" | "final"> | null; purpose: PurposeFilter }
 type Answer = BubbleAsk & { modes: CellModes; src: string };
 
 export type PurposeCells = { work: Float32Array; other: Float32Array; errands: Float32Array };
@@ -56,7 +57,7 @@ export class LastBubbles {
     while (this.used > LAST_BYTES) this.drop(this.by.keys().next().value!);
   }
   put(city: CityId, { dv, purpose, modes, src }: Answer) {
-    if (!dv.final || modes.first) return;
+    if (!dv?.final || modes.first) return;
     const key = keyOf(city, purpose);
     const old = this.by.get(key);
     const ends = old?.answer.modes.homeRail.length === modes.homeRail.length ? old.ends : new Map();
@@ -125,10 +126,12 @@ export class CityBubbles {
 
   /** The city's bubbles are wanted for `ask`. `have`: their full answer, when it is in hand. */
   want(ask: BubbleAsk, have: CellModes | null = null) {
-    if (ask.purpose !== this.purpose) this.end();
+    if (ask.purpose !== this.purpose || (!ask.dv && this.newest?.dv)) this.end();
     this.purpose = ask.purpose;
     this.newest = ask;
-    void this.full(++this.asked, this.life, ask, have);
+    this.asked++;
+    // (the workers may still answer with the last game's)
+    if (ask.dv) void this.full(this.asked, this.life, ask, have);
     // (not started over by a newer result, or results coming faster than its wait would put it off for good)
     if (have || this.host.drawn() !== "none") return;
     if (this.firstOn) this.wake?.();

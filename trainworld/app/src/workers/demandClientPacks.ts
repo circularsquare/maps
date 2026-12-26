@@ -343,6 +343,7 @@ export class DemandClientPacks {
     this.viewHeld = false;
     this.ensure();
     this.h.asides.focusSoon();
+    demandAskTurn.value++; // (bubbles asked for meanwhile were refused)
   }
 
   /** T-2453: the zone the city view shows (a city selection), when it is not the zone in view */
@@ -921,7 +922,8 @@ export class DemandClientPacks {
         // T-4051: a zone with no figures shown opens bare in the aux worker first, ahead of its full open there, so
         // the solve that covers it, sent once every worker has it, finds its view and takes the short path
         // (`newZones` made it round by round: 125 s against 35 for Medellin on a big save)
-        if (this.bareFirst(id)) {
+        // (T-7914: and the copy its bubbles wait for comes from this download)
+        if (this.bareFirst(id) || (this.onBareOpen.some((w) => w.item === id) && !this.fetchingBare.has(id))) {
           const copy = own.slice(0);
           this.fetchingBare.add(id);
           this.h.start.loads.push({ item: id, requestedAt: log.requestedAt, downloadedAt: log.downloadedAt, bare: true });
@@ -1042,21 +1044,24 @@ export class DemandClientPacks {
   /**
    * T-7552: a bare copy of drawn zone `id` in the aux worker for the first drawing of its bubbles, whatever the solves
    * hold: true once it is open, false when it cannot be had now (the caller asks again). It waits for a download, the aux
-   * worker and its turn (`openCopies`), never for a solve. Not under a game load's card, where it would hold up the
-   * load's own packs.
+   * worker and its turn (`openCopies`), never for a solve or a game's load, but on a phone (`phoneLoading`).
    */
   bubbleCopy(id: CityId): Promise<boolean> {
-    if (this.h.failed || !this.drawnZones().includes(id) || (this.inGameLoad() && !this.h.cache.cacheShown())) return Promise.resolve(false);
+    if (this.h.failed || !this.drawnZones().includes(id) || this.phoneLoading()) return Promise.resolve(false);
     this.bubbleCopies.add(id);
     return new Promise((f) => {
       this.onBareOpen.push({ item: id, f });
       this.settleWaiters();
     });
   }
+  /** A phone's one worker solves and draws (`auxShared`): until a loading game shows figures, a copy would hold up its packs. */
+  private phoneLoading(): boolean {
+    return this.h.auxShared && this.inGameLoad() && !this.h.cache.cacheShown();
+  }
   /** a `bubbleCopy` wait for `id` is settled by an open under way or its turn, and by nothing else */
   private copyComing(id: CityId): boolean {
     if (this.fetchingBare.has(id)) return true;
-    return this.bubbleCopies.has(id) && this.drawnZones().includes(id) && !this.broken.has(id) && !this.fetchingUndecided.has(id) && (this.bareMiss.get(id)?.until ?? 0) <= performance.now();
+    return this.bubbleCopies.has(id) && this.drawnZones().includes(id) && !this.broken.has(id) && (this.bareMiss.get(id)?.until ?? 0) <= performance.now();
   }
   /** Fetch the copies waited for: the zone in view's at once, those beside it one at a time and after it, so that at most
    * one of theirs, under way already, is ahead of it. One that cannot be had is not waited for, and holds up no other. */
@@ -1064,7 +1069,7 @@ export class DemandClientPacks {
     const drawn = this.drawnZones(), viewed = this.viewedSet();
     const opening = (id: CityId) => this.fetchingBare.has(id) && !this.bareOpen.has(id);
     for (const id of drawn) {
-      if (this.fetchingBare.has(id) || !this.onBareOpen.some((w) => w.item === id)) continue;
+      if (this.fetchingBare.has(id) || this.fetchingUndecided.has(id) || !this.onBareOpen.some((w) => w.item === id)) continue;
       if (viewed.has(id) || !drawn.some(opening)) this.fetchCity(id, "bare");
     }
   }

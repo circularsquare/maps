@@ -325,7 +325,8 @@ An end without a saved split starts gray. Switching back to mode colours uses th
 
 If the cells are still loading, the drawing retries. A different cell count invalidates the entry. The oldest entries
 go first at the [byte limit](memory-breakdown.md#major-in-memory-caches). On a game change, the map waits for demand
-to publish new days or confirm the old figures still apply (`map/gameDemand.ts`).
+to publish new days or confirm that the figures in hand are this game's (`figuresKept`, `map/gameDemand.ts`): those of the
+same network loaded again, or its kept result, which can show before the game's lines are numbered.
 
 Without those legs or bubbles on screen, if the full answer is still missing after 1 s, `firstModes` asks the aux worker alone for the city's trips with
 no train in them, from its bare copy, opened for this beside the zone's other opens if it must be (`bubbleCopy`): the
@@ -335,7 +336,9 @@ answer replaces that drawing. Where the newest network reaches the city, or its 
 unknown, not 0 (`CellModes.noShare`): those bubbles are gray under every color scheme, their hover says "Transit share still
 calculating" in the mode bar's place, and a selection's totals stay empty. A first drawing (`CellModes.first`) is never
 cached or kept for a return, and never replaces full bubbles. It waits only for the pack's download and the aux worker's
-own queue; under a game load's card there is none, until a kept result shows. `cityBubbles.test.ts` holds the rule: its
+own queue. It holds no game's figures, so the city in view gets it with none published too: while a save loads, or after
+a failed worker (with no published days `addBareViews` adds nothing). On a phone one worker solves and draws, so there it
+waits until a loading save shows figures (`phoneLoading`). `cityBubbles.test.ts` holds the rule: its
 solving workers never answer. The recorder's `dm-tag` entries say how far the bubbles in view are drawn (`demandTrace.ts`).
 
 ## Clusters
