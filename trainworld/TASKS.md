@@ -224,6 +224,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7857 [P2] {L:small-fixes} Track hover says calculating trips while it calculates (taking, 2026-12-25, agent t7857)
   - Context: Anita 12-25, playtesting: 'while its calculating itd probably be best to say omething other than 0% 1% etc. without any "calculating trips" in the tooltip', then 'i do wanna see the fares / profit / riders it should just also say calculating'. For 0.5.2. Plan: notes/T-7857-plan.md.
   - Goal: While a line's trips are calculated, its hovers and panel keep their figures and say calculating trips, until the intercity riders are in
+- T-7865 [P1] {L:small-fixes} Points appear once trips are calculated
+  - Context: A player with 136 lines in New York: points stay a dash, 'calculating trips...', however long they wait, while trips and profit show (Discord 1585987799491027014). Points wait for the first whole calculation after a load (scoreSettled, game/points.ts); which condition never holds is unknown.
+  - Goal: Points show in every game once its trips are calculated
+  - Other: notes/player-bugs-2026-12-24.md, Sixth look
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.

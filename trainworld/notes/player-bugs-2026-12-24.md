@@ -401,3 +401,60 @@ Looked at 21:45 on 12-24.
 | screenshots | 1585842328088617071 | 12-24 21:11 |
 | suggestions | 1585798552410394754 | 12-24 18:17 |
 | In the game | 1798165866 | 12-24 21:31 |
+
+## Sixth look, 12-25 20:45
+
+Discord reports since the fifth look, matched to TASKS, ARCHIVE, `changelog/next.json` (0.5.2, not live) and these notes. Read only; nothing run.
+In-game reports not looked at. javer's messages were handled separately. No version is given by any player.
+Save and pictures' source ids below; the save is in `artifacts/trainworld/scratch/orchestrator/reports-2026-12-25/` (not opened).
+
+**Fixed in 0.5.2 already: none found.**
+
+### Open task covers it, or is near
+
+| Report | Id | Task | Adds |
+|---|---|---|---|
+| Single platform station is fine, a bypass one breaks (see new 4) | 1586039416109928615 | T-7134 or T-7434, near only | - |
+| Blueprint segments "less willing" to change height in a multiple pick (tengen) | 1586143058641027263 | T-7806, near only, not settled: no detail | "did anything change regarding selecting multiple sections and then changing the height?" |
+| Parallel tracks: a station can't be expanded or the alignment bends at it, since 0.5 (김민석) | 1586134138644336732, 1586135677148594366 | T-7619 (P4) for the bend, near only; the rest is a wish to split quad from parallel | "either the station cannot be expanded or the track alignment becomes distorted at the station" |
+
+### New, proposed
+
+| # | P | Title | Context | Goal | Ids |
+|---|---|---|---|---|---|
+| 1 | P2 | Points stay blank, saying calculating trips | One player, "no matter how long I wait" (New York, 136 lines; trips and profit show). Points are a dash from a load until the first whole calculation (`game/points.ts` `scoreSettled`). Which of its conditions never holds is unknown. | Points appear once trips are calculated | 1585987799491027014 |
+| 2 | P2 | One bus stop adds minutes to a long bus line | 20 km line: 22 min with no stop, 26 with one. See "The bus stop" below. Likely the written rule, so a change is Anita's call. | A stop costs about its stand and braking time | 1586123671695786127 |
+| 3 | P2 | Bypass station on single track breaks a running line | fanassymic: only with a bypass, only with trains running. Save is from 22:04 on 12-24, before they named the bypass, so it may not hold the case. | Adding the station leaves the line running | 1586039153613602880, 1586039416109928615, save 1585855694140219402 |
+| 4 | P3 | Single track says 1/1 trains an hour at Sinnae | Seoul line 6 end, Bonghwasan to Sinnae (pictures). The stretch looks short for that limit; its full length isn't shown, so it may be right. | The limit is right for the stretch, or the fault is fixed | 1585931586791018577 |
+| 5 | P3 | Ferry-only schematic drops transfer stations | 김민석. The schematic leaves out a station when every line stopping there is hidden (`docs/ui-diagram.md` "Mode buttons"); where a ferry meets it at a port, that may lose the transfer. Not checked. | Stations where shown ferries meet stay drawn | 1586167698503635091, picture 1586167501631524926 |
+| 6 | P3 | Schematic city choice ignores blueprint stations | ttcm: blueprint lines draw on the schematic, but the choice lists only built stations (`ui/DiagramButton.tsx` `listedCities`) and stops. Explains 1585784642299236432 (third look), probably. | Every city drawn on the schematic can be chosen | 1586176374450954323, 1586176465144123467, 1586176589568282796 |
+| 7 | P3 | Staggered pair counts as a station passed | Boston, Coolidge Corner: the line panel offers "1 station passed" for the other half; automatic stops aren't accepted and it asks for two one-way stops (pictures). | A staggered pair is one stop for a line both ways | 1586159164327985172, 1586159248356937830, 1586159295236677776 |
+| 8 | P3 | Island station over a double leaves four tracks | tengen: the inner lines can't be deleted one by one (picture: San Francisco, Castro, blueprint). T-5430 allowed this for added station tracks. Intended or not isn't known. | The station takes the existing tracks, or the spare ones can be deleted | 1585959547212664923 |
+| 9 | P3 | A hover keeps the old language | 눅눅한밀크티: after a language change, a tooltip (probably the single track one) doesn't update. | Hovers follow the language at once | 1585931714239275050 |
+
+### The bus stop (arithmetic from `docs/track-and-service.md` "Run", not run)
+
+- A stop itself costs 28 s (`streets::BUS_STOP_S`).
+- Road class is set per hop: first and last 2 km local, next 8 km each end main roads, the middle highway.
+- 20 km in one hop: 4 km local, 16 km main. In two hops: 8 km local, 12 km main.
+- Open country, bus speeds 37 local and 75 main: 4 km more local is about 3.3 min, plus 28 s, about 3.8 min. The player saw 4.
+
+### Not settled, no task
+
+| Report | Id | Why |
+|---|---|---|
+| Tram line issue; less service on the other lines on that track helps (Future SF27 Glazer) | 1585967391916167249, 1586040355353264360, 1586040494025085050 | Only a video, not watched. May be track capacity |
+| Bus riders down since 0.5, France to Luxembourg; train riders up (HWTra) | 1586142800079102034 | Not shown to be a fault: riders may have moved to the train. Cross-border figures changed (12-24 rows, T-7693), and Anita said on 12-25 that EU trips abroad are high and will be retuned |
+
+### Wishes and questions
+
+| What | Id |
+|---|---|
+| Ferry ports have no names on the schematic (김민석 calls it a bug). Stops of ferry and bus lines are unnamed by Anita's 11-17 rule | 1586166664221692037 |
+| Car trips far too cheap in Portugal (tolls). No open task found; see T-270 (closed) | 1586151710014054565, 1586151065324101769 |
+| Industrial areas treated as homes in "quite a few towns"; no place named | 1586129536792141835 |
+| ttcm's two pictures with no fault named ("I appreciate the new feature") | 1586156999446368450, 1586160415849586851 |
+
+### Where this look stopped
+
+Looked at 20:45 on 12-25. Newest read: bug-reports 1586176589568282796, general 1586189980261159135, screenshots 1586170087893631016, suggestions 1586165323072020651.
