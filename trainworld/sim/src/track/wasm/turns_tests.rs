@@ -1545,10 +1545,12 @@ fn dead_end_spot(a: &TrackApi, x: f64) -> (u32, u8, f64) {
 }
 
 /// A waypoint near a dead end is taken where trains can turn past it by another crossover: one already built, or one the
-/// game may lay (`asks`). Where it may not, the refusal asks for crossovers.
+/// game may lay (`asks`). Where it may not, the refusal asks for crossovers. A crossover laid across the waypoint's own
+/// piece leaves it at its spot on the ground, whichever half that is on.
 fn t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover() {
     let past = |x: f64| Some([x + 110.0, 2.0, x, -2.0]);
-    for (end, joint, extra, x, asks) in [
+    let mut moved = 0;
+    for ((end, joint, extra, x, asks), west) in [
         (0.0, None, None, 60.0, true),
         (2080.0, None, past(2120.0), 2100.0, false),
         (1900.0, None, past(1940.0), 1920.0, false),
@@ -1557,9 +1559,12 @@ fn t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover() {
         (2080.0, None, None, 2140.0, true),
         (1500.0, Some(2270.0), None, 1560.0, true),
         (1500.0, None, past(1840.0), 1700.0, true),
-    ] {
-        let what = format!("dead end {end}, joint {joint:?}, crossover {extra:?}, waypoint {x}");
-        let xs: Vec<f64> = [Some(end), joint, Some(4000.0)].into_iter().flatten().collect();
+    ].into_iter().flat_map(|case| [(case, false), (case, true)]) {
+        let what = format!("dead end {end}, joint {joint:?}, crossover {extra:?}, waypoint {x}, drawn west {west}");
+        let mut xs: Vec<f64> = [Some(end), joint, Some(4000.0)].into_iter().flatten().collect();
+        if west {
+            xs.reverse();
+        }
         let (mut a, _) = dead_end_line(&xs, extra);
         let (e, key, m) = dead_end_spot(&a, x);
         let (slot, at) = (a.w.net.edge_recs[e as usize].slot_of(key).unwrap() as u32, m / a.w.net.edge_len[e as usize]);
@@ -1573,7 +1578,11 @@ fn t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover() {
         let (net, run) = (&a.w.net, &a.w.svc.lines[0].runs[0]);
         let turn = a.w.svc.position(net, 0, 0, run.node_s[net.path_reversals(net.line_path(0))[0]]).0;
         assert!(!a.line_broken(0) && turn < x, "{what}: turns at {turn:.0} m");
+        let &[via] = net.line_vias(0) else { panic!("{what}: {:?}", net.line_vias(0)) };
+        assert!((net.via_xy(&via).0 - x).abs() < 0.1, "{what}: the waypoint is at {:?}", net.via_xy(&via));
+        moved += (via.piece != e) as usize;
     }
+    assert!(moved > 0, "no crossover left a waypoint on the other half of its piece");
 }
 
 /// A crossover 20 to 130 m from the dead end serves a train turning there whichever way it leans, so only the placer is

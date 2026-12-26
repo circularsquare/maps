@@ -972,24 +972,57 @@ fn t6488_a_side_switch_keeps_each_waypoint_on_its_run() {
     assert_eq!(v1.key, back_after, "run 1 waypoint rekeyed to run 1's new track");
 }
 
-/// A waypoint is priced on the track there is, so its click lays no crossover to save time, and the line runs as the hover
-/// showed. A stop edit would lay one here (`t7618_a_click_takes_a_place_it_can_build`).
+/// D1: every edit of a line lays a crossover that saves the round trip more than 20 s, in the middle of the line too:
+/// adding a waypoint, whose hover shows it, taking one out, and turning the line's end. The line goes the long way around
+/// until then.
 #[test]
 fn t7618_a_waypoint_click_builds_what_its_hover_showed() {
     use super::crossovers::detour::detour_tests::{add_west_feeder_station, trunk_with_detour_loop};
-    let (mut a, _, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
-    let w = add_west_feeder_station(&mut a);
-    assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 60.0, 4, 0, "L".into()), 0, "{}", a.issues());
+    use test_util::{at_node, ends, free, node_near, scenes::piece_near};
+    let crossovers = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.is_crossover_single(e)).count();
+    let len = |a: &TrackApi| a.w.net.line_path(1).iter().map(|&p| a.w.net.entry_len(p)).sum::<f64>();
+    let line = || {
+        let (mut a, _, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
+        let w = add_west_feeder_station(&mut a);
+        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 180.0, 4, 0, "L".into()), 0, "{}", a.issues());
+        (a, b)
+    };
+    let add = |a: &mut TrackApi| {
+        let on_way = piece_near(a, 3750.0, -400.0);
+        let hover = a.via_path(1, on_way, 0, 0.1);
+        assert_eq!(a.add_line_via(1, on_way, 0, 0.1), 0, "{}", a.issues());
+        a.settle_owed();
+        assert_eq!(a.line_vias(1).len(), 6, "premise: one waypoint");
+        assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[1]));
+    };
+    let (mut a, _) = line();
+    let around = len(&a);
     a.set_auto_crossovers(true);
-    let around = a.w.net.line_path(1).to_vec();
-    let on_way = test_util::scenes::piece_near(&a, 3750.0, -400.0);
-    let hover = a.via_path(1, on_way, 0, 0.1);
-    assert_eq!(a.add_line_via(1, on_way, 0, 0.1), 0, "{}", a.issues());
-    a.settle_owed();
-    assert_eq!(a.line_vias(1).len(), 6, "premise: one waypoint");
-    assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[1]));
-    assert_eq!(a.w.net.line_path(1), around, "the long way around, over no new crossover");
-    assert!((0..a.w.net.edge_count() as u32).all(|e| !a.w.net.edge_ok(e) || !a.w.net.is_crossover_single(e)));
+    add(&mut a);
+    assert!(crossovers(&a) > 0 && len(&a) < around - 1000.0, "{} m, {around} m around", len(&a));
+
+    let (mut a, _) = line();
+    add(&mut a);
+    assert_eq!((crossovers(&a), len(&a)), (0, around), "premise: Auto-build off");
+    a.set_auto_crossovers(true);
+    assert_eq!(a.drop_line_via(1, 0), 0, "{}", a.issues());
+    assert!(crossovers(&a) > 0 && len(&a) < around - 1000.0, "waypoint out: {} m, {around} m around", len(&a));
+
+    // A loop of track past the line's east end, with a station K on it.
+    let (mut a, b) = line();
+    let tail = [2.0, piece_near(&a, 4300.0, -400.0) as f64, 4300.0, -400.0, 0.0];
+    assert_eq!(a.add_route(&ends(tail, free(4800.0, -200.0)), &[], 1, false), 0, "{}", a.issues());
+    let node = |a: &TrackApi, x, y| at_node(a, node_near(a, x, y));
+    assert_eq!(a.add_route(&ends(node(&a, 4300.0, -400.0), free(4800.0, -600.0)), &[], 1, false), 0, "{}", a.issues());
+    let legs = ends(node(&a, 4800.0, -200.0), node(&a, 4800.0, -600.0));
+    assert_eq!(a.add_route(&legs, &[5300.0, 0.0, 200.0, 0.0, 5300.0, -800.0, 200.0, 0.0], 1, false), 0, "{}", a.issues());
+    let e = piece_near(&a, 5300.0, -400.0);
+    assert_eq!(a.add_station_as(3, e, 5300.0, -400.0, 120, "K".into(), test_util::scenes::TEMPLATE_SINGLE, 1, 5300.0, -400.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_auto_crossovers(true);
+    assert_eq!(crossovers(&a), 0, "premise: none before the turn");
+    assert_eq!(a.turn_end(1, b), 0, "{:?} {}", a.stop_tiers(1), a.issues());
+    assert!(crossovers(&a) > 0, "turned: {} m", len(&a));
 }
 
 /// T-7785: a waypoint on a broken line keeps its row and survives save/load when a stop beside it is added or removed

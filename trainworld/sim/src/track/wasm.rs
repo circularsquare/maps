@@ -590,7 +590,7 @@ mod kept;
 mod copy;
 mod trip_memo;
 pub(super) mod platforms;
-mod vias;
+pub(super) mod vias;
 mod reach;
 #[cfg(test)] mod reach_tests;
 mod places;

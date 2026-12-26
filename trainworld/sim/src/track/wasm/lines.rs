@@ -1139,10 +1139,10 @@ impl TrackApi {
                 let auto_xo = self.turnbacks_enabled();
                 let [like, other] = [way, 1 - way].map(|r| {
                     let runs = keep_in(r);
-                    let cost = super::platforms::choose_runs_in(net, id, &d, std::slice::from_ref(&runs), auto_xo, None).map(|c| c.3);
+                    let cost = super::platforms::choose_runs_in(net, id, &d, std::slice::from_ref(&runs), auto_xo, None).map(|c| c.1);
                     (runs, cost)
                 });
-                let quicker = other.1.is_some_and(|b| like.1.is_none_or(|a| b.better_than(a, 0.001)));
+                let quicker = other.1.is_some_and(|b| like.1.is_none_or(|a| b.ahead(a, auto_xo, 0.001)));
                 let runs = if quicker { other.0 } else { like.0 };
                 self.commit_runs(id, runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
             }

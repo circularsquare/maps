@@ -1,5 +1,6 @@
 //! Estimates for ranking stop orders only. R21 still prices the complete runs on the router.
 
+use super::platforms::Price;
 use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, XO_TIE_S};
 use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, PathHint, Runs};
 use crate::track::net::{path_edge, with_part, LineView, RouteCost, TurnCosts, View};
@@ -485,7 +486,7 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     if net.line_ok(id) { base.runs = net.line_runs(id).clone(); }
     let pick_price = api.w.stop_memo.pick.as_ref().and_then(|((pid, _, _, p_auto), res)| {
         let pick = res.as_ref().ok()?;
-        (*pid == id && *p_auto == auto && pick.runs == d.runs && pick.price.is_finite()
+        (*pid == id && *p_auto == auto && pick.runs == d.runs && pick.price.cost.is_finite()
             && net.line_data(id).as_ref() == Some(&base))
             .then_some(pick.price)
     });
@@ -493,16 +494,17 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         #[cfg(test)]
         PRICED.set(PRICED.get() + 1);
         super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(runs), auto, initial)
-            .map(|v| v.1).filter(|c| c.is_finite())
+            .map(|v| v.1).filter(|p| p.cost.is_finite())
     };
-    let current_best = |net: &Network, best: &mut Option<RouteCost>| {
+    let current_best = |net: &Network, best: &mut Option<Price>| {
         if best.is_none() {
             if let Some(p) = pick_price {
                 #[cfg(test)]
                 if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
                     let fresh = super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(&d.runs), auto, None)
-                        .map(|v| v.1).filter(|c| c.is_finite());
-                    assert_eq!(fresh.map(RouteCost::key), Some(p.key()), "stale pick price for line {id}");
+                        .map(|v| v.1).filter(|p| p.cost.is_finite());
+                    let key = |p: Price| (p.cost.key(), p.on_track);
+                    assert_eq!(fresh.map(key), Some(key(p)), "stale pick price for line {id}");
                 }
                 *best = Some(p);
             } else {
@@ -521,7 +523,7 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
             net.cycle_rank(&inp.runs(), &[line.path.clone(), back])
         })
         .filter(|c| c.is_finite())
-        .or_else(|| current_best(net, &mut best))?
+        .or_else(|| current_best(net, &mut best).map(|p| p.cost))?
         .search_limit();
     let turns = TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 };
     let sees = from.see(net, d);
@@ -565,7 +567,7 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     if (!own.is_finite() || own.past) && best.is_none() {
         // An extension (or a past-only route) can reach beyond the old round trip. Populate the longer hops
         // before rebuilding the distances that choose a run for one-way stations.
-        solve.limit = current_best(net, &mut best)?.search_limit();
+        solve.limit = current_best(net, &mut best)?.cost.search_limit();
         solve.steps.fill(None);
         solve.cost(&clicked);
         (solve.near, solve.distance) = neighbours(solve.table);
@@ -588,9 +590,9 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         )) { continue; }
         if !solve.cost(&indices).better_than(own, EPS) { continue; }
         let bound = current_best(net, &mut best)?;
-        if let Some(cost) = price(net, &runs, Some(bound)) {
-            if cost.better_than(bound, EPS) {
-                best = Some(cost);
+        if let Some(own) = price(net, &runs, Some(bound)) {
+            if own.ahead(bound, auto, EPS) {
+                best = Some(own);
                 winner = Some(runs);
             }
         }

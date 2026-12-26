@@ -152,6 +152,23 @@ fn t7618_a_bound_drops_no_winner() {
     assert_eq!(on, off);
     assert_eq!(on, checked);
 
+    // The quickest place for D needs a crossover. With Auto-build off it goes in where trains get to it on existing track.
+    use crate::track::wasm::crossovers::detour::detour_tests::{add_west_feeder_station, trunk_with_detour_loop};
+    let click = |mode, auto: bool| {
+        let (mut a, _, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 1000.0, 0);
+        let w = add_west_feeder_station(&mut a);
+        let e = scenes::piece_near(&a, 3000.0, -400.0);
+        assert_eq!(a.add_station_as(3, e, 3000.0, -400.0, 120, "D".into(), scenes::TEMPLATE_SINGLE, 1, 3000.0, -400.0), 0, "{}", a.issues());
+        let d = scenes::station_named(&a, "D");
+        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 60.0, 4, 0, "L".into()), 0, "{}", a.issues());
+        a.set_auto_crossovers(auto);
+        let code = with_bound(mode, || a.toggle_stop(1, d));
+        assert!(code == 0 && !a.line_broken(1), "Auto-build {auto}: {}", a.issues());
+        a.w.net.line_stops(1).iter().map(|&n| a.w.net.station_name(n)).collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!(click(Bound::Check, true), "W D B", "premise: the quickest place");
+    assert_eq!([Bound::On, Bound::Off, Bound::Check].map(|mode| click(mode, false)), ["W B D"; 3]);
+
     // A stop whose platform serves one direction, with every kind of place it can have.
     let same_pick = |s: &mut OneWayStop, tag: &str| {
         let pick = |mode| with_bound(mode, || {
@@ -193,7 +210,7 @@ fn t7618_a_bound_drops_no_winner() {
                 let without = net.order_floor(s.line, &places.orders[i], |_| true, &NewStop { station: s.stop, ways: vec![[None; 2]] }).unwrap();
                 assert!(if tag.starts_with("four") { floor == without } else { floor > without + 1.0 }, "{tag}: place {i}, {floor} over {without}");
                 if let Some((_, cost, ..)) = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.runs(i)), true, None) {
-                    assert!(floor <= cost.secs + 0.001, "{tag}: place {i}, {floor} over its price {cost:?}");
+                    assert!(floor <= cost.cost.secs + 0.001, "{tag}: place {i}, {floor} over its price {cost:?}");
                 }
             }
             for (side, want) in buttons.iter().enumerate() {
@@ -247,7 +264,7 @@ fn t7618_a_bound_drops_no_winner() {
         let from = net.edit_from(s.line);
         for i in 0..places.orders.len() {
             let floor = super::platforms::Placed::new(net, s.line, &d, places.runs(i), &from).unwrap().floor(net, s.line, &from);
-            let price = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.runs(i)), true, None).map(|c| c.1.secs);
+            let price = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.runs(i)), true, None).map(|c| c.1.cost.secs);
             assert!(floor > 0.0 && price.is_none_or(|p| floor <= p + 0.001), "{tag}: place {i}, floor {floor}, price {price:?}");
         }
         same_pick(&mut s, tag);

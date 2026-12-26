@@ -10,7 +10,7 @@ const HOP_EXTRA_M: f64 = 2000.0;
 /// Detour length ratio trigger: offer when the line's cycle is >= 1.5x as long as the one with crossovers.
 pub(super) const DETOUR_LEN_RATIO: f64 = 1.5;
 /// Detour time trigger (s): offer when the line's cycle is >= 2 minutes slower than the one with crossovers.
-pub(super) const DETOUR_TIME_S: f64 = 120.0;
+pub(in crate::track::wasm) const DETOUR_TIME_S: f64 = 120.0;
 
 /// One stop-to-stop hop of a live run path.
 pub(in crate::track::wasm) type RunHop = (u32, u32, Vec<PathEntry>);

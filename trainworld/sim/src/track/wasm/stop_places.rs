@@ -102,7 +102,7 @@ impl TrackApi {
         let price = || {
             let places = StopPlaces::new(net, id, d, station, no_pick, cx);
             match places.choose(left_out, turnbacks) {
-                Some((i, _, _, price, route)) => Ok(StopPick { runs: places.runs(i).clone(), price, route, retried: !left_out.is_empty() }),
+                Some((i, price, _, route)) => Ok(StopPick { runs: places.runs(i).clone(), price, route, retried: !left_out.is_empty() }),
                 None => Err(self.nearest_runs(id, d, &places.all().cloned().collect::<Vec<_>>())),
             }
         };
@@ -117,8 +117,8 @@ impl TrackApi {
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check && !pick.as_ref().is_ok_and(|p| p.retried) {
                 let fresh = price();
                 assert_eq!(
-                    pick.as_ref().map(|p| (&p.runs, p.price.key())),
-                    fresh.as_ref().map(|p| (&p.runs, p.price.key())),
+                    pick.as_ref().map(|p| (&p.runs, p.price.cost.key(), p.price.on_track)),
+                    fresh.as_ref().map(|p| (&p.runs, p.price.cost.key(), p.price.on_track)),
                     "stale stop pick {key:?}"
                 );
             }

@@ -107,9 +107,9 @@ impl Relay {
 /// Which mid-run lane-change crossovers `lay_input` may lay.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::track::wasm) enum MidRun {
-    /// Wherever they pay: a stop edit, the one kind of edit whose pricing counts them.
+    /// Wherever they pay: every edit of a line.
     Lay,
-    /// Only until a cycle closes without them: a waypoint, a turn offer, and a repair, which keeps the way a line runs.
+    /// Only until a cycle closes without them: a repair, which keeps the way a line runs.
     UntilClosed,
     /// A load's last try at a line: as `UntilClosed`, and past a closed cycle where they save `LAST_TRY_SAVES`.
     LastTry,
@@ -533,6 +533,7 @@ impl TrackApi {
     /// One crossover nearer an end where the train turns further off, where it saves `least` seconds.
     fn lay_far_end(&mut self, inp: &CycleInput, cycle: &Cycle, built: bool, least: f64, out: &mut Laid) -> Option<Cycle> {
         let runs = inp.runs();
+        let read_at = out.ops.len();
         let paths = cycle.runs.each_ref().map(Vec::as_slice);
         let before = self.w.net.laid_rank(&runs, cycle);
         for end in self.w.net.far_end_turns(&runs, paths) {
@@ -573,7 +574,8 @@ impl TrackApi {
                     #[cfg(test)]
                     FAR_ENDS_JUDGED.with_borrow_mut(|n| n.push(side));
                     let net = &self.w.net;
-                    if let Some(after) = net.route_cycle(&out.runs(inp)).filter(|c| net.laid_rank(&runs, c).better_than(before, least)) {
+                    let cut = inp.past_splits(&out.ops[read_at..]);
+                    if let Some(after) = net.route_cycle(&out.runs(&cut)).filter(|c| net.laid_rank(&cut.runs(), c).better_than(before, least)) {
                         return Some(after);
                     }
                 }
@@ -691,13 +693,14 @@ impl TrackApi {
     }
 
     /// Lay the crossovers cycle `inp` needs, one per round so each subsequent candidate sees fresh piece ids after
-    /// earlier splits; on a refusal disable that candidate and search again. Mid-run lane-change candidates as `mid`
-    /// allows. Err with the stops either side of a candidate no room was found for when no cycle closes without it.
+    /// earlier splits, and the waypoints on the halves those left them on; on a refusal disable that candidate and search
+    /// again. Mid-run lane-change candidates as `mid` allows. Err with the stops either side of a candidate no room was found for when no cycle closes without it.
     pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, refuse: bool, out: &mut Laid, known: &mut Known) -> Result<(), LayErr> {
         // A crossover laid at a track end for one line of an old save moves the lines mended after it, so a load lays one
         // there only for a line nothing else could mend.
         let not_partway = out.load_repair && mid != MidRun::LastTry;
         let mut cands = Candidates { not_partway, ..propose_cands(mid, false) };
+        let (read, read_at) = (inp, out.ops.len());
         let mut refused = None;
         let mut best_closed: Option<RouteCost> = None;
         let mut mark_closed = out.mark();
@@ -706,11 +709,11 @@ impl TrackApi {
         // The seconds `n` more crossovers must save on closed cycle `b` to stay.
         let must_save = |b: RouteCost, n: usize| if mid == MidRun::LastTry { (LAST_TRY_SAVES * b.secs * n as f64).max(1e-3) } else { 1e-3 };
         for _ in 0..LAY_ROUNDS {
-            let runs = inp.runs();
-            let mut existing = self.existing_cycle(inp, out, known);
+            let mut now = read.past_splits(&out.ops[read_at..]);
+            let mut existing = self.existing_cycle(&now, out, known);
             let since = out.singles.len() - mark_closed[5];
             if let Some(ex) = &existing {
-                let rank = self.w.net.laid_rank(&runs, ex);
+                let rank = self.w.net.laid_rank(&now.runs(), ex);
                 if best_closed.is_none_or(|b| rank.better_than(b, must_save(b, since))) {
                     best_closed = Some(rank);
                     mark_closed = out.mark();
@@ -724,17 +727,17 @@ impl TrackApi {
             // A last try has no detour offer after it, so it takes a lane change that saves enough itself.
             let more = best_closed.filter(|b| mid == MidRun::LastTry && !b.past).and_then(|b| {
                 let turnbacks = std::mem::replace(&mut cands.mid, propose_cands(mid, false).mid);
-                let p = self.w.net.propose_cycle(&out.runs(inp), &mut cands);
+                let p = self.w.net.propose_cycle(&out.runs(&now), &mut cands);
                 cands.mid = turnbacks;
                 let since = out.singles.len() - mark_closed[5];
                 p.filter(|p| !p.laid.is_empty() && p.cycle.rank().better_than(b, must_save(b, since + p.laid.len())))
             });
-            let Some(p) = more.or_else(|| self.w.net.propose_cycle(&out.runs(inp), &mut cands)) else {
+            let Some(p) = more.or_else(|| self.w.net.propose_cycle(&out.runs(&now), &mut cands)) else {
                 if best_closed.is_some() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                 }
                 if refused.is_none() && best_closed.is_none() && refuse {
-                    return self.name_short(&out.runs(inp), &cands).map_or(Ok(()), |(a, b)| Err(LayErr::Short(a, b)));
+                    return self.name_short(&out.runs(&now), &cands).map_or(Ok(()), |(a, b)| Err(LayErr::Short(a, b)));
                 }
                 if best_closed.is_some() {
                     return Ok(());
@@ -744,13 +747,15 @@ impl TrackApi {
             let Some(&c) = p.laid.first() else {
                 if best_closed.is_some() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
-                    existing = self.existing_cycle(inp, out, known);
+                    now = read.past_splits(&out.ops[read_at..]);
+                    existing = self.existing_cycle(&now, out, known);
                 }
                 let least = best_closed.map_or(0.0, |b| must_save(b, 1)).max(crate::track::params::XO_TIE_S);
-                if let Some(after) = existing.and_then(|ex| self.lay_far_end(inp, &ex, built, least, out)) {
-                    best_closed = Some(self.w.net.laid_rank(&runs, &after));
+                if let Some(after) = existing.and_then(|ex| self.lay_far_end(&now, &ex, built, least, out)) {
+                    now = read.past_splits(&out.ops[read_at..]);
+                    best_closed = Some(self.w.net.laid_rank(&now.runs(), &after));
                     mark_closed = out.mark();
-                    *known = Some((mark_closed, inp.clone(), Some(after)));
+                    *known = Some((mark_closed, now.into_owned(), Some(after)));
                     continue;
                 }
                 return Ok(());
@@ -762,7 +767,7 @@ impl TrackApi {
                 continue;
             }
             let mark = out.mark();
-            match self.lay_candidate(c, &p, &runs, built, out) {
+            match self.lay_candidate(c, &p, &now.runs(), built, out) {
                 // (not found on the cycle's path: searching again would offer it again every round)
                 Ok(_) if out.mark() == mark => cands.disabled.push(c),
                 // T-5834 (I-drop): never lay a crossover through a spot the player removed for this line;
@@ -883,10 +888,10 @@ impl TrackApi {
 
     /// `lay_line` for line `l` with its edit sketched. A new end whose turn passes an unbuilt station keeps that
     /// turn while it runs, and gets the crossover it will need once the station is constructed.
-    pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, mid: MidRun, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
+    pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;
-        let res = self.lay_line(l, false, mid, refuse, false, view, laid, seed);
+        let res = self.lay_line(l, false, MidRun::Lay, refuse, false, view, laid, seed);
         if view.built_only && self.rests_on_unbuilt(l) && !self.planned_cycle_ok(l) {
             self.relay_broken([(l, Relay { built: false, running: true })], laid);
         }

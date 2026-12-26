@@ -376,6 +376,22 @@ impl CycleInput {
         true
     }
 
+    /// This input with each waypoint on the half its piece's cut left it on, for the splits in `ops` made since it was read.
+    pub fn past_splits(&self, ops: &[crate::track::world::Op]) -> std::borrow::Cow<'_, CycleInput> {
+        let mut out = std::borrow::Cow::Borrowed(self);
+        for op in ops {
+            let crate::track::world::Op::Split { edge, s, new_edge, .. } = *op else { continue };
+            for (r, k) in (0..2).flat_map(|r| (0..self.vias[r].len()).map(move |k| (r, k))) {
+                let (piece, key, dm) = out.vias[r][k].1;
+                let past = dm as f64 - s * 10.0;
+                if piece == edge && past >= 0.0 {
+                    out.to_mut().vias[r][k].1 = (new_edge, key, past.round() as u32);
+                }
+            }
+        }
+        out
+    }
+
     /// Without the line's Auto platform preferences (a waypoint edit, whose own picks may be what it moves off).
     pub fn without_plats(mut self) -> CycleInput {
         for run in &mut self.exact {

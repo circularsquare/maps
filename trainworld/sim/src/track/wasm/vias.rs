@@ -45,6 +45,7 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let from = self.w.net.edit_from(id);
+        let untried = self.untried();
         let found = {
             let net = &self.w.net;
             let d = net.line_data(id);
@@ -67,7 +68,17 @@ impl TrackApi {
                     let len = net.edge_len[edge as usize];
                     let s = ((at.clamp(0.0, 1.0) * len * 10.0).round().min((len * 10.0).floor()) / 10.0) as f32;
                     let v = Via { piece: edge, key, s, hop: (0, 0), hop_idx: 0, run: 0 };
-                    match via_slot(net, id, &d, v, after, prefer, insert, &from) {
+                    let ask = ViaAsk { id, replace, after, insert, via: v };
+                    let kept = self.w.stop_memo.via.take().filter(|(k, _)| untried && *k == ask);
+                    #[cfg(test)]
+                    if let Some((_, slot)) = kept.as_ref().filter(|_| crate::track::net::bound_mode() == crate::track::net::Bound::Check) {
+                        assert_eq!(*slot, via_slot(net, &d, &ask, prefer, &from), "stale waypoint pick {ask:?}");
+                    }
+                    let slot = kept.map_or_else(|| via_slot(net, &d, &ask, prefer, &from), |(_, slot)| slot);
+                    if untried {
+                        self.w.stop_memo.via = Some((ask, slot.clone()));
+                    }
+                    match slot {
                         Some(ViaSlot::OnTrack(vias, runs, placed)) => Ok((d, vias, runs, placed)),
                         Some(ViaSlot::Proposed(vias, placed)) => {
                             d.vias = vias;
@@ -84,7 +95,7 @@ impl TrackApi {
                 d.vias = vias;
                 d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, runs);
                 let d_backup = d.clone();
-                let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Add, crossovers::MidRun::UntilClosed, None));
+                let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Add, None));
                 if r == 0 {
                     return 0;
                 }
@@ -123,7 +134,7 @@ impl TrackApi {
         {
             d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
         }
-        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal, crossovers::MidRun::UntilClosed, None))
+        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal, None))
     }
 
     /// T-4929, T-4984, T-5175: line `id`'s waypoints in running order, six numbers each: the piece, its track's slot,
@@ -223,19 +234,30 @@ pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: b
 /// Trips this close count as equally quick, s.
 const TIE_S: f64 = 0.001;
 
-enum ViaSlot {
+/// The waypoint click a pick answers (`StopMemo::via`).
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::track) struct ViaAsk {
+    id: u32,
+    replace: Option<u32>,
+    after: Option<(u8, u32, Option<(u32, u32)>)>,
+    insert: Option<u32>,
+    via: Via,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::track) enum ViaSlot {
     OnTrack(Vec<Via>, [Vec<PathEntry>; 2], Via),
     Proposed(Vec<Via>, Via),
 }
 
-/// `d`'s waypoints with `v` put in, and which pass priced it. Pass 1 looks on existing track (`route_via_cand`), pricing
+/// `d`'s waypoints with the one asked for put in, and which pass priced it. Pass 1 looks on existing track (`route_via_cand`), pricing
 /// both runs, and searches only the places whose least possible time (`cycle_floor`) could still win. It takes the first
 /// place (forward run first) within `TIE_S` of the quickest `Cycle::cost_s`, of those that keep the return run if any do.
 /// Where Pass 1 finds nothing, Pass 3 prices every place with `propose_cycle` (`without_plats`), ranking by `cost_s`. The
 /// hops are the line's rows, which list the stops only the other run makes too: the search puts each waypoint in the
 /// run's own hop (`hop_vias`), and only returns a cycle that passes it there. None where none does.
-#[allow(clippy::too_many_arguments)]
-fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>, insert: Option<u32>, from: &EditFrom) -> Option<ViaSlot> {
+fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(u8, u32)>, from: &EditFrom) -> Option<ViaSlot> {
+    let &ViaAsk { id, after, insert, via: v, .. } = ask;
     let positions = |n: usize| (0..=n).filter(move |&j| insert.is_none_or(|slot| n > 0 && slot as usize == j));
     let is_loop = closed(&d.stops);
     let one_way_loop = crate::track::net::line_runs_once(d);
