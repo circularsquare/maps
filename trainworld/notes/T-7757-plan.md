@@ -30,12 +30,13 @@ Track-rule rows: 0 added, 0 removed.
 ## 2. Changes
 
 - `wasm/mend.rs`: delete `SavedFleet` with `of` and `restore`, and its use in `mend_old_cycles`, `build_old_returns`, `relay_load_lines`, `route_broken_lines` and `one_way_old_loops`.
-- `wasm/mend.rs#one_way_old_loops`: in the loop that stores the lines, take that line's weekday and weekend rates before `set_line` and put them back after it. One comment says why: One way is a change of service, and the rows can't hold rates that differ by slot.
+- `wasm/mend.rs#one_way_old_loops`: in the loop that stores the lines, take that line's `line_tph` before `set_line` and put it back after it. Its weekend rates need nothing: storing a line never writes `line_tph_rest`. One comment says why: One way is a change of service, and the rows can't hold rates that differ by slot.
 - `world/load.rs#merge_old_stations`, `loops.rs#lay_old_loops`, `passing.rs#lay_old_passing`: delete the `rates` copy, the loop that puts it back and the comments about it, including the sentence in each doc comment.
 - `world/load.rs#settle_lines`: one block instead of two for stop-by-stop (exact) lines the load can't vouch for. It sits inside the `!invariant_line(l)` branch. A line with no route is never an `invariant_line`, and the open-line block between the two skips exact lines, so the order of work doesn't change. The block:
   - takes the line's data and works out whether `sync_stops` would change its stop list (only where it has no route) or `fill_exact_blanks` would fill a platform;
   - if either would, stores the line once. `set_line` does both jobs itself;
   - only where the stop list changed, looks for a route as today and sets `line_broken` from the result. **Keep that condition.** Searching for every exact line without a route could start a line that stood still in the save.
+  - then asks `invariant_line` again, and skips the rest only if it is still false. On master an exact line this block gives a route goes on to the platform settling and the `stops_off_path` step below, and it must still do so.
 - `runs.rs`: delete `has_exact_blank`. `fill_exact_blanks` already returns whether it filled anything.
 - `settle_lines` returns nothing: its one caller drops the answer. `any` goes with it.
 
@@ -82,19 +83,22 @@ None.
 - `trainworld/sim/src/track/loops.rs#lay_old_loops`
 - `trainworld/sim/src/track/passing.rs#lay_old_passing`
 - `trainworld/sim/src/track/runs.rs#has_exact_blank`
+- `trainworld/sim/src/track/wasm/loop_way_tests.rs#t7553_a_04_loop_on_one_way_track_loads_one_way`
 
 ## 9. Tests and done
 
 **Step 1, before any deletion: the test.** Extend `t7553_a_04_loop_on_one_way_track_loads_one_way` (wasm/loop_way_tests.rs), which E26's row names, so no unnamed track test is added.
 - Shape: its own `triangle()` loop on one-way track, `line_back` none, the game set to 5 rows (`set_game_periods(5)`), then the loop given 3 rows of its own and rates that differ by slot. Copy how `t4690_a_path_edit_keeps_rates_by_slot` (slot_tests.rs) sets those.
 - Call `one_way_old_loops()` directly. A whole `load` works the rates out again afterwards, which could hide the fault.
-- It must show: the loop is One way, and its weekday and weekend rates equal the ones from before the call, bit for bit.
+- It must show: the loop is One way, and its `line_tph` equals the one from before the call, bit for bit.
 - **On master it passes** (by reading: `SavedFleet` puts them back). With the copies deleted and the two kept lines left out, it must **fail**: slots that share a row take one rate. Run it once that way to prove it can fail, then add the two lines. If it doesn't fail in 2 runs, stop and report the rates before and after and the loop's rows.
 - A loop with 5 rows of its own shows nothing: each slot then has its own row.
 
 **Step 2: the existing tests** that cover the merged exact block, unchanged: `t7155_reload_syncs_and_routes_unjoined_line` (use T-7864's expected stops), `t7152_exact_unrouted_add_after_side2_fills_one_platform`, `t7152_exact_toggle_unrouted_and_stop_passed`, and the ignored `t7152_tashkent_load_fills_blank_exact_stop` and `t6299_old_save_end_without_room_runs` on their saves.
 
 **Step 3: all 41 held saves.** `held-saves.mjs` compares track length, stops and routes. It does **not** compare trains per hour, so it can't judge this change alone. Add a one-off script in the builder's scratch folder (not in checks/): open each held save with master's WASM and with the tree's, save it again from each, and compare the bytes. Open and extract the way `held-saves.mjs` does. Print each save as it finishes. Expected: 41 equal. Any difference: stop, report the save, line and field.
+
+**Master's result first.** This plan was made by reading, so it has no master figures for the two checks. Before the first edit, run `gates.mjs` in the fresh tree, and `held-saves.mjs --new` with the main tree's `app/src/wasm/track`. The tree must do no worse: a failure master has too isn't this task's.
 
 Commands:
 ```
