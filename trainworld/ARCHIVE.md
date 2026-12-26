@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks (2026-12-26): A line turning where double track splits into two singles gets its crossover between them. On the held saves line 76 of game day 324 goes from a 149 to a 110 km round trip, and four other lines turn sooner; none is longer. Close check (Neon): done.
+- T-7789 [P3] {L:demand-ideas} Each side of a pair asks for its own rates (2026-12-26): closed without code: On master (d3d97cded): each side of a pair reads its own rates; line figures, loads and rail trips equal on both player saves, full Rust run green.
+- T-7806 [P2] {L:track-rework} Stations at the ends of a level rebuild ramp beyond (2026-12-26): A rebuild to another level goes through at built stations at its ends: they move up or down with it and the track beyond ramps, priced and highlighted; what is still refused says why. Close check (Neon): done.
 - T-7884 [P3] {L:track-rework} The stop list's waypoint button takes what Shift+click takes (2026-12-26): closed without code: Folded into T-7782: its step 5 and tests now cover this case (track lead, 12-26)
 - T-7887 [P2] {L:other-modes} {goal:T6} The app writes a level's height once (2026-12-26): The app has one level height constant, and the types make a missing mode or station kind an error; nothing a player sees changes. Close check (Neon): done. goal T6 still untrue: a bus route redrawn to a blueprint station does not stay there once that station is constructed; held by T-7678.
 - T-7888 [P3] {L:checks} Repair standing check smoke.mjs (2026-12-26): Smoke's message table check reads the protocol's own message kinds and no longer takes nested fields for messages; it passes with 60 kinds. Close check (Neon): done.

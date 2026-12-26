@@ -73,9 +73,12 @@ Lines: big save 322 open and 4 loops, typical save 45 and 4. 37 spots were tried
 **What the player will see.** The same route, sooner. **Not asked for:** nothing. **Deletes.** The page's 10 s give-up for pointer reads; T-7744's step 5; later, in T-7727 B, `via_slot`'s own loop.
 **Readers.** `via_slot`: `vias.rs:70` only. `cuts_of`: about 20 callers, all through the function, so its signature stays.
 
+**Landing 2, settled 12-26 after its trace (tree t7777c, notes/T-7777.md "Landing 2: the trace"):** ask once, before any place is priced, whether trains stopping at the station can reach another stop of the line and come in from one: `Network::cut_off` in net/cycle.rs, erring only towards "not cut off". It covers unjoined track too. It takes `with: Option<&Candidates>`, as `broken_hop` does, because T-7805 asks it from `via_slot`.
+
 ## Production files
 (landing 2, the one left; 1 and 3 are on master)
 - trainworld/sim/src/track/wasm/stop_places.rs#best_runs
+- trainworld/sim/src/track/net/cycle.rs#cut_off (new)
 - trainworld/docs/track-and-service.md (only if a rule there changes)
 
 ## Checks

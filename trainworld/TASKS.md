@@ -171,7 +171,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-7589's review (r-9a59ccf6), by reading: every edit anywhere on the map rebuilds each line that stops at a one-way platform (Network::back_watch), though the rule says only edits nearby. Not measured.
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7805 [P2] {L:edit-speed} Pointing a waypoint at unused track is quick
+- T-7805 [P2] {L:edit-speed} {after:T-7777} {after:T-7727} Pointing a waypoint at unused track is quick
   - Context: On the big save, pointing at track the line doesn't use still takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075), on master too. It holds up clicks. T-7777 made track the line uses quick.
   - Goal: Such a hover answers in under about 2 seconds, with the same answer
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -295,11 +295,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7789 [P3] {L:demand-ideas} Each side of a pair asks for its own rates
-  - Context: Hold lifted by Anita 12-25. Domestic long trips (T-7600), landing B, moves no trip. Prepares nearby and faraway rates that differ by country pair; it covers trips abroad too (T-6730's E). Trainworld's landing.
-  - Goal: Each side of a pair reads its own nearby and faraway rate, and every trip figure is equal
-  - Other: Plan: notes/T-7600-plan.md; notes/T-7600-plan.md landing B; notes/T-7600-joint.md
-- T-7790 [P3] {L:demand-ideas} {after:T-7789,T-7798,T-6846} Domestic long trips switch to the two new rules
+- T-7790 [P3] {L:demand-ideas} {after:T-7798 and T-6846} Domestic long trips switch to the two new rules
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Domestic long trips (T-7600), landing C. It changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
@@ -310,7 +306,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
-- T-7842 [P2] {L:demand-ideas} {after:T-7789} Holidays are their own purpose, in yellow
+- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow (taking, 2026-12-26, agent t7842)
   - Context: Anita 12-25: split long trips 'so that we can see where resort towns are', 'we can do holidays as yellow'. Goes with the long trips switch in 0.6. Each zone needs the holiday share of its draw stored before H2 and H3 run, or it costs another run. Needs a plan; notes/T-7842.md.
   - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
@@ -674,10 +670,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path
+- T-7781 [P1] {L:track-rework} {after:T-7727} {after:T-7864} Stops and waypoints share one hover and click path
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
-  - Other: notes/one-stop-model-plan.md landing 2; after T-7727 B
+  - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
 - T-7782 [P1] {L:track-rework} A waypoint names the stop it follows
   - Context: Stops sit in a line's stop list and waypoints beside it with a note of which stops they sit between, so every stop change has to find them again. About 17 of 22 waypoint tasks since 11-30 came from this. Anita 12-24: 'we need this to be better'.
   - Goal: A waypoint names the stop it follows, set when stops are written with no repair after each route; every line on the held saves runs the same route
@@ -686,10 +682,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7806 [P2] {L:track-rework} Stations at the ends of a level rebuild ramp beyond
-  - Context: Landings 1 and 2 are in. Landing 3 is open: stations at the ends of the pick ramping onto the track beyond, their price, and the map highlight of that track with the plain select tool. Plan: notes/T-7806-plan.md.
-  - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
-  - Other: notes/T-7799.md
 - T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
@@ -705,9 +697,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
-- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks
-  - Context: Landings 1 and 3 are in: opening a 0.4 save sends no line a longer way around, and a save from 0.5 on (before level 116) loses stored detours once, on existing track only. Left, landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). See notes/T-7847.md.
-  - Goal: Opening the held saves gives no line a detour it didn't have
 - T-7864 [P2] {L:track-rework} In exact mode a click changes one stop (taking, 2026-12-26, agent t7864)
   - Context: Anita 12-25: clicking a 4th stop added a 5th and ran the loop twice. javer 12-25: a terminus badge on a station the line runs past. Both come from cutting an exact line's ring of stops in two at the wrong places. Planned in two landings, the click and the ends; after T-7863.
   - Goal: Every exact stop click changes one stop, and a line shows the same ends however its stops were clicked
@@ -720,11 +709,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
-- T-7885 [P3] {L:track-rework} {after:T-7806} {after:T-7546} Built stations on blueprint track keep their level
+- T-7885 [P3] {L:track-rework} {after:T-7546} Built stations on blueprint track keep their level
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7886 [P3] {L:track-rework} {after:T-7847} One-way loops from 0.4 keep their short way round
+- T-7886 [P3] {L:track-rework} One-way loops from 0.4 keep their short way round
   - Context: Polska day 15922 line 24, a one-way loop: opening the 0.4 save sends it 96 km round instead of 55, with 48.7 km between two stops where 0.4 ran 7.4. Live since 0.5. T-7847's detour check skips one-way loops.
   - Goal: Line 24 is back near 54.7 km
   - Other: artifacts/trainworld/scratch/line24; each_detour in wasm/detour.rs skips line_runs_once; why the load drops the 7.4 km single is not known; the only such line in 41 saves
@@ -969,7 +958,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
-- T-7797 [P3] {L:world-rebuild} {after:T-7789} Zone files carry the nearby share of trips abroad
+- T-7797 [P3] {L:world-rebuild} Zone files carry the nearby share of trips abroad (taking, 2026-12-26, agent t7797)
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing B of trips abroad (T-6730), world data's. Adds near_open to the zone files and rows; nothing reads it yet, so it moves no trip.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
   - Other: Plan: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze, after 0.5.2's final freeze
