@@ -713,6 +713,48 @@ impl Network {
         }
     }
 
+    /// One-time load heal for saves below `CUT_JOINED_LEVEL`: join two single-track pieces that are all there is at a
+    /// node, meet in line and are joined to nothing, as deleting the track beside them left them. Pieces whose ways
+    /// don't fit stay apart, so no track changes direction. True where any joint was joined.
+    pub fn join_cut_singles(&mut self) -> bool {
+        let mut joins = vec![];
+        for n in 0..self.node_count() as u32 {
+            if !self.node_ok(n) || self.port_count(n) != 2 || self.platform_len(n) != 0 || !self.conns_at(n).is_empty() {
+                continue;
+            }
+            let ends = self.node_ends(n);
+            let [a, b] = &ends[..] else { continue };
+            let p = &self.ports_at(n);
+            // (two ends on two pieces: one track each)
+            if a.edge == b.edge || p.side[a.at.port as usize] == p.side[b.at.port as usize] {
+                continue;
+            }
+            if [a, b].iter().any(|x| x.at.id == 0 || x.at.loose)
+                || self.edge_kind[a.edge as usize].spec().join_group != self.edge_kind[b.edge as usize].spec().join_group
+                || (self.end_pos_m(n, a).node_left_m() - self.end_pos_m(n, b).node_left_m()).abs() > crate::track::ends::LEAD_M
+            {
+                continue;
+            }
+            // whether `x` carries trains into the node, and out of it
+            let carries = |x: &NodeEnd| {
+                let way = self.slot_way(x.edge, x.slot);
+                [true, false].map(|into| crate::track::ways::fits_single(into, x.w, way))
+            };
+            let ([a_in, a_out], [b_in, b_out]) = (carries(a), carries(b));
+            if (a_in, a_out) == (b_out, b_in) {
+                joins.push((n, pair(a.at.id, b.at.id)));
+            }
+        }
+        for &(n, pr) in &joins {
+            self.set_conns(n, vec![pr]);
+        }
+        let touched = self.take_touch();
+        if !touched.is_empty() {
+            self.derive(&touched);
+        }
+        !joins.is_empty()
+    }
+
     /// Signed laid lateral offset (m, before station spreads) of `end` in node `n`'s frame: passing tracks eased onto
     /// the line track at a joint meet each other here even when a side-platform spread pushes them apart in drawn offsets.
     fn end_laid_pos_m(&self, n: u32, end: &NodeEnd) -> NodePlace {

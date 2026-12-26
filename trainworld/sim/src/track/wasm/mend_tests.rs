@@ -1474,8 +1474,100 @@ fn t7118_her_warsaw_joints_heal_on_load() {
     }
 }
 
+/// Joins cut by deleting the track beside them (saves below `CUT_JOINED_LEVEL`): single pieces alone at a node are
+/// joined again, and a line the cut broke runs again; one already running by another way keeps it.
+fn cut_singles_join_on_load() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::save::CUT_JOINED_LEVEL;
+    use crate::track::tracks::Join;
+    use crate::track::wasm::test_util::{api_rich_side, at_node, ends, tool_station};
+    let mut a = api_rich_side(true);
+    auto_off(&mut a);
+    // a straight run of singles, each row apart from the others
+    let run = |a: &mut TrackApi, y: f64, xs: &[f64]| -> Vec<u32> {
+        assert_eq!(a.add_route(&ends(free(xs[0], y), free(xs[1], y)), &[], 1, false), 0, "{}", a.issues());
+        for k in 2..xs.len() {
+            let from = node_near(a, xs[k - 1], y);
+            assert_eq!(a.add_route(&ends(at_node(a, from), free(xs[k], y)), &[], 1, false), 0, "{}", a.issues());
+        }
+        xs.iter().map(|&x| node_near(a, x, y)).collect()
+    };
+    // W - p - m - q - E, and a way round from p to q: m is the joint the running line can do without
+    let main = run(&mut a, 0.0, &[0.0, 1000.0, 2000.0, 3000.0, 4000.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, main[1]), free(2000.0, 150.0)), &[], 1, false), 0, "{}", a.issues());
+    let top = node_near(&a, 2000.0, 150.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, top), at_node(&a, main[3])), &[], 1, false), 0, "{}", a.issues());
+    let loose = run(&mut a, 1000.0, &[0.0, 500.0, 1000.0]);
+    let opposed = run(&mut a, 2000.0, &[0.0, 500.0, 1000.0]);
+    let wide = run(&mut a, 3000.0, &[0.0, 500.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, wide[1]), free(1000.0, 3000.0)), &[], 2, false), 0, "{}", a.issues());
+    let led = run(&mut a, 4000.0, &[500.0, 1000.0, 1500.0]);
+    assert_eq!(a.add_route(&ends(free(0.0, 4000.0), at_node(&a, led[0])), &[], 2, false), 0, "{}", a.issues());
+
+    let stops = [tool_station(&mut a, main[0], 200, "W"), tool_station(&mut a, main[4], 200, "E")];
+    let line = |a: &mut TrackApi, name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, name.into()), 0, "{}", a.issues());
+        l
+    };
+    let direct = line(&mut a, "direct");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+    // cut before the ways are set: a way set on a joined run takes the whole run
+    a.w.net.set_conns(opposed[1], vec![]);
+    for (x, way) in [(0.0, WAY_BA), (1000.0, WAY_AB)] {
+        let e = a.w.net.node_ports[node_near(&a, x, 2000.0) as usize].ends()[0] >> 1;
+        assert_eq!(a.set_tracks_way(&[e], &[0], &[way]), 0, "{}", a.issues());
+    }
+    let joints = [main[2], loose[1], opposed[1], wide[1], led[1]];
+    // (these cuts come last: an edit would route the broken line round)
+    for n in [main[2], loose[1], wide[1], led[1]] {
+        a.w.net.set_conns(n, vec![]);
+    }
+    let c = a.w.net.node_ports[loose[1] as usize].ends()[0];
+    a.w.net.edge_recs[(c >> 1) as usize].recs_mut()[0].join[(c & 1) as usize] = Join::Loose;
+    // `one_way` has no way set and runs one way only because it is linked to one track of the double before it; the
+    // single past the joint is set both ways
+    let at_double = a.w.net.node_ends(led[0]);
+    let single = at_double.iter().find(|x| a.w.net.edge_tracks[x.edge as usize] == 1).unwrap();
+    let from = at_double.iter().find(|x| x.edge != single.edge && a.w.net.slot_way(x.edge, x.slot) == if x.w == 1 { WAY_AB } else { WAY_BA }).unwrap();
+    let (one_way, one_way_w, link) = (single.edge, single.w, (single.at.id.min(from.at.id), single.at.id.max(from.at.id)));
+    let both_ways = a.w.net.node_ports[led[2] as usize].ends()[0] >> 1;
+    a.w.net.set_conns(led[0], vec![link]);
+    a.w.net.edge_recs[one_way as usize].recs_mut()[0].join[one_way_w] = Join::Link;
+    a.w.net.edge_recs[both_ways as usize].set_way(3);
+    let t = a.w.net.take_touch();
+    a.w.net.derive(&t);
+    assert!(a.w.net.check_line(direct).is_err(), "the cut breaks the direct line");
+    let round = line(&mut a, "round");
+    let raw = a.save();
+
+    let open = |level: u32| {
+        let mut b = api_rich_side(true);
+        b.set_load_level(level);
+        assert!(b.load(&raw), "{}", b.issues());
+        b
+    };
+    let old = open(CUT_JOINED_LEVEL - 1);
+    let joined = |b: &TrackApi| joints.map(|n| !b.w.net.conns_at(n).is_empty());
+    assert_eq!(joined(&old), [true, false, false, false, false]);
+    assert_eq!([one_way, both_ways].map(|e| (old.w.net.oneway_of(e), old.w.net.edge_way(e) != 0)), [(0, true), (3, false)]);
+    assert!(old.w.net.check_line(direct).is_ok(), "{}", old.issues());
+    let new = open(CUT_JOINED_LEVEL);
+    // (against the same load without the joins: any load can rename a station's track, and the path with it)
+    assert_eq!(old.w.net.line_path(round), new.w.net.line_path(round), "a running line keeps its way");
+    let pieces = |b: &TrackApi, l: u32| b.w.net.line_path(l).iter().map(|&p| crate::track::net::path_edge(p)).collect::<Vec<_>>();
+    let (via_joint, round_now) = (pieces(&old, direct), pieces(&old, round));
+    let beside_joint: Vec<u32> = old.w.net.node_ports[main[2] as usize].ends().iter().map(|&c| c >> 1).collect();
+    let passes = |path: &[u32]| beside_joint.iter().all(|e| path.contains(e));
+    assert!(passes(&via_joint) && !passes(&round_now), "only the mended line takes the joint: {via_joint:?}, the way round {round_now:?}");
+    assert_eq!(joined(&new), [false; 5]);
+    assert!(new.w.net.check_line(direct).is_err());
+}
+
 #[test]
 fn t7209_her_legionowo_split_joins_on_load() {
+    cut_singles_join_on_load();
     let Some((level, raw)) = load_fixture_save("t7209-warsaw-day-378.save") else { return };
     let mut healed = TrackApi::new(21.0, 52.23, true);
     healed.set_load_level(level);

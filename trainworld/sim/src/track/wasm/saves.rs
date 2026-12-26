@@ -358,6 +358,9 @@ impl TrackApi {
                 if level < save::MET_PAIRS_LEVEL {
                     self.w.net.pair_met_ends();
                 }
+                if level < save::CUT_JOINED_LEVEL && self.w.net.join_cut_singles() {
+                    self.route_broken_lines();
+                }
                 if level <= save::LEGACY_04_LEVEL {
                     self.one_way_old_loops();
                 }

@@ -307,6 +307,18 @@ impl TrackApi {
         self.try_turns(l, None, &mut Laid::default(), |api, plan| api.keeps_mend(l, plan, ok, was))
     }
 
+    /// Each rail line that fails its check takes a way on the track that is there, laying none. One with no way stays
+    /// as it was.
+    pub(super) fn route_broken_lines(&mut self) {
+        let lines: Vec<u32> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_err()).collect();
+        let fleet = SavedFleet::of(&self.w.net);
+        for l in lines {
+            self.mend_on_track(l, &[], None);
+        }
+        fleet.restore(&mut self.w.net);
+        self.w.derive_pending();
+    }
+
     /// Whether line `l` runs as `laid` leaves it, on a round trip quicker and shorter (m) than `was` where given, and
     /// every line of `ok` on a piece it split still runs.
     pub(super) fn keeps_mend(&self, l: u32, laid: &Laid, ok: &[bool], was: Option<(RouteCost, f64)>) -> bool {

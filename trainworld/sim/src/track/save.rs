@@ -513,6 +513,10 @@ const _: () = assert!(LEVEL >= LOCALS_OUT_LEVEL);
 /// lines with one routed again once on load (`relay_detours`, no new bytes).
 pub const DETOURS_LEVEL: u32 = 116;
 const _: () = assert!(LEVEL >= DETOURS_LEVEL);
+/// First level whose deletes keep the kept track of a narrowed stretch joined; saves below it join the cut ends once on
+/// load (`Network::join_cut_singles`, no new bytes).
+pub const CUT_JOINED_LEVEL: u32 = 117;
+const _: () = assert!(LEVEL >= CUT_JOINED_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.
