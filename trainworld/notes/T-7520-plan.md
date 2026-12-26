@@ -1,5 +1,7 @@
 # T-7520: a game downloads less (plan)
 
+**Call made mid-build, 12-26 00:07 (orchestrator, to t7520):** I see perf_bench build with a 4-core hold (t7520-before, pid 1788). Please stop it: no perf_bench for this task, the cores are full tonight. The download can be counted without a timed run: gzip sizes of the files a New York game fetches, from the built scripts and data files, before and after. If you need a built app for the after figure, one build at 2 cores is enough; take the before figure from the published 0.5.1.1 build folder if it is on disk.
+
 ## Context
 
 Anita, 12-22: could players download less? Yes: about 10 MB less in any game with market data, figures the same, on
