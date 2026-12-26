@@ -52,9 +52,9 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7868 (P1) | Deleting one track of a double keeps the other joined (Lisbon save) | landing 1 on master 00090d6a5; landing 2 (mends saves already cut) being built since 22:17 |
 | T-7871 (P1) | Built track can always be clicked (live since 10-26) | on master 27c8d4608 |
 | T-7872 | The curve diamond shows up in dark mode (Anita, from Discord) | on master 5307fbafa |
-| T-7873 | Demand circles keep their last colors while calculating (Anita, 12-25) | built, three review findings being fixed |
+| T-7873 | Demand circles keep their last colors while calculating (Anita, 12-25) | on master 0415d81d2 |
 | T-7875 | Ramp, keep placing and color by distance move into Advanced (Anita, 12-25: "can do whenever") | on master b0640e9c8 |
-| T-7877 | Taking a stop off costs a line no trains | needs a plan |
+| T-7877 | Taking a stop off costs a line no trains | plan written, being checked |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
 **Must be answered first:** which of the 95 detours in the held player saves (T-7835) our own load makes; the track lead has it. One of ours holds the update.
