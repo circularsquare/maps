@@ -420,7 +420,7 @@ pub const BLOCKS: [Block; 77] = [
     rw(b"LPN1", blocks::late::write_lpn1, blocks::late::read_lpn1),
     rw(b"LEK1", blocks::late::write_lek1, blocks::late::read_lek1),
     rw(b"LES1", blocks::late::write_les1, blocks::late::read_les1),
-    rw(b"LWT1", blocks::late::write_lwt1, blocks::late::read_lwt1),
+    ro(b"LWT1", blocks::late::read_lwt1),
 ];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen

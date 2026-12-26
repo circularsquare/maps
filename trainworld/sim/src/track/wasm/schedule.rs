@@ -311,17 +311,6 @@ impl TrackApi {
         let Some(a) = net.line_ok(id).then(|| net.auto_of(id as usize)).flatten() else { return vec![] };
         ROW_PLACES[net.rows(id as usize) - ROWS_MIN].iter().map(|&p| a[p]).collect()
     }
-    /// Waiting boxes in panel order, weekdays then weekends. Positive counts, negative seconds, zero for none.
-    pub fn line_row_set(&self, id: u32) -> Vec<i32> {
-        let (net, l) = (&self.w.net, id as usize);
-        if !net.line_ok(id) { return vec![] }
-        let Some(set) = net.line_set.get(&l) else { return vec![] };
-        let rows = ROW_PLACES[net.rows(l) - ROWS_MIN];
-        let sign = if net.auto_of(l).is_some() { -1 } else { 1 };
-        rows.iter().map(|&k| sign * set.week[k] as i32)
-            .chain(rows.iter().map(|&k| if set.head[k] > 0 { -(set.head[k] as i32) } else { set.rest[k] as i32 })).collect()
-    }
-
     /// T-3542: set line `id`'s whole trains per row (`line_row_trains`'s order and count), as
     /// `set_train_counts` does for three rows: one undoable edit.
     pub fn set_line_row_trains(&mut self, id: u32, trains: Vec<u32>) -> u32 {
@@ -583,7 +572,7 @@ impl TrackApi {
             Some(lat) => {
                 let mv = crate::track::moves::player(&svc.moves_of(l));
                 let weekend = self.w.weekend_own().into_iter().find(|x| x.0 == l).map(|x| x.1);
-                let trains = self.w.trains_needed(l, weekend);
+                let trains = super::money::trains_needed(&self.w, l, weekend);
                 let ls = &svc.lines[l];
                 DailySchedule::from_lattice(&lat, &mv, ls.one_way, ls.is_loop(), trains, svc.exact_turn(net, l))
             }

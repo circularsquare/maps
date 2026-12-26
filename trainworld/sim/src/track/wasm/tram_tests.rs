@@ -2061,8 +2061,6 @@ fn t7339_place_mid(a: &mut TrackApi) -> (u32, Vec<u32>) {
 
 /// Construct `edges` and `stations`, charged as quoted.
 fn t7339_construct_as_quoted(a: &mut TrackApi, edges: &[u32], stations: &[u32]) -> f64 {
-    // Leave a four-car train in the depot so a return after construction adds no separate purchase.
-    a.fleet[0] += 4;
     let quote = a.construct_cost(edges, stations).expect("a quote");
     let cash = a.cash();
     assert_eq!(a.construct(edges, stations), 0, "{}", a.issues());

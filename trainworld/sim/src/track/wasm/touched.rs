@@ -125,7 +125,7 @@ impl TrackApi {
             self.line_fast(l), self.line_tram(l), self.line_loop(l), self.line_one_way(l), self.line_limit(l),
             self.line_fare_dist(l), self.line_weekend(l), self.line_tph_rest(l), self.line_shift(l), self.line_period_count(l), self.line_periods_own(l),
             self.line_tph_by_period(l), self.line_hours(l), self.line_hours_own(l), self.line_row_headways(l), self.line_rows(l), self.line_row_trains(l),
-            self.line_row_weekend(l), self.line_row_set(l));
+            self.line_row_weekend(l));
         // Either run can still use the old track while the edited spines are already drawn.
         if let Some(ls) = self.svc_geom(l).filter(|x| !x.is_bus()) {
             s!(ls.one_way);

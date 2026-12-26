@@ -248,9 +248,6 @@ pub(crate) fn shown_headway(run_s: f64, ran: bool) -> u32 {
     ((run_s * FULL_RHO / step).ceil() * step) as u32
 }
 
-type Limits = [(f64, u32); SLOTS];
-pub(super) type Waiting = std::collections::BTreeMap<u32, [[Limits; 2]; DAY_ROWS]>;
-
 impl TrackWorld {
     /// `services_end` up to the timing: the settle and the departures placed. T-4442: it sets rates, so a click owed
     /// together after it begins the train work again with them put back (`put_back_run`).
@@ -299,15 +296,6 @@ impl TrackWorld {
             #[cfg(test)]
             crate::track::scans::lap(&mut t_step, "tw.settle");
         }
-        if settles && !edit.restoring && (*has_settle || !t.weekend.is_empty()) {
-            let moved = self.raise_waiting(snap, &b.waiting, *has_settle);
-            if !moved.is_empty() {
-                svc.demand.extend(moved.iter().copied().filter(|&id| self.demand_moved(id, snap)));
-                svc.recomputed.extend(moved);
-                svc.demand.sort_unstable(); svc.demand.dedup();
-                svc.recomputed.sort_unstable(); svc.recomputed.dedup();
-            }
-        }
         if let Some((set, _)) = &restored {
             // History omits unchanged lines, so placing them again would lose their original slots.
             self.put_phases(set);
@@ -330,166 +318,6 @@ impl TrackWorld {
         self.settle_scope = None;
     }
 
-    pub(super) fn forget_set(&mut self, snap: &RunSnap, t: &net::Touch) {
-        self.asked_rows.clear();
-        let was = snap.tables.schedule();
-        for &id in t.lines.iter().chain(&t.schedules).chain(&t.weekend) {
-            let l = id as usize;
-            if !self.net.line_ok(id) || self.net.daily_of(l).is_some() {
-                self.net.line_set.remove(&l);
-                continue;
-            }
-            if !snap.line_ok(id) { continue; }
-            let now = self.net.schedule();
-            let all = was.rows(l) != now.rows(l) || was.auto_of(l).is_some() != now.auto_of(l).is_some();
-            let boxes = |n: LineSchedule| n.auto_of(l).or_else(|| n.trains_of(l)).unwrap_or_default();
-            let (a, b) = (boxes(was), boxes(now));
-            let (x, y) = (was.line_weekend[l], now.line_weekend[l]);
-            let weekend = |n: LineSchedule, w: Weekend| {
-                let extra = n.line_x[l];
-                let h = places(w.headways, extra.weekend_headways);
-                let c = places(w.counts.unwrap_or_default(), extra.weekend_counts);
-                std::array::from_fn::<_, 5, _>(|k| (h[k], if h[k] == 0 { c[k] } else { 0 }))
-            };
-            let (u, v) = (weekend(was, x), weekend(now, y));
-            let mut asked = [[false; 5]; DAY_ROWS];
-            let mut set = now.line_set.get(&l).copied().unwrap_or_default();
-            for k in 0..5 {
-                asked[WEEKDAYS][k] = all || a[k] != b[k];
-                asked[WEEKEND][k] = all || x.share != y.share || x.counts.is_some() != y.counts.is_some()
-                    || if y.counts.is_some() { u[k] != v[k] } else { asked[WEEKDAYS][k] };
-                if asked[WEEKDAYS][k] { set.week[k] = 0; }
-                if asked[WEEKEND][k] {
-                    set.rest[k] = 0;
-                    set.head[k] = 0;
-                    set.percent = false;
-                }
-            }
-            if asked.iter().flatten().any(|&x| x) {
-                self.asked_rows.insert(l, asked);
-                self.net.put_set(l, (set != net::AskRows::default()).then_some(set));
-            }
-        }
-    }
-
-    pub(super) fn waiting_limits(&self, schedule: LineSchedule, want: &[u32]) -> Waiting {
-        let mut out: Waiting = want.iter().map(|&id| (id, [[[(f64::INFINITY, u32::MAX); SLOTS]; 2]; DAY_ROWS])).collect();
-        if want.is_empty() { return out; }
-        for day in [WEEKDAYS, WEEKEND] {
-            let limit_service = if day == WEEKEND { self.svc_rest.as_deref() } else { None };
-            let rates = LineSchedule { limit_day: day, limit_service, ..schedule };
-            for lone in [true, false] {
-                self.svc.cap.each_limit_of(&self.net, rates, lone, want, |id, s, tph, r| {
-                    if let Some(days) = out.get_mut(&id) {
-                        let limit = &mut days[day][lone as usize][s];
-                        if tph < limit.0 { *limit = (tph, r as u32); }
-                    }
-                });
-            }
-        }
-        out
-    }
-
-    fn room_grew(&self, l: usize, day: usize, before: Option<&[Limits; 2]>, now: &[Limits; 2]) -> bool {
-        let set = self.net.line_set[&l];
-        let rows = self.net.row_slots(l);
-        let [paired, most] = now;
-        let caps = self.count_caps(l, day, &rows, most, paired);
-        let rest = day == WEEKEND;
-        let auto = if rest { self.weekend_auto(l) } else { self.net.auto_of(l) };
-        let trains = self.net.trains_of(l).unwrap();
-        let counts = if rest { self.weekend_places(l).unwrap_or(trains) } else { trains };
-        rows.iter().enumerate().any(|(i, (k, slots))| {
-            let k = *k;
-            let headway = if rest { set.head[k] > 0 } else { auto.is_some() };
-            let target = if !rest { set.week[k] } else if headway { set.head[k] } else { set.rest[k] };
-            if target == 0 { return false; }
-            let tightest = |limits: &[Limits; 2]| slots.iter().map(|&s| {
-                let rate = limits[headway as usize][s].0;
-                (rate, s)
-            }).min_by(|a, b| a.0.total_cmp(&b.0));
-            let Some((rate, s)) = tightest(now) else { return false };
-            if before.and_then(tightest).is_some_and(|(old, _)| rate * FULL_RHO <= old) { return false; }
-            if headway {
-                let h = auto.map_or(0, |a| a[k]);
-                let least = shown_headway(Self::limit_s(rate), self.net.line_tph_on(l, day, s) > 0.0);
-                (h == 0 || h > target) && (rate.is_infinite() || least > 0 && (h == 0 || least < h))
-            } else {
-                counts[k] < target && caps[i].is_none_or(|(cap, _)| cap > counts[k])
-            }
-        })
-    }
-
-    pub(super) fn raise_waiting(&mut self, snap: &RunSnap, old: &Waiting, weekdays: bool) -> Vec<u32> {
-        if snap.tables.line_set.is_empty() || self.net.line_set.is_empty() { return vec![]; }
-        let want: Vec<_> = self.scope().lines.iter().copied().filter(|&id| {
-            let l = id as usize;
-            snap.tables.line_set.contains_key(&l) && self.net.line_set.contains_key(&l)
-                && self.settled_line(l) && self.svc.lines[l].running
-        }).collect();
-        let limits = self.waiting_limits(self.net.schedule(), &want);
-        let mut raised: Vec<_> = want.into_iter().filter(|id| {
-            ((if weekdays { WEEKDAYS } else { WEEKEND })..DAY_ROWS).any(|d|
-                self.room_grew(*id as usize, d, old.get(id).map(|x| &x[d]), &limits[id][d]))
-        }).collect();
-        if raised.is_empty() { return raised; }
-        // The edit already got its room. The extra trains share only what is left.
-        let mut first = FirstCome::saved(&self.net);
-        first.set.clone_from(&raised);
-        self.first = Some(first);
-        for &id in &raised {
-            let l = id as usize;
-            let need = self.trains_needed(l, self.weekend_places(l));
-            self.came_back.entry(l).or_insert(need);
-            let set = self.net.line_set.remove(&l).unwrap();
-            if weekdays {
-                let mut boxes = self.net.auto_of(l).or_else(|| self.net.trains_of(l)).unwrap();
-                for (b, target) in boxes.iter_mut().zip(set.week) {
-                    if target > 0 { *b = target; }
-                }
-                if self.net.auto_of(l).is_some() { self.net.set_auto_of(l, Some(boxes)); }
-                else { self.net.set_trains_of(l, Some(boxes)); }
-            }
-            let w = &mut self.net.line_weekend[l];
-            let x = &mut self.net.line_x[l];
-            if set.percent {
-                *w = Weekend { share: w.share, ..Weekend::default() };
-                x.weekend_counts = [0; 2];
-                x.weekend_headways = [0; 2];
-            } else if let Some(t) = w.counts {
-                let mut c = places(t, x.weekend_counts);
-                let mut h = places(w.headways, x.weekend_headways);
-                for k in 0..5 {
-                    if set.rest[k] > 0 || set.head[k] > 0 {
-                        (c[k], h[k]) = (set.rest[k], set.head[k]);
-                    }
-                }
-                let (m, extra) = unplace(c);
-                (w.counts, x.weekend_counts) = (Some(m), extra);
-                (w.headways, x.weekend_headways) = unplace(h);
-            }
-            if !weekdays && set.week != [0; 5] {
-                self.net.line_set.insert(l, net::AskRows { week: set.week, ..Default::default() });
-            }
-        }
-        // snap_once remembers any part that still did not fit.
-        let moved = if weekdays { self.settle_train_counts(false) } else { self.settle_weekend_with(false, &raised) };
-        raised.extend(moved);
-        raised.sort_unstable();
-        raised.dedup();
-        raised
-    }
-
-    pub(crate) fn trains_needed(&self, l: usize, weekend: Option<[u32; 5]>) -> u32 {
-        if self.net.daily_of(l).is_some() {
-            return self.svc.daily_fleet_most(&self.net, l);
-        }
-        let rest = weekend.and_then(|c| ROW_PLACES[self.net.rows(l) - ROWS_MIN].iter().map(|&k| c[k]).max());
-        self.svc.lines[l].trains.iter().copied().max().max(rest).unwrap_or(0)
-    }
-}
-
-impl TrackWorld {
     fn drawn_trip(&self, l: usize) -> [f64; SLOTS] {
         self.svc_week.as_deref().unwrap_or(&self.svc).lines[l].round_trip
     }
@@ -740,31 +568,6 @@ impl TrackWorld {
             if trains != fleet.trains || auto != fleet.auto {
                 // (a headway line's spare trains are counted again on every load, so dropping them changes nothing saved)
                 self.counts_lowered |= fleet.auto.is_none() || auto != fleet.auto;
-                let day = if self.svc_week.is_some() { WEEKEND } else { WEEKDAYS };
-                for &k in ROW_PLACES[self.net.rows(l) - ROWS_MIN] {
-                    if self.asked_rows.get(&l).is_some_and(|a| a[day][k]) { continue; }
-                    let h = fleet.auto.map_or(0, |a| a[k]);
-                    let cut = if h > 0 { auto.unwrap()[k] != h } else { trains[k] < fleet.trains[k] };
-                    if !cut { continue; }
-                    let set = self.net.line_set.entry(l).or_default();
-                    if day == WEEKDAYS {
-                        if set.week[k] == 0 { set.week[k] = fleet.auto.unwrap_or(fleet.trains)[k]; }
-                    } else if set.rest[k] == 0 && set.head[k] == 0 {
-                        let weekend = self.net.line_weekend[l];
-                        set.percent |= weekend.counts.is_none();
-                        // Weekdays settle first, so a percent of the swapped-in fleet can already reflect a cut.
-                        if set.percent && set.week[k] > 0 {
-                            if fleet.auto.is_some() {
-                                set.head[k] = net::weekend_headway(set.week[k], weekend.share);
-                            } else {
-                                set.rest[k] = net::weekend_count(set.week[k], weekend.share);
-                            }
-                        } else {
-                            set.rest[k] = fleet.trains[k];
-                            set.head[k] = h;
-                        }
-                    }
-                }
                 self.net.set_trains_of(l, Some(trains));
                 self.net.set_auto_of(l, auto);
                 changed.push(id);

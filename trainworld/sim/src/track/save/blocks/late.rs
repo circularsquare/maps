@@ -522,19 +522,12 @@ pub(crate) fn read_les1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn write_lwt1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    w.list(tag, picked(c.lines, |l| c.net.line_set.get(&(l as usize)).copied()), |w, (i, set)| {
-        w.all([i, set.percent as u64]);
-        for row in [set.week, set.rest, set.head] { w.all(row.map(u64::from)); }
-    });
-}
+// --- LWT1 (read-only) ---
 
-pub(crate) fn read_lwt1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
-    use crate::track::net::AskRows;
+/// Per line its index, a flag and 15 counts and headways it was to go back to (T-7739). No line does now, so they are dropped.
+pub(crate) fn read_lwt1(r: &mut R, _c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.ux()? {
-        let i = r.ux()?;
-        let set = AskRows { percent: r.u()? != 0, week: r.array(|r| r.u32())?, rest: r.array(|r| r.u32())?, head: r.array(|r| r.u32())? };
-        if i < c.n_lines { c.net.put_set(i, Some(set)); }
+        r.array::<_, 17>(R::u)?;
     }
     Ok(())
 }

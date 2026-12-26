@@ -173,7 +173,6 @@ fn t3521_a_weekday_change_moves_a_weekend_at_its_percent() {
     assert_eq!(a.line_weekend(id), vec![50.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0], "counts of its own are left as set");
     assert_eq!(a.set_line_weekend_share(id, 50), 0, "{}", a.issues());
     assert_eq!(a.line_weekend(id), vec![50.0, 0.0, 3.0, 2.0, 1.0, 0.0, 0.0, 0.0], "the percent again");
-    t7739_weekend_percent_returns_as_percent();
 }
 
 /// T-3521: a headway line's weekend headway is its weekday headway over the percent, rounded down
@@ -573,191 +572,6 @@ fn station_midway(a: &mut TrackApi) -> u32 {
     a.last_stations()[0]
 }
 
-fn t7739_constructed_line_starts_when_room_returns() {
-    let (mut a, x, stops) = long_line();
-    run_every(&mut a, x, vec![240; 3]);
-    let mid = station_midway(&mut a);
-    let b = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(b, &[stops[0], mid, stops[2]], 1, 1, 1, 30.0, 180.0, 0, 0, "B".into()), 0);
-    run_every(&mut a, b, vec![300; 3]);
-    assert_eq!(a.construct_all(), 0);
-    assert_eq!(a.line_row_headways(b), [0; 3]);
-    assert_eq!(&a.line_row_set(b)[..3], &[-300; 3]);
-    for _ in 0..2 {
-        let bytes = a.save();
-        assert!(a.load(&bytes));
-        assert_eq!(a.line_row_headways(b), [0; 3]);
-        assert_eq!(&a.line_row_set(b)[..3], &[-300; 3]);
-    }
-    assert_eq!(a.set_line_row_headways(x, vec![0; 3]), 0);
-    assert_eq!(a.line_row_headways(b), [300; 3]);
-    assert!(a.line_row_set(b).is_empty());
-    assert!(first_row_tph(&a, b)[0] > 0.0);
-}
-
-fn cut_at_terminal(owed: bool) -> (TrackApi, u32, u32, u32) {
-    let (mut a, x, stops) = long_line();
-    crate::track::tests::terminals_at_dead_ends(&mut a.w);
-    a.reset_kept();
-    run_every(&mut a, x, vec![300; 3]);
-    let b = second_line(&mut a, x);
-    assert_eq!(a.set_line_row_trains(b, vec![6; 3]), 0);
-    assert_eq!(a.line_row_trains(b), [6; 3]);
-    let state = |a: &TrackApi| [x, b].map(|id| (runs_and_boxes(a, id), a.line_row_set(id)));
-    let before = state(&a);
-    a.set_answer_first(owed);
-    assert_eq!(a.set_station_tracks(stops[2], true), 0);
-    if owed {
-        assert_eq!(a.undo(), 0);
-        a.settle_owed();
-        assert_eq!(state(&a), before);
-        assert_eq!(a.redo(), 0);
-    }
-    a.settle_owed();
-    assert!(a.line_row_headways(x)[0] > 300);
-    assert!(a.line_row_trains(b)[0] < 6);
-    (a, x, b, stops[2])
-}
-
-fn t7739_terminal_returns_counts_and_headways() {
-    for owed in [false, true] {
-        terminal_returns_counts_and_headways(owed);
-    }
-}
-
-fn terminal_returns_counts_and_headways(owed: bool) {
-    let (mut a, x, b, east) = cut_at_terminal(owed);
-    let state = |a: &TrackApi| [x, b].map(|id| (runs_and_boxes(a, id), a.line_row_set(id)));
-    let cut = state(&a);
-    assert_eq!(a.undo(), 0);
-    a.settle_owed();
-    assert!(a.line_row_set(x).is_empty() && a.line_row_set(b).is_empty());
-    assert_eq!(a.redo(), 0);
-    a.settle_owed();
-    assert_eq!(state(&a), cut);
-    assert_eq!(a.set_station_tracks(east, false), 0);
-    a.settle_owed();
-    assert_eq!(a.set_station_upgrade(&[east], crate::track::upgrades::TERMINAL, true), 0);
-    assert_eq!(a.line_row_headways(x), [300; 3]);
-    assert_eq!(a.line_row_trains(b), [6; 3]);
-    assert!(a.line_row_set(x).is_empty() && a.line_row_set(b).is_empty());
-}
-
-fn t7739_two_waiting_lines_share_partial_room() {
-    let (mut a, x, stops) = long_line();
-    crate::track::tests::terminals_at_dead_ends(&mut a.w);
-    a.reset_kept();
-    run_every(&mut a, x, vec![400; 3]);
-    let b = second_line(&mut a, x);
-    run_every(&mut a, b, vec![400; 3]);
-    let c = second_line(&mut a, x);
-    run_every(&mut a, c, vec![400; 3]);
-    assert_eq!(a.set_station_tracks(stops[2], true), 0);
-    a.settle_owed();
-    let cut = first_row_tph(&a, x)[0];
-    assert_eq!(a.set_line_row_headways(c, vec![0; 3]), 0);
-    let rates = [x, b].map(|l| first_row_tph(&a, l)[0]);
-    assert!(rates[0] > cut && rates[0] < 9.0);
-    assert!((rates[0] - rates[1]).abs() < 0.02 * rates[0]);
-    for l in [x, b] { assert_eq!(&a.line_row_set(l)[..3], &[-400; 3]); }
-}
-
-fn t7739_pausing_one_row_forgets_only_it() {
-    let (mut a, x, b, _) = cut_at_terminal(false);
-    let mut h = a.line_row_headways(x);
-    h[0] = 0;
-    assert_eq!(a.set_line_row_headways(x, h), 0);
-    assert_eq!(a.set_line_row_trains(b, vec![0; 3]), 0);
-    assert_eq!(a.line_row_headways(x), [0, 300, 300]);
-    assert!(a.line_row_set(x).is_empty());
-    assert_eq!(a.set_line_row_headways(x, vec![60; 3]), 0);
-    assert!(a.line_row_headways(x)[0] > 60);
-    assert!(a.line_row_set(x).is_empty());
-}
-
-fn t7739_weekend_percent_returns_as_percent() {
-    let (mut a, x, stops) = long_line();
-    crate::track::tests::terminals_at_dead_ends(&mut a.w);
-    a.reset_kept();
-    run_every(&mut a, x, vec![360; 3]);
-    assert_eq!(a.set_line_weekend_share(x, 200), 0);
-    let weekend = a.w.net.line_weekend[x as usize];
-    assert!(weekend.counts.is_none());
-    assert_eq!(a.set_station_tracks(stops[2], true), 0);
-    a.settle_owed();
-    assert!(a.w.net.line_weekend[x as usize].counts.is_some());
-    assert_eq!(a.set_station_tracks(stops[2], false), 0);
-    a.settle_owed();
-    assert_eq!(a.set_station_upgrade(&[stops[2]], crate::track::upgrades::TERMINAL, true), 0);
-    assert_eq!(a.w.net.line_weekend[x as usize], weekend);
-    assert!(a.line_row_set(x).is_empty());
-}
-
-fn t7739_rerouted_line_returns_after_an_edit_even_without_cash() {
-    for (off, shortage) in [(false, 0), (true, 0), (true, 1)] {
-        let (mut a, x, stops) = long_line();
-        run_every(&mut a, x, vec![600; 3]);
-        assert_eq!(a.set_line_cars(x, 1), 0);
-        assert_eq!(a.set_station_upgrade(&[stops[0]], crate::track::upgrades::TERMINAL, true), 0);
-        let b = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(b, &stops[..2], 1, 1, 1, 30.0, 180.0, 0, 0, "B".into()), 0);
-        run_every(&mut a, x, vec![120; 3]);
-        assert_eq!(a.set_stops(b, &stops), 0);
-        a.settle_owed();
-        assert_eq!(a.line_row_trains(b), [0; 3]);
-        let before = if shortage > 0 { 0 } else { cars_needed(&a.w)[0] };
-        a.set_fleets(&[before]);
-        a.set_cash(0.0);
-        let r = if off { a.set_line_row_headways_with_edit(x, vec![600; 3]) } else { a.set_line_row_headways(x, vec![600; 3]) };
-        assert_eq!(r, 0, "{}", a.issues());
-        assert_eq!(a.line_row_trains(b), [1; 3]);
-        let bought = a.fleet() - before;
-        assert!(bought > 0);
-        assert_eq!(a.cash(), -(bought as f64) * CAR_PRICE);
-        assert_eq!(a.last_train_charge(), 0.0);
-        let unpaid = if shortage > 0 { a.line_row_trains(x)[0] } else { 0 };
-        assert_eq!(cars_needed(&a.w)[0] - a.fleet(), unpaid);
-    }
-}
-
-fn t7739_inactive_lines_keep_waiting() {
-    use crate::track::inactive::ask;
-    let (mut a, x, b, east) = cut_at_terminal(false);
-    let boxes = |a: &TrackApi| (a.line_row_headways(x), a.line_row_trains(b), a.line_row_set(x), a.line_row_set(b));
-    let cut = boxes(&a);
-    let bytes = a.save();
-    ask(Some(Box::new(|x, _| x > 10000.0)));
-    let loaded = a.load(&bytes);
-    let result = a.set_station_tracks(east, false);
-    a.settle_owed();
-    ask(None);
-    assert!(loaded && a.w.svc.lines[x as usize].inactive());
-    assert_eq!(result, 0);
-    assert_eq!(boxes(&a), cut);
-}
-
-fn t7739_old_save_cut_is_remembered() {
-    let (mut a, x, _) = long_line();
-    run_every(&mut a, x, vec![240; 3]);
-    a.w.net.line_auto[x as usize] = Some([120; 3]);
-    a.w.net.line_trains[x as usize] = Some([40; 3]);
-    let bytes = a.save();
-    assert!(a.load(&bytes) && a.take_counts_lowered());
-    assert_eq!(&a.line_row_set(x)[..3], &[-120; 3]);
-}
-
-fn t7739_no_extra_settle_without_more_room() {
-    let rounds = |waiting: bool| {
-        let (mut a, x, _, _) = cut_at_terminal(false);
-        if !waiting { a.w.net.line_set.clear(); }
-        crate::track::world::SETTLE_UPDATES.with(|n| n.set(0));
-        assert_eq!(a.set_line_cars(x, 1), 0);
-        a.settle_owed();
-        crate::track::world::SETTLE_UPDATES.with(|n| n.get())
-    };
-    assert_eq!(rounds(true), rounds(false));
-}
-
 #[test]
 fn t7517_a_second_line_on_full_track_gets_none() {
     let (mut a, x, _) = long_line();
@@ -1151,7 +965,6 @@ fn t7203_raising_a_line_takes_only_the_room_left() {
             assert!(a.line_row_trains(id)[0] <= left[0] + 1, "{:?} trains", a.line_row_trains(id));
         }
     }
-    t7739_two_waiting_lines_share_partial_room();
 }
 
 /// A line's trains, length and copies leave its count as it is, though its round trip moves.
@@ -1175,7 +988,6 @@ fn t7203_copy_and_construct_on_full_track_keep_the_first_lines_trains() {
     let own = |l: u32| a.line_row_trains(l)[0] * a.w.svc.lines[l as usize].cars;
     assert_eq!(cars_needed(&a.w)[0], [x, p, d].map(own).iter().sum::<u32>(), "only trains that run are bought");
     assert!(first_row_tph(&a, p)[0] + first_row_tph(&a, d)[0] < 0.1 * rate, "the track is full");
-    t7739_constructed_line_starts_when_room_returns();
 }
 
 /// Two planned lines on track that turns one train every 4 minutes, each set to run every 4 minutes.
@@ -1229,7 +1041,6 @@ fn t7499_constructed_lines_buy_only_trains_that_fit() {
     for (got, want) in rest(&a).into_iter().zip(weekend) {
         assert!((got - want).abs() <= 0.01 * want, "{got} an hour on weekends, loaded, not {want}");
     }
-    t7739_rerouted_line_returns_after_an_edit_even_without_cash();
 }
 
 #[test]
@@ -1256,8 +1067,6 @@ fn t6412_a_cut_back_line_lowers_its_count_in_the_edit() {
     assert_eq!(a.line_stops(id), stops[..2]);
     assert_eq!(a.line_row_trains(id), new);
     assert!(!a.can_redo());
-    t7739_pausing_one_row_forgets_only_it();
-    t7739_no_extra_settle_without_more_room();
 }
 
 #[test]
@@ -1280,7 +1089,6 @@ fn t6412_an_answered_edit_lowers_after_its_owed_settle() {
     assert!(a.w.net.platform_len(stops[2]) > 0);
     assert_eq!(a.line_stops(b), stops);
     assert_eq!(a.line_row_trains(b), old);
-    t7739_terminal_returns_counts_and_headways();
 }
 
 #[test]
@@ -1327,8 +1135,16 @@ fn load_lowers_two_lines_together_for_free_off_history() {
     assert!(a.load(&saved));
     assert!(!a.take_counts_lowered());
     assert_eq!([id, copy].map(|l| a.line_row_trains(l)), counts);
-    t7739_inactive_lines_keep_waiting();
-    t7739_old_save_cut_is_remembered();
+    // T-7852: `saved` with the `LWT1` that builds of 2026-12-25 wrote last: each line's 20 trains to go back to
+    let runs = [id, copy].map(|l| runs_and_boxes(&a, l));
+    let net_len = saves::split_eras(&saved).0.len();
+    let targets = [0u8, 1].map(|line| [vec![line, 0], vec![20; 5], vec![0; 10]].concat()).concat();
+    let waiting = [&saved[..net_len], b"LWT1\x02", &targets, &saved[net_len..]].concat();
+    assert_eq!(TrackApi::save_unread(&waiting), 0);
+    assert!(a.load(&waiting));
+    assert!(!a.take_counts_lowered());
+    assert_eq!([id, copy].map(|l| runs_and_boxes(&a, l)), runs);
+    assert!(!a.save().windows(4).any(|w| w == b"LWT1"));
 }
 
 /// T-4149: the weekend reads of many lines at once, the track limits worked out once, are each line's own reads, number

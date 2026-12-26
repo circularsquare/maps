@@ -19,7 +19,7 @@ function rowFigsOf(r: ClockLine["rows"]): RowFigs {
   const n = Math.floor(r.figs.length / ROW_FIGS_STRIDE), f = (k: number) => Array.from({ length: n }, (_, i) => r.figs[i * ROW_FIGS_STRIDE + k]);
   const trains = f(1), firstStop = f(6);
   const weekend = r.weekend.length ? r.weekend : [100, 0, ...trains, ...trains.map(() => 0)];
-  return { roundTrip: f(0), trains, delay: f(2), tph: f(3), restTph: f(4), endWaits: f(5).map((last, i) => [last, firstStop[i]]), auto: r.auto ?? null, weekend, set: r.set };
+  return { roundTrip: f(0), trains, delay: f(2), tph: f(3), restTph: f(4), endWaits: f(5).map((last, i) => [last, firstStop[i]]), auto: r.auto ?? null, weekend };
 }
 
 /** T-4929, T-4984, T-5175: `TrackApi.line_vias`, six numbers a waypoint */

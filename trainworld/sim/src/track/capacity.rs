@@ -268,11 +268,11 @@ impl Capacity {
 
     /// `each_limit` for the limiting resource `r`; `own` is scratch.
     fn each_limit_at(&self, net: &Network, day: LineSchedule, lone: bool, r: usize, own: &mut Vec<(u32, f64, bool)>, mut at: impl FnMut(u32, usize, f64, usize)) {
-        let tph = |l: u32, lev| day.line_tph_on(l as usize, day.limit_day, lev);
+        let tph = day.line_tph;
         let single = self.res[r].kind == ResKind::SingleTrack;
         for lev in net.slots() {
             own.clear();
-            let on = sides(self.users_of(r), self.res[r].kind, |u| tph(u.line, lev) as f64);
+            let on = sides(self.users_of(r), self.res[r].kind, |u| tph[u.line as usize][lev] as f64);
             for u in self.users_of(r) {
                 let occ = if lone { occ_at(day,self.users_of(r), single, u, lev) } else { u.occ } / 3600.0;
                 // held back only by a train on the other side (T-3894)
@@ -285,9 +285,9 @@ impl Capacity {
                     None => own.push((u.line, occ, caps)),
                 }
             }
-            let load: f64 = own.iter().map(|&(l, a, _)| tph(l, lev) as f64 * a).sum();
+            let load: f64 = own.iter().map(|&(l, a, _)| tph[l as usize][lev] as f64 * a).sum();
             for &(l, a, _) in own.iter().filter(|o| o.1 > 0.0 && o.2) {
-                at(l, lev, (tph(l, lev) as f64 + (1.0 - load) / a).max(0.0), r);
+                at(l, lev, (tph[l as usize][lev] as f64 + (1.0 - load) / a).max(0.0), r);
             }
         }
     }
@@ -316,7 +316,7 @@ impl Capacity {
         two.dedup_by_key(|x| x.0);
         let mut want: Vec<u32> = two.iter().map(|x| x.0 .0).collect();
         want.dedup();
-        self.each_limit_of(net, net.schedule(), true, &want, |l, lev, most, r| {
+        self.each_limit_of(net, true, &want, |l, lev, most, r| {
             if let Ok(k) = two.binary_search_by_key(&(l, lev), |x| x.0) {
                 let t = &mut two[k].1;
                 if same_spot(r, t[0].1) {
@@ -1435,7 +1435,7 @@ fn sides(us: &[User], kind: ResKind, rate: impl Fn(&User) -> f64) -> [bool; 2] {
 /// runs over has no train to keep the margin from, so it takes the track for its transit alone;
 /// with two or more trains, or another line on the track, the margin counts.
 fn occ_at(day: LineSchedule, us: &[User], single: bool, u: &User, lev: usize) -> f64 {
-    let lone = single && day.line_trains[u.line as usize].is_some() && day.limit_trains(u.line as usize, lev) <= 1 && us.iter().all(|x| x.line == u.line || day.line_tph_on(x.line as usize, day.limit_day, lev) <= 0.0);
+    let lone = single && day.line_trains[u.line as usize].is_some() && day.trains_most(u.line as usize, lev) <= 1 && us.iter().all(|x| x.line == u.line || day.line_tph[x.line as usize][lev] <= 0.0);
     if lone { (u.occ - SINGLE_TRACK_MARGIN_S).max(0.0) } else { u.occ }
 }
 

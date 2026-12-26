@@ -406,8 +406,6 @@ export interface LineStats {
  * `line_row_weekend`). A row over several slots shows the longest round trip, the most trains and
  * delay, and the fewest trains an hour of them. */
 export interface RowFigs {
-  /** Waiting targets in row order, weekdays then weekends. Counts positive, seconds negative. */
-  set?: number[];
   roundTrip: number[];
   /** trains the service runs (as `LineStats.trainsNeeded`) */
   trains: number[];

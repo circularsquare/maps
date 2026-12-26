@@ -505,7 +505,7 @@ impl TrackApi {
         if let Some(b) = bill.as_deref_mut() {
             b.set_moved(&moved.edges, &moved.junctions);
         }
-        let (mut r, need) = self.w.trial_with_bill(op, cars_asked, bill).ok()?;
+        let (mut r, need) = self.w.trial_with_bill(op, cars_needed, bill).ok()?;
         if moved.value > 0.0 {
             r.charge = r.replacement_charge(moved.value);
             r.rise += moved.value;
@@ -514,16 +514,15 @@ impl TrackApi {
     }
 }
 
-fn cars_asked(w: &TrackWorld) -> [u32; FLEETS] {
-    without_returns(w, cars_needed(w))
-}
-
-pub(super) fn without_returns(w: &TrackWorld, mut need: [u32; FLEETS]) -> [u32; FLEETS] {
-    for (&l, &before) in &w.came_back {
-        let extra = w.trains_needed(l, w.weekend_places(l)).saturating_sub(before);
-        need[fleet_kind(&w.net, l)] -= extra * w.svc.lines[l].cars;
+/// Trains line `l` needs: its busiest schedule's (T-028), on whichever kind of day needs the most at any level (T-3521).
+/// `weekend`: its trains per place on weekends where it runs others then (`TrackWorld::weekend_own`).
+pub(super) fn trains_needed(w: &TrackWorld, l: usize, weekend: Option<[u32; 5]>) -> u32 {
+    if w.net.daily_of(l).is_some() {
+        return w.svc.daily_fleet_most(&w.net, l);
     }
-    need
+    // (T-3542: at the places its rows use)
+    let rest = weekend.and_then(|c| ROW_PLACES[w.net.rows(l) - ROWS_MIN].iter().map(|&k| c[k]).max());
+    w.svc.lines[l].trains.iter().copied().max().max(rest).unwrap_or(0)
 }
 
 /// Cars the built lines need, an inactive city's too, by fleet number (`FLEET_ROWS`): each line's trains (`trains_needed`) times its cars.
@@ -535,7 +534,7 @@ pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
     }
     for (i, l) in w.svc.lines.iter().enumerate() {
         if l.built {
-            out[fleet_kind(&w.net, i)] += w.trains_needed(i, weekend[i]) * l.cars;
+            out[fleet_kind(&w.net, i)] += trains_needed(w, i, weekend[i]) * l.cars;
         }
     }
     out
@@ -589,7 +588,7 @@ fn run_costs(n: &Network, l: usize) -> (f64, f64) {
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 pub(super) fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {
-    fleet_price(fleet_shortfall(cars_asked(w), fleet))
+    fleet_price(fleet_shortfall(cars_needed(w), fleet))
 }
 
 fn fleet_shortfall(need: [u32; FLEETS], fleet: [u32; FLEETS]) -> [u32; FLEETS] {
@@ -597,7 +596,7 @@ fn fleet_shortfall(need: [u32; FLEETS], fleet: [u32; FLEETS]) -> [u32; FLEETS] {
 }
 
 /// Price of buying `buy` cars, by fleet number (`FLEET_ROWS`), US$M.
-pub(super) fn fleet_price(buy: [u32; FLEETS]) -> f64 {
+fn fleet_price(buy: [u32; FLEETS]) -> f64 {
     (0..FLEETS).map(|k| buy[k] as f64 * FLEET_ROWS[k].price).sum()
 }
 

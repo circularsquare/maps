@@ -1608,8 +1608,8 @@ expresses.
 **No resource carries more trains than its capacity** (T-517): `rho` stops at 100% on every one.
 **Full track is first come, first served** (T-7517). A line keeps the trains an hour it ran just before the edit, and only
 the room left goes to what an edit asks past that (`Capacity::fill` with the rates of before, `FirstCome`). So a new line, one
-given more trains or one rerouted onto full track takes nothing from the lines there, and waiting lines share any extra room left after the edit.
-The saved rates are each line's place, and a load sets every line to what it runs (weekends too:
+given more trains or one rerouted onto full track takes nothing from the lines there, and what a line stops running is free for the next edit
+that asks. Nothing extra is saved: the saved rates are each line's place, and a load sets every line to what it runs (weekends too:
 `stale_weekend_lines`). A save with no settled rates starts every line level.
 - **Room that shrinks** (a track edit that lowers a limit, exact daily trains added there, a save made when the track carried more) cuts every line
   on it by the same percent. A line cut further somewhere else leaves the rest of its share to the others. After the cut, what a line got is
@@ -1627,13 +1627,6 @@ trains that takes. The last of those may wait at the ends for part of its round 
 only where there is room for one every 4 hours. A row that ran keeps at least one, however slow, on a load too. A row over several slots takes its fullest, so it keeps one headway all through. The weekends do the same on
 their own rates. A line not on full track keeps what is set, and so does a blueprint until it is constructed. Changing how a line is set (counts or
 headways) buys and sells no train.
-
-**When room returns** (T-7739). A row lowered by full track keeps its previous setting in LWT1, including a weekend set by
-percent. A number entered above the limit snaps to what fits and leaves no target. Setting a row again clears its target.
-Changing the number of periods, switching between trains and headways or turning on Exact clears the line's targets.
-When an edit improves a waiting row's limit enough to add service, running lines on that track share the extra room
-in proportion to what they lost. Opening a save never raises a line. Returning trains use spare cars first.
-Any missing cars are bought after the edit, even if cash goes below zero. They cannot increase the quote or block the edit.
 
 A count level held this way counts as settled, so an edit elsewhere leaves it to the bit, except past full on single track only that
 line runs over: only its own rate can do that (a lone train's, which keeps no margin, when a second comes), so it is
@@ -2230,7 +2223,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   to 5 rounds), and whole trains that full track would keep waiting at the ends (6.2) are dropped,
   so the fleet is what runs. On track exact daily trains alone fill past its
   capacity they are kept, held out of service, and a fleet short of its rate there counts as
-  settled (T-752). A count the player raises buys cars as any fleet growth does (6.4), and the
+  settled (T-752). A count that grows buys cars as any fleet growth does (6.4), and the
   edit that grows it is refused with nothing changed if the cash is short. A hand-set count ends
   the headways; switching to headways starts from the headway the current trains give. Switching
   either way buys and sells no train: that edit keeps the line's counts as they stand (T-752),

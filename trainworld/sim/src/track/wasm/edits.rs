@@ -125,7 +125,11 @@ impl TrackApi {
         };
         // Off-history edits buying nothing must not fill a pre-existing fleet shortfall for free (f1fc40b25).
         let restore_fleet = matches!(mode.history, EditHistory::Off { .. }) && matches!(r, Ok((_, t)) if t <= 0.0);
-        self.settle_with(r, Some(&before), true, restore_fleet)
+        let out = self.settle_with(r, Some(&before), true);
+        if restore_fleet {
+            self.fleet = fleet;
+        }
+        out
     }
 
     /// T-3889: a stop edit may make a line a tram line or a train line.
@@ -362,10 +366,10 @@ impl TrackApi {
     /// `before`: the services before the edit, for the trains running on (`note_changes`); None for an answered edit,
     /// whose services and trains are owed (`run_answered`).
     pub(super) fn settle(&mut self, r: Result<(EditResult, f64), ChargeError>, before: Option<&crate::track::service::Before>) -> u32 {
-        self.settle_with(r, before, false, false)
+        self.settle_with(r, before, false)
     }
 
-    pub(super) fn settle_with(&mut self, r: Result<(EditResult, f64), ChargeError>, before: Option<&crate::track::service::Before>, kept_fresh: bool, restore_fleet: bool) -> u32 {
+    pub(super) fn settle_with(&mut self, r: Result<(EditResult, f64), ChargeError>, before: Option<&crate::track::service::Before>, kept_fresh: bool) -> u32 {
         debug_assert!(self.dry.is_none(), "a commit point without the dry guard");
         self.last_trains = 0.0;
         if let (Ok(_), Some(before)) = (&r, before) {
@@ -390,22 +394,7 @@ impl TrackApi {
                 // on the whole path (which a delete breaking a line can lower)
                 if before.is_some() {
                     let need = cars_needed(&self.w);
-                    let asked = money::without_returns(&self.w, need);
-                    if !restore_fleet {
-                        self.fleet = std::array::from_fn(|k| self.fleet[k].max(asked[k]));
-                    }
-                    // Only the extra shortfall belongs to returning trains. An older shortage stays unpaid.
-                    let buy = std::array::from_fn(|k| need[k].saturating_sub(self.fleet[k].max(asked[k])));
-                    let cost = money::fleet_price(buy);
-                    if cost > 0.0 {
-                        self.cash -= cost;
-                        self.trains_bought.push((u32::MAX, cost));
-                        for (k, n) in buy.into_iter().enumerate().filter(|&(_, n)| n > 0) {
-                            self.fleet[k] += n;
-                            self.bought_fleets |= 1 << k;
-                        }
-                    }
-                    self.w.came_back.clear();
+                    self.fleet = std::array::from_fn(|k| self.fleet[k].max(need[k]));
                 }
                 let out = self.done_with(Ok(r), kept_fresh);
                 self.last_trains = trains;

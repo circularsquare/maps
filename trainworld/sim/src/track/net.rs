@@ -870,10 +870,6 @@ impl Mix {
     }
 }
 
-pub(crate) fn weekend_count(trains: u32, share: u16) -> u32 {
-    (trains as u64 * share as u64).div_ceil(100).min(u32::MAX as u64) as u32
-}
-
 /// T-3521: a headway on weekends at `share` percent of the weekdays': `headway_s` divided by the
 /// share, rounded down to a whole minute (a headway under a minute to the second); 0 stays none. At 100%
 /// or under never shorter than the weekdays' (T-4238: a 90 s headway rounds down to 60 s at 100%).
@@ -1296,7 +1292,6 @@ pub struct Network {
     /// T-3758: `LineData::fare_dist`.
     pub line_fare_dist: Vec<bool>,
     /// T-3521: `LineData::weekend`.
-    pub(crate) line_set: std::collections::BTreeMap<usize, AskRows>,
     pub line_weekend: Vec<Weekend>,
     /// T-3521: each line's settled rates on weekends, as `line_tph` on weekdays
     /// (`TrackWorld::settle_counts`): every line's, since a line running its weekday trains then
@@ -1748,7 +1743,7 @@ pub fn match_stops(nodes: &[u32], stops: &[u32], must: &[usize]) -> Option<Vec<u
 use super::{building, bus, ferry, frame, streets, upgrades};
 
 mod service;
-pub(crate) use service::{kept_slice, AskRows, LineAsk, LineSchedule, LineTables};
+pub(crate) use service::{kept_slice, LineAsk, LineSchedule, LineTables};
 mod store;
 pub(crate) mod rail_end;
 pub use rail_end::{EndShift, NodePlace};

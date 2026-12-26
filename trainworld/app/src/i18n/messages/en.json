@@ -2078,7 +2078,6 @@
   "schedule.calculating": "calculating trips…",
   "schedule.demand": "Demand",
   "schedule.period": "Period",
-  "schedule.goesBack": "Goes back to {value} when there is room on the track",
   "schedule.hours": "Hours",
   "schedule.hoursLabel": "hours of {row}",
   "schedule.hoursShort": "Each period needs at least {count, plural, one {# hour} other {# hours}}",
