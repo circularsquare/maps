@@ -273,7 +273,7 @@ class TestPlanTests(unittest.TestCase):
         """T-5781: no test names -> the changed modules' tests, never stamped; no sim/src change -> nothing runs."""
         base = ["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]
         mods = {"track/wasm/across.rs": "track::wasm::across", "track/wasm/across_tests.rs": "track::wasm::tests::across_tests"}
-        with mock.patch.object(agent_cargo, "sim_modules", return_value=mods):
+        with mock.patch.object(agent_cargo, "sim_modules", return_value=(mods, set(mods.values()))):
             m_write, cmds = self._run_main(["test", "--", "--nocapture"], ["trainworld/sim/src/track/wasm/across.rs"])
         m_write.assert_not_called()
         self.assertEqual(cmds, [base + ["--nocapture", "track::wasm::across::", "track::wasm::tests::across_tests::"]])
@@ -290,20 +290,20 @@ class TestPlanTests(unittest.TestCase):
             "track/mod.rs": "#[cfg(test)]\nmod frame_tests;\npub mod wasm;\n#[path = \"derived_tests.rs\"] mod tests;\n",
             "track/frame_tests.rs": "",
             "track/derived_tests.rs": "#[path = \"derived_route_tests.rs\"]\nmod route;\n",
-            "track/derived_route_tests.rs": "",
+            "track/derived_route_tests.rs": "#[test] fn route() {}",
             "track/wasm.rs": "pub(crate) mod across;\n#[cfg(test)]\nmod tests;\n",
             "track/wasm/across.rs": "",
             "track/wasm/tests.rs": "#[path = \"across_tests.rs\"]\nmod across_tests;\n",
-            "track/wasm/across_tests.rs": "",
+            "track/wasm/across_tests.rs": "#[test] fn across() {}",
         }
         with tempfile.TemporaryDirectory() as src:
             for rel, text in files.items():
                 Path(src, rel).parent.mkdir(parents=True, exist_ok=True)
                 Path(src, rel).write_text(text, encoding="utf-8")
-            mods = agent_cargo.sim_modules(src)
+            mods, tested = agent_cargo.sim_modules(src)
         self.assertEqual(mods["track/derived_route_tests.rs"], "track::tests::route")
         self.assertEqual(mods["track/wasm/across_tests.rs"], "track::wasm::tests::across_tests")
-        f = lambda paths: agent_cargo.changed_test_filters(paths, mods)   # noqa: E731
+        f = lambda paths: agent_cargo.changed_test_filters(paths, (mods, tested))   # noqa: E731
         self.assertEqual(f(["trainworld/sim/src/track/wasm/across.rs", "trainworld/sim/src/track/derived_route_tests.rs",
                             "trainworld/app/src/main.ts"]),
                          ["track::tests::route::", "track::wasm::across::", "track::wasm::tests::across_tests::"])
@@ -317,6 +317,29 @@ class TestPlanTests(unittest.TestCase):
         mods["track/wasm/edit_table_tests.rs"] = "track::wasm::tests::edit_table_tests"
         self.assertEqual(f(["trainworld/sim/src/track/derived_route_tests.rs"]),
                          ["track::tests::route::", "track::wasm::tests::edit_table_tests::"])
+
+    def test_folder_test_filters(self):
+        modules = agent_cargo.sim_modules()
+        table = "track::wasm::tests::edit_table_tests::"
+        cases = [
+            ("demand/intercity/pass.rs", ["demand::intercity::"]),
+            ("demand/intercity/drives.rs", ["demand::intercity::drives::"]),
+            ("demand/kernel/assign.rs", ["demand::kernel::"]),
+            ("demand/everyday/selection.rs", ["demand::everyday::"]),
+            ("demand/api/pass.rs", ["demand::api::"]),
+            ("track/save/blocks/early.rs", ["track::save::", table]),
+            ("track/net/stations/shift.rs", ["track::net::stations::", table]),
+            ("track/net/spread/lanes.rs", ["track::net::spread::", table, "track::wasm::tests::lanes_tests::"]),
+            ("track/places/near.rs", ["track::places::", table]),
+            ("track/wasm/across.rs", ["track::wasm::across::", "track::wasm::tests::across_tests::", table]),
+            ("track/wasm/crossovers.rs", ["track::wasm::crossovers::", table]),
+            ("track/wasm/flip.rs", ["track::wasm::flip::", table, "track::wasm::tests::flip_tests::"]),
+            ("track/wasm/route.rs", ["track::wasm::route::", table, "track::wasm::tests::route_tests::"]),
+            ("track/gap_pass/auto.rs", ["track::gap_pass::", table]),
+        ]
+        for path, expected in cases:
+            with self.subTest(path=path):
+                self.assertEqual(agent_cargo.changed_test_filters(["trainworld/sim/src/" + path], modules), expected)
 
     def test_check_first_and_unclaimed(self):
         """T-5753/T-5755: a compile error ends a full `test` before any claim or test build; `check` never claims, and stamps

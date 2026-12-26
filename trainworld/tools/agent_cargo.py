@@ -916,13 +916,15 @@ _NARROW_FLAGS = ("--skip", "--exact", "--ignored")
 # `mod name;` with its attributes (a #[path] among them) on the lines before or the same line
 _MOD_DECL = re.compile(r"^[ \t]*((?:#\[[^\]]*\]\s*)*)(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;", re.M)
 _PATH_ATTR = re.compile(r'#\[path\s*=\s*"([^"]+)"\]')
+_TEST_ATTR = re.compile(r"^[ \t]*#\[\s*test\s*\]", re.M)
 
 
 def sim_modules(src=None):
-    """{file under sim/src/ (forward slashes): its module path}, following the `mod name;` declarations from lib.rs as
-    rustc does (a #[path] is relative to the declaring file's folder). Test names are `<module path>::<fn>`."""
+    """Return the file-to-module map under sim/src/ and the modules with tests anywhere in their subtree.
+    A #[path] is relative to the declaring file's folder. Test names are `<module path>::<fn>`."""
     src = src or os.path.join(SIM, "src")
     out = {}
+    tested = set()
 
     def walk(rel, modpath):
         if rel in out:
@@ -933,6 +935,11 @@ def sim_modules(src=None):
                 text = f.read()
         except OSError:
             return
+        if _TEST_ATTR.search(text):
+            parent = modpath
+            while parent and parent not in tested:
+                tested.add(parent)
+                parent = parent.rpartition("::")[0]
         here, stem = posixpath.split(rel)
         stem = stem[:-3]
         own = here if stem in ("lib", "mod") else posixpath.join(here, stem)
@@ -947,15 +954,14 @@ def sim_modules(src=None):
             walk(child, f"{modpath}::{name}" if modpath else name)
 
     walk("lib.rs", "")
-    return out
+    return out, tested
 
 
 def changed_test_filters(paths, modules=None):
-    """T-5781: the test-name filters for the changed sim/ files: each .rs file's module (`M::`: its inline tests and the
-    test files it declares) and the module of every `<its name>_tests.rs`, wherever that is declared (most under
-    track::wasm::tests). None when a change may reach every test or can't be placed (lib.rs, Cargo.toml, build.rs, a
-    non-Rust file the tests may read, a file no `mod` declares such as a deleted one) or git failed: the full suite then.
-    A module's dependents are not followed; the landing's full run catches what this misses."""
+    """Run each changed module or, when it lacks tests of its own, its nearest tested parent below demand or track.
+    Include every `<name>_tests.rs`, but only local matches count as the module's own tests.
+    None requests the full suite for shared, crate-wide or unmapped changes, or when git failed.
+    The landing's full run covers dependents."""
     if paths is None:
         return None
     out = set()
@@ -967,14 +973,22 @@ def changed_test_filters(paths, modules=None):
             return None
         if modules is None:
             modules = sim_modules()
+        files, tested = modules
         rel = p[len("trainworld/sim/src/"):]
-        if rel.startswith("shared/") or not modules.get(rel):
+        if rel.startswith("shared/") or not files.get(rel):
             return None
-        tests = posixpath.basename(rel)[:-3] + "_tests.rs"
-        out.add(modules[rel] + "::")
-        if rel.startswith("track/") and (table := modules.get("track/wasm/edit_table_tests.rs")):
+        module = files[rel]
+        folder, name = posixpath.split(rel)
+        tests = name[:-3] + "_tests.rs"
+        matches = {m for f, m in files.items() if posixpath.basename(f) == tests}
+        out.update(m + "::" for m in matches)
+        local = {files.get(posixpath.join(folder, tests)), module.rpartition("::")[0] + "::tests::" + tests[:-3]}
+        if rel.startswith(("demand/", "track/")) and not (matches & local & tested):
+            while module not in tested and module.count("::") > 1:
+                module = module.rpartition("::")[0]
+        out.add(module + "::")
+        if rel.startswith("track/") and (table := files.get("track/wasm/edit_table_tests.rs")):
             out.add(table + "::")
-        out.update(m + "::" for f, m in modules.items() if posixpath.basename(f) == tests)
     if not all(_TEST_NAME.fullmatch(f) for f in out):
         return None
     return sorted(out)
