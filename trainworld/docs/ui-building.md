@@ -1158,8 +1158,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   2026-12-07: "its too easy to accidentalyl drag blueprint track around"): with the select tool, the
   ends of the selected track, the selected junction or station, and the points of a pick of several
   blueprint pieces. Anywhere else a drag on blueprint pans the map and a click selects.
-- With the select tool, a selected blueprint stretch shows its corners as small hollow diamonds
-  [T-2977]. The cursor is a grab cursor over a node or diamond
+- With the select tool, a selected blueprint stretch shows its corners as small diamonds
+  [T-2977], colored like the squares. The cursor is a grab cursor over a node or diamond
   that can be dragged, and a grabbing one anywhere while dragging [T-474]. A draggable node takes the drag
   over a demand bubble. A click on a node's square (drawn over the bubbles) acts on the point, never
   the bubble [T-486]; a click on a blueprint station under a bubble selects the station, as for any

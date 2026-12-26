@@ -3,10 +3,12 @@
    light and dark colours (--map-land, --map-ink) are set from game/shades.ts. Line, mode and level
    colours never change (game/palette.ts). Nunito, Zen Maru Gothic for kana and kanji; sizes 12, 14, 18 px (16 for the top bar's figures); weights 400, 700 and 500 (the top bar's figures). No transitions. */
 
+/* --light-bg and --light-accent keep their value in dark, for what stays light there (--handle-hot) */
 :root,
-:root[data-theme="pink"]  { --bg: #fbf7f0; --text: #4b403a; --accent: #d9788e; }
-:root[data-theme="blue"]  { --bg: #f6f9fb; --text: #2f4255; --accent: #4f8ac6; }
-:root[data-theme="green"] { --bg: #f6f6ec; --text: #3d4535; --accent: #7f9f4f; }
+:root[data-theme="pink"]  { --light-bg: #fbf7f0; --light-accent: #d9788e; --text: #4b403a; }
+:root[data-theme="blue"]  { --light-bg: #f6f9fb; --light-accent: #4f8ac6; --text: #2f4255; }
+:root[data-theme="green"] { --light-bg: #f6f6ec; --light-accent: #7f9f4f; --text: #3d4535; }
+:root { --bg: var(--light-bg); --accent: var(--light-accent); }
 /* T-039: the dark theme, each colour's background a near-black tinted towards it */
 :root[data-shade="dark"],
 :root[data-shade="dark"][data-theme="pink"]  { --bg: #262120; --text: #ebe3de; --accent: #e08aa0; }
@@ -40,6 +42,8 @@
   --rule: color-mix(in srgb, var(--text) 22%, var(--bg));
   --shade: color-mix(in srgb, var(--text) 6%, var(--bg));
   --tint: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  /* a map handle under the pointer: light in dark too, or it is lost on the dark map */
+  --handle-hot: color-mix(in srgb, var(--light-accent) 18%, var(--light-bg));
   --net-ink: #2b2b2b; /* station rims, in both themes */
   --dock-w: clamp(304px, 24vw, 352px);
   --bar-h: 44px; /* T-349: one centre line; the status lies under the bar. T-1853: the sky beside the time */
