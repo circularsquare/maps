@@ -358,7 +358,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left by T-7544: a constructed bus route redrawn to end at a station that is still blueprint isn't held there once that station is constructed, so a nearer stop can take its end. Also, a route under 400 m with one station near both ends counts it as the start. No player report.
   - Goal: A bus route keeps ending at the station it was drawn to, also when that station was blueprint
   - Other: notes/T-7544.md, notes/T-7544-plan.md last section
-- T-7692 [P2] {L:other-modes} {goal:T6} Each train type can have its own acceleration
+- T-7692 [P2] {L:other-modes} {goal:T6} Each train type can have its own acceleration (taking, 2026-12-26, agent t7692)
   - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
   - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
   - Other: Plan: notes/T-7692-plan.md
@@ -554,7 +554,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): both directions are added together or listed one after the other, and some 30 places must know which. Medium risk, medium to large, so last of the five.
   - Goal: One layout for boardings, with no reader asking which it has
   - Other: notes/T-7746-app-state.md family 5
-- T-7757 [P2] {L:track-simplify} Opening an old save stops copying every line's schedule
+- T-7757 [P2] {L:track-simplify} Opening an old save stops copying every line's schedule (taking, 2026-12-26, agent t7757)
   - Context: From the bug fix review (T-7746): seven steps in opening an old save copy every line's trains per hour and put them back, which storing a line does by itself since T-4690. After T-7661. First a test: a one-way 0.4 loop in a save with four or five schedule rows.
   - Goal: The copying is gone (about 60 lines), one rule covers stop-by-stop lines without a route (17 lines), and old saves open the same
   - Other: notes/T-7746-saves.md families 1 and 3
@@ -678,10 +678,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
-- T-7864 [P2] {L:track-rework} In exact mode a click changes one stop (taking, 2026-12-26, agent t7864)
-  - Context: Anita 12-25: clicking a 4th stop added a 5th and ran the loop twice. javer 12-25: a terminus badge on a station the line runs past. Both come from cutting an exact line's ring of stops in two at the wrong places. Planned in two landings, the click and the ends; after T-7863.
-  - Goal: Every exact stop click changes one stop, and a line shows the same ends however its stops were clicked
-  - Other: Plan: notes/T-7864-plan.md; two landings, after T-7863
 - T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
@@ -690,10 +686,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7892 [P1] {L:track-rework} {after:T-7864} An edit never leaves a crossover no line uses
+- T-7892 [P1] {L:track-rework} An edit never leaves a crossover no line uses (taking, 2026-12-26, agent t7892)
   - Context: Comes with T-7864, so both go out together. Taking the last stop off an exact line can lay two crossovers though the line uses one. Closing Edit stops removes the spare, but Construct all with Edit stops open builds it: 40.1 paid, 20.1 is right.
   - Goal: A stop edit lays only crossovers a line uses or waits for, so Construct all has no spare to build
-- T-7894 [P2] {L:track-rework} A narrow platform is drawn as narrow as it is
+- T-7894 [P2] {L:track-rework} A narrow platform is drawn as narrow as it is (taking, 2026-12-26, agent t7894)
   - Context: Seen on 8800 (5feabe446), after T-7878: doubles with 9 m between their inner track centers, station on one. The side platform is drawn at full width, about 9 m, so its edge lies on the neighbor's track. Shot: artifacts/trainworld/scratch/try0226b/01-narrow.png.
   - Goal: A platform beside close track is drawn clear of that track, in the hover and built
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
