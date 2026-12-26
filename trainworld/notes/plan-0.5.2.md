@@ -85,12 +85,12 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 - Server deploy: went out 12-24 and 12-25. None needed.
 - **Held saves: the ten differences are all explained and accepted, don't look into them again.** game-day-324 lines 16, 32, 33, 36, 55, 125 and its lost rail: T-7618, accepted 12-24. Polska (day 15922) 25 and 54: T-7847 shortens them on purpose. Polska 24: T-7661 gives it the player's own 22 stops, Anita 12-26 ("i think so?", a-2026-12-26-3); it stays listed as one failure, because only `--all` could pin a changed stop count. The other nine get pinned 12-26.
 - Translations (T-7905 round 2): 15 languages, read by Neon, faults fixed, `--stale` and typecheck ok, committed on tw/rel052.
+- riders_check, the live freeze against 20261225-120044 (artifacts/trainworld/review/riders-20261225-120044.md): rail trips on the real starts it ran move by at most 0.5% (Moscow, Saint Petersburg; Russian commutes changed), no line by 20%. 13 real starts not run, as the tool lists.
 - Live 0.5.1.1 against the release sim, every line's real route (41 saves, 1,962 lines; scratch/livevsnew/rel052-longer.txt, 12-26 13:14): none broken in only one of them. Longer: only game-day-324 line 125 (161.8 > 162.7 km) and 33 (198.2 > 198.4). Much shorter: polska 24, 25, 54, game-day-324 16 and 76, New York day 1 line 2. Tarnow - Kielce is no longer longer.
 
 **Running or waiting**
 - [ ] T-7914, demand bubbles while a save opens (Anita 12-26): parts A and B (gray early, kept colors on reopening), and mapBlank. **Gray only: early colors on a first opening are T-7919, the update after (Anita 12-26: "ok, option 1").** Then T-7915, the smoke's time limit on them. Both go on master, then cherry-picked onto tw/rel052 by the orchestrator.
 - [ ] Held saves once more after the pins (held-saves2.log): only Polska 24 may be left.
-- [ ] riders_check 20261225-120044; give her the report's path.
 - [ ] Held saves `--detours` review (doesn't block).
 - [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; check how long the server keeps the Cloudflare backups (page and README say 7 days, the script's default is 14).
 - [ ] After T-7914 is in: `freeze.py build`, `realnet.py resave`, smoke on that build with TW_CORES=4 from the release tree, `perf_bench` both saves with `--leaks`, and `compare` with v0.5.1.1.
