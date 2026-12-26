@@ -32,18 +32,29 @@ Turned down:
 
 By reading: `unlay_to` takes back pieces, splits, ids and the line's stored way together, and `specs` has one entry for each of `singles` when all were laid by `lay_plan` or `lay_join` (the offer code checks `specs.len() == singles.len()`; do the same from the mark on, `specs.len() - mark[7]` against `singles.len() - mark[5]`, and where they differ, no second try).
 
+## With it: a shift-click tries the next places too
+
+T-7864's rule (where the quickest place can't be built, a click takes the next quickest that can) holds for a click on a station, a platform and Add a stop after. A shift-click for a one-way stop still tries one place, so it can stop a line another place would keep running. Found by reading; no player reported it. In here because it is one call:
+
+- `one_way_stop_in` (`wasm/lines.rs`), the `Err(cands)` arm for a station the line doesn't stop at: after `pick_best_runs` gives the first, `put_stop(id, first, false, true, ...)` in place of `commit_line_edit`, its `next` being `pick_best_runs` over the same `cands` with `left_out`. Where `pick_best_runs` finds none at all, it refuses as today.
+- The other arms stay: there the line passes the station already, or the stop has only one place.
+- Waypoints: nothing. A waypoint goes on the piece clicked, so there is no next place.
+- `docs/track-and-service.md`, the sentence on the next quickest place: shift-click joins its list.
+- If it takes more than about 10 lines, or an old test changes, leave it out and report it.
+
 ## Tests
 
 No new test function (the count of tests no rule names may not rise). Into `t5199`:
 1. Past C the exact one-way case expects 0, 1, 0 like the others; T-7864's separate counts and their comment go.
 2. In that case, after C is taken off: one crossover more than before, and `unneeded_turnbacks` of all singles is empty. Then on a copy (save and load, or a second scene): `blueprint_quote`'s rows add up to that crossover's cost, and Construct all takes the same off the cash. Fails before the change.
 3. `t6827_stop_clicks_never_change_ways` stays as it is and passes.
+4. Shift-click, in `t7618_a_click_takes_a_place_it_can_build`: with one place refused (`REFUSE_PLACES` 1), a one-way stop goes in at the next, the line runs, and the count is back at 0. Before the change the count stays 1. A scene where the line doesn't pass the station yet and `can_one_stop` is true.
 
 **Cost of a click:** instructions of the C click before and after (one search more is expected), of a click that lays a crossover and no spare (next to nothing more), and of one that lays nothing (no change).
 
 **Game run:** none for the drawing. The replay above once more on the tree's build: copy `stray.mjs` into your own scratch folder and point its WASM path at the tree's: one crossover after C is off, 20.1 at Construct all.
 
-**Stop and report** if: an old test's result changes; the second try falls back in `t5199`'s scene; `unlay_to` leaves an id or a way behind; it takes over 60 lines in the sim, moved lines not counted.
+**Stop and report** if: an old test's result changes; the second try falls back in `t5199`'s scene; `unlay_to` leaves an id or a way behind; the crossover part takes over 60 lines in the sim, moved lines not counted.
 
 ## Production files
 
@@ -51,3 +62,6 @@ No new test function (the count of tests no rule names may not rise). Into `t519
 - trainworld/sim/src/track/wasm/crossovers.rs#apply_offer_inner#lay_specs#plan_crossovers_for_edit_inner
 - trainworld/sim/src/track/wasm/detour.rs#check_detour_offer
 - trainworld/sim/src/track/wasm/plats_tests.rs#t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks
+- trainworld/sim/src/track/wasm/lines.rs#one_way_stop_in
+- trainworld/sim/src/track/wasm/stop_edit_tests.rs#t7618_a_click_takes_a_place_it_can_build
+- trainworld/docs/track-and-service.md
