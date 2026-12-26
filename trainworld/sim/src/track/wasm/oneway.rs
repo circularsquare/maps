@@ -255,6 +255,10 @@ pub(super) fn effect_rows(rows: &[crate::track::world::LineImpact]) -> Vec<f64> 
     lines.sort_unstable();
     lines.dedup();
     for l in lines {
+        // it did not run before the edit, so the edit takes nothing from it
+        if rows.iter().any(|r| r.line == l && r.kind == Impact::Mended) {
+            continue;
+        }
         let mut broken = false;
         let mut moved = false;
         let mut stop_at: Vec<u32> = vec![];

@@ -420,7 +420,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   pairs serving the station changes and a run that stops there before and after uses a platform it did not use there before.
   An unknown place matches any place at the same node. Swapping platforms between runs stays quiet (T-6474).
   A line with no other way is listed as stopping and shows broken until fixed. A line already on its way keeps it. A line
-  already broken never refuses it (T-3647), and runs again when the edit gives it a way.
+  already broken never refuses it (T-3647), and runs again when the edit gives it a way, with nothing asked about it.
   Splitting a piece keeps the flag on both halves; pieces join only with the same way along the joined
   piece. Capacity: single track that runs one way, set or by its run, is a directed track like double
   (section = `edge_section_s` + v / `SIGNAL_BRAKE`, per direction, `capacity::directed`), not shared.

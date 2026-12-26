@@ -72,6 +72,14 @@ fn a_line_with_no_other_way_breaks_it_naming_the_line() {
     assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
     assert_eq!(a.undo(), 0);
     assert_eq!(a.edge_oneway(e[0]), 0, "undo restores");
+    // turning a broken line's track back to both ways takes nothing from it
+    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    assert_eq!(a.track_way_effects(&[e[0]], &[0], &[3]), Vec::<f64>::new());
+    assert_eq!(a.oneway_effects_many(&[e[0]], &[3]), Vec::<f64>::new());
+    assert_eq!(a.set_edge_oneway(e[0], 3), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert!(a.w.svc.lines[l as usize].running);
 }
 
 #[test]
