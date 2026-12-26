@@ -206,7 +206,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7867 [P3] {L:small-fixes} The schematic lists every city it can draw
+- T-7867 [P3] {L:small-fixes} The schematic lists every city it can draw (taking, 2026-12-26, agent t7867)
   - Context: With blueprints in two regions the diagram draws their lines, but the city list counts only built stations, so a region can't be chosen (Discord 1586176374450954323, probably 1585784642299236432). listedCities, ui/DiagramButton.tsx.
   - Goal: Every city with a line on the schematic can be chosen in its list
   - Other: notes/player-bugs-2026-12-24.md, Sixth look
@@ -701,9 +701,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7892 [P1] {L:track-rework} {after:T-7864} Construct all leaves out automatic crossovers no line uses
+- T-7892 [P1] {L:track-rework} {after:T-7864} An edit never leaves a crossover no line uses
   - Context: Comes with T-7864, so both go out together. Taking the last stop off an exact line can lay two crossovers though the line uses one. Closing Edit stops removes the spare, but Construct all with Edit stops open builds it: 40.1 paid, 20.1 is right.
-  - Goal: Construct all leaves out automatic blueprint crossovers no line uses or waits for, and so does its quote
+  - Goal: A stop edit lays only crossovers a line uses or waits for, so Construct all has no spare to build
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -926,8 +926,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
   - Other: notes/T-6742.md
-- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2) (taking, 2026-12-26, agent t6846h2)
-  - Context: Hold lifted by Anita 12-25. Holiday places, 0.6. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad. H1 landed 12-25: rooms by cell, usual rates, holiday_places.csv (both lists have her yes). Left: H2 after T-7797, H3a and H3b with the switch (T-7790, T-7798).
+- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
+  - Context: Hold lifted by Anita 12-25. Holiday places, 0.6. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad. H1 landed 12-25, H2's code 12-26. Left: hotel_rooms.py and the --holidays pass on the live files, rows, a freeze; then H3a and H3b with the switch (T-7790).
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
   - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (415 files, data/work/osm_hotels). After H3b, tell the T-7600 session when the switch rows exist: it makes the home sizes again on them.
 - T-7075 [P4] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
