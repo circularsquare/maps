@@ -372,7 +372,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
   - Other: Plan: notes/T-7694-plan.md; after T-7780. T-7595 waits for it
 - T-7795 [P3] {L:other-modes} {after:v0.6} Delete the switch that hides the new modes
-  - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays.
+  - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays. Also send a tram's cars times its ridersScale and delete TRAM_CARS' multiply (demand/api/service.rs).
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md
 - T-7866 [P2] {L:other-modes} One more bus stop adds only its stopping time
