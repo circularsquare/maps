@@ -815,6 +815,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
+- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
+  - Context: Track lead's count over five days, 12-26: about 1 in 4 of 2,702 play.mjs calls failed, and 571 of 661 probe files hold hand-written page code. Anita wants steady improvements to the tool builders already use, no separate one. Five parts, each landing alone: notes/T-7903.md. After 0.5.2.
+  - Goal: A later week's count shows fewer failed calls and less hand-written page code
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
