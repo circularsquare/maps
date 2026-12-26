@@ -51,7 +51,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7892 | An edit never leaves a crossover no line uses | on master eaa177649 |
 | T-7894 | A narrow platform is drawn as narrow as it is | in review; 0.5.2 doesn't wait for it |
 | T-7893 | A running train keeps its riders over midnight | in review |
-| T-7899 | A crossover's shown price is the price paid | being built since 12-26 09:37 (Sonnet, tree t7899) |
+| T-7899 | A crossover's shown price is the price paid | 0.5.2 no longer waits for it (12-26): pricing beside a station needs kept::PriceReader, being built in tree t7899; goes in only if ready before the last of the others |
 | T-7902 (P1) | Switching a line to exact stops, or back, keeps its trains running (Anita 12-26) | cause found, being built since 12-26 (Opus, tree t7902); 0.5.2 waits for it |
 | T-7908 (P1) | Switching to exact stops leaves ends open to any platform, so no line loses trains | in tree t7902 after T-7902; goes in if its tests pass, old fault |
 | T-7906 (P1) | Track made one way under a station across two single tracks keeps its lines (release review) | in tree t7902, right after T-7902 |
