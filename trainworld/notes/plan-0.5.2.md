@@ -86,7 +86,7 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 - **Held saves: the ten differences are all explained and accepted, don't look into them again.** game-day-324 lines 16, 32, 33, 36, 55, 125 and its lost rail: T-7618, accepted 12-24. Polska (day 15922) 25 and 54: T-7847 shortens them on purpose. Polska 24: T-7661 gives it the player's own 22 stops, Anita 12-26 ("i think so?", a-2026-12-26-3); it stays listed as one failure, because only `--all` could pin a changed stop count. The other nine get pinned 12-26.
 
 **Running or waiting**
-- [ ] T-7914, demand bubbles while a save opens (Anita 12-26), then T-7915, the smoke's time limit on them. Both go on master, then cherry-picked onto tw/rel052 by the orchestrator.
+- [ ] T-7914, demand bubbles while a save opens (Anita 12-26): parts A and B (gray early, kept colors on reopening), mapBlank, and part C, estimated colors early for the city in view, which T-7305 had stopped on 12-21 (Anita: "can we not just revert this change?"; only the main workers' estimate comes back, not the second pool, for memory). Then T-7915, the smoke's time limit on them. Both go on master, then cherry-picked onto tw/rel052 by the orchestrator.
 - [ ] Held saves once more after the pins (held-saves2.log): only Polska 24 may be left.
 - [ ] Live against new, every line's real route (scratch/livevsnew, rel052-longer.txt). Known from 12-25: longer polska Tarnow - Kielce's way back (641 > 733 km) and game-day-324 line 125 (161.8 > 162.7); shorter game-day-324 line 16.
 - [ ] riders_check 20261225-120044; give her the report's path.
