@@ -7,6 +7,7 @@
 // Money tab is set to (T-531).
 
 import { signal } from "@preact/signals";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clockTime, count, money } from "../game/format";
 import { dateName, dateRange, shortDate, weekdayOf, withYear, yearOf } from "../game/days";
 import { HISTORY_COLS as MAX_COLS, monthIndex, weeksSpanned } from "../workers/ledgerFold";
@@ -136,6 +137,49 @@ export function FareCostBars({ cols, slots, h = H, now = true, cls = "" }: { col
   );
 }
 
+/** every `n`th year is labelled, the smallest `n` whose labels don't touch */
+const YEAR_STEPS = [1, 2, 5, 10, 20, 50, 100];
+const YEAR_GAP = 6;
+
+/** T-2684, T-7910: `starts` are the years with the fraction of the chart's width each starts at. A label ends at
+ * its year's start instead of beginning there when it would run out of the chart. Widths are measured: they
+ * depend on the language and the dock's width. */
+function YearLabels({ starts }: { starts: readonly { year: number; at: number }[] }) {
+  const box = useRef<HTMLDivElement>(null), widest = useRef<HTMLSpanElement>(null);
+  const [width, setWidth] = useState(0);
+  const [label, setLabel] = useState(0);
+  useLayoutEffect(() => {
+    const ro = new ResizeObserver(() => {
+      setWidth(box.current!.clientWidth);
+      setLabel(widest.current!.offsetWidth);
+    });
+    ro.observe(box.current!);
+    ro.observe(widest.current!);
+    return () => ro.disconnect();
+  }, []);
+
+  const place = (years: typeof starts) => years.map((s) => ({ ...s, late: s.at * width + label > width }));
+  const clear = (marks: ReturnType<typeof place>) => {
+    let end = -YEAR_GAP;
+    return marks.every((m) => {
+      const from = m.at * width - (m.late ? label : 0);
+      if (from < Math.max(0, end + YEAR_GAP)) return false;
+      end = from + label;
+      return true;
+    });
+  };
+  // the last year alone where no step's labels both exist and fit
+  const shown = !width || !label ? [] : YEAR_STEPS.map((n) => place(starts.filter((s) => s.year % n === 0)))
+    .find((marks) => marks.length > 0 && clear(marks)) ?? place(starts.slice(-1));
+
+  return (
+    <div class="hist-years small muted" ref={box}>
+      <span class="widest" ref={widest}>{t("moneyHistory.year", { year: starts[starts.length - 1].year })}</span>
+      {shown.map((m) => <span key={m.year} class={m.late ? "late" : ""} style={{ left: `${m.at * 100}%` }}>{t("moneyHistory.year", { year: m.year })}</span>)}
+    </div>
+  );
+}
+
 export function MoneyHistory({ zone }: { zone: string | null }) {
   const hours = span.value === "1d";
   const shift = moneyState.value?.dayShift ?? 0, sh = shift / 3600;
@@ -225,12 +269,10 @@ export function MoneyHistory({ zone }: { zone: string | null }) {
           {list.map((e, i) => marks[i].lines.length ? <rect class="hist-col" x={x0 + i * col} y={0} width={col} height={4} data-tip={[name(e, i), ...marks[i].lines].join("\n")} /> : null)}
         </svg>
       )}
-      {years && <div class="hist-years small muted">{list.map((e, i) => {
-        const y = yearOf(dayEnd(e));
-        if (i > 0 && y === yearOf(dayEnd(list[i - 1]))) return null;
-        const at = ((x0 + i * col) / W) * 100;
-        return <span class={at > 85 ? "late" : ""} style={{ left: `${at}%` }}>{t("moneyHistory.year", { year: y })}</span>;
-      })}</div>}
+      {years && <YearLabels starts={list.flatMap((e, i) => {
+        const year = yearOf(dayEnd(e));
+        return i > 0 && year === yearOf(dayEnd(list[i - 1])) ? [] : [{ year, at: (x0 + i * col) / W }];
+      })} />}
       <div class="hist-x small muted"><span>{when(first, hours, sh, false)}</span><span>{when(binned ? { ...list[last], at: list[last].to! - 1 } : list[last], hours, sh, false)}</span></div>
     </>
   );
