@@ -317,6 +317,12 @@ A station's riders and a zone's trips by length still wait.
 
 ## The first drawing
 
+The station and trip tools use the same first drawing and retry rules as the bubbles, for all purposes
+(`map/cellLegs.ts`, T-7922). The station count sums both ends across the zones its circle touches
+([Placement help](ui-building.md)). Trip snapping uses only the focused zone. The helper copy stays open
+until the last reader has its full answer or stops. Attraction hovers show "Transit share still calculating"
+while waiting for their zone's share, including when a bare answer has no share.
+
 T-7552, `game/cityBubbles.ts`, Anita 2026-12-23. The first drawing of a city's bubbles never waits
 for a solving worker, whatever the workers do and whatever it costs in memory. The full answer (`cellModes`: train share,
 trips with other places) is asked for at once, and again (after 1 s, doubling to 8 s) while it comes back empty.

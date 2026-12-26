@@ -13,7 +13,7 @@ const RETRY_MS = 1000, RETRY_MAX_MS = 8000;
 
 /** Bubbles wanted: the result and purpose they are for. No result (null): this game has no figures yet, so only a first
  * drawing, which holds none, may be drawn. */
-export interface BubbleAsk { dv: Pick<DemandView, "version" | "day" | "final"> | null; purpose: PurposeFilter }
+export interface BubbleAsk { dv: (Pick<DemandView, "version" | "day" | "final"> & Partial<Pick<DemandView, "round">>) | null; purpose: PurposeFilter }
 type Answer = BubbleAsk & { modes: CellModes; src: string };
 
 export type PurposeCells = { work: Float32Array; other: Float32Array; errands: Float32Array };
@@ -104,6 +104,9 @@ export interface BubbleHost {
   draw(modes: CellModes, ask: BubbleAsk & { src: string }, still: () => boolean): Promise<boolean>;
 }
 
+// The map and placement tool can need the same helper copy at the same time.
+const usingCopy = new Map<CityId, Set<CityBubbles>>();
+
 export class CityBubbles {
   /** the last question that came back empty */
   empty: "first" | "full" | null = null;
@@ -141,6 +144,13 @@ export class CityBubbles {
   stop() {
     this.end();
     this.purpose = null;
+    this.release();
+  }
+  private release() {
+    const users = usingCopy.get(this.zone);
+    users?.delete(this);
+    if (users?.size) return;
+    usingCopy.delete(this.zone);
     bubblesDone(this.zone);
   }
   private end() {
@@ -165,8 +175,9 @@ export class CityBubbles {
         // answer) never replaces the last full bubbles
         const still = () => life === this.life && ((n === this.asked && !modes.first) || this.host.drawn() !== "full");
         if (await this.host.draw(modes, { ...ask, src }, still)) {
-          if (!modes.first && life === this.life) bubblesDone(this.zone);
-          return;
+          if (!modes.first && life === this.life) this.release();
+          // Even a full query can be answered by the bare copy while a final opens.
+          if (!modes.first || !ask.dv?.final) return;
         }
         if (have && life === this.life && n === this.asked && !this.host.last(ask.purpose)) {
           have = null;
@@ -186,6 +197,11 @@ export class CityBubbles {
     for (let tries = 0; wanted(); tries++) {
       const ask = this.newest!, last = this.host.last(ask.purpose);
       this.firstOut = true;
+      if (!last) {
+        let users = usingCopy.get(this.zone);
+        if (!users) usingCopy.set(this.zone, (users = new Set()));
+        users.add(this);
+      }
       const modes = last?.modes ?? await firstModes(ask.purpose, this.zone).catch(() => null);
       this.firstOut = false;
       if (!wanted() || (modes && await this.host.draw(modes, last ?? { ...ask, src: "" }, wanted))) break;

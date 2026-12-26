@@ -3,12 +3,11 @@
 import { isTram } from "../game/trackKinds";
 import { t as tr, tNumber } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
-import { EARTH_R, M_PER_DEG, metresBetween } from "../game/frame";
+import { M_PER_DEG, metresBetween } from "../game/frame";
 import { packToLngLat } from "../game/coords";
 import { describeIssues, roomMarks } from "../game/issues";
 import { count, length, unitMetres, unitShort } from "../game/format";
-import { getWorldFrame } from "../game/cities";
-import { askLegs, heldLegs, type CellLegs } from "./cellLegs";
+import { legsRevision, near } from "./cellLegs";
 import { stationChoice, stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
 import { modeShown } from "../game/modes";
 import { buswaysOf } from "./buswayLines";
@@ -296,41 +295,23 @@ export function nameLater(tk: Tools, look: () => Promise<string>): Naming {
   return { ticket, name: named, placed };
 }
 
-/** "12k trips within 1km" of the spot (T-412, T-1058; 1 mile in US units; a BRT station counts within the bus corridor, T-4135), from the cells behind
- * the Homes and Destinations bubbles; null until they are in. A trip with both ends inside counts
- * twice, and a spot near a zone's edge counts the viewed zone's cells only. */
-export function tripsNear(tk: Tools, lng: number, lat: number): { text: string; legs: number } | null {
-  askLegs();
-  const L = heldLegs();
-  if (!L) return null;
-  // the same answer until the pointer, the unit or the legs change: tk runs on every place()
+export function tripsNear(tk: Tools, lng: number, lat: number) {
   const bus = stationKind.peek() === "bus", r = bus ? CORRIDOR_M : unitMetres(), kept = tk.nearKept;
-  if (kept && kept.legs === L && kept.lng === lng && kept.lat === lat && kept.r === r) return kept.out;
-  const out = sumTripsNear(tk, L, lng, lat, r, bus);
-  tk.nearKept = { legs: L, lng, lat, r, out };
+  const revision = legsRevision();
+  if (kept && kept.revision === revision && kept.lng === lng && kept.lat === lat && kept.r === r) return kept.out;
+  const trips = near(lng, lat, r);
+  const out = trips && { ...trips, text: tripText(trips.legs, r, bus) };
+  tk.nearKept = { revision, lng, lat, r, out };
   return out;
 }
 
-export function sumTripsNear(_tk: Tools, L: CellLegs, lng: number, lat: number, r: number, bus = false): { text: string; legs: number } | null {
-  // the radius in world metres each way, so any frame's scale is right here
-  const f = getWorldFrame();
-  const [x, y] = f.fromLonLat(lng, lat);
-  const dLat = (r / EARTH_R) * (180 / Math.PI), dLng = dLat / Math.cos((lat * Math.PI) / 180);
-  const [ex] = f.fromLonLat(lng + dLng, lat), [, ny] = f.fromLonLat(lng, lat + dLat);
-  const rx = Math.abs(ex - x), ry = Math.abs(ny - y);
-  let sum = 0, cells = 0;
-  for (let i = 0; i < L.legs.length; i++) {
-    const dx = (L.xy[i * 2] - x) / rx, dy = (L.xy[i * 2 + 1] - y) / ry;
-    if (dx * dx + dy * dy <= 1) (sum += L.legs[i]), cells++;
-  }
-  if (!cells) return null;
+function tripText(sum: number, r: number, bus: boolean) {
   // from 50 up, two significant figures: the figure is rough by nature
   const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(sum, 1))) - 1), r2 = Math.round(sum / p) * p;
   // under 50 the exact count; a lone trip has its own singular rows
   const exact = Math.round(sum), n = sum < 50 ? tNumber(exact) : r2 >= 10000 ? count(r2) : tNumber(r2);
   const one = sum < 50 && exact === 1;
-  const text = bus ? (one ? tr("tools.nearBusOne", { distance: length(r) }) : tr("tools.nearBus", { n, distance: length(r) })) : one ? tr("tools.nearOne", { unit: unitShort() }) : tr("tools.near", { n, unit: unitShort() });
-  return { text, legs: sum };
+  return bus ? (one ? tr("tools.nearBusOne", { distance: length(r) }) : tr("tools.nearBus", { n, distance: length(r) })) : one ? tr("tools.nearOne", { unit: unitShort() }) : tr("tools.near", { n, unit: unitShort() });
 }
 
 /** The station placed last in tk session (T-312), found by its position so a rename shows. */

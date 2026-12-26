@@ -10,11 +10,14 @@ import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, getWorldFrame, widenBox, zoneBox, type CityId } from "../game/cities";
 import { ATTRACTION_KINDS, attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
-import { cellModes, cityCells, demandView, type DemandView } from "../game/demand";
+import { cellModes, cityCells, demandAskTurn, demandView, type DemandView } from "../game/demand";
 import { count } from "../game/format";
 import { language, t, tNumber } from "../i18n";
 import type { DemandDay } from "../game/days";
-import { nearbyZones } from "../game/zones";
+import { isActive } from "../game/inactiveCities";
+import { zoneFailures } from "../game/loading";
+import { demandComing } from "../ui/Spinner";
+import { nearbyZones, placeAt } from "../game/zones";
 import { display, purposeFilter, shownDay, shownDayPhrase, tool } from "../game/ui";
 import { linking } from "../game/links";
 import { touchInput } from "./touch";
@@ -157,7 +160,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     const [cells, modes] = await Promise.all([cityCells(focus ? undefined : zone), cellModes("attractions", focus ? undefined : zone)]);
     asked.delete(key);
     if (demandView.peek() !== at) { ensure(); return; }
-    if (!cells || !modes || modes.day !== day) return;
+    if (!cells || !modes || modes.noShare || modes.day !== day) return;
     if (!cellsOf.has(zone)) cellsOf.set(zone, placeIn(zone, cells.xy, cells.n));
     const out = new Map<number, Modes>();
     for (const [i, c] of cellsOf.get(zone)!) out.set(i, { train: modes.workRail[c], walk: modes.workWalk[c], drive: modes.workDrive[c], none: modes.workNone[c] });
@@ -254,6 +257,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     nearbyZones.value;
     activeCity.value;
     demandView.value;
+    demandAskTurn.value;
     shownDay.value;
     ensure();
     place();
@@ -279,6 +283,11 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     const lines = [escape(attractionName(all, i)), t("attractionMarks.visits", { visits: count(visitsOn(all.visitors[i], shownDay.peek())), when: shownDayPhrase.peek() })];
     const modes = modesAt(i), legs = modes ? modes.train + modes.walk + modes.drive + modes.none : 0;
     if (modes && legs > 0) lines.push(t("attractionMarks.byTrain", { share: tNumber(Math.round((100 * modes.train) / legs)) }), modeBar(modes.train, modes.walk, modes.drive, modes.none));
+    else if (!modes && demandComing.peek()) {
+      const id = placeAt(all.lng[i], all.lat[i]);
+      if (id && isActive(id) && !zoneFailures.peek().has(id) && (id === activeCity.peek() || nearbyZones.peek().includes(id))
+        && !modesOf.has(`${id}:${shownDay.peek()}`)) lines.push(t("commuterView.shareComing"));
+    }
     if (wikipediaMark(i) !== undefined) lines.push(t("attractionMarks.openWikipedia"));
     return lines;
   });

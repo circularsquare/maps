@@ -1,5 +1,6 @@
 // docs/demand-runtime.md "The first drawing" (T-7552). First drawings must come from the helper even when
 // the solving and focus workers never answer a question.
+import { realTimeout, within } from "./bubbleTestEnv";
 import type { CityId } from "./cities";
 import type { CellModes, DemandQueries as Wired, DemandView } from "./demand";
 import type { PurposeFilter } from "./purposes";
@@ -10,16 +11,6 @@ import type { NetworkSnapshot } from "../workers/protocol";
 const RULE = "DECISIONS.md 2026-12-23 (Anita, T-7552): a city's bubbles show within seconds, grey if need be, while trips are calculated. "
   + "Their first drawing may ask the helper worker alone, never a solving worker, and memory is no reason to undo it.";
 const fail = (what: string): never => { throw new Error(`${what}\n${RULE}`); };
-
-(globalThis as { location?: unknown }).location ??= { search: "", hash: "", href: "http://localhost/" };
-(globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
-(globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {}, createElement: () => ({ style: {} }) };
-(globalThis as { window?: unknown }).window ??= { location, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
-(globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-// a second takes 5 ms here
-const realTimeout = globalThis.setTimeout;
-globalThis.setTimeout = ((f: () => void, ms = 0) => realTimeout(f, ms / 200)) as typeof setTimeout;
-const within = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => realTimeout(() => r(null), ms))]);
 
 const { activeCity, CITIES, viewedZone } = await import("./cities");
 const { demandByDay, figuresKept, setDemandQueries } = await import("./demand");
@@ -211,10 +202,9 @@ for (const clusterFirst of [false, true]) {
   const errors: string[] = [];
   if (parts.slice(1).some((m) => m.homeRail[0])) errors.push("Purpose colors mixed regional trips into local estimates");
 
-  const { askLegs, heldLegs } = await import("../map/cellLegs");
+  const { heldLegs } = await import("../map/cellLegs");
   const flush = () => new Promise((resolve) => realTimeout(resolve, 0));
   tool.value = "station";
-  askLegs();
   await flush();
   const estimate = heldLegs()?.legs[0];
   if (!estimate) throw new Error("Missing station estimate");
@@ -223,14 +213,14 @@ for (const clusterFirst of [false, true]) {
   const work = await h.queries.purposeModes("work");
   if (work?.homeRail[0] !== parts[0].homeRail[0] + 1) errors.push("Work reused the local estimate at the final");
   tool.value = "trip";
-  askLegs();
   if (heldLegs()) errors.push("Trip tool exposed the station estimate while waiting for the final");
   await flush();
   if ((heldLegs()?.legs[0] ?? 0) <= estimate) errors.push("Trip tool missed the regional trips at the final");
   const held = heldLegs();
   h.pub.cityVersion.clear();
   h.pub.marketVersion = undefined;
-  askLegs();
+  tool.value = "select";
+  tool.value = "trip";
   await flush();
   if (heldLegs() !== held) errors.push("Changing clusters in a final view made the tools ask again");
   tool.value = "select";

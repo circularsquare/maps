@@ -4,7 +4,7 @@ import { render } from "preact";
 import { t as tr } from "../i18n";
 import { Icon } from "./icons";
 import { distance, unitMetres } from "../game/format";
-import { heldLegs } from "./cellLegs";
+import { legsRevision } from "./cellLegs";
 import { clickWaiting } from "./toolWait";
 import { metresBetween } from "../game/frame";
 import { buildLevel, besideOn, singleTrack, stationKind, tool, trackType } from "../game/ui";
@@ -123,7 +123,7 @@ function stationKey(tk: Tools, real: string | null) {
   const s = tk.overlay.renderer.stationStyle;
   return [
     tk.hover, tk.verdict(), tk.ghostSpent, real, clickWaiting(tk),
-    clickWorld(), tk.pickNet, heldLegs(), tk.lastPlaced, unitMetres(), stationKind.peek(),
+    clickWorld(), tk.pickNet, legsRevision(), tk.lastPlaced, unitMetres(), stationKind.peek(),
     tk.map.getZoom(), tk.map.getBearing(),
     s.ringPx, s.linePx, s.halfPitchPx, s.trackHalfPx, s.doubleOuterPx,
   ];
@@ -407,19 +407,24 @@ export function helpLines(tk: Tools, h: Snap, first: string | null): HTMLDivElem
   const trips = tripsNear(tk, lng, lat), kind = stationKind.peek();
   if (trips && kind) {
     const { colour, icon: kindIcon } = STATION_KINDS[kind];
-    const bar = Object.assign(document.createElement("div"), { className: "size-bar" });
-    bar.style.setProperty("--kind", colour);
-    const fill = document.createElement("i");
-    fill.style.width = `${(100 * logShare(trips.legs, NEAR_BAR_LO, NEAR_BAR_HI)).toFixed(1)}%`;
-    bar.append(fill);
-    const text = row(trips.text);
+    const waiting = trips.coming && !trips.legs;
+    const text = row(waiting ? tr("networkTips.calculating") : trips.text);
     // T-4105, T-4135: the row starts with the icon of the kind a click would place; no row names the kind
     const icon = Object.assign(document.createElement("span"), { className: "kind-icon" });
     icon.style.color = colour;
     render(Icon[kindIcon](), icon);
     text.prepend(icon);
     text.className = "near-row";
-    lines.push(text, bar);
+    lines.push(text);
+    if (!waiting) {
+      const bar = Object.assign(document.createElement("div"), { className: "size-bar" });
+      bar.style.setProperty("--kind", colour);
+      const fill = document.createElement("i");
+      fill.style.width = `${(100 * logShare(trips.legs, NEAR_BAR_LO, NEAR_BAR_HI)).toFixed(1)}%`;
+      bar.append(fill);
+      lines.push(bar);
+      if (trips.coming) lines.push(row(tr("networkTips.calculating")));
+    }
   }
   return lines;
 }

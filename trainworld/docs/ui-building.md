@@ -862,15 +862,17 @@ switch on, the track tool follows the real network the layer draws.
 - **Placement help** [T-312, T-412]: with the pointer snapped to track the tag says how far the
   spot is, in a straight line, from the station placed last in this session ("1.2 km from W 46th
   St"; nothing before the first), then roughly how many local trips there are within 1 km
-  (1 mile in US units; within 600 m, 1,970 ft, for a bus station, the bus corridor `CORRIDOR_M`, T-4135): "12k trips within 1km", two significant figures from 50 up, the exact count below that ("1 trip", "0 trips"),
+  (1 mile in US units; within 500 m, 1,640 ft, for a bus station, the bus corridor `CORRIDOR_M`, T-4135): "12k trips within 1km", two significant figures from 50 up, the exact count below that ("1 trip", "0 trips"),
   over a thin bar of its size on a log scale, empty at 1,000 and full at 1M, ticks at 10k and 100k
   (`NEAR_BAR_*` in `map/tools.ts`) [T-2271]. The count is the day shown. It is the Homes and Destinations bubbles' legs (all purposes) over the cells whose centres
-  are inside the circle, from the zone in view only; a trip with both ends inside counts twice.
-  The legs are asked for when the station tool is picked and again whenever the demand shown
-  changes, so the count is there when the pointer reaches track; while a newer solve's legs are
-  on their way the last ones received stay in use, and a failed ask is repeated 2 s later [T-2430].
+  are inside the circle. A trip with both ends inside counts twice. The station tool includes the
+  focused zone and up to three nearby zones at bubble zooms, even with bubbles off [T-7922].
+  While waiting for a zone in the circle, the tag says "Calculating trips" below the count so far,
+  or on its own if that count is zero. The first drawing gives an estimate. The last count stays
+  until its replacement arrives. With trips off, a failed load or only zones outside that set,
+  the tag omits the row if it has no count.
   A refused spot shows only the reason. Two thin rings at 1 km and
-  2 km of ground distance (0.5 and 1 km for a tram stop, T-3001; one at 600 m for a bus station), each labelled at its top, follow the spot under the ghost
+  2 km of ground distance (0.5 and 1 km for a tram stop, T-3001; one at 500 m for a bus station), each labelled at its top, follow the spot under the ghost
   (`stationRings` in `map/tools.ts`, an SVG layer, fixed grey ink at 35%).
 - **On open ground** [T-794, T-907; taken out by T-1820, back with T-3999 at players' asking; `map/stationFree.ts`]:
   with the pointer further than the snap radii from track and nodes, a ring marks the spot and the tag says "Click to

@@ -2,13 +2,13 @@
 // (`activeCity`) is the one whose boundary holds the view's centre, or lies within reach of it;
 // over dead space (T-318, `placeAt`) the focus stays and `viewedZone` is null, except while a bubble, station or trip selection holds the focus (its cell ids belong to
 // one zone, and a change of focus would clear it). The zones beside it whose boundaries are on
-// screen (`nearbyZones`, at most three, nearest first) show their bubbles too, while Homes or
-// Destinations is on and the map is not zoomed out to the one-bubble-per-city overview.
+// screen (`nearbyZones`, at most three, nearest first) load for bubbles or the station tool
+// while either is on and the map is not zoomed out to the one-bubble-per-city overview.
 
 import { batch, effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityWithin, outlinesIn, viewedZone, ZONE_REACH_M, zonesTouching } from "../game/cities";
-import { display, selection } from "../game/ui";
+import { display, selection, tool } from "../game/ui";
 import { viewCentre } from "../game/listScope";
 import { nearbyZones, onBoundaries, placeAt, ZONE_LOAD_ZOOM, zonesInBox, zonesLoadForView } from "../game/zones";
 import { OVERVIEW_ZOOM } from "./intercityView";
@@ -48,7 +48,7 @@ export function startZoneFocus(map: MlMap) {
   const nearby = () => {
     const focus = activeCity.peek();
     let next: string[] = [];
-    if (display.peek().commuters && map.getZoom() > OVERVIEW_ZOOM) {
+    if ((display.peek().commuters || tool.peek() === "station") && map.getZoom() > OVERVIEW_ZOOM) {
       const c = map.getCenter(), b = map.getBounds();
       next = zonesInBox(focus, c.lng, c.lat, b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), (id) => zoneShown(id) && isActive(id));
     }
@@ -78,6 +78,7 @@ export function startZoneFocus(map: MlMap) {
   });
   effect(() => {
     display.value.commuters;
+    tool.value;
     activeCity.value;
     inactiveCities(); // (a game's list arrives after the map's first look)
     nearby();

@@ -26,8 +26,6 @@ import { effect } from "@preact/signals";
 import { type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
-import { activeCity } from "../game/cities";
-import { demandView } from "../game/demand";
 import { metresBetween } from "../game/frame";
 import { reachOn, reachPointer, toggleReach } from "./trackReach";
 import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type RailAddPosition, type Tool } from "../game/ui";
@@ -64,7 +62,7 @@ import { type LngLatish, type Snap, type Spot, type Verdict, type Placed } from 
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
 import { checkGhost, nameAhead, stationClick, placePending, layout } from "./stationTool";
-import { askLegs, onLegsReady } from "./cellLegs";
+import { onLegsReady } from "./cellLegs";
 import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
 import { hoverPath } from "./lineToolAhead";
@@ -236,7 +234,6 @@ export class Tools {
     // T-2430: the trips near are asked for when the tool is picked and when the demand shown changes,
     // so the figure is in hand when the pointer gets to the track (and for trip-tool snapping)
     onLegsReady(() => { if (tool.peek() === "station") this.place(); });
-    effect(() => { demandView.value; activeCity.value; tool.value; askLegs(); });
     map.on("idle", () => {
       if (tool.peek() !== "station") return;
       warmStreetNames(map);
@@ -791,7 +788,7 @@ export class Tools {
    * were, so it is the name the click would have found. */
   named: { key: string; name: Promise<string> } | null = null;
   namedTimer = 0;
-  nearKept: { legs: object; lng: number; lat: number; r: number; out: { text: string; legs: number } | null } | null = null;
+  nearKept: { revision: number; lng: number; lat: number; r: number; out: { text: string; legs: number; coming: boolean } | null } | null = null;
   lastKept: { at: [number, number]; world: ReturnType<typeof clickWorld>; out: { name: string; lng: number; lat: number } | null } | null = null;
 
   // ---------------------------------------------------------------- delete (T-096)
