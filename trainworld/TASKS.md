@@ -697,7 +697,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 0.5.2's release review, by reading, new since T-7806: away from the equator the piece next to it is rebuilt and paid too when a station is near the joint, in London up to 386 m away where 240 is right. net/stations.rs anchors_at_end scales by k lengths that are already ground metres.
   - Goal: A station counts as at the joint at the same real distance everywhere
 - T-7908 [P1] {L:track-rework} Switching to exact stops keeps all of a line's trains
-  - Context: Measured by T-7902's builder, 12-26: on the typical save 10 of 49 lines lose trains at the switch (line 5: 35 to 19), and switching back doesn't return them. Likely the switch pins the end to one platform where trains turned on any; R48 allows an end open to any platform. The track lead decides; notes/T-7902.md has the figures.
+  - Context: Measured by T-7902's builder, 12-26: on the typical save 5 of 49 lines lose trains at the switch (line 5: 35 to 19), and switching back doesn't return them. Likely the switch pins the end to one platform where trains turned on any; R48 allows an end open to any platform. The track lead decides; notes/T-7902.md has the figures.
   - Goal: A line switched to exact stops, or back, keeps its trains and trains per hour
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
@@ -833,6 +833,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
+- T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use (taking, 2026-12-26, agent t7909)
+  - Context: 12-15 gave workers tools/worker_copy.py (T-6696), but a refused cp doesn't mention it. On 12-26 T-7757's builder wrote its own copy scripts instead, and others went without. Anita 12-26: 'yes can copy files. did we not do this earlier?'
+  - Goal: The refusal of cp gives the worker_copy.py command to run, and the worker rules name it
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
