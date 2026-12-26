@@ -3,6 +3,9 @@
 **After the second check (notes/T-7859-check2.md, PASS WITH FIXES); these win over the text below:**
 - The match has a direction: `take_stop` matches only when the station is a stop now and is not one in the inverse, `add_stop_in` the other way round, `toggle_stops` the exact flips, `drop_line_via` exactly the vias without that one.
 - Owed work: match only `OwedFrom::Click { first }` or `OwedFrom::Redo { first, .. }` with `later == 0` and `first + 1 == self.undo.len()`, so an owed undo never matches.
+- The put-back step is checked but never mends (`allow_mend = false`), like the hover and an undo: a line that is broken now and was running before the first click comes back by the inverse alone, never routed afresh (notes/T-7859-read-undo.md). Hover, click and undo of the click then agree.
+- `lines.rs#stop_passed` (the passed station button in the line and group panels) calls `row_back` too: a stop taken off in the panel and put back there is the same player act.
+- Two checks click the same stop twice and would now measure the put-back: `next-stop-rows` in edit-steps.mjs and the `leftReads.click` branch of incremental-state-rows.mjs. Make one harmless edit in between, or use another stop, so they measure what they did; edit-work then compares like with like on master and tree.
 
 Written 2026-12-25 for master with T-7852 in (95df2d375). Production code unchanged. Figures are WASM replays in node of the three saves, on builds from either side of the 12-24 commits and on throwaway prototypes. Rust paths are under `trainworld/sim/src/track/`. Scripts and logs: `artifacts/trainworld/scratch/t7859/`.
 
@@ -111,8 +114,10 @@ No new state is kept: no walk, no mark in `Rates`.
 ## Production files
 - trainworld/sim/src/track/world/history.rs#HistoryMode#click_undone (new)#commit_edit#commit_recorded#restore
 - trainworld/sim/src/track/wasm/edits.rs#EditHistory#commit#row_back (new)
-- trainworld/sim/src/track/wasm/lines.rs#add_stop_in#take_stop#toggle_stops
+- trainworld/sim/src/track/wasm/lines.rs#add_stop_in#take_stop#toggle_stops#stop_passed
 - trainworld/sim/src/track/wasm/vias.rs#drop_line_via
 - trainworld/sim/src/track/wasm/t1071_tests.rs#t7517_a_line_rerouted_onto_full_track_takes_nothing
 - trainworld/sim/src/track/wasm/stop_edit_tests.rs#t6972_accepted_click_after_hover_replays_its_op
+- trainworld/checks/lib/edit-steps.mjs
+- trainworld/checks/incremental-state-rows.mjs
 - trainworld/docs/track-and-service.md (one sentence)
