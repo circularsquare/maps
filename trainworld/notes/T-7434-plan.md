@@ -1,11 +1,12 @@
-# T-7434: track drawn exactly over a track with the same two ends is refused
+# T-7434: track that lies fully on top of another track is refused
 
 Written 2026-12-25 by the track lead; her last word is the top one below. One landing, Claude Sonnet, budget row "Trip figures, sim". P3, after T-7868, not for 0.5.2. Plan check 12-25: PASS WITH FIXES (`notes/T-7434-check.md`), all in below.
 
 ## Anita's words
 
 - 12-25, shown the second single lying on the first: "ok i think this should reject. i dont think we should have a track with the exact same endpoints as another track."
-- 12-25, after that: "in general we might want to avoid track being drawn directly over each other cuz its confusing / not interpretable by the player and it does not reflect reality." So the test is lying in the same place. Two tracks with the same two ends that go different ways stay allowed (told to her).
+- 12-25, after that: "in general we might want to avoid track being drawn directly over each other cuz its confusing / not interpretable by the player and it does not reflect reality." So the test is lying in the same place. Then: "my issue is just with if they actually like fully overlap. if they have same endpoitns but curve differently thats totally fine." and "its not really about endpoitns".
+- **The rule is about lying in the same place, never about endpoints.** The shared ends only explain why today's check misses this case. Comments, test names and the report say "on top of", not "same ends".
 - Goal Track 4, her list of what is refused: "it runs directly over an identical track". So this is a miss in the check, and no new refusal.
 - 12-25, on + beside a single that splits into a double: joining is "kinda on the plyaer". + stays as it is, with loose ends. The design for joining (version A, 12-19) is in this file's first version, 3ca702d1a.
 
