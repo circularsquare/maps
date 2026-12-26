@@ -38,7 +38,7 @@ Successor: `reports.py register <your session id>` at takeover, else builders' r
 - Fits: "accepting coutnries urself with these conditions is fine yes. in general, not jsut for today." Her 1.2 factor comes after everything else fits; don't bring it up.
 - World data edits no code ("yes lets bolck world data from editing code and leave scratch unblocked"); workers do. Models: no Fable; Helium where we used Sonnet; Astra for close checks maybe.
 - Changelog: "please dont put stuff in changelog without thinking about it". Tasks: "most drops should require thought". The Windows watchdog task stays off without her word. Nigeria isn't a priority.
-- **With her, unanswered**: OK to add a 0.5.2 changelog line on fewer trips between nearby cities in eight countries (CR NI PY SV AM GE TJ KG) and more in AR IQ AF (asked 12-26). She won't write to the players Baltin and Spain (12-26: "i think it sok i wont write to those players"); don't ask again. **Tell her world data things only** (12-26: "remember ur world orch so u dont have to tell me about stuff that doesnt have to do with world data").
+- **With her, unanswered**: nothing. The 0.5.2 changelog line on trips between nearby cities is in with her yes (c1179). She won't write to the players Baltin and Spain (12-26: "i think it sok i wont write to those players"); don't ask again. **Tell her world data things only** (12-26: "remember ur world orch so u dont have to tell me about stuff that doesnt have to do with world data").
 
 ## Keep
 
