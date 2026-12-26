@@ -113,7 +113,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7873 [P2] {L:loading} Demand circles keep their last colors while calculating
+- T-7873 [P2] {L:loading} Demand circles keep their last colors while calculating (taking, 2026-12-25, agent t7873)
   - Context: Anita, 12-25, on 8800: circles turn gray more while calculating; where live still showed the last colors she wants them back. Since T-7552 (unpublished) only the last 6 cities keep theirs; others seen before, and purposes seen before, go gray.
   - Goal: A city or purpose seen before keeps its last colors until the new ones come; gray only where there were none
   - Other: Plan: notes/T-7873-plan.md; must be in 0.5.2
@@ -241,6 +241,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Read in code 12-25 beside T-7871, not tried: map/lineAhead.ts (undoAhead, warmUndo) reads the older network's strokes from game/pending.ts after the newer network was written into the same arrays. A player might see a wrong preview for a moment.
   - Goal: The preview an undo shows at once matches the network that follows
   - Other: notes/T-7871.md; after T-7871
+- T-7875 [P3] {L:small-fixes} Three track menu switches move into Advanced
+  - Context: Anita, 12-25: clear out the default track menu. The ramp switch, keep placing and the color by distance eyedropper go into Advanced, left of the Tracks control, where there is room. Whenever.
+  - Goal: The default track menu has level, price, type, count and snaps; the three switches sit in Advanced and work as before
+  - Other: ToolBar.tsx TrackBar, AdvancedSettings; docs/ui-building.md; checks/lib/actions.mjs opens Advanced first
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -723,10 +727,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} Detours on old saves, landings 2 and 3
   - Context: Landing 1 is in. Landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). Landing 3: a running line with a detour in a save from 0.5 on is routed again once, on existing track only. See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7860 [P3] {L:track-rework} Repairing a broken line gives no takes another way warning (taking, 2026-12-25, agent t7860)
-  - Context: Found 12-25 trying 8800: turning one-way track back to two-way says 'Line 2 takes another way' though the line is broken and the change repairs it. Split from T-7751 by the track lead's plan.
-  - Goal: A direction change that repairs a line lists no effect on it
-  - Other: Plan: notes/T-7751-ways-plan.md
 - T-7862 [P2] {L:track-rework} The one-way hint points to the Direction view
   - Context: Anita, 12-25, after the gap tour: 'let trains run both ways there' is a poor hint, since often the track should be flipped. She wants it to send the player to the Direction view to see the problem.
   - Goal: A line broken by one-way track suggests changing track direction in Direction view
