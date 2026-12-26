@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-26 00:10 (orchestrator, answering t7520's question 1):** Yes to all of it: one 2-core build to your scratch folder with the existing WASM, packs mounted rather than copied, one check that New York opens and its trip figures match. Keep the probe in your scratch folder, not in checks/, and delete the build after counting. I'm checking for leftover holds. Question: "Stopped t7520-before with Ctrl-C and pid 1788 is gone. Please check for any leftover hold or claim. For one 2-core build, I propose checks/t7520-probe.mjs calling Vite build with existing WASM to scratch, skipping the packs copy via serveStatic mounts, then checking NYC there. No perf_bench. OK?"
 
+**Call made mid-build, 12-26 00:14 (orchestrator, to t7520):** Right to stop at the refusal: the scratch probe stays refused, don't run it or build another way. Finish with what your brief allows: gates, and one ordinary game run through checks/play.mjs in your tree (New York opens, its trip figures match master's, a saved game opens). The built game and the download sizes are the landing's own step in the plan (corridor file remade, built game checked), so leave those out and say in the report exactly what the landing has to count. Also: does the demand cache key change mean every player's kept results are thrown away once? Say it in one line.
+
 ## Context
 
 Anita, 12-22: could players download less? Yes: about 10 MB less in any game with market data, figures the same, on
