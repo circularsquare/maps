@@ -104,6 +104,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7914 [P1] {L:loading} Opening a big save shows demand bubbles while it calculates (taking, 2026-12-26, agent t7914)
   - Context: Anita 12-26, 8800 on 0ceb3fcca, a big save: no demand bubbles at all until the loading bar was full ('this is a downgrade'). T-7552 (12-23) made them show within seconds, gray first; T-7873 (0415d81d2, 12-25) made them keep their last colors, gray only where there were none. 0.5.2 waits for this.
   - Goal: Opening any save shows bubbles within seconds, as early as in 0.5.1.1 or earlier
+- T-7915 [P1] {L:loading} The release smoke fails when demand bubbles come late
+  - Context: Anita 12-26: 'im just not really seeing bubbles. this is really annoying. this has happened like at least 5 times where you guys have sped up bubbles showing up and then some change makes them slow again.' smoke.mjs only checks that bubbles exist, never when. DECISIONS 2026-12-23 (T-7552): always within seconds. 0.5.2 waits for this.
+  - Goal: Smoke times first bubbles on first opening, reopening and panning mid-calculation, and fails when late
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
