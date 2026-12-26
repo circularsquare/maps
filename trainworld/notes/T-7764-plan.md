@@ -712,3 +712,9 @@ watch are step 3 and the return search for old saves.
 Nothing.
 
 VERDICT: simplest
+
+## Production files
+
+What is left after 2867ce9a0: the last step of t7526, whose old expected result R44 replaces (a shift-click at a one-way station is refused and changes nothing).
+
+- trainworld/sim/src/track/wasm/conns_tests.rs#t7526_a_04_stop_on_one_way_track_stays_one_way
