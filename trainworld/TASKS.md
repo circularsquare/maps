@@ -101,6 +101,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
+- T-7914 [P1] {L:loading} Opening a big save shows demand bubbles while it calculates
+  - Context: Anita 12-26, 8800 on 0ceb3fcca, a big save: no demand bubbles at all until the loading bar was full ('this is a downgrade'). T-7552 (12-23) made them show within seconds, gray first; T-7873 (0415d81d2, 12-25) made them keep their last colors, gray only where there were none. 0.5.2 waits for this.
+  - Goal: Opening any save shows bubbles within seconds, as early as in 0.5.1.1 or earlier
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -825,9 +828,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use
   - Context: 12-15 gave workers tools/worker_copy.py (T-6696), but a refused cp doesn't mention it. On 12-26 T-7757's builder wrote its own copy scripts instead, and others went without. Anita 12-26: 'yes can copy files. did we not do this earlier?'
   - Goal: The refusal of cp gives the worker_copy.py command to run, and the worker rules name it
-- T-7913 [P1] {L:checks} riders_check builds the live version's older city data again
-  - Context: 0.5.2's riders check fails while building the live freeze 20261223-183010: vite.config.ts refuses an outlines.json without clear shapes (T-5907, 12-24), which only the map's shade needs. Before that it died printing a check mark to a cp1252 log (tools/progress.py run_child).
-  - Goal: riders_check compares a freeze with the live one, whatever new map-only file the code wants
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
