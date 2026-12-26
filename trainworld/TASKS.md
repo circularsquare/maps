@@ -863,6 +863,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
+- T-7870 [P2] {L:checks} Parking leaves a tree alone while a run uses it
+  - Context: 12-25 20:55: the watch began to park t7806 ('ENOTEMPTY') while the landing agent's full Rust run was starting in it; the build folder went missing and the run was recorded as master not compiling, which held up landings. Parking judges by the last write an hour ago.
+  - Goal: A tree with a running process or core claim is never parked
+  - Other: agent-tree.mjs park, board/watch.py
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
