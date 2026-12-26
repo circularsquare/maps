@@ -16,3 +16,13 @@ One fresh reader read all eight plans against the code (read only, nothing run).
 | 9 | T-4486's own monorail switch (`MONORAIL_ON`, `?monorail=1`) | Yes: `nextRules()`; T-4486's plan is rewritten for landing 10's second part |
 
 Nothing to change in T-7694 (the switch), T-7924 (monorail drawn) and landing 4 parts A and C.
+
+## T-7930, boats in the type table: the design (12-26)
+
+Built after landing 4 (T-7928), whose three parts rewrite the same code; the full plan is written then, against that code.
+
+- Three more rows in `TRAIN_TYPES`: small, medium and large boat. A boat is one car (`max_cars` 1) with `riders_scale` 1, 2 and 8, so T-7595's `car_crush` and part C's `line_stands` answer for it with no boat case. Top speed 65, 45, 45; stops 60, 60, 300 s; turning 300, 300, 1,200 s;
+  running cost a boat-km in `run_train_km`; fleets 5, 3, 6. `ferry::Boat` keeps its save code, its drawn length and which row it is.
+- Acceleration and braking 0.15 m/s² in today's rows. In the next set's (hers, 12-24): small 0.25, medium 0.2, large 0.15.
+- A ferry's run comes from the trains' run calculator with the row's `Motion`; ferry.rs's `accel`, `brake`, `segment` and `profile` go (about 90 lines). Today's ferry times move by at most a rounding, and for small boats by about 0.4 s each time they pass 60 km/h: to be measured on the typical save, and named in the report.
+- The app's own copies go: `BOATS` in game/boats.ts reads the generated rows.
