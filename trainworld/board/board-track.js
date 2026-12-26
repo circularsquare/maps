@@ -38,8 +38,8 @@ function trackCard(t, m, q) {
   const min = trackMinutes(t);
   const planned = m.tr.planned.includes(t.id);
   const runText = agent
-    ? (agent.stage === 'between' && agent.reported ? `between runs, reported ${ago(agent.reported)}`
-      : `${(agent.stage_label || 'running').toLowerCase()}${agent.started ? ` ${ago(agent.started)}` : ''}`)
+    ? `${(agent.stage_label || 'running').toLowerCase()}${agent.reported ? `, reported ${ago(agent.reported)}`
+      : agent.started ? ` ${ago(agent.started)}` : ''}`
     : null;
   card.append(...[el('div', { class: 'tv-tags' },
     el('span', { class: `tv-plan${planned ? ' yes' : ''}` }, planned ? 'Planned' : 'No plan'),

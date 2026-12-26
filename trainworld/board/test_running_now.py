@@ -150,6 +150,53 @@ class RunningNowTests(unittest.TestCase):
         for excluded in ("T-108", "T-109", "T-110", "T-999"):
             self.assertNotIn(excluded, by_task)
 
+    def _row_after(self, handback=None, resumed=False, quiet_min=0):
+        """The Running now row of a builder on T-101: its guard.log, and the report it handed back if any."""
+        t0 = time.time() - 3600
+        run = self.maps / "artifacts" / "trainworld" / "claude" / "builders" / "t101-1"
+        run.mkdir(parents=True, exist_ok=True)
+        (run / "state.json").write_text(json.dumps({"name": "t101", "kind": "builder", "tree": "t101", "task": "T-101",
+                                                    "started": time.strftime(LOCAL, time.localtime(t0))}), encoding="utf-8")
+        stamp = lambda s: time.strftime(LOCAL, time.localtime(s))
+        lines = [f"{stamp(time.time() - quiet_min * 60)} Bash allow x"]
+        if handback:
+            lines = [f"{stamp(t0 + 60)} SubagentHandback allow "]
+            folder = self.root / "notes" / "agent-reports"
+            folder.mkdir(parents=True, exist_ok=True)
+            at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0 + 60))
+            (folder / "r-1.json").write_text(json.dumps({"name": "t101", "at": at, "text": handback}), encoding="utf-8")
+        if resumed:
+            lines.append(f"{stamp(time.time())} Bash allow x")
+        (run / "guard.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        row = {"name": "t101", "task": "T-101", "tree": "t101",
+               "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0))}
+        live = build.filter_live_agents([row], root=self.root)
+        rows = build.build_running(live, [row], self.tasks_by_id, [], None, root=self.root, procs=[])
+        return rows[0]["stage_label"]
+
+    def test_handed_back_paused_says_paused(self):
+        self.assertEqual(self._row_after("Paused: half done.\nFate: left: the rest\nEND OF REPORT"), "Paused")
+
+    def test_waiting_for_its_landing_says_between_runs(self):
+        self.assertEqual(self._row_after("Done.\nFate: done\nEND OF REPORT"), "Between runs")
+
+    def test_running_but_quiet_says_building(self):
+        self.assertEqual(self._row_after(quiet_min=8), "Building")
+
+    def test_resumed_after_a_handback_says_building(self):
+        self.assertEqual(self._row_after("Paused.\nFate: left: x", resumed=True), "Building")
+
+    def test_rows_are_short(self):
+        coded = "eyJh" * 100
+        self.assertEqual(build.short(f"open C:\\maps\\trainworld\\tools\\perf_bench.mjs {coded} C:/maps/o.json"),
+                         "open perf_bench.mjs o.json")
+        self.assertEqual(build.short("Running now on the board stays short, whatever the riders/day or the text of a claim says"),
+                         "Running now on the board stays short, whatever the…")
+
+        claim = {"name": "benchhold", "pid": 7, "note": f"bench hold: node trainworld/tools/perf_bench.mjs open {coded} o"}
+        rows = build.build_running([], [], self.tasks_by_id, [], {"claims": [claim]}, root=self.root, procs=[])
+        self.assertEqual((rows[0]["doing"], rows[0]["full"]), ("speed test: perf_bench open", claim["note"]))
+
     def test_figures_from_process_list_is_measuring(self):
         procs = ["5001 python trainworld/tools/agent_cargo.py --tree t106 figures --zones nyc"]
         running = build.build_running([], [], self.tasks_by_id, [{"name": "t106", "main": False}], None,

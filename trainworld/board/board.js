@@ -658,7 +658,7 @@ function renderStrip() {
     const doing = a.doing || '';
     const g = !a.task ? null : groups.find((x) => x.task === a.task && x.stage === stage && x.doing === doing && x.tree === a.tree && x.readonly === a.readonly);
     if (g) g.names.push(a.name);
-    else groups.push({ task: a.task, topic: a.topic || '', stage, stageLabel, doing, tree: a.tree, readonly: a.readonly, started: a.started, reported: a.reported || '', age: a.age || '', names: [a.name] });
+    else groups.push({ task: a.task, topic: a.topic || '', full: a.full || null, stage, stageLabel, doing, tree: a.tree, readonly: a.readonly, started: a.started, reported: a.reported || '', age: a.age || '', names: [a.name] });
   }
   strip.append(row(`Running now ${running.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
     groups.length ? groups.map((g) => {
@@ -667,12 +667,12 @@ function renderStrip() {
         ? el('span', { class: 'time' }, ` reported ${ago(g.reported)}`)
         : (g.started ? el('span', { class: 'time' }, ` ${ago(g.started)}`) : (g.age ? el('span', { class: 'time' }, ` ${g.age}`) : null));
       if (g.stage === 'helper' && !g.task) {
-        return el('span', { class: 'sitem agent' }, badge, ' ', el('b', {}, `helper: ${g.topic || g.names.join(', ')}`), timing);
+        return el('span', { class: 'sitem agent' }, badge, ' ', el('b', { title: g.full }, `helper: ${g.topic || g.names.join(', ')}`), timing);
       }
       return el('span', { class: 'sitem agent' },
         badge, ' ',
         el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
-        g.doing ? el('span', { class: 'doing' }, ' ', rich(g.doing)) : null,
+        g.doing ? el('span', { class: 'doing', title: g.full }, ' ', rich(g.doing)) : null,
         g.tree ? el('span', { class: 'time' }, ` in ${g.tree}`) : null,
         g.readonly ? el('span', { class: 'time' }, ` ${g.readonly}, not counted`) : null,
         timing);

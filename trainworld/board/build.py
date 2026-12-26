@@ -23,6 +23,7 @@ sys.path.insert(0, str(TW / "tools"))
 
 import handoff  # noqa: E402
 import helpers as board_helpers  # noqa: E402
+import reports  # noqa: E402
 import run_history  # noqa: E402
 import tasks as task_tool  # noqa: E402
 import twpaths  # noqa: E402
@@ -249,9 +250,11 @@ def git_head():
 
 
 def filter_live_agents(agents, root=TW, alive_fn=None, runs=None):
-    """Drop board agents whose matching runner state.json is non-'running' or whose PID is dead."""
+    """Drop board agents whose run is not running: a runner by its state.json and PID, a builder by its open session."""
     if not agents:
         return []
+    if runs is None:
+        runs = run_history.runner_runs(str(root), run_history.ALL_RUN_DIRS)
     stale = run_history.stale_runner_agents(str(root), agents, alive_fn=alive_fn, runs=runs)
     return [a for a in agents if a.get("name") not in stale]
 
@@ -398,6 +401,9 @@ def _measuring_items(cores_data, procs, open_trees, raw_agents, tasks_by_id):
             "doing": note or cname,
             "age": str(c.get("age") or ""),
         })
+        # bench_hold.ps1 notes the whole command; the row names the test, the hover keeps the command
+        if m := re.match(r"bench hold: .*?([\w-]+)\.(?:mjs|js|py|ps1)\b\"?( [a-z][a-z-]*(?!\S))?", note):
+            out[-1].update(doing=f"speed test: {m.group(1)}{m.group(2) or ''}", full=note)
     # Figure diffs run via agent_cargo.py figures (no edit to agent_cargo.py needed)
     if procs:
         seen_cmds = set()
@@ -470,6 +476,45 @@ def _agent_doing(a, tasks_by_id):
     return str(a.get("no_task") or "")
 
 
+ROW_CHARS = 60
+
+
+def short(text):
+    """A Running now row's text on one line: paths as their file names, no coded arguments, cut at a word."""
+    words = []
+    for w in str(text or "").split():
+        if "\\" in w or w.count("/") > 1 or re.search(r"/.*\.[A-Za-z]\w{0,4}\W*$", w):
+            w = re.split(r"[\\/]", w.rstrip("\\/"))[-1]
+        if len(w) <= 32:
+            words.append(w)
+    s = " ".join(words)
+    if len(s) <= ROW_CHARS:
+        return s
+    return s[:ROW_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:.(") + "…"
+
+
+def _last_reports(root, rows):
+    """{board row name: its latest agent report since the row was made}."""
+    since = {a.get("name"): run_history.iso_epoch(a.get("started")) or 0 for a in rows}
+    box, out = reports.Box(str(root)), {}
+    for folder in (box.dir, box.readdir):
+        if not os.path.isdir(folder):
+            continue
+        with os.scandir(folder) as entries:
+            for e in entries:
+                # thousands are kept: only files young enough to matter are opened
+                if not e.name.startswith("r-") or e.stat().st_mtime < min(since.values()):
+                    continue
+                try:
+                    r = json.loads(Path(e.path).read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                name, at = r.get("name"), run_history.iso_epoch(r.get("at"))
+                if name in since and at and at >= since[name] and at >= (run_history.iso_epoch(out.get(name, {}).get("at")) or 0):
+                    out[name] = r
+    return out
+
+
 def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, procs=None,
                   runs=None, ends=None):
     """Display-only unified list of everything being worked on across the 8 approved stages (T-6008)."""
@@ -506,24 +551,28 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
             item["readonly"] = ro
         items.append(item)
 
-    # Stage 2 (Between runs): board-live.json rows that filter_live_agents dropped (launched, not released/landed)
+    # Stage 2 (not running): board-live.json rows that filter_live_agents dropped (launched, not released/landed).
+    # "Between runs" is the work waiting for its landing; anything else that stopped is paused.
     dropped = [a for a in (raw_agents or []) if a.get("name") not in live_names]
     if dropped:
         if runs is None:
-            runs = run_history.runner_runs(str(root))
+            runs = run_history.runner_runs(str(root), run_history.ALL_RUN_DIRS)
+        reports_by_name = _last_reports(root, dropped)
         for a in dropped:
             task = str(a.get("task") or "")
             tids = TASK_TOKEN_RE.findall(task)
             if tids and not any(tid in tasks_by_id and not _is_waiting(tasks_by_id, tid, ends) for tid in tids):
                 continue
             latest = run_history._latest_runner(a, runs)
-            reported = _local_to_iso((latest or {}).get("ended") or (latest or {}).get("started")) or str(a.get("started") or "")
+            report = reports_by_name.get(a.get("name")) or {}
+            reported = report.get("at") or _local_to_iso((latest or {}).get("ended"))
+            done = re.search(r"^Fate: done\s*$", str(report.get("text") or ""), re.M)
             items.append({
                 "name": str(a.get("name") or ""),
                 "task": task,
                 "tree": str(a.get("tree") or ""),
                 "stage": "between",
-                "stage_label": STAGE_LABEL["between"],
+                "stage_label": STAGE_LABEL["between"] if done else "Paused",
                 "doing": _agent_doing(a, tasks_by_id),
                 "started": str(a.get("started") or ""),
                 "reported": reported,
@@ -561,6 +610,10 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
             out.append(it)
 
     out.sort(key=lambda it: (STAGE_RANK[it["stage"]], it.get("started") or it.get("reported") or "", it["name"]))
+    for it in out:
+        for key in ("doing", "topic"):
+            if (whole := it.get(key)) and (cut := short(whole)) != whole:
+                it[key], it["full"] = cut, whole
     return out
 
 
@@ -607,7 +660,8 @@ def main():
     live_root = live_path.parents[1] if live_path.parent.name == "notes" else live_path.parent
     raw_agents = live.get("agents") or []
     run_sources = run_history.sources(str(live_root))
-    agents = filter_live_agents(raw_agents, root=live_root, runs=run_sources["runners"])
+    runs = run_history.runner_runs(str(live_root), run_history.ALL_RUN_DIRS)
+    agents = filter_live_agents(raw_agents, root=live_root, runs=runs)
     wt = worktrees()
     co = cores()
     queue = rebuild_queue()
@@ -617,7 +671,7 @@ def main():
                              heads=heads, ask_rows=asks)
     tasks = parse_tasks(tasks_text, ends)
     tasks_by_id = {t["id"]: t for t in tasks}
-    running = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root, runs=run_sources["runners"], ends=ends)
+    running = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root, runs=runs, ends=ends)
     busy, task_stage = {}, {}
     for a in agents:
         for tid in TASK_TOKEN_RE.findall(str(a.get("task", ""))):
