@@ -710,6 +710,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found 12-25 trying 8800: turning one-way track back to two-way says 'Line 2 takes another way' though the line is broken and the change repairs it. Split from T-7751 by the track lead's plan.
   - Goal: A direction change that repairs a line lists no effect on it
   - Other: Plan: notes/T-7751-ways-plan.md
+- T-7862 [P2] {L:track-rework} The one-way hint points to the Direction view
+  - Context: Anita, 12-25, after the gap tour: 'let trains run both ways there' is a poor hint, since often the track should be flipped. She wants it to send the player to the Direction view to see the problem.
+  - Goal: A line broken by one-way track suggests changing track direction in Direction view
+  - Other: Plan: notes/T-7862.md; must be in 0.5.2
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
