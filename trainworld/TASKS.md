@@ -954,14 +954,14 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
-- T-7797 [P3] {L:world-rebuild} Zone files carry the nearby share of trips abroad (taking, 2026-12-26, agent t7797)
-  - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing B of trips abroad (T-6730), world data's. Adds near_open to the zone files and rows; nothing reads it yet, so it moves no trip.
+- T-7797 [P3] {L:world-rebuild} Zone files carry the nearby share of trips abroad
+  - Context: Code in, every live zone file has the number (12-26); the new rows equal master's in all 4,944 but for it and the retired dep. They wait beside master until 0.5.2's commit is chosen (Trainworld's word). Left: put them on master, a freeze with H2's (it measures 117 countries again), and market_check.py's pass for a world without it goes.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
   - Other: Plan: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze, after 0.5.2's final freeze
-- T-7798 [P3] {L:world-rebuild} {after:T-7797} The border fit uses the agreed rule for trips abroad
+- T-7798 [P3] {L:world-rebuild} The border fit uses the agreed rule for trips abroad
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). The plan is final and checked (2c5185b1e, 12-25): 0.3 on nearby trips, no ceiling at GTMD's all visits, totals to hit 11.88M and 10.38M a day. Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
   - Goal: The fit gives the numbers per country pair that the switch will read
-  - Other: notes/T-6730-plan.md section A3. Closed borders: real figure 0, no factor of their own; nothing after the 1.2, with a test (Anita 12-25)
+  - Other: Plan: notes/T-6730-plan.md section A3. Closed borders: real figure 0, no factor of their own; nothing after the 1.2, with a test (Anita 12-25)
 - T-7840 [P3] {L:world-rebuild} {after:T-6846} Holiday visitors arrive at the hotels inside a zone
   - Context: Anita 12-25: 'ok, if u think its easy. if it tunrs out to be hard we dont have to do it urgently.' Hotels choose the 6 km zone, but inside it arrivals follow people and jobs, 1-2 km off around Disney World. Zone files get rooms by square; the sim reads one arriving share per square.
   - Goal: In Orlando's hotel zones, holiday arrivals follow hotel rooms; ordinary arrivals and all totals are unchanged

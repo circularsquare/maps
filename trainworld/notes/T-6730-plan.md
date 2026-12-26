@@ -213,15 +213,15 @@ One game run each: D, the sandbox case above; F, the country view of Norway or G
 
 ## Production files
 
-The landing under way only (B, T-7797): the launch holds every file named here. The next landing's list moves up when it starts.
+The landing under way only (A3, T-7798): the launch holds every file named here. The next landing's list moves up when it starts. B landed e4f92034a.
 
-- B: `pipeline/market_zones.py#build#_main` and `near_open` (new), `sim/src/demand/intercity.rs#ZoneRaw#ZoneIn#Place#Row`, `sim/src/demand/intercity/build.rs#build_for#world_rows_for`, `checks/market_check.py`
+- A3: `pipeline/border_fit.py`, `pipeline/test_border_fit.py`, `tools/gtmdview_plan.py`, `pipeline/market_zones.py` (the `fh` function, shared)
 
 ## Files of the later landings
 
+- After A3, the orchestrator's run writes `pipeline/border_factors.json` and `tools/gtmdview/plan-countries.json`
 - D: `app/src/workers/saveFile.ts#savedBorders`, `app/src/workers/clock.worker.ts` (the `border` op), `app/src/game/borderMults.ts#stepBorder#ratioOf#NO_BORDER`, `app/src/game/marketRule.ts#border#borderLong`, `app/src/ui/inspector/CountryView.tsx#CountryView`,
   `sim/src/demand/intercity/borders.rs#long_b`, `sim/src/demand/intercity/t4632.rs`, `docs/ui-inspectors.md`
-- A3: `pipeline/border_fit.py`, `pipeline/test_border_fit.py`, `tools/gtmdview_plan.py`, `pipeline/market_zones.py` (the `fh` function, shared), `pipeline/border_factors.json` and `tools/gtmdview/plan-countries.json` (the orchestrator's run)
 - F: `sim/src/demand/intercity.rs#Rule#pair_floor#border_factor#longhaul_defaults#pair_rule`, `intercity/build.rs#build_for`, `intercity/market.rs`, `intercity/borders.rs#Borders::of#long_b#rule_b#near_scale`, `intercity/corridor_file.rs#TripPrep`, `intercity/selection.rs`, `intercity/api.rs#place_trip_bands`,
   `app/src/game/marketRule.ts`, `app/src/game/borderMults.ts#ownFactor`, `pipeline/market_zones.py#assign_places` and its rows step (`fx`, `tx`, the list's shares), `pipeline/borders.py#long_factor#long_pair_floor`, `pipeline/longhaul.json`, `checks/t1148-market-rule.mjs`, `checks/market_check.py`, `pipeline/market_zones.py#Field#build`, `pipeline/longtrip_fit.py`, `pipeline/test_longtrip_fit.py`, `pipeline/border_fit.py`, `pipeline/test_border_fit.py`, `pipeline/longhaul_fit.py`, `tools/demandview/helper.py`, the tests above, the docs below
 - G: `tools/gtmdview_plan.py`, `pipeline/market_zones.py#_main`
