@@ -104,8 +104,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7918 [P2] {L:loading} Nothing else on the map waits for a loading save
   - Context: notes/T-7914-loading.md, rows 2 and 4 to 7 (1 and 3 are in T-7914): no early figures for the city in view since T-7305 (memory against time, needs a perf_bench run), neighbouring cities without bubbles, Traffic widths, status tag hiding terrain errors, zone bars. Anita 12-26: the loading card doesn't cover the map.
   - Goal: While a save loads, the map and tags show what they can as soon as it's known
-- T-7919 [P1] {L:loading} Colored bubbles come early when a save opens (taking, 2026-12-26, agent t7919)
-  - Context: Anita 12-26: 'why can we not have the colors early?', then 'ok, option 1': the update after 0.5.2. T-7305 (12-21) stopped the one-city solve during a load. Plan with two steps, measured apart: notes/T-7919.md. The smoke's color limit on a first opening (T-7915) comes back with it.
+- T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
+  - Context: Step 1 is in (typical save: colors at 43 s where master took 63, the final at 61 s on both). Left: the smoke's color limit on a first opening (measured 41 s on 3 cores), then step 2 of notes/T-7919.md if its numbers call for it.
   - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
 - T-7920 [P2] {L:loading} A second save never gets the first one's numbers
   - Context: Review of T-7914 (12-26), by reading: figures stay in memory when a save is opened over another without a reload, and many readers don't check whose they are; the old riders also reach the new game's trains. Older than T-7914. 0.5.2 keeps the map blank there, as live. Review: artifacts/trainworld/review/t7914-T-7914-direct2-neon.md, problems 1 to 4.
@@ -156,10 +156,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
-  - Context: Nothing left to build: landing 2 of 2 is in. To close; T-7805 and T-7778 stay open for what it doesn't cover.
-  - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
-  - Other: notes/T-7777-plan.md; T-7744 keeps the loops
 - T-7778 [P2] {L:edit-speed} A platform click for a stop is quick
   - Context: Pointing is quick since T-7724, but a platform click still prices every place where one side can't reach its platform: big save, line 50 at 4991, about 60 s for two clicks (one-way station); line 28 at 621, about 1,000 searches and 70 s a click with Auto-build off (T-7727, 12-25). The same on master before T-7727.
   - Goal: On the big save, a platform click answers in under about 2 seconds on either side, same result
@@ -168,7 +164,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-7589's review (r-9a59ccf6), by reading: every edit anywhere on the map rebuilds each line that stops at a one-way platform (Network::back_watch), though the rule says only edits nearby. Not measured.
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7805 [P2] {L:edit-speed} {after:T-7777} {after:T-7727} Pointing a waypoint at unused track is quick
+- T-7805 [P2] {L:edit-speed} {after:T-7727} Pointing a waypoint at unused track is quick
   - Context: On the big save, pointing at track the line doesn't use still takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075), on master too. It holds up clicks. T-7777 made track the line uses quick.
   - Goal: Such a hover answers in under about 2 seconds, with the same answer
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -176,7 +172,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
-- T-7935 [P2] {L:edit-speed} A stop click that lays a crossover is quick
+- T-7935 [P2] {L:edit-speed} A stop click that lays a crossover is quick (taking, 2026-12-26, agent t7935)
   - Context: Connor's Boston, line 50 at station 4991, automatic crossovers on (the default): an ordinary stop click takes 22 s, 0.3 s with them off. Nearly all of it is laying the crossover: half searches, half working the network out again after each. Track lead traces it and writes the plan.
   - Goal: Such a click answers in under about 2 seconds, with the same answer
   - Other: to repeat: node artifacts/trainworld/scratch/t7912lead/pclick.mjs connor 50:4991:0:1
@@ -384,7 +380,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 3 of the new modes plan (T-7581): how quickly a train speeds up is one number for all. It becomes a factor per type, 1.0 for all at first, so run times stay the same until the new numbers come.
   - Goal: A type's acceleration factor changes its run times, and at 1.0 every line runs as before
   - Other: Plan: notes/T-7692-plan.md
-- T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6
+- T-7694 [P2] {L:other-modes} {goal:T6} One switch hides the new modes until 0.6 (taking, 2026-12-26, agent t7694)
   - Context: Anita 12-24: new modes go out as 0.6, and before that 'we can just hide the new modes part so that people cant actually build any of this stuff'. Hiding buttons doesn't cover changed prices and speeds, so one set of rules is picked at start: today's in published builds, the new ones at their own address on 8800.
   - Goal: Published games keep today's modes, prices and speeds, and the new ones can be played on 8800
   - Other: Plan: notes/T-7694-plan.md; after T-7780. T-7595 waits for it
@@ -679,9 +675,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
   - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
   - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
-- T-7906 [P1] {L:track-rework} One-way track under a two-track station keeps its lines running
-  - Context: Nothing left to build: landed with the full run. To close.
-  - Goal: The way back moves to the station's other track, as in 0.5.1.1, whichever way track 1 points
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
