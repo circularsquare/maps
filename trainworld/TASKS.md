@@ -53,10 +53,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
-- T-7813 [P3] {L:world-tooling} The unused near-line fade is gone from the commute solve (taking, 2026-12-26, agent t7813)
-  - Context: Left from T-7709; a sim change, so the trainworld orchestrator's. A fade for trips near the line between two regions of one country never applies, but its code, settings and tests remain. About 45-60 minutes. Land it with no solve staged, just before a planned market step: every row is redone after it. World data picks the date.
-  - Goal: The solve has one rule inside a country, with no fade code or settings left, and gives the same trips
-  - Other: notes/T-7709-plan.md 'Follow-up B'
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: You, 12-24: "maybe we could do mauritania/senegal/mali, that area? + libya", with the Gambia and Guinea-Bissau. Being planned. Done: Pakistan, Bangladesh, Afghanistan, the Caucasus, Central Asia, Mongolia. Then Nepal, Bhutan and Sri Lanka (you, 12-24). Still missing: the rest of Africa, Yemen, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Libya, Senegal, the Gambia, Guinea-Bissau, Mauritania and Mali, then Nepal, Bhutan and Sri Lanka.
@@ -107,13 +103,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
   - Context: Step 1 is in (typical save: colors at 43 s where master took 63, the final at 61 s on both). Left: the smoke's color limit on a first opening (measured 41 s on 3 cores), then step 2 of notes/T-7919.md if its numbers call for it.
   - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
-- T-7920 [P2] {L:loading} A second save never gets the first one's numbers
-  - Context: Review of T-7914 (12-26), by reading: figures stay in memory when a save is opened over another without a reload, and many readers don't check whose they are; the old riders also reach the new game's trains. Older than T-7914. 0.5.2 keeps the map blank there, as live. Review: artifacts/trainworld/review/t7914-T-7914-direct2-neon.md, problems 1 to 4.
-  - Goal: One check at the source; a second save then shows its bubbles as early as the first
+- T-7920 [P3] {L:loading} Trip numbers always belong to the network on the map
+  - Context: Players can't open a save over another without a reload; only our own tools do. What a player can hit, rarely: after the game repairs itself from a crash with a line deleted since opening, panels and trains show other lines' riders until new figures come. Mostly removes code.
+  - Goal: Figures worked out for another numbering are emptied in one place
+  - Other: notes/T-7920-plan.md (the older notes/T-7920.md plans for the wrong case). After T-7922. Opus or Astra, under an hour
 - T-7937 [P3] {L:loading} The game starts on a slow or broken connection
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
+- T-7942 [P2] {L:loading} Trains aren't empty while a save opens with kept figures
+  - Context: By reading, not run (T-7920's planner, 12-26): when a kept result shows before the game says it is loaded, its riders seem to be cleared and not sent again, so trains may run empty until the final figures. T-7920's plan fixes it.
+  - Goal: One game run says whether it happens; if so, trains carry riders as soon as kept figures show
+  - Other: notes/T-7920-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -550,9 +551,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Nothing judges the game on New York's real network alone, and trips come out the same after a calculation restarts
   - Other: notes/T-7590.md. After T-7481. Also the noise limits in tools/perf_compare.mjs, measured on New York
 - T-7938 [P2] {L:releases} A publish doesn't leave 18 GB on the drive
-  - Context: Each release build copies all packs (6.9 GB) and the upload leaves another 3.3 GB. freeze.py should link the packs (TW_LINK_PACKS=1, about 60 MB a build), deploy.py remove its upload folder after a good upload, and disk.py --prune old publish folders already online. Anita has been asked to clear old builds twice in three days.
+  - Context: Each release build copies all packs (6.9 GB) and the upload leaves another 3.3 GB. freeze.py should link the packs (TW_LINK_PACKS=1, about 60 MB a build), deploy.py remove its upload folder after a good upload, and disk.py --prune old publish folders already online. Also: agents' browser profiles and heap snapshots (about 9 GB) stay after their task closes, and undo copies (data/work/pre-T*) never expire. Anita was asked twice in three days.
   - Goal: The drive keeps its free space through a release
-  - Other: notes/disk-2026-12-26.md
+  - Other: notes/disk-2026-12-26.md; freeze.py build() line 860; tools/ops/disk.py prune_all() and _Prune.scratch()
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
