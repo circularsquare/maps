@@ -12,12 +12,13 @@ Other `is_bus()` readers ask something else (a route with no track, a bus's size
 
 ## The track
 
-- **Kind** Cable, its own join group, platform 20 m, always at +1, 21.6 km/h, drawn as two ropes but **one track** in the sim. Two tracks would need a crossover at each end and bring the end-turn rules back.
+- **Kind** Cable, its own join group, platform 20 m, always at +1, 21.6 km/h, drawn as two parallel cables, looking like double track zoomed in (hers, 12-26), but **one track** in the sim. Two tracks would need a crossover at each end and bring the end-turn rules back.
 - **A tower is a bend inside one piece**, never a node: ends that meet at a node must line up, so a cable couldn't turn there. Stations stand inside a piece without splitting it, as rail ones do. Clicked towers are the saved bends; the ones in between come from the length and the ground and are never saved.
 - **A turn over 7 degrees** is a slow stretch, 15 m either side at 2 m/s, through `geom::cap_limits` (*seen*), which already does this for wrong-way track. In `edge_limits`, and in the drawing previews, which call `geom::limits` themselves.
 - **Levels**: a highest level beside `lowest_level` in the track table. **Water**: `WATER_SPAN_MAX`, one 30 km number today (*seen*), becomes a column: 1 km for a cable.
 - **Crossing other track** is always fine: one early return in `find_crossings`, one where new track is raised over old (wasm/bridges.rs `flat_spans`), and beside.rs near 685 to be read.
-- **No branches**: a cable joins cable end to end only, two pieces at a point. **One line on a cable.** Both are how real ones work, and they spare rules for sharing a rope.
+- **Branches only at stations, and later** (hers, 12-26: "i think branching should maybe be allowed but only at stations. and its kinda like not a core feature ofc / not super necessary"). Until stage 7, cable joins cable end to end only, two pieces at a point. Away from a station a branch is always refused.
+- **One line on a cable** (mine): two lines would have to share a rope's cabins.
 
 ## The cabin
 
@@ -41,9 +42,10 @@ The drawing tool, dragging bends, the station tool and its key 2, blueprint and 
 |---|---|---|
 | 1 (T-7883) | The kind, the cabin's row, `holds_track()`, crossing, level and water rules, the save bit; the trial above as its test; the departures measured | nothing |
 | 2 | Towers: spacing by ground, the price (US$6M a km and US$0.8M a tower, mine, for her to see), slow turns | nothing |
-| 3 | Drawing: ropes, towers, cabins, stations | nothing |
+| 3 | Drawing: two parallel cables a cabin's width apart when zoomed in, towers, cabins, stations | nothing |
 | 4 | The Cable car button behind `nextRules()`, a tower a click, key 2 snapping to towers, lists, icon, text | under `?channel=next` |
 | 5 | The trip model: a cabin isn't a bus, no fans | under `?channel=next` |
 | 6 | Docs and wiki | the wiki |
+| 7, optional | Branching at a station: cables from several directions meet at one station, each with its own line, and riders change there (my reading of hers). Two rules stand in the way today: the ends at a point must line up, and a station takes two pieces at most (`StationJunction`) | under `?channel=next`, or after 0.6 |
 
-Six stages, against the ferry way's eight. Stage 1's plan is written once landing 4 (T-7928) is in: it rewrites the same tables and lists of lines.
+Six stages without the optional one, against the ferry way's eight. Stage 1's plan is written once landing 4 (T-7928) is in: it rewrites the same tables and lists of lines.
