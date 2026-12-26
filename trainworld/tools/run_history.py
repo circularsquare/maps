@@ -10,7 +10,8 @@ Sources, all read-only here:
   notes/landings.jsonl       agent-tree.mjs finish's rows ({t, tree, task, tasks, left, change, commit, ...}): a landing ends
                              the count for the tasks it closed (`tasks`, never `left`: a --left task stays open, so its
                              runs and hours keep adding up) and for its tree. Rows before `left` existed listed --left
-                             tasks in `tasks` and still reset them
+                             tasks in `tasks` and still reset them. The retry gate additionally excludes each run whose
+                             own tree landed, even on a partial landing.
 Only a run that changed source files is a try (is_source), however small the change. A runner's state.json and an
 in-session record carry "changed": the source files that run changed; one that is still running, or that
 agent_tokens.py backfill found no evidence for, says nothing and counts. A resumed session (claude_agent.py / gemini_agent.py resume) keeps
@@ -428,7 +429,7 @@ def partial_landing_count(root, task):
     return sum(task in (row.get("left") or []) for row in jsonl(os.path.join(root, LANDINGS)))
 
 
-def history(root, tasks=(), tree=None, now=None, src=None):
+def history(root, tasks=(), tree=None, now=None, src=None, *, unlanded=False):
     """{"runs", "hours", "launches", "all_launches", "first_launch", "readonly"} for the given task ids and/or tree;
     "readonly" is {kind: launches}, "all_launches" counts all non-readonly launches (stopped and no-try included),
     and "first_launch" is the earliest ISO timestamp among them."""
@@ -447,10 +448,21 @@ def history(root, tasks=(), tree=None, now=None, src=None):
 
     land = [row for _, row in records("landings")]
     task_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tasks & landing_tasks(x)], default=-1)
-    tree_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tree and tree == str(x.get("tree") or "").lower()], default=-1)
+    landed = {}
+    for row in src["landings"] if unlanded else land:
+        if key := _tree_key(row):
+            landed[key] = max(landed.get(key, -1), iso_epoch(row.get("t") or row.get("at")) or 0)
+    tree_cut = landed.get(tree, -1)
 
     def hit(kind, row, names, at):
         """A run of these tasks, or on this tree for these tasks (or with no task), since their last landing."""
+        if unlanded:
+            # A builder's session can predate the launch on a reused tree. Count both records on the launch side of the landing.
+            origin = src["launches"][row["launch"]] if "launch" in row else row
+            own = _tree_key(origin) if origin.get("tree") else _token_name(origin).lower()
+            started = at if origin is row else iso_epoch(origin["t"])
+            if (started or 0) <= landed.get(own, -1):
+                return False
         row_tasks = {t for t in _task_ids(kind, row) if t}
         by_task = bool(tasks & row_tasks) and (at or 0) > task_cut
         by_tree = (bool(tree and tree in {(n or "").lower() for n in names}) and (at or 0) > tree_cut

@@ -1,5 +1,5 @@
 """The close check before a task is archived as done (T-5851): an outside read-only reviewer reads the task's goal, its
-newest worker report, later agent reports, its notes and the tree's diff, and answers "done" or "not done: <missing item>".
+newest builder report, later agent reports, its notes and the tree's diff, and answers "done" or "not done: <missing item>".
 
     venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> [--notes notes/T-1.md] [--rest T-9] [--goal-ok <ask id>]
     venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> --skip "<why>"
@@ -93,21 +93,8 @@ def _newest_file(paths, after_ts=None):
     return max(hits)[1]
 
 
-def task_launches(root, tid):
-    return [row for row in run_history.jsonl(Path(root) / run_history.LAUNCHES) if tid in row.get("tasks", [])]
-
-
-def builder_launch(row):
-    return not (run_history.readonly_kind(row) or row.get("bench_only"))
-
-
 def builder_reports(r, tid):
-    by_name = {row["name"]: row for row in task_launches(r.root, tid)}
-    return [rec for rec in reports.Box(r.root).all()
-            if rec.get("task") == tid
-            and (rec.get("kind") in tasks.WORKER_KINDS or
-                 (rec.get("agent_type") == "tw-builder" and rec.get("kind") in ("handback", "final-text")))
-            and builder_launch(by_name.get(rec.get("name"), {}))]
+    return [rec for rec, built in tasks.task_reports(r, tid) if built]
 
 
 def verdict(path):
@@ -137,8 +124,8 @@ def reviewed_patch(art, name, tid, since, *, any_stage=False):
 
 def review_pending(root, tid, name, *, any_stage=False):
     """A fresh tree may acquire sim changes only after the runner hands it to the worker."""
-    launch = next((row for row in reversed(task_launches(root, tid))
-                   if row.get("tree") == name and builder_launch(row)), {})
+    launch = next((row for row in reversed(tasks.task_launches(root, tid))
+                   if row.get("tree") == name and tasks.builder_launch(row)), {})
     since = run_history.iso_epoch(launch.get("t")) or 0
     return not reviewed_patch(Path(root).parent / "artifacts/trainworld", name, tid, since, any_stage=any_stage)
 

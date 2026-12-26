@@ -30,7 +30,7 @@
 //        (or the run folders can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
 //
 // finish = land + archive: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 tasks.py done or left per task,
-// 5 the full Rust tests of the sim/ now on master, in the last sim/ tree (lib/master-tests.mjs), and each tree removed. While those
+// 5 the full Rust tests of the sim/ now on master, keeping the last sim/ tree for repairs if they fail. While those
 // tests fail on master, no sim/ change lands but the fix, alone, with --fixes-master. A failed tree is set aside and reported last. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
@@ -1439,7 +1439,6 @@ function overlaps(name, files, dir = path.join(maps, '.tw-trees', name)) {
   return clashes([...others, { name, dir, changed: files, declared: [] }], maps).filter((c) => c.owners.includes(name)).map(clashLine);
 }
 
-// tasks.py left for one --left of finish; dry only checks (the main tree's TASKS.md is the one it reads and edits).
 function leftArgs(l, dry) {
   const a = [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'left', l.id, '--context', l.context];
   if (l.title) a.push('--title', l.title);
@@ -1448,13 +1447,11 @@ function leftArgs(l, dry) {
   return a;
 }
 
-// The agent archived its own task: that counts as done.
 function isArchived(t) {
   const file = path.join(maps, 'trainworld', 'ARCHIVE.md');
   return fs.existsSync(file) && new RegExp(`^- ${t} \\[`, 'm').test(fs.readFileSync(file, 'utf8'));
 }
 
-// tasks.py done for one --task of finish; tree (the dry run before landing) also reads that tree's notes (T-5839).
 function doneArgs(s, t, tree) {
   const a = [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'done', t, '--outcome', s.outcome];
   if (s.notes) a.push('--notes', s.notes);
@@ -1464,7 +1461,6 @@ function doneArgs(s, t, tree) {
   return a;
 }
 
-// One tree's part of a finish command line; exits 2 on a usage error, before anything is changed.
 function parseFinish(args) {
   const [name, ...rest] = args;
   const gate = {};   // GATE_FLAGS' options
@@ -1707,7 +1703,6 @@ async function finishRound(specs, listProcesses) {
     } else line(specs[0], 3, 'wasm: sim/ unchanged, no rebuild');
   } finally { if (taken) freeBench(bench.dir); }
 
-  // 4-5 per landed tree (in a dry run, per tree that passed). Only the tree the tests run in is kept until they end.
   const done = order.filter(s => (dry || s.state.landed) && !failures.some(f => f.s === s || f.step === 3));
   const tested = RUST_AFTER && sims.filter(s => (dry ? !s.aside : s.state.landed)).at(-1);
   const each = (step, list, work) => { for (const s of list) try { work(s); } catch (e) { failAt(s, step, e); } };
@@ -1747,10 +1742,15 @@ async function finishRound(specs, listProcesses) {
   });
   each(5, done.filter(s => s !== tested), drop);
   if (!dry && specs.some((s) => s.state.landed)) afterLanding();
-  if (tested) {
-    each(5, [tested], s => line(s, 5, dry ? 'the full Rust tests would run on master after the landing' : testMaster(s.dir, s.state.commit, { run, tell })));
-    each(5, done.filter(s => s === tested), drop);
-  }
+  if (tested) each(5, [tested], s => {
+    try { line(s, 5, dry ? 'the full Rust tests would run on master after the landing' : testMaster(s.dir, s.state.commit, { run, tell })); }
+    catch (e) {
+      s.keep = true;
+      markFinishing(s.dir, s.state.commit);
+      throw e;
+    }
+    if (done.includes(s)) drop(s);
+  });
   if (!failures.length) {
     if (!dry && wasm.todo) maybeWarmSeed();
     if (!dry) console.log(`log: ${LOG}${warned ? ` (${warned} warning(s) in it)` : ''}`);
@@ -1765,7 +1765,7 @@ async function finishRound(specs, listProcesses) {
     if (st.landed) parts.push(`landed (${st.moved.length} changelog item(s) moved)`);
     else parts.push('not landed (master unchanged by it)');
     if (readPending(s.dir).length && fs.existsSync(s.dir)) parts.push(`${readPending(s.dir).length} changelog item(s) still parked in its git dir (the next finish moves them)`);
-    parts.push(st.removed ? 'tree removed' : 'tree still there');
+    parts.push(st.removed ? 'tree removed' : `tree still there: ${s.dir}`);
     if (st.doneTasks.length) parts.push(`tasks archived: ${st.doneTasks.join(', ')}`);
     console.error(`state ${s.name}: ${parts.join('; ')}`);
     if (!st.landed) continue;

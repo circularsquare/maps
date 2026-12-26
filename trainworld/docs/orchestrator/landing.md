@@ -66,8 +66,9 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - **A change to how lines, stops or saves work runs the full Rust tests before the merge** (Anita, 12-25: "can run all the tests before merging changes to those";
   twice that night the full run failed after a merge and held up every other landing): `agent_cargo.py test --full` in the rebased tree, after
   the review. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.
-- **A sim/ landing runs the full Rust tests after it is on master** (a trial until 12-27, T-7780), in its last tree, which `finish` removes when
-  they end; tasks, reports and the board are done by then. A failure messages the main orchestrator, and while master
+- **A sim/ landing runs the full Rust tests after it is on master** (a trial until 12-27, T-7780), in its last tree. Tasks, reports and the board
+  are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.
+  Parking leaves it alone until that sim/ passes or master has a different sim/. A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
   passed: `agent_cargo.py test --full` in the main tree.
 - **Several simulation trees in one landing** (`--and`, up to four): hold the first for at most 30 minutes to collect others; app trees and a fix
@@ -82,7 +83,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - Quote the final changelog ids it prints; check each change has its item, with an area. A moved item that repeats or contradicts an
   unpublished one: merge or hide it yourself (`changelog.py reword`, `hide`), tell her in one line, no question. A `WARNING overlap` names
   another board tree that changed the same files: tell its agent.
-- **Not done stops it**: `finish` refuses while the report ends `Fate: left: ...` or the notes have a "not done" heading, and the close check
+- **Not done stops it**: `finish` refuses while the newest builder report (including a Claude hand-back) ends `Fate: left: ...`
+  or the notes have a "not done" heading, and the close check
   (the other model reads goal, report, notes and diff) refuses what it finds unfinished. Answer it, never route around it: do the rest,
   land with `--left T-x "<what is left>"`, or file the rest and add `--rest T-y`. Never `tasks.py close` a landed code task. A left step
   only you can run: run it, and resume the worker to check it and report `Fate: done`.

@@ -469,6 +469,36 @@ class RetryGate(Fixture):
             f.write(json.dumps(done) + "\n")
         self.assertEqual(run_history.history(str(self.root), ["T-1"], None)["runs"], 0)
 
+    def test_retry_excludes_only_runs_before_their_own_tree_landed(self):
+        old, new = "2026-12-01T10:00:00Z", "2026-12-04T10:00:00Z"
+        run_history.append(self.root / run_history.LAUNCHES,
+                           {"t": old, "tasks": ["T-1"], "tree": "tree-a", "name": "builder"})
+        for name, start in [("builder", old), ("tree-b", old), ("tree-a", new)]:
+            run_history.append(self.root / "notes/agent-tokens.jsonl",
+                               {"task": "T-1", "name": name, "start": start, "minutes": 60})
+        run_history.append(self.root / run_history.LANDINGS,
+                           {"t": "2026-12-02T00:00:00Z", "tree": "TREE-A", "tasks": [], "left": ["T-1"]})
+        h = run_history.history(self.root, ["T-1"], unlanded=True)
+        self.assertEqual((h["runs"], h["hours"], h["launches"]), (2, 2, 0))
+
+    def test_retry_uses_launch_time_when_session_started_before_previous_landing(self):
+        run_history.append(self.root / run_history.LANDINGS,
+                           {"t": "2026-12-26T01:43:01Z", "tree": "t1", "tasks": [], "left": ["T-1"]})
+        run_history.append(self.root / run_history.LAUNCHES,
+                           {"t": "2026-12-26T01:44:32Z", "tree": "t1", "tasks": ["T-1"], "name": "t1"})
+        run_history.append(self.root / "notes/agent-tokens.jsonl",
+                           {"task": "T-1", "name": "t1", "start": "2026-12-26T01:39:19Z",
+                            "at": "2026-12-26T03:05:50Z", "minutes": 86})
+        h = run_history.history(self.root, ["T-1"], "t2", unlanded=True)
+        self.assertEqual((h["runs"], h["hours"]), (1, 1.43))
+
+    def test_retry_gate_ignores_landed_runners_and_launches_on_another_tree(self):
+        for name in ("first", "second"):
+            self.runner("codex", name, "T-1", "fix-a", 10, launch=True)
+        run_history.append(self.root / run_history.LANDINGS,
+                           {"t": "2099-01-01T00:00:00Z", "tree": "fix-a", "tasks": [], "left": ["T-1"]})
+        self.assertTrue(tasks.retry_gate(self.r, ["T-1"], "fix-b", None))
+
     def test_landing_schema_variants_task_string_list_and_at(self):
         old, after = "2026-12-01T10:00:00Z", "2026-12-04T10:00:00Z"
         with open(self.root / "notes" / "agent-tokens.jsonl", "w", encoding="utf-8") as f:

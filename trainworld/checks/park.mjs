@@ -2,17 +2,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ownerAlive } from './cores.mjs';
 import { git } from './lib/tree-files.mjs';
+import { masterTests } from './lib/master-tests.mjs';
 
 export const PARK_HOURS = 1;
 
 // A landing can still owe its full Rust run after releasing landing.lock, before the test process exists.
 const finishMark = dir => path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'tw-finish');
-export const markFinishing = dir => fs.writeFileSync(finishMark(dir), String(process.pid));
-function finishing(dir) {
+export const markFinishing = (dir, failedCommit) =>
+  fs.writeFileSync(finishMark(dir), failedCommit ? 'failed ' + failedCommit : String(process.pid));
+function landingHold(dir) {
+  let mark, value;
   try {
-    const mark = finishMark(dir);
-    return ownerAlive(fs.readFileSync(mark, 'utf8'), fs.statSync(mark).mtimeMs / 1000) !== false;
-  } catch { return false; }
+    mark = finishMark(dir);
+    value = fs.readFileSync(mark, 'utf8');
+    if (!value.startsWith('failed ')) return ownerAlive(value, fs.statSync(mark).mtimeMs / 1000) !== false ? 'its landing is still running' : null;
+  } catch { return null; }
+  try {
+    const sim = ref => git(dir, 'rev-parse', ref + ':trainworld/sim');
+    if (sim(value.slice(7)) === sim('master') && masterTests().state !== 'green') return 'kept for the failed full Rust tests';
+  } catch { return 'cannot check the failed landing'; }
+  return null;
 }
 
 export function closedTrees(file, isArchived) {
@@ -78,7 +87,7 @@ export function parkTrees({ trees, live, lock, dry, fail, closed, remove }) {
     const dir = path.join(trees, name);
     const target = path.join(dir, 'trainworld', 'sim', 'target');
     if (!fs.lstatSync(path.join(dir, '.git'), { throwIfNoEntry: false })?.isFile()) continue;
-    const keep = use => parkVerdict(name, use, live, lock(), now) ?? (finishing(dir) ? 'its landing is still running' : null);
+    const keep = use => parkVerdict(name, use, live, lock(), now) ?? landingHold(dir);
     const guard = keep(null);
     if (guard) { if (guard !== 'seed') console.log(`keep ${name}: ${guard}`); continue; }
     try {

@@ -32,10 +32,10 @@ class DoneGuard(unittest.TestCase):
         (self.tw / "TASKS.md").write_text(TASKS_MD, encoding="utf-8")
         (self.tw / "ARCHIVE.md").write_text(ARCHIVE_MD, encoding="utf-8")
 
-    def report(self, text, kind="claude", name="w"):
+    def report(self, text, kind="claude", name="w", agent_type=None):
         self.n = getattr(self, "n", 0) + 1
         reports.Box(str(self.tw)).write({"id": f"r-{self.n}", "at": f"2026-12-08T10:00:0{self.n}Z", "name": name, "task": "T-7",
-                                         "kind": kind, "text": text})
+                                         "kind": kind, "text": text, "agent_type": agent_type})
 
     def done(self, rest=None, dry_run=False, tree=None, close_check=None):
         a = argparse.Namespace(id="T-7", outcome="did it", notes=None, rest=rest, dry_run=dry_run, tree=tree,
@@ -117,6 +117,16 @@ class DoneGuard(unittest.TestCase):
         self.report("**Fate:** done", name="w2")
         self.assertEqual(self.done()[0], 0)
         self.assertTrue(self.archived())
+
+    def test_builder_handback_replaces_worker_fate_in_both_directions(self):
+        self.report("Fate: left: tests", kind="gemini")
+        self.report("Fate: done", "handback", "b", "tw-builder")
+        self.report("Fate: left: figures", "handback", "helper", "general-purpose")
+        self.assertEqual(self.done(dry_run=True)[0], 0)
+        self.report("Fate: left: fix", "final-text", "b", "tw-builder")
+        self.assertIn("fate: left: fix", self.done()[1])
+        self.report("Fate: done", kind="codex")
+        self.assertEqual(self.done()[0], 0)
 
     def test_old_not_done_line_refused(self):
         self.report("Summary.\n**Not done:** the y half.\n")

@@ -201,10 +201,22 @@ test('an unreadable record refuses a landing, and a failed run after one leaves 
   const red = await land({ FAIL_TESTS: '1' });
   assert.equal(red.code, 1, red.out);
   assert.match(red.out, /on master, but the full Rust tests failed on the sim\/ of master \(track::failure\)/);
-  assert.equal(fs.existsSync(s.dir), false);
+  assert.ok(red.out.includes(`tree still there: ${s.dir}`), red.out);
+  assert.doesNotMatch(red.out, /agent-tree\.mjs remove t0/);
+  assert.equal(head(s.dir), head(main));
   assert.match(fs.readFileSync(path.join(main, 'sent'), 'utf8'), /track::failure/);
   assert.match(git(main, 'log', '-1', '--format=%s'), /Land t0/);
   assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')), { [simAt(main, 'master')]: ['track::failure'] });
+
+  const park = () => runChild('fixture park', process.execPath, ['trainworld/checks/finish.mjs', 'park', '--dry-run'],
+    { cwd: main, env: { ...workerEnv(s.dir), TW_TEST_ROOT: main, TW_WORKER_RUN: '' } });
+  const held = await park();
+  assert.equal(held.code, 0, held.out);
+  assert.match(held.out, /keep t0: kept for the failed full Rust tests/);
+  write(s.dir, 'trainworld/sim/repair');
+  const repaired = await land({}, '--fixes-master');
+  assert.equal(repaired.code, 0, repaired.out);
+  assert.equal(fs.existsSync(s.dir), false);
 });
 
 test('red master refuses the next sim/ landing until --fixes-master passes', async t => {

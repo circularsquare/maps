@@ -37,7 +37,7 @@ without --diagnosis "<the premise the failed runs assumed + the observation that
 --diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --design (a design round
 that builds nothing), --review and --bench-only "<why>" (benchmarks without edits, no file claims or overlap check)
 skip that gate, are never counted, and are stored as the row's and
-the board entry's "readonly". A finished run that changed no source file isn't counted either, flagged or not. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
+the board entry's "readonly". A finished run that changed no source file isn't counted either, flagged or not. Runs whose tree landed, even with --left (notes/landings.jsonl, written by
 agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 A launch that would put more than MAX_AGENTS on the board is refused without --her-ok "<her words>".
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/remove and the
@@ -47,7 +47,7 @@ done / close: moves the task block to the top of ARCHIVE.md, drops the id from o
 goes when no item is left), sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py). Both first refuse, changing nothing, while any unread report for the task has an
-unfiled Ask Anita line (reports.unfiled_refusal; runs before --dry-run too). done also refuses while the task's newest worker report says
+unfiled Ask Anita line (reports.unfiled_refusal; runs before --dry-run too). done also refuses while the task's newest builder report says
 "Fate: left" (an older one without a Fate line: a line starting "Not done") or notes/T-<id>.md or --notes (also in --tree's
 trainworld/) has a heading saying "not done" (T-5839), unless --rest names open tasks holding the rest (the archive line
 gets "Rest: T-y."); --dry-run runs only those guards, without the lock. close --declined (closed on her no) also dismisses the player-request groups whose
@@ -926,7 +926,7 @@ def retry_gate(r, ids, tree, diagnosis, anita_ok=None):
     """False (launch refused) when this would be run RETRY_RUNS + 1 or later and no --diagnosis of DIAGNOSIS_MIN_CHARS or
     more is given; with one, RECONSIDER WORKFLOW + NOTIFY ANITA lines and True.
     At HARD_RETRY_RUNS runs, False even with a diagnosis unless anita_ok has her words."""
-    h = run_history.history(r.root, ids, tree)
+    h = run_history.history(r.root, ids, tree, unlanded=True)
     if h["runs"] < RETRY_RUNS:
         return True
     what = f"{', '.join(ids) or 'no task'} / tree {tree}: {h['runs']} run(s) so far, {h['hours']:.1f} h of agent time"
@@ -1210,8 +1210,29 @@ def is_code_written(rec):
     return bare(reports.first_line(rec)).startswith("code written")
 
 
+def task_launches(root, tid):
+    return [row for row in run_history.jsonl(Path(root) / run_history.LAUNCHES) if tid in row.get("tasks", [])]
+
+
+def builder_launch(row):
+    return not (run_history.readonly_kind(row) or row.get("bench_only"))
+
+
+def task_reports(r, tid):
+    """Task reports in time order, paired with whether they came from a builder."""
+    import builder
+    import reports
+    by_name = {row["name"]: row for row in task_launches(r.root, tid)}
+    for rec in reports.Box(r.root).all():
+        kind = rec.get("kind")
+        if rec.get("task") != tid or kind == "message":
+            continue
+        worker = kind in WORKER_KINDS or (rec.get("agent_type") == builder.AGENT_TYPE and kind in ("handback", "final-text"))
+        yield rec, worker and builder_launch(by_name.get(rec.get("name"), {}))
+
+
 def closing_reports(r, tid):
-    """Newest worker report and subsequent agent reports in time order, each paired with its relative path."""
+    """Newest completed builder report and later supporting reports, each with its relative path."""
     import reports
     box = reports.Box(r.root)
 
@@ -1223,17 +1244,16 @@ def closing_reports(r, tid):
         return rec, os.path.relpath(path, r.root)
 
     later = []
-    for rec in reversed(box.all()):
-        if rec.get("task") != tid or rec.get("kind") == "message" or is_code_written(rec):
+    for rec, built in reversed(list(task_reports(r, tid))):
+        if is_code_written(rec):
             continue
-        if rec.get("kind") in WORKER_KINDS:
+        if built:
             return located(rec), later[::-1]
         later.append(located(rec))
     return (None, None), later[::-1]
 
 
 def newest_report(r, tid):
-    """Only the worker decides Fate, even when a builder reports later."""
     worker, _ = closing_reports(r, tid)
     return worker
 
@@ -1254,7 +1274,7 @@ def fate_done(text):
 
 def open_work(r, tid, notes=None, tree=None):
     """Why task tid is not done, one reason per finding with its file and line; [] when nothing says so. Reads the newest
-    worker report for the task (its Fate line; an older report without one: a line starting "Not done") and the headings
+    builder report for the task (its Fate line; an older report without one: a line starting "Not done") and the headings
     of notes/T-<id>.md and the --notes file (in the main tree, and in tree's trainworld/ when given)."""
     rec, where = newest_report(r, tid)
     out = []

@@ -234,6 +234,16 @@ class CloseCheck(unittest.TestCase):
         ])
         self.assertIn("fate: left: tests", tasks.open_work(self.r, "T-7")[0])
 
+    def test_brief_uses_read_builder_handback_after_worker_left(self):
+        self.report("Fate: left: tests", kind="gemini")
+        rec = self.report("Fate: done", kind="handback", name="b7", agent_type="tw-builder")
+        box = reports.Box(str(self.tw))
+        box.mark_read(rec, "orch")
+        self.check([("Neon", answering("done", self.log))])
+        brief = Path(self.log[0][0]).read_text(encoding="utf-8")
+        self.assertIn(f"Newest worker report (b7): {Path(box.readdir) / 'r-2.json'}", brief)
+        self.assertNotIn("r-1.json", brief)
+
     def test_not_done_refuses_even_with_rest(self):
         nd = answering("not done: the y half", self.log)
         code, msg = self.check([("Neon", nd)])
