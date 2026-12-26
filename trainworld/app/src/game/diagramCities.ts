@@ -1,7 +1,7 @@
 // T-3409: the cities (zones) the network diagram is of, none for the whole network. Saved with the game (the header's
 // `schematic`, kept by the clock worker); diagram/view.ts tells the clock worker which stations are in them.
 
-import { signal } from "@preact/signals";
+import { batch, signal } from "@preact/signals";
 
 /** The chosen zone ids; empty for the whole network. */
 export const diagramCities = signal<readonly string[]>([]);
@@ -10,6 +10,9 @@ export const diagramCitiesLoads = signal(0);
 
 /** The game's choice as the clock worker has it, on a load. */
 export function takeDiagramCities(cities: readonly string[]) {
-  diagramCities.value = [...cities];
-  diagramCitiesLoads.value++;
+  // With the previous load count, the view would treat the saved cities as a player choice.
+  batch(() => {
+    diagramCities.value = [...cities];
+    diagramCitiesLoads.value++;
+  });
 }

@@ -720,7 +720,6 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   const send = (graphs: DiagramGraph[], cut = cutNow) => {
     lastGraphs = graphs;
     cutNow = cut;
-    if (choice === "asked") (choice = "laying"), (fitChoice = true);
     const water = diagramWater.peek(), busLayout = diagramBusLayout.peek();
     const effective = busLayout ? mergeBusesIntoGraphs(graphs, cut ? inside : null) : graphs;
     plan = planOf(effective);
@@ -823,6 +822,8 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   /** the regions laid out put together and shown: the plan's, then old ones whose stations a region still to come has
    * and none laid out has */
   const compose = () => {
+    // The previous plan can finish while the clock worker is building the new choice's graphs.
+    if (choice === "asked") return;
     const inPlan = new Set(plan.map((p) => p.sig)), list: LaidOut[] = [];
     for (const p of plan) {
       const got = parts.get(p.sig);
@@ -985,7 +986,11 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     const key = `${cities.join()}|${stations.join()}|${stops.join()}`;
     if (key === cutPosted) return;
     // T-3825: a change of cities (not a load's or an edit's new stations) shows the indicator until it is drawn
-    if (cutPosted && cutPosted.split("|")[0] !== cities.join() && diagramShown.peek() && shown) (choice = "asked"), drawingShare();
+    if (cutPosted && cutPosted.split("|")[0] !== cities.join() && diagramShown.peek()) {
+      choice = "asked";
+      fitChoice = true;
+      drawingShare();
+    }
     cutPosted = key;
     inside = cities.length ? { stations: new Set(stations), stops: new Set(stops) } : null;
     client.post({ kind: "diagramCut", cities: [...cities], stations, stops });
@@ -997,8 +1002,10 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     if (loads !== loadsSeen) (loadsSeen = loads), (cutPosted = ""), (diagramBusLayout.value = false);
     if (diagramShown.peek()) syncCut();
   });
-  client.onDiagram = (gs, cut, whole) => {
+  client.onDiagram = ({ graphs, cities, cut = false, whole }) => {
     if (!diagramShown.peek() && !forShare.length) return;
+    if (cities !== diagramCities.peek().join()) return;
+    if (choice === "asked") choice = "laying";
     if (!worker) {
       worker = new Worker(new URL("../workers/diagram.worker.ts", import.meta.url), { type: "module" });
       worker.addEventListener("error", (e) => { if (!e.message) noteStaleBuild(); giveShare(null); }); // no message: its script did not load
@@ -1056,7 +1063,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
       wholePlan = planOf(whole);
       keepSigs = new Set(wholePlan.map((p) => p.sig));
     }
-    if (diagramShown.peek() || !cut) return send(gs, cut);
+    if (diagramShown.peek() || !cut) return send(graphs, cut);
     // a share with the diagram down and cities chosen: the whole network alone
     cutNow = true;
     queueWhole();
