@@ -1,6 +1,6 @@
 # T-7863: exact stops on a loop
 
-Written 2026-12-25 by the track lead. Two landings. The first needs no answer from Anita. The second changes R48's wording and waits for her yes. After 0.5.2 unless she says otherwise. Plan check still owed.
+Written 2026-12-25 by the track lead. Two landings. The first needs no answer from Anita. The second changes R48's wording and has her yes (12-25: "yeah that rule chagne is fine."). Landing 1 can start once the plan check passes and its files are free. Landing 1: Claude Opus, budget row "Trip figures, sim".
 
 ## Her case
 
@@ -26,19 +26,40 @@ The app sent the right hop for her waypoint (run 1, after L-ne). The refusal cam
 
 Read, not proven: that the same check is why the line has no route without a waypoint (`line_issue` says `LinePath`). The builder confirms this first. If the search drops the route for a reason of its own, the same rule goes there, and the report says so.
 
-**Rule (R24, no new wording):** a stop is matched only at a pass where the train's track has a platform for it, in the direction it runs, and at the platform the player picked where one is picked. The last stop is matched at the end of the path. If no pass fits, today's match stands, so the issue still names the stop.
+**Two answers to one question.** The route search already places stops rightly: `serve_walk` (`runs.rs`), which asks `stand_at` (R24: the track has a platform that way, and it is the player's pick) and puts the last stop at the end of the path. The check afterwards places them a second time with `match_rows` (`perdir.rs`), which knows only the station's node.
 
-**Where.** In the matching itself, used by every caller: `perdir.rs` `match_kept`, `net/edit.rs:439`, `wasm/lines.rs:1502`, `wasm/route_search.rs:272` (which already guards the last stop by hand; that guard goes). Ask `run_passes_as` / `stop_point_as` whether a pass has a platform, never a second version of that test. Work per check stays one pass over the path times the stops; count `edit-work.mjs --saves typical` once.
+**Rule (R24, no new wording):** a stop is where the train can stand at the platform its run asks for. Every reader of a line's stops on its path gets that place from `serve_walk`.
 
-**Tests**, on a scene with one-way stations before a one-way balloon (`docs/test-scenes.md`, `teardrop` with `loop_tracks: 1`): D-s > L-sw runs round the loop; L-ne > K-sw runs; D-s > K-sw > L-sw runs and its Klonowa stop is on the pass after the loop (today refused, `mid.mjs`); a waypoint on the loop goes in on each; a line whose stop really has no platform that way still gets `OneTrackStop`. All held saves: no line's route or stop distances change, except lines broken for this reason.
+**The change.** `match_rows` takes the run's stops as stands (`RunStop::stand`) in place of `own: &[u32]`, the node list every caller derives from the same runs today.
+
+1. The run's own stops are placed by `serve_walk`, with the run's waypoints as the search has them (`cycle_vias`, `shunt_m`).
+2. Rows only the other run makes are placed between their neighbours as now (`place_passed`), or stopped at as now where `match_kept` keeps them.
+3. If `serve_walk` leaves one of the run's own stops unserved, or a place in `must` is no stop, today's match stands. So a line whose stop has no platform that way still gets `OneTrackStop` naming it, and lines that lend a turnaround (`match_lent`) don't change.
+
+The signature change makes the compiler list every caller of `match_rows`: `net/validate.rs` `check_run`, `net/paths.rs` (3 places), `perdir.rs` (2), `vias.rs:277`, `wasm/detour.rs`, `wasm/lines.rs` (3), `wasm/route_search.rs` (4). They all change in this landing, so the timetable, the distances and the check agree. `match_run` (`runs.rs`, `perdir.rs`, `platgoal.rs`, `vias.rs:103`, `save/migrate_runs.rs`) works on stop lists that have no runs yet, and stays. So do the three direct uses of `match_stops` in `net/edit.rs`, `wasm/lines.rs` and `wasm/route_search.rs`: closed loops whose stops are a node list.
+
+**Edit time.** `serve_walk` is one pass over the run's path, no table. Where it serves every stop, `match_stops` and its stops-times-nodes table are not run for that run, so a check does less than today. Nothing is added to a loop over lines or stations, and nothing is stored. Count: `edit-work.mjs <tree> --saves typical`, then `--saves big` before the report.
+
+**First step, before the change:** a test with the broken line D-s > L-sw on the scene below, and which check refuses it. If the search itself finds no route, stop and report: the plan's cause is then only half of it.
+
+**Tests** in `wasm/exact_tests.rs`, one test for R24 that takes the place of `t6013_circle_on_ring` as a case if the count of tests must not rise. Scene: `teardrop` with `loop_tracks: 1`, with two stations with a platform on one track each on the stem and one station with both nearer the loop, as in her case. If it doesn't show the fault in 2 runs, stop and report the shape needed.
+
+- D-s > L-sw and L-ne > K-sw run round the loop.
+- D-s > K-sw > L-sw runs, and its K stop is on the pass after the loop (today refused, `mid.mjs`).
+- On each, a waypoint on the loop goes in.
+- `runs_tests.rs:61` keeps its `OneTrackStop`.
+
+Then her save: the waypoint goes in on the 4-stop line (`brk.mjs`, `hyp.mjs` against the tree's WASM). Rust tests with `--full`. The landing's figure diff covers the held saves: only lines broken for this reason may change.
 
 **Stops and waypoints:** waypoints are matched by track already, so only stops change.
+
+**Changelog:** one item, area as `docs/changelog-style.md` has it: a line can stop at a one-way platform after going past it round a loop.
 
 ## Landing 2: a click adds only the stop that was clicked
 
 **Cause.** `plan_click` (`wasm/platforms.rs`), "Terminus-extension candidates": a platform clicked past an end keeps the old end's stop in both directions. Klonowa was the end, so its other platform became a stop. The other end could not be offered: extending at Lipowa keeps L-sw on the way back too, where it has no platform. So the only extension left was the one that runs the loop twice.
 
-T-5971 and T-6019 (12-09) chose "both ways" on purpose. It goes against her 2026-11-30 decision for exact stops ("every stop requires a manual click (no implicit additions)"), and her words on 12-25: "for some reason it also adds a 5th stop at klonowa which i didnt click".
+`docs/ui-building.md` already says exact lines add no opposite-direction stop when extending past a terminus. T-5971 and T-6019 (12-09) chose "both ways" on purpose. It goes against her 2026-11-30 decision for exact stops ("every stop requires a manual click (no implicit additions)"), and her words on 12-25: "for some reason it also adds a 5th stop at klonowa which i didnt click".
 
 **Change.** On an exact line, an end extension keeps the old end's stop on the platform and in the direction the player has it, and drops the unpinned leaving copy. If trains still turn at the old end it stays an end as now. An end open to any platform stays served both ways, since the player asked for every platform. Then both extensions are priced and the cheaper goes in: her click gives K-sw > L-sw > D-s, back D-s > L-ne > K-sw, and Klonowa's other platform goes in when she clicks it. Lines without exact stops don't change.
 

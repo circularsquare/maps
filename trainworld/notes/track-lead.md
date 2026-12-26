@@ -40,7 +40,7 @@ landing of T-7751: after a drawing the line gets its crossover, one undo with it
 
 ## Waiting on her
 
-R48's added words, "and adds only the stop the player clicked" (T-7863 landing 2; her Krakow Line 1, 12-25 evening, `notes/T-7863-plan.md`). Landing 1 needs nothing from her. After 0.5.2 unless she says otherwise; plan check owed. Her remark that the two legs are "all hidden from the player": for T-7782. javer's own case (Discord) not seen.
+Nothing. R48's added words have her yes (12-25: "yeah that rule chagne is fine."): T-7863, both landings, not held for after 0.5.2 (orchestrator: her rule, nothing is left out early). Mine to plan next: **T-7864**, an exact line's ends (javer 12-25, `notes/T-7864.md`). Her "all hidden from the player" is for T-7782. javer's loop not used for turning is her 12-02 rule, the quickest turn wins; a waypoint on the loop sends trains round it.
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 
