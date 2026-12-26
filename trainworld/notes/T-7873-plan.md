@@ -1,5 +1,13 @@
 # T-7873 plan: a city's last bubble colors stay until the new ones come
 
+**After the check (12-25, notes/T-7873-check.md, PASS WITH FIXES); these win over the text below:**
+- Another game opened on the same city: when `numberedAt` changes, also clear `shown`, `built` and `zones`, and let `draw()` and `put()` check the `numberedAt` they started with, so a drawing under way can't bring the old game's colors back.
+- `first()` doesn't start while `full()` is already drawing the exact hit (`have`), so the same colors aren't drawn twice.
+- `first()` reads `host.last(purpose)` again on each try, so a dropped entry (other cell count) falls through to `firstModes`.
+- `commuterStats.kept` goes, or counts `LastBubbles`.
+- Docs: a row in memory-breakdown.md "Major in-memory caches"; ui-panels.md needs nothing. Test: `npm run test:ts --prefix trainworld/app src/game/cityBubbles.test.ts`. Budget row "Loading, memory".
+- One cap for every device (32 MB, reached only after some 100 cities): no smaller one for small devices.
+
 Anita, 12-25: last colors (red, blue, green), even old ones, are slightly better than gray; gray is better than nothing.
 So: **where the game has drawn a city's colors before, they show until the new ones come. Gray only where there never were any.**
 
