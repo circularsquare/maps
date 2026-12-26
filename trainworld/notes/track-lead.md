@@ -22,7 +22,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-7863**: exact stops on a loop | planned and checked, after T-7764 | none |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
-| **T-7434**: doubling a single joins at both ends | a reader is on what happens now | design with a picture, for her word; then T-6660, T-7418 |
+| **T-7434**: doubling a single joins at both ends | **she chose 12-19: "A definitely."**, the new track also joins the fork's leg on its side, nothing placed moves (a-2026-12-19-56); an end in the middle of a single stays loose (her 12-14). I had written "needs her word" | helper `a1c80a595fbba2b56` checks that A covers passing loops too; then write `notes/T-7434-plan.md` for A. No question to her. Then T-6660, and T-7418 (first read her 12-20 "keep the refusal", a-2026-12-20-21: it may settle it) |
 | Rest of **T-7751**: one answer for crossovers | not designed; after T-7727 landing 2 | design; first what it costs on the Seoul save |
 | **T-7782, T-7781, T-7783**: waypoints as stops | T-7782 planned | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
 | **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
@@ -37,7 +37,7 @@ Building or landing with the orchestrator, nothing for me: T-7764, T-7727 landin
 
 - Opening a save never makes a line's way longer: T-7847 gets the fix its cause needs, small or not (141 km for 1.8 km, by our own load). Lines not touched keep their way (R33). Lines with exact stops get the grey text and nothing else.
 - The "Find a shorter route" button is dropped ("a bit clunky and ideally we would jut automatically do it at some pt"): T-7850, Someday.
-- "i dont wanna just drop things because we've been struggling with them. we should make a judgement that it doesnt matter before dropping", and "is it cuz u keep asking me the same question ive already asnwered?" Before proposing to drop anything: say what a player sees, how many lines or saves, and why that's fine. Before asking: grep asks-log.jsonl for the topic, not the exact case. Before starting a reader: read the old notes (Tarnow - Kielce was traced twice).
+- "i dont wanna just drop things because we've been struggling with them. we should make a judgement that it doesnt matter before dropping", and "is it cuz u keep asking me the same question ive already asnwered?" Before proposing to drop anything: say what a player sees, how many lines or saves, and why that's fine. Before asking: grep asks-log.jsonl for the topic, not the exact case. **Folding or merging a task: grep asks-log.jsonl for its id first and carry her answer into the task that stays** (T-7168's was lost that way 12-25; the other 15 checked, none lost). Before starting a reader: read the old notes (Tarnow - Kielce was traced twice).
 - javer's loop not used for turning is her 12-02 rule, the quickest turn wins; a waypoint on the loop sends trains round it.
 
 ## Waiting on her
@@ -139,7 +139,7 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 1. What is building or planned now. T-7767 is covered (12-25, `scratch/livevsnew/twoway.mjs`): with automatic crossovers the stop goes in; without, the click offers them and the hover gives no warning.
 2. One answer for crossovers: design now, build after T-7727 (same files). First step: what it costs on the Seoul save. T-7750 can go first.
-3. Doubling a single joins at both ends (T-7434, needs her word), then T-6660 and T-7418.
+3. Doubling a single joins at both ends (T-7434, her "A" of 12-19), then T-6660 and T-7418.
 4. Waypoints as stops, after 0.5.2: T-7782, T-7781, T-7783.
 5. The old line drawing goes (T-7302 with T-7747), from about 12-27, in any gap.
 6. T-7546, then the page's copies (T-7763, T-7748).
