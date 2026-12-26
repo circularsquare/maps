@@ -165,16 +165,18 @@ Built in the one tree the four steps share. **Checked against master on 12-26 (3
   Abroad keeps `t`, `D1_km`, `G` and `eps_t` in `longtrip_fit.py#Market#directed` and in `market_zones.py#Field#_terms`; `directed` keeps its two parts and its signature. `far_w` is 5.51e-3 and `domestic_fall` 1.4, no more digits. `far_curve` goes on reading the module's constant, not the rule it is handed: the field's rule and the registry's have different keys.
 - `t7789.rs` already has the place 600 km off at home: C puts `fh` in that place's and place 0's rows in the test (Python writes `fh`, `world_rows` doesn't), and adds no world of its own.
 - `tests.rs` lines have moved; go by name: `RULE`, `pipeline_longhaul_and_borders_json_zero_drift_and_fi_ru_closed`, `long_trip_pull_by_destination_excess`, `domestic_levels_move_only_own_residents_domestic_trips`. The skip list of rule keys is at `market_zones.py#assign_places`, `longtrip_fit.py#check`, `test_longtrip_fit.py#base_rule`.
-- **Files, run 1**: `sim/src/demand/intercity.rs`, `intercity/build.rs`, `borders.rs`, `corridor_file.rs`, `tests.rs`, `t7789.rs`, `app/src/game/marketRule.ts`; `market.rs`, `selection.rs` and `api.rs` only if a caller needs it. **Run 2**: `pipeline/longhaul.json`, `market_zones.py`, `longtrip_fit.py`,
+- **Files, run 1**: `sim/src/demand/intercity.rs`, `intercity/build.rs`, `borders.rs`, `corridor_file.rs`, `tests.rs`, `t7789.rs`, `app/src/game/marketRule.ts`, `pipeline/longhaul.json`; `market.rs`, `selection.rs` and `api.rs` only if a caller needs it. **Run 2**: `pipeline/market_zones.py`, `longtrip_fit.py`,
   `test_longtrip_fit.py`, `test_market_zones.py` (new), `checks/market_check.py`, `checks/t1148-market-rule.mjs`, `tools/worker_allowlist.py` with its test, the docs and wiki under "Text", the changelog item.
 
 Run 1, sim and app:
+- `pipeline/longhaul.json`: the `domestic` block becomes `"domestic": 0.9993`, with `"domestic_fall": 1.4` and `"far_w": 0.00551` beside it. In this run, because `pipeline_longhaul_and_borders_json_zero_drift_and_fi_ru_closed` loads the file as a `Rule`; the code that flattens the block goes from that test.
+  Until run 2, `market_zones.py` and `test_longtrip_fit.py`'s level tests don't fit the file: no rows are made in the tree between the runs, and the report names the tests that fail for it.
 - `intercity.rs#Rule`: `domestic` becomes one number, L; `domestic_fall`. **Neither has a default**: a registry without them must not load with a wrong curve. `Row`, `Place`: `fh`. B's function returns `pop` as the faraway
-  rate of a domestic pair; `pair_trip_rule` and `TripPrep` give it the faraway factor above, 0 between near places.
+  rate of a domestic pair; `pair_trip_rule` and `TripPrep` give it the faraway factor above, 0 between near places. In the app `marketRule.ts#pairFactors` works that factor out, so it gets the km between the two places' centres (`placeKm`), also where `directed` and `nearScale` call it.
 - `intercity/borders.rs#rule_b`: its line for a domestic pair goes with the levels it reads (its answer was never used). `app/src/game/marketRule.ts#MarketRow#Rule#pairFactors` and B's function there.
 - **Refused**: today's registry, by itself (its `domestic` is a pair, not a number, and it has no `domestic_fall`). The same command writes rule and rows.
 Run 2, pipeline and text:
-- `pipeline/longhaul.json`; `pipeline/market_zones.py#domestic_rule#assign_places#_main`, which writes `fh`. The keys left out of the registry rule are listed in three places (above): one function instead.
+- `pipeline/market_zones.py#domestic_rule#assign_places#_main`, which writes `fh`. The keys left out of the registry rule are listed in three places (above): one function instead.
 - C carries step 3's L and W. The refit is the joint file's step 5, with the pipeline tool of its section 3 (from `s2/short/final.py` and `final2.py`; it takes the folder of the tree it runs on). Stop and report if either moves more than 5%.
 - `pipeline/longtrip_fit.py#Market#directed#check`, the deletes below, `checks/market_check.py`, `checks/t1148-market-rule.mjs`, tests, docs, wiki, changelog.
 - Compared: T-5998 41 + 25 min, T-6048 42, T-4720 50; T-6732, the nearest in kind, has no minutes on record.
@@ -191,7 +193,7 @@ C refuses the old registry, and a landing refuses edited game files, so new rows
 3. In the tree, the joint file's step 5: the refit tool on the tree's rows (L, W), the border fit, rows; copy to `rows/5-final/`. **Here and not after the landing**: `longhaul.json` is compiled into the sim and the
    app, so a refit on master would need a second landing, with the market shut for over an hour.
 4. In the tree: "Done when" 5, solve work, with its stop rule. Nothing has landed yet, so a stop costs nothing.
-5. Put the kept files back and land it, one landing with all four task ids, `TW_REGISTRY` and `TW_ROWS` naming `rows/5-final/`: the 11 Rust tests that open the real world read those (`tests.rs:2244`), also when the landing runs them again.
+5. Put the kept files back and land it, one landing with all four task ids, `TW_REGISTRY` and `TW_ROWS` naming `rows/5-final/`: the Rust tests that open the real world read those (`tests.rs#real_world`, 13 calls, one of them in `t4720.rs`), also when the landing runs them again.
 6. In the main tree: `market_zones.py --rows` once. Its inputs file sees new code and a new rule, so it makes every row and records it. Both files must equal `rows/5-final/` byte for byte.
 7. Demand WASM, then:
 
@@ -243,16 +245,18 @@ handover is unchanged.
   `as_total`, `scenario(levels=)`, `--fit`, `--levels`, `--out`, `LEVEL_BANDS`, `TRUST`, `SIDES`, `MIN_DAY`, `MIN_VOTES`, `VOTE_KM`; `--fit` in `tools/worker_allowlist.py`. `--check` and `Market` stay.
 
 ## Tests that change
+The two `tests.rs` tests with faraway domestic trips (`long_trip_pull_by_destination_excess`, `domestic_levels_move_only_own_residents_domestic_trips`) run on `world_packs()`, four places and no rows, where `fh` is 0. Both need `t7789.rs`'s fifth place (`packs()`) and rows with `fh` put in: one shared helper for the three.
+
 | Test | Now | After |
 |---|---|---|
 | `tests.rs:718` `RULE` | no `domestic` | `domestic` 1 and `domestic_fall` 1.4; every made-up world shares it |
 | `tests.rs#domestic_levels_move_only_own_residents_domestic_trips` | levels [1.2, 3.5] and [0.85, 1.9] scale trips between places 0 and 1 (100 km) | L scales nearby ones between them; `fh` scales faraway ones to the new fifth place; "abroad untouched to the bit" stays; a rule with a pair or without either key: refused |
 | `tests.rs#long_trip_pull_by_destination_excess` | domestic resort boost on `t` between places 0 and 1 | on `pop`, from 0 to the fifth place (0 and 1 are too near for faraway trips), same exp(0.8) |
-| `tests.rs:913-935, 962` | flattens `domestic` by hand | reads the new keys; pins every shared constant listed under "What domestic shares with trips abroad" |
+| `tests.rs#pipeline_longhaul_and_borders_json_zero_drift_and_fi_ru_closed` | flattens the `domestic` block | reads the file as it is, and pins every shared constant listed under "What domestic shares with trips abroad" (run 1) |
 | `t7789.rs` | a fifth place 600 km off at home, no `fh` | `fh` in the rows: place pair = sum of its zone pairs, `TripPrep` = `place_eachway`, rows round trip; at twice the distance (past 700 km) 2^-1.4 of the trips |
 | `test_longtrip_fit.py:22, 129-177, 180-206` | level tests, skip list, `CurveInvariant` | one test: domestic numbers leave trips abroad alone; the rest go |
 | `t1148:102-115` | levels block, 4 PASS lines | gone (the first compare runs on the registry's rule), 3 PASS lines |
-| `test_market_zones.py` (new) | - | `fh` doesn't change with the zone list; F is 0 where nobody lives 300 km off; a changed W redoes no row, a changed L every row |
+| `test_market_zones.py` (new; names `docs/regional.md` "Sites, pairs and what is solved" as its rule) | - | `fh` doesn't change with the zone list; F is 0 where nobody lives 300 km off; a changed W redoes no row, a changed L every row |
 
 ## Text
 Wiki `wiki/between-cities.md` line 5, last two sentences ("Domestic trip levels are set per region: ... a lower level for the longest trips.") become: "Trips inside a country follow the same two rules
