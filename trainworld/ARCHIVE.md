@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7859 [P1] {L:solve-speed} A stop put back costs a line no trains (2026-12-26): A stop clicked off and straight back on puts the line back as it was: every line's trains and the route as before in all 160 pairs on 11 saves (a1fb7c35c). R113, Anita 12-26.
 - T-7497 [P2] {L:track-rework} Lines run where the last station has no crossover room (2026-12-26): closed without code: Anita 12-26: no automatic crossover further back, and she doubts that changing a track's direction should lay one. 10 of 17,236 surveyed lines stop for this. A player can set the end track two-way and edit the line's stops. notes/T-7497-plan.md has the rest.
 - T-7895 [P3] {L:track-drawing} Station hover beside a double agrees with the click (2026-12-26): closed without code: Not a fault: a station on open ground takes two clicks; the hover spoke of the first, which is accepted, and the refusal was the second with the ghost along the double. Pointing the ghost away places it. Tried on 0ceb3fcca.
 - T-7896 [P3] {L:small-fixes} The schematic fits the view after each city choice (2026-12-26): Choosing cities in the schematic always fits the view to them, after an empty choice too. An older drawing that arrives late is dropped, a pan or zoom by hand during the wait stays, and loading a save doesn't count as a choice. Close check (Neon): done.

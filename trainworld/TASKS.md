@@ -231,10 +231,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
-- T-7859 [P1] {L:solve-speed} A stop put back costs a line no trains
-  - Context: The code is in and tested. Left: the plan gets a line on the rule added after the review (no put-back of an edit made before Auto-build crossovers was switched), and the exception in track-rules.md waits for Anita's yes.
-  - Goal: On the 160 cases compared, no line loses trains it keeps on live
-  - Other: notes/T-7852.md, last part; scripts in artifacts/trainworld/scratch/t7852
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -635,7 +631,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Two of the three single lines run now. C06 L415 needs a search four to eight times longer, about ten lines of code and a slower load; its way back would be twice as long. The update card names it. The card does not name qmdm82q3 L4, partly built: that save has no record of which lines ran in 0.4.
   - Goal: C06 L415 runs after loading if that costs other saves nothing, and the card names qmdm82q3 L4
   - Other: Landing 2 of notes/T-7554-plan.md, after 0.5.1 and T-7508. notes/T-7506.md causes 11, 13, 14, 15
-- T-7556 [P2] {L:track-rework} The Unreachable stop hover is right everywhere
+- T-7556 [P2] {L:track-rework} The Unreachable stop hover is right everywhere (taking, 2026-12-26, agent t7556)
   - Context: Platform circles never warn, and exact stops are only clicked there: on Anita's Krakow line, adding Dzialkowcow's northbound platform breaks the line, but the hover only says 'Add a stop at this platform'. Its answer already has no route. On a broken line the hover can't tell what's reachable. With Shift, 'Unreachable stop' shows above the one way hint (T-7793).
   - Goal: An unreachable station says so on a broken line and on platform circles, and with Shift the hover says only what the click does
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
