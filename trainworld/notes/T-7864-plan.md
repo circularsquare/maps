@@ -4,6 +4,21 @@ Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landing
 
 Anita, 12-25: "every click in exact mode changes literally just one stop. every other stop is fixed." Zoomed out, a click on a station of the line still takes off all its stops there ("exception: yeah thats fine").
 
+## Answers on the six tests (track lead, 12-26, second round; master's build tried, the tree only read)
+
+**1. `t6348_router_price_is_the_stored_price`: yes.** The same words as `t6030_shared_end_pin_stored_once`: C was one stop, the end. Only the runs change, to A C D, D A. The price assert stays.
+
+**2. `t5199_explicit_platform_pick...`, exact on one-way tracks: yes, and no question for Anita.** Taking a stop off already lays a crossover on master, in both modes: A - B - C on one-way double track, C off, puts one beside B (`artifacts/trainworld/scratch/t7497/takeoff.mjs`). It is D1: "The game lays new crossovers only where the line has no round trip without them, or one saves more than 20 s." On built track it is a blueprint, and the line keeps its route until it is constructed (R33). What changes is where: master also takes off B's stop on the way back, which nobody clicked. With both of B's stops kept, trains change track past C. That is her sentence, "every other stop is fixed". R33's wording stays out of it.
+Expected, for the exact one-way case only: one crossover past C after C is taken off, still one after the click on C's other platform, one after the undo. The extra `lay_test_turnback` is not needed there. A second crossover anywhere: stop and report.
+
+**3. The four that turn on the cut.** Landing 2 settles most of it: once a route is stored, `cut_at_turns` puts the ends where trains turn, whichever cut of that ring won. So a tie in price needs no judging of ends. In this order, each step only if tests still fail after the one before:
+- Run them with landing 2 in.
+- On a tie in price, the cut with the ends as they are goes first. It broke `t6017` before landing 2; if it still does, take it out again.
+- A place that can't be built: do what a station's click does already (`stop_places.rs`, the loop with `left_out` and `stands`): the next best place is tried when the first doesn't stand. An offer counts as standing. Make that loop one function, used by a platform's click and "Add a stop after" too, not a second copy. It costs nothing when the first place stands, and the hover goes the same way. It is not limited to ties: a dearer place that runs beats a broken line. If a test that expects a broken line then runs, stop and report it.
+- `t6030_open_loop_keeps_return_pins` still refused: report the ring, the turns found and why `turn_end` says no.
+
+**4. The addition in `nearest_runs`: keep, for exact lines.** With no route there are no turns, so the farthest apart is the nearest thing to the rule she approved, and it measures with `passage_m` as `cut_at_turns` does. Level there too, as with a second platform at the end's own station: the ends as they are.
+
 ## Answers to landing 1's builder (track lead, 12-26, from reading the tree, nothing run)
 
 **1. A station's click past an end, zoomed out: the exception for a station the trains already pass both ways is not enough. Replace it.** It is there because one stop is always cheaper than a stop each way, so the "as that end" candidates win on price wherever they are offered. That also holds for a station the trains do not pass: M on a track of its own between A and B. `ring_places` offers A > M > B > A with M as an end, it costs less than going by M both ways, and M ends up served one way in the middle of the line. This plan says a new station gets a stop each way, "as now".
@@ -129,6 +144,8 @@ New functions in `runs.rs`: `ring` and `cut`, not in the list below because an u
 - trainworld/sim/src/track/wasm/platforms.rs#plan_click#add_exact_stop_after#remove_exact_stop
 - trainworld/sim/src/track/wasm/stop_places.rs#best_runs
 - trainworld/sim/src/track/wasm/exact_tests.rs#t7864_ends_are_where_trains_turn
+- trainworld/sim/src/track/wasm/cycle_price_tests.rs#t6348_router_price_is_the_stored_price
+- trainworld/sim/src/track/wasm/plats_tests.rs#t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks
 - trainworld/docs/test-scenes.md
 - trainworld/docs/track-and-service.md (Exact stops)
 - trainworld/docs/track-rules.md (the new row)
