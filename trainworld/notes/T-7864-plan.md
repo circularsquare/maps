@@ -22,12 +22,12 @@ One pair of functions in `runs.rs` owns the ring: `ring(&Runs)` lists an open ex
 |---|---|---|
 | platform click that adds (`plan_click`) | `run_inserts`, `end_exts`, shared-end pairs | the candidates below |
 | "Add a stop after" (`add_exact_stop_after`) | inserts in one run | the candidates below, for its one gap |
-| "stations passed" (`stop_passed`, exact branch) | inserts in run 0 by its place in the list | the one gap where the line passes it |
+| "stations passed" (`stop_passed`, exact branch) | inserts in run 0 by its place in the list, also when `stopped_at` found the pass on the way back (since T-7764) | the one gap where the line passes it |
 | taking a stop off (`remove_at`: the list, a lit platform) | takes the end's twin, then `share_ends` can add another stop | off the ring; a joint passes to the stop before it |
 | a platform or station deleted (`drop_stops_where`) | the same | the same as taking off, for each of its stops |
 | moving a stop to another platform (`move_visit`, `pin_with_twin`) | at a joint, pins both copies | changes that one stop; `cut` pins the arriving copy only (R22) |
 | shift-click on a station, zoomed out (`one_way_stop_in`) | takes a stop out of one run or puts one in, then `autofill` or `share_ends` can change others | the same one stop off or on, through the ring; which way it keeps is chosen as now |
-| station click, zoomed out (`add_stop`, `slot_cand`) | the station goes in each way | see "Zoomed out" |
+| station click, zoomed out (`add_stop_with`, `StopPlaces`, `slot_cand`) | the station goes in each way | see "Zoomed out" |
 
 **Candidates of a click.** For each gap of the ring, the new stop with the joints as they are. Where the gap touches a joint, also with that joint moved to the new stop: her click then gives K-sw > L-sw > D, back D > L-ne > K-sw. `choose_runs` prices them as today and the cheapest goes in. None runs: the nearest goes in and the line breaks, as today. For a ring of N stops that is at most N + 4; today it is up to N + 6 (plan check), so a click does no more work than now.
 
@@ -41,7 +41,7 @@ Deleted: `end_exts`, the shared-end and broken-line pairs, and `run_inserts` for
 - **An end open to any platform** (Any) that is no longer an end keeps its one stop, on the platform trains arrive at.
 - **Waypoints** name a run and hop, and "pick up only / drop off only" (`only`) is kept per direction. `cut` returns where each ring gap and stop went, and both are renumbered from that. T-7782 later makes waypoints follow a stop.
 
-**Zoomed out.** A click on a station works on the station as a whole. On a station of the line it takes off all its stops (hers, 12-19 and 12-25). On a new one it puts a stop in each way (`t6017_exact_station_click_pins_and_breaks`), as now. Both stay (Anita 12-25: "yes exception fine"). It goes in through `ring` and `cut` like the rest, so it adds that station's stops and no other.
+**Zoomed out.** A click on a station works on the station as a whole. On a station of the line it takes off all its stops (hers, 12-19 and 12-25). On a new one it puts a stop in each way (`t6017_exact_station_click_pins_and_breaks`), as now, or one stop, one way, at a one-way station, as T-7764 has it on master (`add_stop_with`, `StopPlaces::new`). Both stay (Anita 12-25: "yes exception fine"). It goes in through `ring` and `cut` like the rest, so it adds that station's stops and no other.
 
 **Tests.** One helper compares the ring before and after an exact edit and fails unless one stop was added, moved or taken off (for a station: only that station's). It also fails if `share_ends` would still change the runs. It is called where the exact tests' edits go through, so every one of them checks it. New cases, in place of the end-extension tests that go: her line with its four stops (`teardrop` with `loop_tracks: 1`), the same with K clicked last, and taking off a joint.
 
@@ -90,6 +90,37 @@ Checks: as landing 1, plus one game run, which the brief has to allow on top of 
 - New, with landing 2: "An exact line's ends are the stops where its trains turn around, reversing or looping; with more, the two farthest apart, leaving out stops trains turn at both ways." (her yes, 12-25: "ok that rule for picking ends is fine.")
 
 One row more in a table meant to shrink (goal Track 8); she approved the row itself. T-6334, which folds the rows, takes it in with R22.
+
+## Production files
+
+Landing 1. When it is in, the list under "Files of landing 2" takes this block's place.
+
+- trainworld/sim/src/track/runs.rs#remove_at#drop_station#drop_stops_where#ring#cut
+- trainworld/sim/src/track/vias.rs#rehop_vias
+- trainworld/sim/src/track/wasm/platforms.rs#plan_click#add_exact_stop_after#remove_exact_stop#move_visit#pin_with_twin#slot_fits
+- trainworld/sim/src/track/wasm/lines.rs#stop_passed#stopped_at#one_way_stop_in#slot_cand#removal_runs_in
+- trainworld/sim/src/track/wasm/stop_places.rs#new#best_runs
+- trainworld/sim/src/track/wasm/onetrack.rs#adjust_lines_for_platform_change
+- trainworld/sim/src/track/wasm/exact_tests.rs#t6030_shared_end_pin_stored_once#t6017_exact_station_click_pins_and_breaks#t7152_exact_toggle_unrouted_and_stop_passed
+- trainworld/sim/src/track/wasm/stop_edit_tests.rs#t5685_click_path_is_the_commit
+- trainworld/sim/src/track/runs_tests.rs#t7155_turn_stop_removal_keeps_runs_joined
+- trainworld/docs/track-and-service.md (Exact stops)
+- trainworld/docs/track-rules.md (R48)
+
+`ring` and `cut` are new functions.
+
+## Files of landing 2
+
+- trainworld/sim/src/track/runs.rs#cut_at_turns
+- trainworld/sim/src/track/net/cycle.rs#apply_runs
+- trainworld/sim/src/track/wasm/platforms.rs#plan_click#add_exact_stop_after#remove_exact_stop
+- trainworld/sim/src/track/wasm/stop_places.rs#best_runs
+- trainworld/sim/src/track/wasm/exact_tests.rs#t7864_ends_are_where_trains_turn
+- trainworld/docs/test-scenes.md
+- trainworld/docs/track-and-service.md (Exact stops)
+- trainworld/docs/track-rules.md (the new row)
+
+`cut_at_turns` and the test are new.
 
 ## Stops and waypoints
 

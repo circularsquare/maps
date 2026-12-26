@@ -1,6 +1,6 @@
 # T-7863: exact stops on a loop
 
-Written 2026-12-25 by the track lead. One landing; the second moved to T-7864. Landing 1: plan check PASS WITH FIXES (12-25, all in below), can start when its files are free. Landing 1: Claude Opus, budget row "Trip figures, sim".
+Written 2026-12-25 by the track lead. One landing; the second moved to T-7864. Landing 1: plan check PASS WITH FIXES (12-25, all in below), can start when its files are free. Checked against master 2867ce9a0 (T-7764 in): the plan holds, with the two new readers below added. Landing 1: Claude Opus, budget row "Trip figures, sim".
 
 ## Her case
 
@@ -36,7 +36,7 @@ Without a waypoint the same refusal happens out of sight: the search finds the r
 2. Rows only the other run makes are placed between their neighbours as now (`place_passed`), or stopped at as now where `match_kept` keeps them.
 3. If `serve_walk` leaves one of the run's own stops unserved, or a place in `must` is no stop, today's match stands. So a line whose stop has no platform that way still gets `OneTrackStop` naming it, and lines that lend a turnaround (`match_lent`) don't change.
 
-The signature change makes the compiler list every caller of `match_rows`: `net/validate.rs` `check_run`, `net/paths.rs` (3 places), `perdir.rs` (2), `vias.rs:277`, `wasm/detour.rs`, `wasm/lines.rs` (3), `wasm/route_search.rs` (4). They all change in this landing, so the timetable, the distances and the check agree. `match_run` (`runs.rs`, `perdir.rs`, `platgoal.rs`, `vias.rs:103`, `save/migrate_runs.rs`) works on stop lists that have no runs yet, and stays. So do the three direct uses of `match_stops` in `net/edit.rs`, `wasm/lines.rs` and `wasm/route_search.rs`: closed loops whose stops are a node list.
+The signature change makes the compiler list every caller of `match_rows`: `net/validate.rs` `check_run`, `net/paths.rs` (3 places), `perdir.rs` (2), `vias.rs:277`, `wasm/detour.rs`, `wasm/lines.rs` (4: `passed_stations` twice, `pass_slots` twice), `wasm/route_search.rs` (4). They all change in this landing, so the timetable, the distances and the check agree. `match_run` (`runs.rs`, `perdir.rs`, `platgoal.rs`, `vias.rs:103`, `save/migrate_runs.rs`) works on stop lists that have no runs yet, and stays. T-7764 added two readers that match a line's own run on its stored path with `match_run`, and so take the first pass too: `loop_lap_insert` (`wasm/stop_places.rs`) and `run_seg_times` (`wasm/order_table.rs`). They have the run's stops, so they move to `match_rows` with the stands. So stay the three direct uses of `match_stops` in `net/edit.rs`, `wasm/lines.rs` and `wasm/route_search.rs`: closed loops whose stops are a node list.
 
 **Edit time.** `serve_walk` is one pass over the run's path, no table. It skips every node that is no stop. `match_stops` is one pass too where a run doesn't turn back, and a table of stops times nodes where it does; where `serve_walk` serves every stop, neither is run. Nothing is added to a loop over lines or stations, and nothing is stored. Count: `edit-work.mjs <tree> --saves typical`, then `--saves big` before the report.
 
@@ -44,7 +44,7 @@ The signature change makes the compiler list every caller of `match_rows`: `net/
 
 - A two-way loop can have an empty `runs[1]`; its stops back are `runs[0]` reversed (`stop_nodes_of`). Build the stands with `stand_list(&own[r], &runs[r])`, never from `runs[1]` alone.
 - `check_route_with` (`net/validate.rs:679`) and `stop_platforms_built` (`net/paths.rs:247`) pass the rules without `.for_run(1)` for the way back. They must, or the way out's waypoints are read. Leave `shunt_m` and `cycle_vias` out where a line has no waypoints.
-- `pass_slots` (`wasm/lines.rs:1653`) adds the tried station at the end of `own`, which was only a set. Now the order counts: its stand goes in at its place in the run (`RunStop::auto(station)` from `stopped_at`, `stop.stand()` from `platform_passes`).
+- `pass_slots` (`wasm/lines.rs:1657`) adds the tried station at the end of `own`, which was only a set. Now the order counts: its stand goes in at its place in the run (`RunStop::auto(station)` from `stopped_at`, `stop.stand()` from `platform_passes`). Since T-7764 `stopped_at` also tries the way back (`own[1]`), so the same holds there.
 - `apply_end_once` still runs on the result: `serve_walk` always counts the first stop as served.
 
 **First step, before the change:** a test with the broken line D-s > L-sw on the scene below that shows the refusal. If the search itself finds no route there, stop and report.
@@ -61,6 +61,22 @@ Then her save: the waypoint goes in on the 4-stop line. Copy `lib.mjs`, `st.mjs`
 **Stops and waypoints:** waypoints are matched by track already, so only stops change.
 
 **Changelog:** one item, area as `docs/changelog-style.md` has it: a line can stop at a one-way platform after going past it round a loop.
+
+## Production files
+
+- trainworld/sim/src/track/perdir.rs#match_rows#stop_ways#run_heading
+- trainworld/sim/src/track/vias.rs#rows_at#rehop_vias#vias_to_passing_run#vias_now
+- trainworld/sim/src/track/net/cycle.rs#line_run_stops
+- trainworld/sim/src/track/net/paths.rs#stop_platforms_built#stop_places
+- trainworld/sim/src/track/net/validate.rs#check_run#check_route_with
+- trainworld/sim/src/track/wasm/detour.rs#split_run_hops#snapshot_line_hops
+- trainworld/sim/src/track/wasm/lines.rs#passed_stations#pass_slots#passed_slots#stopped_at
+- trainworld/sim/src/track/wasm/order_table.rs#run_seg_times
+- trainworld/sim/src/track/wasm/platforms.rs#platform_passes
+- trainworld/sim/src/track/wasm/route_search.rs#turn_offers#unturn_at#stop_spread
+- trainworld/sim/src/track/wasm/stop_places.rs#loop_lap_insert
+- trainworld/sim/src/track/wasm/exact_tests.rs#t6013_circle_on_ring
+- trainworld/docs/track-rules.md (the test named in the R24 row)
 
 ## Landing 2: moved
 
