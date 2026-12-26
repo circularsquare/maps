@@ -396,7 +396,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stage C1 of T-4336, landing 13 of the new modes plan (T-7581). Cable lines run in the simulation as ferry routes in the air, with cabins of 10, and are saved. No button makes one yet, so nobody sees it. The rope's prices are stage C2.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Plan: notes/T-7883-plan.md
-- T-7887 [P2] {L:other-modes} {goal:T6} The app writes a level's height once
+- T-7887 [P2] {L:other-modes} {goal:T6} The app writes a level's height once (taking, 2026-12-26, agent t7887)
   - Context: Groundwork for 0.6 (T-7581, landings 8 and 10). A level goes from 8 m to 6 m in 0.6, and the app writes the 8 by hand in nine files. A kind of line or station missing from a list is not a type error today. No player sees a change. Can start now.
   - Goal: The app has one number for a level's height, and a missing mode or station kind fails the typecheck
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
@@ -859,6 +859,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
+- T-7888 [P3] {L:checks} Repair standing check smoke.mjs
+  - Context: smoke.mjs failed on 2a2f412dd6b6ee2810dc8f383b6b309daa5091a9, last passed 93fede4098aed198ac2ef58da0cdcbd6b64898c9. Log artifacts/trainworld/standing/2026-12-26T06-55-06-539Z/smoke.mjs.retry.log chrome at close: 10 processes, affinity 0xC010 PASS real nyc start SMOKE FAILED: 1 of 32 checks, 611 s
+  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
