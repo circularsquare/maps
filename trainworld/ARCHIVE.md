@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7837 [P3] {L:world-tooling} Sites split between two map extracts are lost (2026-12-26): Counted on 14 extracts: only parks are lost at extract edges, too few to matter. Of nine split campuses, eight (Bristol, Lyon 1 and Karlsruhe among them) come back from a small table on a fresh read; Zhengzhou's keeps three quarters of its site without it. Close check (Neon): done.
 - T-7511 [P3] {L:loading} Big old saves convert faster (2026-12-26): closed without code: not needed: 12-26 on 8800 (a1fb7c35c), nothing else running, the slow 0.4 save C08 has its track after 181 s and its lines at about 187 s, under the 300 s the task was planned for (313 s with other work running)
 - T-7890 [P2] {L:checks} The changed-module test filter runs the long-trip tests (2026-12-26): agent_cargo.py's --track and --demand filters run the nearest tested folder's tests for a changed file with no tests of its own. Close check (Neon): done.
 - T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less (2026-12-26): A new New York game with trips downloads 20.0 MB instead of 0.5.1.1's 23.4, without the WASM; with the drives layout already in 0.5.1.1 that is the plan's three changes. The rows give the same world text and the trips are the same. Close check (Neon): done. goal P2 still untrue: opening a save and calculating trips within 20% of 0.4.7 on players' big and middle saves is not yet proven; held by T-7519.
