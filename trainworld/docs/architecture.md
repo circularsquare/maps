@@ -652,11 +652,12 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   [T-889]: the clock worker reads the save's built stations (`TrackApi.save_stations`) before it
   derives the track and sends them (`stationsAhead`); the pool
   downloads and opens the zones they reach and those zones' markets at once, as prefetched zones, so
-  no solve covers one the network does not reach, and a market the network does not want closes. **The registry is split** [T-776]: `game/registry.json`, bundled,
+  no solve covers one the network does not reach, and a market the network does not want closes. **The registry is split** [T-776]: `game/registry.json`,
+  bundled with `zone-aliases.json` in one module shared by the page and workers,
   is the index of what is needed before a zone opens (each zone's id, name, kind, country, origin,
   centre, zoom, box, place, UTC offset and `localTrips`; the market's frame, rule and place names);
   the world market's rows, the only per-zone detail, are `game/market-rows.json` (a hashed file in
-  a build), downloaded once by the page beside the first market pack and sent with it to the
+  a build, with each nearby pair kept once in its last row in registry order), downloaded once by the page beside the first market pack and sent with it to the
   solving workers, which cannot open a market pack before them. The regional market goes to the workers as bytes and is decoded there; each zone's
   boundary file is fetched once, shared by the reach test, the focus and the outlines
   (`game/boundaries.ts`). The clock worker is ready without any water mask: masks, outlines, place

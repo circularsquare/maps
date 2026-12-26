@@ -16,7 +16,7 @@
 // beside each slot its demand cache and backups under keys the saves list does not show).
 
 import { MERC_FRAME_KIND } from "../game/frame";
-import registry from "../game/registry.json";
+import { registry } from "../game/registryData";
 import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
 import { compressGzip, decompressGzip } from "./gzip";

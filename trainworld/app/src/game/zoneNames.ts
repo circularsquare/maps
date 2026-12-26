@@ -6,7 +6,7 @@
 // registry's own name and its parts always stay aliases.
 
 import overrides from "./zone-names.json";
-import generated from "./zone-aliases.json";
+import { aliases as generated } from "./registryData";
 
 interface Override { name?: string; aliases?: string[] }
 const HAND = overrides as Record<string, Override>;
