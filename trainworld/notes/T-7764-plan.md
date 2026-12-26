@@ -1,59 +1,107 @@
-# T-7764 plan: a line only borrows a neighboring platform its trains already pass
+# T-7764 plan: a click adds only the station clicked
 
-**Call made mid-build, 12-25 11:19 (orchestrator, to t7764):** The review found two holes in the plan, not in your work; both are settled in notes/T-7764-plan.md, section 'Round 2' (read it in the main tree's copy, it is on master). Build exactly that: loops pass their stored return path along, a both-ways shift-click is stored as a pick, the repair also covers lines with such a pick, and the two texts get the new wording. Review for reference: artifacts/trainworld/review/t7764-T-7764-code-written-20261225110654763607-opus.md. Extend the R44 test with the loop case and the pick case, no new test unless Round 2 names one. The loop stop rule is there too: a hover with the neighbor linked runs no more searches than unlinked. Changed expected results only where the plan approves them. Then rebase onto master, agent_cargo.py test --full, wasm, typecheck, the Boston hover count the plan asks for, gates, and report ready to land. Name in the report what a save opened from before this change looks like for a line with a both-ways stop.
+**Read "What is left, for the builder" and nothing else.** "Rules as built" explains the code already in the tree: look up one part when a conflict or a failing test needs it. "Old rounds" is the record.
 
-**Call made mid-build, 12-25 12:04 (orchestrator, to t7764):** About t3348's Round 2 B scene: your three failures are its setup, not the fix, so stop tuning numbers in it. Let the running rerun finish. If it fails again: undo turnaround_s = 30, and make the later edit one that can't reorder the line (add a stop past bq at the end of the line, or change its train count, whichever goes through the same refill), so the test says only what it is for: a both-ways choice stays after another edit and after save and load. Before that run, write the order and the ways you expect after each step in your notes, and check them against a print of the line. If that run fails too, take the B part out, keep the rest, and report 'Code written' with what it showed. The existing asserts of t3348 stay untouched.
+## What is left, for the builder
+Written 12-25 19:20. The code is done in tree t7764 (uncommitted, on 5332e5a19) and its module tests pass: 117 of 117. What is left is bringing it up to master, the checks and the review. A copy of the tree's work is in `artifacts/trainworld/scratch/t7764/parked-2026-12-25-evening.patch`.
+**Start when T-7727's landing 1 is on master.** If T-7852 is in too, take both at once.
 
-**Call made mid-build, 12-25 12:48 (orchestrator, answering t7764's question 1):** A for now: not C (a hover 13 times as heavy is out, Anita's own condition), and not B as written: a partner required for every place can drop a real winner at a place where the other run doesn't pass it. The floor has to know this per place, and the plan's author is writing that down now. Meanwhile: leave the code as it is, undo nothing, and write in notes/T-7764.md (1) for Boston 50:4991 which place and platforms master picks and which your tree picks, with the added time of each, and whether the new rule explains the difference, (2) the same for the failing case of t7618_a_bound_drops_no_winner: the winner and why 2, 3 and 4 are filled in. Then report 'Code written'; I resume you with the new floor. Question: "Hit both stop rules from the plan for new_ways looser floor: (1) Boston 50:4991 hover-count.mjs: master 8.324 G instructions (autofill_in=1, plain=0, rcs=5, floor=90) vs tree t7764 108.756 G (+1206.5%, autofill_in=23, plain=60, rcs=125, floor=90), DIFFERENT ANSWER. (2) agent_cargo.py test --full: 1425 passed, 1 failed: t7618_a_bound_drops_no_winner (one-way legs, right hand true: won 0, filled in [0, 2, 3, 4] instead of ends only). Both come from new_ways dropping the partner from [[at, partner], [partner, at]] to [[at, None], [None, at]]. Note: C22 and S35 proof.mjs both passed cleanly (all 6"
+**What the player gets.** Clicking a one-way station adds that station, one way. Clicking the station on the other track adds that one too. On a loop each station goes in the lap that passes it. Lines in saves stay as they are until the player changes that stop.
 
-**Call made mid-build, 12-25 12:56 (orchestrator, to t7764):** Build Round 3 in notes/T-7764-plan.md (read the copy on master; it replaces step 5, and rounds 1 and 2 stay otherwise). Order matters: FIRST only the floor and the one function both new_ways and pick_alt call, then WASM and the hover counts on Boston 50:4991 and the three other stops the plan names (St Petersburg 60:3581 and 62:3828, Hong Kong 61:1527), against master in the same run. Any count over master's: stop there and report both numbers, before writing tests or docs. If all four are fine: the loop part, the two scenes in t7618, R44's two cases, the R44 wording, docs, then test --full, typecheck, gates, C22 and S35 proof, edit-work typical then big. One part of the rule is still with Anita (a stop neither run passes is filled both ways, as today); build it so, and say in the report that R44 waits for her word.
+**Settled by Anita, don't reopen**
+- R44, D4, R67: the wording is in the tree's docs/track-rules.md. Her words for `--rules-ok` are at the top of "Rules as built".
+- E25, shown to her in ask a-2026-12-25-23: "Pointing at a station shows the line a click would make, except at some one-way stations trains don't pass yet; nothing else on the map changes until you click." Her answer, 12-25 18:37, for `--rules-ok`: "pointing at one way stations: yes i dont really care that much about hover catching all cases in general". The row is in the tree. What the old row said about stop order and R77 is in docs/track-and-service.md, "Per-direction stops".
+- The tag "One way stop" above "Click to add a stop": yes.
+- **Hover rule from her second half:** where a hover case is costly or needs code of its own, leave it out and let the click tell. Don't add hover code to make a test pass.
 
-**Call made mid-build, 12-25 13:07 (orchestrator, to t7764):** Hold after the floor and the hover counts: Anita has just answered, and the rule changes (a clicked one-way station adds only that station's direction; no neighbor is taken on its own). Finish the count you are running, write the numbers in notes/T-7764.md, change nothing more, and report 'Code written'. A new part of the plan comes.
+### Steps
+Minutes are a judgement; one builder session, about 95 minutes, code review included.
 
-**Call made mid-build, 12-25 13:31 (orchestrator, to t7764):** Round 4 of notes/T-7764-plan.md is approved by Anita (12-25 13:35) and replaces rounds 1 to 3; read master's copy. Build ONLY its step 1 now: the hover piece alone (a one-way station on an open line: the stored runs with the stop put into run 0 or run 1, at most 4 places priced where no train passes the station), WASM, and the counts on the four stops (Boston 50:4991, Hong Kong 61:1527, St Petersburg 60:3581 and 62:3828) against master in the same run. If any count or the instructions are over master's, build the plan's second form and count again. Then stop and report the numbers and which form; the plan's check is running meanwhile and may change later steps. Keep round 3's code that the plan's last section keeps; don't clean up the rest yet.
+1. **Bring the tree up to master** (25). Use the table below. Keep both items in `changelog/next.json`, and make ours again with `changelog.py`.
+2. **Check the ranking against T-7727's** (5). Done in the tree: `unpassed_one_way_places` ranks by unbuilt track last, then extra time with a new crossover's price in it. That is T-7727's rule with Auto-build on; with it off no place needs a new crossover. Read `Price::ahead` once it is on master and confirm.
+3. **Module tests** (12, the first build is about 8). `python trainworld/tools/agent_cargo.py --tree t7764 test --force`.
+4. **WASM** (5), then the counts, master and tree in the same run (10):
+   - `node artifacts/trainworld/scratch/t7764/loop-vs-master.mjs artifacts/trainworld/scratch/t7764 <master wasm> <tree wasm>`: expect the loop table below for the tree.
+   - `hover-count.mjs` in the same folder, on the four hovers, and with `--click` on Boston.
+5. **Held saves** (10): `node trainworld/checks/held-saves.mjs --landing`.
+6. **Edit work** (6): `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `--saves big`.
+7. **App** (7): `npm run check --prefix trainworld/app`, and one look at the tag in the running game. The tag's code (`stopMarkers.ts`) is back in the tree; T-7832 is on master and the two merge cleanly.
+8. **Full tests and code review** (15): `agent_cargo.py --tree t7764 test --full`, `node trainworld/checks/gates.mjs --change fix`, then the report.
 
-**Call made mid-build, 12-25 13:42 (orchestrator, to t7764):** Clean stop, thank you. The hover of a one-way station no train passes (Boston 50:4991) is with the planner; leave form 2 in the tree and don't work on it. Go on now with step 2 (the rule, the deletes, shift-click) and step 3 (saves) of Round 4 in master's copy of notes/T-7764-plan.md: it was updated at 13:55 with the check's findings (one function for a click on a stored stand-in, the shift-click table, the old saves rule right after migrate_runs without a level gate, t5066's setup), so read Round 4 again first. In step 2 way_limited in StopPlaces::new and new_ways becomes one_way_station(n). Saves is the riskiest part: run the held saves check on it and compare each line's stops in both directions before and after loading. track-rules.md rows R44, D4, R67 wait for Anita's OK: write them in your notes, not in the file. cycle_line in mend.rs is t7785's too and lands first: keep your change there small. Stop after step 3 and report the counts on the three passed stops again and anything a held save loses.
+### Conflicts to expect
+From trial merges of every changed file, 12-25 19:15: against master, T-7727's working tree (still being written, so look again) and T-7852's.
 
-**Call made mid-build, 12-25 13:48 (orchestrator, to t7764):** The hover of an unpassed one-way station is settled: master's notes/T-7764-plan.md, Round 4, 'The hover', third form. Order now: step 2, then step 1b (third form in place of form 2, with its count run: the four stops plus Boston's click with no hover before it, master and tree together), then step 3 (saves). Boston's hover must be under master's, and the click not over master's click: if either misses, stop and report before step 3. Showing only the tag there waits for Anita's OK, so keep it in one place that is easy to change.
+| Where | Against | Which text wins |
+|---|---|---|
+| `wasm/order_table.rs` `quickest_runs`, 5 places: its `price` closure, `current_best`, the first limit, `solve.limit`, the last comparison | T-7727 | T-7727's `Price` and its comparison (`ahead`). Carry ours on top: the function returns the winner with its route, and the route priced for the clicked runs (`clicked_route`), also on the early returns. |
+| `wasm/order_table.rs`, all that follows it (`run_seg_times`, `OneWayPlace`, `unpassed_one_way_places`) | T-7727 | Ours. |
+| `wasm/platforms.rs` `commit_order_with`, the known route | T-7727 | Ours (`known` first, then the stored pick). The pick's route is no longer optional there: `map` where we had `and_then`. |
+| `wasm/platforms.rs` `plan_click`, the place found by `choose` | T-7727 | T-7727's text (`auto_xo`, the list `at`), without the `false` argument to `slot_cand`: `no_pick` is gone. Our two branches, the stand-in promotion and the unpassed one-way station, stay before it. |
+| `world.rs` `StopMemo` | T-7727 | Both: our shorter key for `pick` (three parts), and T-7727's new `via` field. |
+| `docs/track-rules.md`, R36 and E25 side by side | master | R36 from master, E25 from the tree. |
+| `changelog/next.json` | all three | Both items. |
 
-**Call made mid-build, 12-25 13:54 (orchestrator, to t7764):** Anita approved the wording of R44, D4 and R67 (master's notes/T-7764-plan.md, top of Round 4, with her words for --rules-ok). Put exactly those three texts in docs/track-rules.md with your step 2, and what they leave out in docs/track-and-service.md. E25 still waits for her.
+**Merges without a conflict but may not compile or may mean something else:**
+- T-7727 drops the `mid` argument from `commit_order_body`, `run_line_turnbacks_kind` and `lay_edit`. Drop it from our calls. We drop `no_pick` from `slot_cand`, `slot_cands`, `StopPlaces::new`, `best_runs` and `add_stop_with`. Drop it from new calls in T-7727's code.
+- `StopPick.price` is a `Price`. Ours reads it only through `quickest_runs`.
+- Master (068232711) can store a way back whose path is empty. Read "has a way back" as "has a path that isn't empty", as `loop_lap_insert`, `unpassed_one_way_places` and `load.rs` do now.
+- T-7852 touches `world.rs`, `world/load.rs` and the docs in other places than we do. Nothing to decide.
 
-**Call made mid-build, 12-25 14:10 (orchestrator, to t7764):** Both causes were read out: master's notes/T-7764-plan.md, Round 4, the bullets marked 12-25 14:20. Saves first: (a) in the load block after migrate_runs do run 1 only where the save stores a way back, partner_path goes, partner_back as on master; (b) resplit gets the stored way back again through Run0, only to ask which stops that way stands at, never to look for a neighbor (resplit, impact.rs, onetrack.rs); (c) stand-ins found on the routed way back are written to d.runs too. Then held-saves --landing: 11 saves, 0 failures. If L1 or L4 of the day-73 save still moves, print its two runs and paths after each load step once, as the plan says, and fix the first step that differs. Then the click: fill a line's end only when it is tried and once; quickest_runs hands its priced route on to commit_order under the same fresh test. Then the plan's count that settles the click: master's click at the nearest station with platforms both ways that line 50 doesn't pass and that lands between two stops with crossovers laid, against the tree at 4991. At or under it: go on with steps 4 to 6 of Round 4. Over: finish the saves, stop and report both. After that rebase onto master (T-7739, T-7802 and soon T-7785 are in; T-7785 owns cycle_line in mend.rs) and one full Rust run. The hover that shows only the tag still waits for Anita.
+### What must come out
+| Check | Pass | On the tree now |
+|---|---|---|
+| Module tests | none fails | 117 pass |
+| Held saves | 11 of 11 saves, 0 failures | passed before the loop changes; not run since |
+| Boston 50:4991, click | under 38 G | 36.6 G, master 22.6 G |
+| Boston 50:4991, hover | not over master's | 0.07 G, master 8.3 G |
+| Hong Kong 61:1527, hover | not over master's | 1.6 G, master 2.2 G |
+| St Petersburg 60:3581 and 62:3828, hover | not over master's | 1.0 and 0.8 G, master 1.6 and 2.3 G |
+| `edit-work.mjs`, typical and big | no more work than master | not run on this version |
 
-**Call made mid-build, 12-25 14:53 (orchestrator, to t7764):** Saves accepted. The click: go ahead with the cost check before autofill_in in quickest_runs, provided that check reads nothing autofill_in writes (say in notes/T-7764.md what it reads). Show it only skips work: the picked order and runs are the same on the four counted stops and in every order test. New bar for tree 50:4991 is 38 G (it should come to about 36.6 against 34.5 on master for a two-way stop); if it is over, stop and report. Then steps 4, 5 and 6 of Round 4. Don't wait for T-7830 or T-7832: they rebase onto you in stopMarkers.ts and the styles. Do the rebase last and once: when steps 4 to 6 are done, check whether T-7681 is on master (git log master --grep T-7681); if it is not, report 'Code written' with Fate: left: rebase, full run, and I review meanwhile. Row E25's new wording is still waiting for Anita; build it as planned and say so in the report.
+Boston's click costs more than master's because it finds a better place: between 72nd Street and 59th Street, a round trip of 11,136 s, where master puts it past the line's end, 16,157 s (`boston-detail.mjs`, same folder). The St Petersburg and Hong Kong counts are from before the ranking changed; trains pass those stations, so it doesn't apply there.
 
-**Call made mid-build, 12-25 15:28 (orchestrator, to t7764):** Stop here, please: the same four tests have failed four times, and each round adds production code (load.rs passes, resplit, onetrack.rs, plan_click) to satisfy one of them. Leave the tree as it is, add to notes/T-7764.md a list of every production change made since 'Before rerun 7' with the test it was for, and report 'Code written'. The planner reads the four and decides what is code and what is an outdated expectation; I resume you with that.
+Saves: Boston is `artifacts/trainworld/feedback/discord/bug-reports/1585459668912832625-1-trainsworld-boston-day-1287.save`; Hong Kong is `artifacts/trainworld/scratch/t7363/community/5j8mn3wn-r4.save`; St Petersburg is `artifacts/trainworld/feedback/discord/general/1583212045837279283-1-trainsworld-saint-petersburg-day-5592.save` (allow 5 minutes).
 
-**Call made mid-build, 12-25 15:34 (orchestrator, to t7764):** The planner has settled the four tests: follow the six steps in notes/T-7764-plan.md, Round 4, section '12-25 15:40', in order. The t7618 expectation change (old [T B C D, D S C B T], new [T B C S D, D C B T]) is approved: the mirrored trip has the same track, stops and round trip. List it in the report. Remove the changes the section says go. If one of the four still fails afterwards, report its printed values and add no production code for it. When the code is written and check passes, stop and report 'Code written': your test cap is used up, so I run the changed tests for you with --force. After they pass: held saves (11 of 11, 0 failures) and the Boston 50:4991 click count (under 38 G) again, then rebase.
+**The loop A B C D with one-way stations RE and RM on its two tracks** (`loop-vs-master.mjs`; first lap / second lap):
+| After | Master | Tree |
+|---|---|---|
+| clicking RE, then RM | A RE A D C B RM B C D A / the reverse: trains turn back twice | A RE B C D A / A D C B RM A |
+| tracks joined beside RE and RM, then Construct | the same | the same |
+| taking RE off | the lap repeated 4 times or more | A B C D A / A D C B RM A |
+| cutting the south side, or one of its two tracks | broken, stops kept | broken, stops kept; undo mends it |
 
-**Call made mid-build, 12-25 15:49 (orchestrator, to t7764):** I ran the changed tests: 114 passed, 3 failed (t6972 passes). The planner has settled the three in notes/T-7764-plan.md, Round 4, section '12-25 15:50: the last three failures': they are scenes and expectations, so no production code changes. The changed expectations written there are approved: (1) the kerbside scene checks that every run listing N arrives the way N serves (R44), and the count of 1 moves to the new scene; print the values it lists; (2) t5674's control without the empty construct_all; (3) t7618's pairs, old [P2 for P, B, D, P2 for P], new [P, B, D, P2, P], with the old shape kept in a second copy of the scene. As the section says, give the blocks that never ran their own test functions, so one run answers all. When check passes, stop and report 'Code written'; I run the tests with --force. If the printed values show a run arriving the way N doesn't serve, that is a real fault: it gets reported, not fixed.
+So the open loop question is answered: a track edit beside the loop leaves RE and RM each in its own lap, and `resplit` needs no change.
 
-**Call made mid-build, 12-25 16:35 (orchestrator, to t7764):** A planner ran the five failures and settled them: read notes/T-7764-plan.md, section '12-25 late afternoon: the five failures, run and settled'. It replaces what 15:40 and 15:50 said, and the planner left three small loop changes in your tree (wasm/platforms.rs, wasm/stop_places.rs, wasm/lines.rs) that you keep. Do its steps 1, 2 and 3 now, with the stop rule there, and then the test parts of step 5: the changed tests, the module tests, t6966_ghost_rows_are_the_clicks_rows. The changed scenes named in step 1 are approved; list each one old to new. T-7764 goes into the update after 0.5.2, so don't rebase onto master (step 4) and don't apply stopMarkers.patch yet, and leave the held saves and Boston for after the rebase. Other builders are finishing 0.5.2 on the same computer, so run one test command at a time. Report with 'Code written' when that is done, or stop and print as the stop rule says.
+### Stop rules
+- **A test fails:** print what the line holds, on master in the same run, before changing any code. If it passes on master and the cause isn't a merge slip, stop and report the print.
+- **Production code only for a rule a player would see broken**, and name that rule in the report. No fourth try on a scene: simplify it.
+- **A count is over its limit, or held saves shows any failure:** stop and report both numbers. Don't tune.
+- **A conflict that isn't in the table:** T-7727's text wins on price, ours on which stops a run makes. If it is about neither, ask.
+- **A rule row's wording would have to change:** stop and ask. The four rows are Anita's.
 
-**Anita's calls, 12-25 about 10:13, in chat:** "yeah that makes sense. lets do the change. in a way that doesnt introduce any weird heavy checks as usual. / for fix on open: i guess so? is that a quick / harmless change?" So: (1) R44's new meaning and wording are yes. (2) Lines that already have the detour are put right on load, as step 3 has it: one extra route search for each such line and nothing for any other; if it turns out to cost more than that, stop and report. (3) No heavy checks: the new test walks only the path the line already has in hand. If the hover count on one-way track goes up, stop and report instead of adding a second way to skip places.
+### Hover work that is out (Anita's hover rule)
+- The hover's own loop over places in `add_stop_with`, with its `skip_unpassed_hover` and store of filled ends. Hover and click share one loop; the hover stops where the place is between two stops.
+- The special case for a platform button in `reach_row`. A button now shows what its click does, like every other: Boston 4.8 G against master's 11.1 G for all its buttons.
+- Not to be added: drawing the line for a one-way station between two stops, or any test of what such a hover draws beyond `t5685_click_path_is_the_commit`.
 
-Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands first. One landing. The game runs behind it are in `artifacts/trainworld/scratch/t7764/` (`proof-*.txt`, `cause.mjs`,
-`mates-*.txt`, `reload.mjs`: r1.txt, r2.txt, r1f.txt, r2f.txt), on master's built WASM.
+### Production files
+- `sim/src/track/runs.rs`, `sim/src/track/perdir.rs`
+- `sim/src/track/wasm/stop_places.rs`, `sim/src/track/wasm/order_table.rs`, `sim/src/track/wasm/lines.rs`, `sim/src/track/wasm/platforms.rs`, `sim/src/track/wasm/mend.rs`, `sim/src/track/wasm/onetrack.rs`
+- `sim/src/track/world.rs`, `sim/src/track/world/impact.rs`, `sim/src/track/world/load.rs`, `sim/src/track/save/migrate_runs.rs`
+- `app/src/map/stopMarkers.ts`
+- `docs/track-rules.md`, `docs/track-and-service.md`, `docs/ui-building.md`, `changelog/next.json`
+- Tests: `sim/src/track/runs_tests.rs`, `sim/src/track/wasm/perdir_tests.rs`, `sim/src/track/wasm/stop_edit_tests.rs`, `sim/src/track/wasm/station_join_tests.rs`, `sim/src/track/wasm/stand_in_tests.rs`, `sim/src/track/wasm/balloon_tests.rs`, `sim/src/track/wasm/tests/util.rs`
 
-## At the top (rounds 1 to 3; round 4 replaces it: saved detours are left as they are)
-- **No line on the two player saves changes** (typical: 44 open two-way lines, 533 middle stops; big: 320 lines, 5,404 middle stops).
-- **Other saves with the detour do change when loaded, with no edit by the player**, saves from current builds included: loading already
-  re-splits lines whose stops serve one way (`settle_lines`, R44). On two shared networks that is 7 stops on 6 lines: Hong Kong 610;
-  St Petersburg trams 14, 16, 28, 29, 33.
-- **Anita said yes to both** (12-25): R44's new wording, and putting such lines right when a save is opened. Example: St Petersburg tram 33 at the
-  Kryukov canal, whose outward trains go from 22.3 to 15.1 km and pass the stop.
-- **This is what the spec already says.** `docs/track-and-service.md`, "Per-direction stops and smart allocation": the other way takes "the
-  nearest station of the stop's complex whose platform its trains pass on their own track". The code doesn't check the passing.
-- No goal is made less true, and there is no new refusal or rollback.
+## Rules as built (Round 4; look up a part only when needed)
+**Changed since this was written:** the hover of a platform button is an ordinary dry run, without a case of its own; places are ranked by unbuilt track, then time with the price of new crossovers in it, so a place that needs a crossover no longer goes behind all others; a loop's click and removal touch only that stop (last section of the old rounds); E25's wording is the one in "Settled by Anita"; tests, files, order and time are in "What is left".
 
-## Round 4: a click adds only the station clicked (replaces rounds 1 to 3 and the rule and steps below them)
 **Rule wording, approved by Anita 12-25 14:05 (replaces every R44, D4 and R67 wording below).** Her words: "1. i feel like the second clause is redundant / we could drop it but otherwise fine"; "2. ... clicking a station adds it where roudn trip is quickest, adding one after a station or waypoint puts it right after that station or waypoint"; "3. fine".
 - R44: "A line stops at a station only in the directions that station's own platforms serve."
 - D4: "Clicking a station adds it where the round trip is quickest; adding one after a station or waypoint puts it right after that station or waypoint."
 - R67: "Clicking another platform of a station moves the line's stop there; with Exact stops, a platform you picked stays and the click adds another stop."
 What the rows leave out (kept pairs in old saves, the hover's estimate for a one-way station no train passes, a second pass through the same platform, later waypoints following the new stop) goes in docs/track-and-service.md.
 **Anita, 12-25 13:35, on the three questions:** one click per station also where the line passes both ("yes i said this"); saved lines with a detour: "leave them"; the hover over a one-way station says "One way stop" before the click: "yes". So this round is what gets built; round 3 is not finished on its own.
-**A builder reads this section only**; everything outside it is the record. Read only, nothing run. Anita, 12-25 13:10: "clicking it should probably just add that one way stop at one way station ... you have to click again if u want it to use some othe runrelated one way station."
+Anita, 12-25 13:10: "clicking it should probably just add that one way stop at one way station ... you have to click again if u want it to use some othe runrelated one way station."
 
 **Rule: clicking a station adds that station, for the directions its own platforms serve.** No other station of the complex is taken unless the player clicks or picks it.
 - A one-way station is one where no platform of the station itself serves the other way: a station on one-way track, or one platform on one track of a pair. A four-track station with its two ways on
@@ -165,10 +213,6 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 - **Step 1b, the count that settles it:** `hover-count.mjs` on the four stops, and on Boston also the click itself (`toggle_stop`, no hover before it), master and tree in the same run. Boston's hover must be
   under master's, with `rcs` 0 if its place is between stops. If the click is over master's click, stop and report both; the hover stands either way.
 - **What is lost:** the place is the quickest by hop times, not by a full pricing, and the hover doesn't draw it. **Boston:** expected place 11 or beside it, by the way back only (+2,077 s). Master: the line's end, +7,107 s.
-- **E25 becomes (30 words, was 25), needs Anita's OK:** "The stop under the pointer previews the click, except a one-way station no train passes, added between stops; other markers and stop order follow the stored route without R77's reorder."
-- **D4's wording stays as she has it:** "by estimate where no train passes a one-way station" is what this does.
-- **D4 becomes (30 words):** "A free click picks the quickest slot and platform, by estimate where no train passes a one-way station; after a waypoint it keeps the requested order, splitting the hop's waypoints."
-  (One `;` and no when, if or unless, so `checks/track-rules.mjs` takes it.)
 
 ### What the player sees
 - After the click: the half dot and "Trains stop here one way only." are there already.
@@ -191,7 +235,55 @@ Clicking the neighbor adds a second stop, served the other way. That is today's 
 - Add to the `t5674` reload test: the same line saved without runs, with a stored return and without one (one platform on each track of a pair); a run that passes a neighbor it never listed still passes it after a load; a 0.4 line whose one-way stop only the way back stands at keeps both ways as the file's way out has them.
 - `proof.mjs` C22 and S35: as loaded, unchanged from the save. After taking the stop off and on: one way, no detour. `edit-work.mjs` typical and big: no more work than master.
 
-### Production files (the current list)
+## Old rounds (the record; replaced by what stands above)
+
+**Call made mid-build, 12-25 11:19 (orchestrator, to t7764):** The review found two holes in the plan, not in your work; both are settled in notes/T-7764-plan.md, section 'Round 2' (read it in the main tree's copy, it is on master). Build exactly that: loops pass their stored return path along, a both-ways shift-click is stored as a pick, the repair also covers lines with such a pick, and the two texts get the new wording. Review for reference: artifacts/trainworld/review/t7764-T-7764-code-written-20261225110654763607-opus.md. Extend the R44 test with the loop case and the pick case, no new test unless Round 2 names one. The loop stop rule is there too: a hover with the neighbor linked runs no more searches than unlinked. Changed expected results only where the plan approves them. Then rebase onto master, agent_cargo.py test --full, wasm, typecheck, the Boston hover count the plan asks for, gates, and report ready to land. Name in the report what a save opened from before this change looks like for a line with a both-ways stop.
+
+**Call made mid-build, 12-25 12:04 (orchestrator, to t7764):** About t3348's Round 2 B scene: your three failures are its setup, not the fix, so stop tuning numbers in it. Let the running rerun finish. If it fails again: undo turnaround_s = 30, and make the later edit one that can't reorder the line (add a stop past bq at the end of the line, or change its train count, whichever goes through the same refill), so the test says only what it is for: a both-ways choice stays after another edit and after save and load. Before that run, write the order and the ways you expect after each step in your notes, and check them against a print of the line. If that run fails too, take the B part out, keep the rest, and report 'Code written' with what it showed. The existing asserts of t3348 stay untouched.
+
+**Call made mid-build, 12-25 12:48 (orchestrator, answering t7764's question 1):** A for now: not C (a hover 13 times as heavy is out, Anita's own condition), and not B as written: a partner required for every place can drop a real winner at a place where the other run doesn't pass it. The floor has to know this per place, and the plan's author is writing that down now. Meanwhile: leave the code as it is, undo nothing, and write in notes/T-7764.md (1) for Boston 50:4991 which place and platforms master picks and which your tree picks, with the added time of each, and whether the new rule explains the difference, (2) the same for the failing case of t7618_a_bound_drops_no_winner: the winner and why 2, 3 and 4 are filled in. Then report 'Code written'; I resume you with the new floor. Question: "Hit both stop rules from the plan for new_ways looser floor: (1) Boston 50:4991 hover-count.mjs: master 8.324 G instructions (autofill_in=1, plain=0, rcs=5, floor=90) vs tree t7764 108.756 G (+1206.5%, autofill_in=23, plain=60, rcs=125, floor=90), DIFFERENT ANSWER. (2) agent_cargo.py test --full: 1425 passed, 1 failed: t7618_a_bound_drops_no_winner (one-way legs, right hand true: won 0, filled in [0, 2, 3, 4] instead of ends only). Both come from new_ways dropping the partner from [[at, partner], [partner, at]] to [[at, None], [None, at]]. Note: C22 and S35 proof.mjs both passed cleanly (all 6"
+
+**Call made mid-build, 12-25 12:56 (orchestrator, to t7764):** Build Round 3 in notes/T-7764-plan.md (read the copy on master; it replaces step 5, and rounds 1 and 2 stay otherwise). Order matters: FIRST only the floor and the one function both new_ways and pick_alt call, then WASM and the hover counts on Boston 50:4991 and the three other stops the plan names (St Petersburg 60:3581 and 62:3828, Hong Kong 61:1527), against master in the same run. Any count over master's: stop there and report both numbers, before writing tests or docs. If all four are fine: the loop part, the two scenes in t7618, R44's two cases, the R44 wording, docs, then test --full, typecheck, gates, C22 and S35 proof, edit-work typical then big. One part of the rule is still with Anita (a stop neither run passes is filled both ways, as today); build it so, and say in the report that R44 waits for her word.
+
+**Call made mid-build, 12-25 13:07 (orchestrator, to t7764):** Hold after the floor and the hover counts: Anita has just answered, and the rule changes (a clicked one-way station adds only that station's direction; no neighbor is taken on its own). Finish the count you are running, write the numbers in notes/T-7764.md, change nothing more, and report 'Code written'. A new part of the plan comes.
+
+**Call made mid-build, 12-25 13:31 (orchestrator, to t7764):** Round 4 of notes/T-7764-plan.md is approved by Anita (12-25 13:35) and replaces rounds 1 to 3; read master's copy. Build ONLY its step 1 now: the hover piece alone (a one-way station on an open line: the stored runs with the stop put into run 0 or run 1, at most 4 places priced where no train passes the station), WASM, and the counts on the four stops (Boston 50:4991, Hong Kong 61:1527, St Petersburg 60:3581 and 62:3828) against master in the same run. If any count or the instructions are over master's, build the plan's second form and count again. Then stop and report the numbers and which form; the plan's check is running meanwhile and may change later steps. Keep round 3's code that the plan's last section keeps; don't clean up the rest yet.
+
+**Call made mid-build, 12-25 13:42 (orchestrator, to t7764):** Clean stop, thank you. The hover of a one-way station no train passes (Boston 50:4991) is with the planner; leave form 2 in the tree and don't work on it. Go on now with step 2 (the rule, the deletes, shift-click) and step 3 (saves) of Round 4 in master's copy of notes/T-7764-plan.md: it was updated at 13:55 with the check's findings (one function for a click on a stored stand-in, the shift-click table, the old saves rule right after migrate_runs without a level gate, t5066's setup), so read Round 4 again first. In step 2 way_limited in StopPlaces::new and new_ways becomes one_way_station(n). Saves is the riskiest part: run the held saves check on it and compare each line's stops in both directions before and after loading. track-rules.md rows R44, D4, R67 wait for Anita's OK: write them in your notes, not in the file. cycle_line in mend.rs is t7785's too and lands first: keep your change there small. Stop after step 3 and report the counts on the three passed stops again and anything a held save loses.
+
+**Call made mid-build, 12-25 13:48 (orchestrator, to t7764):** The hover of an unpassed one-way station is settled: master's notes/T-7764-plan.md, Round 4, 'The hover', third form. Order now: step 2, then step 1b (third form in place of form 2, with its count run: the four stops plus Boston's click with no hover before it, master and tree together), then step 3 (saves). Boston's hover must be under master's, and the click not over master's click: if either misses, stop and report before step 3. Showing only the tag there waits for Anita's OK, so keep it in one place that is easy to change.
+
+**Call made mid-build, 12-25 13:54 (orchestrator, to t7764):** Anita approved the wording of R44, D4 and R67 (master's notes/T-7764-plan.md, top of Round 4, with her words for --rules-ok). Put exactly those three texts in docs/track-rules.md with your step 2, and what they leave out in docs/track-and-service.md. E25 still waits for her.
+
+**Call made mid-build, 12-25 14:10 (orchestrator, to t7764):** Both causes were read out: master's notes/T-7764-plan.md, Round 4, the bullets marked 12-25 14:20. Saves first: (a) in the load block after migrate_runs do run 1 only where the save stores a way back, partner_path goes, partner_back as on master; (b) resplit gets the stored way back again through Run0, only to ask which stops that way stands at, never to look for a neighbor (resplit, impact.rs, onetrack.rs); (c) stand-ins found on the routed way back are written to d.runs too. Then held-saves --landing: 11 saves, 0 failures. If L1 or L4 of the day-73 save still moves, print its two runs and paths after each load step once, as the plan says, and fix the first step that differs. Then the click: fill a line's end only when it is tried and once; quickest_runs hands its priced route on to commit_order under the same fresh test. Then the plan's count that settles the click: master's click at the nearest station with platforms both ways that line 50 doesn't pass and that lands between two stops with crossovers laid, against the tree at 4991. At or under it: go on with steps 4 to 6 of Round 4. Over: finish the saves, stop and report both. After that rebase onto master (T-7739, T-7802 and soon T-7785 are in; T-7785 owns cycle_line in mend.rs) and one full Rust run. The hover that shows only the tag still waits for Anita.
+
+**Call made mid-build, 12-25 14:53 (orchestrator, to t7764):** Saves accepted. The click: go ahead with the cost check before autofill_in in quickest_runs, provided that check reads nothing autofill_in writes (say in notes/T-7764.md what it reads). Show it only skips work: the picked order and runs are the same on the four counted stops and in every order test. New bar for tree 50:4991 is 38 G (it should come to about 36.6 against 34.5 on master for a two-way stop); if it is over, stop and report. Then steps 4, 5 and 6 of Round 4. Don't wait for T-7830 or T-7832: they rebase onto you in stopMarkers.ts and the styles. Do the rebase last and once: when steps 4 to 6 are done, check whether T-7681 is on master (git log master --grep T-7681); if it is not, report 'Code written' with Fate: left: rebase, full run, and I review meanwhile. Row E25's new wording is still waiting for Anita; build it as planned and say so in the report.
+
+**Call made mid-build, 12-25 15:28 (orchestrator, to t7764):** Stop here, please: the same four tests have failed four times, and each round adds production code (load.rs passes, resplit, onetrack.rs, plan_click) to satisfy one of them. Leave the tree as it is, add to notes/T-7764.md a list of every production change made since 'Before rerun 7' with the test it was for, and report 'Code written'. The planner reads the four and decides what is code and what is an outdated expectation; I resume you with that.
+
+**Call made mid-build, 12-25 15:34 (orchestrator, to t7764):** The planner has settled the four tests: follow the six steps in notes/T-7764-plan.md, Round 4, section '12-25 15:40', in order. The t7618 expectation change (old [T B C D, D S C B T], new [T B C S D, D C B T]) is approved: the mirrored trip has the same track, stops and round trip. List it in the report. Remove the changes the section says go. If one of the four still fails afterwards, report its printed values and add no production code for it. When the code is written and check passes, stop and report 'Code written': your test cap is used up, so I run the changed tests for you with --force. After they pass: held saves (11 of 11, 0 failures) and the Boston 50:4991 click count (under 38 G) again, then rebase.
+
+**Call made mid-build, 12-25 15:49 (orchestrator, to t7764):** I ran the changed tests: 114 passed, 3 failed (t6972 passes). The planner has settled the three in notes/T-7764-plan.md, Round 4, section '12-25 15:50: the last three failures': they are scenes and expectations, so no production code changes. The changed expectations written there are approved: (1) the kerbside scene checks that every run listing N arrives the way N serves (R44), and the count of 1 moves to the new scene; print the values it lists; (2) t5674's control without the empty construct_all; (3) t7618's pairs, old [P2 for P, B, D, P2 for P], new [P, B, D, P2, P], with the old shape kept in a second copy of the scene. As the section says, give the blocks that never ran their own test functions, so one run answers all. When check passes, stop and report 'Code written'; I run the tests with --force. If the printed values show a run arriving the way N doesn't serve, that is a real fault: it gets reported, not fixed.
+
+**Call made mid-build, 12-25 16:35 (orchestrator, to t7764):** A planner ran the five failures and settled them: read notes/T-7764-plan.md, section '12-25 late afternoon: the five failures, run and settled'. It replaces what 15:40 and 15:50 said, and the planner left three small loop changes in your tree (wasm/platforms.rs, wasm/stop_places.rs, wasm/lines.rs) that you keep. Do its steps 1, 2 and 3 now, with the stop rule there, and then the test parts of step 5: the changed tests, the module tests, t6966_ghost_rows_are_the_clicks_rows. The changed scenes named in step 1 are approved; list each one old to new. T-7764 goes into the update after 0.5.2, so don't rebase onto master (step 4) and don't apply stopMarkers.patch yet, and leave the held saves and Boston for after the rebase. Other builders are finishing 0.5.2 on the same computer, so run one test command at a time. Report with 'Code written' when that is done, or stop and print as the stop rule says.
+
+**Anita's calls, 12-25 about 10:13, in chat:** "yeah that makes sense. lets do the change. in a way that doesnt introduce any weird heavy checks as usual. / for fix on open: i guess so? is that a quick / harmless change?" So: (1) R44's new meaning and wording are yes. (2) Lines that already have the detour are put right on load, as step 3 has it: one extra route search for each such line and nothing for any other; if it turns out to cost more than that, stop and report. (3) No heavy checks: the new test walks only the path the line already has in hand. If the hover count on one-way track goes up, stop and report instead of adding a second way to skip places.
+
+Read on master b538aca99, 12-25, and stop_places.rs in tree t7744, which lands first. One landing. The game runs behind it are in `artifacts/trainworld/scratch/t7764/` (`proof-*.txt`, `cause.mjs`,
+`mates-*.txt`, `reload.mjs`: r1.txt, r2.txt, r1f.txt, r2f.txt), on master's built WASM.
+
+### At the top (rounds 1 to 3; round 4 replaces it: saved detours are left as they are)
+- **No line on the two player saves changes** (typical: 44 open two-way lines, 533 middle stops; big: 320 lines, 5,404 middle stops).
+- **Other saves with the detour do change when loaded, with no edit by the player**, saves from current builds included: loading already
+  re-splits lines whose stops serve one way (`settle_lines`, R44). On two shared networks that is 7 stops on 6 lines: Hong Kong 610;
+  St Petersburg trams 14, 16, 28, 29, 33.
+- **Anita said yes to both** (12-25): R44's new wording, and putting such lines right when a save is opened. Example: St Petersburg tram 33 at the
+  Kryukov canal, whose outward trains go from 22.3 to 15.1 km and pass the stop.
+- **This is what the spec already says.** `docs/track-and-service.md`, "Per-direction stops and smart allocation": the other way takes "the
+  nearest station of the stop's complex whose platform its trains pass on their own track". The code doesn't check the passing.
+- No goal is made less true, and there is no new refusal or rollback.
+
+### Files of round 4
 - `sim/src/track/runs.rs`: `autofill_in`, `resplit`, `resplit_routed`, `PathHint`, `seed_empty_lap1`; `path_stands`, `stand_in_to_stop`, `stops_on_route` (new)
 - `sim/src/track/perdir.rs`: `one_way_station` (new); `way_group`, `serving_members`, `stand_nodes`; `serving_station` goes; `partner_back` as on master (`partner_path` goes)
 - `sim/src/track/wasm/stop_places.rs`: `StopPlaces` (`short_list` goes), `new_ways`, `best_runs`, `add_stop_with`; the place by hop times (new)
@@ -362,7 +454,7 @@ Eight single-test runs in tree t7764, with prints, both running sides each time.
 - **Deleted:** the function that picks a neighbor, the unpassed flag from `search_cycle`, the way-back search for stand-ins, the loop laps' passing test, the stored pick of round 2 B, the fresh-route repair.
 - **No way back to round 3:** the rule is approved, and only the hover of a station no train passes was open (12-25).
 
-## Round 2: after the code review (replaced by round 4, kept for the record)
+### Round 2: after the code review (replaced by round 4, kept for the record)
 Both findings hold. Neither needs a new search on a hover, a new saved field or a save level.
 
 **A. A loop's second lap (finding 1).** The line's stored return path is the way without the stop, so use that.
@@ -410,7 +502,7 @@ station doesn't serve stops at its stand-in, or passes where it has none"; add t
 
 **Added time**: about 45 minutes. The hover count on the Boston save is still owed before landing.
 
-## Round 3: the floor (replaced by round 4 unless its last section says otherwise)
+### Round 3: the floor (replaced by round 4 unless its last section says otherwise)
 **Decided: a neighbor has to be passed only where the line's trains already pass the stop itself. A stop that neither run passes is filled as on master.**
 Then `new_ways` can ask for the partner there again, Boston 50:4991 keeps master's answer and work, and `t7618_a_bound_drops_no_winner` keeps its expected fill.
 
@@ -465,7 +557,7 @@ Boston save that adds 35 minutes to line C's round trip where today's answer add
 
 **Added time**: about 40 minutes.
 
-## The cause (run)
+### The cause (run)
 A stop whose platform serves one way gets a stand-in for the other way: `autofill_in` (`pick_alt`) takes the nearest station of the complex
 that faces the right way, wherever it is. If it is on a street the line never uses, the route has to go somewhere to make the stop. A
 stand-in also counts as served at the listed station itself (`Stand::matches_node`), so the quickest answer is often to run on, turn round
@@ -491,7 +583,7 @@ Test: in memory, set the stop's station apart from its neighbors, take the stop 
 - **T-7764.md was wrong on two points**: the cause is not a failed match against the route, and 610's stop is Leung Choi Lane, not
   Shek Pai (Shek Pai has platforms both ways). TASKS.md's context names Shek Pai too.
 
-## The rule (replaced by round 4, as are "What changes", "Deletes", "What the player will see", "Tests" and "Estimate" below)
+### The rule (replaced by round 4, as are "What changes", "Deletes", "What the player will see", "Tests" and "Estimate" below)
 **A run gets a new stand-in only at a platform its trains already pass on their way, or at another platform of the same station; otherwise
 that run passes the stop.** Round 3 adds: where neither run passes the stop itself, the nearest will do, as on master.
 
@@ -509,7 +601,7 @@ count only at its own node (`matches_node`) would send trains down the other str
 "An Auto stop whose station can't serve a run's direction uses the stand-in it had, else the nearest the run passes in its complex, unless a
 listed stop serves it."
 
-## What changes
+### What changes
 1. `runs.rs` `autofill_in`, `pick_alt`: the new-stand-in branch also asks whether run `r` passes the member. One small helper beside
    `stand_at` answers it with `stand_at` itself (R24's owner: right track, right side) over that run's path; `station_of` equal also passes.
 2. `runs.rs` `PathHint::Run0` carries run 0's path and either run 1's path or the view to search it in, as run 1's stand-ins need run 1's route:
@@ -530,7 +622,7 @@ listed stop serves it."
 `served_both_ways` (shift-click) still finds the nearest serving station, passed or not: there the player asked (round 2 B). `stop_ways` is unchanged:
 it offers the complex's platforms, but shows no chip where run 0 neither passes the stop nor has a stand-in (as on master). Waypoints have no stand-ins, so nothing changes for them.
 
-## Readers (grep, master; of the older rounds)
+### Readers (grep, master; of the older rounds)
 Owner of the stand-in choice: `autofill_in`.
 - `serving_members`: runs.rs:801 (owner), perdir.rs:135 (`serving_station`), perdir.rs:519 (`stop_ways`, choices), wasm/stop_places.rs:81 (`new_ways`,
   stays, round 3); test runs_tests.rs:756. `serving_station`: wasm/lines.rs:1529 (`served_both_ways`). `one_way_kept`: wasm/stop_places.rs:71
@@ -542,12 +634,12 @@ Owner of the stand-in choice: `autofill_in`.
 - Callers with `PathHint::Search` need no edit, but for the four in round 2 A (wasm/lines.rs:69, 1125, 1513, 1621): net/cycle.rs:217; net/edit.rs:487, 491; wasm/crossovers.rs:873; wasm/gap.rs:540; wasm/lines.rs:69, 100, 240, 818,
   1125, 1482, 1513, 1621; wasm/order_table.rs:584; wasm/platforms.rs:513, 644; wasm/stop_places.rs:97; world/load.rs:249. `Stops`: wasm/route_search.rs:117.
 
-## Deletes
+### Deletes
 - `PathHint::Run0` with one path. No second form stays.
 - `seed_empty_lap1`'s `!d.exact` branch and its `cx` parameter.
 - No save format change. Saved detours are put right by the re-split loading already does.
 
-## What the player will see
+### What the player will see
 - Trains no longer run past a one-platform stop, turn and come back for it. The stop shows as served one way (half dot), or both ways where
   the trains already pass a neighbor that serves the other way.
 - A line already carrying the detour comes right when its save is loaded or at the next change to its stops.
@@ -555,7 +647,7 @@ Owner of the stand-in choice: `autofill_in`.
   neighbor. The player can click the neighbor to list it too.
 - No in-game text changes. Changelog, one raw item: "Trains no longer take a detour to serve a stop that has a platform on the other track only."
 
-## Edit time and derived state
+### Edit time and derived state
 - One walk along a route already in hand, only for a stop that needs a new stand-in. Step 3 adds a search on an edit only for a touched line
   still served both ways at a one-way stop, which the player saves have none of. Loading adds one search per such line, and per old
   line whose return is missing and that has a stop needing a stand-in.
@@ -567,7 +659,7 @@ Owner of the stand-in choice: `autofill_in`.
 - `node trainworld/checks/edit-work.mjs <tree> --saves typical`: no more work than master in the same run.
 - Derived state: none.
 
-## Tests
+### Tests
 Extend `runs_tests.rs` `an_auto_stop_stands_at_the_complex_station_serving_its_way` (R44's row, so no new test). Fixture: its own `double_line()`
 scene with E on one track, both running sides. Build the linked neighbor M on a separate double track beside the line, joined to it
 further along, so trains could reach it but don't pass it. Show:
@@ -591,7 +683,7 @@ Then one game run in the tree, by full path (`proof.mjs` now takes the WASM fold
 Each line's first row (as loaded) should already be without the detour; master's figures are in the table above. The conversion itself could only
 be imitated, so a line that still has the detour as loaded, or serves its stop neither way, is a stop-and-report.
 
-## Production files (replaced by round 4)
+### Files of rounds 1 to 3
 - trainworld/sim/src/track/runs.rs#autofill_in#resplit#resplit_routed#seed_empty_lap1#PathHint and the pass helper (new)
 - trainworld/sim/src/track/world/impact.rs (stale check, refill, `seed_empty_lap1` call)
 - trainworld/sim/src/track/world/load.rs (the old-return fill; the two `seed_empty_lap1` calls)
@@ -608,15 +700,15 @@ be imitated, so a line that still has the detour as loaded, or serves its stop n
 Order: T-7744 lands first. In its tree `new_ways` and every `Run0` call are as on master; only `floors` and `choose` differ. Tree t7799 changes
 track-rules.md: whichever lands second rebases.
 
-## Done (replaced by round 4)
+### Done (replaced by round 4)
 `agent_cargo.py test --full`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, the two counts and the game run above,
 `node trainworld/checks/gates.mjs --change fix`.
 
-## Estimate
+### Estimate
 About 100 minutes, about 45 more for round 2 and 40 for round 3. The closest landing is T-7661 (98 lines added, 50 removed); this should be about that size. Builder: Neon. The parts to
 watch are step 3 and the return search for old saves.
 
-## Not asked for
+### Not asked for
 Nothing.
 
 VERDICT: simplest
