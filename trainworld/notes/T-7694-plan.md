@@ -1,5 +1,7 @@
 # T-7694 plan: one switch hides the new modes until 0.6
 
+**Call made mid-build, 12-25 22:36 (orchestrator, to t7694):** The review passed with no findings, and both reads found no missed reader. Two old mentions to fix: docs/track-and-service.md still says TrackApi::trace_kind curves are '18 to 253 m' though the minimum now comes from the kind's spec (15 m under channel=next); and checks/t5411-line-limit.mjs names the deleted app/public/track.js in its test list, so use a file that exists. Then run your remaining checks: typecheck, gates, and one browser run on both channels (today's rules without ?channel, next's with ?channel=next; a game saved under next is kept apart and refused by the other). Don't rebase and don't build other things: it lands after the 0.5.2 release commit is chosen, and the landing rebases. Report with Fate: done.
+
 Landing S of notes/T-7581-plan.md ("Hidden until 0.6"). Written 12-24 against master c9a60f42d (T-7691 is in). Nothing here was run.
 Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.
 
