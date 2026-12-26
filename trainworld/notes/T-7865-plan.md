@@ -7,6 +7,11 @@
 - 0.5.1.1 has it, and nothing in 0.5.2 so far cures or worsens it: the condition is the same line of code in both, and T-7857 and
   T-7858 don't touch it.
 
+**After the check (12-25, notes/T-7865-check.md, PASS WITH FIXES); these win over the text below:**
+- Points and the edit note both read `linesCalculating` (T-7857), not `linesPending`: points then never miss intercity riders, and the note already waits for the whole solve through `demandUpdating`.
+- The `NO_SOLVE_MS` timer stops by `gameStamp` (as editNote.ts does), not by comparing world versions, which a newly loaded game can already have passed.
+- Starts when T-7857 is on master.
+
 ## Cause (shown on one save)
 
 `scoreSettled` (`app/src/game/points.ts`) asks, for every running line, that the stops its figures are for equal the line's own stop list.
