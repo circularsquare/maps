@@ -1,5 +1,7 @@
 # T-7600, step 2 of the switch: income by region
 
+**Call made mid-build, 12-26 16:59 (orchestrator, to t7790):** T-7933's review found no fault in the code; what is missing is what you had not got to. Finish it: (1) the wiki sentences in between-cities.md 'Who goes' as the plan says, then the wiki build; (2) the changelog as the plan says; (3) read artifacts/trainworld/review/t7790-T-7933-20261226165456942633-helium-leftovers.md in the main tree, which names one leftover, and fix it if it holds; (4) ruff, the full pipeline test discovery and gates. Skip the Rust suite: this task changes no Rust, and T-7790's 11 demand tests wait for the new registry. Leave everything uncommitted. Report Fate: left: the check on new rows.
+
 People in the richer places of a country make more of its faraway trips, people in the poorer ones fewer. A country's total stays. Hers:
 "ok with 0.7 and 0.75" (12-24), abroad too: "yes i think so, consistent" (12-24). Tests of the idea: `T-7600-model.md` "For income by region".
 
