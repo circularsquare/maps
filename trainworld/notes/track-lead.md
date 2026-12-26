@@ -11,36 +11,38 @@ The case for it, from that day's look at the setup: about 15 of the 21 entries i
 of the open tasks are too, and most track plans were written by a fresh agent each time. It is worth keeping if she repeats herself less on track and
 track tasks need fewer runs. Look back at that around 2027-01-01.
 
-## Now (2026-12-25)
+## Open, all of it (12-25 21:30)
 
-She has the page on all track work (`notes/track-overview.md`) and answered: "ok can drop those 5 and fold those 16". Done the same day in `TASKS.md`. She didn't comment on the
-order; no objection, so it holds. T-6172 (Construct on a selection, her 12-25 12:40) is planned and checked, handed to the orchestrator, after t7681.
-Her three from 12-25 afternoon are planned: T-7828 (track drawn beside a curve gets one curve, so its ramp fits and it bends round platforms), T-7829 (one-way warning only between joined tracks), T-7830 (blueprint look in the
-Platforms picture). When each lands, replay or look at her Pasig River Ferry case before asking her to test.
-Next for the lead: the design for T-7751 (`notes/T-7751.md`), then T-7434 as a design with a picture.
+Every open thing I owe someone is a row here; a row goes when it is done or handed over. Read this first after a compaction. She asked 12-25: "please make sure u dont let anything drop / lay forgotten. use subagents where appropriate".
 
-Her 12-25 evening ask, planned: T-7387 (notes/T-7387-plan.md): arrows and plus stay with a station selected, clicking an arrow picks that track the whole way, a minus beside each plus with the platform moving inward, a tooltip on the mixed
-levels icon. Two landings; I look at the screenshot of the bar before she tests.
+| What | Where it is | My next step |
+|---|---|---|
+| **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | landing 1 building (agent t7868) | landing 2, saves already cut: finish its section in the plan from helper `af6399656af787ec2`, tell the orchestrator |
+| **T-7864**: a click with exact stops changes one stop; ends where trains turn | plan rewritten after a FAIL, second check running (`notes/T-7864-check2.md`) | read it, fix, hand over; build after T-7863 |
+| **T-7863**: exact stops on a loop | planned and checked, after T-7764 | none |
+| **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
+| **T-7830, T-6172** | landed | look at the pictures before she tests |
+| **T-7434**: doubling a single joins at both ends | a reader is on what happens now | design with a picture, for her word; then T-6660, T-7418 |
+| Rest of **T-7751**: one answer for crossovers | not designed; after T-7727 landing 2 | design; first what it costs on the Seoul save |
+| **T-7782, T-7781, T-7783**: waypoints as stops | T-7782 planned | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
+| **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
+| Normal lines as a ring | "might be nice... idk" | after T-7864: count what reads run 0 and 1 as out and back |
+| **T-7855, T-7546** landing 2, **T-7302** | not started | plan in the order below |
+| Poland "parted rails", Boston 233 "drawn gap" (red strips tour) | page's drawing only, sim rows agree to 0.5 m | look again on the next 8800; a task only if still there |
+| No task until a save shows it: Seoul line 6 "1/1 trains an hour", fanassymic's bypass on a running line, javer's crossover that can't be removed, Boston 126 "routed rows apart" | reports judged 12-25 | none; reopen on a save |
 
-Detours (when it is done: DECISIONS.md, top of Track). **T-7847, mine to plan** (cause and plan in `notes/T-7847.md`): opening a 0.4 save makes detours (the mend, `wasm/mend.rs`). Same in live: Rybnik - Katowice, polska line 54, game-day-324 line 76. New since live, all 41 saves by `line_stop_s`: only Tarnów - Kielce's way back (641.4 > 732.7 km; its
-missing crossover has no room, T-7558-trace) and line 125 (+0.9 km). Reader `a15f1676cb3bd582f` looks for the cause.
-Refresh of all 87 lines with a detour (her ask, told her): 24 have exact stops; of 63, 3 cured, 12 with automatic crossovers on. Routing saved lines with a detour again on opening (her yes: "ok that seems fine"; nothing built, never where the player picked) goes into T-7847 if it covers those 3, not by itself.
-Lines with exact stops get the grey text and nothing else (her 12-25). T-7681 landing 2, the "Find a shorter route" button, is dropped ("a bit clunky and ideally we would jut automatically do it at some pt"): T-7850, Someday. **Her 12-25: "have we been moving at all our just circling?"** Partly circling: Tarnów - Kielce was
-measured 12-23 and traced 12-24 (notes/T-7558-trace.md: no room for the crossover), then found again 12-25. So: read the old notes before starting a reader.
-**Her 12-25, on my asking to leave those lines if the fix isn't small:** "i dont wanna just drop things because we've been struggling with them. we should make a judgement that it doesnt matter before dropping", and "is it cuz u keep asking me the same question ive already asnwered?" It was: saved lines with a detour were put to her at 10:08, 13:15, 16:05 and by me twice, each time for a slightly different cause.
-Settled, don't ask again: opening a save never makes a line's way longer. It matters (141 km for 1.8 km, by our own load), so T-7847 gets the fix its cause needs, small or not. Before proposing to drop anything: say what a player sees, how many lines or saves, and why that's fine. Before asking: grep asks-log.jsonl for the topic, not the exact case.
-Red strips from the orchestrator's detour tour (12-25), replayed in Node on the 14:16 build, scripts in `artifacts/trainworld/scratch/redstrips/`: Boston line 126 "routed rows apart" is real, one joint (node 8427), where two one-way
-singles meet a two-way single that starts halfway between them, about 3 m from each on the ground (3.96 in map units, which that check doesn't convert). The line runs. 4 other saves have none (7 more ran out of time), so no task unless a newer save shows it.
-Poland's "parted rails" and Boston line 233's "drawn gap" are checks on the page's drawing: the sim's rows for Poland agree with their strokes to 0.5 m. To be looked at again on the next 8800, a task only if they're still there.
-`anchor_cut` in `wasm/stations.rs` breaks ties on distance alone when a new station lands level with another on the same piece: rare, no task.
+Building or landing with the orchestrator, nothing for me: T-7764, T-7727 landing 2, T-7847 landings 2 and 3, T-7860, T-7806 landing 3, T-7862, T-7869 (after T-7764), and `trackAt` giving -1 on built track.
 
-T-7387 landing 1 (d09601be0) looked at 12-25: fine, tried in the game on a quad of 4 pieces with a station. Landing 2, the minus, is next. The T-7681 indent goes in with T-6172.
-Gaps (her 12-25: "gap UI is a bit confusing"): T-7844 (crossing tracks marked where they cross, sim) and T-7845 (icons in the flat junction style: "oh yeah those look great, the icons", new texts, app, after it), both planned and approved for 0.5.2. A line broken until a stop is taken off and on: first
-landing of T-7751: after a drawing the line gets its crossover, one undo with it (her idea; through `relay_broken`). Look at both pictures before she tests.
+## Settled, don't ask again
+
+- Opening a save never makes a line's way longer: T-7847 gets the fix its cause needs, small or not (141 km for 1.8 km, by our own load). Lines not touched keep their way (R33). Lines with exact stops get the grey text and nothing else.
+- The "Find a shorter route" button is dropped ("a bit clunky and ideally we would jut automatically do it at some pt"): T-7850, Someday.
+- "i dont wanna just drop things because we've been struggling with them. we should make a judgement that it doesnt matter before dropping", and "is it cuz u keep asking me the same question ive already asnwered?" Before proposing to drop anything: say what a player sees, how many lines or saves, and why that's fine. Before asking: grep asks-log.jsonl for the topic, not the exact case. Before starting a reader: read the old notes (Tarnow - Kielce was traced twice).
+- javer's loop not used for turning is her 12-02 rule, the quickest turn wins; a waypoint on the loop sends trains round it.
 
 ## Waiting on her
 
-Nothing. T-7864's rules all have her yes (12-25, last: "ok that rule for picking ends is fine."); its plan check and T-7868's are running. R48's added words have her yes (12-25: "yeah that rule chagne is fine."): T-7863 (one landing, with the orchestrator) and T-7864, not held for after 0.5.2 (orchestrator: her rule, nothing is left out early). The six Discord track reports are judged: **T-7868** (P1, deleting one track of a double cuts the other's joints, wanted in 0.5.2) and T-7869 filed. Her "all hidden from the player" is for T-7782. javer's loop not used for turning is her 12-02 rule, the quickest turn wins; a waypoint on the loop sends trains round it.
+One question (12-25 evening): exact stops, zoomed out, a click on a new station adds a stop each way, keep it? T-7864's rules have her yes ("yes new rules ok.", "ok that rule for picking ends is fine."), and so does taking off all of a station's stops when zoomed out ("exception: yeah thats fine").
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 
@@ -57,7 +59,7 @@ The update's whole list is `notes/plan-0.5.2.md` (orchestrator's), closed: only 
 4. **T-7851, the grey detour text is true** (60 of 99 were false; a fault in what is already in). Done: every grey length equals what trains run (`line_stop_s`).
 5. **T-7764, a click on a one-way station adds only that station** (back in, Anita 12-25 18:35: "please try doing one way stations."). Done: its plan's tests, and she has tried it. Order: T-7727 landing 1, then T-7764, then T-7727 landing 2; T-7751 landing 1 is in.
 
-Still to look at before she tests: T-7830, T-6172. Looked at: T-7844 (marked where the tracks cross), T-7828 (new track is 10 m off the platform track at Pasig River Ferry, as at Comandante St, again in the tester's pictures 12-25, no fault; the outline is drawn wider than the platform, so it touches the track), T-7387 landing 2, T-7845's panel. In already: T-7844, T-7828, T-7387, T-6172, T-7830, T-7829, T-7681 landing 1. After 0.5.2: T-7782.
+On master and looked at: T-7844, T-7828 (10 m off the platform track, no fault), T-7387, T-7845, T-7829, T-7681 landing 1. T-7868 joined the list 12-25 (a fault in the minus button, new in 0.5.2). After 0.5.2: T-7782.
 
 How I keep to it:
 - A new find goes on the list for after, unless it breaks one of the five or she says otherwise. Tell her in one line, with what a player sees.
@@ -144,7 +146,3 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 7. Old saves and premade networks.
 8. Fewer rules (T-6334): 104 rows, target 83.
 9. Wishes and the held station work.
-
-## Handed over, and waiting
-
-T-7751 landing 1 is on master (6e1aa9084); my gap replay runs as asked (gap drawn: the line runs; one of two gaps: nothing laid). The builder ran it in the game (pictures `scratch/t7751/gap-drawn.png`, `gap-constructed.png`: as asked). 8800 doesn't have it yet: the orchestrator says when, then ask her once, with the new step in `gaps.txt`. Handed over: `notes/T-7751-ways-plan.md`, no warning about a line a direction change fixes.
