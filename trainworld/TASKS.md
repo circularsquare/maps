@@ -696,6 +696,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7907 [P1] {L:track-rework} Rebuilding a piece at another level takes only that piece
   - Context: 0.5.2's release review, by reading, new since T-7806: away from the equator the piece next to it is rebuilt and paid too when a station is near the joint, in London up to 386 m away where 240 is right. net/stations.rs anchors_at_end scales by k lengths that are already ground metres.
   - Goal: A station counts as at the joint at the same real distance everywhere
+- T-7908 [P1] {L:track-rework} Switching to exact stops keeps all of a line's trains
+  - Context: Measured by T-7902's builder, 12-26: on the typical save 10 of 49 lines lose trains at the switch (line 5: 35 to 19), and switching back doesn't return them. Likely the switch pins the end to one platform where trains turned on any; R48 allows an end open to any platform. The track lead decides; notes/T-7902.md has the figures.
+  - Goal: A line switched to exact stops, or back, keeps its trains and trains per hour
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
