@@ -1597,6 +1597,7 @@ impl TrackApi {
         // Needs crossovers: plan through `plan_crossovers_for_edit_inner` while `pre_ops` is sketched.
         let pre_inv = sketch_pre(self).ok().flatten();
         let edit = PendingLineEdit::Line { id, data: d, allow_dup };
+        debug_assert!(pre_ops.is_empty(), "an offer is priced from the kept sums, which know nothing of sketched pre_ops");
         let (outcome, offer_opt) = self.plan_crossovers_for_edit_inner(edit, seed, from);
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);

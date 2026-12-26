@@ -13,7 +13,7 @@ It holds: three places add up `edge_cost` (`plan_crossovers_for_edit_inner`, `ch
 
 ## 2. The model
 
-**Invariant: a crossover's price is what the network's cost rises by when it is laid or constructed. One rule works it out, the edit's own, and nothing adds up `edge_cost` for it.**
+**Invariant: a crossover's price is what the player pays for its new blueprint: the network's cost rise minus the constructed track's (which can fall where it is cut, and is not paid back). One rule works it out, the edit's own, and nothing adds up `edge_cost` for it.**
 
 - An offer asks a trial of the crossovers alone.
 - Finalizing asks the edit that pays.

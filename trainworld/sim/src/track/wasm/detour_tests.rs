@@ -31,6 +31,19 @@ fn multi_edge_containing(a: &TrackApi, x: f64) -> u32 {
         .unwrap_or_else(|| panic!("no 2+ track edge containing x={x}"))
 }
 
+/// The 2+ track piece over `x` nearest `y`.
+fn multi_edge_containing_y(a: &TrackApi, x: f64, y: f64) -> u32 {
+    let net = &a.w.net;
+    (0..net.edge_count() as u32)
+        .filter(|&e| {
+            let at = |n: u32| net.node_x[n as usize];
+            let (xa, xb) = (at(net.edge_a[e as usize]), at(net.edge_b[e as usize]));
+            net.edge_ok(e) && net.edge_tracks[e as usize] >= 2 && x > xa.min(xb) + 1.0 && x < xa.max(xb) - 1.0
+        })
+        .min_by(|&p, &q| net.project(p, x, y).1.total_cmp(&net.project(q, x, y).1))
+        .unwrap_or_else(|| panic!("no 2+ track edge at ({x}, {y})"))
+}
+
 fn single_edge_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let net = &a.w.net;
     (0..net.edge_count() as u32)
@@ -141,6 +154,138 @@ pub(in crate::track::wasm) fn add_west_feeder_station(a: &mut TrackApi) -> u32 {
     find_station(a, "W")
 }
 
+const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 4.0, 6.0];
+
+fn kept_figures(a: &mut TrackApi) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    (a.costs(), a.upkeep(), a.line_upkeep_periods(&HOURS))
+}
+
+/// What the clock worker would read next: `[touched rows, flag rows]`, taken.
+fn clock_rows(a: &mut TrackApi) -> [Vec<u32>; 2] {
+    [a.take_touched(), a.take_flag_changes()]
+}
+
+/// A priced trial leaves the clock worker a handful of rows, never the whole map.
+fn assert_few_rows(a: &mut TrackApi) {
+    let rows = clock_rows(a);
+    for r in rows {
+        assert!(r.len() <= 24 && r != [u32::MAX], "{r:?}");
+    }
+}
+
+/// The price of the crossover between slots 0 and 1 of piece `e` at chainages `clicks` is what laying it adds to the
+/// cost, and asking it leaves the kept figures as they were.
+fn crossover_price_is_the_cost_rise(a: &mut TrackApi, e: u32, clicks: [f64; 2]) {
+    let plan = |a: &mut TrackApi| {
+        let mut why = vec![];
+        let found = Fit::ORDER.into_iter().find_map(|fit| a.plan_crossover(e, clicks, [0, 1], 3, false, fit).map_err(|x| why.push(x)).ok());
+        found.unwrap_or_else(|| panic!("no crossover at {clicks:?}: {why:?}"))
+    };
+    crate::track::wasm::test_util::auto_off(a);
+    let kept = kept_figures(a);
+    let cost = a.total_cost();
+    let mut laid = Laid::default();
+    let p = plan(a);
+    assert!(a.lay_plan(p, [0, 1], false, &mut laid));
+    clock_rows(a);
+    let price = a.price_laid(&mut laid, true);
+    assert_few_rows(a);
+    assert_eq!(kept_figures(a), kept);
+    assert_eq!(a.kept_check(&HOURS), "");
+    assert_eq!(a.total_cost(), cost);
+    // refused partway: the same crossover laid twice over
+    let mut twice = plan(a).ops;
+    twice.extend(plan(a).ops);
+    let mut reader = crate::track::wasm::kept::PriceReader::new(&mut a.kept, &mut a.touched);
+    assert!(a.w.trial_cost(Op::Batch(twice), &mut reader).is_err());
+    assert_eq!(kept_figures(a), kept);
+    assert_eq!(a.kept_check(&HOURS), "");
+    let p = plan(a);
+    assert_eq!(a.commit(Op::Batch(p.ops), EditMode::free(false)), 0, "{}", a.issues());
+    assert!((a.total_cost() - cost - price).abs() < 1e-6, "priced {price}, cost rose {}", a.total_cost() - cost);
+}
+
+/// Under a river, cutting constructed track lowers its value, which nobody is paid back: the offer asks what is then
+/// charged for the new track, not the smaller rise of the network's cost.
+fn offer_price_is_the_charge_where_built_value_falls() {
+    let mut a = api();
+    let (west, east) = (600.0, 2245.0);
+    a.set_water(east - west, west, (west - east) / 2.0, 1, 1, &[0, 2], &[0, 1]);
+    let mut ends = [free(0.0, 0.0), free(2500.0, 0.0)].concat();
+    (ends[4], ends[9]) = (-2.0, -2.0);
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let st = [130.0, 2370.0].map(|x| {
+        let e = multi_edge_containing_y(&a, x, 0.0);
+        assert_eq!(a.add_station(3, e, x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
+        find_station(&a, &format!("S{x}"))
+    });
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    crate::track::wasm::test_util::auto_off(&mut a);
+    a.set_line_with_trains(1, &st, 0, 0, 0, 30.0, 180.0, 5, 0, "L".into());
+    let price = a.crossover_offer_info()[2];
+    let (built, cash) = (a.built_cost(), a.cash());
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    assert!(a.built_cost() < built - 1.0, "the constructed track's value falls: {built} -> {}", a.built_cost());
+    a.finalize_line_crossovers(1);
+    // (to the shown digits: accepting lays the crossovers again from the offer's positions, centimetres off)
+    assert!((cash - a.cash() - price).abs() < 0.01, "priced {price}, charged {}", cash - a.cash());
+}
+
+fn crossover_prices_beside_a_passage_and_on_a_passing_loop() {
+    // a station joined to another by a passage
+    let mut a = api();
+    for y in [0.0, 100.0] {
+        assert_eq!(a.add_route(&[free(0.0, y), free(2000.0, y)].concat(), &[], 2, false), 0, "{}", a.issues());
+    }
+    let [s, t] = [0.0, 100.0].map(|y| {
+        let e = multi_edge_containing_y(&a, 400.0, y);
+        assert_eq!(a.add_station(3, e, 400.0, y, 120, format!("P{y}")), 0, "{}", a.issues());
+        find_station(&a, &format!("P{y}"))
+    });
+    assert_eq!(a.link_stations(s, t), 0, "{}", a.issues());
+    let e = multi_edge_containing_y(&a, 800.0, 0.0);
+    let from = a.w.net.project(e, 600.0, 0.0).0;
+    crossover_price_is_the_cost_rise(&mut a, e, [from, from + 120.0]);
+
+    // a station on a passing loop, the crossover cutting the loop beside it: the station stops being one on a loop
+    let mut a = api();
+    for (x, to) in [(0.0, 1800.0), (2240.0, 4000.0)] {
+        assert_eq!(a.add_route(&[free(x, 0.0), free(to, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    }
+    let [w, o] = [1800.0, 2240.0].map(|x| node_near(&a, x, 0.0));
+    assert_eq!(a.add_route(&[node_pt(w, 1800.0, 0.0), node_pt(o, 2240.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = multi_edge_containing_y(&a, 1900.0, 0.0);
+    assert_eq!(a.add_station(3, e, 1900.0, 0.0, 120, "Loop".into()), 0, "{}", a.issues());
+    let st = find_station(&a, "Loop");
+    assert!(crate::track::loops::on_loop(&a.w.net, st, false));
+    let e = multi_edge_containing_y(&a, 2050.0, 0.0);
+    let from = a.w.net.project(e, 2050.0, 0.0).0;
+    let to = a.w.net.project(e, 2150.0, 0.0).0;
+    crossover_price_is_the_cost_rise(&mut a, e, [from, to]);
+    assert!(!crate::track::loops::on_loop(&a.w.net, st, false));
+}
+
+/// Accepting `a`'s pending offer, with nothing else to lay, raises the network's cost by the price it showed, which
+/// is more than the crossovers' own track.
+fn offer_price_is_the_cost_rise(mut a: TrackApi) {
+    use crate::track::scans::{self, Scan};
+    crate::track::wasm::test_util::auto_off(&mut a);
+    let singles = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.is_crossover_single(e)).map(|e| a.w.net.edge_cost[e as usize]).sum::<f64>();
+    let (cost, track) = (a.total_cost(), singles(&a));
+    let kept = kept_figures(&mut a);
+    clock_rows(&mut a);
+    scans::take();
+    let price = a.crossover_offer_info()[2];
+    assert_few_rows(&mut a);
+    assert_eq!(kept_figures(&mut a), kept, "the trial left the kept figures as they were");
+    assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "no whole cost sum");
+    assert_eq!(a.kept_check(&HOURS), "");
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    let (rise, track) = (a.total_cost() - cost, singles(&a) - track);
+    assert!((rise - price).abs() < 1e-6, "offered {price}, cost rose {rise}");
+    assert!(price > track + 1e-6, "offered {price}, track alone {track}");
+}
+
 #[test]
 fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     let make = |auto: bool| {
@@ -196,6 +341,10 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert!(len_after * 1.5 <= len_before, "accepting must shorten route by >= 1.5x: {len_before} -> {len_after}");
     assert!(b.crossover_offer_info().is_empty());
     assert_eq!(b.crossover_offer_saved_s(), 0.0);
+
+    offer_price_is_the_cost_rise(make_line());
+    crossover_prices_beside_a_passage_and_on_a_passing_loop();
+    offer_price_is_the_charge_where_built_value_falls();
 
     let mut c = make_line();
     assert_eq!(c.set_line_look(1, "West".into(), 0x3366cc), 0);
@@ -272,7 +421,10 @@ fn t5420_offer_with_two_crossovers_on_one_piece() {
     let info = a.crossover_offer_info();
     assert_eq!(info.len(), 3, "an offer: {info:?} {}", a.issues());
     assert!(info[1] >= 2.0, "{info:?}");
+    crate::track::wasm::test_util::auto_off(&mut a);
+    let cost = a.total_cost();
     assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    assert!((a.total_cost() - cost - info[2]).abs() < 1e-6, "offered {info:?}, cost rose {}", a.total_cost() - cost);
     assert_eq!(a.w.net.line_stops(1), &[sw, sm, sa, sb]);
     let net = &a.w.net;
     let (lo, hi) = (piece.0.min(piece.1), piece.0.max(piece.1));

@@ -363,6 +363,23 @@ impl TrackWorld {
         Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, value))
     }
 
+    /// What the player would pay for the blueprint `op` lays: the network's cost rise minus its constructed part's,
+    /// which can fall where track is cut and is not paid back. Read by `reader` as a commit is priced, then rolled back;
+    /// unlike `trial` it takes no whole sum beside a station.
+    #[cfg(feature = "track-api")]
+    pub(crate) fn trial_cost(&mut self, op: Op, reader: &mut dyn CostReader) -> Result<f64, Vec<Issue>> {
+        let flags = self.net.line_broken.clone();
+        reader.before(self);
+        let (inv, _, der, _) = self.apply_checked(op, Apply::Trial { mend: false })?;
+        let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() };
+        let (cost_before, _, cost_after, _, built_rise) = reader.after(self, &dirty);
+        self.roll_back([inv], &flags);
+        reader.rollback(&dirty);
+        // a rollback is only noted: reading again brings the reader's figures back to the network's
+        reader.before(self);
+        Ok(cost_after - cost_before - built_rise)
+    }
+
     fn trial_cost_scope(&self, t: &super::net::Touch, der: &super::net::Derived, inv: &Op, longer: &[u32]) -> (Vec<u32>, Vec<u32>) {
         let mut edges: Vec<u32> = t.edges.iter().chain(&der.edges).chain(&t.spread_edges).copied().collect();
         edges.sort_unstable();

@@ -211,8 +211,25 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
         }
     }
     assert_eq!(finalized[0], count as f64);
-    assert!((finalized[1] - twin.last_trains - total).abs() < 1e-6, "finalized {finalized:?}, trains {}, crossovers {total}", twin.last_trains);
+    assert!((finalized[1] - total).abs() < 1e-6, "finalized {finalized:?}, trains {}, crossovers {total}", twin.last_trains);
     assert!(built > 0.0);
+
+    // cash for the crossovers' own track but not their junctions builds nothing; the figure asked for is what it takes
+    let (mut poor, n, _, l) = terminus_line(true);
+    assert_eq!(poor.set_station_props(n, 340, "End".into()), 0, "{}", poor.issues());
+    let used = poor.line_crossovers(l);
+    let track: f64 = used.iter().filter(|&&xo| poor.is_blueprint_turnback(xo)).map(|&xo| poor.w.net.edge_cost[xo as usize]).sum();
+    let short = (track + total) / 2.0;
+    assert!(track < short && short < total, "track {track}, price {total}");
+    poor.set_cash(short);
+    let refused = poor.finalize_line_crossovers(l);
+    assert_eq!(refused[..3], [0.0, 0.0, count as f64], "{refused:?}");
+    assert!(refused[3] > short, "{refused:?}");
+    assert_eq!(poor.cash(), short);
+    assert!(used.iter().all(|&xo| !poor.w.net.edge_built[xo as usize]));
+    poor.set_cash(refused[3]);
+    assert_eq!(poor.finalize_line_crossovers(l)[0], count as f64, "{}", poor.issues());
+    assert!(poor.cash().abs() < 1e-6, "{}", poor.cash());
 
     let (mut a, _, _, l) = terminus_line(true);
     a.finalize_line_crossovers(l);

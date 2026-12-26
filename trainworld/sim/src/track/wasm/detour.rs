@@ -279,10 +279,9 @@ impl TrackApi {
             net.cycle_cost(&inp.runs(), &net.route_cycle(&inp.runs())?.runs)
         });
         let saved_s = after.map_or(0.0, |after_s| now_s - after_s);
-        let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
-        self.unsketch_laid(&mut laid);
-        self.release(&laid.nodes, &laid.edges);
-        if saved_s > 1.0 && laid.specs.len() == laid.singles.len() {
+        let offered = saved_s > 1.0 && laid.specs.len() == laid.singles.len();
+        let price = self.price_laid(&mut laid, offered);
+        if offered {
             self.set_offer(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: Some(saved_s) });
         }
     }

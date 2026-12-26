@@ -1436,9 +1436,7 @@ impl TrackApi {
             }
             api.sketch_pending(&edit, laid)
         });
-        let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
-        self.unsketch_laid(&mut laid);
-        self.release(&laid.nodes, &laid.edges);
+        let price = self.price_laid(&mut laid, verified);
         match (verified, res) {
             (true, _) if laid.specs.len() == laid.singles.len() => (
                 PlacerOutcome::Offer,
@@ -1519,6 +1517,23 @@ impl TrackApi {
         self.w.sketch(Op::Line { id, data: Some(d) }, true).map(|inv| laid.sketched.push(inv)).is_ok()
     }
 
+    /// Takes `laid` off and answers what the player pays for the blueprint its ops lay, junctions included
+    /// (`trial_cost`); 0 where no player sees the figure or the ops are refused. `offered`: whether the plan is kept as
+    /// an offer.
+    pub(super) fn price_laid(&mut self, laid: &mut Laid, offered: bool) -> f64 {
+        self.unsketch_laid(laid);
+        // automatic crossovers lay the offer without asking, and a hover only asks whether there is one
+        let shown = offered && !self.auto_crossovers && self.dry.is_none();
+        let price = if shown {
+            let mut reader = super::kept::PriceReader::new(&mut self.kept, &mut self.touched);
+            self.w.trial_cost(Op::Batch(laid.ops.clone()), &mut reader).unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        self.release(&laid.nodes, &laid.edges);
+        price
+    }
+
     fn apply_offer_inner(&mut self, offer: CrossoverOffer) -> Result<u32, Issue> {
         let line = offer.line;
         let abort = |this: &mut Self, mut laid: Laid| -> Result<u32, Issue> {
@@ -1588,6 +1603,7 @@ impl TrackApi {
     /// Cleans up stale unused temporary auto-blueprints; promotes crossovers on built host track to `built = true` and
     /// charges immediately (leaving them in blueprint if cash is short); keeps crossovers on blueprint host track in blueprint.
     /// Returns `[built_count, built_cost, unpaid_count, unpaid_cost, blueprint_count, cleaned_count]`, or empty if `line` is invalid.
+    /// `built_cost` is the construction alone; `unpaid_cost` is all the edit needs, trains included.
     pub fn finalize_line_crossovers(&mut self, line: u32) -> Vec<f64> {
         self.issues.clear();
         self.money_short = None;
@@ -1629,13 +1645,6 @@ impl TrackApi {
         if to_build.is_empty() {
             return vec![0.0, 0.0, 0.0, 0.0, stay_bp as f64, cleaned as f64];
         }
-        let cost: f64 = to_build.iter().map(|&xo| self.w.net.edge_cost[xo as usize]).sum();
-        let cash = self.spendable();
-        if cost > cash + 1e-6 {
-            // Insufficient cash on built track: do not revert stop edits; leave unpaid crossovers in blueprint.
-            self.money_short = Some((cost, cash));
-            return vec![0.0, 0.0, to_build.len() as f64, cost, stay_bp as f64, cleaned as f64];
-        }
         let ops: Vec<Op> = to_build
             .iter()
             .filter_map(|&xo| {
@@ -1649,12 +1658,14 @@ impl TrackApi {
             return vec![0.0, 0.0, 0.0, 0.0, stay_bp as f64, cleaned as f64];
         }
         let op = if ops.len() == 1 { ops[0].clone() } else { Op::Batch(ops) };
-        let cash_before = self.cash;
-        let r = self.commit(op, EditMode::charged());
-        if r != 0 {
-            return vec![0.0, 0.0, to_build.len() as f64, cost, stay_bp as f64, cleaned as f64];
+        if self.commit(op, EditMode::charged()) != 0 {
+            // a refused commit changes nothing, so the crossovers stay blueprint: unpaid only where money was the reason
+            return match self.money_short {
+                Some((need, _)) => vec![0.0, 0.0, to_build.len() as f64, need, stay_bp as f64, cleaned as f64],
+                None => vec![0.0, 0.0, 0.0, 0.0, (stay_bp + to_build.len()) as f64, cleaned as f64],
+            };
         }
-        let charged = (cash_before - self.cash).max(0.0);
+        let charged = self.last.as_ref().map_or(0.0, |r| r.charge);
         // Keep `placed_turnbacks` entry intact (`is_blueprint_turnback` checks `!edge_built`), so if an edge
         // ever returns to blueprint it keeps its record.
         vec![to_build.len() as f64, charged, 0.0, 0.0, stay_bp as f64, cleaned as f64]
