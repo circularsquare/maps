@@ -1,5 +1,5 @@
 {
-  "release": "next",
+  "release": "v0.5.2",
   "line": "update v0.5.2: better train pathfinding, deactivating cities, Nepal",
   "items": [
     {
@@ -2063,5 +2063,6 @@
       "changed": "2026-12-24T18:36:00Z",
       "reviewedRev": 2
     }
-  ]
+  ],
+  "published": "2026-12-26T17:58:13Z"
 }
