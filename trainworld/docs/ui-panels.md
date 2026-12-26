@@ -1998,8 +1998,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   has the status "Loading data…", with no hover, or behind a running solve that solve's time left as the
   edit's hover words it ("About 4 min left") [T-4264]. An ask that ends with
   no bubbles is made again after 1 s, doubling to 8 s, until they come, so the bubbles of a zone in
-  view always arrive. A zone come back to (the last 6 left) takes its cells and final legs from its last
-  visit: at once for the same result, else shown until the result shown's come [T-2756].
+  view always arrive. For colours on returning to a zone, see [The first drawing](demand-runtime.md#the-first-drawing).
 - **Why a wait is slow** [T-2756]: the tag's hover adds "Internet connection seems slow" while a
   city-data download has been open over 10 s, or terrain has been downloading 10 s past its tag; and
   "Calculating trips again after freeing memory" while the workers restarted (or cut) to give back memory solve

@@ -4,6 +4,7 @@ import type { CityId } from "./cities";
 import type { CellModes, DemandQueries as Wired, DemandView } from "./demand";
 import type { PurposeFilter } from "./purposes";
 import type { BubbleHost, Drawn } from "./cityBubbles";
+import type { ToCommuters } from "../workers/commutersProtocol";
 
 const RULE = "DECISIONS.md 2026-12-23 (Anita, T-7552): a city's bubbles show within seconds, grey if need be, while trips are calculated. "
   + "Their first drawing may ask the helper worker alone, never a solving worker, and memory is no reason to undo it.";
@@ -11,7 +12,7 @@ const fail = (what: string): never => { throw new Error(`${what}\n${RULE}`); };
 
 (globalThis as { location?: unknown }).location ??= { search: "", hash: "", href: "http://localhost/" };
 (globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
-(globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
+(globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {}, createElement: () => ({ style: {} }) };
 (globalThis as { window?: unknown }).window ??= { location, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
 // a second takes 5 ms here
@@ -20,12 +21,12 @@ globalThis.setTimeout = ((f: () => void, ms = 0) => realTimeout(f, ms / 200)) as
 const within = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => realTimeout(() => r(null), ms))]);
 
 const { activeCity, CITIES, viewedZone } = await import("./cities");
-const { demandByDay, setDemandQueries } = await import("./demand");
+const { demandByDay, figuresKept, setDemandQueries } = await import("./demand");
 const { startup, takeGameLoadHold } = await import("./loading");
 const { nearbyZones, zonesLoadForView } = await import("./zones");
-const { shownDay } = await import("./ui");
+const { display, shownDay } = await import("./ui");
 const { setInactive } = await import("./inactiveCities");
-const { CityBubbles } = await import("./cityBubbles");
+const { CityBubbles, LastBubbles, bubblePurposes, cityBubbles } = await import("./cityBubbles");
 const { DemandClientPacks } = await import("../workers/demandClientPacks");
 const { DemandQueries } = await import("../workers/demandQueries");
 const { CACHE_VERSION } = await import("../workers/demandCache");
@@ -127,6 +128,7 @@ function map() {
   let shown: CellModes | null = null, tell: (m: CellModes) => void;
   const first = new Promise<CellModes>((r) => { tell = r; });
   const host: BubbleHost = {
+    last: () => undefined,
     drawn: (): Drawn => (!shown ? "none" : shown.first ? "first" : "full"),
     draw: async (modes, _ask, still) => { if (still()) tell((shown = modes)); return true; },
   };
@@ -144,6 +146,82 @@ for (const [name, s] of Object.entries(STATES)) for (const city of [VIEW, BESIDE
   if (!!got!.noShare !== s.reached) fail(`${what}: the train share must be ${s.reached ? "marked unknown, not drawn as 0%" : "0%, as it is"}`);
   if (![got!.homeDrive, got!.workDrive].some((v) => v.some((x) => x > 0))) fail(`${what}: the first drawing has no trips in it`);
   b.stop();
+
+  const last = new LastBubbles(), back = map();
+  const dv = { ...view, version: 3, final: true };
+  const modes = { ...got!, version: dv.version, first: undefined, noShare: undefined };
+  last.put(city, { dv, purpose, modes, src: "old" });
+  let attempts = 0, bare = 0;
+  const draw = back.host.draw;
+  back.host.last = (p) => last.get(city, p);
+  back.host.draw = async (...args) => ++attempts > 1 && draw(...args);
+  setDemandQueries({
+    cellModes: async () => null, firstModes: async () => { bare++; return got; }, bubblesDone() {}, legsKey: () => "",
+  } as unknown as Wired);
+  const again = new CityBubbles(city, back.host);
+  again.want({ dv: view, purpose });
+  if (attempts !== 1) fail(`${what}: last colours waited`);
+  if ((await within(back.first, 1500))?.homeRail !== modes.homeRail || bare) fail(`${what}: lost last colours while waiting for cells`);
+  again.stop();
+}
+
+{
+  const { view } = client(VIEW, STATES["a connected city"]), last = new LastBubbles();
+  const n = new Float32Array(500_001);
+  const withCells = (a: Float32Array): CellModes => ({ version: 3, day: view.day, homeRail: a, homeWalk: a, homeDrive: a, workRail: a, workWalk: a, workDrive: a, homeNone: a, workNone: a });
+  const modes = withCells(n);
+  const old = { dv: { ...view, version: 3 }, modes, src: "old", purpose: "work" as const };
+  last.put(BESIDE, old);
+  last.put(VIEW, old);
+  if (last.get(BESIDE, "work") || !last.get(VIEW, "work") || last.get(VIEW, "all")) fail("Wrong eviction or purpose");
+  const read = last.get(VIEW, "work")!.modes;
+  if (read === modes || read === last.get(VIEW, "work")!.modes || read.homeRail !== n) fail("Only the arrays should be shared with a Total drawing");
+  const budget = new LastBubbles(), a = n.subarray(0, 490_000);
+  const hit = { ...old, modes: withCells(a) };
+  budget.put(BESIDE, hit);
+  budget.put(VIEW, hit);
+  if (!budget.get(BESIDE, "work")) fail("Two sets of 490,000 cells should fit");
+  budget.putPurpose(VIEW, "work", "home", hit.modes, { work: a, other: a, errands: a });
+  if (budget.get(BESIDE, "work") || !budget.purpose(VIEW, "work", "home")) fail("Purpose arrays must count towards the byte limit");
+  const m = map(), fresh = { ...modes, version: view.version };
+  m.host.last = (p) => last.get(VIEW, p);
+  let send!: (modes: CellModes) => void, done!: () => void;
+  const answer = new Promise<CellModes>((r) => { send = r; });
+  const replaced = new Promise<void>((r) => { done = r; });
+  setDemandQueries({ cellModes: () => answer, firstModes: async () => null, bubblesDone: done, legsKey: () => "" } as unknown as Wired);
+  const b = new CityBubbles(VIEW, m.host);
+  b.want({ dv: view, purpose: "work" });
+  if ((await within(m.first, 1500))?.version !== 3) fail("No previous answer");
+  send(fresh);
+  await within(replaced, 1500);
+  if (m.shown() !== fresh) fail("Last colours blocked the full answer");
+  b.stop();
+
+  let school: CellModes = fresh;
+  setDemandQueries({ cellModes: async (p: PurposeFilter) => p === "school" ? school : fresh, legsKey: () => "now" } as unknown as Wired);
+  if (!(await bubblePurposes(fresh, "now", VIEW))) fail("Matching purpose colours were dropped");
+  if (await bubblePurposes(fresh, "old", VIEW)) fail("Another source supplied the purpose colours");
+  for (school of [modes, { ...fresh, day: fresh.day === 0 ? 1 : 0 }] as const) {
+    if (await bubblePurposes(fresh, "now", VIEW)) fail("Mixed results in the purpose colours and hover");
+  }
+
+  for (const exact of [true, false]) {
+    last.put(VIEW, old);
+    const back = map(), draw = back.host.draw;
+    back.host.last = m.host.last;
+    let stale = 0;
+    back.host.draw = async (...args) => {
+      if (args[0].first) return draw(...args);
+      stale++;
+      last.checkCells(VIEW, "work", CELLS);
+      return false;
+    };
+    setDemandQueries({ cellModes: async () => null, firstModes: async () => ({ ...fresh, first: true, noShare: true }), bubblesDone() {}, legsKey: () => "" } as unknown as Wired);
+    const retry = new CityBubbles(VIEW, back.host);
+    retry.want({ dv: view, purpose: "work" }, exact ? modes : null);
+    if (!(await within(back.first, 1500))?.noShare || stale !== 1) fail("Changed cells must fall back to gray once");
+    retry.stop();
+  }
 }
 
 // asked while nothing could answer (the city's zone not in view yet), with that ask's retry still pending: the next ask draws
@@ -249,6 +327,111 @@ for (const city of [VIEW, BESIDE]) {
   if ((await within(Promise.all(held), 500))?.join() !== "true,false") throw new Error("A city made inactive while its copy waits its turn must be answered false");
   if (asked.includes(BESIDE)) throw new Error("An inactive city's copy was asked for");
   setInactive([]);
+}
+// A same-city load keeps the old days on the page while both drawings wait for cells.
+{
+  const { numberedAt } = await import("../workers/clockSaves");
+  const { startCommuterView, commuterStats } = await import("../map/commuterView");
+  const { view } = client(VIEW, STATES["a connected city"]);
+  nearbyZones.value = [BESIDE];
+  display.value = { ...display.peek(), commuters: true };
+  const asks: CityId[] = [];
+  setDemandQueries({
+    cityCells: () => new Promise(() => {}),
+    cellModes: async (_p: PurposeFilter, id: CityId) => { asks.push(id); return { version: view.version, day: view.day }; },
+    legsKey: () => "", bubblesDone() {},
+  } as unknown as Wired);
+  const container = { appendChild() {}, addEventListener() {} };
+  const { anchor } = await import("../map/geo");
+  const map = { getContainer: () => container, getCanvasContainer: () => container, getZoom: () => 20, unproject: () => anchor() } as any;
+  startCommuterView(map, new Proxy({}, { get: () => () => {} }) as any);
+  await new Promise((resolve) => realTimeout(resolve, 0));
+  if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("Missing focus or nearby drawing before a load");
+  if ([VIEW, BESIDE].some((id) => cityBubbles.get(id)?.asking() !== null)) fail("The old modes have yet to reach draw");
+  asks.length = 0;
+  numberedAt.value++;
+  display.value = { ...display.peek(), dayShown: "saturday" };
+  if (asks.length || cityBubbles.size) fail("The new game asked for the old game's bubbles");
+  figuresKept.value++;
+  if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("Demand kept the figures but the map stayed empty");
+  asks.length = 0;
+  numberedAt.value++;
+  if (asks.length || cityBubbles.size) fail("A second game inherited kept figures");
+  demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: { ...view, version: view.version + 1 } }));
+  if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("New figures never reached the map");
+  display.value = { ...display.peek(), commuters: false };
+
+  // One cell is one disc. Transfer the arrays as the worker does so a second visit catches detached buffers.
+  const { hoverAt } = await import("../map/demandHover");
+  const { bubbleColour, purposeColour3, shareUnknown } = await import("./palette");
+  const savedWorker = globalThis.Worker;
+  globalThis.Worker = class {
+    onmessage!: (m: { data: unknown }) => void;
+    terminate() {}
+    postMessage(message: ToCommuters, transfer: Transferable[]) {
+      const m = structuredClone(message, { transfer });
+      if (m.kind === "cells") this.onmessage({ data: { kind: "ready", anchor: m.anchor, cellX: new Float32Array(1) } });
+      if (m.kind !== "build") return;
+      const level = { ...m, group: Uint32Array.of(0), discs: Float32Array.of(0, 0, 100, 0, 0, 0, 1, 0) };
+      this.onmessage({ data: { kind: "bubbles", id: m.id, end: m.end, anchor: anchor(), levels: [level] } });
+    }
+  } as unknown as typeof Worker;
+  const flush = () => new Promise((done) => realTimeout(done, 0));
+  const colour = () => Array.from(commuterStats.probe!()!.levels[0].discs.slice(3, 6), (v) => Math.round(v * 255)).join();
+  const tag = () => hoverAt(map, 0, 0)!.join(" ");
+  let version = 10, parts = 0, releaseModes!: () => void, releaseParts!: () => void;
+  const modesReady = new Promise<void>((r) => { releaseModes = r; });
+  const partsReady = new Promise<void>((r) => { releaseParts = r; });
+  const publish = () => { demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: { ...view, version, day: shownDay.peek() } })); };
+  setDemandQueries({
+    cityCells: async () => ({ xy: new Float32Array(2), h3: new BigUint64Array(1) }),
+    cellModes: async (p: PurposeFilter) => {
+      if (p !== "all") parts++;
+      if (version === 11) await (p === "all" ? modesReady : partsReady);
+      const count = p === "all" ? version * 10 : version === 10 && p === "work" ? 100 : 0;
+      const zero = new Float32Array(1), drive = Float32Array.of(count);
+      return { version, day: shownDay.peek(), homeDrive: drive, workDrive: drive, homeRail: zero, workRail: zero, homeWalk: zero, workWalk: zero, homeNone: zero, workNone: zero };
+    },
+    legsKey: () => String(version), bubblesDone() {},
+  } as unknown as Wired);
+  numberedAt.value++;
+  nearbyZones.value = [];
+  publish();
+  display.value = { ...display.peek(), commuters: true, commuterEnd: "home", bubbleColours: "purpose" };
+  await flush();
+  const firstTag = tag(), blue = purposeColour3(100, 0, 0).join();
+  if (colour() !== blue || !firstTag.includes("purpose-row")) fail("Missing original work colours or hover");
+  activeCity.value = BESIDE;
+  display.value = { ...display.peek(), commuters: false, dayShown: "sunday" };
+  version++;
+  publish();
+  activeCity.value = VIEW;
+  parts = 0;
+  display.value = { ...display.peek(), commuters: true };
+  await flush();
+  if (colour() !== blue || tag() !== firstTag || parts) fail("A return must rebuild the saved purpose colours and hover without querying the new result");
+  display.value = { ...display.peek(), bubbleColours: "mode" };
+  if (colour() !== bubbleColour(0, 0, 100).join() || tag().includes("purpose-row")) fail("Turning Purpose off must restore modes");
+  display.value = { ...display.peek(), bubbleColours: "purpose", commuterEnd: "work" };
+  await flush();
+  if (colour() !== shareUnknown().join()) fail("An unseen end must wait in gray");
+  display.value = { ...display.peek(), commuterEnd: "home" };
+  await flush();
+  if (colour() !== blue || tag() !== firstTag || parts) fail("Changing ends lost the old purpose drawing");
+  releaseModes();
+  await flush();
+  if (colour() !== blue || tag() !== firstTag || !parts) fail("New totals replaced the drawing before their purposes arrived");
+  display.value = { ...display.peek(), commuters: false };
+  activeCity.value = BESIDE;
+  activeCity.value = VIEW;
+  display.value = { ...display.peek(), commuters: true };
+  await flush();
+  if (colour() !== blue || tag() !== firstTag) fail("A new mode result displaced the saved purpose colours on a return");
+  releaseParts();
+  await flush();
+  if (colour() !== purposeColour3(0, 110, 0).join() || tag() === firstTag || !tag().includes("purpose-row")) fail("The new purposes never replaced the old drawing");
+  display.value = { ...display.peek(), commuters: false };
+  globalThis.Worker = savedWorker;
 }
 globalThis.setTimeout = realTimeout;
 console.log("ok: first drawings never wait for a solving worker");

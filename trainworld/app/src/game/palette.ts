@@ -152,8 +152,7 @@ const MIX_TOP = Math.max(...rgb(MODE_COLOURS.train), ...rgb(MODE_COLOURS.walk), 
 
 /** How the demand bubbles are coloured (T-804): the mode mix above, a ramp by train share from
  * one colour at 0% to another at 100%, or (T-2886) by trip purpose: work and school blue, errands and leisure red,
- * everything else green, the same three colours blended by share as the mode mix. Until a bubble's
- * purposes are in, it is painted as the mix or ramp chosen before. */
+ * everything else green, the same three colours blended by share as the mode mix. */
 export type BubbleScheme = "mode" | "ramp" | "purpose" | "colorblind";
 /** T-3005: Color blind is the ramp with fixed ends, Okabe-Ito blue (100% train) and a deeper yellow (0%; the Okabe-Ito one, #f0e442, is too pale on the light map): they differ in
  * lightness as well as hue, so they hold for red-green and, by lightness, blue-yellow colour blindness. */
@@ -164,7 +163,7 @@ export const DEFAULT_RAMP = { from: SHARE_MODE_COLOURS.drive, to: SHARE_MODE_COL
  * 30% purple, 70% clearly blue; 0.3^K = 0.5, and 70% lands at 81%). */
 const RAMP_SKEW = Math.log(0.5) / Math.log(0.3);
 let schemeKey = "mode";
-/** the mix or ramp that bubbles without their purposes are painted in under the purpose scheme */
+/** The mode palette still serves the map's mode bars under the purpose scheme. */
 let baseScheme: "mode" | "ramp" = "mode";
 let purposeOn = false;
 /** the ramp as 256 rgb triples */

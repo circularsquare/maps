@@ -210,8 +210,9 @@ hover and clicks. They do not enlarge the station's click target.
   the way; Anita, T-812), with two colour pickers shown while it is chosen (`game/palette.ts` `bubbleColour`). **3-color** (the default)
   blends the mode colours by share. **Color blind** (T-3005) is 2-color with fixed ends, a deeper Okabe-Ito yellow #f2c200 at 0% train and blue #0072b2 at 100%, no pickers; the player's own 2-color ends are kept for when they switch back, and the mode bars and swatches follow (train blue, car yellow). **Purpose** (T-2886) colours by what the trips are for, the same three colours blended by
   share with no grey pull: work and school blue, errands and leisure red, everything else green (medical, airports, attractions, longer trips);
-  the purposes' legs are asked for only while it is on (`commuterView.ts` `attachPurp`), and until they are in,
-  the mix or ramp chosen before is used. A selection's own and far-end bubbles are coloured the same way (T-2892). The hover on a bubble so coloured has its bar and a row per group by purpose, not by mode; a share that rounds to 0% has no row (T-2908, T-2911). Any of the three colours the local
+  the purposes' legs are asked for only while it is on (`commuterView.ts` `attachPurp`). Homes, Destinations and Total
+  each keep their own last purpose colours and hover figures. Until an end has a split, its local bubbles are gray.
+  A selection's own and far-end bubbles are coloured the same way (T-2892). The hover on a bubble so coloured has its bar and a row per group by purpose, not by mode; a share that rounds to 0% has no row (T-2908, T-2911). Any of the three colours the local
   bubbles, the zone bubbles zoomed out and the zone inspector's mark; bars, swatches by mode and
   the hovers use the mode colours of the scheme (Colours, above) and state the shares. Drawn at 80% opacity times the Opacity
   setting (90% by default, T-470), biggest bubbles under smaller ones. While a bubble (local or
@@ -231,12 +232,14 @@ hover and clicks. They do not enlarge the station's click target.
 - **Hover** [T-323, T-494]: "422 trips per day from here" (Homes; "to here" for
   Destinations, "to and from here" for Total and a Total selection's far end [T-1903], a purpose's name before "trips" under a filter), then a thin **mode bar**
   (`map/modeBar.ts`): train blue, walking green, driving red, Not traveling grey (T-2215), widths by share, no numbers; the count is the four together.
-  Bubbles whose transit share is not worked out yet are gray, with "Transit share still calculating" in the bar's place
+  While trips are calculated, bubbles keep the last colours and hover figures drawn for that city and purpose filter
+  in this game. The day in the hover is the day of those figures.
+  With no previous figures available and transit share unknown, they are gray, with "Transit share still calculating" in the bar's place
   ([demand-runtime.md](demand-runtime.md) "The first drawing"). These
   bubbles' bars (a selection's ends too) are as wide as its count on a log scale, a quarter of the tag at 10 trips or
   fewer to the whole tag at 100,000 (`BAR_*` in `map/commuterView.ts`) [T-2271]. A far-end
   bubble adds "Click to explore this trip". Every demand hover with a mode split uses the bar (the
-  airport badges too). A bubble's hover has no split by trip purpose (Anita, 2026-10-19, T-697).
+  airport badges too). Only Purpose shows the split by trip purpose.
 - **Airports** [T-448, T-674, `map/airportMarks.ts`]: a small black plane (14 px, a thin white
   halo) on each airport's busiest terminal cell, found from the terminals' own legs (a terminal is a
   Homes bubble too, as the airport's visitors are counted: below); no bubble of its own. Shown while

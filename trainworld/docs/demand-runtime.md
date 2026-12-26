@@ -315,8 +315,19 @@ A station's riders and a zone's trips by length still wait.
 
 T-7552, `game/cityBubbles.ts`, Anita 2026-12-23. The first drawing of a city's bubbles never waits
 for a solving worker, whatever the workers do and whatever it costs in memory. The full answer (`cellModes`: train share,
-trips with other places) is asked for at once, and again (after 1 s, doubling to 8 s) while it comes back empty. When it is
-not in after 1 s and the map shows no bubbles of the city, `firstModes` asks the aux worker alone for the city's trips with
+trips with other places) is asked for at once, and again (after 1 s, doubling to 8 s) while it comes back empty.
+
+For each city and purpose filter drawn, including nearby cities, `LastBubbles` keeps the last full final trip legs in this
+game (T-7873). Matching version, day and source give the full answer immediately. Otherwise the last colours stand in
+at once, even across a change of day. Under Purpose the bubble worker rebuilds each end from its last work and school,
+errands and leisure, and other trips per cell. The split, sizes and hover stay together until the new split arrives.
+An end without a saved split starts gray. Switching back to mode colours uses the latest available legs by mode.
+
+If the cells are still loading, the drawing retries. A different cell count invalidates the entry. The oldest entries
+go first at the [byte limit](memory-breakdown.md#major-in-memory-caches). On a game change, the map waits for demand
+to publish new days or confirm the old figures still apply (`map/gameDemand.ts`).
+
+Without those legs or bubbles on screen, if the full answer is still missing after 1 s, `firstModes` asks the aux worker alone for the city's trips with
 no train in them, from its bare copy, opened for this beside the zone's other opens if it must be (`bubbleCopy`): the
 city in view's at once, then those of the cities beside it one at a time; one that can't be had holds up no other, and one
 no longer wanted when its download arrives is not opened. The full
