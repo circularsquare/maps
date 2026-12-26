@@ -4,7 +4,7 @@ use crate::track::timing::PROFILE_VARS;
 use crate::track::wasm::TrackApi;
 
 fn trip(run: u8, dep: f64, ready: f64, hw: f64) -> Trip {
-    Trip { row: WEEKDAYS, line: 0, run, level: 0, dep, draw: dep, end: ready, hw, next: None, next_prof: (0, 0, 0), var: 0, moved: 0.0, ready }
+    Trip { row: WEEKDAYS, day: 0, line: 0, run, level: 0, dep, draw: dep, end: ready, hw, next: None, next_prof: (0, 0, 0), var: 0, moved: 0.0, ready }
 }
 
 #[test]

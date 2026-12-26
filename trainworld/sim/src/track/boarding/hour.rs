@@ -40,6 +40,14 @@ pub(super) struct LineHour {
     hours: Vec<f32>,
 }
 
+/// A line's local day at the start of an hour, its kind, and the line's service key now (`Boarding::key`), worked out only
+/// for a line with a trip of another kind of day.
+struct HourDay {
+    day: i64,
+    kind: usize,
+    service: Option<u64>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub(super) struct HourKept {
     epoch: f64,
@@ -115,9 +123,35 @@ impl Boarding {
         h.0
     }
 
-    /// Per line, the key its share is kept by: its trips (`vers`), `share_key`, and its platforms' feeders (`xfer`) with the
-    /// same of the lines they come from.
-    fn share_keys(&self, net: &Network, svc: &Service, epoch: f64, vers: &[u32], nb: usize) -> Vec<u64> {
+    /// Per line, the `HourDay` of the hour at `epoch`.
+    fn hour_days(&self, svc: &Service, epoch: f64, nb: usize) -> Vec<HourDay> {
+        (0..nb)
+            .map(|l| {
+                let local = epoch + svc.lines.get(l).map_or(0.0, |ls| ls.shift);
+                HourDay { day: (local / DAY).floor() as i64, kind: self.kind_at(local, l), service: None }
+            })
+            .collect()
+    }
+
+    /// The kind of day whose account trip `t` reads (`trip_kind`; `hour`: its line's `hour_days`). After an edit only the
+    /// hour's kind is made again first (`ensure_hours_some`): None while another kind's account is of an older service.
+    /// Looked up only for a trip of another day's timetable.
+    fn account_kind(&self, net: &Network, svc: &Service, t: &Trip, hour: &mut HourDay) -> Option<usize> {
+        let l = t.line as usize;
+        if t.day == hour.day {
+            return Some(hour.kind);
+        }
+        let kind = self.trip_kind(l, t.day);
+        if kind == hour.kind {
+            return Some(kind);
+        }
+        let service = *hour.service.get_or_insert_with(|| Self::key(net, svc, l));
+        self.accounts[kind].get(l)?.as_ref().filter(|a| a.base == service).map(|_| kind)
+    }
+
+    /// Per line, the key its share is kept by: its trips (`vers`), `share_key`, the accounts its trips of another kind of
+    /// day read (`others`), and its platforms' feeders (`xfer`) with the same of the lines they come from.
+    fn share_keys(&self, net: &Network, svc: &Service, epoch: f64, vers: &[u32], others: &[Mix], nb: usize) -> Vec<u64> {
         let own: Vec<u64> = (0..nb).map(|l| self.share_key(net, svc, epoch, l)).collect();
         let ver = |l: usize| vers.get(l).copied().unwrap_or(0) as u64;
         let mut feed = vec![0u64; nb];
@@ -141,6 +175,7 @@ impl Boarding {
                 let mut h = Mix(0x6A09_E667);
                 h.u(ver(l));
                 h.u(own[l]);
+                h.u(others[l].0);
                 h.u(feed[l]);
                 h.0
             })
@@ -286,17 +321,17 @@ impl Boarding {
                 Some(b)
             })
             .collect();
-        self.fill_trip_loads(svc, epoch, trips, &mut fresh);
+        self.fill_trip_loads(net, svc, &mut self.hour_days(svc, epoch, nb), trips, &mut fresh);
         Self::assemble(trips, &fresh)
     }
 
-    fn fill_trip_loads(&self, svc: &Service, epoch: f64, trips: &[Trip], fresh: &mut [Option<LineHour>]) {
-        let shift = |l: usize| svc.lines.get(l).map_or(0.0, |ls| ls.shift);
+    /// Each trip's loads from the account it reads (`account_kind`; `days`: `hour_days`).
+    fn fill_trip_loads(&self, net: &Network, svc: &Service, days: &mut [HourDay], trips: &[Trip], fresh: &mut [Option<LineHour>]) {
         let mut r1_covers: Vec<Option<Vec<std::ops::Range<usize>>>> = vec![None; fresh.len()];
         for t in trips {
             let l = t.line as usize;
             let Some(b) = fresh[l].as_mut() else { continue };
-            let day = self.kind_at(epoch + shift(l), l);
+            let kind = self.account_kind(net, svc, t, &mut days[l]);
             let r1_cover = if t.run == 1 {
                 Some(r1_covers[l].get_or_insert_with(|| {
                     let ls = &svc.lines[l];
@@ -306,7 +341,7 @@ impl Boarding {
                 None
             };
             let from = b.loads.len();
-            let off = self.trip_loads(t, day, r1_cover, &mut b.loads);
+            let off = kind.map_or(-1.0, |kind| self.trip_loads(t, kind, r1_cover, &mut b.loads));
             b.tr.push((if off < 0.0 { -1 } else { from as i32 }, (b.loads.len() - from) as u32, svc.lines[l].prof_of(t.run as usize, t.level as usize, t.var).duration as f32));
         }
     }
@@ -315,9 +350,16 @@ impl Boarding {
     /// and those worked out again. The layout is `hour`'s.
     pub(super) fn hour_blocks(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: Option<&[u32]>) -> Vec<f32> {
         let nb = self.accounts.iter().map(|a| a.len()).max().unwrap_or(0).max(svc.lines.len());
+        let mut days = self.hour_days(svc, epoch, nb);
         let mut count = vec![0usize; nb];
+        let mut others: Vec<Mix> = (0..nb).map(|_| Mix(0x3C6E_F372)).collect();
         for t in trips {
-            count[t.line as usize] += 1;
+            let l = t.line as usize;
+            count[l] += 1;
+            let kind = self.account_kind(net, svc, t, &mut days[l]);
+            if kind != Some(days[l].kind) {
+                others[l].u(kind.and_then(|kind| self.accounts[kind][l].as_ref()).map_or(0, |a| a.id));
+            }
         }
         let mut cache = std::mem::take(&mut self.kept_hours);
         let at = vers.map(|_| {
@@ -335,7 +377,7 @@ impl Boarding {
             }
         });
         let t0 = now_ms();
-        let keys = vers.map(|v| self.share_keys(net, svc, epoch, v, nb));
+        let keys = vers.map(|v| self.share_keys(net, svc, epoch, v, &others, nb));
         let t1 = now_ms();
         let mut fresh: Vec<Option<LineHour>> = (0..nb).map(|_| None).collect();
         let mut fresh_n = 0;
@@ -354,7 +396,7 @@ impl Boarding {
         }
         // the loads of the trips of the lines worked out again, in the hour's order
         if fresh_n > 0 {
-            self.fill_trip_loads(svc, epoch, trips, &mut fresh);
+            self.fill_trip_loads(net, svc, &mut days, trips, &mut fresh);
         }
         let t2 = now_ms();
         let lines: &Vec<Option<LineHour>> = match at {

@@ -1,5 +1,7 @@
 # T-7893 plan: a running train keeps its riders over midnight
 
+**Rule, changed after the game run (the orchestrator's call, 2026-12-26). It replaces "the local day it left" wherever this plan says it.** A trip belongs to the kind of day whose timetable has its departure. The first night trains leave some minutes before midnight and already run the next day's timetable. The service says the day when it makes the trip (`Trip::day`), and the loads, `line_alight` and `trip_account` all ask `Boarding::trip_kind` with it. A platform's crowd is still that of the hour on the map.
+
 Worth doing as one landing. The full fix is light, because it builds no second day's account. The extra tests in the panel, the hover and the map's trains go in the same change.
 
 Written by reading only, against master 5fa9a4fad (T-7753 is in: 8b2fe4116). T-7864 (0ceb3fcca) has landed since: in the files below it changes only other lines of `clockQueries.ts` and `protocolEdits.ts`. The diagnosis (notes/T-7893-diagnosis.md) holds against the code, with one correction: `ensure_where` needs no change. The clock worker already works out every kind of day's account after an edit and then sends the hours again.

@@ -91,7 +91,7 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
                 let ds = if moved { &mdeps } else { &deps };
                 let i = ds.partition_point(|d| d.0 < want);
                 let near = [i.checked_sub(1), Some(i)].into_iter().flatten().filter_map(|j| ds.get(j)).min_by(|x, y| (x.0 - want).abs().total_cmp(&(y.0 - want).abs()));
-                let Some(&(d, lev, hw, _)) = near else { continue };
+                let Some(&(d, lev, hw, ..)) = near else { continue };
                 let Some(&at) = run.prof[lev as usize].dep.get(k) else { continue };
                 let t = d + at;
                 if !(hw.is_finite() && hw > 0.0 && t >= a && t < b) {

@@ -7,7 +7,7 @@ impl TrackApi {
     /// Demand's riders for the boarding account (T-164), as `Boarding::set_riders` reads them:
     /// 5 busiest-hour factors, then per line its id, run 0 and run 1 stop counts `n0`, `n1`, and
     /// per period boardings then alightings at each of its `n0 + n1` route nodes. One kind of day's
-    /// (T-260, T-262: 0 weekday, 1 Saturday, 2 Sunday; each hour reads its own day's, `params::day_kind_at`).
+    /// (T-260, T-262: 0 weekday, 1 Saturday, 2 Sunday; a train reads the day whose timetable it runs, `Boarding::trip_kind`, a platform the hour's, `Boarding::kind_at`).
     pub fn set_riders(&mut self, packed: Vec<f32>, day: u32) {
         self.boarding.set_riders_day(&packed, day as usize);
     }
@@ -62,9 +62,9 @@ impl TrackApi {
     pub fn line_periods_whole(&self, line: u32, day: u32) -> Vec<f64> {
         self.boarding.line_periods_whole(&self.w.svc, line as usize, day as usize)
     }
-    /// A line's boardings and alighting shares for the hour starting at `epoch` (`Boarding::line_alight`).
-    pub fn line_alight(&self, line: u32, epoch: f64) -> Vec<f64> {
-        self.boarding.line_alight(&self.w.svc, line as usize, epoch)
+    /// A line's boardings and alighting shares for its run `run`'s train leaving at `departure` (`Boarding::line_alight`).
+    pub fn line_alight(&self, line: u32, run: u8, departure: f64) -> Vec<f64> {
+        self.boarding.line_alight(&self.w.net, &self.w.svc, line as usize, run as usize, departure)
     }
     /// Every line's day so far at game time `t` (T-293, `Boarding::today` has the layout).
     pub fn today(&self, t: f64) -> Vec<f64> {

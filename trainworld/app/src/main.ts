@@ -80,6 +80,7 @@ import { carryEdgeGrid } from "./map/snapIndex";
 import { timed } from "./game/stepTimes";
 import { clickPatched } from "./map/clickMap";
 import { NetworkRenderer } from "./map/renderer";
+import { dropOldLoads } from "./map/rendererTrains";
 import { followTrain } from "./map/trainFollow";
 import { rebaseFollow, startFollow } from "./map/cameraFollow";
 import { Tools } from "./map/tools";
@@ -411,6 +412,11 @@ startDiagramView(client, document.getElementById("map")!); // T-2160
 const views = startDemandViews(overlay, map, (msg) => client.post(msg));
 demandClick = views.click;
 demandHover = views.hover;
+let worldWas = world.peek();
+world.subscribe((w) => {
+  if (worldWas && w) dropOldLoads(renderer, worldWas, w);
+  worldWas = w;
+});
 let trackSoon = false;
 client.onState = (s) => {
   const put = () => {

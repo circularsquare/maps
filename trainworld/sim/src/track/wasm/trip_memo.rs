@@ -251,5 +251,29 @@ mod tests {
         check(&mut a, "new riders");
         a.set_transfers(vec![]);
         check(&mut a, "no transfers");
+        // from Friday into Saturday, which has riders of its own: Friday's account is made again after Saturday's hour went out
+        let mut saturdays = vec![1.0f32; PERIODS];
+        for l in [x, y] {
+            saturdays.extend([l as f32, 2.0, 2.0]);
+            for &(h0, h1) in PERIOD_HOURS.iter() {
+                let r = 200.0 * (h1 - h0) as f32;
+                saturdays.extend([r, 0.0, r, 0.0, 0.0, r, 0.0, r]);
+            }
+        }
+        a.set_riders(saturdays, 1);
+        while a.boarding_step(8) {}
+        let sat = 6.0 * 86400.0;
+        let unloaded = |a: &mut TrackApi, what: &str| {
+            let (kept, whole) = (a.boarding_hour_kept(sat), a.boarding_hour_whole(sat));
+            assert!(same(&kept, &whole), "{what}: the hour from midnight");
+            kept[5..5 + 2 * kept[0] as usize].chunks(2).filter(|c| c[0] < 0.0).count()
+        };
+        assert_eq!(unloaded(&mut a, "Saturday's riders"), 0);
+        assert_eq!(a.set_train_counts(x, 2, 2, 2), 0, "{}", a.issues());
+        assert!(unloaded(&mut a, "a count, Friday's account to come") > 0);
+        while a.boarding_step(8) {}
+        assert_eq!(unloaded(&mut a, "Friday's account made again"), 0);
+        let friday = sat - 3600.0;
+        assert!(same(&a.boarding_hour_kept(friday), &a.boarding_hour_whole(friday)), "the hour before midnight");
     }
 }

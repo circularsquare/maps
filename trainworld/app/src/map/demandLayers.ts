@@ -65,10 +65,9 @@ function stretchDay(dv: DemandView | null, l: LineInput, st: LineStats | undefin
   return { stops: stops!, riders };
 }
 
-/** Of a running line whose figures fit its stops: whether it runs trains in the period in force (so `TRAIN_VS` shows its
- * boarding-account gauge), and its stretch count. A line edited since is not here: the boarding account has not run its
- * trains yet. */
-type LineNums = { hasTrains: boolean; stretches: number };
+/** Of a running line whose figures fit its stops: its stretch count. A line edited since is not here: the boarding account
+ * has not run its trains yet. */
+type LineNums = { stretches: number };
 /** T-4284, T-4314: each line's numbers kept while what they are made from is the same (its row, its demand figures, the
  * period): an edit or a trips landing makes again only the lines that changed */
 const numsKept = new PerRecord<string, LineNums | null>();
@@ -83,7 +82,7 @@ function lineNumbers(w: WorldView, dv: DemandView | null, period: number) {
     const v = numsKept.get(l.id, [l, st, dm, period], (): LineNums | null => {
       const n = l.stops.length, loads = dm?.loads[period];
       if (st?.status !== "running" || !loads || !figuresFit([loads], n, st.backRun?.length, dm)) return null;
-      return { hasTrains: l.tphP[period] > 0, stretches: n - 1 };
+      return { stretches: n - 1 };
     });
     if (v) out.set(l.num, v);
   }
@@ -137,7 +136,7 @@ export function widthsNow(w: WorldView, { busiest, widths }: RidersWidths): Draw
 /** T-4314: whether two lines' train fill-visibility state matches (so a trips landing keeps rows whose state did not change) */
 function sameFill(a: LineNums | undefined, b: LineNums | undefined): boolean {
   if (a === b) return true;
-  return !!a === !!b && a?.hasTrains === b?.hasTrains && a?.stretches === b?.stretches;
+  return !!a === !!b && a?.stretches === b?.stretches;
 }
 
 /** T-4314: work counters for the trains' fill pass (last call and totals) */
@@ -326,7 +325,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
         continue;
       }
       const s = stretchOf[i];
-      out[j * 2] = out[j * 2 + 1] = v.hasTrains && s >= 0 && s < v.stretches ? 0 : -1;
+      out[j * 2] = out[j * 2 + 1] = s >= 0 && s < v.stretches ? 0 : -1;
     }
     return out;
   };

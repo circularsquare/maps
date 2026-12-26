@@ -630,7 +630,7 @@ export type ToClock =
         | { what: "traceTrack"; edge: number; slot: number }
         | { what: "lineAccount"; line: number; day: number }
         | { what: "linePeriods"; line: number; day: number }
-        | { what: "lineAlight"; line: number; epoch: number }
+        | { what: "lineAlight"; line: number; run: number; dep: number }
         | { what: "lineCrowdingDetail"; line: number; day: number }
         | { what: "linesPeriods"; lines: number[]; day: number }
         | { what: "today" }

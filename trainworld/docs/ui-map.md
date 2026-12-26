@@ -895,9 +895,9 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   warning red, fills from the back again, whole at crush (240 a car, 150%), where the train has a
   red rim 3.9 px wide (the white rim is 1.7 px). A boat is two cars (480 at crush); a Standard bus 7/24 of a car
   (47 at the rated load, red-rimmed at its crush of 70) [T-2195, T-2919, T-5950].
-- **No figures yet** [T-230, T-324]: a running line demand has no riders for (just after an edit
-  changed its stops) is drawn striped in the line colour and white, never solid, and its tag says
-  "Calculating demand".
+- **No figures yet** [T-230, T-324]: a train whose trip has no load yet (just after an edit changed its
+  line's stops) is drawn striped in the line colour and white, never solid, and its tag says
+  "Calculating trips". A trip with a load always shows it, whatever the hour or the day picked for the demand views.
 - **Selected** [T-242]: drawn over every other train, unchanged, inside a halo around the whole
   consist: an outline in the map ink (dark, light in the dark theme), a band in the casing's colour
   (white, near-black in the dark theme), a ring of the train's shape 6 px out in the ink and a soft

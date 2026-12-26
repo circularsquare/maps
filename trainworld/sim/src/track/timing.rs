@@ -572,7 +572,7 @@ fn missed_gaps(d: f64, place: u32, hw: f64, lev: usize, mean: f64, own: f64, shi
     }
     let ready = d + mean.max(own);
     let i = next.partition_point(|x| x.0 < d + mean - HANDOVER_TOL_S);
-    let Some(&(nd, nlev, _, nplace)) = next.get(i) else { return 0 };
+    let Some(&(nd, nlev, _, nplace, _)) = next.get(i) else { return 0 };
     let day = |t: f64| ((t + shift) / DAY).floor() as i64;
     if nlev as usize != lev || nplace == NO_PLACE || nplace >> 16 != place >> 16 || day(nd) != day(d) {
         return 0;
@@ -892,7 +892,7 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
                     if eff.is_some_and(|s| s < need[t.run as usize]) {
                         dep_buf.clear();
                         lattice_deps(lat, t.run as usize, t.dep - 1.0, t.dep + 1.0, &mut dep_buf);
-                        if let Some(&(_, _, _, place)) = dep_buf.iter().find(|x| (x.0 - t.dep).abs() < 0.5) {
+                        if let Some(&(_, _, _, place, _)) = dep_buf.iter().find(|x| (x.0 - t.dep).abs() < 0.5) {
                             if place != NO_PLACE {
                                 drop.push((t.run as usize, t.level as usize, place));
                             }
@@ -931,7 +931,7 @@ fn day_deps(lat: &Lattice, mv: &[Move], r: usize) -> Vec<Vec<(f64, f64, u32)>> {
     lattice_deps_local_moved(lat, mv, r, DAY_REF as f64 * DAY - 3.0 * 3600.0, (DAY_REF + 1) as f64 * DAY, &mut buf);
     let mut seen: Vec<std::collections::HashSet<u32>> = vec![Default::default(); SLOTS];
     let mut out = vec![vec![]; SLOTS];
-    for (d, l, hw, place) in buf {
+    for (d, l, hw, place, _) in buf {
         let lev = l as usize;
         if lev >= SLOTS || place == NO_PLACE || !seen[lev].insert(place) {
             continue;
@@ -973,7 +973,7 @@ fn train_lost(net: &Network, svc: &Service, lat: &Lattice, mv: &[Move], l: usize
         lattice_deps_local(lat, r, a - later, b + earlier, &mut buf);
         let mut seen: Vec<std::collections::HashSet<u32>> = vec![Default::default(); SLOTS];
         let mut out = vec![vec![]; SLOTS];
-        for (d, l, hw, place) in buf {
+        for (d, l, hw, place, _) in buf {
             let lev = l as usize;
             let m = moves::secs(mv, r, d - lat.shift, hw, lat.shift + lat.lead, lat.row_at(d - lat.shift));
             if lev >= SLOTS || place == NO_PLACE || !(d + m >= a && d + m < b) || !seen[lev].insert(place) {
@@ -1221,7 +1221,7 @@ fn stations_of(
         let s_to_q = reach(&b, q.at) - s_leave;
         let fdeps = built.around(flat, f, fr);
         let passes = stations.entry(o.stop as usize).or_default();
-        for &(d, flev, hf, place) in fdeps.iter().filter(|x| x.0 >= lo - fl.runs[fr].prof[x.1 as usize].duration && x.0 < hi) {
+        for &(d, flev, hf, place, _) in fdeps.iter().filter(|x| x.0 >= lo - fl.runs[fr].prof[x.1 as usize].duration && x.0 < hi) {
             // each faster train as it runs (`lead_in`)
             let fp = fl.prof_of(fr, flev as usize, fl.runs[fr].var_at(flev as usize, place));
             let x = leave(fp, pt.fat);
@@ -1376,7 +1376,7 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
                 let throat = sl.stop_node(su.run as usize, 0) == fl.stop_node(fr as usize, 0)
                     && frun.stop_s.get(1).is_some_and(|&s| a < s)
                     && srun.stop_s.get(1).is_some_and(|&s| a + delta < s);
-                for &(d, slev, _, place) in slow_deps.iter().filter(|x| x.0 >= lo - srun.prof[x.1 as usize].duration && x.0 < hi) {
+                for &(d, slev, _, place, _) in slow_deps.iter().filter(|x| x.0 >= lo - srun.prof[x.1 as usize].duration && x.0 < hi) {
                     let p = &srun.prof[slev as usize];
                     let mut t: Vec<f64> = xs.iter().map(|&x| d + leave(p, x + delta)).collect();
                     t[0] = f64::NEG_INFINITY;
@@ -1504,7 +1504,7 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
             let mut slow: Vec<Slow> = slow_deps
                 .iter()
                 .filter(|x| x.0 >= lo - srun.prof[x.1 as usize].duration && x.0 < hi)
-                .map(|&(d, slev, _, place)| {
+                .map(|&(d, slev, _, place, _)| {
                     let var = if slow_timed { srun.var_at(slev as usize, place) } else { 0 };
                     let p = sl.prof_of(su.run as usize, slev as usize, var);
                     (d + reach(p, a + delta), xs.iter().map(|&x| d + leave(p, x + delta)).collect(), Train { line: su.line, run: su.run, lev: slev, place }, f64::INFINITY)
@@ -1628,7 +1628,7 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
                             .map_or(end_at, |pt| pt.at + (x - pt.fat))
                     })
                     .collect();
-                for &(d, slev, _, place) in slow_deps.iter().filter(|x| x.0 >= lo - srun.prof[x.1 as usize].duration && x.0 < hi) {
+                for &(d, slev, _, place, _) in slow_deps.iter().filter(|x| x.0 >= lo - srun.prof[x.1 as usize].duration && x.0 < hi) {
                     let var = if slow_timed { srun.var_at(slev as usize, place) } else { 0 };
                     let p = sl.prof_of(su.run as usize, slev as usize, var);
                     let s_dep = d + leave(p, p_last_at);

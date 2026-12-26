@@ -2,13 +2,14 @@
 
 import { readBoardHour, trainStands } from "../game/boarding";
 import { linesById, world } from "../game/world";
+import type { WorldView } from "../game/types";
 import { BEND_FLOATS, curveRefs, placeRefs } from "./bandConstants";
 import { compile, uniforms } from "./gl";
-import { backBaseOf, strokeSpans } from "./networkEval";
+import { backBaseOf, sameRefs, strokeSpans } from "./networkEval";
 import type { NetPatch, NetworkBuffers } from "./networkTypes";
 import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, trainNamesTest, type SlotLayout, type SlotNames, type SlotSrc } from "./trainSlots";
 import type { EditTouched } from "../workers/protocol";
-import type { ProfileMeta } from "./profiles";
+import { profileLine, type ProfileMeta } from "./profiles";
 import { BAY_STRIDE } from "./terminalBays";
 import { LINES_W, PROBE_FS, PROBE_VS, TEX_W } from "./rendererShaders";
 import { BAYS, EPOCH_S, STAGE_WAIT_MS, type TexName, type TripArgs, noBays } from "./rendererParts";
@@ -342,6 +343,22 @@ export function putTrips(rnd: NetworkRenderer, epoch: number, version: number, d
   const hour = board ? readBoardHour(epoch, board) : undefined;
   rnd.tripsBy.set(epoch, { version, data, ends: ends && ends.length === data.length / 2 ? ends : undefined, nexts: nexts && nexts.length === data.length / 2 ? nexts : undefined, bays: BAYS && bays && bays.length === (data.length / 2) * BAY_STRIDE ? bays : undefined, board: hour && hour.trips === data.length / 2 ? hour : undefined });
   if (epoch === rnd.tripEpoch) rnd.tripVersion = -1; // re-upload on the next draw
+}
+
+/** A trip's loads are numbered by its line's stops when they were worked out, and a new world comes before its network and
+ * trips: those of a line whose stops changed have no load until then, on the map, in the hover and in the panel. */
+export function dropOldLoads(rnd: NetworkRenderer, was: WorldView, now: WorldView) {
+  const old = linesById(was), changed = new Set<number>();
+  for (const l of now.save.lines) {
+    const o = old.get(l.id);
+    if (o && !(sameRefs(o.stops, l.stops) && sameRefs(was.lineStats[l.id]?.backRun, now.lineStats[l.id]?.backRun))) changed.add(l.num);
+  }
+  if (!changed.size) return;
+  for (const { data, board } of rnd.tripsBy.values()) {
+    if (!board) continue;
+    for (let i = 0; i < data.length; i += 2) if (changed.has(profileLine(data[i]))) board.offs[i] = -1;
+  }
+  rnd.tripVersion = -1; // re-upload on the next draw
 }
 
 /** Make the trip buffer hold the trips of the hour `time` is in, when they are here. */

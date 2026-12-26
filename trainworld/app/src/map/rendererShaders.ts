@@ -1706,11 +1706,11 @@ void main() {
   int si = int(L.x + clamp(i, 0.0, L.y - 1.0));
   vec2 f = texelFetch(u_fill, tc(si, ${TEX_W}), 0).xy;
   v_fill = run == 0 ? f.x : f.y;
-  // Its own load from the boarding account where there is one (T-164); the fill above then only
-  // says whether train loads are shown for this line. At its last stop, from the riders it keeps
+  // Its own load from the boarding account where there is one (T-164); the fill above only says how
+  // a train without one is drawn, striped or solid. At its last stop, from the riders it keeps
   // (none where it turns back) to those it leaves with, as the platform empties (boarding.ts \`standLoad\`).
   float st = texelFetch(u_stretch, tc(si, ${TEX_W}), 0).x;
-  if (v_fill >= 0.0 && a_load.x >= 0.0 && st >= 0.0) {
+  if (a_load.x >= 0.0 && st >= 0.0) {
     float aboard;
     if (u_time - a_trip.y - a_lag >= a_load.y) {
       aboard = mix(a_stand.z, a_stand.w, clamp((u_time - a_stand.x) / max(a_stand.y - a_stand.x, 1.0), 0.0, 1.0));

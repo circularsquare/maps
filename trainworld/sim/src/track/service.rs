@@ -732,6 +732,8 @@ impl LineSvc {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trip {
     row: usize,
+    /// The local day whose timetable it runs (`Dep`'s): a night's first trains leave before its midnight.
+    pub day: i64,
     pub line: u32,
     pub run: u8,
     pub level: u8,
@@ -1114,7 +1116,7 @@ impl Service {
         let Some(lat) = self.lattice(net, l) else { return held };
         let mut buf: Vec<Dep> = vec![];
         for m in net.stored_moves(l).iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With)) {
-            if let Some((_, lev, _, _)) = move_dep(&lat, m, self.ref_day_row(l, m.row as usize), &mut buf) {
+            if let Some((_, lev, ..)) = move_dep(&lat, m, self.ref_day_row(l, m.row as usize), &mut buf) {
                 if (lev as usize) < SLOTS {
                     held[lev as usize] = true;
                 }
@@ -1127,7 +1129,7 @@ impl Service {
     /// in the day.
     pub fn train_at(&self, net: &Network, l: usize, run: u8, key: f64) -> Option<Train> {
         let lat = self.lattice(net, l)?;
-        let (_, lev, _, place) = move_dep(&lat, &Move::new(run, key, 0.0, MoveKind::Own, 0), self.ref_day(l), &mut vec![])?;
+        let (_, lev, _, place, _) = move_dep(&lat, &Move::new(run, key, 0.0, MoveKind::Own, 0), self.ref_day(l), &mut vec![])?;
         (place != NO_PLACE).then_some(Train { line: l as u32, run, lev, place })
     }
 
@@ -1187,7 +1189,7 @@ impl Service {
             return 0;
         }
         lattice_deps(&cur, r, dep - 1.0, dep + 1.0, &mut buf);
-        buf.iter().find(|x| x.0 == dep).map_or(0, |&(_, lev, _, place)| ls.runs[r].var_at(lev as usize, place))
+        buf.iter().find(|x| x.0 == dep).map_or(0, |&(_, lev, _, place, _)| ls.runs[r].var_at(lev as usize, place))
     }
 
     /// The longest trip a line draws (run and turnaround) and the longest it may stand at a
@@ -1285,7 +1287,7 @@ impl Service {
             buf.clear();
             lattice_deps(lat, r, lo, hi, &mut buf);
             let prev = last;
-            for &(d, lev, hw, place) in &buf {
+            for &(d, lev, hw, place, day) in &buf {
                 if prev.is_some_and(|p| d - p < MIN_GAP_SHARE * hw) {
                     continue;
                 }
@@ -1313,7 +1315,7 @@ impl Service {
                         let stand = ls.close_stand(net, l as u32, r).min(super::params::TURN_MIN_S);
                         (ready.max(draw + ls.prof_of(r, lev as usize, var).duration + stand), ready)
                     };
-                    out.push(Trip { row: lattice::row_of_place(place), line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, next_prof: (0, 0, 0), var, moved: moved as f32, ready });
+                    out.push(Trip { row: lattice::row_of_place(place), day, line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, next_prof: (0, 0, 0), var, moved: moved as f32, ready });
                 }
             }
             seg_start = seg_end;
@@ -1482,6 +1484,14 @@ impl Service {
         }
         out.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)));
         out
+    }
+
+    /// `Trip::day` of line `l`'s trip of run `r` drawn leaving at `dep` (within 0.5 s); the local day of `dep` where none does.
+    pub fn trip_day(&self, net: &Network, l: usize, r: usize, dep: f64) -> i64 {
+        let off = |t: &Trip| (t.draw - dep).abs();
+        let trips = self.line_trips(net, l, dep - 0.5, dep + 0.5);
+        let near = trips.iter().filter(|t| t.run as usize == r && off(t) <= 0.5).min_by(|a, b| off(a).total_cmp(&off(b)));
+        near.map_or_else(|| ((dep + self.lines[l].shift) / DAY_S).floor() as i64, |t| t.day)
     }
 
     /// The 90 s gap pass pairs the same trains before applying its own moves.

@@ -262,7 +262,7 @@ pub fn stop_deps(ls: &LineSvc, lat: &Lattice, mv: &[Move], r: usize) -> Vec<Vec<
     lattice_deps_local_moved(lat, mv, r, DAY, 2.0 * DAY, &mut first);
     (0..ls.run_stop_count(r))
         .map(|k| {
-            let mut deps: Vec<f64> = first.iter().map(|&(d, lev, _, _)| (d + ls.runs[r].prof[lev as usize].dep.get(k).copied().unwrap_or(0.0)).rem_euclid(DAY)).collect();
+            let mut deps: Vec<f64> = first.iter().map(|&(d, lev, ..)| (d + ls.runs[r].prof[lev as usize].dep.get(k).copied().unwrap_or(0.0)).rem_euclid(DAY)).collect();
             deps.sort_by(f64::total_cmp);
             deps
         })

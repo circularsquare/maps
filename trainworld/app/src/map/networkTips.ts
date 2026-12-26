@@ -91,8 +91,6 @@ export function trainTip(ov: Overlay, w: WorldView, line: string, profile: numbe
   // the guard holds behind its timetable (T-1965)
   const at = tripAt(net, profile, dep + r.tripLag(i), clock.now(), i >= 0 && r.board && r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity);
   if (!at || !st) return [name];
-  const dv = demandView.peek();
-  if (!dv) return [name, t("networkTips.calculating")];
   const run = profileRun(profile);
   const stopS = st.stopS[run] ?? [];
   const n = stopS.length;
@@ -104,7 +102,7 @@ export function trainTip(ov: Overlay, w: WorldView, line: string, profile: numbe
   const { crush } = capacity(vehicleCars(st));
   // full: drawn with a red edge (T-207)
   // T-324: a new or changed line's first figures, from an estimate the solve is still refining
-  const est = !!dv.lines.get(l.id)?.estimate;
+  const est = !!demandView.peek()?.lines.get(l.id)?.estimate;
   if (own !== null) return [name, t("networkTips.onBoard", { n: exact(own), cap: exact(crush), full: own >= crush - 0.5, est })];
   // no account for this train yet (its line's stops just changed): no gauge either, and no
   // forecast average in its place (T-230, Anita)

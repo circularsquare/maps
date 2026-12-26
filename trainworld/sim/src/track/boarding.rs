@@ -686,6 +686,11 @@ impl Boarding {
         let given = self.holidays.get(&(line as u32)).and_then(|d| d.iter().find(|x| x.0 == day)).map(|x| x.1);
         self.kind(given.unwrap_or_else(|| day_kind_at(t)))
     }
+    /// The kind of day a trip of `line` belongs to, to its last stop: that of the local day whose timetable it runs
+    /// (`Trip::day`). Its loads, boardings and shares are that day's; a platform's crowd is the hour's (`kind_at`).
+    fn trip_kind(&self, line: usize, day: i64) -> usize {
+        self.kind_at(day as f64 * DAY, line)
+    }
     /// T-3521: which of a line's trains a kind of day's account runs (`Service::run_deps_as`): a
     /// Saturday's and a Sunday's (a public holiday's too) the weekends', every other kind (a
     /// superholiday's days among them) the weekdays' (`rowOfIn` in the app's
@@ -891,12 +896,12 @@ impl Boarding {
         self.riders[day].get(l)?.as_ref().filter(|r| r.n == want && r.n[0] >= 2 && r.n[1] >= 2)
     }
 
-    /// Line `l`'s boardings on the day the loads of the hour starting at `epoch` read (`kind_at`), then the
+    /// Line `l`'s boardings on the day its run `r`'s train leaving at `departure` belongs to (`trip_kind`), then the
     /// share of the riders arriving at each stop who get off there, each laid out as `LineRiders::slot`; empty
     /// without riders for that day.
-    pub fn line_alight(&self, svc: &Service, l: usize, epoch: f64) -> Vec<f64> {
+    pub fn line_alight(&self, net: &Network, svc: &Service, l: usize, r: usize, departure: f64) -> Vec<f64> {
         let Some(ls) = svc.lines.get(l) else { return vec![] };
-        let Some(lr) = self.fitting_riders(self.kind_at(epoch + ls.shift, l), l, ls) else { return vec![] };
+        let Some(lr) = self.fitting_riders(self.trip_kind(l, svc.trip_day(net, l, r, departure)), l, ls) else { return vec![] };
         let (rides_on, feeder) = line_carry(ls, lr.n);
         let mut out = lr.board.clone();
         out.resize(2 * lr.board.len(), 0.0);
@@ -1461,13 +1466,12 @@ impl Boarding {
         out
     }
 
-    /// Riders aboard a trip leaving each stop, in its own stop order (checks and inspectors).
-    pub fn trip_account(&self, line: u32, run: usize, dep: f64) -> Option<Vec<f32>> {
+    /// Riders aboard a trip of timetable day `day` leaving each stop, in its own stop order (checks and inspectors).
+    pub fn trip_account(&self, line: u32, run: usize, dep: f64, day: i64) -> Option<Vec<f32>> {
         // the line's local time (T-309): both kinds of day's accounts carry the same shift
         let shift = self.accounts[0].get(line as usize).and_then(|a| a.as_ref()).map_or(0.0, |a| a.shift);
-        let dep = dep + shift;
-        let ra = &self.accounts[self.kind_at(dep, line as usize)].get(line as usize)?.as_ref()?.runs[run];
-        let i = ra.find(dep)?;
+        let ra = &self.accounts[self.trip_kind(line as usize, day)].get(line as usize)?.as_ref()?.runs[run];
+        let i = ra.find(dep + shift)?;
         Some(ra.load[i * ra.n..(i + 1) * ra.n].to_vec())
     }
 }

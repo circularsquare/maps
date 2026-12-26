@@ -280,7 +280,7 @@ impl DailySchedule {
             for r in 0..if one_way { 1 } else { 2 } {
                 buf.clear();
                 lattice_deps_local(&l, r, a, a + DAY_F, &mut buf);
-                deps.extend(buf.iter().map(|&(d, _, hw, _)| {
+                deps.extend(buf.iter().map(|&(d, _, hw, ..)| {
                     let g = d - l.shift;
                     ((sec(d), r), sec(d + moves::secs(mv, r, g, hw, l.shift + l.lead, l.row_at(g))))
                 }));

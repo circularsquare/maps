@@ -27,7 +27,7 @@ export function attachClockFeeds(
   // T-715: a load clears the worker's riders; the next round sends them again even when they match the last game's
   const forgetSent = () => { laterTask("clockRiders", null); ridersSent = []; };
   // Demand's riders for the boarding account (T-164): each new result, every kind of day's
-  // (T-260); the trains and platforms of each hour read their own day's.
+  // (T-260); a train reads those of the day whose timetable it runs, a platform the hour's.
   effect(() => {
     // T-264, T-1373: a superholiday's days only while one is soon; an empty message clears them,
     // so the account reads the ordinary day's (track/boarding.rs `kind`)

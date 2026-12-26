@@ -197,8 +197,8 @@ impl Cal {
 pub(super) const LEAD_MAX_S: f64 = 2.0 * 3600.0;
 
 /// A departure: game (or local) time, slot, headway, and its place in the day (`place_of`), the
-/// key of a run's variant pattern (T-3346 stage 2).
-pub(crate) type Dep = (f64, u8, f64, u32);
+/// key of a run's variant pattern (T-3346 stage 2), and the local day whose timetable it is of.
+pub(crate) type Dep = (f64, u8, f64, u32, i64);
 
 /// T-3346 stage 2: a departure's place in its day: the stretch (`day_stretches`' index) and its
 /// number from the stretch's first point. Weekend stretches have none (`NO_PLACE`): their trains run
@@ -343,10 +343,10 @@ pub(crate) fn lattice_deps(lat: &Lattice, r: usize, a: f64, b: f64, out: &mut Ve
     lattice_deps_local(lat, r, a + s - 1.0, b + s + 1.0, out);
     let mut k = start;
     for i in start..out.len() {
-        let (d, lev, hw, place) = out[i];
+        let (d, lev, hw, place, day) = out[i];
         let d = d - s;
         if d >= a && d < b {
-            out[k] = (d, lev, hw, place);
+            out[k] = (d, lev, hw, place, day);
             k += 1;
         }
     }
@@ -398,10 +398,10 @@ pub(crate) fn lattice_deps_local_moved(lat: &Lattice, mv: &[Move], r: usize, a: 
 fn keep_moved(mv: &[Move], r: usize, shift: f64, ofs: f64, a: f64, b: f64, start: usize, out: &mut Vec<Dep>, row_at: impl Fn(f64) -> usize) {
     let mut k = start;
     for i in start..out.len() {
-        let (d, lev, hw, place) = out[i];
+        let (d, lev, hw, place, day) = out[i];
         let d2 = d + moves::secs(mv, r, d - shift, hw, ofs, row_at(d - shift));
         if d2 >= a && d2 < b {
-            out[k] = (d2, lev, hw, place);
+            out[k] = (d2, lev, hw, place, day);
             k += 1;
         }
     }
@@ -440,7 +440,7 @@ pub(crate) fn lattice_deps_local(lat: &Lattice, r: usize, a: f64, b: f64, out: &
                         let next_sec = if idx + 1 < n { list[idx + 1] as f64 } else { list[0] as f64 + DAY_S };
                         (next_sec - sec as f64).clamp(60.0, DAY_S)
                     };
-                    out.push((d, lev, hw, place_of(0, idx as i64, row == WEEKEND)));
+                    out.push((d, lev, hw, place_of(0, idx as i64, row == WEEKEND), day));
                 }
             }
         }
@@ -484,7 +484,7 @@ pub(crate) fn lattice_deps_local(lat: &Lattice, r: usize, a: f64, b: f64, out: &
                     break;
                 }
                 if d >= a {
-                    out.push((d, lev, hw, place_of(i, k, weekend)));
+                    out.push((d, lev, hw, place_of(i, k, weekend), day));
                 }
                 k += 1;
             }

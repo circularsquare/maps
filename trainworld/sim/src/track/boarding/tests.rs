@@ -98,10 +98,13 @@ fn masked_arrivals_keep_each_period_and_skip_the_gaps() {
 
 /// A - B - C, a line every 6 minutes at high demand.
 fn setup(tph: f32) -> (crate::track::world::TrackWorld, u32) {
+    setup_apart(tph, 3000.0)
+}
+fn setup_apart(tph: f32, m: f64) -> (crate::track::world::TrackWorld, u32) {
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
-    let b = node(&mut w, 3000.0, 0.0, 0);
-    let c = node(&mut w, 6000.0, 0.0, 0);
+    let b = node(&mut w, m, 0.0, 0);
+    let c = node(&mut w, 2.0 * m, 0.0, 0);
     edge(&mut w, a, b, &[], 0).unwrap();
     edge(&mut w, b, c, &[], 0).unwrap();
     for n in [a, b, c] {
@@ -146,6 +149,99 @@ fn a_weekend_hour_reads_the_weekend_account() {
     // 8-9 in the morning peak: 500 an hour at each end on a weekday, 100 on Saturday
     assert!((arriving(&h_mon) / arriving(&h_sat) - 5.0).abs() < 0.01, "{} {}", arriving(&h_mon), arriving(&h_sat));
     assert_ne!(b.line_summary_day(&w.svc, l as usize, 1)[0], b.line_summary_day(&w.svc, l as usize, 0)[0]);
+
+    // over midnight each train keeps the riders of its own day, on a line with a weekend timetable of its own whose first
+    // night train leaves after midnight
+    use crate::track::localtime::TimeZones;
+    use crate::track::moves::Move;
+    use crate::track::net::Weekend;
+    use crate::track::world::Op;
+    let (mut w, l) = setup(40.0);
+    w.apply(Op::Weekend { id: l, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
+    let mut b = Boarding::default();
+    b.set_riders_day(&riders(l, [500.0, 200.0, 500.0, 200.0, 50.0]), 0);
+    b.set_riders_day(&riders(l, [100.0, 300.0, 200.0, 90.0, 20.0]), 1);
+    // the hour that starts at Saturday's midnight, then with local time half an hour ahead one that starts at 23:30 on Friday
+    for (shift, epoch) in [(0.0, 6.0 * DAY), (1800.0, 6.0 * DAY - 3600.0)] {
+        w.net.time_zones = TimeZones::from_table(&[0.0, 120_000.0, 0.0, 0.0, shift / 3600.0]);
+        w.svc.reshift(&w.net);
+        assert_eq!(w.svc.lines[l as usize].shift, shift);
+        let h = b.hour(&w.net, &w.svc, epoch);
+        let trips = w.svc.trips(&w.net, epoch, epoch + 3600.0);
+        let mut seen = [0, 0];
+        for (t, drawn) in trips.iter().zip(trip_loads_of(&h)) {
+            let kind = usize::from(t.draw + shift >= 6.0 * DAY);
+            seen[kind] += 1;
+            let ra = &b.accounts[kind][l as usize].as_ref().unwrap().runs[t.run as usize];
+            let i = ra.find(t.draw + shift).unwrap_or_else(|| panic!("shift {shift}: day {kind} has no train for {t:?}"));
+            let mut own = ra.load[i * 3..i * 3 + 2].to_vec();
+            assert_eq!(b.trip_account(l, t.run as usize, t.draw, t.day).unwrap()[..2], own[..], "shift {shift}: {t:?}");
+            if t.run == 1 {
+                own.reverse();
+            }
+            assert_eq!(drawn, Some(own), "shift {shift}: {t:?}");
+        }
+        assert!(seen[0] > 0 && seen[1] > 0, "shift {shift}: trains of both days, {seen:?}");
+    }
+
+    // a line without weekend riders: Friday's trains keep their loads after midnight, Saturday's have none
+    w.net.time_zones = TimeZones::default();
+    w.svc.reshift(&w.net);
+    b.set_riders_day(&riders(l + 1, [100.0, 300.0, 200.0, 90.0, 20.0]), 1);
+    let sat = 6.0 * DAY;
+    let h = b.hour(&w.net, &w.svc, sat);
+    assert!(b.accounts[1][l as usize].is_none());
+    let trips = w.svc.trips(&w.net, sat, sat + 3600.0);
+    assert!(trips.iter().any(|t| t.draw < sat));
+    for (t, load) in trips.iter().zip(trip_loads_of(&h)) {
+        assert_eq!(load.is_some(), t.draw < sat, "{t:?}");
+    }
+
+    // a night's first trains leave some minutes before midnight, on the next day's timetable: its riders, before midnight and after
+    let (mut w, l) = setup_apart(40.0, 30_000.0);
+    w.apply(Op::Weekend { id: l, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
+    let mut b = Boarding::default();
+    b.set_riders_day(&riders(l, [500.0, 200.0, 500.0, 200.0, 50.0]), 0);
+    b.set_riders_day(&riders(l, [100.0, 300.0, 200.0, 90.0, 20.0]), 1);
+    let boards = [0, 1].map(|kind| b.riders[kind][l as usize].as_ref().unwrap().board[0]);
+    for epoch in [sat - 3600.0, sat] {
+        let h = b.hour(&w.net, &w.svc, epoch);
+        let mut early = 0;
+        for (t, drawn) in w.svc.trips(&w.net, epoch, epoch + 3600.0).iter().zip(trip_loads_of(&h)) {
+            // (the evening runs at Medium, the night at Low)
+            let kind = usize::from(t.level as usize == LOW);
+            early += usize::from(kind == 1 && (300.0..1200.0).contains(&(sat - t.draw)));
+            let ra = &b.accounts[kind][l as usize].as_ref().unwrap().runs[t.run as usize];
+            let i = ra.find(t.draw).unwrap_or_else(|| panic!("day {kind} has no train for {t:?}"));
+            let mut own = ra.load[i * 3..i * 3 + 2].to_vec();
+            assert_eq!(b.line_alight(&w.net, &w.svc, l as usize, t.run as usize, t.draw)[0], boards[kind] as f64, "{t:?}");
+            if t.run == 1 {
+                own.reverse();
+            }
+            assert_eq!(drawn, Some(own), "{t:?}");
+        }
+        assert!(early > 0, "a night train that left 5 to 20 minutes before midnight is drawn in the hour at {epoch}");
+    }
+
+    // moved trains keep their own day: Friday's last evening train one way 0.3 s after Saturday's first night train the
+    // other way, and a night train moved out of the hours before midnight
+    let trips = w.svc.trips(&w.net, sat - 3600.0, sat);
+    let last = *trips.iter().filter(|t| t.run == 1 && t.day == 5).last().unwrap();
+    let [night0, night1] = [0, 1].map(|r| *trips.iter().find(|t| t.run == r && t.day == 6).unwrap());
+    let lat = w.svc.lattice(&w.net, l as usize).unwrap();
+    let to = |t: &Trip, at: f64| Move::new(t.run, moves::key_of(t.dep, lat.shift + lat.lead), (at - t.dep) as f32, moves::MoveKind::Own, WEEKDAYS as u8);
+    let (near, early) = (night0.draw + 0.3, sat - 9000.0);
+    w.svc.set_eff(l as usize, vec![to(&last, near), to(&night1, early)]);
+    for (run, at, day) in [(0, night0.draw, 6), (1, near, 5), (1, early, 6)] {
+        assert_eq!(w.svc.trip_day(&w.net, l as usize, run, at), day, "run {run} leaving {} s before midnight", sat - at);
+        assert_eq!(b.line_alight(&w.net, &w.svc, l as usize, run, at)[0], boards[day as usize - 5] as f64);
+    }
+}
+
+/// Each trip's loads in an hour's array, on the two stretches of `setup`'s line in run 0's order.
+fn trip_loads_of(h: &[f32]) -> Vec<Option<Vec<f32>>> {
+    let loads = &h[5 + 2 * h[0] as usize..];
+    h[5..5 + 2 * h[0] as usize].chunks(2).map(|c| (c[0] >= 0.0).then(|| loads[c[0] as usize..c[0] as usize + 2].to_vec())).collect()
 }
 
 fn arriving(h: &[f32]) -> f32 {
@@ -375,14 +471,14 @@ fn t6855_an_open_line_carries_riders_through_a_carry_on_end_only() {
     // the panel's shares: everyone off where run 1 turns back, not where run 0's riders stay on
     let midnight = 6.0 * DAY - ls.shift; // Friday into Saturday
     let half = PERIODS * 2 * n;
-    let friday = b.line_alight(&w.svc, l as usize, midnight - 3600.0);
+    let friday = b.line_alight(&w.net, &w.svc, l as usize, 0, midnight - 3600.0);
     assert_eq!(friday.len(), 2 * half);
     assert!(friday[half + n - 1] < 1.0, "{}", friday[half + n - 1]);
     assert_eq!(friday[half + 2 * n - 1], 1.0);
     let mut saturdays = v.clone();
     saturdays[PERIODS + 3..].iter_mut().for_each(|x| *x *= 2.0);
     b.set_riders_day(&saturdays, 1);
-    assert_eq!(b.line_alight(&w.svc, l as usize, midnight)[0], 2.0 * friday[0]);
+    assert_eq!(b.line_alight(&w.net, &w.svc, l as usize, 0, midnight)[0], 2.0 * friday[0]);
 }
 
 #[test]
@@ -556,6 +652,23 @@ fn an_hours_loads_wait_only_for_its_kind_of_day() {
     assert_eq!(b.accounts[other][l as usize].as_ref().unwrap().id, kept_id, "the hour made it no more than the steps");
     assert_eq!(bits(&kept), bits(&b.clone().hour(&w.net, &w.svc, t)), "the hour every account made again gives");
     assert_ne!(today, other);
+
+    // the hour at Saturday's midnight waits for Saturday's account alone: Friday's trains have no loads until theirs is made
+    b.ensure(&w.net, &w.svc);
+    let sat = 6.0 * DAY;
+    let friday_id = |b: &Boarding| b.accounts[0][l as usize].as_ref().unwrap().id;
+    let was = friday_id(&b);
+    set_headway(&mut w, l, [40.0, 20.0, 10.0]);
+    assert!(!b.ensure_hours_some(&w.net, &w.svc, usize::MAX, &[sat]));
+    let trips = w.svc.trips(&w.net, sat, sat + 3600.0);
+    assert!(trips.iter().any(|t| t.day == 5), "a train from Friday still runs");
+    let waiting = b.hour_kept(&w.net, &w.svc, sat);
+    assert_eq!(friday_id(&b), was, "no second account is made for the hour");
+    for (t, load) in trips.iter().zip(trip_loads_of(&waiting)) {
+        assert_eq!(load.is_some(), t.day == 6, "{t:?}");
+    }
+    b.ensure(&w.net, &w.svc);
+    assert!(trip_loads_of(&b.hour_kept(&w.net, &w.svc, sat)).iter().all(|load| load.is_some()));
 }
 
 /// T-4260: a line paused or broken loses its account in an edit's steps; undoing that (or unpausing) must make it again
@@ -810,20 +923,20 @@ fn a_change_mid_peak_keeps_the_account_on_the_drawn_trains() {
     let now = 2.0 * DAY + 8.0 * 3600.0 + 1200.0;
     b.ensure(&w.net, &w.svc);
     let before_trips = w.svc.trips(&w.net, now - 600.0, now);
-    let loads_before: Vec<Option<Vec<f32>>> = before_trips.iter().map(|t| b.trip_account(t.line, t.run as usize, t.dep)).collect();
+    let loads_before: Vec<Option<Vec<f32>>> = before_trips.iter().map(|t| b.trip_account(t.line, t.run as usize, t.dep, t.day)).collect();
     let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [4.0, 5.0, 2.5]);
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
     for epoch in [now - 1200.0, now + 2400.0] {
         for t in w.svc.trips(&w.net, epoch, epoch + 3600.0) {
-            assert!(b.trip_account(t.line, t.run as usize, t.dep).is_some(), "{t:?} has no account");
+            assert!(b.trip_account(t.line, t.run as usize, t.dep, t.day).is_some(), "{t:?} has no account");
         }
     }
     // the trains that left before the change were already full or not: the same riders
     for (t, was) in before_trips.iter().zip(&loads_before) {
         if t.dep < now - 900.0 {
-            assert_eq!(&b.trip_account(t.line, t.run as usize, t.dep), was, "{t:?}");
+            assert_eq!(&b.trip_account(t.line, t.run as usize, t.dep, t.day), was, "{t:?}");
         }
     }
     // fewer trains: riders now wait, on the drawn departures
@@ -901,7 +1014,7 @@ fn a_london_line_runs_on_londons_hours() {
     assert!((arriving(&h8, nyc) - 1000.0).abs() < 1.0, "{}", arriving(&h8, nyc));
     // every London trip of the hour has its load in the account
     let trips = w.svc.trips(&w.net, day + 3.0 * 3600.0, day + 4.0 * 3600.0);
-    assert!(trips.iter().filter(|t| t.line == lon).all(|t| b.trip_account(t.line, t.run as usize, t.dep).is_some()));
+    assert!(trips.iter().filter(|t| t.line == lon).all(|t| b.trip_account(t.line, t.run as usize, t.dep, t.day).is_some()));
     // weekends by the local day: game day 6 (Saturday) starts five hours early in London,
     // at 19:00 on Friday game time (day 5), where New York is still on Friday evening
     let fri = 5.0 * DAY + 20.0 * 3600.0 - day;
@@ -1130,7 +1243,7 @@ fn the_hour_lines_up_with_the_drawn_trips() {
     let out = &out[nt + 1..]; // the rest as if one number per trip and a 4-number header
     let loads = &out[4 + nt..4 + nt + nl];
     for (t, o) in trips.iter().zip(offs.iter().copied()) {
-        let own = b.trip_account(t.line, t.run as usize, t.dep).unwrap();
+        let own = b.trip_account(t.line, t.run as usize, t.dep, t.day).unwrap();
         let o = o as usize;
         if t.run == 0 {
             assert_eq!(&loads[o..o + 2], &own[0..2]);
@@ -1226,7 +1339,7 @@ fn a_night_with_no_trains_draws_the_crowd_the_first_train_finds() {
     let e = &ev[q[8] as usize * 2..(q[8] + q[9]) as usize * 2];
     assert!(e[0] < 0.0, "the last train before the hour left before it: {}", e[0]);
     let t = e[2];
-    let found = b.trip_account(l, 0, epoch + t as f64).unwrap()[0] + e[3];
+    let found = b.trip_account(l, 0, epoch + t as f64, w.svc.trip_day(&w.net, l as usize, 0, epoch + t as f64)).unwrap()[0] + e[3];
     let drawn = q[12] + q[4] * t;
     assert!(q[12] > 0.0, "riders wait when the hour starts");
     assert!((drawn - found).abs() <= 0.1 * found, "drawn {drawn} at {t} s, the account's {found}");
@@ -1888,8 +2001,8 @@ fn a_moved_trains_boarding_follows_it_to_its_new_hour() {
     per[period_at(moved_at)] = 200.0;
     b.set_riders(&riders(l, per));
     b.ensure(&w.net, &w.svc);
-    assert!(b.trip_account(l, 0, t.dep).is_none(), "no train left at unmoved time");
-    let load = b.trip_account(l, 0, moved_at).expect("moved train has account at moved time");
+    assert!(b.trip_account(l, 0, t.dep, t.day).is_none(), "no train left at unmoved time");
+    let load = b.trip_account(l, 0, moved_at, t.day).expect("moved train has account at moved time");
     assert!(load[0] > 0.0, "moved train carries new period's riders: {load:?}");
     let epoch = (moved_at / 3600.0).floor() * 3600.0;
     let hr_trips = w.svc.trips(&w.net, epoch, epoch + 3600.0);
