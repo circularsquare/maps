@@ -205,9 +205,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7893 [P3] {L:small-fixes} A running train keeps its riders over midnight (taking, 2026-12-26, agent t7893)
   - Context: Seen once while building T-7753, not checked on master: a Tokaido Shinkansen train under way when its line goes from Friday to Saturday shows 'Calculating trips', and stays so while paused. Probably the new day has no trip at that departure.
   - Goal: A running train's panel shows its riders across midnight, or the note says it can't happen
-- T-7905 [P1] {L:small-fixes} 0.5.2's texts are translated in all 15 languages
+- T-7905 [P1] {L:small-fixes} 0.5.2's texts are translated in all 15 languages (taking, 2026-12-26, agent t7905)
   - Context: 12-26: 59 keys missing and 6 stale in each language, plus the changelog's lines once it is published (notes/changelog-review.md). Starts on Anita's OK of the new texts, in the release tree; brief.py --kind translate makes the job (docs/orchestrator/publish.md, Release prep 1).
   - Goal: i18n.mjs --stale lists nothing missing or stale in 0.5.2
+- T-7910 [P2] {L:small-fixes} Year labels under the history charts stay readable
+  - Context: Anita, 12-26, screenshot: in a long game the labels under 'Transit rides in Katowice' lie on top of each other. MoneyHistory.tsx writes 'Year N' at every year's start, however narrow the years are.
+  - Goal: The labels never overlap, however many years a game has run
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -547,7 +550,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): both directions are added together or listed one after the other, and some 30 places must know which. Medium risk, medium to large, so last of the five.
   - Goal: One layout for boardings, with no reader asking which it has
   - Other: notes/T-7746-app-state.md family 5
-- T-7757 [P2] {L:track-simplify} Opening an old save stops copying every line's schedule (taking, 2026-12-26, agent t7757)
+- T-7757 [P2] {L:track-simplify} Opening an old save stops copying every line's schedule
   - Context: From the bug fix review (T-7746): seven steps in opening an old save copy every line's trains per hour and put them back, which storing a line does by itself since T-4690. After T-7661. First a test: a one-way 0.4 loop in a save with four or five schedule rows.
   - Goal: The copying is gone (about 60 lines), one rule covers stop-by-stop lines without a route (17 lines), and old saves open the same
   - Other: notes/T-7746-saves.md families 1 and 3
@@ -830,7 +833,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use (taking, 2026-12-26, agent t7909)
+- T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use
   - Context: 12-15 gave workers tools/worker_copy.py (T-6696), but a refused cp doesn't mention it. On 12-26 T-7757's builder wrote its own copy scripts instead, and others went without. Anita 12-26: 'yes can copy files. did we not do this earlier?'
   - Goal: The refusal of cp gives the worker_copy.py command to run, and the worker rules name it
 
