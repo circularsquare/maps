@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7925 [P2] {L:edit-speed} Old saves don't keep extra memory after opening (2026-12-26): closed without code: Known and not worth its own fix: T-7618 lets a few route searches run to their end while a 0.4 save is converted (needed so no line gets a false 'no way'). It happens once per save; the game's own copy opens small again. notes/T-7925.md has a 20-line fix (the search list in blocks) for whoever is in Pass::search next, or if a report shows the clock worker out of memory.
 - T-7923 [P3] {L:board} Running now on the board stays short (2026-12-26): closed without code: Done, landed as de28e61a4: every row in Running now is one short line with the full text on hover, and work whose agent isn't running says Paused. The older report's leftovers (the -Note option and its test) were dropped on purpose; short() has its test.
 - T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use (2026-12-26): A refused single cp, copy or Copy-Item ends with the worker_copy.py command to use; chains, pipes and wrappers keep the plain refusal, and nothing new is allowed. Close check (Neon): done.
 - T-7898 [P3] {L:world-tooling} A worker never starts in a tree far behind master (2026-12-26): A worker's start moves a clean tree with no commits of its own up to master, and refuses a busy tree, one in the middle of a git operation and one being landed. Close check (Neon): done.
