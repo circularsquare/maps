@@ -1559,7 +1559,9 @@ impl TrackApi {
     /// T-5049 / T-5120: set whether stop/platform/via edits auto-build crossovers as temporary blueprints
     /// (charged on built host track when `finalize_line_crossovers` is called on exiting Edit stops).
     pub fn set_auto_crossovers(&mut self, on: bool) {
-        self.auto_crossovers = on;
+        if std::mem::replace(&mut self.auto_crossovers, on) != on {
+            self.w.line_edits_changed();
+        }
     }
 
     /// T-5049 / T-5120: whether auto-build crossovers is enabled.

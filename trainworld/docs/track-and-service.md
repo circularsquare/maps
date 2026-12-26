@@ -1624,6 +1624,8 @@ that asks. Nothing extra is saved: the saved rates are each line's place, and a 
   same percent of what they ask.
 - **A line whose stops, waypoints, route or run times the edit changed** gets the room left before any line gets more, up to what it
   ran. Several share it by the same percent. One whose track was only split under it has not moved.
+- **A stop clicked off and straight back on** (or on and off, or a waypoint added and taken out) takes the first click back, as a new undo
+  step: the line's route and every line's trains are as they were before it (`TrackWorld::click_undone`). After any edit in between, or a change of the Auto-build crossovers setting, it is an edit like any other.
 - **Exact daily timetables** are never cut.
 - Track 99.99% full (`FULL_RHO`) has no room.
 

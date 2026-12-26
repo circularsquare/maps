@@ -6,7 +6,7 @@ use super::*;
 pub const EDGE_PI_N: usize = 10;
 
 use super::super::net::StraightJoint;
-use super::super::world::HistoryMode;
+use super::super::world::{HistoryMode, LineClick};
 
 /// How `TrackApi::commit` records an edit in undo/redo history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,6 +17,8 @@ pub(crate) enum EditHistory {
     Final,
     /// Off-history follow-up: ignores `self.join` and restores `self.fleet` when no trains were bought.
     Off { with_edit: bool },
+    /// The newest edit's own inverse, undoable as an edit of its own (`TrackApi::row_back`).
+    PutBack,
 }
 
 /// How `TrackApi::commit` prices construction and trains.
@@ -104,7 +106,7 @@ impl TrackApi {
             self.resolved_offer();
         }
         if self.dry.is_some() {
-            return self.dry_commit(op);
+            return self.dry_commit(op, None);
         }
         self.pay_owed();
         let fleet = self.fleet;
@@ -116,6 +118,7 @@ impl TrackApi {
             EditHistory::Recorded => HistoryMode::Recorded,
             EditHistory::Final => HistoryMode::Final,
             EditHistory::Off { with_edit } => HistoryMode::Off { with_edit },
+            EditHistory::PutBack => HistoryMode::PutBack,
         };
         let mut reader = kept::PriceReader::new(&mut self.kept, &mut self.touched);
         let r = match mode.price {
@@ -161,7 +164,7 @@ impl TrackApi {
     pub(super) fn run_answered(&mut self, op: Op) -> u32 {
         let op = self.fit_kind_op(op);
         self.crossover_offer = None;
-        if self.dry.is_some() { return self.dry_commit(op); }
+        if self.dry.is_some() { return self.dry_commit(op, None); }
         if self.join {
             return self.unrefused(|a| a.run(op));
         }
@@ -1340,10 +1343,33 @@ impl TrackApi {
         (d.ops.len() == 1 && d.ops[0].1).then(|| (d.ops[0].0.clone(), d.ops[0].2.clone()))
     }
 
-    fn dry_commit(&mut self, op: Op) -> u32 {
+    /// T-7859: `click` on line `id`, where it only turns back the edit just made: that edit's inverse, so the line's
+    /// route and every line's trains are as they were before it. Where it isn't that, or is refused, false, and the
+    /// click goes on as any other; one that is no match leaves the services owed, for the click to join.
+    pub(super) fn row_back(&mut self, id: u32, click: LineClick) -> bool {
+        if self.join || !self.untried() {
+            return false;
+        }
+        let Some(op) = self.w.click_undone(id, &click) else { return false };
+        self.crossover_offer = None;
+        let r = if self.dry.is_some() {
+            self.dry_commit(op, Some(false))
+        } else {
+            self.pay_owed();
+            self.unrefused(|a| a.commit(op, EditMode { history: EditHistory::PutBack, ..EditMode::free(false) }))
+        };
+        if r != 0 {
+            self.issues.clear();
+            if let Some(d) = self.dry.as_mut() { d.tried = false; }
+        }
+        r == 0
+    }
+
+    /// `mend`: the dry run's own unless given.
+    fn dry_commit(&mut self, op: Op, mend: Option<bool>) -> u32 {
         let dry = self.dry.as_mut().unwrap();
         dry.tried = true;
-        match self.w.dry_apply(op.clone(), dry.mend) {
+        match self.w.dry_apply(op.clone(), mend.unwrap_or(dry.mend)) {
             Ok((inv, rows)) => {
                 dry.undo.push(inv);
                 dry.ops.push((op, false, vec![]));

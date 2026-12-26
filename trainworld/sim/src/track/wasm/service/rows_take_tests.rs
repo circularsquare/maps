@@ -26,7 +26,8 @@ fn a_rows_take_leaves_the_lines_train_work_moved() {
     assert_eq!(a.peek_edited_lines(), vec![big]);
     a.settle_owed();
     assert!(a.peek_noted_lines().contains(&mate), "big's stop moved no train of its mate");
-    // the next click takes its own line alone
+    // the next click takes its own line alone (another edit first, or it would only take the click before back: T-7859)
+    assert_eq!(a.set_line_look(big, a.line_name(big), a.line_colour(big) ^ 1), 0, "{}", a.issues());
     click(&mut a, big, stops[1]);
     let got = a.take_edited_lines(&[]);
     assert!(!got.contains(&mate), "{got:?}");
@@ -52,7 +53,7 @@ fn a_rows_take_leaves_the_lines_train_work_moved() {
     a.take_changed_lines();
 
     // every line noted: all are taken
-    click(&mut a, small, stop2);
+    click(&mut a, big, stops[1]);
     a.w.svc.note_all();
     assert_eq!(a.peek_edited_lines(), vec![u32::MAX]);
     assert_eq!(a.take_edited_lines(&[]), vec![u32::MAX]);

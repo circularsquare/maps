@@ -23,6 +23,8 @@ mod impact;
 pub(crate) mod join;
 mod load;
 mod ops;
+#[cfg(feature = "track-api")]
+mod put_back;
 mod remap;
 mod reroute;
 mod settle;
@@ -34,6 +36,8 @@ pub use impact::{to_triples as impact_triples, Impact, LineImpact};
 pub(crate) use ops::{cluster_spread_ops, edge_set_in, merge_dirty};
 #[cfg(test)]
 pub(crate) use ops::last_line_mut;
+#[cfg(feature = "track-api")]
+pub(crate) use put_back::LineClick;
 pub use remap::JoinPart;
 pub(crate) use remap::{carry_lines, home_saved, TrackRemap};
 use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
@@ -172,6 +176,8 @@ struct Rates {
     /// T-7202: lines searched for `line_end_k` in a multi-click run (`owed_worked`), so undoing one
     /// click as an edit owes them too.
     searched: Vec<u32>,
+    /// The edit was made under another setting of what a line edit lays (`TrackWorld::line_edits_changed`); its undo and redo keep it.
+    other_setting: bool,
 }
 
 #[cfg(test)]

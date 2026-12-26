@@ -719,6 +719,71 @@ fn t7517_a_line_rerouted_onto_full_track_takes_nothing() {
         assert!((now - was).abs() <= 0.001 * was, "{now} trains an hour, not {was}");
     }
     assert_eq!(a.line_row_trains(x), set);
+    assert_eq!(a.undo(), 0);
+    a.settle_owed();
+
+    // T-7859: the stop clicked back takes the click back: every line's rates, trains, route and platforms, as one more edit
+    let whole = |a: &TrackApi| [x, b, c].map(|l| (runs_and_boxes(a, l), format!("{:?}", a.w.net.line_data(l))));
+    let mid = stops[1];
+    let click = |a: &mut TrackApi, settle: bool| {
+        assert_eq!(a.toggle_stop(x, mid), 0, "{}", a.issues());
+        if settle { a.settle_owed(); }
+    };
+    let was = whole(&a);
+    for (owed, settled) in [(false, true), (true, true), (true, false)] {
+        a.set_answer_first(owed);
+        click(&mut a, settled);
+        a.set_cash(0.0);
+        click(&mut a, true);
+        a.set_cash(1e9);
+        assert_eq!(whole(&a), was, "clicked back, owed {owed}, settled between {settled}");
+        assert_eq!(a.undo(), 0);
+        a.settle_owed();
+        let off = whole(&a);
+        assert_eq!(a.line_stops(x), [stops[0], stops[2]]);
+        assert_eq!(a.redo(), 0);
+        a.settle_owed();
+        assert_eq!(whole(&a), was, "redone");
+        for _ in 0..2 { assert_eq!(a.undo(), 0); }
+        a.settle_owed();
+        assert_eq!(whole(&a), was, "both undone");
+        assert_ne!(off, was);
+    }
+
+    // what the player did in between stays: another platform, a waypoint
+    let pinned = |a: &TrackApi| a.line_platforms(x).chunks_exact(7).filter(|r| r[0] as u32 == stops[2] && r[6] == 1.0).map(|r| [r[1] as u32, r[4] as u32]).collect::<Vec<_>>();
+    click(&mut a, true);
+    let other = a.line_platforms(x).chunks_exact(7).find(|r| r[0] as u32 == stops[2] && r[3] == 0.0).map(|r| [r[1] as u32, r[4] as u32]).expect("another platform at the end");
+    assert_eq!(a.platform_stop(x, stops[2], other[0], other[1]), 0, "{}", a.issues());
+    assert_eq!(pinned(&a), [other]);
+    click(&mut a, true);
+    assert_eq!((a.line_stops(x), pinned(&a)), (stops.to_vec(), vec![other]));
+    for _ in 0..3 { assert_eq!(a.undo(), 0); }
+    a.settle_owed();
+    click(&mut a, true);
+    let long = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_len[e as usize] > 10000.0).unwrap();
+    assert_eq!(a.add_line_via(x, long, 0, 0.5), 0, "{}", a.issues());
+    click(&mut a, true);
+    assert_eq!((a.line_stops(x), a.line_vias(x).len()), (stops.to_vec(), 6));
+    for _ in 0..3 { assert_eq!(a.undo(), 0); }
+    a.settle_owed();
+    assert_eq!(whole(&a), was);
+
+    // a waypoint just added and taken out again
+    assert_eq!(a.add_line_via(x, long, 0, 0.5), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.drop_line_via(x, 0), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(whole(&a), was, "the waypoint out again");
+
+    // a station placed and stopped at in one action stays when its stop is clicked off
+    let new = station_midway(&mut a);
+    a.join_edit(true);
+    assert_eq!(a.toggle_stop(x, new), 0, "{}", a.issues());
+    a.join_edit(false);
+    a.settle_owed();
+    assert_eq!(a.toggle_stop(x, new), 0, "{}", a.issues());
+    assert!(a.w.net.is_station(new) && !a.line_stops(x).contains(&new));
 }
 
 #[test]

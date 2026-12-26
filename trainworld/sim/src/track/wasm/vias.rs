@@ -127,6 +127,7 @@ impl TrackApi {
         if k as usize >= d.vias.len() {
             return self.refuse(Issue::LinePath { line: id });
         }
+        if self.row_back(id, crate::track::world::LineClick::ViaOut(k as usize)) { return 0; }
         d.vias.remove(k as usize);
         let from = self.w.net.edit_from(id);
         if let Some(cy) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))

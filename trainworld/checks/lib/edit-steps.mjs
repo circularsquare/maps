@@ -379,6 +379,8 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
       api.settle_owed();
     };
     clickBefore();
+    // (T-7859: the same stop clicked straight back only takes the click back; an edit in between makes it a click of its own)
+    if (api.set_line_look(busyLine, api.line_name(busyLine), api.line_colour(busyLine) ^ 1) !== 0) throw new Error(`look: ${api.issue_kinds()}`);
     const noted = api.peek_noted_lines().length;
     measure('next-stop-rows', () => {
       if (api.toggle_stop(busyLine, midStop) !== 0) throw new Error(`stop click: ${api.issue_kinds()}`);

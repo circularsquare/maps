@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::runs::{PathHint, RunStop, Runs, Stand};
 use crate::track::vias::Via;
+use crate::track::world::LineClick;
 use super::*;
 use crate::track::net::{app_entry, Extra};
 
@@ -232,6 +233,7 @@ impl TrackApi {
     pub fn stop_passed(&mut self, id: u32, station: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let Some(stops) = stopped_at(&self.w.net, id, &d, station) else { return self.refuse(Issue::LinePath { line: id }) };
+        if !d.exact && self.row_back(id, LineClick::Stops { off: &[], on: &[station] }) { return 0; }
         if d.exact {
             if let Some(pos) = stops.iter().position(|&x| x == station) {
                 let idx = pos.min(d.runs[0].len());
@@ -368,6 +370,8 @@ impl TrackApi {
         if flips.iter().filter_map(|&s| self.w.net.station_of(s)).any(|st| !seen.insert(st)) {
             return STOP_SPLIT;
         }
+        let (off, on): (Vec<u32>, Vec<u32>) = flips.iter().partition(|s| d.stops.contains(s));
+        if self.row_back(id, LineClick::Stops { off: &off, on: &on }) { return 0; }
         let pick = self.w.stop_memo.pick.clone();
         let cx = ComplexesOnce::new();
         let mut kind = crossovers::EditKind::Removal;
@@ -411,6 +415,7 @@ impl TrackApi {
         if d.bus.is_some() || d.ferry.is_some() {
             return self.refuse(Issue::LinePath { line: id });
         }
+        if !d.exact && self.row_back(id, LineClick::Stops { off: &[station], on: &[] }) { return 0; }
         d.runs = without_station(&self.w.net, id, &d, station, &ComplexesOnce::new());
         self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
@@ -1073,6 +1078,7 @@ impl TrackApi {
         }
         let cx = ComplexesOnce::new();
         if !d.exact && tapped_stop(&self.w.net, d.runs.iter().flatten(), station).is_none() {
+            if self.row_back(id, LineClick::Stops { off: &[], on: &[station] }) { return 0; }
             let mut visits = Vec::new();
             for &side in super::platforms::platform_sides(&self.w.net, station) {
                 if let Some(at) = super::platforms::move_target(&self.w.net, id, &d, station, side, super::platforms::NO_PLACE as u32) {

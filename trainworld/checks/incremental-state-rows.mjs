@@ -437,6 +437,8 @@ function leftDone(seed, rows, A, B, eA, eB) {
     if (r === null) return;
     if (r !== 0) continue;
     settle();
+    // (T-7859: the same stop clicked straight back only takes the click back; an edit in between makes it a click of its own)
+    if (k % 2 === 0) both('its colour', (a) => a.set_line_look(l.id, a.line_name(l.id), a.line_colour(l.id) ^ 1));
     const next = k % 2 ? click(l.stops[2]) || click(l.stops[1]) || both('take back', (a) => (a.take_back(), 0)) : click(l.stops[1]);
     if (next === null || failures) return;
     if (next === 0 && A.api.owes()) {

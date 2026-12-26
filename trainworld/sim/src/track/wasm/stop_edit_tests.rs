@@ -615,6 +615,8 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
         super::order_table::with_order(false, || {
             let (mut s, l, [a, b, c, d]) = t5916_one_way_double_line();
             assert_eq!(s.a.take_stop(l, d), 0, "{}", s.a.issues());
+            // (an edit in between, so putting D back searches for its route)
+            assert_eq!(s.a.set_station_props(d, 400, "D1".into()), 0, "{}", s.a.issues());
             let xo_before = crossovers(&s.a);
             let placed_before = s.a.placed_turnbacks.len();
 
@@ -639,6 +641,7 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
 
             let (mut twin, l2, [a2, b2, c2, d2]) = t5916_one_way_double_line();
             assert_eq!(twin.a.take_stop(l2, d2), 0, "{}", twin.a.issues());
+            assert_eq!(twin.a.set_station_props(d2, 400, "D1".into()), 0, "{}", twin.a.issues());
             Network::take_search_counts();
             assert_eq!(twin.a.toggle_stop(l2, d2), 0, "{}", twin.a.issues());
             let no_hover_states = Network::take_search_counts().0;
@@ -918,6 +921,29 @@ fn t5916_one_way_double_line() -> (crate::track::wasm::test_util::scenes::Straig
 /// the line not running with no path stored.
 #[test]
 fn t5916_end_stop_removed_auto_off_commits_unrouted() {
+    // T-7859: with them on, the stop clicked on again brings back the route it had, with the crossovers the first click took and
+    // without those it laid, and the hover shows that route
+    let (mut s, l, [_, _, _, d]) = t5916_one_way_double_line();
+    let track = |a: &TrackApi| -> Vec<(u32, String)> {
+        (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).map(|e| (e, format!("{:?}", a.w.net.edge_data(e)))).collect()
+    };
+    let whole = |a: &TrackApi| (format!("{:?}", a.w.net.line_data(l)), track(a));
+    let was = whole(&s.a);
+    for toggles in [false, true] {
+        assert_eq!(s.a.toggle_stop(l, d), 0, "{}", s.a.issues());
+        let off = whole(&s.a);
+        let crossovers = |w: &(String, Vec<(u32, String)>)| w.1.iter().map(|e| e.0).collect::<Vec<_>>();
+        assert_ne!(crossovers(&off), crossovers(&was), "premise: D's crossover goes with its stop");
+        let hover = s.a.click_path(l, d);
+        assert_eq!(whole(&s.a), off, "a hover changes nothing");
+        let there: Vec<u32> = crossovers(&off);
+        assert_eq!(if toggles { s.a.toggle_stops(l, &[d, d, d]) } else { s.a.toggle_stop(l, d) }, 0, "{}", s.a.issues());
+        assert_eq!(whole(&s.a), was);
+        let ld = s.a.w.net.line_data(l).unwrap();
+        let drawn: Vec<f64> = super::lines::drawn_edges(&s.a.w.net, l, &ld).into_iter().filter(|e| there.contains(e)).map(f64::from).collect();
+        assert_eq!(super::lines::tail_edges(&hover, 3), drawn, "the hover's route is the click's");
+    }
+
     let (mut s, l, [a, b, c, d]) = t5916_one_way_double_line();
     s.a.set_auto_crossovers(false);
     s.a.auto_turnbacks = false;
