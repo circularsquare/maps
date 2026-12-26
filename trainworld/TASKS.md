@@ -108,7 +108,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: notes/T-7914-loading.md, rows 2 and 4 to 7 (1 and 3 are in T-7914): no early figures for the city in view since T-7305 (memory against time, needs a perf_bench run), neighbouring cities without bubbles, Traffic widths, status tag hiding terrain errors, zone bars. Anita 12-26: the loading card doesn't cover the map.
   - Goal: While a save loads, the map and tags show what they can as soon as it's known
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
-  - Context: Anita 12-26: 'why can we not have the colors early?', then 'ok, option 1': the update after 0.5.2. T-7305 (12-21) stopped the one-city solve during a load. Plan with two steps, measured apart: notes/T-7914-loading.md 'Part C'. The smoke's color limit on a first opening (T-7915) comes back with it.
+  - Context: Anita 12-26: 'why can we not have the colors early?', then 'ok, option 1': the update after 0.5.2. T-7305 (12-21) stopped the one-city solve during a load. Plan with two steps, measured apart: notes/T-7919.md. The smoke's color limit on a first opening (T-7915) comes back with it.
   - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
 - T-7920 [P2] {L:loading} A second save never gets the first one's numbers
   - Context: Review of T-7914 (12-26), by reading: figures stay in memory when a save is opened over another without a reload, and many readers don't check whose they are; the old riders also reach the new game's trains. Older than T-7914. 0.5.2 keeps the map blank there, as live. Review: artifacts/trainworld/review/t7914-T-7914-direct2-neon.md, problems 1 to 4.
