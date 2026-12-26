@@ -1,0 +1,101 @@
+# T-7935: a stop click that lays a crossover is quick
+
+Written 2026-12-26 by the track lead, from the code on master 490907d5a. Counts are from tree t7777c's build. Three landings, each useful alone. **Landing 1 first: it is the biggest and helps every edit of track.**
+G = billion WASM instructions; on Connor's Boston about 10 G is a second.
+
+## What the click does, counted
+
+Line 50 at 4991, Auto-build on: **211 G, 22 s**. The result is right and stays: 5 crossovers laid.
+
+| Part | G | Times |
+|---|---|---|
+| Working the network out again after a crossover is tried, laid or taken out (`derive_with`) | 96 | 95, about 1 each |
+| Searching for the next crossover to lay (`propose_cycle_under`) | 98 | 56 |
+| Pricing the trip on the track there is (`existing_cycle`) | 11 | 62 |
+| The rest | 6 | |
+
+The same on two more lines there: 52 at 12481 157 G (derives 59), 245 at 4961 154 G (derives 42). On the big save a derive costs 0.12 G, since its track is in many separate parts (226 at 2232: 30 G in all).
+
+**Three causes:**
+
+1. **Every derive works out all stub turns of the joined network.** By profile, about 70% of `derive_with` is `stub_part` and what it calls. T-6562 made it work per joined part of the network, which is a few percent of the big save, but all of Boston is one part. (Stub turn: a train turning back over a Y or a passing loop's end.)
+2. **The whole laying is done again from the start.** `lay_used` lays (66 G), finds one crossover unused, tries with only the used ones (51 G and 6 to lay those), finds that no better, then lays the first way again: 66 G for what it already had.
+3. **13 of the first laying's 21 searches lead to nothing.** Each finds the best round trip, and then its crossover isn't laid:
+   - 8 times the placer finds no room for a turn (`lay_turn`). The search's own check (`turn_room`) is looser than the placer. It is really 4 crossovers, the 4 track pairs of one spot, refused twice: the refused list names a piece and a place on it, and once a crossover cuts that piece the same spot has another name (3333 at 4301.7 m became 22289 at 105.1 m).
+   - 5 times it offers another copy, along the same throat, of a turn it already laid (`Asked`, `laid_for`).
+
+**Do T-7727 landing 2 or T-7778 change any of this? No.** T-7727's landing 1 is on master and in these counts; its landing 2 is about waypoints out of reach and leaves `turns.rs` alone. T-7778 is about choosing the place, which is quick here (this click takes 0.3 s with Auto-build off). A waypoint that lays a crossover gets quicker by this plan too.
+
+## Rule
+
+No rule row changes, no strings. **The crossovers laid, the route and the price stay the same.**
+
+## Landing 1: stub turns are worked out only near the edit (Opus, about 75 min)
+
+`net/derive.rs` `derive_with` passes `update_stub_turns` every piece `track_part` reached. Pass it a nearer set, from a new walk beside `track_part`. `track_part` itself stays: what else reads its nodes is unchanged.
+
+**The rule for the walk: it must reach every single whose stub turn can read a touched node or piece.** Working out too many is only slow, too few is wrong. What a stub turn reads, from the code:
+- `stub_walk`: along the track to the first built station, going on past unbuilt ones, or to a track end;
+- `passing_loop_end` and `loop_run`: the whole run of a loop, past the stations along it;
+- `on_loop`: the pieces beyond a loop's far ends, whether they are single;
+- `push_shunt_legs`: at most `WALK_LEGS` pieces.
+
+So walk by whole pieces from the touched nodes, taking in the full `loop_run` of each piece reached. Stop only at the second built station on the way, counting stations along a piece, which leaves room for what `on_loop` reads past a loop. T-6562 chose the whole part because "a corridor rule is easy to get quietly wrong". That holds, so the check comes first:
+- `derive_with` already asserts in every test that the stored stub turns equal `compile_stub_turns` over the whole network. That covers every edit in the suite.
+- Add a scratch run, not kept: Connor's Boston and the big save in a test build with that assertion on, at least 300 edits each: crossovers laid and removed, a station placed and removed, a piece deleted, a track added beside another, each undone. No failure.
+- If one fails and the reason isn't one of the four reads above, stop and report it.
+
+Expected: a derive on Boston from about 1 G to 0.3, this click from 211 G to about 145. Drawing track, placing stations and ghosts there gain as well: count `edit-work.mjs` steps before and after.
+
+## Landing 2: nothing is laid twice (Sonnet, about 45 min, after T-7750, which changes `Laid` and `lay_plan`)
+
+`wasm/turns.rs` `lay_used`: keep the first laying instead of doing it again.
+1. After the first `lay`, where some crossover is unused, take its sketches back but keep its ops, node and piece ids, singles, specs and previews (don't `release` the ids).
+2. Try with the used ones, as today. If that is kept, release the first laying's ids.
+3. If not, take the second back and sketch the first's ops again as one batch: one derive, not a search. The first's answer (`res` in `lay_edit`, the same in the callers at crossovers.rs:1432 and detour.rs:268) is the one that counts.
+
+Test: a scene where the second try loses. The ops committed equal master's, and `propose_cycle` isn't asked after the second try. Ids may differ from master's only where the second try wins.
+
+Expected: about 40 G off this click after landing 1.
+
+## Landing 3: the search isn't offered what can't be laid (Opus, about 75 min)
+
+1. **The same turn isn't offered again.** `Candidates` gets the turns already asked for (`Asked::Turn`: station, side, track keys, past the stop or not), and the search leaves out candidates that match, where it leaves out `disabled` ones (`net/propose.rs`). `lay_input` keeps that list in step with `laid_for`, so a turn whose crossovers are taken out can be offered again.
+2. **The search's room check agrees with the placer.** Name first which part of `TurnRoom` lets the 4 refused ones through (`walk`, `mate` or `split`): print it on the first refusal. My guess is `split`: it asks only that the two tracks part (`split_pair`), while the placer asks `spot_past_split` for a real spot. Then have that part ask the placer's own question, only where `walk` is false. It must stay an upper bound: the test in `lay_candidate` (`pre_fits`) says so.
+   If the placer's answer depends on the round trip, which the search doesn't know yet, leave the check as it is and do 3 alone.
+3. **A refused crossover stays refused after a cut.** Carry `disabled` through the `Op::Split`s laid since, as `CycleInput::past_splits` does for waypoints: past the cut it goes to `new_edge`, less the cut's distance, with its part counted on the new piece. One that spans the cut is dropped.
+
+Could an answer change? Only where a refused crossover got a second try by its new name and then fitted. After a cut there is less room, so I expect none. Compare the three clicks above, the suite, and 50 stop clicks on Boston (`pclick.mjs` prints stops and path lengths) against the build before. Any difference: stop, and send me the case with both routes.
+
+Expected: this click at about 50 G, 5 s.
+
+## Then count again
+
+The goal is under about 2 s, and by these numbers three landings reach about 5. What is left is one real search per crossover laid, 1.5 to 2 G each here, but 8 to 11 G on lines 52 and 245. So after landing 3, count the three clicks again and send me the table. The next step is probably a limit: once a round trip closes, `propose_cycle_under` need not look past what a crossover must save. T-7935 stays open until then.
+
+## Production files
+
+Landing 1:
+- trainworld/sim/src/track/net/derive.rs#derive_with
+- trainworld/sim/src/track/net/paths.rs#track_part
+- trainworld/sim/src/track/stubturn.rs#update_stub_turns
+
+Landing 2:
+- trainworld/sim/src/track/wasm/turns.rs#lay_used#lay_edit#unlay_to
+- trainworld/sim/src/track/wasm/crossovers.rs, the caller of `lay_used` at 1432
+- trainworld/sim/src/track/wasm/detour.rs, the caller of `lay_used` at 268
+
+Landing 3:
+- trainworld/sim/src/track/wasm/turns.rs#lay_input#Asked
+- trainworld/sim/src/track/net/propose.rs#Candidates#cands#far_cand#into_cands#turn_fits
+- trainworld/sim/src/track/net/xo_room.rs#turn_room
+
+All: trainworld/changelog/next.json
+
+## Checks, each landing
+
+- Before coding and at the end, from `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7912lead`: `node lay3.mjs connor 50:4991 <tree>/trainworld/app/src/wasm/track`, the same with `52:12481` and `245:4961`, and `big 226:2232`. About a minute each, three at a time. The first line gives the stops, path lengths and G, then each step's count; `all` at the end prints every step in order. The stops and path lengths must not change.
+- `agent_cargo.py test --full`, `track-rules.mjs`, `agent_cargo.py wasm`, `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step does more work.
+- Changelog, one item over the three landings: "clicking a stop is faster on big connected networks when it builds crossovers", area performance.
+
+**Stop** if a stop, route or price changes, or if landing 1 leaves a derive on Boston above 0.5 G.
