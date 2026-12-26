@@ -42,7 +42,7 @@ One multiplication when a line is built. No scan. Derived state: `car_crush`, se
 
 - **`t7595_a_tram_section_boards_180`** (boarding/tests.rs, comment citing docs/track-and-service.md "Trains and lines"): one tram line of 2 sections and one train of 2 cars. T-7694 has only `live_rules_for_test()`: add its twin, `next_rules_for_test()`, in params.rs. Under today's rules both
   take 480; under the next (T-7694's guard) the tram 360, the train 480, and `rated()` two thirds of each. With 400 waiting for one tram, the next rules leave 40.
-- `fleet_tests.rs:433` compares `TRAM_CARS` with today's tram row: it compares it with the next set's row, and today's row says 1.0.
+- `fleet_tests.rs:433` compares `TRAM_CARS` with today's tram row: it compares it with the next set's row, and today's row says 1.0. `live_rules_for_test()` before the table's loop, `next_rules_for_test()` for line 433, so both pass with `--next` too.
 - `buses.test.ts` or beside it: `accountCars` for a tram of 2 is 2 under today's and 1.5 under next's; bus and boat unchanged.
 - No expected result changes under today's rules. Under `--next`, tests that load trams may: list them, change none, and ask.
 
@@ -77,3 +77,4 @@ About 60 lines, 40 minutes. A sim builder (Opus or Astra), since it moves trip f
 
 Checked 12-26 (notes/T-7595-check.md): passed with fixes, all folded in above.
 The three extra reads (undo, saves, readers; notes/T-7595-read-*.md) found nothing missed.
+Second check 12-26 (notes/T-7581-recheck.md): pass, folded in.

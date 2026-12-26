@@ -40,7 +40,7 @@ from 2 minutes to 3.
 1. params.rs: the two rows, `ALL`, both tables, `of_line`. app_tables.rs writes them to trackSpecs.ts.
 2. net.rs, net/edit.rs, net/store.rs, net/service.rs: `fast` to `pick`, `line_fast` to `line_pick`; `fit_kind`: a pick goes back to Train when the stops stop being train stations. rebuild.rs:785 the same.
 3. save: `LTY1` and its place in `BLOCKS`; `write_lhs1` and `read_lhs1` on `line_pick`.
-4. wasm/money.rs: `line_type(line) -> u8` (the type's place in the table; 255 for a bus or ferry) and `set_line_type(id, code) -> u32`; `line_fast` and `set_line_fast` go in B, when the app stops asking. passing.rs:183 asks for `HighSpeed` as it asks for `fast` today.
+4. wasm/money.rs: `line_type(line) -> u8` (the type's place in the table; 255 for a bus or ferry) and `set_line_type(id, code) -> u32`; `set_line_type` also refuses a bus or ferry line (their stops read as family 0). `line_fast` and `set_line_fast` go in B, when the app stops asking; until then `set_line_fast` calls `set_line_type`, so it still refuses on a monorail line. passing.rs:183 asks for `HighSpeed` as it asks for `fast` today.
    wasm/service.rs `line_mode`: Metro and Intercity are 0 (train) until landing 9 orders the modes (her A2: they count as trains).
 5. The same rename in bench.rs, touched.rs (`line_stamp`), wasm/bus.rs, ferry.rs, lines.rs and the tests that build a `LineData` or read `line_fast` (cycle, save, balloon, built_day, fleet).
 6. A type switch keeps the line's route: `set_line_type` runs the same `Op::Line` as `set_line_fast`, which leaves the path alone.
@@ -64,9 +64,9 @@ Files: `sim/src/track/params.rs#*`, `sim/src/app_tables.rs#*`, `sim/src/track/ne
 4. **Riders a car in the trip model**: the clock worker sends a line's cars times its type's `ridersScale` (clockDemand.ts:553) for every type but the tram, whose share the sim still takes (`TRAM_CARS`, demand/api/service.rs:399): today's tram row says 1.0 (T-7595), and the trip model
    counts 0.75 under both sets of rules. T-7795 (delete the switch) sends the tram's too and drops that multiply. No new field in the demand message: `fast` and `tram` stay, for fares and stairs.
    `Network::bus_line` knows a bus by holding less than `TRAM_CARS` of a car: 0.875 is above it, so it holds.
-5. wasm: `line_fast` and `set_line_fast` go, with their three checks (incremental-state-rows, t2793-figure-dips, t4170-one-path) and edit_fuzz.rs, frontier.rs moved to the type.
+5. wasm: `line_fast` and `set_line_fast` go, with their three checks (incremental-state-rows, t2793-figure-dips, t4170-one-path) and edit_fuzz.rs, frontier.rs, ramp_speed_tests.rs, fleet_tests.rs, line_tests.rs and clockPatchLines.test.ts moved to the type.
 
-**Test**: one line in the clock worker's demand test (or a new `demandCars.test.ts`): a tram of 2 sends 2, a train of 8 sends 8, an intercity train of 8 sends 7.
+**Test**: one line in the clock worker's demand test (or a new `demandCars.test.ts`, citing docs/track-and-service.md "Trains and lines"): a tram of 2 sends 2, a train of 8 sends 8, an intercity train of 8 sends 7.
 One game run: a line switched to High speed and back shows its price, speed and cars as on master.
 
 Files: the ones named above with `#*`, `sim/src/track/wasm/touched.rs#*`, `sim/src/track/wasm/money.rs#*`, `app/src/game/types.ts#*`. About 220 lines, 50 minutes, Opus or Astra.
@@ -79,20 +79,21 @@ Files: the ones named above with `#*`, `sim/src/track/wasm/touched.rs#*`, `sim/s
 3. Gone: `LineData.dwell_s`, `.turnaround_s`; `line_dwell`, `line_turn` and their places in net/service.rs; the default pushes in store.rs; `fit_kind`'s and rebuild.rs's time moves; `bump_tram_dwell`; `set_ferry_boat`'s; `line_params`' two numbers; and the reading of them. The two arguments of
    `set_line_with_trains`, `set_bus_line` and `set_ferry_line` stay for now, read by tests alone: about 100 files pass them. A scripted sweep takes them out afterwards, in a commit of its own.
    A type switch must wake what the stored times woke: `same_service` (net.rs:710) and the gap pass's key compare the pick and the stands.
-4. **Tests that set odd times** (capacity, gap_pass, timing, balloon, scope and world tests, and those passing odd times to the setters) test rules about long stands, not the setting. One `#[cfg(test)]` field on the network, a line's times by id, filled by the setters and read first in `line_stands`,
+4. **Tests that set odd times** (capacity, gap_pass, timing, balloon, scope and world tests, and those passing odd times to the setters) test rules about long stands, not the setting. One `#[cfg(test)]` field on the network, a line's times by id, filled by the setters only when the times differ from the type's (and cleared when they don't, or a test that switches a boat's size would read the old ones), read first in `line_stands`,
    keeps every one of them with its expected result. order_table.rs reads both times too. `close_stands` asks `line_stands` once, not twice.
 
-**Test**: `t7928_a_tram_line_from_an_old_save_turns_in_two_minutes`: a saved tram line with 180 s loads with 120; a bus, a small and a large boat and each train type give their row's times.
+**Test**: `t7928_a_tram_line_from_an_old_save_turns_in_two_minutes`: (citing docs/track-and-service.md "Trains and lines") a saved tram line with 180 s loads with 120; a bus, a small and a large boat and each train type give their row's times.
 **Changelog**: "Tram lines made in older versions now turn around in 2 minutes, not 3" (`--area scheduling --fix`), for Anita's review with the release text.
 
-Files: the ones named above with `#*`, `sim/src/track/net.rs#LineData`, `sim/src/track/net/store.rs#*`, `sim/src/track/wasm/lines.rs#*`, `sim/src/track/wasm/bus.rs#*`, `sim/src/track/wasm/ferry.rs#*`, `sim/src/track/save/encode.rs#*`, `sim/src/track/save/decode.rs#*`,
+Files: the ones named above with `#*`, `sim/src/track/net.rs#LineData`, `sim/src/track/net/store.rs#*`, `sim/src/track/wasm/lines.rs#*`, `sim/src/track/wasm/bus.rs#*`, `sim/src/track/wasm/ferry.rs#*`, `sim/src/track/save/encode.rs#*`, `sim/src/track/save/decode.rs#*`, `sim/save-levels/T-7928.level` (new),
 `sim/src/bin/frontier.rs#*`, `sim/src/bin/realsave.rs#*`, `sim/src/track/bench.rs#*`, `app/src/game/newLine.ts#*`, `app/src/workers/clockEdits.ts#*`, `docs/track-and-service.md`, `wiki/stop-times.md` if it says the times can differ. About 230 lines, 60 minutes, Opus or Astra.
 
 ## For all three
 
 - **Goals and limits**: none less true, none loosened. Track rules: none.
 - **Edit time**: no new pass. `line_type` reads a line's stops, as `line_tram` does today at the same places.
-- **Run**: `agent_cargo.py test --full` and once with `--next`; `agent_cargo.py test write_track_specs --ignored` (A); wasm, typecheck, the save checks near the save code (A and C); one game run (B). Edit speed: one count of the edits' work for C, tree against master, on the typical save.
+- **Run**: `agent_cargo.py test --full` and once with `--next`; `agent_cargo.py test write_track_specs --ignored` (A); wasm, typecheck, `node trainworld/checks/held-saves.mjs --new <the tree's WASM>` (A and C; master's result is put at the top of this plan at launch); one game run (B). Edit speed: one count of the edits' work for C, tree against master, on the typical save.
 - **Done when**: A and B leave every figure as on master, C moves only the tram lines above, and grep finds no `line_fast`, `dwell_s` on a line or `bump_tram_dwell`.
 
 Checked 12-26 (notes/T-7581-landing4-check.md, pass with fixes; reads: undo 1, saves 2, readers 3 missed), all folded in, with the simplification pass's points (notes/T-7581-simplify.md).
+Second check 12-26 (notes/T-7581-recheck.md): pass with small fixes, folded in.
