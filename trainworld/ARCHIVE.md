@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7915 [P1] {L:loading} The release smoke fails when demand bubbles come late (2026-12-26): closed without code: Landed 24c489a6c. The runs its last report left were done by the landing agent on T-7914's final code: all bubble cases pass, limits 25 s, 10 s and 20 s set from them.
 - T-7914 [P1] {L:loading} Opening a big save shows demand bubbles while it calculates (2026-12-26): First bubbles 7-9 s after New York's data is in instead of 53-56 s, kept colors 0.1-0.2 s after a reopening instead of 78 s; final trips at the same time as before (100 against 102 s). Close check (Neon): done.
 - T-7905 [P1] {L:small-fixes} 0.5.2's texts are translated in all 15 languages (2026-12-26): closed without code: 0.5.2's strings and changelog are translated in all 15 languages on tw/rel052, read independently by Neon, i18n.mjs --stale clean; merges to master after the deploy.
 - T-7912 [P1] {L:track-rework} Auto ramp may end on the higher level (2026-12-26): Track drawn over other track or a platform may end on the higher or lower level where there's no room to ramp back, from every level, as it already did over water. An end on existing track still ramps back, and street tram track stays on the ground. Close check (Neon): done.
