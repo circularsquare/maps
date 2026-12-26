@@ -155,7 +155,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second
+- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second (taking, 2026-12-26, agent t7738c)
   - Context: Landings 1 and 2 are in: every paid edit is priced from the kept figures, and a line that comes out the same is not settled or timed again. Name and color cost 71% less work on the big save. Landing 3 (the answer goes first, before the full state) of notes/T-7738-plan.md is left.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/T-7738-plan.md, three landings: 1 every edit priced from kept figures, 2 a line with the same service is not settled again (also does T-7792), 3 the answer goes first; notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
@@ -392,10 +392,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A 20 km bus takes 22 min without stops and 26 with one (Discord 1586123671695786127). A stop costs 28 s, but road class is chosen per hop, so splitting a hop seems to turn a highway into local street. Worked out by hand, not replayed.
   - Goal: Adding a stop on the way costs about its stand and braking time
   - Other: notes/player-bugs-2026-12-24.md, Sixth look; moves bus riders
-- T-7882 [P2] {L:other-modes} App lists of track and station kinds have one source (taking, 2026-12-26, agent t7882)
-  - Context: First run of landing 9 of the new modes plan (T-7581). Names, icons and colors of track types, station kinds and line kinds are written by hand in up to four places, and a new kind like monorail would have to be added in each. Nothing visible changes. The second run has the visible part.
-  - Goal: Adding a track type or station kind is one row, and a missing one fails the typecheck
-  - Other: Plan: notes/T-7882-plan.md
 - T-7883 [P2] {L:other-modes} {after:T-7546} Cable car lines run and save in the simulation
   - Context: Stage C1 of T-4336, landing 13 of the new modes plan (T-7581). Cable lines run in the simulation as ferry routes in the air, with cabins of 10, and are saved. No button makes one yet, so nobody sees it. The rope's prices are stage C2.
   - Goal: A cable line with a bend runs at the designed times and survives a save
@@ -686,7 +682,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7806 [P2] {L:track-rework} Stations at the ends of a level rebuild ramp beyond (taking, 2026-12-26, agent t7806)
+- T-7806 [P2] {L:track-rework} Stations at the ends of a level rebuild ramp beyond
   - Context: Landings 1 and 2 are in. Landing 3 is open: stations at the ends of the pick ramping onto the track beyond, their price, and the map highlight of that track with the plain select tool. Plan: notes/T-7806-plan.md.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
@@ -705,10 +701,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
-- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks (taking, 2026-12-26, agent t7847b)
+- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks
   - Context: Landings 1 and 3 are in: opening a 0.4 save sends no line a longer way around, and a save from 0.5 on (before level 116) loses stored detours once, on existing track only. Left, landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines (taking, 2026-12-25, agent t7863)
+- T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines
   - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and a line that goes past a one-way station before stopping there breaks. The check after routing takes the stop where the train first passes. Planned and checked, one landing; the extra stop moved to T-7864.
   - Goal: On her save the waypoint goes in, and Dzialkowcow to Lipowa runs round the loop
   - Other: Plan: notes/T-7863-plan.md; one landing, after T-7764 (same files)
@@ -724,10 +720,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
-- T-7881 [P3] {L:track-rework} New quad track runs ABAB, with a setting for AABB
-  - Context: Anita 12-25: players asked to set default track directions; she finds AABB quads confusing and the odd one out. Settings, Game gets a check, off by default: 'Quad track default direction AABB'. Existing quads stay as they are.
-  - Goal: A new quad runs ABAB unless the player turns the setting on
-  - Other: notes/T-7881-plan.md
 - T-7884 [P3] {L:track-rework} The stop list's waypoint button takes what Shift+click takes
   - Context: From T-7863's build: on Anita's Krakow line, the waypoint button after a stop, then a click on the loop, is refused where only one way runs, while Shift+click there works. Same on the live game.
   - Goal: The button takes every waypoint that Shift+click takes
@@ -736,6 +728,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
+- T-7886 [P3] {L:track-rework} One-way loops from 0.4 keep their short way round
+  - Context: Polska day 15922 line 24, a one-way loop: opening the 0.4 save sends it 96 km round instead of 55, with 48.7 km between two stops where 0.4 ran 7.4. Live since 0.5. T-7847's detour check skips one-way loops.
+  - Goal: Line 24 is back near 54.7 km
+  - Other: artifacts/trainworld/scratch/line24; each_detour in wasm/detour.rs skips line_runs_once; why the load drops the 7.4 km single is not known; the only such line in 41 saves
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
