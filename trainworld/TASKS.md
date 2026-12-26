@@ -724,6 +724,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
+- T-7878 [P2] {L:track-rework} Island platforms go narrower where 6 m doesn't fit
+  - Context: Anita 12-25: be more forgiving, a smaller platform where it doesn't fit or the tracks can't move. Today 6 m between tracks laid side by side, else refused; separate tracks facing each other need over 5 m. Smallest width: she is asked, 3 m suggested.
+  - Goal: A station refused only for platform width goes in with a narrower platform
+  - Other: net/spread.rs, wasm/wedge.rs; the track lead plans it
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
