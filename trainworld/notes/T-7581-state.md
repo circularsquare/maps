@@ -41,6 +41,13 @@ Never finished: her sentence "also how are we gonna" (12-24) broke off; she was 
 - Every new icon and colour in the sheet is a placeholder except maglev's colour (hers: a slightly dark periwinkle).
 - Nothing was run in the game by this session.
 
+## Building before 0.5.2 (12-26)
+Hers, 12-25, through the orchestrator: "as you finish with stuff and space frees up, you shouldn't hold back from starting
+work just because it won't be in 0.5.2. can start on whatever other tasks, including stuff for 0.6."
+Planned and checked beside T-7694 and T-7692: T-7882 (landing 9 run 1, can start now) and T-7883 (cable car stage C1, after
+T-7546). Next to plan: cable car C2 (the rope's prices), once T-7883 is built. Landing 4 waits for T-7692; 2, 5, 7, 14
+and 15 wait for T-7694.
+
 ## Next step
 None is owed. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
