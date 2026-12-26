@@ -1,10 +1,10 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 01a55796-4b12-4b66-9a48-23eb0ee823a2, name world data orch 22, account 1 (app), since 2026-12-24 22:04
-Updated: 2026-12-26 15:39
+Updated: 2026-12-26 15:42
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
-trainworld orchestrator 22, local_8b1baca6-c8e7-41c7-a7ad-854d966f1339 (or its successor); tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
+trainworld orchestrator 15, local_7b8b1e3c-1c3d-428d-a154-0422599c2cb3 since 12-26 15:45 (before it: orchestrator 22, local_8b1baca6-c8e7-41c7-a7ad-854d966f1339); tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
 Successor: `reports.py register <your session id>` at takeover, else builders' reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
 
 ## Next
