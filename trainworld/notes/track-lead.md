@@ -27,7 +27,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-7782, T-7781, T-7783**: waypoints as stops | T-7782 planned | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
 | **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
 | Normal lines as a ring | "might be nice... idk" | after T-7864: count what reads run 0 and 1 as out and back |
-| **T-7855, T-7546** landing 2, **T-7302** | not started | plan in the order below. **T-7878** (platforms down to 4 m, 5 m clear past the bend) planned, checked, handed over 12-25 (her "lets do it :)"). **T-7881** (new quads ABAB, a setting): plan being checked, then hand over |
+| **T-7855, T-7546** landing 2, **T-7302** | not started | plan in the order below. **T-7878** (platforms down to 4 m, 5 m clear past the bend) planned, checked, handed over 12-25 (her "lets do it :)"). **T-7881** (new quads ABAB, a setting for AABB, off by default): planned, checked, handed over 12-25 |
 | Poland "parted rails", Boston 233 "drawn gap" (red strips tour) | page's drawing only, sim rows agree to 0.5 m | look again on the next 8800; a task only if still there |
 | No task until a save shows it: Seoul line 6 "1/1 trains an hour", fanassymic's bypass on a running line, javer's crossover that can't be removed, Boston 126 "routed rows apart" | reports judged 12-25 | none; reopen on a save |
 

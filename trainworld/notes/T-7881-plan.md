@@ -1,4 +1,6 @@
-# T-7881: new quad track runs A B A B, with a setting
+# T-7881: new quad track runs A B A B, with a setting for A A B B
+
+Checked 12-25 (`notes/T-7881-check.md`: pass with fixes, taken in). The check read the setting the other way round, before Anita turned it over.
 
 Anita 12-25: "some people requested to be able to set the default track directions, especially for quad. i agree i think the AABB quad track is a bit confusing and the odd one out. i think we could juts add this as a toggle
 in "game" settings like "quad track default direction ABAB" and then if you enable it it makes it ABAB. maybe default enabled tbh."
@@ -17,20 +19,22 @@ track bar both win, as now.
 
 ## Changes
 
-1. `sim/src/track/wasm.rs`, `wasm/draw.rs`: `quad_by_direction` (false by default) on the track API with a setter, like `set_auto_crossovers`. `laid_tracks` gives the slots of a 4-track piece with no picked way the alternating ways when it is off. `carried_ways` still writes over them.
+1. `sim/src/track/wasm.rs`, `wasm/draw.rs`: `quad_by_direction` (false by default) on the track API with a setter, like `set_auto_crossovers`. `laid_tracks` gives the slots of a 4-track piece with no picked way the alternating ways when it is off. `carried_ways` still writes over them. `laid_tracks` clears those slots' partners, so `repair` pairs 0-1 and 2-3; a fresh quad starts
+   paired 0-3 and 1-2, and that would be kept.
    The other two callers (`wasm/end_join.rs`, `wasm/stroke.rs`) take the same argument.
-2. `wasm/oneway.rs`: putting a quad's track back to automatic gives the way the setting would lay, so the reset agrees with the drawing. One helper answers both.
+2. `wasm/oneway.rs`: putting a quad's track back to automatic gives the way the setting would lay, so the reset agrees with the drawing. One helper answers both. The track stays unset (`set` false).
 3. App: `quadByDirection` in the display settings (`game/ui.ts`), off by default, sent as `autoCrossovers` is (`workers/clockClient.ts` both places, `clock.worker.ts`, `protocolEdits.ts`, `clockFollowUpOrder.ts`). A check under "Auto-build crossovers"
    in the Game section (`ui/SettingsTab.tsx`).
-4. `ui/ToolBar.tsx` `WayPicker`: its arrows before the first click follow the setting. `game/blueprintPick.ts` 409 asks whether a track differs from the default: it asks with the setting too.
-5. `wiki/read/tracks.md` through its source page: "Bare four-track pieces default to by direction (A A B B)" becomes the new rule. `docs/track-and-service.md` where T-5186's default is stated.
+4. `ui/ToolBar.tsx` `WayPicker`: its arrows before the first click follow the setting. `game/blueprintPick.ts` 409 asks whether a track differs from the default: it asks with the setting too (`defaultWay` in `game/oneTrack.ts`). `defaultWayFor` takes the setting as an
+   optional argument, A A B B without it: `trackWay` reads saved quads with it and must not follow the setting.
+5. `wiki/tracks.md`, then `wiki/read/tracks.md`: "Bare four-track pieces default to by direction (A A B B)" becomes the new rule. `docs/track-and-service.md` doesn't state the default; one line on the setting goes beside the directions of new track.
 
 No track rule row changes. No edit does more work.
 
 ## What the player will see
 
 New four-track pieces run left, right, left, right (mirrored where trains keep left). A check in Settings, Game, off by default, makes them A A B B. Quads already on the map stay as they are, and a quad drawn on from one copies its directions.
-Real-world network track is not touched: the builder confirms that it doesn't go through `laid_tracks` with 4 tracks, and says so.
+Real-world network track is not touched: it is laid as doubles.
 
 ## Strings (new, her wording)
 
@@ -38,7 +42,12 @@ Real-world network track is not touched: the builder confirms that it doesn't go
 
 ## Tests
 
+No new test functions: the cases below go inside `t5186`, as no track rule row names a new one.
+
 - `t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions` keeps passing with the setting on; with it off the bare quad is A B A B and merged doubles are unchanged.
+- `t6080_carried_ways_continuations_splits_branches_and_single` part 3 and `t6188_t6189_branch_joins_picked_pair_and_copies_its_ways` lay bare quads as A A B B: they turn the setting on, their expected results unchanged. Any other test that
+  fails in the full run for the same reason does the same, and the report lists them.
+- A new A B A B quad pairs its tracks 0-1 and 2-3, and a track put back to automatic is not marked as set by the player.
 - A quad drawn on from an A A B B quad stays A A B B with the setting off. Picked ways win.
 - Flipping the running side mirrors a new quad, and a save opens with every track's way as saved.
 - One game run: draw a quad with the check off, then on. One screenshot of the arrows and one of the setting.
@@ -50,9 +59,13 @@ Real-world network track is not touched: the builder confirms that it doesn't go
 - trainworld/sim/src/track/wasm/end_join.rs
 - trainworld/sim/src/track/wasm/stroke.rs
 - trainworld/sim/src/track/wasm/oneway.rs
+- trainworld/sim/src/track/tracks.rs#set_slot_way
+- trainworld/sim/src/track/wasm/bundle_ways_tests.rs
+- trainworld/sim/src/track/wasm/conns_tests.rs
 - trainworld/app/src/game/ui.ts
 - trainworld/app/src/game/blueprintPick.ts
 - trainworld/app/src/game/trackShare.ts#defaultWayFor
+- trainworld/app/src/game/oneTrack.ts#defaultWay
 - trainworld/app/src/ui/SettingsTab.tsx#GameMode
 - trainworld/app/src/ui/ToolBar.tsx#WayPicker
 - trainworld/app/src/workers/clockClient.ts
@@ -60,6 +73,9 @@ Real-world network track is not touched: the builder confirms that it doesn't go
 - trainworld/app/src/workers/clockFollowUpOrder.ts
 - trainworld/app/src/workers/protocolEdits.ts
 - trainworld/app/src/i18n/messages/en.json
+- trainworld/app/src/i18n/context.json
+- trainworld/wiki/tracks.md
+- trainworld/wiki/read/tracks.md
 - trainworld/docs/track-and-service.md
 
 ## Estimate
