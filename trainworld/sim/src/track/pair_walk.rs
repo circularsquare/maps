@@ -58,12 +58,28 @@ pub(super) mod placement {
         (ea == eb && wa == wb && sa != sb).then_some((ea, wa as u32, [sa, sb]))
     }
 
-    /// Two 1-track pieces that `slots` of `e` split onto across end `w`, when each slot has one onward target.
-    pub(in crate::track) fn split_pair(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<[(u32, u32, usize); 2]> {
-        let [a, b] = slots.map(|s| net.tracks_into(e, w as usize, s));
-        let (&[(ea, wa, sa)], &[(eb, wb, sb)]) = (a.as_slice(), b.as_slice()) else { return None };
-        (ea != eb && net.edge_tracks[ea as usize] == 1 && net.edge_tracks[eb as usize] == 1)
-            .then_some([(ea, wa as u32, sa), (eb, wb as u32, sb)])
+    fn on_trip(net: &Network, trip: &[PathEntry], e: u32, slot: usize) -> bool {
+        let key = net.edge_recs[e as usize].recs()[slot].key;
+        trip.iter().any(|&p| (path_edge(p), path_key(p)) == (e, key))
+    }
+
+    /// Two different 1-track pieces that `slots` of `e` split onto across end `w`. Where a slot has several onward targets
+    /// it is the one a line's round trip `trip` uses; with no trip to ask, any two, as an upper bound.
+    pub(in crate::track) fn split_pair(net: &Network, e: u32, w: u32, slots: [usize; 2], trip: Option<&[PathEntry]>) -> Option<[(u32, u32, usize); 2]> {
+        let [a, b] = slots.map(|s| {
+            let mut targets = net.tracks_into(e, w as usize, s);
+            if let Some(trip) = trip.filter(|_| targets.len() > 1) {
+                targets.retain(|&(o, _, slot)| on_trip(net, trip, o, slot));
+            }
+            targets
+        });
+        if trip.is_some() && (a.len(), b.len()) != (1, 1) {
+            return None;
+        }
+        let single = |o: u32| net.edge_tracks[o as usize] == 1;
+        a.iter().flat_map(|&x| b.iter().map(move |&y| (x, y)))
+            .find(|&(x, y)| x.0 != y.0 && single(x.0) && single(y.0))
+            .map(|(x, y)| [x, y].map(|(o, w, s)| (o, w as u32, s)))
     }
 
     fn pair_past_merge(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
@@ -88,8 +104,7 @@ pub(super) mod placement {
             // A fan can offer two tracks on the same piece for each platform track.
             connected_pair(net, e, w, slots, |o, slot, other| {
                 let Some(line) = line else { return other.iter().any(|t| t.0 == o && t.2 != slot) };
-                let key = net.edge_recs[o as usize].recs()[slot].key;
-                line.iter().any(|&p| (path_edge(p), path_key(p)) == (o, key))
+                on_trip(net, line, o, slot)
             })
         })
     }

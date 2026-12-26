@@ -660,7 +660,7 @@ impl Network {
         });
         let split = last.is_some_and(|st| {
             let walked = st.dist + if st.fwd { self.edge_len[st.edge as usize] - st.start_s } else { st.start_s };
-            THROAT_MAX_M - walked > 0.0 && split_pair(self, st.edge, st.fwd as u32, st.slots).is_some()
+            THROAT_MAX_M - walked > 0.0 && split_pair(self, st.edge, st.fwd as u32, st.slots, None).is_some()
         });
         TurnRoom { walk, mate, split }
     }

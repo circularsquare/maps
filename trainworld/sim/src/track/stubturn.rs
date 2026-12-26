@@ -406,7 +406,7 @@ impl Network {
     fn stub_walk(&self, start: PathEntry) -> Vec<(Vec<PathEntry>, Vec<Passed>)> {
         let mut walks = vec![];
         let mut pending = vec![(start, Vec::new(), 0.0, false, Vec::new())];
-        while let Some((p, mut out, distance, forked, mut passed)) = pending.pop() {
+        while let Some((p, mut out, distance, mut forked, mut passed)) = pending.pop() {
             let (e, end, key) = (path_edge(p), path_dir(p), path_key(p));
             let count = self.line_slots(e, false).len();
             if !self.stub_track(e, count) || out.iter().any(|&q| path_edge(q) == e && part_field(q) == part_field(p)) {
@@ -446,8 +446,14 @@ impl Network {
                 }
                 passed.push(Some(n));
             } else if self.turn_end(n) {
-                walks.push((out, passed));
-                continue;
+                if self.port_count(n) == 1 {
+                    walks.push((out, passed));
+                    continue;
+                }
+                // (blueprint goes on past the end of built track, for planned lines. From built track only inside the
+                // throat, as at a fork, so running trains that turn here are not slowed by the longer walk.)
+                walks.push((out.clone(), passed.clone()));
+                forked |= self.entry_built(p);
             }
             let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
             let slot = slot as usize;

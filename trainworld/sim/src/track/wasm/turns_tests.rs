@@ -404,19 +404,26 @@ fn t6276_a_line_turns_back_at_a_passing_station() {
     assert!(!singles_in(&a, cut, 2900.0).is_empty(), "turnback between the cut at {cut} and B's platform");
 }
 
-fn junction_turn_scene(branch_tracks: u8) -> (TrackApi, u32, u32, u32) {
-    use crate::track::tests::{edge, node};
+/// A double from far, B just short of a fork with a double branch, then A; the main line leaves the fork as two
+/// singles where `split`. B's piece is blueprint where not `b_built`, so the built track ends at the fork.
+fn junction_turn_scene(split: bool, b_built: bool) -> (TrackApi, u32, u32, u32) {
+    use crate::track::tests::{edge_with, node};
+    use crate::track::tracks::Tracks;
     use crate::track::wasm::test_util::at_node;
 
     let mut a = api();
     a.set_auto_crossovers(false);
     let [west, far, joint, fork, east] = [-3000.0, -296.574, 0.0, 356.232, 4000.0].map(|x| node(&mut a.w, x, 0.0, 0));
-    for (u, v) in [(west, far), (far, joint), (joint, fork), (fork, east)] {
-        edge(&mut a.w, u, v, &[], 0).unwrap();
+    let main = if split { node(&mut a.w, 1356.232, 0.0, 0) } else { fork };
+    for (u, v) in [(west, far), (far, joint), (joint, fork), (main, east)] {
+        edge_with(&mut a.w, u, v, &[], 0, Tracks::new(2), b_built || v != fork).unwrap();
+    }
+    if split {
+        scenes::one_way_legs(&mut a, fork, main, 856.232, 12.0);
     }
     // The second fork keeps a far turn from reaching the bare western end.
-    for (n, x, tracks) in [(fork, 2500.0, branch_tracks), (far, -2500.0, 2)] {
-        assert_eq!(a.add_route(&[at_node(&a, n), free(x, 900.0)].concat(), &[], tracks, false), 0, "{}", a.issues());
+    for (n, x) in [(fork, 2500.0), (far, -2500.0)] {
+        assert_eq!(a.add_route(&[at_node(&a, n), free(x, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     }
     for (x, name) in [(236.232, "B"), (2600.0, "A")] {
         assert_eq!(a.add_station(3, edge_at(&a, x), x, 0.0, 200, name.into()), 0, "{}", a.issues());
@@ -425,7 +432,7 @@ fn junction_turn_scene(branch_tracks: u8) -> (TrackApi, u32, u32, u32) {
     let net = &a.w.net;
     let (e, mid) = net.anchor_of(b).unwrap();
     assert!((mid - 236.232).abs() < 0.01 && (net.edge_len[e as usize] - 356.232).abs() < 0.01);
-    assert_eq!(net.node_ports[fork as usize].n, 3);
+    assert_eq!(net.node_ports[fork as usize].n, 3 + u16::from(split));
     (a, start, b, fork)
 }
 
@@ -597,11 +604,37 @@ fn check_saved_detours(mut a: TrackApi) {
 /// Without a nearby crossover B runs 2.2 km wrong-way to A's crossover, adding 118 seconds.
 #[test]
 fn t6313_a_line_turns_back_past_a_junction() {
-    let (a, start, b, fork) = junction_turn_scene(2);
-    let net = &a.w.net;
-    let (e, _) = net.anchor_of(b).unwrap();
-    assert!((0..2).all(|s| net.track_on_past_crossover(e, 1, s).is_none()));
-    check_junction_turn(a, start, b, fork);
+    for b_built in [true, false] {
+        let (a, start, b, fork) = junction_turn_scene(false, b_built);
+        let net = &a.w.net;
+        let (e, _) = net.anchor_of(b).unwrap();
+        assert!((0..2).all(|s| net.track_on_past_crossover(e, 1, s).is_none()));
+        check_junction_turn(a, start, b, fork);
+    }
+
+    // T-7847: a line on the two singles past the fork gets its crossover between them, a line on the branch gets none there.
+    for on_branch in [false, true] {
+        let (mut a, main, b, _) = junction_turn_scene(true, true);
+        let start = if on_branch {
+            let arm = scenes::piece_near(&a, 2000.0, 690.0);
+            let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(arm), a.w.net.edge_len[arm as usize] * 0.75);
+            assert_eq!(a.add_station(3, arm, x, y, 200, "C".into()), 0, "{}", a.issues());
+            a.last_stations()[0]
+        } else {
+            main
+        };
+        a.set_auto_crossovers(true);
+        add_line(&mut a, 0, start, b);
+        assert!(!a.line_broken(0) && a.runs_join(0), "{}", a.issues());
+        assert_eq!(laid_west_of(&a, 1356.232), [(true, !on_branch)], "on the branch: {on_branch}");
+    }
+}
+
+/// Every crossover west of `x` in `junction_turn_scene`: whether line 0 runs over it, and whether it is past the fork.
+fn laid_west_of(a: &TrackApi, x: f64) -> Vec<(bool, bool)> {
+    singles(a).into_iter().filter(|&s| a.w.net.laid_crossover(s) && mid_x(a, s) < x)
+        .map(|s| (a.line_crossovers(0).contains(&s), mid_x(a, s) > 356.232))
+        .collect()
 }
 
 fn check_junction_turn(mut a: TrackApi, start: u32, b: u32, fork: u32) {
@@ -611,6 +644,7 @@ fn check_junction_turn(mut a: TrackApi, start: u32, b: u32, fork: u32) {
     add_line(&mut a, 0, start, b);
     assert!(!a.line_broken(0) && a.runs_join(0));
     assert!(no_two_way_double(&a));
+    assert_eq!(laid_west_of(&a, mid + THROAT_MAX_M), [(true, true)], "before Construct");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let xs = singles_in(&a, 356.232, mid + THROAT_MAX_M);
     assert_eq!(xs.len(), 1);

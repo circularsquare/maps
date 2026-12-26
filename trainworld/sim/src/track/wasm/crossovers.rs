@@ -534,8 +534,8 @@ impl TrackApi {
         None
     }
 
-    /// T-6889: where a double ends within `THROAT_MAX_M` and splits into two singles, find the nearest free spot
-    /// between them for an arrival-side turnback crossover.
+    /// T-6889: where a double ends within `THROAT_MAX_M` and splits into two singles (`trip`'s, at a fork: `split_pair`),
+    /// find the nearest free spot between them for an arrival-side turnback crossover.
     pub(super) fn spot_past_split(
         &self,
         station: u32,
@@ -543,6 +543,7 @@ impl TrackApi {
         start_s: f64,
         fwd: bool,
         slots: [usize; 2],
+        trip: Option<&[PathEntry]>,
         fit: Fit,
     ) -> Option<SplitSpot> {
         let net = &self.w.net;
@@ -563,7 +564,7 @@ impl TrackApi {
         if remain <= 0.0 {
             return None;
         }
-        let [(ea, wa, _), (eb, wb, _)] = split_pair(net, st.edge, st.fwd as u32, st.slots)?;
+        let [(ea, wa, _), (eb, wb, _)] = split_pair(net, st.edge, st.fwd as u32, st.slots, trip)?;
         let chain_a = single_chain(net, ea, wa, remain, station, fit);
         let chain_b = single_chain(net, eb, wb, remain, station, fit);
         if chain_a.is_empty() || chain_b.is_empty() {

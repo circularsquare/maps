@@ -172,6 +172,25 @@ pub(super) fn crossing_at(net: &Network, all: &[PathEntry], c: Candidate) -> Opt
     })
 }
 
+/// What a proposal asks for, so that it is known again once laying another crossover has split its piece.
+#[derive(Clone, Copy, PartialEq)]
+enum Asked {
+    /// A turn at a stop: the station, the side trains arrive by, the keys of the candidate's tracks, and whether it is past the stop.
+    Turn(u32, u8, [u8; 2], bool),
+    Other(Candidate),
+}
+
+impl Asked {
+    fn of(net: &Network, cy: &Proposal, c: Candidate) -> Self {
+        let all: Vec<PathEntry> = cy.cycle.runs.iter().flatten().copied().collect();
+        crossing_at(net, &all, c)
+            .map(|i| (all[i], all[(i + 1) % all.len()]))
+            .filter(|&(p, q)| reverses(p, q) && net.platform_len(net.path_nodes(p).1) > 0)
+            .and_then(|(p, _)| Some(Self::Turn(net.path_nodes(p).1, net.arrive_side(p)?, [c.a_key, c.b_key], c.past_stop())))
+            .unwrap_or(Self::Other(c))
+    }
+}
+
 /// Nearest stations with a platform either side of `all[i]` along cycle `all`: behind its start and at or ahead of its
 /// end (`u32::MAX` where no distinct second station exists, e.g. a one-station loop).
 pub(super) fn stops_beside(net: &Network, all: &[PathEntry], i: usize) -> (u32, u32) {
@@ -627,7 +646,9 @@ impl TrackApi {
             }
         }
         let Some(spot) = nearest(self) else {
-            return !facing && turn.is_none() && !need.is_terminal && self.lay_past_split(need.station, e, s, fwd, slots, built, out);
+            // (only `lay_candidate` gets here with a line, and its first run is the whole round trip)
+            let trip = line.map(|[trip, _]| trip);
+            return !facing && turn.is_none() && !need.is_terminal && self.lay_past_split(need.station, e, s, fwd, slots, trip, built, out);
         };
         if let Some(st) = spot.alongside {
             return self.lay_alongside(st, spot.slots, facing != spot.toward_hi, built, spot.fit, out);
@@ -640,8 +661,11 @@ impl TrackApi {
         self.lay_plan(plan, keys, true, out)
     }
 
-    fn lay_past_split(&mut self, station: u32, e: u32, s: f64, fwd: bool, slots: [usize; 2], built: bool, out: &mut Laid) -> bool {
-        let Some(spot) = Fit::ORDER.into_iter().find_map(|fit| self.spot_past_split(station, e, s, fwd, slots, fit)) else {
+    #[allow(clippy::too_many_arguments)]
+    fn lay_past_split(
+        &mut self, station: u32, e: u32, s: f64, fwd: bool, slots: [usize; 2], trip: Option<&[PathEntry]>, built: bool, out: &mut Laid,
+    ) -> bool {
+        let Some(spot) = Fit::ORDER.into_iter().find_map(|fit| self.spot_past_split(station, e, s, fwd, slots, trip, fit)) else {
             return false;
         };
         let net = &self.w.net;
@@ -705,8 +729,8 @@ impl TrackApi {
         let mut refused = None;
         let mut best_closed: Option<RouteCost> = None;
         let mut mark_closed = out.mark();
-        // (each candidate laid, with the index in `out.singles` and the id of the first single laid for it)
-        let mut laid_for: Vec<(Candidate, usize, u32)> = vec![];
+        // (each request laid for, with the index in `out.singles` of the first single laid for it; dropped once that is unlaid)
+        let mut laid_for: Vec<(Asked, usize)> = vec![];
         // The seconds `n` more crossovers must save on closed cycle `b` to stay.
         let must_save = |b: RouteCost, n: usize| if mid == MidRun::LastTry { ((LAST_TRY_SAVES.0 * b.secs).min(LAST_TRY_SAVES.1) * n as f64).max(1e-3) } else { 1e-3 };
         for _ in 0..LAY_ROUNDS {
@@ -748,6 +772,7 @@ impl TrackApi {
             let Some(&c) = p.laid.first() else {
                 if best_closed.is_some() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
+                    laid_for.retain(|x| x.1 < out.singles.len());
                     now = read.past_splits(&out.ops[read_at..]);
                     existing = self.existing_cycle(&now, out, known);
                 }
@@ -763,7 +788,8 @@ impl TrackApi {
             };
             // (offered again while what was laid for it stands: the cycle does not run that, so another copy along the
             // throat would not serve it either)
-            if laid_for.iter().any(|&(x, i, s)| x == c && out.singles.get(i) == Some(&s)) {
+            let asked = Asked::of(&self.w.net, &p, c);
+            if laid_for.iter().any(|x| x.0 == asked) {
                 cands.disabled.push(c);
                 continue;
             }
@@ -778,13 +804,16 @@ impl TrackApi {
                     cands.disabled.push(c);
                 }
                 Ok(()) => {
-                    laid_for.extend(out.singles.get(mark[5]).map(|&s| (c, mark[5], s)));
+                    if out.singles.len() > mark[5] {
+                        laid_for.push((asked, mark[5]));
+                    }
                 }
                 Err(stops) => {
                     // Unlay speculative crossovers laid since the last closed cycle when `c` was on a piece predating
                     // them, so a crossover laid for a later-refused candidate is not left behind as an orphan.
                     let since = out.edges[mark_closed[3]..mark[3]].contains(&c.piece);
                     self.unlay_to(out, if since { mark } else { mark_closed });
+                    laid_for.retain(|x| x.1 < out.singles.len());
                     cands.disabled.push(c);
                     refused = Some(stops);
                 }
