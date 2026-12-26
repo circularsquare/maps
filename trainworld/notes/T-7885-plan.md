@@ -18,8 +18,8 @@ Not a ramp on both sides of the station: that means cutting the piece in three a
 
 ## The change
 
-1. `plan_edges`, in the first `cand.retain`, beside `KeepsKind`: with `built_ok` false and a level asked for, refuse a piece that carries a built station along it whose own level (`node_level`) is not the level asked for. "Along it" is `anchors_by_record(e)` without those `anchors_at_end` gives at either end, so end stations keep today's ramps. One place, before anything is tried: the pieces next to it then see an end that stays and ramp to it, as they do beside any piece out of the pick.
-2. A new `Issue::BuiltStationLevel { edge }`, named like `KeepsKind { edge, .. }` in the three lists that name an issue's piece (`net.rs`, `culprits` in `rebuild.rs`, `named` in `copy.rs`) and in `issue_kind` (`wasm.rs`).
+1. `plan_edges`, in the first `cand.retain`, beside `KeepsKind`: with `built_ok` false and a level asked for, refuse a piece that carries a built station along it whose own level (`node_level`) is not the level asked for. "Along it" is `net.stops_cut_on(e)` (`derived.rs`, the piece's own short list; not `anchors_by_record`, which goes over every platform in the world for each picked piece) without those `anchors_at_end` gives at either end (that function comes with T-7806 landing 3), so end stations keep today's ramps. One place, before anything is tried: the pieces next to it then see an end that stays and ramp to it, as they do beside any piece out of the pick.
+2. A new `Issue::BuiltStationLevel { edge }`, named like `KeepsKind { edge, .. }` in the three lists that name an issue's piece (`net.rs`, `culprits` in `rebuild.rs`, `named` in `copy.rs`). `issue_kind` in `wasm.rs` already names it through its last arm.
 3. `issues.ts` and `en.json`, `context.json`: one string (below). Other languages by the usual string step.
 
 Rebuilding constructed track (`built_ok` true) is not touched. Setting a piece back to the level its station already has goes through.
@@ -33,9 +33,9 @@ With several pieces picked it follows the existing "{done} of {n} pieces set to 
 
 - trainworld/sim/src/track/wasm/rebuild.rs#plan_edges#culprits
 - trainworld/sim/src/track/net.rs#Issue
-- trainworld/sim/src/track/wasm.rs#issue_kind
 - trainworld/sim/src/track/wasm/copy.rs#named
 - trainworld/sim/src/track/wasm/rebuild_tests.rs#ramps_beyond_a_rebuilt_piece
+- trainworld/docs/track-rules.md
 - trainworld/app/src/game/issues.ts#TEXT
 - trainworld/app/src/i18n/messages/en.json
 - trainworld/app/src/i18n/context.json
@@ -49,7 +49,7 @@ Extend the test that sets a blueprint piece's level with a station at each end (
 - the same with the station still a blueprint: both go down, as today;
 - the whole constructed, then the same change as a rebuild: the station moves and is charged, as today.
 
-`agent_cargo.py test` filtered to `rebuild` and `blueprint`, typecheck, one game run: the notice after the level button shows the text (one screenshot). No benchmarks, no full suite: no route or capacity changes. Changelog: one item, "Changing the level of blueprint track no longer moves a built station on it".
-Rule rows: none added. R78's code and check cells gain `plan_edges` and the test. Goals: none less true.
+`agent_cargo.py test` filtered to `rebuild` and `blueprint`, typecheck, one game run on the `straight` scene of `docs/test-scenes.md` (two tracks, 6 km, one station "Mid" at 3000; construct only the station, then set the track to -2 with the level button): the notice shows the text (one screenshot). If it doesn't reproduce in 2 runs, stop and report the shape you need. No benchmarks, no full suite: no route or capacity changes. Changelog, one item: `tools/changelog.py add "changing the level of blueprint track no longer moves a built station on it" --area track --fix --task T-7885`.
+Rule rows: none added. R78's code cell gains `wasm/rebuild.rs` `plan_edges`; its check cell stays as it is (it has its five tests). Goals: none less true.
 
 **Stop** if a station at a piece's end is refused by the new test (its ramps must stay as they are), if any existing expected result changes, or if it grows past about 40 lines outside tests and strings.
