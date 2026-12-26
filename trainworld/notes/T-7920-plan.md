@@ -44,7 +44,8 @@ one place, `submitNetwork`, which already compares the two networks. Readers che
    feeds wait for `figuresKept` (the same network came back) or for new figures. The riders effect reads `figuresKept` too, and
    `forgetSent` also sets `xferAsked = null`.
 4. **`riders` and `transfers` carry `game`** and join the list clock.worker.ts drops when the number is another game's (`edit`, `demandFeed`,
-   `trafficWidths` today). For transfers it is the game at the time of asking.
+   `trafficWidths` today). For transfers it is the game at the time of asking. **Never without step 3**: riders posted before "loaded" carry the
+   number before it and would now be dropped, so the riders effect must send them again when `figuresKept` moves.
 5. **Take out the second-game code** (next section), and point its readers back at `demandView` and `demandByDay`.
 6. **Docs**: demand-runtime.md, the lines from "On a game change, the map waits for demand", become the rule above.
 
@@ -64,9 +65,8 @@ map tiles, gray bubbles. Also what is kept per city (attractions, airports, trip
 
 ## Before and after, for a player
 
-- Opening any save: no change intended. One thing to look at: when a kept result shows before "loaded", its riders are sent to the clock
-  worker, which then clears them, and by reading nothing sends them again until the final. The trains would run empty until then.
-  Step 3 fixes it if it is real; the builder says which.
+- Opening any save: no change. Trains do carry riders while kept figures show (T-7942, two openings played): riders the page posts before
+  "loaded" wait in the clock worker's queue until the save is open, so its `clear_riders` comes first and they stay.
 - After a repair with the numbering unchanged: the bubbles no longer blink off and on.
 - After a repair that renumbered lines: line figures are empty until the new ones, where today they are under the wrong lines.
 
@@ -94,7 +94,8 @@ map tiles, gray bubbles. Also what is kept per city (attractions, airports, trip
   2. `tw.client.debugPanic('now')`. Until the new figures no line shows riders or fares; then each line has its own again, by name.
   3. Post a second save over it with `importSave`. No figure of the first appears in the top bar, a line panel, a hover or on trains, and
      gray then colored bubbles come before the final.
-  4. Open player-typical from the Saves panel (a new page) twice, and look at the trains' riders while the kept result is up.
+  4. Open player-typical from the Saves panel, then twice more by a page load on its slot: only the third finds the kept figures ahead of the
+     network. Trains must show riders within about 1.5 s of the clock starting, as on master.
 
 ## Left out
 
@@ -102,7 +103,7 @@ map tiles, gray bubbles. Also what is kept per city (attractions, airports, trip
   airport stores): needed only if two different games ever share a page. Then go back to notes/T-7920.md.
 - The moment between "loaded" and its network, when old numbers can still show after a repair. The network follows directly.
 
-Save format: no change. Player text: none. Changelog: none, unless the empty trains on opening turn out to be real; then one item.
+Save format: no change. Player text: none. Changelog: none.
 
 ## Production files
 
