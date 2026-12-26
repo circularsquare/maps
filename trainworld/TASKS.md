@@ -366,7 +366,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: T-7694 hides the new modes behind one set of rules picked at start. At 0.6 the new rules become the only ones, so the switch, its address and its separate saves go. The plan lists what goes and what stays.
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md
-- T-7866 [P2] {L:other-modes} One more bus stop adds only its stopping time
+- T-7866 [P2] {L:other-modes} One more bus stop adds only its stopping time (taking, 2026-12-26, agent t7866)
   - Context: A 20 km bus takes 22 min without stops and 26 with one (Discord 1586123671695786127). A stop costs 28 s, but road class is chosen per hop, so splitting a hop seems to turn a highway into local street. Worked out by hand, not replayed.
   - Goal: Adding a stop on the way costs about its stand and braking time
   - Other: notes/player-bugs-2026-12-24.md, Sixth look; moves bus riders
@@ -737,7 +737,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
-  - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
+  - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines (re-read 12-22: notes/T-6455-findings-1222.md). Also about 60 lines T-7546 left: MovePlan.off by members, not group roots (notes/track-lead.md, her 12-23 entry on planned moves). After T-7436, T-7454 and T-7546, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
 - T-7696 [P2] {L:code-health} Correct the last four reviewed docs
   - Context: Round one landed 12-24: SPEC.md and 22 docs (notes/T-7696.md). Left are the 'wrong now' and 'contradicts' finds for track-and-service, track-rules, ui-building and code-map in notes/docs-review. A track rule's wording changes only on Anita's OK. After T-7661 and T-7727, which edit the same docs.
