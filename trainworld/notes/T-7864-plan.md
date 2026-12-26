@@ -62,8 +62,7 @@ Then every reader of a line's first and last stop is right: names, "to X", the d
 
 - R48, old, with her 12-25 yes: "Running an exact line pins all stops except ends open to any platform, and every stop edit keeps the pick of each stop it keeps and adds only the stop the player clicked." (33 words; the check allows 30.)
   New: "Running an exact line pins all stops except ends open to any platform, and every click changes just one stop."
-- New, with landing 2: "An exact line's ends are the stops where its trains turn around, reversing or looping."
-  Words to add for partway reversals, asked 12-25: "; with more, the two farthest apart, leaving out stops trains turn at both ways."
+- New, with landing 2: "An exact line's ends are the stops where its trains turn around, reversing or looping; with more, the two farthest apart, leaving out stops trains turn at both ways." (her yes, 12-25: "ok that rule for picking ends is fine.")
 
 ## Stops and waypoints
 

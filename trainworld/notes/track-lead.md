@@ -40,7 +40,7 @@ landing of T-7751: after a drawing the line gets its crossover, one undo with it
 
 ## Waiting on her
 
-The new ends rule's words for partway reversals (T-7864, `notes/T-7864-plan.md`, plan check running 12-25 evening). The shorter R48 and the ends rule have her yes ("yes new rules ok."). R48's added words have her yes (12-25: "yeah that rule chagne is fine."): T-7863 (one landing, with the orchestrator) and T-7864, not held for after 0.5.2 (orchestrator: her rule, nothing is left out early). Then: six Discord track reports (`notes/player-bugs-2026-12-24.md`, sixth look), a helper is on them; file from T-7868. Her "all hidden from the player" is for T-7782. javer's loop not used for turning is her 12-02 rule, the quickest turn wins; a waypoint on the loop sends trains round it.
+Nothing. T-7864's rules all have her yes (12-25, last: "ok that rule for picking ends is fine."); its plan check and T-7868's are running. R48's added words have her yes (12-25: "yeah that rule chagne is fine."): T-7863 (one landing, with the orchestrator) and T-7864, not held for after 0.5.2 (orchestrator: her rule, nothing is left out early). The six Discord track reports are judged: **T-7868** (P1, deleting one track of a double cuts the other's joints, wanted in 0.5.2) and T-7869 filed. Her "all hidden from the player" is for T-7782. javer's loop not used for turning is her 12-02 rule, the quickest turn wins; a waypoint on the loop sends trains round it.
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 
