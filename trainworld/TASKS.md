@@ -147,10 +147,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second
-  - Context: Landings 1 and 2 are in: every paid edit is priced from the kept figures, and a line that comes out the same is not settled or timed again. Name and color cost 71% less work on the big save. Landing 3 (the answer goes first, before the full state) of notes/T-7738-plan.md is left.
-  - Goal: Each of these takes under 1 s on the big player save
-  - Other: notes/T-7738-plan.md, three landings: 1 every edit priced from kept figures, 2 a line with the same service is not settled again (also does T-7792), 3 the answer goes first; notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
 - T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
   - Context: Landings 1 and 3 are in: waypoint hovers on the big save's four longest lines cost 3 to 8 G instructions instead of 28 to 406, and a preview the pointer left no longer holds up a click. Landing 2 of notes/T-7777-plan.md is left. Track the line doesn't use is T-7805.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
@@ -210,7 +206,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7867 [P3] {L:small-fixes} The schematic lists every city it can draw
+- T-7867 [P3] {L:small-fixes} The schematic lists every city it can draw (taking, 2026-12-26, agent t7867)
   - Context: With blueprints in two regions the diagram draws their lines, but the city list counts only built stations, so a region can't be chosen (Discord 1586176374450954323, probably 1585784642299236432). listedCities, ui/DiagramButton.tsx.
   - Goal: Every city with a line on the schematic can be chosen in its list
   - Other: notes/player-bugs-2026-12-24.md, Sixth look
@@ -705,10 +701,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7886 [P3] {L:track-rework} One-way loops from 0.4 keep their short way round (taking, 2026-12-26, agent t7886)
-  - Context: Polska day 15922 line 24, a one-way loop: opening the 0.4 save sends it 96 km round instead of 55, with 48.7 km between two stops where 0.4 ran 7.4. Live since 0.5. T-7847's detour check skips one-way loops.
-  - Goal: Line 24 is back near 54.7 km
-  - Other: artifacts/trainworld/scratch/line24; each_detour in wasm/detour.rs skips line_runs_once; why the load drops the 7.4 km single is not known; the only such line in 41 saves
+- T-7892 [P1] {L:track-rework} {after:T-7864} Construct all leaves out automatic crossovers no line uses
+  - Context: Comes with T-7864, so both go out together. Taking the last stop off an exact line can lay two crossovers though the line uses one. Closing Edit stops removes the spare, but Construct all with Edit stops open builds it: 40.1 paid, 20.1 is right.
+  - Goal: Construct all first drops automatic blueprint crossovers no line uses or waits for, in the same undo step, and the quoted cost leaves them out
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -837,9 +832,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7891 [P3] {L:checks} agent_cargo.py's own test about unclaimed runs passes again (taking, 2026-12-26, agent t7891)
-  - Context: 12-26: test_check_first_and_unclaimed in tools/test_agent_cargo.py fails on master (found while landing T-7890; the other 60 pass). Either the tool's rule changed and the test is old, or the tool lost something it promised.
-  - Goal: All tests in test_agent_cargo.py pass, and the note says which of the two it was
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -934,7 +926,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
   - Other: notes/T-6742.md
-- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
+- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2) (taking, 2026-12-26, agent t6846h2)
   - Context: Hold lifted by Anita 12-25. Holiday places, 0.6. Rule from all hotel rooms (hers, 12-24: 'i think this is fine to build'), strength 70% at home and abroad. H1 landed 12-25: rooms by cell, usual rates, holiday_places.csv (both lists have her yes). Left: H2 after T-7797, H3a and H3b with the switch (T-7790, T-7798).
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
   - Other: notes/T-7600-holidays.md, landings H1 to H3b (H1: world data, about 45 min, moves no trip, any time; H2 after T-7797; H3 with the switch). The abroad list copies full_share from artifacts/trainworld/scratch/t6730-plan/r16/shares70.json, never share_70. The OSM hotel sweep is done (415 files, data/work/osm_hotels). After H3b, tell the T-7600 session when the switch rows exist: it makes the home sizes again on them.

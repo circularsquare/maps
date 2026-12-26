@@ -48,6 +48,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7860 | No "takes another way" question about a line the change repairs | on master 3903382eb, its full run going |
 | T-7863 | Exact stops on a loop take waypoints and add no stop nobody clicked (Anita's Krakow Line 1) | planned and checked, one landing, after T-7764 |
 | T-7864 | An exact line's ends are where its trains turn; a click changes one stop (javer, Anita) | planned and checked, two landings that go out together, after T-7863 |
+| T-7892 | Construct all leaves out automatic crossovers no line uses | must go out with T-7864, which makes them possible; the track lead writes the plan |
 | T-7865 (P1) | Points stuck on calculating trips (a player's report) | on master e091e9b04 |
 | T-7868 (P1) | Deleting one track of a double keeps the other joined (Lisbon save) | landing 1 on master 00090d6a5; landing 2 (mends saves already cut) being built since 22:17 |
 | T-7871 (P1) | Built track can always be clicked (live since 10-26) | on master 27c8d4608 |
