@@ -1,6 +1,6 @@
 # T-7434: track drawn exactly over a track with the same two ends is refused
 
-Written 2026-12-25 by the track lead; her last word is the top one below. One landing, Claude Sonnet, budget row "Trip figures, sim". P3, nothing waits for it.
+Written 2026-12-25 by the track lead; her last word is the top one below. One landing, Claude Sonnet, budget row "Trip figures, sim". P3, after T-7868, not for 0.5.2. Plan check 12-25: PASS WITH FIXES (`notes/T-7434-check.md`), all in below.
 
 ## Anita's words
 
@@ -18,19 +18,21 @@ For two lines that run together, `cross.rs` reports the two ends of the shared s
 
 ## The change
 
-In `find_crossings`, a shared stretch that is skipped at both of its ends, at two different shared nodes, is an overlap: the pieces lie on each other all the way. It gets one `CrossKind::Overlap` at its middle. `parts_across` must not excuse it (the two are never apart, so it would). The refusal and its text exist: "The new track would run on top of existing track."
+In `find_crossings`, one direct test before the search for hits: when the two pieces have the same two end nodes, compare their **drawn rails** at a few points along the way (a quarter, half and three quarters at least; the ends always meet). If at every point a rail of one lies within `LEAD_M` (0.5 m) of a rail of the other and less than a whole level apart in height, push one confirmed `CrossKind::Overlap` at the middle and return. The refusal and its text exist: "The new track would run on top of existing track."
+
+Why not from the hits (the first version of this plan): a straight has hits only at its two ends, a curve of two parts gives three, and `rail_hits` would drop a mark put in the middle. Comparing points has none of that, works on pieces under 50 m, and costs nothing for pairs that don't share both ends. One middle point alone isn't enough: two mirrored S-curves meet there.
+
+It comes after the `edge_sep` and `crossover_pair_exempt` returns, so real twin tracks, crossovers and scissors stay out of it. Use `same_copy` and `canon_x` as the function does (180th meridian).
 
 Still allowed, unchanged:
 - two tracks with the same two ends that take different ways, such as a passing loop drawn by hand: they don't run together, so there is no shared stretch from end to end;
 - the same line on levels a whole level apart (goal Track 4 names 0 to 1);
 - a second single whose ends lie beside the first one's: R70 makes it one more track beside it, as now. `drawn_added_track` runs before this and isn't touched.
 
-**Curves:** the two arcs or the pieces of a longer line give several stretches. Join stretches that follow on from each other before judging, or judge "all of the shorter piece is covered"; the builder picks the one that needs less code and tests a curved single.
-
-**Old saves:** a save may hold such a pair. Loading must not drop, refuse or stop anything because of it, and an edit elsewhere must still go through. First step: count the pairs on the held saves. If a line runs on one, say so in the report; nothing is converted.
+**Old saves:** a save may hold such a pair. Loading must not drop, refuse or stop anything because of it, and an edit elsewhere must still go through. First step: count the pairs on the held saves. If a line runs on one, say so in the report; nothing is converted. The check read the code: load doesn't validate, and an edit elsewhere filters out what was there before. Two readers take every crossing without looking at its kind (`stations.rs`, `shift.rs`), so a station put over such a pair would meet a crossing in its middle: skip overlaps there.
 
 ## Tests
 
-Where the overlap refusals are tested now, one more case: a single split into a double at both ends, a second single over it, straight and curved, tracks picked and not: refused as `CrossingOverlap`, nothing laid. Beside it, a passing loop drawn by hand between the same two ends is laid.
+Extend `t6186_two_singles_double_to_double_make_one_double` (R70, three tests now): a single split into a double at both ends, a second single over it, straight, curved and under 50 m, tracks picked and not: refused as `CrossingOverlap`, nothing laid. Beside it, a passing loop drawn by hand between the same two ends, a short one too, is laid.
 
-One game run: draw it with the pointer; the ghost is red with that text. Checks: `agent_cargo.py test --full`. Changelog: one item. No new strings, no rule row changed.
+One game run on the tree's WASM (`agent_cargo.py wasm`): lay the single and the two doubles, then draw the second single with the pointer; the ghost is red with that text. Not reproduced in two tries: stop and report what the pointer sent. Then `agent_cargo.py test --full`. Changelog: one item. No new strings, no rule row changed.
