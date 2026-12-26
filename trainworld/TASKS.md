@@ -218,12 +218,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7848 [P2] {L:small-fixes} Any city with track can be deactivated, with its lines
+- T-7848 [P2] {L:small-fixes} Any city with track can be deactivated, with its lines (taking, 2026-12-25, agent t7848)
   - Context: Anita 12-25: cities with track but no stops have no bubble, so their upkeep can't be turned off. Hers on the board: "if a line runs on track in a deactivated city, it should deactiate the line." Today only lines that stop there go inactive. Being planned: notes/T-7848-plan.md.
   - Goal: Every city with built track can be deactivated; a line with track or a stop in a deactivated city is inactive
 - T-7857 [P2] {L:small-fixes} Track hover says calculating trips while it calculates
-  - Context: Anita 12-25, playtesting: 'while its calculating itd probably be best to say omething other than 0% 1% etc. without any "calculating trips" in the tooltip'. The line panel says it, the hover on its track shows fares cover 1% and a loss as if they were final. For 0.5.2.
-  - Goal: While trips are calculated, a hover on track says so and shows no unfinished fares, profit or riders
+  - Context: Anita 12-25, playtesting: 'while its calculating itd probably be best to say omething other than 0% 1% etc. without any "calculating trips" in the tooltip', then 'i do wanna see the fares / profit / riders it should just also say calculating'. For 0.5.2. Plan: notes/T-7857-plan.md.
+  - Goal: While a line's trips are calculated, its hovers and panel keep their figures and say calculating trips, until the intercity riders are in
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -547,8 +547,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the game stopped making track two-way for turning on 12-04 (R12), but every load still guesses which directions to put back when a crossover goes. Track a player made two-way beside an automatic crossover may turn one-way after a reload; test that first.
   - Goal: The guess at load and the put-back are gone (about 260 lines), and a test shows a removed crossover leaves directions alone
   - Other: notes/T-7746-crossovers.md family 1
-- T-7751 [P2] {L:track-simplify} One answer for where a crossover goes, and why (taking, 2026-12-25, agent t7751)
-  - Context: Folds in T-6898, T-6903, T-7406, T-7769, T-7338. The route search guesses where a crossover fits, the builder looks again, and they can disagree. Refusals give no real reason. Drawing track lays and offers none, so trains turn past their last station (3 players). Design first, with its cost on Seoul's save; after T-7727. What each part needs: notes/T-7751.md.
+- T-7751 [P2] {L:track-simplify} One function for a crossover's place, time or refusal
+  - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along. Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
 - T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop
@@ -684,8 +684,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7806 [P2] {L:track-rework} Rebuild straight pieces, taking stations at the ends along (taking, 2026-12-25, agent t7806)
-  - Context: Landing 1 is in: every refused rebuild says why, on hover and click. Straight pieces are still refused when ramps would fit, and stations beside joints can be missed. Landings 2 and 3 fit ramps inside picked pieces, move and charge stations at the ends, and preview ramps beyond the pick.
+- T-7806 [P2] {L:track-rework} Stations at the ends of a level rebuild ramp beyond
+  - Context: Landings 1 and 2 are in. Landing 3 is open: stations at the ends of the pick ramping onto the track beyond, their price, and the map highlight of that track with the plain select tool. Plan: notes/T-7806-plan.md.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
 - T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
@@ -706,9 +706,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer (taking, 2026-12-25, agent t7847)
   - Context: Track lead, 12-25: of the ten longest detours, opening the save makes 3 (Rybnik - Katowice 141 km for 1.8, polska line 54 31 for 1.5, game-day-324 line 76 41 for 2.3), the same in live 0.5.1.1. Tarnow - Kielce's way back is 646.6 km in live and 736.6 now; T-7618 (8409dc2c1) suspected, not tested. Code: wasm/mend.rs, turns.rs.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7852 [P2] {L:track-rework} Trains no longer come back by themselves (taking, 2026-12-25, agent t7852)
-  - Context: Anita 12-25: 'lets take out trains come back by themselvves.' T-7739 (on master, never released) gives a line's room to waiting lines, so a stop taken off and put back cost 51 of 148 lines trains that live keeps (notes/T-7852.md). It comes out by hand; T-7517, first come first served, stays. Saves made on 8800 must still open.
-  - Goal: No line gets trains because of an edit to another line, as in live 0.5.1.1
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees

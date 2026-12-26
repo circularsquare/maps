@@ -74,6 +74,12 @@ figures that look final and lack their intercity riders.
 | Another game loaded | the load branch that empties `linesPending` empties `linesOwed` |
 | Nothing left to solve | `settleIdle` sets `finalWorld` |
 
+**From the plan check (T-7857-check.md), all three go in:**
+- `ui/LinesTab.tsx`: `figuresOf` runs untracked, so add `void linesCalculating.value;` beside `void demandView.value;`, or its label can stick.
+- `lineFigures.ts`: `linesSettled(..., false)` takes a line out of `linesOwed` even when it is no longer in `linesPending`, and a line that enters
+  `linesPending` again leaves `linesOwed`: a line is never in both.
+- `networkTips.ts` `circleLines`: its parameter also takes `station`, and it reads `world.peek()` for `linesAtMap`.
+
 ## 3b. Flicker
 
 The panel has no delay: its label shows as soon as the line changes and goes as section 3 says. An edit that needs no solve
@@ -112,6 +118,7 @@ Docs: `docs/ui-inspectors.md` (the paragraph on the pending label) takes section
 **Minutes**: about 45 to build, 12 of checks (25 and 5 without section 3).
 
 ## Production files
+- trainworld/app/src/ui/LinesTab.tsx
 - trainworld/app/src/map/networkTips.ts
 - trainworld/app/src/map/trackHover.ts
 - trainworld/app/src/diagram/view.ts#lineTag
