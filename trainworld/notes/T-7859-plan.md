@@ -112,7 +112,7 @@ No new state is kept: no walk, no mark in `Rates`.
 **Time:** 60 to 75 minutes, Claude Opus, plus review.
 
 ## Production files
-- trainworld/sim/src/track/world/history.rs#HistoryMode#click_undone (new)#commit_edit#commit_recorded#restore
+- trainworld/sim/src/track/world/history.rs#HistoryMode#commit_edit#commit_recorded#restore#click_undone (new)
 - trainworld/sim/src/track/wasm/edits.rs#EditHistory#commit#row_back (new)
 - trainworld/sim/src/track/wasm/lines.rs#add_stop_in#take_stop#toggle_stops#stop_passed
 - trainworld/sim/src/track/wasm/vias.rs#drop_line_via
