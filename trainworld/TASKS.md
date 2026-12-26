@@ -390,7 +390,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: First part of landing 10 of the new modes plan (T-7581), her look of 12-24. The map draws monorail track as train track today. App drawing files only: no button and no text, so no player sees it, and it waits for neither T-7692 nor T-7694.
   - Goal: Monorail track shows as a thin beam with a dot at each pillar, planned, being drawn and built
   - Other: Plan: notes/T-7924-plan.md
-- T-7927 [P2] {L:other-modes} {after:T-7926} The app reads a line's train type from the sim
+- T-7927 [P2] {L:other-modes} {after:T-7929} The app reads a line's train type from the sim
   - Context: Landing 4 of the new modes plan (T-7581), second of three. The app asks about 25 times whether a line is high speed; with four train types it must ask which type. Players see nothing yet.
   - Goal: Every price, speed, icon and rider count in the app comes from the line's train type
   - Other: Plan: notes/T-7581-landing4-plan.md, part B
@@ -398,6 +398,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
   - Goal: One function answers stop and turning times for every line, and no line stores them
   - Other: Plan: notes/T-7581-landing4-plan.md, part C
+- T-7929 [P2] {L:other-modes} {after:T-7692 and T-7694 and T-7595} A line stores the type of train it runs
+  - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
+  - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
+  - Other: Plan: notes/T-7581-landing4-plan.md, part A. T-7927 waits for this one
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -794,7 +798,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7926 [P3] {L:board} The board's live version follows each publish
+- T-7926 [P3] {L:board} The board's live version follows each publish (taking, 2026-12-26, agent t7926)
   - Context: The board and handoff.py status still say live v0.4.7.4 with 0.5.2 out: nobody sets that field by hand any more. deploy.py already records every published build in tools/feedback-inbox/builds.json. About 20 minutes, two readers.
   - Goal: After a publish the board names the new version with nobody typing it
 

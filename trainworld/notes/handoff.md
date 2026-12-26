@@ -22,7 +22,7 @@ Updated: 2026-12-26 15:43
 **2. Next starts, as soon as cores and files are free**
 - **T-7790 run 1 is running** (Astra, tree t7790 = the switch tree, since 15:44): notes/T-7600-plan.md "### C. The switch", "Run 1, sim and app". Nothing of the switch tree lands before all four steps are in (order: notes/T-7600-joint.md section 4: domestic, holiday places H3, trips abroad F with D). Keep a build of the last commit before the switch, with its freeze. C's rows are made after world data's sync.
 - **T-7922** (Astra, P1, hers: the station tool's trip count) once T-7919 has landed or been dropped (both may touch cityBubbles.ts): notes/T-7922-plan.md, checked, fixes in.
-- **T-7883** (cable cars run and save; Opus or Astra, about 100 min) once t7777c is through (net.rs); checked twice, notes/T-7883-check2.md.
+- **Held until the New modes session sends its simplification pass (Anita asked it for one, 12-26): T-7883, T-7595, landing 4 (T-7929, T-7927, T-7928; notes/T-7581-landing4-plan.md).** T-7883 (cable cars run and save; Opus or Astra, about 100 min) once t7777c is through (net.rs); checked twice, notes/T-7883-check2.md.
 - **T-7813** (Neon, its own small tree, 45-60 min) once world data's sync is on master, and before the switch makes its last rows; else it waits.
 - **T-7925** (P2): two old saves keep more memory after opening than in 0.5.1.1; a diagnosis runs, notes/T-7925.md.
 - T-7920 (bubbles when a second save is opened, planned and checked) after T-7919; T-7921 (line alerts only once sure, hers, no hurry) is being planned (Opus helper plan-t7921).
