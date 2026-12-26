@@ -39,8 +39,9 @@ Two facing side platforms use the same function, so by reading 60 m ones at an a
 ## The change
 
 1. `island_stretch`: `min_len` becomes two thirds of `spec_a.platform.0`, one named constant beside the other limits. It is used for the two platforms' own
-   length on their pieces and for the shared stretch, as now. Everything else reads the same function: the click, the join of facing side
-   platforms, `station_islands_list` (what is drawn, and the changes that take no time).
+   length on their pieces and for the shared stretch, as now. Everything else reads the same function: the click, a facing side platform placed
+   later (`facing_island_partner`), **Join to station** (`join_island_pairs`, `can_join_island`), which so joins the shorter overlaps too, and
+   `station_islands_list` (what is drawn, and the changes that take no time).
 2. `wedge_parts`: search the pointer's side (both sides within 2 m, as today). On a single track, when that gives neither an island nor
    "too narrow", search the other side. Track with two or more tracks is unchanged: the pointer past its outer track asks that side only.
 3. `is_narrow_wedge` becomes the one place that says why a pair doesn't fit: too narrow somewhere, else too wide somewhere, else nothing to say.
@@ -48,13 +49,16 @@ Two facing side platforms use the same function, so by reading 60 m ones at an a
    new `Issue` and the string below. "Too narrow" wins over "too wide". "Too wide" counts only up to 60 m between the two tracks' centres at the
    platform's middle, on either side; past that there is no second track, and the old text stays. The search box already reaches about 108 m,
    so nothing new is looked up. The reason is only worked out once no island fits, so hovers that place pay nothing for it.
+   **The new kind stays out of `LAYOUT_ISSUES`** (`toolParts.ts`), as `IslandHere` does: that list is for refusals the page's own layout finds
+   (T-1870). The track under the pointer is asked again on every move, so its text can't stick. Only a second track under the same
+   pointer keeps an answer for 16 px, and only while the first is refused, as with `IslandHere` today.
 4. Near a track's end (within about half a platform) Side platforms slide back onto the track and Island refuses. **Check first:** pass
    `wedge_parts` the slid place (`pick_s`, when `pick_e == e`) in place of `s`. If it takes more than that, leave it out and say so in the report.
 5. **Test**, in `island_auto_wedge_in_y_and_undo` (`wasm/wedge_tests.rs`; no new test, since no rule row names these). With `hover_is_click`: two singles
    6.6 degrees apart that never join, 17 m apart at the click, 60 m platform, pointer on the track, and again 5 m to its outer side. `station_islands` has one
    row afterwards. Then 45 m apart: the new refusal; 80 m apart: the old one. The 60 m platform on the track fails without change 1.
 6. **Docs:** `docs/track-and-service.md` "Joined island platforms and tapering wedges" and `docs/ui-building.md` (Island platform): the new minimum, the
-   pointer's side, and "between two diverging legs of a Y" becomes "between two tracks, joined in a Y or separate".
+   pointer's side. "between two diverging legs of a Y" in the first and "in a Y between diverging tracks" in the second become "between two tracks, joined in a Y or separate".
 7. **Changelog:** one item.
 8. **Screenshot:** her second picture again, two singles 6.6 degrees apart with 3 cars.
 
@@ -64,6 +68,8 @@ Two facing side platforms use the same function, so by reading 60 m ones at an a
 Shown when hovering a single track with Island, where a second track on either side is over 34 m away and no more than 60 m. The old one stays where there
 is no second track within 60 m: "An island
 platform goes between two tracks."
+
+Its note in `context.json`: "Refusal of placing a station with the Island platform choice on single track, where the nearest other track is too far away."
 
 ## What stays as it is
 
@@ -75,9 +81,14 @@ platform goes between two tracks."
 
 ## What else it touches
 
-**Old saves:** a station whose facing platforms share 40 to 60 m becomes an island on load, so changing trains there takes no extra time. No track moves.
-In the report: the number of `station_islands` rows on the typical and the big save, before and after. If either changes by more than a few, ask the
-orchestrator before landing.
+**Old saves:** a station whose facing platforms share a shorter stretch than counts today becomes an island on load, so changing trains there takes no extra
+time: 40 to 60 m for trains, about 13 to 20 m for trams, 27 to 40 m for monorail. No track moves. In the report, the number of islands before and after:
+
+`node artifacts/trainworld/scratch/t7900lead/islands.mjs <tree> typical` and the same with `big` (the tree's own WASM, seconds each, run both at once).
+
+Master, 12-26: 0 and 0 (the count does see a placed island: `count1.mjs`, same folder). If either changes by more than a few, ask the orchestrator before landing.
+
+**Tests:** App logic's row, plus `agent_cargo.py test --full`, since free changes can move trips.
 
 **Hover cost**, in WASM instructions: hovers that place today cost the same. A refused hover on the outer side goes from 0.08 M to about
 0.4 M, and where it now places it costs about 1.8 M, what the inner side costs today.
@@ -90,4 +101,5 @@ orchestrator before landing.
 - trainworld/sim/src/track/net.rs#Issue
 - trainworld/app/src/game/issues.ts#TEXT
 - trainworld/app/src/i18n/messages/en.json
+- trainworld/app/src/i18n/context.json
 - trainworld/sim/src/track/wasm/wedge_tests.rs#island_auto_wedge_in_y_and_undo
