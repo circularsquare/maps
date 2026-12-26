@@ -1,5 +1,12 @@
 # T-7878: platforms as narrow as 4 m, and less room needed past them
 
+**Call made mid-build, 12-26 (track lead, on the seven failures at 5 m):** Closing before a loose end 30 m past a platform is wrong, and so is closing before tracks that part there. The tests are right and stay as they are.
+- **Rule: 5 m is for closing before something in the way. Whether the tracks close at all or stay apart is decided as on master, with its 20 m.** A loose end is nothing in the way: on master its 20 m never refuses, it only decides between closing and staying apart.
+- **Why:** closed, the tracks squeeze from 10 m to 4 in a sharp, slow bend no one asked for, and track drawn on from that end keeps it. Open, the new track carries straight on (Anita 12-13, T-6414: new track goes straight from its real start) and closes later, or never. This task makes refused places fit; a place that fits today keeps its shape.
+- **20 m, one constant of its own, as on master:** `seam_choice` `Stop::Loose`; `spread_group` `Stop::Loose(end) if !open`; `first_even`; both uses in `even_stop` (the `Stop::Hard` test and `reach`); the search distances in `spread_group` (`reach`, the beside lookup, `station_reach`), so an end or a fork is still seen. `LOOSE_LEVEL_M` stays separate.
+- **5 m (20 while `spreads_known` is false):** `spread_group` `Stop::Hard` and `Stop::Station`; `even_profile`; `throat`; `spread_affected_by`; `platform_shift`; `piece_reach`.
+- **Expected:** the seven pass with no change to them or to `quad_end`, and `t4940`'s 130 -> 145 m stays the only changed number from the 20 -> 5. One of the seven still failing is a stop: report it.
+
 **Call made mid-build, 12-26 00:04 (orchestrator, answering t7878's question 1):** Option 2: with only SPREAD_CLEAR_M at 5, run every track test module by name filter that places stations or spreads track (spread, beside, offset, edit_table, station, addtrack, across, throat, and the wasm tests module), not the full suite. The gate on --full stays. List each failure with expected and got: only changed numbers means go on with the whole plan; anything else, report it before writing more. Then Code written for the review as usual. Question: "The Decision says to run the full Rust tests with only SPREAD_CLEAR_M changed to 5 first, but agent_cargo.py test --full exits with Full suite needs a review first. Report Code written and stop. Options: (1) proceed directly to implementing the full plan and report Code written for review before running --full, or (2) run filtered tests (e.g. spread_tests, beside_tests, offset_tests, edit_table_tests) with only SPREAD_CLEAR_M=5 first. I would pick (1) or (2) - probably (2) to check spread_tests quickly then implement the full plan and report Code written. Which do you prefer?"
 
 Anita 12-25: "yeah lets look into why we keep 20m clear. i think we could also potentially go with that 4m min width. i guess applied to all platforms, so also like side platforms in bundles." and "we dont have to
@@ -21,7 +28,7 @@ make every new island on a normal double narrower, and one number can't tell a s
 
 ## Changes
 
-1. `params.rs`: `PLATFORM_STRIP_M` stays 6; new `PLATFORM_STRIP_MIN_M` 4; `SPREAD_CLEAR_M` 20 -> 5.
+1. `params.rs`: `PLATFORM_STRIP_M` stays 6; new `PLATFORM_STRIP_MIN_M` 4; `SPREAD_CLEAR_M` 20 -> 5, only where tracks close before something in the way (the call at the top lists where).
 2. `net/spread/lanes.rs` `deficit`, `solve_shifts`: the need of a gap with a platform comes from one function of (gap, width being tried): 0 short from 8 m up, else 4 m + the width. Spare room above 10 m absorbs movement as now.
    `strips_clear` keeps its number: it compares rail centre to rail centre with 6 m, which a gap of 8 m passes.
 3. `net/spread.rs` `spread_groups`: tries 6, then 4 only after `NoRoomToSpread`. It is the one place every solve goes through (`solve_cluster`, so the click, the check, `held_price` and Construct, and `spread_of_with_nodes`, the refused hover).
@@ -45,6 +52,7 @@ stations/shift.rs 158. `addtrack.rs` and `shift.rs` 158 measure the same clear l
 
 ## What the player will see
 
+- Tracks that end or part soon after a platform stay apart up to there, as today.
 - Islands, and side platforms between tracks, fit in places that were refused. On a normal double about 19 m past the platform is enough at the tightest bend, 37 m today; on tracks 6 m apart about 15 m, 34 m today.
 - Tracks drawn 8 m or more apart no longer move for a platform.
 - New islands on ordinary double track with room look as they do now. Where 6 m doesn't fit, the platform is drawn narrower.
