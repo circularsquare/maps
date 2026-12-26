@@ -396,6 +396,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: First run of landing 9 of the new modes plan (T-7581). Names, icons and colors of track types, station kinds and line kinds are written by hand in up to four places, and a new kind like monorail would have to be added in each. Nothing visible changes. The second run has the visible part.
   - Goal: Adding a track type or station kind is one row, and a missing one fails the typecheck
   - Other: Plan: notes/T-7882-plan.md
+- T-7883 [P2] {L:other-modes} {after:T-7546} Cable car lines run and save in the simulation
+  - Context: Stage C1 of T-4336, landing 13 of the new modes plan (T-7581). Cable lines run in the simulation as ferry routes in the air, with cabins of 10, and are saved. No button makes one yet, so nobody sees it. The rope's prices are stage C2.
+  - Goal: A cable line with a bend runs at the designed times and survives a save
+  - Other: Plan: notes/T-7883-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
