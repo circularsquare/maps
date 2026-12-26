@@ -346,6 +346,8 @@ class TestPlanTests(unittest.TestCase):
         tw-sim-checked (with the hash from before it ran) only when all of CHECKS passed with no extra arguments."""
         testroot.make(self)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agent_cargo, "SIM", tmp), \
+                mock.patch.object(agent_cargo.twpaths, "worker_run", return_value=""), \
+                mock.patch.object(agent_cargo.master_tests, "record"), \
                 mock.patch.object(agent_cargo, "claim") as claim, mock.patch.object(agent_cargo, "seed_target"), \
                 mock.patch.object(agent_cargo.win_pin, "pin_self"), mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                 mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
