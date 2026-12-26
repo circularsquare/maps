@@ -1,6 +1,6 @@
 # T-7805: pointing a waypoint at track the line doesn't use is quick
 
-Written 2026-12-26 by the track lead. Read on master d3d97cded; one probe run (big save loaded, `artifacts/trainworld/scratch/t7497/joinvia.mjs`, which walks the track without asking which way trains go). One landing, Claude Opus, about 60 min. **After T-7777 landing 2** (makes `cut_off`) **and T-7727 landing 2** (rewrites the answers of `via_slot`).
+Written 2026-12-26 by the track lead. Read on master d3d97cded; one probe run (big save loaded, `artifacts/trainworld/scratch/t7497/joinvia.mjs`, which walks the track without asking which way trains go). Check: `T-7805-check.md`, pass with one fix, taken in. One landing, Claude Opus, about 60 min. **After T-7777 landing 2** (makes `cut_off`) **and T-7727 landing 2** (rewrites the answers of `via_slot`).
 
 ## Does T-7777 landing 2 cover it? Half, so it stays a task of its own
 
@@ -25,7 +25,7 @@ How the 459 G divides between the two isn't known.
 
 ## The change
 
-1. **Ask `cut_off` for the waypoint's track**, for both runs together: can trains come from any stop of the line onto this track, and go on from it to any stop. Two questions, each only where its pass would run: before pass 1 on existing track alone (no: skip pass 1), before pass 2 with new crossovers (no: straight to T-7727 landing 2's answer for "no way at all"). `cut_off` therefore takes what `broken_hop` takes, `with: Option<&Candidates>`, and a place to start from that is a station's arrivals or a piece's track in the directions its trains may run. If T-7777 landing 2 left either out, add it here.
+1. **Ask `cut_off` for the waypoint's track**, for both runs together: can trains come from any stop of the line onto this track, and go on from it to any stop. Two questions, each only where its pass would run: before pass 1 on existing track alone (no: skip pass 1), before pass 2 with new crossovers (no: straight to T-7727 landing 2's answer for "no way at all"). T-7777 landing 2 gives `cut_off` its `with: Option<&Candidates>`, as `broken_hop` has. Here it also gets a second place to start from beside a station's arrivals: a piece's track, in the directions its trains may run.
    It may only err towards "there may be a way", as written there.
 2. **One loop for both passes.** Pass 1's loop (cheapest floor first, stop when the floor is over the best, ties to the earlier place, a trip that keeps the way back before one that doesn't) takes its pricing step as an argument. Pass 2 gives it `propose_cycle_under` with the limit, and floors worked out on the same input it prices (`without_plats`). `cycle_floor` already holds over new crossovers (its own comment, `net/aims.rs`). `best3` and its loop go.
 3. Nothing about where a waypoint may go, what is built or what is said changes. No strings, no rule rows.
@@ -48,4 +48,4 @@ About 30 lines out, 45 in.
 - `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step does more work.
 - Changelog, one item: `tools/changelog.py add "pointing a waypoint at track a line doesn't use no longer takes up to a minute on huge saves" --area performance --task T-7805` (check the area's name in `AREAS`).
 
-**Done**: both spots under 16 G (about 2 s). **Stop** if any answer changes, if one of the four spots on the line's own way does over 10% more work, or if 5248 is still over 16 G with both items in: report the counts, and land what is there if the answers are the same.
+**Done**, against master in the same run: 227 on 5248 does at most 1/28 of master's work (459 G on 12-25, so about 16 G or 2 s), and 35 on 4075, which can't be run on master, at most twice the tree's own hover in the middle of line 35. **Stop** if any answer changes, if one of the four spots on the line's own way does over 10% more work, or if either spot misses its limit with both items in: report the counts, and land what is there if the answers are the same.
