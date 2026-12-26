@@ -396,6 +396,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stage C1 of T-4336, landing 13 of the new modes plan (T-7581). Cable lines run in the simulation as ferry routes in the air, with cabins of 10, and are saved. No button makes one yet, so nobody sees it. The rope's prices are stage C2.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Plan: notes/T-7883-plan.md
+- T-7887 [P2] {L:other-modes} {goal:T6} The app writes a level's height once
+  - Context: Groundwork for 0.6 (T-7581, landings 8 and 10). A level goes from 8 m to 6 m in 0.6, and the app writes the 8 by hand in nine files. A kind of line or station missing from a list is not a type error today. No player sees a change. Can start now.
+  - Goal: The app has one number for a level's height, and a missing mode or station kind fails the typecheck
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -704,10 +707,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks
   - Context: Landings 1 and 3 are in: opening a 0.4 save sends no line a longer way around, and a save from 0.5 on (before level 116) loses stored detours once, on existing track only. Left, landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines
-  - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and a line that goes past a one-way station before stopping there breaks. The check after routing takes the stop where the train first passes. Planned and checked, one landing; the extra stop moved to T-7864.
-  - Goal: On her save the waypoint goes in, and Dzialkowcow to Lipowa runs round the loop
-  - Other: Plan: notes/T-7863-plan.md; one landing, after T-7764 (same files)
 - T-7864 [P2] {L:track-rework} In exact mode a click changes one stop
   - Context: Anita 12-25: clicking a 4th stop added a 5th and ran the loop twice. javer 12-25: a terminus badge on a station the line runs past. Both come from cutting an exact line's ring of stops in two at the wrong places. Planned in two landings, the click and the ends; after T-7863.
   - Goal: Every exact stop click changes one stop, and a line shows the same ends however its stops were clicked
@@ -716,7 +715,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
-- T-7878 [P3] {L:track-rework} Platforms as narrow as 4 m, less room past them (taking, 2026-12-26, agent t7878)
+- T-7878 [P3] {L:track-rework} Platforms as narrow as 4 m, less room past them
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
