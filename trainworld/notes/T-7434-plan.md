@@ -1,31 +1,36 @@
-# T-7434: a second single drawn between two doubles isn't laid on top of the first
+# T-7434: track drawn exactly over a track with the same two ends is refused
 
-Written 2026-12-25 by the track lead, cut down the same evening. One landing, Claude Sonnet, budget row "Trip figures, sim". After T-7868 (same files). Low priority, nothing waits for it.
+Written 2026-12-25 by the track lead; her last word is the top one below. One landing, Claude Sonnet, budget row "Trip figures, sim". P3, nothing waits for it.
 
 ## Anita's words
 
-- 12-25, on the + joining the double by itself: "i think adding a second track beside a single that splits into a double doesnt necessarilyhave to join anything. idk. i guess we can make this change. but its not like... required? idk. i think this is kinda on the plyaer".
-- Before that, 12-19: "A definitely." (the new track also joins the fork leg on its side), picked from two ways of joining it. 12-14: added tracks "can join a loose end they line up with and not merge into the track beside them."
+- 12-25, shown the second single lying on the first: "ok i think this should reject. i dont think we should have a track with the exact same endpoints as another track."
+- Goal Track 4, her list of what is refused: "it runs directly over an identical track". So this is a miss in the check, and no new refusal.
+- 12-25, on + beside a single that splits into a double: joining is "kinda on the plyaer". + stays as it is, with loose ends. The design for joining (version A, 12-19) is in this file's first version, 3ca702d1a.
 
-So **+ stays as it is**: beside a single that forks into a double, the new track ends loose, and the player joins it. Its design (version A) is in this file's first version, 3ca702d1a, if she or players ask for it. Reports so far: 12-18, 12-24.
+## What happens
 
-## The fault that is left
+Where a single splits into both tracks of a double at each end, a second single drawn from double to double is laid on the first. Replayed on master (`artifacts/trainworld/scratch/ontop/on.mjs`): accepted for every pair of picked tracks and with none picked, with nothing said. A lone single or double drawn over end to end is refused already, for another reason (`Geom:Reversal`).
 
-A player who does it by hand is let down. They draw a second single from one double's free track to the other double's, beside a single that forks into both tracks of each. R70 says what should happen: "A single drawn with no clicks between the two ends of a piece it runs along joins that piece as one more track, on the side its ends lie." Instead the new single is laid exactly on top of the old one, with no warning (`artifacts/trainworld/scratch/doubling/`; replayed through the sim's calls, not with the pointer).
+## Cause, read in code
 
-Cause, by reading: `drawn_added_track` (`wasm/crossings.rs`, `pick_side`) wants the picked track to lie beside the piece's own rails. At a fork, both of the double's tracks lie at the same point as the single's end, so it gives up and a plain track is laid.
+For two lines that run together, `cross.rs` reports the two ends of the shared stretch and nothing between. `find_crossings` (`net/derive.rs`) skips a hit near a node both pieces share, so a branch may leave along its main line. Two tracks with the same two ends have both hits at shared nodes, so both are skipped.
 
 ## The change
 
-1. In `pick_side`, where the picked track lies at the piece's own end point, take the side from its order among the tracks of the double. Where that gives no side (one track, or the two ends on different sides), as now.
-2. The rest is what R70 does already: add a track on that side, join its ends to the two tracks the player picked (`link_end`), lay the ramps. Nothing placed moves, and the old single keeps its fork.
-3. `off_track_in` (`net/conns.rs`) calls the old single's join to the picked track broken once both its ends join something else too, unless one of the two is marked `Join::Link`. The player picked that track, so it is marked, as a loose one is today. The check stays as it is.
+In `find_crossings`, a shared stretch that is skipped at both of its ends, at two different shared nodes, is an overlap: the pieces lie on each other all the way. It gets one `CrossKind::Overlap` at its middle. `parts_across` must not excuse it (the two are never apart, so it would). The refusal and its text exist: "The new track would run on top of existing track."
 
-**Step 1 of the work:** draw it with the pointer in the game on a single between two doubles. If the game doesn't lay it on top there, stop and report: then there is nothing to fix.
+Still allowed, unchanged:
+- two tracks with the same two ends that take different ways, such as a passing loop drawn by hand: they don't run together, so there is no shared stretch from end to end;
+- the same line on levels a whole level apart (goal Track 4 names 0 to 1);
+- a second single whose ends lie beside the first one's: R70 makes it one more track beside it, as now. `drawn_added_track` runs before this and isn't touched.
+
+**Curves:** the two arcs or the pieces of a longer line give several stretches. Join stretches that follow on from each other before judging, or judge "all of the shorter piece is covered"; the builder picks the one that needs less code and tests a curved single.
+
+**Old saves:** a save may hold such a pair. Loading must not drop, refuse or stop anything because of it, and an edit elsewhere must still go through. First step: count the pairs on the held saves. If a line runs on one, say so in the report; nothing is converted.
 
 ## Tests
 
-- R70's own test gets one more case: a single between two doubles, forked at both ends; a second drawn from the upper track to the upper, and one from the lower to the lower, each drawn both ways. One piece with two tracks, new ends joined to the picked tracks, old pairs and rails kept, `off_track_pairs` empty, undo gives the same bytes.
-- `t6612_add_track_beside_a_single_keeps_its_joins` and `t6491_an_added_track_never_merges` pass unchanged: + does what it did.
+Where the overlap refusals are tested now, one more case: a single split into a double at both ends, a second single over it, straight and curved, tracks picked and not: refused as `CrossingOverlap`, nothing laid. Beside it, a passing loop drawn by hand between the same two ends is laid.
 
-Checks: `agent_cargo.py test --full`, and the game run of step 1 again after. No row changes, no strings. Changelog: one item.
+One game run: draw it with the pointer; the ghost is red with that text. Checks: `agent_cargo.py test --full`. Changelog: one item. No new strings, no rule row changed.
