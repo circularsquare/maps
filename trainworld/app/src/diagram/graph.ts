@@ -117,6 +117,14 @@ export function placedOnPieces(complexOf: Uint32Array, lengthM: (e: number) => n
   return out;
 }
 
+export function drawsRail(ok: boolean, path: readonly number[], stops: readonly unknown[]): boolean {
+  return ok && path.length > 0 && stops.length >= 2;
+}
+
+export function drawsBus(ok: boolean, bus: { stops: readonly unknown[] }): boolean {
+  return ok && bus.stops.length >= 2;
+}
+
 /** The rail lines' edges in the order `lineBands` hands them to `besideSamples`, so a call with
  * them is answered from the table the bands just built. */
 export function bandEdges(lines: readonly GraphLine[]): number[] {
@@ -271,7 +279,7 @@ export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphE
     cnt[g]++;
   };
 
-  const rail = lines.filter((l) => l.ok && !l.bus && l.path.length >= 1 && l.stops.length >= 2);
+  const rail = lines.filter((l) => !l.bus && drawsRail(l.ok, l.path, l.stops));
   /** per line: its chain, and per chain entry the range of its path the hops either side run on: the hop
    * from entry i to i + 1 runs on path[lo[i]] to path[hi[i + 1]] */
   type Out = { id: number; colour: string; fast: boolean; tram: boolean; oneWay: boolean; path: number[]; chain: number[]; stop: number[]; lo: number[]; hi: number[]; at: number[]; cut: Pick<DiagramLine, "from" | "stubA" | "stubB"> };

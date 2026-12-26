@@ -10,11 +10,11 @@ import { noteStaleBuild } from "../game/staleBuild";
 // map's tags; what is selected draws full and the rest faded. The camera goes with the selection, or
 // the complex in the middle, between map and diagram; a build key goes back to the map.
 
-import { effect, signal } from "@preact/signals";
+import { computed, effect, signal } from "@preact/signals";
 import { inactiveText } from "../game/lineRunning";
 import type { ClockClient } from "../workers/clockClient";
 import { saveSlotsState } from "../workers/clockClient";
-import type { DiagramGraph } from "./graph";
+import { drawsBus, drawsRail, type DiagramGraph } from "./graph";
 import type { DiagramNames, FromDiagram, ToDiagram, ZoneFrame, ZoneOutlines } from "../workers/diagram.worker";
 import type { MultiPolygon } from "geojson";
 import { coarseOutlinesNow, ensureRealmOutlines, onOutlinesUpdate } from "../map/coarseOutlines";
@@ -49,7 +49,7 @@ import { say, world } from "../game/world";
 import { complexes } from "../game/complexView";
 import { complexTitle } from "../game/complexLead";
 import { display, purposeFilter, selection, shade, shownDayPhrase, theme as colourTheme, tool } from "../game/ui";
-import type { LineInput, Selection } from "../game/types";
+import type { LineInput, Save, Selection } from "../game/types";
 import { lineGroups } from "../game/lineGroups";
 import { demandView } from "../game/demand";
 import { purposeBeforeTrips } from "../game/tripText";
@@ -380,7 +380,7 @@ function thinInputs(parts: readonly LaidOut[], inside: Inside | null): ThinIn[][
   });
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id], b0 = st?.bus;
-    if (!b0 || st.status === "broken" || inGraph.has(l.num) || b0.stops.length < 2) continue;
+    if (!b0 || !drawsBus(st.status !== "broken", b0) || inGraph.has(l.num)) continue;
     // T-3409: with cities chosen, each run of its stops inside them, cut there with a stub
     const runs = inside ? busRuns(b0, (s) => (s.station >= 0 ? inside.stations.has(s.station) : inside.stops.has(s.id))) : "all";
     for (const r of runs === "all" ? [{ stops: b0.stops, routeLL: b0.routeLL }] : runs) {
@@ -454,7 +454,7 @@ function mergeBusesIntoGraphs(graphs: DiagramGraph[], inside: Inside | null): Di
   let any = false;
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id], b0 = st?.bus;
-    if (!b0 || b0.ferry || st.status === "broken" || inGraph.has(l.num) || b0.stops.length < 2) continue;
+    if (!b0 || b0.ferry || !drawsBus(st.status !== "broken", b0) || inGraph.has(l.num)) continue;
     const runs = inside ? busRuns(b0, (s) => (s.station >= 0 ? inside.stations.has(s.station) : inside.stops.has(s.id))) : "all";
     for (const r of runs === "all" ? [{ stops: b0.stops, routeLL: b0.routeLL }] : runs) {
       let best = -1, score = 0;
@@ -497,6 +497,42 @@ function thinSig(ins: readonly ThinIn[]): string {
   return `${ins.length}:${h >>> 0}`;
 }
 
+type CityStops = Map<string, { lng: number; lat: number }[]>;
+// clockSnapshot keys both the line and its stats on the same row, so a changed status, path or bus also changes lines.
+let lastCityStops: Pick<Save, "stations" | "lines"> & { zones: number; byZone: CityStops } | undefined;
+
+// The choice needs the whole network even while the worker sends only the chosen cities.
+export const diagramStopsByCity = computed<CityStops>(() => {
+  const w = world.value, zones = zonesLoaded.value;
+  if (!w) return new Map();
+  const { lines, stations } = w.save;
+  if (lastCityStops?.lines === lines && lastCityStops.stations === stations && lastCityStops.zones === zones) return lastCityStops.byZone;
+  const byZone: CityStops = new Map();
+  const byId = stationsById(w), seen = new Set<string>();
+  const add = (p: { id: string; lng: number; lat: number } | undefined) => {
+    if (!p || seen.has(p.id)) return;
+    seen.add(p.id);
+    const z = stationZone(p);
+    if (!z || !isCity(z)) return;
+    let pts = byZone.get(z);
+    if (!pts) byZone.set(z, pts = []);
+    pts.push(p);
+  };
+  for (const l of lines) {
+    const st = w.lineStats[l.id];
+    if (!st) continue;
+    const ok = st.status !== "broken";
+    if (st.bus) {
+      if (!drawsBus(ok, st.bus)) continue;
+      for (const p of st.bus.stops) add(p.station >= 0 ? byId.get(String(p.station)) : { id: `bus ${p.id}`, lng: p.lng, lat: p.lat });
+    } else if (drawsRail(ok, st.path, l.stops)) {
+      for (const id of l.stops) add(byId.get(id));
+    }
+  }
+  lastCityStops = { lines, stations, zones, byZone };
+  return byZone;
+});
+
 /** T-3826: a city that a click beside the drawing adds to the chosen ones, at its spot in the drawing's units */
 type Ghost = { zone: string; x: number; y: number; /** for checks: how far past the box the fit alone would put it, in box sides */ raw?: number };
 /** a ghost sits this far past the drawn box: this share of the box's larger side, plus GHOST_PITCHES pitches */
@@ -511,11 +547,7 @@ const GHOST_PX = 16, GHOST_HIT_PX = 40;
 function ghostsOf(s: Shown, chosen: readonly string[]): Ghost[] {
   const w = world.peek();
   if (!w || !chosen.length) return [];
-  const want = new Set(chosen), byZone = new Map<string, { lng: number; lat: number }[]>();
-  const add = (z: string | null, p: { lng: number; lat: number }) => { if (z && isCity(z) && !want.has(z)) byZone.set(z, [...(byZone.get(z) ?? []), p]); };
-  for (const st of w.save.stations) if (st.built) add(stationZone(st), st);
-  for (const st of Object.values(w.lineStats)) for (const p of st.bus?.stops ?? []) if (p.station < 0) add(stationZone({ id: `bus ${p.id}`, lng: p.lng, lat: p.lat }), p);
-  if (!byZone.size) return [];
+  const want = new Set(chosen), byZone = diagramStopsByCity.peek();
   const all = stopsById(w), nodes: { k: number; lng: number; lat: number }[] = [];
   s.graph.key.forEach((key, k) => { if (key < 0) return; const st = all.get(String(key)); if (st) nodes.push({ k, lng: st.lng, lat: st.lat }); });
   if (!nodes.length) return [];
@@ -523,6 +555,7 @@ function ghostsOf(s: Shown, chosen: readonly string[]): Ghost[] {
   const fits = new Map<number, ReturnType<typeof similarity>>();
   const ghosts: Ghost[] = [];
   for (const [zone, pts] of byZone) {
+    if (want.has(zone)) continue;
     // the drawn station nearest any of the city's, by ground
     let best = -1, bd = Infinity;
     for (const p of pts) {

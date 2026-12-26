@@ -8,7 +8,7 @@ import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkType
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { sameSlotTable } from "../map/ribbonSlots";
-import { bandEdges, diagramGraph, placedOnPieces, type DiagramGraph } from "../diagram/graph";
+import { bandEdges, diagramGraph, drawsBus, placedOnPieces, type DiagramGraph } from "../diagram/graph";
 import { nodeLngLat, regionGroups } from "../diagram/regions";
 import { busGraph, stopsIn } from "../diagram/busGraph";
 import { cutLines } from "../diagram/cut";
@@ -116,7 +116,7 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
   }
   // T-3360: bus and ferry lines with no stop near a rail region's stations are a network of their own, laid out as rail is;
   // the rest are drawn thin into the rail layout by the page (diagram/thin.ts) and change no graph
-  const buses = lines.filter((l) => l.ok && l.bus && l.bus.stops.length >= 2);
+  const buses = lines.filter((l) => l.bus && drawsBus(l.ok, l.bus));
   if (buses.length) {
     const { lng, lat } = nodeLngLat(whole), boxes = (whole.key.length ? groups : []).map((nodes) => {
       const b = [Infinity, Infinity, -Infinity, -Infinity];

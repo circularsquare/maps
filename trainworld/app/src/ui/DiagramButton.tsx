@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
-import { diagramBullets, diagramBusLayout, diagramModes, lineKinds, diagramProgress, diagramReady, diagramShown, diagramWater, diagramWidth, saveDiagramPicture, type DiagramMode } from "../diagram/view";
+import { computed } from "@preact/signals";
+import { diagramBullets, diagramBusLayout, diagramModes, lineKinds, diagramProgress, diagramReady, diagramShown, diagramStopsByCity, diagramWater, diagramWidth, saveDiagramPicture, type DiagramMode } from "../diagram/view";
 import { WIDTH_MAX, WIDTH_MIN } from "../diagram/draw";
 import { t, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
@@ -12,9 +13,6 @@ import { Check, Icon } from "./widgets";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { diagramCities } from "../game/diagramCities";
 import { NO_CITIES } from "../workers/saveFile";
-import { busStopsById } from "../game/world";
-import { stationZone } from "../game/listScope";
-import { zonesLoaded } from "../game/zones";
 import { cityById, isCity } from "../game/cities";
 import { tPlace } from "../i18n/places";
 import { realmName, zoneRealm } from "../game/realms";
@@ -37,25 +35,19 @@ const MODES: { mode: DiagramMode; tip: MessageKey; icon: () => JSX.Element }[] =
     .map((m) => ({ mode: m.diagram.mode, tip: m.diagram.tip, icon: Icon[m.icon] }));
 
 /** T-3360: a toggle per kind of line the network has, when it has more than one kind */
-function ModeButtons() {
-  const has = lineKinds(world.value);
-  if (has.size < 2) return null;
+function ModeButtons({ has }: { has: Set<DiagramMode> }) {
   const on = diagramModes.value;
   return <>{MODES.filter((m) => has.has(m.mode)).map(({ mode, tip, icon: I }) =>
     <button key={mode} type="button" class={"btn icon diagram-mode" + (on[mode] ? " on" : "")} data-tip={t(tip)} aria-label={t(tip)} aria-pressed={on[mode]}
       onClick={() => (diagramModes.value = { ...on, [mode]: !on[mode] })}><I /></button>)}</>;
 }
 
-/** T-3409: the zones with a built station or a stop, by name; a zone chosen before stays listed so it can be unticked */
-function listedCities(): string[] {
-  const w = world.value, out = new Set<string>(diagramCities.value.filter((c) => c !== NO_CITIES));
-  void zonesLoaded.value;
-  if (w) {
-    for (const s of w.save.stations) { if (!s.built) continue; const z = stationZone(s); if (z && isCity(z)) out.add(z); }
-    for (const s of busStopsById(w).values()) { const z = stationZone(s); if (z && isCity(z)) out.add(z); }
-  }
+/** A zone chosen before stays listed so it can be unticked. */
+const listedCities = computed(() => {
+  const out = new Set(diagramStopsByCity.value.keys());
+  for (const c of diagramCities.value) if (c !== NO_CITIES) out.add(c);
   return [...out].sort((a, b) => cityName(a).localeCompare(cityName(b)));
-}
+});
 const cityName = (z: string) => (isCity(z) ? tPlace(z, cityById(z).name) : z);
 
 /** T-3826: the listed cities by realm (the map's regions), each alphabetical; cities in no realm after them, bare */
@@ -72,7 +64,7 @@ function byRealm(cities: string[]): { realms: { id: string; name: string; cities
 
 /** T-3409, T-3826: the cities the diagram is of: a list under its button, every city first (the whole network), then each
  * region with a box (ticked when all its cities are, half lit when some are) and its cities under it when opened */
-function CityChoice() {
+function CityChoice({ cities }: { cities: string[] }) {
   const [open, setOpen] = useState(false);
   /** the regions opened; a list of one region opens on it */
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -86,8 +78,7 @@ function CityChoice() {
     document.addEventListener("keydown", esc, true);
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc, true); };
   }, [open]);
-  const cities = listedCities(), saved = diagramCities.value;
-  if (cities.length < 2 && !saved.length) return null;
+  const saved = diagramCities.value;
   // an empty saved choice is the whole network, shown as every city ticked; [NO_CITIES] is nothing ticked and nothing drawn
   const chosen = saved.includes(NO_CITIES) ? [] : saved.length ? saved : cities;
   const set = (next: string[]) => {
@@ -130,22 +121,18 @@ function CityChoice() {
   </div>;
 }
 
-/** whether the top row has the mode buttons and the cities button, with the divider between them (T-3825) */
-function hasModesAndCities(): boolean {
-  return lineKinds(world.value).size >= 2 && (listedCities().length >= 2 || diagramCities.value.length > 0);
-}
-
 /** T-2161, T-2163: the map's upper left while the diagram is up: the way back to the map (T-2416), the
  * save button, the first layout's loading bar (T-2235, as the demand status's) and the busy tag. */
 export function DiagramTopLeft() {
   const share = diagramProgress.value, kinds = lineKinds(world.value);
+  const cities = listedCities.value, showModes = kinds.size >= 2, showCities = cities.length >= 2 || diagramCities.value.length > 0;
   const canBusLayout = kinds.has("bus") && (kinds.has("train") || kinds.has("tram"));
   return <div class="map-top-left">
     <div class="map-top-row">
       <button type="button" class="btn icon diagram-exit" data-tip={tipKeys(t("diagramButton.showMap"))} aria-label={t("diagramButton.showMap")} onClick={() => (diagramShown.value = false)}><Icon.cross /></button>
-      <ModeButtons />
-      {hasModesAndCities() && <i class="diagram-rule" aria-hidden="true" />}
-      <CityChoice />
+      {showModes && <ModeButtons has={kinds} />}
+      {showModes && showCities && <i class="diagram-rule" aria-hidden="true" />}
+      {showCities && <CityChoice cities={cities} />}
       <button type="button" class={"btn icon diagram-water" + (diagramWater.value ? " on" : "")} data-tip={t("diagramButton.showWater")} aria-label={t("diagramButton.showWater")} aria-pressed={diagramWater.value} onClick={() => (diagramWater.value = !diagramWater.value)}><Icon.waves /></button>
       <button type="button" class={"btn icon diagram-bullets" + (diagramBullets.value ? " on" : "")} data-tip={t("diagramButton.showBullets")} aria-label={t("diagramButton.showBullets")} aria-pressed={diagramBullets.value} onClick={() => (diagramBullets.value = !diagramBullets.value)}><Icon.bullets /></button>
       {canBusLayout && <button type="button" class={"btn icon diagram-bus-layout" + (diagramBusLayout.value ? " on" : "")} data-tip={t("diagramButton.busLayout")} aria-label={t("diagramButton.busLayout")} aria-pressed={diagramBusLayout.value} onClick={() => (diagramBusLayout.value = !diagramBusLayout.value)}><Icon.busLayout /></button>}

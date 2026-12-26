@@ -159,18 +159,19 @@ instant.
 `diagram/cut.ts`, `ui/DiagramButton.tsx` `CityChoice` (T-3409; Anita, 2026-11-19: "they should be redrawn so that they can
 get full precision as if they were the only things in the world. we shouldnt just take the world map and hide the stuff
 outside"). A button on the top row (the cities icon, hover "Choose cities", pressed while cities are chosen; shown when the
-game has stations or stops in two zones or more, or a choice; a thin divider before it when the mode buttons show, T-3825)
+schematic has stops in two zones or more, or a choice; a thin divider before it when the mode buttons show, T-3825)
 opens a list under it: "All cities" first (the whole network, the default), then the regions (the realms the map shows
 and hides as one, `game/realms.ts`, by name; Anita, 2026-11-20), each with a chevron and a tick box: ticked when all its
 listed cities are chosen, a minus when some are, ticking it chooses them all and unticking clears them. Opened, a region
-lists its cities, each zone with a built station or a stop, by name, each with a tick box; a list of one region opens on
-it. Cities in no realm follow the regions, bare. A city is the zone a station is in (`stationZone`, as the Cities tab and
+lists its cities by name, each with a tick box. A city qualifies when a line the whole schematic can draw stops there,
+including a blueprint line. A chosen city stays listed so it can be unticked. A list of one region opens on it.
+Cities in no realm follow the regions, bare. A city is the zone a station is in (`stationZone`, as the Cities tab and
 fares by city). The choice is the game's, kept in the save's header (`schematic`, zone ids; absent for the whole network,
 so older saves open on it); Esc or a click outside closes the list. When the choice changes the camera fits the new
 drawing as it comes (with the spots below), unless the player pans or zooms meanwhile.
 
 - **Adding a neighbour** (T-3826; Anita, 2026-11-20: "i can select new york in the drop down, then just mouse over philly
-  and add it"). With cities chosen, each other city with a built station or stop within `REGION_JOIN_KM` (500 km) of a
+  and add it"). With cities chosen, each other listed city with a qualifying stop within `REGION_JOIN_KM` (500 km) of a
   drawn station has a spot beside the drawing: from the drawn station nearest it, the way the city lies on the ground
   turned as the layout turns that region (a turn, scale and mirroring fitted over its stations), as far as the fit puts
   it but no further than just past the drawn box (6% of its larger side plus 3 pitches), and clear of every drawn station
