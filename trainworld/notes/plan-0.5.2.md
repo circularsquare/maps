@@ -92,7 +92,7 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 **Running or waiting**
 - [ ] T-7914, demand bubbles while a save opens (Anita 12-26): parts A and B (gray early, kept colors on reopening), and mapBlank. **Gray only: early colors on a first opening are T-7919, the update after (Anita 12-26: "ok, option 1").** A second save opened in the same tab keeps the map blank until its figures, as live; the missing check behind that is older and is T-7920. Then T-7915, the smoke's time limit on them. Both go on master, then cherry-picked onto tw/rel052 by the orchestrator.
 - [ ] Held saves `--detours` review (doesn't block).
-- [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; check how long the server keeps the Cloudflare backups (page and README say 7 days, the script's default is 14).
+- [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; the server keeps 7 off-site backups, as the page says (read 12-26, `BACKUP_KEEP=7`).
 - [ ] After T-7914 is in, **the final build at the same time as 8800's; she doesn't need to try it on 8800 first (Anita 12-26)**: `freeze.py build`, `realnet.py resave`, smoke on that build with TW_CORES=4 from the release tree, `perf_bench` both saves with `--leaks`, and `compare` with v0.5.1.1.
 - [ ] First edit on the big save, new and old build at the same moment (publish.md "The full speed test").
 - [ ] Opening three old saves (polska, game-day-324, Korea), live against the release build, one at a time, nothing else running. 12-25 on a development build: 35 > 51 s, 191 > 307 s, 310 > 505 s, which proves nothing. Slower on the release build too: find out why before asking for the yes.
