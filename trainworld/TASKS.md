@@ -675,9 +675,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7899 [P2] {L:track-rework} A crossover's price counts its junctions wherever it's shown (taking, 2026-12-26, agent t7899)
-  - Context: The offer to build a crossover, and the note when Edit stops closes without enough money, add up its track alone (1.3M); the player then pays 20.1M, with two junctions. Also in 0.5.1.1. Found by T-7892's builder, by reading: notes/crossover-price-diagnosis.md.
-  - Goal: Every price shown for a crossover is the price paid
 - T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
   - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
   - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
