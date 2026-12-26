@@ -4,7 +4,7 @@ import { placeLooks, PLACE_STRIDE } from "./linePlace";
 // `networkLines.ts`). Kept free of worker-only imports (`lineBands`, `corridors`, `terminalBays`,
 // `facilityPlace`, `buildingNet`) so main-thread callers never pull worker code into the UI bundle.
 
-import { trackLook } from "../game/trackKinds";
+import { kindOf, TRACK_SPECS, type TrackSpec } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
@@ -15,7 +15,8 @@ import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
 import {
   F_BAD,
   F_BLUEPRINT,
-  F_BUSWAY,
+  BUSWAY_LOOK,
+  F_MONORAIL,
   F_EASE,
   F_HSR,
   F_OFF,
@@ -289,12 +290,22 @@ export function repacked<S extends Strokes>(s: S): S {
   return out as S;
 }
 
+const strokeLooks: Record<number, number> = {
+  [TRACK_SPECS.regular.id]: 0,
+  [TRACK_SPECS.highSpeed.id]: F_HSR,
+  [TRACK_SPECS.streetTram.id]: F_TRAM,
+  [TRACK_SPECS.tram.id]: F_TRAM,
+  [TRACK_SPECS.busway.id]: BUSWAY_LOOK,
+  [TRACK_SPECS.monorail.id]: F_MONORAIL,
+} satisfies Record<TrackSpec["id"], number>;
+export const strokeLook = (kind: number) => strokeLooks[kind];
+
 /** Preview strokes from a route preview polyline, with geometry speed per segment. `placement`
  * marks live-placement track; `member`: its tracks are drawn one by one, the members of a 3+ or
  * wide/spread double piece (T-5171), so its ramp marks are at their centre. */
-export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Float32Array, placement = false, simMarks?: ArrayLike<number>, lane: number | ArrayLike<number> = 255, hsr = false, tram = false, member = false): Strokes {
+export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Float32Array, placement = false, simMarks?: ArrayLike<number>, lane: number | ArrayLike<number> = 255, look = 0, member = false): Strokes {
   const b = new StrokeBuilder();
-  const flags = F_BLUEPRINT | (bad ? F_BAD : 0) | (placement ? F_PLACEMENT : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
+  const flags = F_BLUEPRINT | (bad ? F_BAD : 0) | (placement ? F_PLACEMENT : 0) | look;
   // a negative speed is a step with no track (between parallel tracks, parted pieces, quad pairs, or flyover legs): not drawn
   const spans: [number, number][] = [];
   let from = 0;
@@ -329,7 +340,7 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
 /** One stroke set from a node/pick drag preview, red when it cannot be built; `hsr`: drawn as high-speed track (T-1949) */
 export function previewStrokes(a: PreviewAnswer, hsr = false): Strokes | null {
   if (a.pts.length < 6) return null;
-  return strokesFromPreview(a.pts, !a.ok, a.speeds, false, a.marks, a.lanes ?? 255, hsr, false, !!a.member);
+  return strokesFromPreview(a.pts, !a.ok, a.speeds, false, a.marks, a.lanes ?? 255, hsr ? F_HSR : 0, !!a.member);
 }
 
 /** Parts as a placement preview, red when it cannot be built. */
@@ -400,7 +411,7 @@ export function strokesFromDrawnPiece(
 }
 
 /** Pending edits and the move plan draw their pieces with the look network.ts lays an edge with (built or blueprint, switched off,
- * high speed, tram, busway, its tracks); `pts` are local units, x, y, z each, and `drawn` its sim rails (`addDrawn`). Its
+ * track kind and count); `pts` are local units, x, y, z each, and `drawn` its sim rails (`addDrawn`). Its
  * junction tapers and single-track splits wait for the network. */
 export function strokesFromRows(
   pieces: readonly {
@@ -411,7 +422,7 @@ export function strokesFromRows(
 ): Strokes {
   const b = new StrokeBuilder(false, MIN_SEG_M);
   for (const { pts, row: e, drawn } of pieces) {
-    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (trackLook(e) === "tram" ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0);
+    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | strokeLook(kindOf(e));
     addDrawn(b, pts, e.id, flags, e.tracks, e.kind ?? 0, drawn);
   }
   return b.build();

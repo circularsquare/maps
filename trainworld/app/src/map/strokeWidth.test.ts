@@ -50,8 +50,8 @@ for (const name of fileNames) assert(new RegExp(`\\n  ${name} = `).test(mainText
 const sliceSets = fileNames.filter((name) => new RegExp(`\\n  ${name} = `).test("\n" + body));
 const markFrom = STROKE_VS.indexOf("  vec3 rail ="), markTo = STROKE_VS.indexOf("\n  // T-1125:");
 assert(markFrom > to && markTo > markFrom, "STROKE_VS missing stripe/wire block");
-const StrokeEnd = (w: number, cw: number, lineWidth: number, pairW: number, pairEdge: number, innerGap: number, midCw: number, faint: number, shift: number) =>
-  ({ w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift });
+const StrokeEnd = (w: number, cw: number, lineWidth: number, pairW: number, pairEdge: number, innerGap: number, midCw: number, faint: number, shift: number, trackW: number) =>
+  ({ w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift, trackW });
 const marksClean = STROKE_VS.slice(markFrom, markTo)
   .replace(/^\s*(const float|bool|float|int|vec2|vec3|vec4|StrokeEnd)\s+/gm, "let ")
   .replace(/v_stripe = vec4\([^,]+,\s*mix\(hs0, hs1, u\)\);/g, "v_stripe_hs = mix(hs0, hs1, u);")
@@ -104,7 +104,7 @@ const glsl = {
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   smoothstep, u_wire: 0, u_casing_rgb: 0, u_bp_off_rail: 0, u_bp_rail: 0, u_sel: 0, v_color: 0, swOff: false,
-  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64,
+  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64, BEAM: 1024, monorail: false, u_pillar: 0,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
   u_places: false, u_place_closed: -1, u_place_scale: 0, vec3: () => ({ x: 0, y: 0, z: 0 }),
@@ -661,6 +661,22 @@ assert(partedStripe({ traffic: 1 }) === 0.4 && partedStripe({ traffic: 1 }, 0) =
 assert(partedStripe({ traffic: 1, kind: 1 }) === 0, "lines paint no stripe in colour pass");
 for (const opts of [{ overlay: true }, { blueprint: true }, { ghost: true, kind: 2 }]) {
   assert(partedStripe(opts) === 0.8, `unexpected stripe change for ${JSON.stringify(opts)}`);
+}
+// R38: narrowing the monorail beam must leave both the track and casing at regular track's width and position.
+for (let i = 180; i <= 400; i++) {
+  const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
+  const width = trackRampPx(zoom, 1, 1, false), lt = share * G * width / lineRampPx(zoom, 1, 1);
+  for (const mode of laneModes(t > 0, "rails")) for (const lane of [0, 1]) for (const casing of [0, casingPx(zoom, 1, 1)]) {
+    const base = env({ kind: 0, traffic: 0, z, flags: 0, lane, mode, t, G, lt, width, casing });
+    const rail = drawnOf(base), mono = drawnOf({ ...base, monorail: true });
+    assert(rail ? mono && (mono.flags & quiet.BEAM) && near(mono.w, rail.w) && near(mono.shift, rail.shift) : !mono,
+      `monorail at zoom ${zoom}, lane ${lane}, mode ${mode}, casing ${casing}`);
+    if (!mono) continue;
+    const selected = drawnOf({ ...base, monorail: true, sel: true, u_width: { ...base.u_width, y: 3 } })!;
+    const plain = drawnOf({ ...base, monorail: true, u_casing: 0 })!;
+    assert(near(selected.wire, plain.wire) && near(mono.wire, plain.wire) && near(selected.e0.trackW, plain.e0.trackW),
+      `pillar layout changed with selection or casing at zoom ${zoom}, lane ${lane}, mode ${mode}`);
+  }
 }
 // T-6968: bare track (built, any kind) draws the same in Line and Traffic view at every zoom and lane mode.
 for (const k of kinds) for (let zi = 18; zi <= 40; zi++) {

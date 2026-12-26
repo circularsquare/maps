@@ -7,7 +7,7 @@ import { isTram } from "../game/trackKinds";
 import { LEVEL_MAX, type Level } from "../game/types";
 import { levelOfCode } from "./levelCode";
 import type { TransitMode } from "../game/transitModes";
-import { F_BUSWAY, F_HSR, F_TRAM } from "./networkTypes";
+import { BUSWAY_LOOK, F_HSR, F_LOOK, F_TRAM } from "./networkTypes";
 
 /** T-4400: a kind of line and track's bit in `hidden.modes`. */
 export const MODE_BIT: Readonly<Record<TransitMode, number>> = { train: 1, hsr: 2, tram: 4, bus: 8, ferry: 16 };
@@ -86,7 +86,10 @@ export const lineModesOff = (modes = hidden.modes, levels = hidden.levels) => mo
 /** T-4400: whether every kind in `bits`(`MODE_BIT`) is hidden; false for none known. */
 export const modesHidden = (bits: number) => bits !== 0 && (bits & ~hidden.modes) === 0;
 /** A track stroke's kind (its network.ts flags) as its `MODE_BIT`: a busway is the buses' */
-export const strokeMode = (flags: number) => ((flags & F_BUSWAY) !== 0 ? MODE_BIT.bus : (flags & F_TRAM) !== 0 ? MODE_BIT.tram : (flags & F_HSR) !== 0 ? MODE_BIT.hsr : MODE_BIT.train);
+export const strokeMode = (flags: number) => {
+  const look = flags & F_LOOK;
+  return look === BUSWAY_LOOK ? MODE_BIT.bus : look === F_TRAM ? MODE_BIT.tram : look === F_HSR ? MODE_BIT.hsr : MODE_BIT.train;
+};
 /** A track edge's kind as its `MODE_BIT` (`TrackEdge.kind` 4 a busway, 2 and 3 tram track) */
 export const edgeMode = (e: { hsr?: boolean; kind?: number }) => (e.kind === 4 ? MODE_BIT.bus : isTram(e) ? MODE_BIT.tram : e.hsr ? MODE_BIT.hsr : MODE_BIT.train);
 

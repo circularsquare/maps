@@ -1,7 +1,7 @@
 // Worker-only track edge piece builder, edge diffing/patching, single-lead crossover strokes,
 // and shared network build diagnostics (`netWork`, `netLaps`). Extracted from `network.ts`.
 
-import { trackLook as kindLook } from "../game/trackKinds";
+import { kindOf, trackLook as kindLook } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import type { ClockEdge, ClockState, EdgeRails } from "../workers/protocol";
 import { axisAngle } from "./bandConstants";
@@ -11,12 +11,9 @@ import {
   DrawMap,
   patchEdgeMap,
   F_BLUEPRINT,
-  F_BUSWAY,
   F_FADED,
-  F_HSR,
   F_OFF,
   F_SPLIT,
-  F_TRAM,
   F_TURNBACK,
   LOOK_MASK, RAIL_MASK, railFlags,
   MIN_SEG_M,
@@ -30,6 +27,7 @@ import { trackLook } from "../game/trackShare";
 import { singleSplitEnds, splitValue, type SplitEnd, type SplitState } from "./terminalBays";
 import {
   HALF_GAP_M,
+  strokeLook,
   NO_TRACKS,
   StrokeBuilder,
   offsetsOf,
@@ -603,7 +601,7 @@ export function buildEdges(
     if (e.kind !== 4) for (let slot = 0; slot < e.tracks; slot++) looks.push(trackLook(e, slot, rightHand));
     const looksKey = looks.join(",");
     const look = kindLook(e);
-    const baseFlags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (look === "tram" ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0);
+    const baseFlags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | strokeLook(kindOf(e)) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0);
     const baseFlags0 = baseFlags | (planned.includes(0) ? F_BLUEPRINT : 0);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     let c = cacheEdges.get(e.id);

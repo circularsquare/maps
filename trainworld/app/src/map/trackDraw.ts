@@ -7,7 +7,7 @@ import { distance, money } from "../game/format";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { describeIssues } from "../game/issues";
-import { autoRamp, buildWaysFor, trackSettings, trackType, designSpeed, flyoverSpeed, highSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
+import { autoRamp, buildWaysFor, trackSettings, trackType, designSpeed, flyoverSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing } from "../game/ui";
 import { drawingSpec, TRACK_SPECS } from "../game/trackKinds";
 import { edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
@@ -19,7 +19,7 @@ import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, type Ahead } from "../game/pending";
 import { facing, ghostTangent, laidStrokes, leaveOf, LOCAL_PX, sameRoute, type Leave, type TangentSpec } from "./ghostLocal";
 import type { Strokes } from "./networkTypes";
-import { ghostChevrons, strokesFromPreview } from "./trackStrokes";
+import { ghostChevrons, strokeLook, strokesFromPreview } from "./trackStrokes";
 import { type RealClick, type RealRoute } from "./realSnap";
 import { type StreetClick, type StreetRoute } from "./streetSnap";
 import { touchInput } from "./touch";
@@ -457,7 +457,7 @@ export function drawStandIn(tk: Tools, h: Snap) {
 export function standIn(tk: Tools, sx: number, sy: number, h: Snap, dir: [number, number] | undefined, z: number) {
   const pts = standInPts(sx, sy, h.lx, h.ly, dir, z, heightOf(tk, tk.endOf(h), h.lx, h.ly));
   tk.bent = null;
-  tk.overlay.renderer.setPreview(strokesFromPreview(pts, false, undefined, true, undefined, singleTrack.peek() ? 0 : 255, highSpeed.peek(), tramTrack.peek()));
+  tk.overlay.renderer.setPreview(strokesFromPreview(pts, false, undefined, true, undefined, singleTrack.peek() ? 0 : 255, strokeLook(trackSettings.peek().kind.id)));
   tk.overlay.invalidate();
 }
 
@@ -688,7 +688,7 @@ export function drawGhost(tk: Tools) {
 /** T-5171 (Slice 3): every route preview comes from the sim's unified trial-network evaluator (`preview_route_pieces`),
  * carrying exact per-track polylines, end easing/tapering, spreads, and `member` flags, plus one-way chevrons (`ways`). */
 export function ghostStrokes(a: PreviewAnswer) {
-  const s = strokesFromPreview(a.pts, !a.ok, a.speeds, true, a.marks, a.lanes ?? 255, highSpeed.peek(), tramTrack.peek(), !!a.member);
+  const s = strokesFromPreview(a.pts, !a.ok, a.speeds, true, a.marks, a.lanes ?? 255, strokeLook(trackSettings.peek().kind.id), !!a.member);
   s.chevrons = ghostChevrons(s, a.ways);
   return s;
 }

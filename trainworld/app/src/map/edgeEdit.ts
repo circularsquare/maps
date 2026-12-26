@@ -5,7 +5,7 @@
 // it as one undoable edit, Escape puts the square back. Constructed track cannot be reshaped (SPEC
 // 6.4).
 
-import { trackLook } from "../game/trackKinds";
+import { kindOf } from "../game/trackKinds";
 import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { lngLatToPack, packToLngLat } from "../game/coords";
@@ -19,7 +19,7 @@ import type { PiInput } from "../workers/protocol";
 import type { Level, TrackEdge } from "../game/types";
 import { toLocal } from "./geo";
 import { live } from "./live";
-import { strokesFromPreview } from "./trackStrokes";
+import { strokeLook, strokesFromPreview } from "./trackStrokes";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { marksLayer, placeAt } from "./screenPlace";
@@ -56,7 +56,7 @@ export function parseEdgePis(d: Float64Array): EdgePi[] {
 const toInput = (p: EdgePi): PiInput => ({ x: p.x, y: p.y, level: p.level as Level, radius: p.radius });
 
 function edgePreviewStrokes(a: PreviewAnswer, bad: boolean, d: TrackEdge | undefined) {
-  return strokesFromPreview(a.pts, bad, a.speeds, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), !!d?.hsr, trackLook(d ?? {}) === "tram", !!a.member);
+  return strokesFromPreview(a.pts, bad, a.speeds, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), strokeLook(kindOf(d ?? {})), !!a.member);
 }
 
 export class EdgeEditor {

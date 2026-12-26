@@ -47,8 +47,11 @@ export const F_TRAM = 4096;
 /** Single track splitting through a station (T-3212), and lines over it: its lanes widen the stroke
  * only as double track grows into two tracks, so zoomed out it stays single track's width. */
 export const F_SPLIT = 8192;
-/** T-3378: a busway (always with `F_TRAM`): a road's grey, one dashed centre line in place of the wires. */
+// The three bits encode one look. A busway uses both the tram and busway bits.
 export const F_BUSWAY = 16384;
+export const F_MONORAIL = F_BUSWAY;
+export const F_LOOK = F_HSR | F_TRAM | F_BUSWAY;
+export const BUSWAY_LOOK = F_TRAM | F_BUSWAY;
 /** T-6137: Direction-view track looks packed into bits 16-21 of `a_flags` (above `F_HOLE`, float32-exact below 2^24):
  * two 3-bit looks, L (bits 16-18) and R (bits 19-21), each way (1 a to b, 2 b to a, 3 both) plus 4 when player-set; 0 none. */
 export const LOOK_SHIFT = 16;

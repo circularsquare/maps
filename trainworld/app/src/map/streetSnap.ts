@@ -16,6 +16,7 @@ import type { FromRouter, ToRouter } from "../workers/realRoute.worker";
 import type { Level } from "../game/types";
 import { metresBetween } from "../game/frame";
 import type { Overlay } from "./overlay";
+import { F_TRAM } from "./networkTypes";
 import { strokesFromPreview } from "./trackStrokes";
 import { toLocal, unitPerPxAt } from "./geo";
 import { BusRoads, railRoad, type BusRefusal } from "./busRoads";
@@ -354,7 +355,7 @@ export class StreetSnap {
     if (this.shown?.kind === "route") this.show(null);
     this.display(s, "red", why);
     const [ax, ay] = toLocal(this.from![0], this.from![1]), [bx, by] = toLocal(s.lng, s.lat);
-    this.overlay.renderer.setPreview(strokesFromPreview(new Float32Array([ax, ay, 0, bx, by, 0]), true, undefined, true, undefined, 255, false, true));
+    this.overlay.renderer.setPreview(strokesFromPreview(new Float32Array([ax, ay, 0, bx, by, 0]), true, undefined, true, undefined, 255, F_TRAM));
     this.overlay.invalidate();
   }
 
@@ -394,7 +395,7 @@ export class StreetSnap {
     // the street's line stands in until the fit is ready, unless a fitted route already shows
     if (this.shown?.kind !== "route") {
       this.display(s, "line");
-      this.overlay.renderer.setPreview(strokesFromPreview(this.ghostPts(s.line), false, undefined, true, undefined, 255, false, true));
+      this.overlay.renderer.setPreview(strokesFromPreview(this.ghostPts(s.line), false, undefined, true, undefined, 255, F_TRAM));
       this.overlay.invalidate();
     }
     this.fit(s);

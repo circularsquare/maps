@@ -10,7 +10,7 @@ import type { PreviewAnswer } from "../workers/clockClient";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { getWorldFrame } from "../game/cities";
 import { toLngLat, toLocal } from "./geo";
-import { strokesFromPreview } from "./trackStrokes";
+import { strokeLook, strokesFromPreview } from "./trackStrokes";
 
 type Sim = typeof import("../wasm/track/sim");
 let sim: Sim | null = null;
@@ -176,6 +176,5 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
 
 /** A laid ghost's strokes: drawn from the sim's laid tracks (`ghost_tangent`). */
 export function laidStrokes(a: PreviewAnswer, s: TangentSpec) {
-  const look = trackLook(s);
-  return strokesFromPreview(a.pts, !a.ok, a.speeds, true, undefined, a.lanes ?? (s.tracks === 1 ? 0 : 255), look === "hsr", look === "tram", !!a.member);
+  return strokesFromPreview(a.pts, !a.ok, a.speeds, true, undefined, a.lanes ?? (s.tracks === 1 ? 0 : 255), strokeLook(s.kind), !!a.member);
 }
