@@ -28,6 +28,8 @@ People in the richer places of a country make more of its faraway trips, people 
 - **A place with no line** (added after the table was made) takes the `makes` of the nearest listed place in its country, and the run prints its name. A country
   with no line at all: 1. No lookup of regions and no new check. Tried on every listed place: half are within 0.1% of their nearest neighbour, one in seven is over
   10% off. A big new place can get its own line later.
+- **One lookup for both columns**: a function that takes a place's id, country and centre and the column's name (`makes`, `makes_abroad`), which `border_fit.py` can call
+  too, so landing F adds no second one.
 - `domestic_rates` already runs for every row on every run, so this needs no new row pass and no zone file.
 - `registry.json`, the rule and its hash don't change. The table is no input of the Rust packer: it must not enter the build key or the per-row
   inputs record, or a one-line fix would rebuild every row.
