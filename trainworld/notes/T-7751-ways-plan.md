@@ -35,7 +35,7 @@ No tree had `oneway.rs` changed on 12-25.
 
 ## Tests
 
-Steps added to `a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back` (`wasm/oneway_tests.rs`, R34's test), no new test: the scene in the table. The row for one way still says the line stops; the row for both ways is empty, from `track_way_effects` and from `oneway_effects_many`; the line runs after the change. If that test's scene can't hold it, stop and say so.
+Steps added to `a_line_with_no_other_way_breaks_it_naming_the_line` (`wasm/oneway_tests.rs`), no new test: its line is already broken by one-way track. Then ask about both ways: no rows, from `track_way_effects` and from `oneway_effects_many`; set both ways: the line runs. If that test's scene can't hold it, stop and say so.
 Then `agent_cargo.py test --full` and the typecheck, and one game run: the same scene, a click on the track, both ways: no dialog, the line runs. A screenshot.
 No changelog item: too small, and the dialog's other cases are as they were. Rule rows: 0.
 Goals: none less true.
