@@ -16,9 +16,10 @@ export interface Traits {
   /** Sets the Simple schedule of the line it names: nothing on an Exact line, which keeps that schedule for going back
    * (clockEdits `apply`) */
   simple?: true;
-  /** Changes only what a station or line is called (asked before it is applied): no train's run changes, and the network
-   * drawn has no names. "when": by the op's content (clockDemand `nameOnly`) */
+  /** Rows and the edit word cover the change without rebuilding the network. "when": by content (clockDemand `nameOnly`) */
   nameOnly?: true | "when";
+  /** The panel can answer from the same patch as a map click. */
+  patchFirst?: true;
   /** Its panel and list entries are all in the rows: they go before the full state, and the answer with them (T-4147) */
   rowsFirst?: true;
   /** Turnbacks may leave blueprint crossovers to finalize outside Edit stops. The panel can answer from rows alone. */
@@ -67,7 +68,7 @@ export const TRAITS: Record<OpName, Traits> = {
   moveNode: { replayable: true },
   addPoint: { replayable: true },
   moveNodes: { replayable: true },
-  edgesLevel: {},
+  edgesLevel: { patchFirst: true },
   edgesKind: {},
   rebuild: BUILD,
   removePieces: { replayable: true },
@@ -95,7 +96,7 @@ export const TRAITS: Record<OpName, Traits> = {
   unbindAll: {},
   stationTracks: {},
   stationWay: {},
-  platformEdges: {},
+  platformEdges: { patchFirst: true },
   upgradeLegacyStation: {},
   upgradeAllLegacyStations: {},
   removeStation: { replayable: true },
@@ -163,7 +164,7 @@ export const TRAITS: Record<OpName, Traits> = {
   removeDailyTrain: { ...SERVICE, ...TRAINS },
   moveDailyTrain: { ...SERVICE, ...TRAINS },
   setDailyWeekendSame: { ...SERVICE, ...TRAINS },
-  lineLook: { nameOnly: "when", rowsFirst: true, demand: "neutral" },
+  lineLook: { ...NAME, demand: "neutral" },
   removeLine: { demand: "wide" },
   lineCars: { ...LINE_ROWS, ...TRAINS },
   lineFast: LINE_ROWS,

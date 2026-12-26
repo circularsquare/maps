@@ -963,6 +963,8 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   // `r.phases` is the rows' own array (T-1540), never transferred: a copy goes where it is wanted.
   s.render = { phases: NO_PHASES, meta: NO_META, samples: NO_SAMPLES, lineTable: NO_PHASES };
   if (service && running === runningLines && posted.net) {
+    // A light state can change which lines share a colour in the diagram.
+    if (diagramIn) diagramIn.lines = s.lines;
     s.service = true;
     s.ms = [t1 - t0, 0];
     cs.timing.state = t1 - t0;

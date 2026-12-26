@@ -736,6 +736,8 @@ export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: n
 export interface PatchLine { id: number; path: number[]; back?: number[]; broken?: true; ok?: boolean; running?: boolean }
 /** T-4145: what an applied edit changed, as the page draws it (ids are the ones drawn now unless said); every part optional */
 export interface EditWord {
+  picture?: { id: number; data: Float64Array };
+  canRedo?: boolean;
   /** a rail line's strokes now draw these edges (its plan's path and its return run's); null: the line is gone */
   lines?: { line: number; edges: Uint32Array | null }[];
   /** edges not drawn (their track and the line strokes on them) until the next network */
@@ -750,6 +752,17 @@ export interface EditWord {
   charge?: number;
   /** T-4181: an undo right after takes back less than this edit, or nothing: none is drawn at that undo's click */
   noUndo?: true;
+}
+
+/** Both ends must compare the next network against the colour already drawn, even when undo restores the original. */
+export function applyColours(net: Pick<NetworkBuffers, "lineColours"> | null, word: EditWord) {
+  if (!net || !word.colours) return;
+  // The GPU upload compares against the previous array by identity and then by bytes.
+  net.lineColours = net.lineColours.slice();
+  for (const { line, rgb } of word.colours) {
+    const at = line * 4;
+    if (net.lineColours[at + 3]) net.lineColours.set(rgb, at);
+  }
 }
 
 /** T-5054: counts and US$M costs returned by `finalize_line_crossovers`. */

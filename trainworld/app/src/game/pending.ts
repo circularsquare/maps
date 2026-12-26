@@ -11,6 +11,7 @@
 import { computed, signal } from "@preact/signals";
 import type { EdgeLook, EditOp, EditWord, MapPatch, StationBox } from "../workers/protocol";
 import { TRAITS } from "../workers/editTraits";
+import { clearPicture, takePicture } from "./stationPicture";
 import type { DrawnEdge, NetworkBuffers, Strokes } from "../map/networkTypes";
 import { movedBox, movedRawStations, type RawStations } from "../map/lineAhead";
 import { anchor, anchorShift, type Anchor } from "../map/geo";
@@ -422,6 +423,13 @@ export function pendingWord(seq: number, word: EditWord, upTo: number, noNet = f
   const e = entries.find((x) => x.seq === seq);
   if (!e) return;
   const fromWord = wordShow(word);
+  if (word.picture) takePicture(word.picture.id, word.picture.data);
+  if (word.canRedo !== undefined) {
+    fromWord.fields = new Map<string, Record<string, unknown>>([
+      ["history", { canUndo: !word.noUndo, canRedo: word.canRedo }],
+      ["pick", { patched: !!patch }],
+    ]);
+  }
   // Even an empty patch lets clicks proceed without waiting for a network.
   if (patch) e.run = undefined;
   const records = patch && changesRows(patch) ? patch : undefined;
@@ -512,6 +520,7 @@ export function pendingTaken(upTo: number, what: { net?: NetworkBuffers; rows?: 
 
 /** No pending edit can carry over to a new game or survive the loss of the model. */
 export function pendingClear() {
+  clearPicture();
   last = null;
   pendingListener?.(true);
   if (!entries.length) return;

@@ -45,6 +45,8 @@ import { ChargeShareTracker } from "./clockShares";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet } from "../map/networkEval";
 import type { NetworkBuffers } from "../map/networkTypes";
+import { applyColours } from "./protocolState";
+import { pictureRequest, takePicture } from "../game/stationPicture";
 import { setDrawParams } from "../map/trackStrokes";
 import { anchor, anchorShift, anchorWanted, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
 import { workerText } from "../game/loadText";
@@ -1351,6 +1353,7 @@ export class ClockClient {
       }
       case "applied": {
         const { seq, word, upTo, patch } = msg;
+        applyColours(this.lastNet, word);
         const before = patch ? clickWorld() : null;
         pendingWord(seq, word, upTo, !!msg.noNet, this.takePatch(upTo, patch));
         if (patch) this.shares.noteApplied(seq, upTo, before, clickWorld());
@@ -1495,7 +1498,12 @@ export class ClockClient {
     const at = performance.now();
     this.sent.set(seq, { what: q.what, at });
     if (poll) this.pollsOut.set(seq, at);
-    const p = new Promise<Float64Array>((res) => this.queries.set(seq, res));
+    // Deferred messages can deliver a newer edit before a query's promise callback runs.
+    const picture = q.what === "stationPicture" ? pictureRequest() : undefined;
+    const p = new Promise<Float64Array>((res) => this.queries.set(seq, q.what === "stationPicture" && picture?.node === q.node ? (data) => {
+      takePicture(picture.id, data);
+      res(data);
+    } : res));
     if (key) {
       const read = { posts: this.posts, at, p };
       this.readsOut.set(key, read);
@@ -1561,7 +1569,7 @@ export class ClockClient {
    * the map, answered once the tools' map holds it (its patch), before `world` does. `game`: the `gameStamp` it was made under,
    * for an edit sent later than made (T-3734); else the one now (T-4214: every edit is refused in a game it was not made in). */
   edit(op: EditOp, early: boolean | "rows" | "click" = false, game?: number): Promise<EditAnswer> {
-    const seq = ++this.seq, stamp = { game: game ?? gameStamp.peek(), sent: performance.timeOrigin + performance.now() };
+    const seq = ++this.seq, stamp = { game: game ?? gameStamp.peek(), sent: performance.timeOrigin + performance.now(), picture: pictureRequest() };
     // T-4145: an undo names the newest edit still out, so it takes back nothing when that one is refused
     if ((op.op === "undo" || op.op === "redo") && op.after === undefined && this.pending.size) op = { ...op, after: Math.max(...this.pending.keys()) };
     pendingSent(seq, op, this.pending.size === 0, early === "rows");

@@ -18,8 +18,19 @@ export function rowsFirst(op: EditOp): boolean {
 
 const rgbOf = (c: number): [number, number, number] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 /** A copy drawn on its source's edges in its source's colour, and a new colour on the line, before the network. */
-export function lineWord(api: TrackApi, op: EditOp, answer: Applied, _posted: Posted): Partial<EditWord> | undefined {
+export function lineWord(api: TrackApi, op: EditOp, answer: Applied, posted: Posted): Partial<EditWord> | undefined {
   if (answer.r !== 0) return undefined;
+  if ((op.op === "undo" || op.op === "redo") && posted.net) {
+    const edited = api.peek_edited_lines(), was = posted.net.lineColours;
+    const colours: NonNullable<EditWord["colours"]> = [];
+    for (const line of edited[0] === 0xffffffff ? posted.lines.keys() : edited) {
+      const at = line * 4;
+      if (!was[at + 3] || !api.line_exists(line)) continue;
+      const next = rgbOf(api.line_colour(line));
+      if (next.some((v, i) => v !== was[at + i])) colours.push({ line, rgb: next });
+    }
+    return colours.length ? { colours } : undefined;
+  }
   if (op.op === "lineLook" && op.colour !== undefined) return { colours: [{ line: op.line, rgb: rgb(op.colour) }] };
   if (op.op === "copyLine" && answer.line !== undefined) {
     const id = answer.line;

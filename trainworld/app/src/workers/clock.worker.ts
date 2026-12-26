@@ -33,6 +33,7 @@ import { setBetaChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
+import { applyColours } from "./protocolState";
 import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
 import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
 import { apply, copyLineShape, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
@@ -777,8 +778,11 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
   // T-4170: and whether a network follows (`later`'s `net` below: none for a service edit or a rename sent as rows)
-  const noNet = service || (named && !msg.early && !msg.rows && rowsCanGo());
   const word = wordAfter(a, op, applied, posted, before, charge);
+  // A copy still being drawn ahead needs its colour until the shared network arrives.
+  const noNet = service || (named && !msg.early && !msg.rows && rowsCanGo() && !followUp?.ask.net);
+  // Redo can arrive before undo's network. Compare against the colour sent with its word.
+  applyColours(posted.net, word);
   // T-4214: and the records it touched, which the page patches the map its tools click on with (none for an edit whose
   // network is not drawn, a service edit's, a rename's or a stop click's: no click waits for a stop click, and its rows
   // follow at once)
@@ -791,6 +795,12 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   cs.timing.patch = performance.now() - tP;
   if (!patch) cs.timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !skipPatch) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
+  const picture = msg.picture;
+  if (patch && picture && (patch.nodes.some(n => picture.stations.includes(n.id)) || patch.goneNodes.some(id => picture.stations.includes(id)))) {
+    word.picture = { id: picture.id, data: new Float64Array(a.station_picture(picture.node)) };
+  }
+  const patchFirst = !!patch && TRAITS[op.op].patchFirst;
+  if (patchFirst) word.canRedo = a.can_redo();
   send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
   crossoverOffer = readOffer();
   markEdited();
@@ -832,7 +842,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // A map click's patched edit (`click`: a station, a delete, a Construct) is answered now: the map the tools pick on
   // holds it, and paid edits require a non-empty rail patch so `chargeShares` reads an exact patched click-world pair
   // (empty patches and bus/BRT/building edits wait cleanly for their own full state).
-  const patched = !!patch && !!msg.click && (charge <= 0 || patch.edges.length + patch.nodes.length > 0) && !early && !panelRows && !stops;
+  const patched = !!patch && (msg.click || patchFirst) && (charge <= 0 || patch.edges.length + patch.nodes.length > 0) && !early && !panelRows && !stops;
   if (patched) answer();
   // T-1407: the state, the trips and the boarding hour (and the answer, so the world is up to
   // date when it arrives) after the previews asked meanwhile

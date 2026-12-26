@@ -405,8 +405,7 @@ export function keptStops(a: TrackApi): KeepInput[] {
   return list;
 }
 export const forgetKeeps = () => { keepsRead = null; nodeArr = null; };
-/** T-3793: an edit that changes only what a station or line is called (asked before it is applied): no train's run
- * changes, and the network drawn has no names in it. T-4147: and a new line with no stops. */
+/** Names, badges and colours change no train's run. The edit word carries the only change to the drawn network. */
 export function nameOnly(op: EditOp): boolean {
   const t = TRAITS[op.op].nameOnly;
   return t === "when" ? nameOnlyWhen(op) : !!t;
@@ -419,7 +418,6 @@ function nameOnlyWhen(op: EditOp): boolean {
     case "stationProps": return op.platform === stateRows.nodeRow(op.node)?.platform;
     // T-4147: a line with no stops draws nothing and carries no train, so its list entry needs only the rows
     case "addLine": return op.stops.length === 0;
-    case "lineLook": return op.colour === undefined && op.letter === undefined;
     default: return false;
   }
 }

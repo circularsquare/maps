@@ -4,7 +4,7 @@ import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMoney";
-import { barPick, bpPicked, constructAllKeyed, type ConstructSelection, enableAll, limitPieces, kindPicked, levelPicked, offTotals, removePicked, switchPicked } from "../game/blueprintPick";
+import { barPick, bpPicked, constructAllKeyed, type ConstructSelection, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickWorld, removePicked, switchPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, tramOffered } from "../game/rebuild";
 import { busUpkeepDay, moneyState } from "../game/money";
@@ -13,6 +13,7 @@ import { tool } from "../game/ui";
 import type { BlueprintItem } from "../game/types";
 import { constructBlueprints, constructPick } from "../game/lineActions";
 import { edit, world } from "../game/world";
+import { shown } from "../game/pending";
 import { tipGrid, tipKeys } from "./tip";
 import { heldPlatformVersion, quoteMoney, useConstructQuote, useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
 import { blueprintParts, bpHover, switchRow, type BpPart } from "../game/blueprintStretches";
@@ -180,8 +181,8 @@ export function BlueprintControls() {
           {quote && <><ConstructTotal total={total} estimate={quote.estimate} /><OffCost cost={quote.offCost} /></>}
         </span>
         <div class="group">
-          <button class="btn icon" data-tip={tipKeys(t("blueprint.undoTip"))} aria-label={t("blueprint.undo")} disabled={!w?.canUndo} onClick={() => void undo()}><Icon.undo /></button>
-          <button class="btn icon" data-tip={tipKeys(t("blueprint.redoTip"))} aria-label={t("blueprint.redo")} disabled={!w?.canRedo} onClick={() => void redo()}><Icon.redo /></button>
+          <button class="btn icon" data-tip={tipKeys(t("blueprint.undoTip"))} aria-label={t("blueprint.undo")} disabled={!shown("history", "canUndo", w?.canUndo)} onClick={() => void undo()}><Icon.undo /></button>
+          <button class="btn icon" data-tip={tipKeys(t("blueprint.redoTip"))} aria-label={t("blueprint.redo")} disabled={!shown("history", "canRedo", w?.canRedo)} onClick={() => void redo()}><Icon.redo /></button>
         </div>
       </div>
       {m && upkeep > 0 && (
@@ -230,7 +231,7 @@ function ConstructPick({ pick }: { pick: ConstructSelection }) {
 /** T-3525: the speed limit for every picked piece but a crossover, one edit and one undo; T-3746: while plain
  * selecting too, one piece included, since the track panel has no controls. */
 function PickLimit() {
-  const p = bpPicked.value, w = world.value;
+  const p = bpPicked.value, w = pickWorld.value;
   const pieces = withShown(useMemo(() => limitPieces(p), [p, w]));
   const { value, on, toggle, step } = usePieceLimit(pieces);
   if (!pieces.length) return null;
@@ -281,8 +282,7 @@ export function BlueprintBar() {
   const m = moneyState.value, w = world.value;
   let upkeep = 0;
   if (m && w && s.edges > 0) {
-    const picked = new Set(bpPicked.value.edges);
-    for (const e of w.edges) if (picked.has(e.id)) upkeep += edgeUpkeepHere(w, { ...e, built: true, plannedSlots: undefined }, m);
+    for (const e of limitPieces(bpPicked.value)) upkeep += edgeUpkeepHere(w, { ...e, built: true, plannedSlots: undefined }, m);
   }
   const lengthTip = m ? `${t("blueprint.lengthTip")}\n${tipGrid([[t("trackInspector.upkeep"), t("inspector.perDay", { value: money(upkeep) })]])}` : t("blueprint.lengthTip");
   return (

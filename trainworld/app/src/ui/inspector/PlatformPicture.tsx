@@ -18,49 +18,20 @@ import { sortLines } from "../../game/placeLineOrder";
 import type { LineInput, StationInput } from "../../game/types";
 import { clearBadNotice, edit, say, stationsById, world } from "../../game/world";
 import { refreshBlueprintQuote } from "../../game/quotes";
+import { useStationPicture, type Group, type Picture, type Row } from "../../game/stationPicture";
+export type { Picture } from "../../game/stationPicture";
 import type { EditOp } from "../../workers/protocol";
 import { touchInput } from "../../map/touch";
 import { directionRow, pickPictureTrack, useAddTrack } from "../TrackPicture";
-import { useClockQuery } from "../useClockQuery";
+import { useClockRead } from "../useClockQuery";
 import { Chip } from "../widgets";
 import { useRef, useState } from "preact/hooks";
 
-/** `edges` (T-3977): its platform's edge above the track (bits 0-1) and below it (bits 2-3), each 0 none, 1 boarding and disembarking,
- * 2 boarding only, 3 disembarking only, as Construct will leave them; `held` (T-4829): the edge above (bit 0) and below (bit 1)
- * that a constructed station lays or takes away only at Construct; `edgePrice` (T-4998): US$M Construct will add if the missing edge is added */
-interface Row { piece: number; key: number; slot: number; way: 1 | 2 | 3; platform: number; x: number; y: number; edges: number; held: number; edgePrice: number; lines: number[] }
-/** `station` -1: none yet (the pair beside); `kind` 0 a station by its node's axis, 3 by track, 1 or 2
- * where a station would go (on node `id`, on piece `id`); `moves` (T-5444): its platforms may move between its tracks,
- * as the sim's `move_platform` takes them; `price` US$M a constructed station pays for its second platform */
-interface Group { station: number; kind: number; moves: boolean; id: number; price: number; rows: Row[] }
-export interface Picture { right: number; groups: Group[] }
-
-function parse(d: Float64Array): Picture | null {
-  if (d.length < 2) return null;
-  const groups: Group[] = [];
-  let k = 2;
-  for (let g = 0; g < d[1]; g++) {
-    const group: Group = { station: d[k], kind: d[k + 1] & 3, moves: (d[k + 1] & 4) > 0, id: d[k + 2], price: d[k + 3], rows: [] };
-    const n = d[k + 4];
-    k += 5;
-    for (let r = 0; r < n; r++) {
-      const start = k + 11, end = start + d[k + 7];
-      group.rows.push({ piece: d[k], key: d[k + 1], way: d[k + 2] as Row["way"], platform: d[k + 3], x: d[k + 4], y: d[k + 5],
-        edges: d[k + 8] & 15, held: d[k + 8] >> 4, edgePrice: d[k + 9], slot: d[k + 10], lines: Array.from(d.subarray(start, end)) });
-      k = end;
-    }
-    groups.push(group);
-  }
-  return k === d.length ? { right: d[0], groups } : null;
-}
-
 /** The picture of station `node`, asked again after each edit. */
 export function usePicture(node: number | null): Picture | null {
-  return useClockQuery(node === null ? null : { what: "stationPicture", node }, [node, world.value?.version], parse);
+  useClockRead(node === null ? null : { what: "stationPicture", node }, [node, world.value?.version]);
+  return useStationPicture(node);
 }
-
-/** The stations a picture shows: the station and its twin on the pair beside. */
-export const pictureStations = (p: Picture) => p.groups.filter((g) => g.station >= 0).map((g) => String(g.station));
 
 /** T-4829: a station (its stop nodes, `stationNodes`) has platform edges that change only when it is constructed. */
 export const pictureHeld = (p: Picture, nodes: string[]) => p.groups.some((g) => nodes.includes(String(g.station)) && g.rows.some((r) => r.held));
@@ -103,7 +74,10 @@ function UseMark({ state, edge }: { state: number; edge: 0 | 1 }) {
 /** A platform change sent quietly, so a refusal can name the line that needs the platform. */
 async function change(op: EditOp): Promise<void> {
   const a = await edit(op, true);
-  if (a.ok) { clearBadNotice(); refreshBlueprintQuote(); }
+  if (a.ok) {
+    clearBadNotice();
+    if (op.op !== "platformEdges") refreshBlueprintQuote();
+  }
   else if (a.issues.length) say(platformRefusal(a.issues), true);
 }
 

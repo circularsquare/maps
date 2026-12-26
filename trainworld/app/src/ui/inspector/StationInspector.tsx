@@ -48,7 +48,7 @@ import { ComplexMap } from "./ComplexMap";
 import { ClosestStations } from "./ClosestStations";
 import { PurposeSplit } from "./PurposeSplit";
 import { StationUpgrades, TerminalButton } from "./StationUpgrades";
-import { PlatformPicture, pictureHeld, pictureStations, usePicture, type Picture } from "./PlatformPicture";
+import { PlatformPicture, pictureHeld, usePicture, type Picture } from "./PlatformPicture";
 import { scheduleShown } from "./SchedulePanel";
 import { DeparturesToday, hasRunningAt, linesAt as timetableLinesAt, timetableNodes } from "./StationTimetable";
 import { FareZoneRow } from "../FareZoneParts";
@@ -230,7 +230,7 @@ export function StationInspector({ id }: { id: string }) {
   // T-4146: its figures as edited, before the world holds them
   const s = s0 ? shownStation(s0) : null;
   // (the answer kept from the station shown before is not this one's)
-  const pic = asked && s && !s.port && !s.brt && asked.groups.some((g) => g.station === s.num) ? asked : null;
+  const pic = asked && s && !s.port && !s.brt && asked.stations.includes(s.num) ? asked : null;
   // T-3964: a joined station's lines stop at any of its stop nodes
   const nodes = s0 ? stationNodes(id) : [];
   const hasFacePlan = !!(pic && pictureHeld(pic, nodes));
@@ -239,7 +239,6 @@ export function StationInspector({ id }: { id: string }) {
     if (!w || !s || !pic) return;
     if (s.built && hasFacePlan) {
       heldPlatformVersion.value = w.version;
-      refreshBlueprintQuote();
     } else if (heldPlatformVersion.peek() === w.version) {
       heldPlatformVersion.value = -1;
     }
@@ -257,7 +256,7 @@ export function StationInspector({ id }: { id: string }) {
   const members = complexOf(id);
   const asComplex = members.length > 1 && inComplexView(id);
   // T-3964: a complex that is this station and its twin on quad's other pair shows their picture too
-  const twins = asComplex && !!pic && members.every((m) => pictureStations(pic).includes(m));
+  const twins = asComplex && !!pic && members.every((m) => pic.stations.includes(Number(m)));
   const lines = nodes.length > 1 ? [...new Set(nodes.flatMap((m) => linesAt(m)))] : linesAt(id);
   // T-4146: the platform drawn and shown at its new length at the click (map/stationAhead.ts); what it costs comes off with the worker's word
   const props = (platform: number, name = s.name) => edit({ op: "stationProps", node: s.num, platform, name }).then((a) => a.ok);

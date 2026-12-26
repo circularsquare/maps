@@ -25,6 +25,11 @@ export function useFirstAsk(): (target?: unknown) => boolean {
  * is given, and null in between. */
 export function useClockQuery<T>(req: ClockQuery | null, deps: unknown[], parse: (d: Float64Array) => T, reset = false): T | null {
   const [got, set] = useState<{ deps: unknown[]; value: T } | null>(null);
+  useClockRead(req, deps, (d) => set({ deps, value: parse(d) }));
+  return got && (!reset || deps.every((d, i) => d === got.deps[i])) ? got.value : null;
+}
+
+export function useClockRead(req: ClockQuery | null, deps: unknown[], take?: (data: Float64Array) => void) {
   const first = useFirstAsk();
   useEffect(() => {
     if (!req) return;
@@ -34,13 +39,12 @@ export function useClockQuery<T>(req: ClockQuery | null, deps: unknown[], parse:
       void queryClock(req, false, () => on, first()).then((d) => {
         if (!on || !d) return;
         clearTimeout(timer);
-        set({ deps, value: parse(d) });
+        take?.(d);
       });
     };
     send();
     return () => { on = false; clearTimeout(timer); };
   }, deps);
-  return got && (!reset || deps.every((d, i) => d === got.deps[i])) ? got.value : null;
 }
 
 /** The latest answer of `ask`, asked again when `deps` change; null until one comes. A null answer

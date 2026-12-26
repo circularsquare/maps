@@ -230,9 +230,12 @@ Web first, so it can be shared as a link.
   agree [T-4506] (clockPatch.ts `patchOutside`). Each state read makes the same test first, since a road tile prices
   track as it lands while its burst's patch waits for the burst's end [T-4534]; since the last state posted, not the
   last read, as a read whose state was dropped for an edit between its pieces leaves the page its patches [T-4363].
-  A station or delete clicked on the map (`edit`'s "click") whose edit was patched and cost nothing is answered right
-  after its word; any other edit once `world` holds it, as before; a paid one after its state, whose world its money's
-  split is read off. **Blueprint track, stations, track deletes, line deletes and line copies are applied from what they touch** [T-4272, T-6559, T-6567, T-7238]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
+  A station or delete clicked on the map, a platform side change and a blueprint level change can answer with the patch.
+  Paid edits need rail records for the money split. The panel gets the station picture or the picked levels and the undo
+  controls with the patch. A patch touching any station in the open picture, including undo or redo, brings a new
+  picture. The inspector keeps the latest picture from a patch or query until it closes. Replies for a closed inspector
+  expire with it. The blueprint price waits for a pause after the state arrives [T-7738].
+  **Blueprint track, stations, track deletes, line deletes and line copies are applied from what they touch** [T-4272, T-6559, T-6567, T-7238]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
   on the undo history and is answered at once (`commit_local`). Services follow the answer. When nothing running trains
   read changed, trips and boarding stay as they were; the undo and redo of such an edit are answered the same way
@@ -321,7 +324,10 @@ Web first, so it can be shared as a link.
   rebuilds no demand layers (`worldIsRows`) [T-3159]. **A name edit's rows go first too** (`nameOnly`: a station,
   complex or line renamed, a station bound): rows, then the answer, then a state at once, unheld, with no trips and
   the renderer's network left as it is (a train count's kind, the schematic's graph sent again for its names), since
-  the network drawn has no names and no train's run changed [T-3793, T-3803]. The clicks wait in the page in order (`queueStopEdit` in
+  the network drawn has no names and no train's run changed [T-3793, T-3803]. Line colours and badges follow the same
+  rule. The diagram takes the new line rows. The worker and page both apply colours from edit words to the last posted
+  network, including the changed colours on undo and redo.
+  The clicks wait in the page in order (`queueStopEdit` in
   game/world.ts), each holding its line and game stamp from the click; a plain click goes at once by station
   (`toggleStop`, `sendStopEdit`: the worker takes the station out when it is a stop, else puts it in where
   `TrackApi::add_stop` fits it), still counted with the queue so what waits for clicks waits for it [T-4114]: stop editing ending sends them all (the busy

@@ -11,7 +11,7 @@ import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import { setOneWays, setTrackWays } from "./oneWay";
 import { confirmRemove, hasBlueprint, isBigDelete, lineEffects, removalEffects, trackBuilt, type LineEffects } from "./remove";
-import { editsSentCount } from "./pending";
+import { editsSentCount, shown } from "./pending";
 import type { Level, TrackEdge, WorldView } from "./types";
 import { checkPatches, edgeOf, sameBuilt, worldDiff } from "./worldDiff";
 import { ask, asksOneTrack, buildLevel, display, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
@@ -326,10 +326,18 @@ export function oneWayPieces(p: BpPicked): TrackEdge[] {
   return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id) && e.tracks === 1);
 }
 
-/** T-3525: the picked pieces for the speed limit control. */
-export function limitPieces(p: BpPicked): TrackEdge[] {
-  const picked = new Set(p.edges);
-  return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id));
+// A second keyboard step can arrive before the first one's world.
+export const pickWorld = computed(() => shown("pick", "patched", false) ? clickWorld() : world.value);
+
+export function limitPieces(p: Pick<BpPicked, "edges">): TrackEdge[] {
+  const w = pickWorld.value;
+  if (!w) return [];
+  const pieces: TrackEdge[] = [];
+  for (const id of new Set(p.edges)) {
+    const edge = edgeOf(w, id);
+    if (edge) pieces.push(edge);
+  }
+  return pieces;
 }
 
 /** T-3101, T-6135, T-7128: the one-way switch for picked single-track pieces: all one way sets them both ways (3),
@@ -431,12 +439,12 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
 }
 
 export type ConstructSelection = Pick<BpPicked, "edges" | "stations">;
-const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, level: null as Level | null, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0, construct: null as ConstructSelection | null };
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0, construct: null as ConstructSelection | null };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
-  if (!w || (!p.edges.length && !p.stations.length)) return { ...NOTHING_PICKED, built: !!w && !!p.built };
-  const edges = new Map(w.edges.map((e) => [e.id, e]));
+  if (!w || (!p.edges.length && !p.stations.length)) return { ...NOTHING_PICKED, built: !!w && !!p.built, level: null };
+  const current = pickWorld.value ?? w;
   // T-3950: the doubles picked with a picked double of another slot of their bundle, held as 4 tracks
   const paired = pairedIn(w, p.edges);
   // T-3950: what the bar counts, by the shared pick: a piece alone is one place with its length; the pieces held as 4
@@ -444,7 +452,7 @@ export const pickedState = computed(() => {
   let places = 0, placeM = 0;
   const bySlot = new Map<number, Map<number, [number, number]>>(); // bundle -> slot -> [pieces, m]
   for (const id of p.edges) {
-    const e = edges.get(id);
+    const e = edgeOf(current, id);
     if (!e) continue;
     if (!paired.has(id)) { places++; placeM += e.lengthM; continue; }
     const slots = bySlot.get(e.bundle!) ?? bySlot.set(e.bundle!, new Map()).get(e.bundle!)!;
@@ -461,7 +469,7 @@ export const pickedState = computed(() => {
   let off = 0, hsr = 0, regular = 0, tram = 0;
   let level: Level | null | undefined;
   for (const id of p.edges) {
-    const e = edges.get(id);
+    const e = edgeOf(current, id);
     if (!e) continue;
     if (hasBlueprint(e)) build.edges.push(id);
     if (e.off) off++;

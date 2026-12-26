@@ -10,6 +10,7 @@ import { money } from "./format";
 import { queryClock } from "../workers/clockClient";
 import { numberedAt } from "../workers/clockSaves";
 import { world } from "./world";
+import { pendingRows } from "./pending";
 import type { BlueprintItem } from "./types";
 
 interface BlueprintQuote { items: BlueprintItem[]; estimate: boolean; offCost: number }
@@ -86,12 +87,15 @@ effect(() => {
 /** The construct-all quote's rows at world version `v`, US$; null when an edit came first. */
 export function blueprintQuote(v: number, now = false): Promise<BlueprintQuote | null> {
   if (blueprint?.v !== v || (now && !blueprint.now && blueprint.got === undefined)) {
-    const ask = () => queryClock({ what: "blueprintQuote" }), game = numberedAt.peek();
+    const game = numberedAt.peek();
+    // A patch can already cover the next edit while the previous world's timer or poll is still waiting.
+    const live = () => world.peek()?.version === v && (now || !pendingRows().length);
+    const ask = () => live() ? queryClock({ what: "blueprintQuote" }, false, live) : Promise.resolve(null);
     const q: NonNullable<typeof blueprint> = (blueprint = {
       v,
       now,
       p: (now ? ask() : settled(v, ask)).then((d) => {
-        if (!d?.length) {
+        if (!d?.length || blueprint !== q || !live()) {
           if (blueprint === q) blueprint = null;
           return null;
         }
