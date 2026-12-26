@@ -1,5 +1,7 @@
 # T-7903 plan: agents play the game with fewer hand-written probes (parts 1 to 5)
 
+**Call made mid-build, 12-26 11:47 (orchestrator, answering t7903's question 1):** No probe file, and no run of t3556-play from you. I run it myself on master and on your tree before the landing, once 0.5.2 is out. Build landing 1 and prove it with the plan's own small proof, through play.mjs as builders use it. If that needs a game and the cores are taken, leave the proof as 'left' in your report and don't wait for it. Question: "t3556-play needs a hosted Vite and defaults to 3 cores with no CLI override. No game is hosted and trusted commands must be standalone. May I create the disposable checks/t7903-probe.mjs before baseline to set TW_CORES_WANT=2, host local Vite and import unchanged t3556-play for both runs, building WASM if needed with the 2-core limit? I prefer this over an orchestrator-hosted run to keep both runs identical. I would record baseline atop the in-tree plan per Decision."
+
 **Settled (orchestrator, 12-26):** `edit()` inside `do` is in landing 2. A save's own fault that shows up after `start` doesn't fail the call; the answer and `stop` print it. Landing 5 waits a few days after landing 2 is in use. Nothing lands before 0.5.2 is out.
 
 By reading master 72947ce7d; no game was run. Rough counts, by text match: `reads.mjs`, `banners.mjs` in `artifacts/trainworld/scratch/plan7903/`.
