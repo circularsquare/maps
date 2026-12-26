@@ -664,8 +664,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7727 [P1] {L:track-rework} Waypoints build crossovers the way stops do (taking, 2026-12-25, agent t7727)
-  - Context: Anita, 12-24: 'waypoints should act almost exactly as normal stops. so i think thats correct to do'. Since T-7618 a stop edit builds a crossover in the middle of a line where it is needed or saves over 20 s; a waypoint edit and turning a line's end build one only when the line can't run without it.
+- T-7727 [P1] {L:track-rework} Crossovers for line edits, landing 2
+  - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
 - T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
@@ -714,6 +714,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-25, after the gap tour: 'let trains run both ways there' is a poor hint, since often the track should be flipped. She wants it to send the player to the Direction view to see the problem.
   - Goal: A line broken by one-way track suggests changing track direction in Direction view
   - Other: Plan: notes/T-7862.md; must be in 0.5.2
+- T-7863 [P2] {L:track-rework} {waits:Anita} Exact stops on a loop refuse waypoints and add stops
+  - Need from Anita: a yes to R48's added words (landing 2 only)
+  - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and clicking a 4th stop adds a 5th and runs the loop twice. A stop is matched where the train first passes the station, even on the wrong track, and a click past an end keeps the old end's stop both ways.
+  - Goal: On her save the waypoint goes in, and a click adds only the stop clicked, with the loop run once
+  - Other: notes/T-7863-plan.md; after 0.5.2 unless she says otherwise
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
