@@ -646,10 +646,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7434 [P2] {L:track-rework} Doubling a single joins the new track at both ends
-  - Context: 12-18 report: a main line doubled beside a double platform keeps a single gap. Anita chose 12-19 'A definitely.' (notes/T-7168-plan.md, whose build steps are for the rejected B): the new track also joins the fork's leg on its side, nothing placed moves. A track added between two passing loops may be the same case. The track lead writes the plan.
-  - Goal: A player who doubles a single, beside loops or a double platform too, gets a track trains can use
-  - Other: notes/T-7168-plan.md (her answer), notes/T-7432-plan.md 'Known gap'. No question to Anita; the track lead writes the plan for version A first.
+- T-7434 [P3] {L:track-rework} A second single drawn between doubles lands beside the first
+  - Context: Where a single forks into a double at both ends, a second single drawn from one double's track to the other's is laid exactly on top of the first, with no warning (replayed without the pointer). R70 says it becomes one more track beside it. The + stays as it is, ends loose: Anita 12-25, 'kinda on the plyaer'.
+  - Goal: Drawing the second track by hand gives two tracks side by side, joined where the player clicked
+  - Other: notes/T-7434-plan.md; after T-7868. Not for 0.5.2.
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
