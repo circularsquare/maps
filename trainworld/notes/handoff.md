@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session bee0f665-2711-4543-8060-9d0d267e325d, name trainworld orchestrator 22, account 1 (app), since 2026-12-24 22:03
-Updated: 2026-12-26 15:50
+Updated: 2026-12-26 15:40
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **0.5.2 is live since 12-26 15:35** (commit ef1135a2e, build my4usnvj, freeze 20261225-120044, website 4ad6e8a, open source 76d525c; all checks of the live page passed; merged back in 250fc89a4). What is left of the release: the end of notes/plan-0.5.2.md. A hotfix is built from ef1135a2e on that freeze, which stays marked as kept until the next release's freeze is chosen. **8800 is on 24c489a6c**, the same game code.
@@ -19,8 +19,8 @@ Updated: 2026-12-26 15:50
 - T-7842 landing 2 with lane3.patch, after those.
 
 **2. Next starts, as soon as cores and files are free**
-- **T-7790 run 1** (Astra, its own switch tree): notes/T-7600-plan.md "### C. The switch", "Run 1, sim and app", once notes/T-7790-check.md passes. Findings go to the domestic session. Nothing of the switch tree lands before all four steps are in (order: notes/T-7600-joint.md section 4: domestic, holiday places H3, trips abroad F with D). Keep a build of the last commit before the switch, with its freeze. C's rows are made after world data's sync.
-- **T-7922** (Astra, P1, hers: the station tool's trip count): notes/T-7922-plan.md, checked; the planner is taking in three small fixes.
+- **T-7790 run 1** (Astra, its own switch tree): notes/T-7600-plan.md "### C. The switch", "Run 1, sim and app", once the domestic session has taken the three fixes of notes/T-7790-check.md into the plan (asked 15:41). Nothing of the switch tree lands before all four steps are in (order: notes/T-7600-joint.md section 4: domestic, holiday places H3, trips abroad F with D). Keep a build of the last commit before the switch, with its freeze. C's rows are made after world data's sync.
+- **T-7922** (Astra, P1, hers: the station tool's trip count) once T-7919 has landed or been dropped (both may touch cityBubbles.ts): notes/T-7922-plan.md, checked, fixes in.
 - **T-7883** (cable cars run and save; Opus or Astra, about 100 min) once t7777c is through; its ferry.rs part gets one more read by the new modes session.
 - **T-7813** (Neon, its own small tree, 45-60 min) once world data's sync is on master, and before the switch makes its last rows; else it waits.
 - **T-7925** (P2): two old saves keep more memory after opening than in 0.5.1.1; a diagnosis runs, notes/T-7925.md.
