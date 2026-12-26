@@ -1,6 +1,6 @@
-"""T-6845, T-7609: border_fit's unit legs on a small field; its rules on four countries, in the order they apply; the
-similar pair; and the lift toward no border and the multiplier applied after the fit, a closed border taking CLOSED of
-its open trips."""
+"""T-6845, T-7609, T-7798: border_fit's legs with no border on a small field and between two places' zones; its rules on
+four countries, in the order they apply; the similar pair; and the lift toward no border and the multiplier applied after
+the fit."""
 import json
 import sys
 import unittest
@@ -20,7 +20,7 @@ NAN = np.nan
 FIGURES = "gtmd night cap visitors similar hand".split()
 
 
-def run(**figures):
+def run(closed=(), **figures):
     """What `targets` makes of a few pairs' figures ({(a, b): legs a day}): 1,000 legs with no border and a day-trip
     multiple of 2 on every pair, a survey's counts, no flights unless given. As (target, source name) by pair."""
     n = 4
@@ -28,9 +28,11 @@ def run(**figures):
     for k, cells in figures.items():
         for q, v in cells.items():
             x[k][q] = v
-    land = np.zeros((n, n), bool)
+    land, shut = np.zeros((2, n, n), bool)
     land[A, C] = land[C, A] = True
-    T, src = BF.targets(nb=np.full((n, n), 1000.0), multiple=np.full((n, n), 2.0), land=land,
+    for q in closed:
+        shut[q] = True
+    T, src = BF.targets(nb=np.full((n, n), 1000.0), multiple=np.full((n, n), 2.0), land=land, closed=shut,
                         night_src=np.full((n, n), BF.SRC["survey"]), **x)
     return lambda *q: (T[q], BF.SOURCES[src[q]])
 
@@ -63,7 +65,13 @@ def shared_cell_field():
     F.wf.r3 = SimpleNamespace(**coarse, end=np.array([1, 2]))
     F.a, F.tb = F.up(np.array([2e5, 4e5, 1e4])), F.up(np.array([1e5, 7e5, 3e4]))
     F.inc = [np.ones(3), np.ones(2), np.ones(2)]
+    for lv, pop in zip((F.wf.r5, F.wf.r4, F.wf.r3), F.up(np.array([2e5, 4e5, 1e4]))):
+        lv.pop = pop
     return F
+
+
+def cells(F):
+    return F.cells(0.0, 0.0, split=True)
 
 
 class Legs(unittest.TestCase):
@@ -72,16 +80,15 @@ class Legs(unittest.TestCase):
     def test_a_country_inside_anothers_coarse_cell_keeps_its_trips(self):
         F = shared_cell_field()
         _, _, _, today = F.normalisers(0.0, 0.0, A, 0.5, by_country=True)
-        _, wt, _, tp, _, _ = F.trip_terms(0.0, 0.0, A, 0.5, BF.overnight_share)
+        tp = F.trip_terms(cells(F), A, 0.5, BF.overnight_share)[-1]
         near = F._terms([(1, np.array([0]), np.array([BF.fit.W.km(0.0, 0.0, 3.0, 0.0)]))], A, 0.5)[2][0]
         weight = F.border_weights(A, 0.5)[B]
         self.assertAlmostEqual(today[B] / (weight * near), 1)   # the coarse cell counts as A's
         self.assertGreater(tp[B], near)
-        self.assertAlmostEqual(tp.sum() / wt, 1)
 
     def test_ground_trips_stop_where_the_far_part_takes_over(self):
         F = shared_cell_field()
-        wg, _, gp, _, _, _ = F.trip_terms(0.0, 0.0, A, 0.5, BF.overnight_share)
+        wg, gp, *_ = F.trip_terms(cells(F), A, 0.5, BF.overnight_share)
         self.assertEqual(gp[A], 0.0)         # 2,200 km away, though the sum counts it
         self.assertGreater(wg, gp.sum())
         self.assertGreater(gp[B], 0.0)
@@ -90,33 +97,87 @@ class Legs(unittest.TestCase):
         """B has a cell 334 km away and a small one at 2,280 km: its overnight share lies between theirs, and its ground
         trips, all to the near cell, take that cell's."""
         F = shared_cell_field()
-        _, _, gp, tp, gn, tn = F.trip_terms(0.0, 0.0, A, 0.5, BF.overnight_share)
+        _, gp, tp, gn, tn, _ = F.trip_terms(cells(F), A, 0.5, BF.overnight_share)
         near, far = (BF.overnight_share(BF.fit.W.km(0.0, 0.0, x, 0.0)) for x in (3.0, 20.5))
         self.assertAlmostEqual(gn[B] / gp[B], near)
         self.assertTrue(near < tn[B] / tp[B] < far)
 
-    def test_unit_legs_do_not_depend_on_the_border_weight(self):
-        """The same budget under a loose and a tight border: today's legs abroad move, the unit legs don't. The far
-        ones are the whole budget; the ground ones lose what the fade takes."""
+    def test_legs_with_no_border_do_not_depend_on_the_border_weight(self):
+        """The same nearby trips under a loose and a tight border: today's legs abroad move, those with no border don't,
+        and the overnight ones take NEAR_ABROAD of the nearby ones."""
         got = []
         for floor in (0.9, 0.1):
             F = shared_cell_field()
             F.floor = np.array([[1.0, floor], [floor, 1.0]])
             ng, nt = F.normalisers(0.0, 0.0, A, 0.5)
-            m = SimpleNamespace(lon=[0.0], lat=[0.0], inc=[0.5], g=[30.0 / ng], t=[70.0 / nt], day=1.0)
-            got.append(BF.unit_legs(F, m, np.array([A]), np.zeros((2, 2), bool), np.ones(2), np.ones(2)))
-        (Ug, Ut, Un, today, _), (Ug2, Ut2, Un2, today2, _) = got
+            whole, gp, tp, gn, tn, _ = F.trip_terms(cells(F), A, 0.5, BF.overnight_share)
+            m = SimpleNamespace(lon=[0.0], lat=[0.0], inc=[0.5], pop=[1000.0], g=[30.0 / ng], t=[70.0 / nt], day=1.0)
+            got.append(BF.field_legs(F, m, np.array([A]), np.zeros((2, 2), bool), [ng / whole]))
+        (Ug, Ut, Un, today, fx), (Ug2, Ut2, Un2, today2, _) = got
         np.testing.assert_allclose((Ug, Ut, Un), (Ug2, Ut2, Un2))
-        self.assertAlmostEqual(Ut[A].sum(), 70.0)
         self.assertLess(Ug[A].sum(), 30.0)
-        self.assertLess(Un[A, B], Ug[A, B] + Ut[A, B])
+        self.assertAlmostEqual(Un[A, B], BF.NEAR_ABROAD * 30.0 / whole * gn[B] + 1000.0 * fx[0] * tn[B])
         self.assertGreater(today[A, B], 1.1 * today2[A, B])
+        self.assertEqual(today[A, A], 0.0)
 
-    def test_the_near_level_is_the_fits_own(self):
-        np.testing.assert_array_equal(BF.near_levels(["US", "JP", "FR", "CN"], ["FR"]), [0.910, 0.802, 1.149, 0.856])
 
-    def test_the_far_level_is_the_fits_own(self):
-        np.testing.assert_array_equal(BF.far_levels(["US", "JP", "FR", "CN"], ["FR"]), [2.001, 1.833, 3.899, 1.917])
+class Faraway(unittest.TestCase):
+    def test_a_person_makes_the_pot_times_the_share_who_live_far_away(self):
+        F = shared_cell_field()
+        pot = MZ.FAR_W * 0.5 ** MZ.RULE["eps"]
+        far = F.trip_terms(cells(F), A, 0.5, np.ones_like)[2]
+        near_b = MZ.handover(BF.fit.W.km(0.0, 0.0, 3.0, 0.0), MZ.RULE)
+        self.assertAlmostEqual(MZ.far_rate(F, cells(F), 0.5) * far.sum() / pot, (4.1e5 + 2e5 * near_b) / 6.1e5)
+        home = F.tb[0][1] * MZ.far_curve(BF.fit.W.km(0.0, 0.0, 20.0, 0.0), MZ.RULE)
+        self.assertAlmostEqual(MZ.far_rate(F, cells(F), 0.5, A) * home / pot, 1)
+
+    def test_a_country_draws_by_its_people_whatever_their_density(self):
+        F = shared_cell_field()
+        F.inc[0] = np.array([0.5, 1.0, 0.5])
+        for denser in (1.0, 3.0):
+            F.tb = F.up(np.array([1e5, 7e5, 3e4]) * [denser, 1.0, 1.0])
+            F.__dict__.pop("country_draw", None)
+            into = np.bincount(F.wf.r5.country, F.tb[0] * F.country_draw[F.wf.r5.country], 2)
+            np.testing.assert_allclose(into, [4e5, 2.1e5 * 0.5 ** MZ.RULE["eps"]])
+
+
+class Zones(unittest.TestCase):
+    """Place 0 in A with one zone, place 1 in B with a zone 100 km off and one 200 km off drawing 1% as much."""
+
+    def setUp(self):
+        self.rule = {**MZ.RULE, "min_trips": 0.01}
+        at = lambda *lon: BF.fit.W._unit(np.array(lon), np.zeros(len(lon)))
+        deg = 180 / np.pi / BF.fit.W.R_KM
+        self.sides = {0: (at(0.0), np.array([40.0]), np.array([10.0])),
+                      1: (at(100 * deg, 200 * deg), np.array([20.0, 0.2]), np.array([1000.0, 10.0]))}
+        self.curve = [MZ.ground(d, self.rule) for d in (100.0, 200.0)]
+
+    def trips(self, number=None):
+        return BF.near_trips(self.sides, {0: np.array([1])}, np.array([A, B]), 2, self.rule, number)
+
+    def test_every_zone_pair_each_way_at_its_own_distance(self):
+        c1, c2 = self.curve
+        np.testing.assert_allclose(self.trips(), [[0, 40 * (1000 * c1 + 10 * c2)], [10 * (20 * c1 + 0.2 * c2), 0]])
+
+    def test_a_zone_pair_is_left_out_by_the_mean_of_its_two_ways(self):
+        c1, c2 = self.curve
+        out, back = 400 * c2, 2 * c2
+        least = 2 * 0.01 / BF.NEAR_ABROAD
+        ab = np.array([[0, 0.9 * least / out], [1.0, 0]])          # with B's way at 1, just under or over
+        for up, both in ((1.0, False), (1.2, True)):
+            got = self.trips(ab * [[0, up], [1, 0]])
+            np.testing.assert_allclose(got[A, B], 40 * 1000 * c1 + (out if both else 0))
+            np.testing.assert_allclose(got[B, A], 10 * 20 * c1 + (back if both else 0))
+
+    def test_a_zone_files_sides(self):
+        z = {"inc": 0.5, "zones": [[0, 0], [1, 0]], "zone_ng": [4.0, 0.0], "zone_tw": [0.0, 7.0],
+             "frame": {"lon": 10.0, "lat": 0.0},
+             "sites": [[0.0, 0.0, 100.0, 50.0, 0], [6000.0, 0.0, 300.0, 50.0, 1]]}
+        xyz, g, a = BF.zone_sides(z, MZ.RULE)
+        s = 0.5 ** MZ.RULE["eps"]
+        np.testing.assert_allclose(g, [100 * MZ.RULE["R"] * s / 4, 0])
+        np.testing.assert_allclose(a, [200 * 400 / 600 * s, 400 * 400 / 600 * s + 7 * s])
+        np.testing.assert_allclose(np.degrees(np.arctan2(xyz[:, 1], xyz[:, 0])) - 10, np.degrees([0, 6000 / MZ.R_EARTH]))
 
 
 class Targets(unittest.TestCase):
@@ -129,7 +190,13 @@ class Targets(unittest.TestCase):
             if given:
                 given.pop(next(iter(given)))
 
-    def test_an_overnight_count_is_held_to_all_visits_and_never_under_itself(self):
+    def test_a_closed_border_is_0_whatever_the_figures_but_the_hand_tables(self):
+        given = {k: {q: 700.0 for q in ((A, B), (A, C))} for k in ("visitors", "night", "gtmd", "air")}
+        t = run(closed=[(A, B), (A, C)], **given)
+        self.assertEqual((t(A, B), t(A, C)), ((0.0, "closed"), (0.0, "closed")))
+        self.assertEqual(run(closed=[(A, C)], hand={(A, C): 10.0}, **given)(A, C), (10.0, "hand"))
+
+    def test_an_overnight_count_is_held_to_all_visitors_and_never_under_itself(self):
         for cap, want in ((NAN, 60.0), (50.0, 50.0), (20.0, 30.0)):
             for q in ((A, C), (A, B)):
                 self.assertEqual(run(night={q: 30.0}, cap={q: cap})(*q), (want, "survey"))
@@ -197,7 +264,7 @@ class Similar(unittest.TestCase):
 class Inputs(unittest.TestCase):
     def inputs(self, n):
         inp = BF.Inputs.__new__(BF.Inputs)
-        inp.n, inp.land, inp.scale = n, np.zeros((n, n), bool), np.full(n, 365 / 2)   # a visit a year is a leg a day
+        inp.n, inp.land, inp.scale = n, np.zeros((n, n), bool), np.full(n, (365 / 2) ** 0.5)   # a visit a year is a leg a day
         inp.iso2 = "AA BB CC DD".split()[:n]
         inp.of2 = {c: k for k, c in enumerate(inp.iso2)}
         return inp
@@ -213,10 +280,14 @@ class Inputs(unittest.TestCase):
             air = inp.read_air()
         np.testing.assert_allclose(inp.tau, [0.5, 0.5])
         self.assertAlmostEqual(air[A, B], 500)
+        inp.scale = np.array([0.5, 0.1])        # half of A's people and a tenth of B's are in the game
+        with patch.object(BF, "found") as path:
+            path.return_value.read_text.return_value = json.dumps(routes)
+            self.assertAlmostEqual(inp.read_air()[A, B], 500 * 0.5 * 0.1)
+        self.assertAlmostEqual(inp.legs(np.full((2, 2), 365 / 2))[A, B], 0.5 * 0.1)
 
     def test_an_official_count_beats_a_survey_and_a_survey_eurostat(self):
         inp = self.inputs(4)
-        inp.gtmd = np.full((4, 4), 900.0)
         given = {"under15": {}, "overnight": {"AA>BB": {"visits": 20}, "AA>CC": {"visits": 21}},
                  "official": {"AA>BB": {"kind": "overnight", "overnight": 30, "all_visitors": 70},
                               "BB>AA": {"kind": "overnight", "overnight": 31, "all_visitors": None},
@@ -225,28 +296,29 @@ class Inputs(unittest.TestCase):
             inp.read_counts(given)
         np.testing.assert_allclose(inp.night[A, 1:], [30, 21, 12])
         self.assertEqual([BF.SOURCES[inp.night_src[A, k]] for k in (B, C, D)], ["official", "survey", "eurostat"])
-        np.testing.assert_allclose((inp.cap[A, B], inp.cap[B, A], inp.cap[A, C]), (70, 900, 900))
+        np.testing.assert_allclose((inp.cap[A, B], inp.cap[B, A], inp.cap[A, C]), (70, NAN, NAN))
         self.assertEqual(np.argwhere(np.isfinite(inp.visitors)).tolist(), [[A, D]])
         self.assertAlmostEqual(inp.visitors[A, D], 80)
 
 
 class Level(unittest.TestCase):
-    def fit(self, **over):
-        """fit_all on four countries, 100 unit legs a pair at a no-border factor of 1.8, each origin rising half its
-        room, with GTMD's figure on A>B (200) and both ways between A and C (50)."""
+    def fit(self, kept=None, floors=None, **over):
+        """fit_all on four countries, 100 unit trips a pair and 180 with no border, each origin rising half its room, with
+        GTMD's figure on A>B (200) and both ways between A and C (50); `kept`: the unit trips left at given numbers."""
         n = 4
         none = lambda: np.full((n, n), NAN)
-        inp = SimpleNamespace(U=np.full((n, n), 100.0), level=np.full((n, n), 1.8), multiple=np.full((n, n), 2.0),
+        inp = SimpleNamespace(U=np.full((n, n), 100.0), nb=np.full((n, n), 180.0), multiple=np.full((n, n), 2.0),
                               land=np.zeros((n, n), bool), closed=np.zeros((n, n), bool), gtmd=none(), night=none(),
                               night_src=np.full((n, n), BF.SRC["survey"]), cap=none(), visitors=none(), similar=none(),
                               air=np.zeros((n, n)), hand=none(), share=np.full(n, 0.5))
         inp.land[A, C] = inp.land[C, A] = True
         inp.gtmd[A, B], inp.gtmd[A, C], inp.gtmd[C, A] = 200.0, 50.0, 50.0
-        for k, cells in over.items():
-            for q, v in cells.items():
+        for k, given in over.items():
+            for q, v in given.items():
                 getattr(inp, k)[q] = v
-        inp.nb = inp.level * inp.U
-        with patch.object(BF, "survey_trips", return_value=[]):
+        inp.kept = kept or (lambda number: inp.U)
+        with (patch.object(BF, "survey_trips", return_value=[]), patch.object(BF, "SURVEY_FLOORS", floors is not None),
+              patch.object(BF, "survey_floors", return_value=floors)):
             g, f, src, T, info = BF.fit_all(inp)
         return g, f, lambda *q: BF.SOURCES[src[q]], T, info
 
@@ -258,33 +330,39 @@ class Level(unittest.TestCase):
         self.assertEqual((src(B, D), T[B, D]), ("none", 0.0))
         self.assertAlmostEqual(g[B, D], BF.MULTIPLIER * 0.5 * 1.8)
 
-    def test_hand_wins_and_only_closed_direction_is_scaled(self):
-        g, f, src, T, info = self.fit(hand={(A, C): 10.0}, closed={(A, C): True, (C, A): True})
+    def test_a_closed_border_gets_the_lift_of_a_pair_with_no_figure(self):
+        g, f, src, T, _ = self.fit(hand={(A, C): 10.0}, closed={(A, C): True, (C, A): True})
         self.assertEqual((src(A, C), T[A, C], f[A, C]), ("hand", 10.0, 0.1))
-        self.assertAlmostEqual(info["room"][A, C], 1.7)
-        self.assertEqual(src(C, A), "closed")
-        self.assertAlmostEqual(T[C, A], 50 * BF.CLOSED)
-        self.assertAlmostEqual(f[C, A] * 100, T[C, A])
-        self.assertAlmostEqual(info["room"][C, A], 1.3 * BF.CLOSED)
-        self.assertAlmostEqual(g[C, A], BF.CLOSED * info["opened"][C, A])
+        self.assertEqual((src(C, A), T[C, A], f[C, A]), ("closed", 0.0, 0.0))
+        self.assertAlmostEqual(g[C, A], g[B, D])
 
-    def test_a_destination_with_no_unit_legs_keeps_the_far_lift(self):
-        g, _, src, T, _ = self.fit(U={(A, B): 0.0}, level={(A, B): 3.0})
+    def test_what_is_left_of_a_pair_makes_up_for_the_zone_pairs_left_out(self):
+        seen = []
+        kept = lambda number: (seen.append(number), np.full((4, 4), 80.0))[1]
+        g, f, _, T, info = self.fit(kept)
+        self.assertAlmostEqual(seen[0][A, C], 0.5 + 0.5 * 1.3)                 # the last step isn't in what is left out
+        self.assertAlmostEqual(f[A, C] * 80, 50)
+        self.assertAlmostEqual(g[A, C] * 80, BF.MULTIPLIER * (50 + 0.5 * 130))
+
+    def test_a_pair_with_no_trips_to_fit_on_counts_as_far(self):
+        g, _, src, T, _ = self.fit(U={(A, B): 0.0}, nb={(A, B): 0.0})
         self.assertEqual((src(A, B), T[A, B]), ("none", 0.0))
-        self.assertAlmostEqual(g[A, B], BF.MULTIPLIER * 0.5 * 3.0)
+        self.assertAlmostEqual(g[A, B], BF.MULTIPLIER * 0.5)
 
-    def test_no_border_is_the_origins_mix_of_ground_and_far(self):
-        U = np.array([[0.0, 100.0], [0.0, 0.0]])
-        level = BF.no_border(U * 0.6, U * 0.4, np.ones(2), np.array([3.0, 2.0]))
-        self.assertAlmostEqual(level[A, B], 1.8)
-        self.assertEqual(level[B, A], 2.0)      # no unit legs: the far level
+    def test_nothing_comes_after_the_multiplier(self):
+        """Closed pairs, a hand figure, floors and zone pairs left out: another multiplier scales every number alike."""
+        floors = np.zeros((4, 4))
+        floors[A, D] = floors[D, A] = 5.0
+        fit = lambda: self.fit(lambda number: np.where(number > 1, 100.0, 90.0), floors, hand={(A, C): 10.0},
+                               closed={(A, C): True, (C, A): True, (B, D): True})
+        g, _, src, *_ = fit()
+        self.assertEqual([src(*q) for q in ((A, D), (A, C), (C, A))], ["survey-pair", "hand", "closed"])
+        self.assertAlmostEqual(g[A, D], BF.MULTIPLIER * 5.0)
+        with patch.object(BF, "MULTIPLIER", 3 * BF.MULTIPLIER):
+            np.testing.assert_allclose(fit()[0], 3 * g, rtol=1e-12)
 
-    def test_the_lift_share_and_the_floors(self):
+    def test_the_lift_share_by_income(self):
         np.testing.assert_allclose(BF.lift_share(np.array([1.0, 0.25, 0.04])), BF.LIFT * np.array([1.0, 0.5, 0.2]))
-        f, room, floors = np.full((2, 2), 0.5), np.ones((2, 2)), np.array([[0.0, 100.0], [0.0, 0.0]])
-        g = BF.at_level(f, room, np.full(2, 0.1), floors)
-        self.assertEqual(g[A, B], 100.0)
-        self.assertAlmostEqual(g[B, A], BF.MULTIPLIER * 0.6)
 
 
 if __name__ == "__main__":

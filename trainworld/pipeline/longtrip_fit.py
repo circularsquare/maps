@@ -165,9 +165,8 @@ class Market:
         gam = 0.0 if off[ci] else np.where(same, R.get("pull_gamma", 0.0), R.get("pull_gamma_x", 0.0))
         px = self.px[js]
         pull = np.where(px > 0, np.expm1(gam * px), 0.0)
-        on = np.clip((d - R["onset_km"][0]) / (R["onset_km"][1] - R["onset_km"][0]), 0, 1)
         ton = market_zones.handover(d, R)
-        ground = on * (1.0 if R["Rt"] == 0 else 1.0 - ton) / np.maximum(d, R["d0_km"]) ** R["A"]
+        ground = market_zones.ground(d, R) * (1.0 if R["Rt"] == 0 else 1.0 - ton)
         tail = 0.0 if R["Rt"] == 0 else ton / np.maximum(d, R["D1_km"]) ** R["G"]
         gr = bg * g * ground * self.a[js] if g > 0 else np.zeros_like(d)
         tl = bt * (1.0 + pull) * t * tail * self.ta[js] * rel if t > 0 else np.zeros_like(d)

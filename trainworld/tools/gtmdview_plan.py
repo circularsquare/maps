@@ -3,7 +3,7 @@
 
     venv/Scripts/python.exe trainworld/tools/gtmdview_plan.py     (from the tree root; about 10 min, one core)
 
-Inputs: "Before and after" reads pipeline/border_factors.json (border_fit.py) and border_fit's unit and today's legs.
+Inputs: "Before and after" reads pipeline/border_factors.json (border_fit.py) and border_fit's unit trips and today's legs.
 The other two tabs read the round's scratch folder (ROUND: fit4c.npz, visitors.npz, terms.npz; its stage scripts
 say how they were made), the market rows and rule as committed (the round read the same), and FR24
 (flights/routes_fr24.json). Place-pair trips are worked out again here as the round's stage5.py did, for every pair at
@@ -48,7 +48,7 @@ def col(xs, f=g3):
 
 
 def countries(m, log):
-    """Origin x destination country cells from border_fit's table (pipeline/border_factors.json) and its unit and
+    """Origin x destination country cells from border_fit's table (pipeline/border_factors.json), its unit trips and
     today's legs: today, after (the game's factors), GTMD's own figure, source, factor and, where a figure other than
     GTMD set it, the target; each origin's people in millions and totals, and the world's. Domestic trips do not move (the factors apply after
     the normalisers)."""
@@ -63,7 +63,7 @@ def countries(m, log):
         a, b = (at[c] for c in key.split(">"))
         level[a, b], src[a, b] = x, border_fit.SRC[table["sources"][key]]
         target[a, b] = table["targets"].get(key, np.nan)
-    after = level * inp.U
+    after = level * inp.kept(level)
     abroad = lambda X: float(X.sum() - np.trace(X))
     real = inp.gtmd_visits * 2 / 365
     per_m = lambda x, p: x / p * 1e6 if p > 0 else 0.0

@@ -132,6 +132,24 @@ def handover(d, rule):
     return x * x * (3.0 - 2.0 * x)
 
 
+def ground(d, rule):
+    """The nearby curve at distance `d` km, before it fades where the far part takes over (`handover`)."""
+    on0, on1 = rule["onset_km"]
+    return np.clip((d - on0) / (on1 - on0), 0, 1) * np.maximum(d, rule["d0_km"]) ** -rule["A"]
+
+
+# T-7600, T-6730: a person's faraway trips a weekday at the US's income with everyone else far away, and how steeply they
+# fall with distance: at home and abroad alike. They and `far_rate` make no trip in the game yet
+FAR_W, FAR_FALL = 5.51e-3, 1.4
+# T-6730: the share of nearby trips a border lets through before its own number (Anita, 2026-12-25)
+NEAR_ABROAD = 0.3
+
+
+def far_curve(d, rule):
+    """What a faraway trip's destinations weigh by distance `d` km."""
+    return handover(d, rule) * np.maximum(d, 1.0) ** -FAR_FALL
+
+
 def domestic_rule(rule):
     """Flatten longhaul.json's `domestic` map into registry rule keys `domestic` and `domestic_by_country`."""
     dom = rule.get("domestic")
@@ -304,15 +322,36 @@ class Field:
         ng, nt = float(g.sum()), float(t.sum())
         return (ng, nt, *self._by_country(c, g, t)) if by_country else (ng, nt)
 
-    def trip_terms(self, lon, lat, country, inc_o, weigh):
-        """What a place's trips are shared by were there no border: the ground and tail sums over every cell of the
-        world with no border weight, then the terms that make trips, added up by country as `normalisers`' are, then
-        those again with each cell's times `weigh` of its km. The ground formula's trips fade where the tail takes over
-        (intercity.rs `ground`), though its sum, like the ground normaliser, counts them whole."""
-        parts = self.cells(lon, lat, split=True)
+    def trip_terms(self, parts, country, inc_o, weigh):
+        """What a place's trips are shared by were there no border, over `parts` (its `cells`, split): the ground sum
+        with no border weight, then, added up by country as `normalisers`' are, the terms that make trips nearby and far
+        away (`far_rate`'s), those again with each cell's times `weigh` of its km, and today's tail terms. The ground
+        formula's trips fade where the far part takes over (intercity.rs `ground`), though its sum, like the ground
+        normaliser, counts them whole."""
         c, g, t, tail = self._terms(parts, country, inc_o)
-        made, w = g * (1.0 - tail), weigh(np.concatenate([km for _, _, km in parts]))
-        return (float(g.sum()), float(t.sum()), *self._by_country(c, made, t, made * w, t * w))
+        d = np.concatenate([km for _, _, km in parts])
+        made, far, w = g * (1.0 - tail), self._at(self.world_draw, parts) * far_curve(d, self.rule), weigh(d)
+        return (float(g.sum()), *self._by_country(c, made, far, made * w, far * w, t))
+
+    @cached_property
+    def country_draw(self):
+        """`tx`: what turns a place's arriving weight (`ta`) into its part of the faraway trips from abroad, by country
+        and a last one for the cells with none: the country's people x income factor over its cells' weights, so density
+        moves trips inside a country and adds none to it."""
+        r5, n = self.wf.r5, len(self.wf.countries)
+        c = np.where(r5.country < 0, n, r5.country)
+        whole, weight = (np.bincount(c, x, n + 1) for x in (r5.pop * self.inc[0] ** self.rule["eps"], self.tb[0]))
+        return np.divide(whole, weight, out=np.zeros(n + 1), where=weight > 0)
+
+    @cached_property
+    def world_draw(self):
+        """Each cell's `ta` x `tx`, by level."""
+        return self.up(self.tb[0] * self.country_draw[self.wf.r5.country])
+
+    @staticmethod
+    def _at(levels, parts):
+        """A figure by level, `levels`, at the cells of `parts`."""
+        return np.concatenate([levels[l][ix] for l, ix, _ in parts])
 
     @cached_property
     def mixed(self):
@@ -356,7 +395,7 @@ class Field:
         weighs the cells of every other country (None: no border)."""
         wf = self.wf
         lv = [wf.r5, wf.r4, wf.r3]
-        cat = lambda arrs: np.concatenate([arrs[l][ix] for l, ix, _ in parts])
+        cat = lambda arrs: self._at(arrs, parts)
         d = np.concatenate([p[2] for p in parts])
         c = np.concatenate([lv[l].country[ix] for l, ix, _ in parts])
         a, tb, inc = cat(self.a), cat(self.tb), cat(self.inc)
@@ -670,8 +709,28 @@ def people_centre(sites, frame):
 def near_open(F, lon, lat, country, inc):
     """T-7797: the ground sum the nearby trips from here are shared by (`zone_ng`'s) over the same sum were there no
     border: what turns a nearby rate into the one its people would have with the whole world one country."""
-    whole, *_ = F.trip_terms(lon, lat, country, inc, np.ones_like)
+    whole, *_ = F.trip_terms(F.cells(lon, lat, split=True), country, inc, np.ones_like)
     return float(f"{F.normalisers(lon, lat, country, inc)[0] / whole:.7g}")
+
+
+def far_rate(F, parts, inc, country=None):
+    """A place's leaving rate for faraway trips, a weekday and person, `parts` being its `Field.cells`, split: the trips
+    it makes (FAR_W x its income factor x the share of the people who live far away) over the sum they are shared by, so
+    the trips to a place are people x this x `far_curve` x what the place draws. Inside `country` (`fh`) people and sum
+    are the country's and a place draws `ta` x (1 + its resort boost); with none (`fx`) they are the world's and it
+    draws `ta` x `country_draw`."""
+    wf = F.wf
+    lv = [wf.r5, wf.r4, wf.r3]
+    d = np.concatenate([km for _, _, km in parts])
+    people, draw, total = F._at([x.pop for x in lv], parts), F._at(F.world_draw, parts), wf.r5.pop.sum()
+    if country is not None:
+        home = F._at([x.country for x in lv], parts) == country
+        draw = F._at(F.tb, parts) + (0.0 if F.off[country] else F._at(F.ptb[0], parts))
+        people, draw, total = people * home, draw * home, wf.r5.pop[wf.r5.country == country].sum()
+    shared = float((draw * far_curve(d, F.rule)).sum())
+    if shared <= 0:
+        return 0.0
+    return FAR_W * min(inc, 1.0) ** F.rule["eps"] * float((people * handover(d, F.rule)).sum()) / total / shared
 
 
 def zone_centres(cid, reg, F):

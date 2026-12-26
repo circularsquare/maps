@@ -30,7 +30,8 @@ distance: in EMP that holds from 140 km up, and abroad is lower under it (30% to
 | | Pairs | Target |
 |---|---|---|
 | Hand table | the 5 written guesses in `border_targets.json` | the guess, as today |
-| Official count | any pair in the table of official counts below; the 35 in use all touch and are open | kind *overnight*: count x the pair's day-trip multiple, never under the count, never above an official count of all visitors where the pair has one (12-25, hers: the ceiling at GTMD's all visits is dropped; the built code still has it until A3). Kind *all visitors*: the count as it stands. No limit at no border |
+| Closed border | the pairs `borders.json` closes, unless in the hand table (12-25, hers) | 0, whatever other figures say, and the lift does the work |
+| Official count | any pair in the table of official counts below; the 35 in use all touch and are open | kind *overnight*: count x the pair's day-trip multiple, never under the count, never above an official count of all visitors where the pair has one (12-25, hers: the ceiling at GTMD's all visits is dropped). Kind *all visitors*: the count as it stands. No limit at no border |
 | Rule 1 | a survey's overnight count (Eurostat, StatCan, INEGI), touching or not | the same as an official overnight count |
 | Rule 2 | touching, only GTMD's own figure | the lower of all visits and the pair's no-border legs |
 | GTMD | don't touch, only GTMD's own figure | all visits, no limit |
@@ -38,9 +39,10 @@ distance: in EMP that holds from 140 km up, and abroad is lower under it (30% to
 | None of these | every touching pair with no real figure (57); the rest with no similar pair | 0, and the lift does the work |
 
 - **Flights are a floor** on every pair that doesn't touch (her 12-16 and 12-23): where the pair's flights figure is
-  higher than its target, the target is the flights figure. They never override the hand table.
-- **Then the lift**: s0 x inc^0.5 of the gap to no border, then one multiplier on every pair. A closed border takes a
-  tenth, last. inc is the origin's income as the game holds it: GDP per head at PPP over the US's, at most 1. s0 is
+  higher than its target, the target is the flights figure. They never override the hand table or a closed border.
+- **Every figure is scaled to what the game has built** (T-7798): the first country's residents and the part of the second
+  country's people its places hold.
+- **Then the lift**: s0 x inc^0.5 of the gap to no border, then one multiplier on every pair, the very last step. inc is the origin's income as the game holds it: GDP per head at PPP over the US's, at most 1. s0 is
   0.07527, set once so the world's lift adds up to a flat 5%'s.
 
   | US | Germany | France | Japan | China | Egypt | India | Bangladesh | all 143 origins |
