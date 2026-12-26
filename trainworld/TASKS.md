@@ -205,6 +205,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7893 [P3] {L:small-fixes} A running train keeps its riders over midnight (taking, 2026-12-26, agent t7893)
   - Context: Seen once while building T-7753, not checked on master: a Tokaido Shinkansen train under way when its line goes from Friday to Saturday shows 'Calculating trips', and stays so while paused. Probably the new day has no trip at that departure.
   - Goal: A running train's panel shows its riders across midnight, or the note says it can't happen
+- T-7905 [P1] {L:small-fixes} 0.5.2's texts are translated in all 15 languages
+  - Context: 12-26: 59 keys missing and 6 stale in each language, plus the changelog's lines once it is published (notes/changelog-review.md). Starts on Anita's OK of the new texts, in the release tree; brief.py --kind translate makes the job (docs/orchestrator/publish.md, Release prep 1).
+  - Goal: i18n.mjs --stale lists nothing missing or stale in 0.5.2
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.

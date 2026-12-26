@@ -255,3 +255,18 @@ None edited by Anita. Files: artifacts/trainworld/scratch/r0511/ (cl-pass1.md, c
 - Pass 1 (Neon against the code): hid r051-6 (T-7650 is a fallback, the cause isn't proven); r051-7 from fares to track; r051-5 out of the fix group; r051-11 and r051-16 into it; all lines start with "fixed".
 - Pass 2 (blind reader), pass 3: 5 rewords. Not taken: dropping r051-11 and r051-2, r051-16 at top level (about 75% likely), r051-7 before r051-12, r051-5 before r051-14.
 - Result: 9 lines and "small bug fixes" with 5; 1 hidden.
+
+## 2026-12-26, 0.5.2 first pass (items c1052 to c1179, master at f768bb278)
+
+None edited by Anita. Files: artifacts/trainworld/scratch/orchestrator/rel052/ (next-before.json is the file as it was; cl1-* Neon, cl2-* blind reader,
+cl-ops1.json and cl-ops2.json what was applied, preview2.md the result). Compared with d85d89fc7, the build that is live as 0.5.1.1.
+- Pass 1 (Neon against the code, then adjusted by the helper): 14 hidden. Folded: c1176 into c1177; c1169 into c1164; c1163 into c1160; c1151 and c1131
+  into c1170; c1143 into c1147; c1129 and c1135 into c1084 (c1135's panning into c1125); c1110 into c1123; c1094 into c1079; c1072 into c1052; c1067 into
+  c1062. Too small: c1108, c1066. The 17 hidden before stay hidden. Five closed fix groups, c1180 to c1184.
+- Wrong as written: c1089 (the count shows both directions, it doesn't add them), c1068 (only backups in the browser go; the server's half only counts
+  so far), c1105 (T-7650 went out in 0.5.1.1 and its cause isn't proven, so it says "another fix").
+- c1084, c1103: no memory claim. c1166 checked: a line's color is 71% less work (T-7738.md).
+- Pass 2 (blind reader, "pass with fixes"), pass 3: 6 rewords; c1140 and c1177 into groups; c1117 out of the highlights for c1052. Not taken: "crash" for
+  "stopped unexpectedly" (a text Anita OK'd), a new name for the Community section, plain words for ABAB alone.
+- c1179 is word for word as Anita OK'd it 12-26; no other item names those countries.
+- Result: 97 lines (40 of them in 5 closed groups), 7 highlights. The start-menu line is not set: it is Anita's. Later items have no reviewedRev.
