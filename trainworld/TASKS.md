@@ -628,9 +628,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Two of the three single lines run now. C06 L415 needs a search four to eight times longer, about ten lines of code and a slower load; its way back would be twice as long. The update card names it. The card does not name qmdm82q3 L4, partly built: that save has no record of which lines ran in 0.4.
   - Goal: C06 L415 runs after loading if that costs other saves nothing, and the card names qmdm82q3 L4
   - Other: Landing 2 of notes/T-7554-plan.md, after 0.5.1 and T-7508. notes/T-7506.md causes 11, 13, 14, 15
-- T-7556 [P2] {L:track-rework} The Unreachable stop hover is right everywhere (taking, 2026-12-26, agent t7556)
-  - Context: Platform circles never warn, and exact stops are only clicked there: on Anita's Krakow line, adding Dzialkowcow's northbound platform breaks the line, but the hover only says 'Add a stop at this platform'. Its answer already has no route. On a broken line the hover can't tell what's reachable. With Shift, 'Unreachable stop' shows above the one way hint (T-7793).
-  - Goal: An unreachable station says so on a broken line and on platform circles, and with Shift the hover says only what the click does
+- T-7556 [P2] {L:track-rework} Unreachable stop hover is right on broken lines, with Shift
+  - Context: On a broken line the hover can't tell what's reachable; with Shift, 'Unreachable stop' shows above the one way hint (T-7793). Platform circles warn since landing 1.
+  - Goal: An unreachable station says so on a broken line, and with Shift the hover says only what the click does
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
 - T-7594 [P3] {L:track-rework} Deleting a line beside passing tracks settles the others immediately
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
@@ -684,7 +684,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
   - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
   - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
-- T-7902 [P2] {L:track-rework} Switching a running line to exact stops keeps it running
+- T-7902 [P1] {L:track-rework} Switching a running line to exact stops keeps it running (taking, 2026-12-26, agent t7902)
   - Context: Anita, 12-26, Krakow Line 1: a normal line runs; Use exact stops then says No route between these stops. Replaying her clicks in Node doesn't break it, so a game run comes first. Second, only if small: a stop clicked on a line with no route goes where no track runs the wrong way. notes/T-7902.md
   - Goal: Use exact stops changes no route: a running line keeps its platforms, stop order and trains
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held

@@ -52,6 +52,7 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7894 | A narrow platform is drawn as narrow as it is | in review; 0.5.2 doesn't wait for it |
 | T-7893 | A running train keeps its riders over midnight | in review |
 | T-7899 | A crossover's shown price is the price paid | being built since 12-26 09:37 (Sonnet, tree t7899) |
+| T-7902 (P1) | Switching a line to exact stops, or back, keeps its trains running (Anita 12-26) | cause found, being built since 12-26 (Opus, tree t7902); 0.5.2 waits for it |
 | T-7556 | A platform circle trains can't reach warns on hover | reviewed clean, being merged |
 | T-7546 | Track can be drawn onto a planned move | last tests; placing a station onto one stays refused (Anita 12-26) |
 | T-7865 (P1) | Points stuck on calculating trips (a player's report) | on master e091e9b04 |
