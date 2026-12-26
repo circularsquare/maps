@@ -221,10 +221,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7848 [P2] {L:small-fixes} Any city with track can be deactivated, with its lines (taking, 2026-12-25, agent t7848)
   - Context: Anita 12-25: cities with track but no stops have no bubble, so their upkeep can't be turned off. Hers on the board: "if a line runs on track in a deactivated city, it should deactiate the line." Today only lines that stop there go inactive. Being planned: notes/T-7848-plan.md.
   - Goal: Every city with built track can be deactivated; a line with track or a stop in a deactivated city is inactive
-- T-7857 [P2] {L:small-fixes} Track hover says calculating trips while it calculates (taking, 2026-12-25, agent t7857)
-  - Context: Anita 12-25, playtesting: 'while its calculating itd probably be best to say omething other than 0% 1% etc. without any "calculating trips" in the tooltip', then 'i do wanna see the fares / profit / riders it should just also say calculating'. For 0.5.2. Plan: notes/T-7857-plan.md.
-  - Goal: While a line's trips are calculated, its hovers and panel keep their figures and say calculating trips, until the intercity riders are in
-- T-7865 [P1] {L:small-fixes} Points appear once trips are calculated
+- T-7865 [P1] {L:small-fixes} Points appear once trips are calculated (taking, 2026-12-25, agent t7865)
   - Context: A player with 136 lines in New York: points stay a dash, 'calculating trips...', however long they wait, while trips and profit show (Discord 1585987799491027014). Points wait for the first whole calculation after a load (scoreSettled, game/points.ts); which condition never holds is unknown.
   - Goal: Points show in every game once its trips are calculated
   - Other: notes/player-bugs-2026-12-24.md, Sixth look
@@ -730,7 +727,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: clicking a 4th stop added a 5th and ran the loop twice. javer 12-25: a terminus badge on a station the line runs past. Both come from cutting an exact line's ring of stops in two at the wrong places. Planned in two landings, the click and the ends; after T-7863.
   - Goal: Every exact stop click changes one stop, and a line shows the same ends however its stops were clicked
   - Other: Plan: notes/T-7864-plan.md; two landings, after T-7863
-- T-7868 [P1] {L:track-rework} Deleting one track of a double cuts the other
+- T-7868 [P1] {L:track-rework} Deleting one track of a double cuts the other (taking, 2026-12-25, agent t7868)
   - Context: Found 12-25 in a player's Lisbon save. Deleting one track along several pieces of double at once leaves the kept track unjoined at up to every joint, though it looks whole. Lines break or go far around. Replayed on master; piece by piece is fine. The new minus button uses the same code.
   - Goal: One delete along a stretch keeps every joint of the kept track, and saves already cut are joined again
   - Other: notes/T-7868-plan.md
