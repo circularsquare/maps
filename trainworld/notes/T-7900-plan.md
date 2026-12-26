@@ -1,78 +1,88 @@
-# T-7900: one click places an island from either side of a single track
+# T-7900: an island fits between tracks at an angle with the shortest platforms too
 
-Written 2026-12-26 by the track lead. One landing, Claude Sonnet, about 30 min. After 0.5.2 unless there is room; no hurry.
-Code read on master, and the answers below come from the WASM in `app/src/wasm/track` of 12-26, asked in Node
-(`artifacts/trainworld/scratch/t7900lead/probe.mjs`, `probe2.mjs`; results in `p1.txt`, `p2.txt`). Not tried in the game itself.
+Written 2026-12-26 by the track lead, rewritten the same day when Anita found that 4 cars works and 3 doesn't. One landing, Claude Sonnet,
+about 45 min. After T-7546 (it holds `issues.ts` `TEXT`, `net.rs` `Issue` and the strings).
+Code read on master. The answers below come from the WASM in `app/src/wasm/track` of 12-26, asked in Node
+(`artifacts/trainworld/scratch/t7900lead/probe*.mjs`). Not tried in the game itself by me.
 
-**Anita, 12-26:** how does the game decide whether an island fits between two separate, mostly parallel single tracks, "it seems like
-currently they need to be quite parallel". Her screenshot: two singles about 2 degrees apart, refused with "An island platform goes
-between two tracks."
+**Anita, 12-26:** "it seems like currently they need to be quite parallel"; "it would be nice to get island platforms between different mostly
+parallel track working in more cases"; about two tracks 6.6 degrees apart: "i can't really get it to place anywhere"; then "i got it to work if i used a
+4 car+ station for some reason. it just didtn work with 3 car."
 
-**Open:** the screenshot. I asked the orchestrator where the pointer was and how far apart the tracks are. If the pointer was on the outer
-side, this plan is her case. If the tracks are more than 34 m apart, it isn't, and what is left for her is the refusal's text (last section).
+## Cause
 
-## What happens today
+`island_stretch` (`wasm/wedge.rs`) wants the part where both platforms face each other to be at least the shortest platform long: 60 m for
+trains, 20 m for trams. A 3-car platform **is** 60 m. At any angle the two platforms share a little less than their whole length, so a 60 m
+platform never qualifies. Two singles 17 m apart, one click on the track:
 
-One click already places the tapering island between two separate tracks. `wedge_parts` (`wasm/wedge.rs`) asks every track nearby, joined
-in a Y or not, with the rule that joins two facing side platforms (`island_stretch`: 45 degrees, 4 to 30 m of platform). The 1 m rule
-(`LANE_PARALLEL_M`) only decides which tracks count as lying side by side, before that.
+| Platform | Places up to |
+|---|---|
+| 60 m (3 cars) | 0.4 degrees |
+| 80 m (4 cars) and longer | 20 degrees (the most I tried) |
 
-Two singles 2 degrees apart, 100 m platform, asked at the middle of the platform:
+Both her pictures are this: a 60 m platform, tracks 16 to 19 m apart at 1.8 degrees, and about 8 to 40 m apart at 6.6 degrees. Drawn again in Node with 60 m, her
+second pair refuses everywhere along both tracks; with 80 m it places along almost half of them.
 
-| Between the tracks (centres) | Pointer on the track or its inner side | Pointer over 2 m to the outer side |
-|---|---|---|
-| under about 8 m | "No room to spread out tracks here." | "An island platform goes between two tracks." |
-| about 8 to 34 m | places the tapering island | "An island platform goes between two tracks." |
-| over about 34 m | "An island platform goes between two tracks." | the same |
+Two facing side platforms use the same function, so by reading 60 m ones at an angle don't join either. It isn't the 1 m rule for tracks side by side
+(`LANE_PARALLEL_M`): that is asked first, and `wedge_parts` then asks every nearby track, joined in a Y or not.
 
-Parallel singles up to about 8.5 m apart place from both sides. So from the outer side it does look as if tracks must be close and quite parallel.
+## The rules
 
-**Cause:** `want_side` in `wedge_parts`. With the pointer more than half a track's width off a single track, only tracks on the pointer's side
-are asked. On the map that is a pixel or two.
-
-## The rule
-
-**Hovering a single track with Island looks on the pointer's side first. Where nothing is there, it looks on the other side.**
-
-- Tracks on both sides: the pointer still chooses, as today.
-- Hovering track with two or more tracks: unchanged. A pointer past its outer track asks that side only, and otherwise the island goes
-  between its own tracks.
+1. **An island needs two thirds of the shortest platform where both platforms face each other**: 40 m for trains, about 13 m for trams.
+   Two 60 m platforms on straight tracks share at least 42 m (worked out in `probe5.mjs`) at every angle and distance the other limits allow (45 degrees, 34 m), so angle alone never refuses one.
+2. **Hovering a single track with Island looks on the pointer's side first. Where nothing is there, it looks on the other side.** Today a pointer
+   over 2 m to the outer side of its track asks that side only and refuses. On the map that is a few pixels at her zoom.
+3. **Where the only track beside is too far, the refusal says so.**
 
 ## The change
 
-1. `wedge_parts`: the search over `cand` runs for one side at a time (or both, when the pointer is within 2 m, as today). On a single track, a
-   side that gives neither an island nor "too narrow" is followed by the other side. "Too narrow" on the pointer's side is still the answer.
-2. Nothing in `island_stretch`, `lanes_around` or the app. The hover and the click both go through `resolve_edge_pick`, so they agree (R36).
-3. **Test:** in `island_auto_wedge_in_y_and_undo` (`wasm/wedge_tests.rs`; no new test, since none of the rule rows names these): two singles
-   2 degrees apart that never join (`y_legs` with a start 12 m to the side at the click), pointer 5 m to the outer side. The hover is the click, on both
-   tracks. Then a third single on the pointer's side at 12 m: the island goes there.
-4. **Docs:** `docs/track-and-service.md` "Joined island platforms and tapering wedges" and `docs/ui-building.md` (Island platform) say "between
-   two diverging legs of a Y". They become "between two tracks, joined in a Y or separate", with the rule above in one sentence.
-5. **Changelog:** one item. No new strings.
+1. `island_stretch`: `min_len` becomes two thirds of `spec_a.platform.0`, one named constant beside the other limits. It is used for the two platforms' own
+   length on their pieces and for the shared stretch, as now. Everything else reads the same function: the click, the join of facing side
+   platforms, `station_islands_list` (what is drawn, and the changes that take no time).
+2. `wedge_parts`: search the pointer's side (both sides within 2 m, as today). On a single track, when that gives neither an island nor
+   "too narrow", search the other side. Track with two or more tracks is unchanged: the pointer past its outer track asks that side only.
+3. `is_narrow_wedge` becomes the one place that says why a pair doesn't fit: too narrow somewhere, else too wide somewhere, else nothing to say.
+   `WedgePick` gets `TooWide`, **only for a single track**: on two or more tracks the island goes between its own tracks, as today. It refuses with a
+   new `Issue` and the string below. "Too narrow" wins over "too wide".
+4. Near a track's end (within about half a platform) Side platforms slide back onto the track and Island refuses. **Check first:** pass
+   `wedge_parts` the slid place (`pick_s`, when `pick_e == e`) in place of `s`. If it takes more than that, leave it out and say so in the report.
+5. **Test**, in `island_auto_wedge_in_y_and_undo` (`wasm/wedge_tests.rs`; no new test, since no rule row names these). With `hover_is_click`: two singles
+   6.6 degrees apart that never join, 17 m apart at the click, 60 m platform, pointer on the track, and again 5 m to its outer side. `station_islands` has one
+   row afterwards. Then 45 m apart: the new refusal. The 60 m platform on the track fails without change 1.
+6. **Docs:** `docs/track-and-service.md` "Joined island platforms and tapering wedges" and `docs/ui-building.md` (Island platform): the new minimum, the
+   pointer's side, and "between two diverging legs of a Y" becomes "between two tracks, joined in a Y or separate".
+7. **Changelog:** one item.
+8. **Screenshot:** her second picture again, two singles 6.6 degrees apart with 3 cars.
+
+## String (new)
+
+`issues.islandTooFar`: "These tracks are too far apart for an island platform."
+Shown when hovering a single track with Island, the nearest usable track being over 34 m away. The old one stays for track with nothing beside it: "An island
+platform goes between two tracks."
 
 ## What stays as it is
 
-- **Parallel tracks place as today.** They are answered before `wedge_parts` is asked, and a parallel pair past 8.5 m gains the outer side.
-- **Too near** (under 8 m between centres, and not parallel within 1 m): refused with "No room to spread out tracks here.", from both sides now.
-  Two facing side platforms don't join there either. Parallel tracks that near are pushed apart; doing that to tracks at an angle is
-  another job, and not one she asked for.
-- **Too far** (over 34 m): refused with "An island platform goes between two tracks."
+- **Distance:** 8 to 34 m between the tracks' centres, a platform 4 to 30 m wide (hers, 12-02, and 12-25 for the 4 m).
+- **Angle** up to 45 degrees, heights within 2 m, the same kind of track, and no other track between.
+- **Too near** (under 8 m and at an angle): "No room to spread out tracks here." Parallel tracks that near are pushed apart; at an angle that
+  is another job.
+- **Parallel tracks place as today.**
 
-## Cost
+## What else it touches
 
-Counted per hover, in WASM instructions: a refused outer-side hover goes from 0.08 M to about 0.4 M, because it asks the other side. Where the island
-now fits, it costs what the same hover on the inner side does, about 1.8 M (a parallel pair 5 m apart: 3.4 M). Hovers that place today
-cost the same: the second look only happens when the first finds nothing.
+**Old saves:** a station whose facing platforms share 40 to 60 m becomes an island on load, so changing trains there takes no extra time. No track moves.
+In the report: the number of `station_islands` rows on the typical and the big save, before and after. If either changes by more than a few, ask the
+orchestrator before landing.
+
+**Hover cost**, in WASM instructions: hovers that place today cost the same. A refused hover on the outer side goes from 0.08 M to about
+0.4 M, and where it now places it costs about 1.8 M, what the inner side costs today.
 
 ## Production files
 
-- trainworld/sim/src/track/wasm/wedge.rs#wedge_parts
+- trainworld/sim/src/track/wasm/wedge.rs#island_stretch#is_narrow_wedge#wedge_parts
+- trainworld/sim/src/track/wasm/across.rs#resolve_edge_pick
+- trainworld/sim/src/track/wasm/copy.rs#named
+- trainworld/sim/src/track/net.rs#Issue
+- trainworld/app/src/game/issues.ts#TEXT
+- trainworld/app/src/i18n/messages/en.json
 - trainworld/sim/src/track/wasm/wedge_tests.rs#island_auto_wedge_in_y_and_undo
-
-## Not in this plan
-
-- **The text for tracks too far apart.** "An island platform goes between two tracks." is what she got between two tracks, so it can
-  mislead. Only if her screenshot turns out to be that case: a second text, for her review, such as "These tracks are too far apart for an
-  island platform."
-- A track that starts or ends beside the platform: with the other track beginning 25 m before the click or later (100 m platform) the island is
-  refused. It fits from 40 m on. Nobody has asked about it.
