@@ -27,7 +27,7 @@ export const M_RAMPEND = 8;
 /** T-2761: a built flat crossing where a line runs on one of its two tracks only; drawn as the crossing's X in amber */
 export const M_LOOSE = 9;
 
-import { fifths } from "../game/types";
+import { fifths, LEVEL_M } from "../game/types";
 
 /** T-3062: a flat crossing's modes ride in its level slot as 0.04 per tram track: level + 0.04 for a
  * tram over rail track (the tram yields), + 0.08 for two tram tracks. Under half a fifth (T-4754: levels are in
@@ -40,8 +40,6 @@ export const crossTrams = (packed: number) => Math.round((packed - fifths(packed
 /** GLSL twin of `crossTrams`, decoding tram tracks (0 to 2) from a crossing's packed level. */
 export const CROSS_TRAMS_GLSL = `int crossTrams(float packed) { return int(round((packed - round(packed * 5.0) / 5.0) / ${CROSS_TRAM})); }`;
 
-/** Height of one level, m (sim `LEVEL_H`). */
-const LEVEL_M = 8;
 /** A step between two samples that changes the height by more than this is on a ramp, m. */
 const SLOPE_M = 1e-3;
 /** A sample this close to the ground is on it, m. */

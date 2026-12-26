@@ -12,15 +12,14 @@ import { display, shade } from "../../game/ui";
 import { sortLines } from "../../game/placeLineOrder";
 import { linesByNum, stationsByNum, world } from "../../game/world";
 import { groundAt, groundVersion, GROUND_MAX_Z, loadUnder, zoomFor } from "../../game/groundHeights";
-import { fifths, LEVEL_CAP, type Level, type LineInput } from "../../game/types";
+import { fifths, LEVEL_CAP, LEVEL_M, type Level, type LineInput } from "../../game/types";
 import { WATER_STEP_M } from "../../workers/lineProfile";
 import { showTag } from "../tip";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 
-/** the drawing's height a level, m (Anita, 2026-11-07); the sim's own is 8 m (`LEVEL_H`) */
+/** the drawing's height a level, m (Anita, 2026-11-07); the sim's own is `LEVEL_M` */
 const PROFILE_LEVEL_M = 5;
-const SIM_LEVEL_M = 8;
 const STRIP_H = 72, PAD = 7;
 /** the close-up: this much line over LENS_W px, LENS_M_PX m of height a pixel, for every line */
 const LENS_SPAN_M = 2000, LENS_W = 320, LENS_H = 120, LENS_M_PX = 1;
@@ -75,7 +74,7 @@ function parse(d: Float64Array): Profile | null {
   crosses.sort((a, b) => a.s - b.s);
   const merged: typeof crosses = [];
   for (const c of crosses) {
-    const m = merged.find((o) => Math.abs(o.h - c.h) < SIM_LEVEL_M / 2
+    const m = merged.find((o) => Math.abs(o.h - c.h) < LEVEL_M / 2
       && (Math.abs(o.s - c.s) < MERGE_M || (Math.abs(o.s - c.s) < MERGE_SAME_M && o.lines.some((id) => c.lines.includes(id)))));
     if (!m) merged.push(c);
     else for (const id of c.lines) if (!m.lines.includes(id)) m.lines.push(id);
@@ -129,8 +128,8 @@ function pointAt(p: Profile, at: number): [number, number, number] {
 }
 
 
-const levelOf = (simH: number) => Math.max(-LEVEL_CAP, Math.min(LEVEL_CAP, fifths(simH / SIM_LEVEL_M))) as Level;
-const drawnH = (simH: number) => (simH / SIM_LEVEL_M) * PROFILE_LEVEL_M;
+const levelOf = (simH: number) => Math.max(-LEVEL_CAP, Math.min(LEVEL_CAP, fifths(simH / LEVEL_M))) as Level;
+const drawnH = (simH: number) => (simH / LEVEL_M) * PROFILE_LEVEL_M;
 
 /** A height in the player's units, to the metre or foot. */
 function heightText(m: number): string {
@@ -146,7 +145,7 @@ interface Sample { s: number; top: number | undefined; bed: number | undefined; 
  * bed), a ramp between the two blended. */
 function trackM(q: Sample, simH: number): number {
   const top = q.top ?? 0, bed = q.water ? q.bed ?? top : top;
-  return top + (bed - top) * Math.min(1, Math.max(0, -simH / SIM_LEVEL_M)) + drawnH(simH);
+  return top + (bed - top) * Math.min(1, Math.max(0, -simH / LEVEL_M)) + drawnH(simH);
 }
 
 /** `n` samples from `a` to `b` m along, the ground at zoom `z`, else at `zBack` while z's tile comes. */

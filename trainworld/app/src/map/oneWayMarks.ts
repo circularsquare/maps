@@ -12,7 +12,7 @@ import { BAND_GLSL, BAND_SHARE, BAND_WIDTH_GLSL, bandAt, curveRefs, LINE_SHIFT_G
 import { PLACE_GLSL } from "./linePlace";
 import { LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL } from "./strokeWidth";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
-import { LEVEL_MAX } from "../game/types";
+import { LEVEL_M, LEVEL_MAX } from "../game/types";
 import { setTrackPaint, STROKE_STATION_UNITS, TRACK_PAINT_GLSL, TRACK_PAINT_UNIFORMS, type TrackPaint } from "./rendererShaders";
 import { LEVEL_HIDDEN_GLSL } from "./visibility";
 
@@ -108,7 +108,7 @@ export interface OneWayTrack {
   speed: number;
 }
 
-/** Sample position, level (z / 8), unit tangent and `d` itself at distance `d` along polyline `pts` (`cum` cumulative lengths). */
+/** Sample position, level (z / `LEVEL_M`), unit tangent and `d` itself at distance `d` along polyline `pts` (`cum` cumulative lengths). */
 function samplePolyline(pts: Pts, cum: Float64Array, n: number, d: number, sign: number): [number, number, number, number, number, number] | null {
   let lo = 0, hi = n - 2;
   while (lo < hi) {
@@ -120,7 +120,7 @@ function samplePolyline(pts: Pts, cum: Float64Array, n: number, d: number, sign:
   const len = Math.hypot(dx, dy);
   if (!(len > 0)) return null;
   const t = Math.min(1, Math.max(0, (d - cum[lo]) / len));
-  return [x0 + t * dx, y0 + t * dy, (z0 + t * dz) / 8, sign * dx / len, sign * dy / len, d];
+  return [x0 + t * dx, y0 + t * dy, (z0 + t * dz) / LEVEL_M, sign * dx / len, sign * dy / len, d];
 }
 
 export const SINGLES_SCALES = [160, 80, 40, 20, 10, 5] as const;

@@ -18,9 +18,9 @@ import { zonesLoaded } from "./zones";
 import { MODE_BY_ID } from "./modes";
 import { t } from "../i18n";
 
-export type TransitMode = "ferry" | "tram" | "train" | "hsr" | "bus";
 /** In bar order: Anita's teal to blueish purple (T-3695). */
-export const TRANSIT_MODES: readonly TransitMode[] = ["ferry", "tram", "train", "hsr", "bus"];
+export const TRANSIT_MODES = ["ferry", "tram", "train", "hsr", "bus"] as const;
+export type TransitMode = typeof TRANSIT_MODES[number];
 /** The same in both themes and under every bubble scheme; train is the 3-color scheme's transit blue. At least 15
  * apart in OKLab (x100) from each other and 17 from walking's green (notes/T-3695.md). */
 export const TRANSIT_COLOURS: Record<TransitMode, string> = {

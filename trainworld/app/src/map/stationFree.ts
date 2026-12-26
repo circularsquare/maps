@@ -3,6 +3,7 @@
 // of track, the set station length plus FREE_MARGIN_M at each end, at the level and of the track type picked.
 
 import { TRACK_TYPES } from "../game/trackKinds";
+import { LEVEL_M } from "../game/types";
 import { t as tr } from "../i18n";
 import type { MapMouseEvent } from "maplibre-gl";
 import { EARTH_R } from "../game/frame";
@@ -95,7 +96,7 @@ function piece(h: Free, phi: number) {
   const [lng0, lat0] = toLngLat(h.lx, h.ly);
   const cos = Math.cos((lat0 * Math.PI) / 180), deg = 180 / Math.PI;
   // T-5447: a tram stop's piece takes the track bar's count as a station's does
-  const level = buildLevel.peek(), tracks = Math.max(2, buildMode(true).count), z = level * 8, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : 2;
+  const level = buildLevel.peek(), tracks = Math.max(2, buildMode(true).count), z = level * LEVEL_M, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : 2;
   // ground metres east and north of the first end to lng, lat
   const at = (e: number, n: number): [number, number] => [lng0 + (e / (EARTH_R * cos)) * deg, lat0 + (n / EARTH_R) * deg];
   const ce = Math.cos(phi), sn = Math.sin(phi);

@@ -37,16 +37,15 @@ export interface ModeSpec {
   vehicle?: Vehicle;
 }
 
-export const MODES: readonly ModeSpec[] = [
-  { id: "train", name: "transitModes.train", icon: "train", colour: MODE_ICON_COLOURS.rail, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
-  { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", colour: MODE_ICON_COLOURS.hsr },
-  { id: "tram", name: "transitModes.tram", icon: "tram", colour: MODE_ICON_COLOURS.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
-  { id: "bus", name: "transitModes.bus", icon: "bus", colour: MODE_ICON_COLOURS.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
-  { id: "ferry", name: "transitModes.ferry", icon: "ferry", colour: MODE_ICON_COLOURS.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
-];
+export const MODE_BY_ID: { readonly [K in TransitMode]: ModeSpec & { id: K } } = {
+  train: { id: "train", name: "transitModes.train", icon: "train", colour: MODE_ICON_COLOURS.rail, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
+  hsr: { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", colour: MODE_ICON_COLOURS.hsr },
+  tram: { id: "tram", name: "transitModes.tram", icon: "tram", colour: MODE_ICON_COLOURS.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
+  bus: { id: "bus", name: "transitModes.bus", icon: "bus", colour: MODE_ICON_COLOURS.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
+  ferry: { id: "ferry", name: "transitModes.ferry", icon: "ferry", colour: MODE_ICON_COLOURS.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
+};
 
-export const MODE_BY_ID: Readonly<Record<TransitMode, ModeSpec>> =
-  Object.fromEntries(MODES.map((m) => [m.id, m])) as Record<TransitMode, ModeSpec>;
+export const MODES: readonly ModeSpec[] = Object.values(MODE_BY_ID);
 
 /** Index in `MODES` (the Lines tab's Type column sort order). */
 export const MODE_RANK: Readonly<Record<TransitMode, number>> =

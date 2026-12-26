@@ -16,7 +16,7 @@ import { BASE_M_PER_KM } from "../game/trackSpecs";
 import type { TrackSpec } from "../game/trackKinds";
 import { TERRAIN_COLOURS, TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
 import { guideVerbose, trackType, type TrackType } from "../game/ui";
-import { fifths, LEVEL_CAP, type Level, type LineInput } from "../game/types";
+import { fifths, LEVEL_CAP, LEVEL_M, type Level, type LineInput } from "../game/types";
 import type { PreviewAnswer } from "../workers/clockClient";
 import { onScreen, placeAt } from "./screenPlace";
 
@@ -323,11 +323,11 @@ export function placementTag(pv: PreviewAnswer, level: number, share: TrackSpec)
 function placedLevels(pts: ArrayLike<number>, level: number): number[] {
   const n = pts.length / 3;
   if (n < 1) return [level];
-  const a = pts[2] / 8, b = pts[(n - 1) * 3 + 2] / 8;
+  const a = pts[2] / LEVEL_M, b = pts[(n - 1) * 3 + 2] / LEVEL_M;
   let hi = -Infinity, lo = Infinity;
   for (let i = 2; i < pts.length; i += 3) {
-    hi = Math.max(hi, pts[i] / 8);
-    lo = Math.min(lo, pts[i] / 8);
+    hi = Math.max(hi, pts[i] / LEVEL_M);
+    lo = Math.min(lo, pts[i] / LEVEL_M);
   }
   const seq = [a];
   if (hi > Math.max(a, b) + 0.25) seq.push(hi);
