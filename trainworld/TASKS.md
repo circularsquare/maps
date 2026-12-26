@@ -690,6 +690,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7902 [P1] {L:track-rework} Switching a running line to exact stops keeps it running (taking, 2026-12-26, agent t7902)
   - Context: Anita, 12-26, Krakow Line 1: a normal line runs; Use exact stops then says No route between these stops. Replaying her clicks in Node doesn't break it, so a game run comes first. Second, only if small: a stop clicked on a line with no route goes where no track runs the wrong way. notes/T-7902.md
   - Goal: Use exact stops changes no route: a running line keeps its platforms, stop order and trains
+- T-7906 [P1] {L:track-rework} One-way track under a two-track station keeps its lines running
+  - Context: 0.5.2's release review, by reading, new since T-7764: one station across two single tracks, a line stops both ways on track 1. Making track 1 one way breaks the line; 0.5.1.1 moves the way back to the station's other track. runs.rs one_way_station is false when the other stop node serves that way, so kept_both keeps the old stop.
+  - Goal: The way back moves to the station's other track, as in 0.5.1.1, whichever way track 1 points
+- T-7907 [P1] {L:track-rework} Rebuilding a piece at another level takes only that piece
+  - Context: 0.5.2's release review, by reading, new since T-7806: away from the equator the piece next to it is rebuilt and paid too when a station is near the joint, in London up to 386 m away where 240 is right. net/stations.rs anchors_at_end scales by k lengths that are already ground metres.
+  - Goal: A station counts as at the joint at the same real distance everywhere
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
