@@ -454,6 +454,11 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     // 1. 2-track corridor e0 - A - B - C - e1 (tail past C allows arriving at C on the opposite side via turnback).
     // Removing terminus C and clicking C's opposite platform must arrive on that opposite side in both Pick platforms
     // (!exact) and Exact mode (exact), never snapping back to the incoming side.
+    let singles = |a: &TrackApi| -> Vec<u32> {
+        let net = &a.w.net;
+        (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect()
+    };
+    let past_c = |a: &TrackApi| singles(a).iter().filter(|&&e| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] > 3000.0).count();
     for (exact, two_way) in [(false, false), (true, false), (false, true), (true, true)] {
         let (mut a, [na, nb, nc], e_tail) = platform_corridor(two_way);
         let l = a.new_line_id();
@@ -478,22 +483,14 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
 
         // On one-way tracks, clicking C's opposite platform lays the crossover trains need to come back to it from the
         // track end past C (T-7460), instead of snapping back to orig_side (T-7162).
-        let past_c = |a: &TrackApi| {
-            let net = &a.w.net;
-            (0..net.edge_count() as u32)
-                .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.node_x[net.edge_a[e as usize] as usize] > 3000.0)
-                .count()
-        };
-        // T-7892: taking C off an exact line leaves one no line uses.
-        let unused = usize::from(exact);
-        assert_eq!(past_c(&a), unused, "exact={exact}");
+        assert_eq!(past_c(&a), 0, "exact={exact}");
         assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: {}", a.issues());
         assert!(runs(&a, l), "exact={exact}: {}", a.issues());
-        assert_eq!(past_c(&a), unused + 1, "exact={exact}: one crossover past C");
+        assert_eq!(past_c(&a), 1, "exact={exact}: one crossover past C");
         let added = a.w.net.line_runs(l).iter().flatten().find(|s| s.node == nc).copied().expect("C added");
         assert_eq!(added.side, opp_side, "exact={exact}: C must keep clicked opp_side, not snap back to orig_side");
         assert_eq!(a.undo(), 0);
-        assert_eq!(past_c(&a), unused, "exact={exact}: undo takes the crossover back");
+        assert_eq!(past_c(&a), 0, "exact={exact}: undo takes the crossover back");
         a.clear_crossover_offer();
 
         // With a crossover on the tail past C, clicking C's opposite platform succeeds and stays on opp_side.
@@ -514,6 +511,46 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
             assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "{}", a.issues());
             assert_eq!(a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()), Some(orig_side));
         }
+    }
+
+    // C taken off an exact line: trains turn at B over one new crossover, and none is left unused. The one they turned
+    // over at C goes with it while it is a blueprint, and stays once built.
+    for built in [false, true] {
+        let (mut a, [na, nb, nc], _) = platform_corridor(false);
+        let l = line(&mut a, &[na, nb, nc]);
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        let opp_side = 1 - a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+        let had = singles(&a);
+        assert_eq!(a.take_stop(l, nc), 0, "{}", a.issues());
+        let now = singles(&a);
+        assert_eq!((had.len(), now.len()), (2, 2 + usize::from(built)), "built={built}: {had:?} {now:?}");
+        assert_eq!(a.unneeded_turnbacks(&now), Vec::<u32>::new(), "built={built}");
+        if !built {
+            continue;
+        }
+        let mut b = api();
+        b.set_auto_crossovers(true);
+        assert!(b.load(&a.save()));
+        b.set_cash(1e9);
+        b.set_fleets(&a.fleets());
+        let new = *singles(&b).iter().find(|&&e| !b.w.net.edge_built[e as usize]).expect("a blueprint crossover");
+        // (its track, and a junction where it leaves each of the two tracks)
+        let cost = b.w.net.edge_cost[new as usize] + 2.0 * crate::track::cost::junction_cost(crate::track::lv::Lv::GROUND, false, false);
+        let quote: f64 = b.blueprint_quote()[1..].chunks_exact(7).map(|r| r[6]).sum();
+        let cash = b.cash();
+        assert_eq!(b.construct_all(), 0, "{}", b.issues());
+        let paid = cash - b.cash();
+        assert!(cost > 0.0 && (quote - cost).abs() < 1e-6 && (paid - cost).abs() < 1e-6, "quote {quote}, paid {paid}, crossover {cost}");
+
+        assert_eq!(past_c(&a), 0);
+        assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "{}", a.issues());
+        assert!(runs(&a, l), "{}", a.issues());
+        assert_eq!(past_c(&a), 1, "one crossover past C");
+        assert_eq!(a.undo(), 0);
+        assert_eq!(past_c(&a), 0, "undo takes the crossover back");
     }
 
     // 2. Exact mode on 4-track with no crossovers between s[0] and s[1]: clicking s[1]'s other platform must NOT

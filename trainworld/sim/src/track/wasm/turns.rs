@@ -916,12 +916,66 @@ impl TrackApi {
         if refuse { res } else { Ok(()) }
     }
 
+    /// The crossovers of `singles` that line `l` neither uses nor waits for.
+    fn spares(&self, l: u32, singles: &[u32]) -> Vec<u32> {
+        if singles.is_empty() {
+            return vec![];
+        }
+        let used = self.line_crossovers(l);
+        let mut spare: Vec<u32> = singles.iter().copied().filter(|x| !used.contains(x)).collect();
+        if !spare.is_empty() {
+            let waits = self.waits_for(l);
+            spare.retain(|x| !waits.contains(x));
+        }
+        spare
+    }
+
+    /// The seconds of line `l`'s stored round trip, where it runs.
+    fn round_trip_s(&self, l: u32, laid: &Laid) -> Option<f64> {
+        let net = &self.w.net;
+        let d = net.line_data(l).filter(|_| self.runs_join(l))?;
+        let inp = CycleInput::of(net, l, &d, laid.see(net, &d))?;
+        net.cycle_cost(&inp.runs(), &self.stored_paths(l).map(<[PathEntry]>::to_vec))
+    }
+
+    /// Lays crossovers for line `l` with `lay`, which sketches the line over them and says whether it could. A crossover
+    /// found late can leave an earlier one unused: then only the used ones are laid, on the map as it was, and `lay` runs
+    /// `again` on them. The spare stays where the line can't run without it, or only more than `XO_TIE_S` slower.
+    pub(super) fn lay_used(&mut self, l: u32, laid: &mut Laid, mut lay: impl FnMut(&mut Self, &mut Laid, bool) -> bool) -> bool {
+        let mark = laid.mark();
+        if !lay(self, laid, false) {
+            return false;
+        }
+        let (singles, specs) = (&laid.singles[mark[5]..], &laid.specs[mark[7]..]);
+        let spare = self.spares(l, singles);
+        if spare.is_empty() || specs.len() != singles.len() {
+            return true;
+        }
+        let Some(first_s) = self.round_trip_s(l, laid) else { return true };
+        let used: Vec<CrossoverSpec> = singles.iter().zip(specs).filter(|(x, _)| !spare.contains(x)).map(|(_, s)| s.clone()).collect();
+        self.unlay_to(laid, mark);
+        if self.lay_specs(&used, laid)
+            && lay(self, laid, true)
+            && self.spares(l, &laid.singles[mark[5]..]).is_empty()
+            && self.round_trip_s(l, laid).is_some_and(|s| s <= first_s + crate::track::params::XO_TIE_S)
+        {
+            return true;
+        }
+        self.unlay_to(laid, mark);
+        lay(self, laid, false)
+    }
+
     /// `lay_line` for line `l` with its edit sketched. A new end whose turn passes an unbuilt station keeps that
     /// turn while it runs, and gets the crossover it will need once the station is constructed.
     pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;
-        let res = self.lay_line(l, false, MidRun::Lay, refuse, false, view, laid, seed);
+        let (mut seed, mut res) = (seed, Ok(()));
+        self.lay_used(l, laid, |api, laid, again| {
+            // (forced again: with its crossovers there already, a running line would keep its old way)
+            res = api.lay_line(l, false, MidRun::Lay, refuse, again, view, laid, seed.take());
+            true
+        });
         if view.built_only && self.rests_on_unbuilt(l) && !self.planned_cycle_ok(l) {
             self.relay_broken([(l, Relay { built: false, running: true })], laid);
         }

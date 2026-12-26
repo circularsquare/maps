@@ -264,15 +264,15 @@ impl TrackApi {
         let via_xys = d.vias.iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
         // (one candidate per round, as an edit lays them: a split piece leaves a second candidate on it a dead id)
         let mut laid = Laid { from, ..Laid::default() };
-        let mut known = super::turns::seed_known(&laid, Some((inp.clone(), Some(now.clone()))));
-        let _ = self.lay_input(&inp, false, MidRun::Lay, false, &mut laid, &mut known);
-        let fits = !laid.singles.is_empty();
         let edit = PendingLineEdit::Detour { id, data: d, via_xys };
-        let verified = fits.then(|| build_pending_line(&self.w.net, &edit, &laid)).flatten().and_then(|(lid, mut ld)| {
-            self.w.net.fit_kind(lid, &mut ld);
-            self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
+        let verified = self.lay_used(id, &mut laid, |api, laid, again| {
+            if !again {
+                let mut known = super::turns::seed_known(laid, Some((inp.clone(), Some(now.clone()))));
+                let _ = api.lay_input(&inp, false, MidRun::Lay, false, laid, &mut known);
+            }
+            api.sketch_pending(&edit, laid)
         });
-        let after = verified.as_ref().and_then(|_| {
+        let after = verified.then_some(()).and_then(|_| {
             let net = &self.w.net;
             let d = net.line_data(id)?;
             let inp = CycleInput::of(net, id, &d, laid.see(net, &d))?;
@@ -280,9 +280,6 @@ impl TrackApi {
         });
         let saved_s = after.map_or(0.0, |after_s| now_s - after_s);
         let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
-        if let Some(inv) = verified {
-            self.w.unsketch(inv);
-        }
         self.unsketch_laid(&mut laid);
         self.release(&laid.nodes, &laid.edges);
         if saved_s > 1.0 && laid.specs.len() == laid.singles.len() {

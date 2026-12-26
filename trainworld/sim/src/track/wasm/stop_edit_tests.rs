@@ -452,6 +452,15 @@ fn t7618_a_click_takes_a_place_it_can_build() {
     assert_eq!(click(false), ["Branch", "Trunk", "Main"]);
     assert_eq!(click(true), ["Trunk", "Main", "Branch"]);
 
+    // So does a shift-click for a one-way stop.
+    let mut s = scenes::y_junction();
+    assert!(s.a.w.net.can_one_stop(s.branch) && !s.a.w.net.line_stops(s.main_line).contains(&s.branch));
+    stop_places::REFUSE_PLACES.set(1);
+    let code = s.a.one_way_stop(s.main_line, s.branch);
+    assert_eq!((code, stop_places::REFUSE_PLACES.replace(0)), (0, 0), "{}", s.a.issues());
+    s.a.settle_owed();
+    assert!(!s.a.line_broken(s.main_line) && s.a.w.net.line_stops(s.main_line).contains(&s.branch), "{}", s.a.issues());
+
     // Where no place can be built, the stop goes in at the first one and the line stops, after a hover or without one.
     for hovered in [false, true] {
         let mut s = scenes::y_junction();

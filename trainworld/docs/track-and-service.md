@@ -1884,7 +1884,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   runs again, with waypoints and pick up or drop off only stops kept where they were (`LineData::recut`). A new stop is
   priced in every gap of the ring, and next to an end also as that end; the old end then stays the one stop it was, on
   the way its trains arrived. An end taken off passes to the stop before it. Where the
-  quickest place can't be built, a click on a station or a platform, or Add a stop after, takes the next quickest that
+  quickest place can't be built, a click or shift-click on a station, a click on a platform, or Add a stop after, takes the next quickest that
   can or that a crossover offer can make run (`put_stop`); only where none can does the stop go in without a route and
   the line stop. **The ends are where trains turn around** (R110): each time a route is stored,
   `LineData::cut_at_turns` puts them at the stops nearest the middle of its turns, whatever order the stops were clicked

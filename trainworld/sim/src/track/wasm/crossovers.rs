@@ -1428,20 +1428,19 @@ impl TrackApi {
         let Some(inp) = CycleInput::of(&self.w.net, id, d, from.see(&self.w.net, d)) else { return (PlacerOutcome::Unreachable, None) };
         let inp = if via { inp.without_plats() } else { inp };
         let mut laid = Laid { from, ..Laid::default() };
-        let mut known = turns::seed_known(&laid, seed);
-        let res = self.lay_input(&inp, false, MidRun::Lay, true, &mut laid, &mut known);
-        let verified = (!laid.ops.is_empty()).then(|| build_pending_line(&self.w.net, &edit, &laid)).flatten().and_then(|(lid, mut ld)| {
-            self.w.net.fit_kind(lid, &mut ld);
-            self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
+        let (mut seed, mut res) = (seed, Ok(()));
+        let verified = self.lay_used(id, &mut laid, |api, laid, again| {
+            if !again {
+                let mut known = turns::seed_known(laid, seed.take());
+                res = api.lay_input(&inp, false, MidRun::Lay, true, laid, &mut known);
+            }
+            api.sketch_pending(&edit, laid)
         });
         let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
-        if let Some(inv) = verified.as_ref() {
-            self.w.unsketch(inv.clone());
-        }
         self.unsketch_laid(&mut laid);
         self.release(&laid.nodes, &laid.edges);
         match (verified, res) {
-            (Some(_), _) if laid.specs.len() == laid.singles.len() => (
+            (true, _) if laid.specs.len() == laid.singles.len() => (
                 PlacerOutcome::Offer,
                 Some(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: None }),
             ),
@@ -1494,6 +1493,32 @@ impl TrackApi {
         }
     }
 
+    /// Lays each of `specs` as a blueprint crossover; false at the first that does not fit.
+    pub(super) fn lay_specs(&mut self, specs: &[CrossoverSpec], laid: &mut Laid) -> bool {
+        specs.iter().all(|spec| {
+            if let Some(n) = spec.node {
+                find_join_for_spec(&self.w.net, n, spec).is_some_and(|(c, slots, length)| self.lay_join(n, c, slots, length, false, laid))
+            } else {
+                let plan = if let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) {
+                    Fit::ORDER.into_iter().find_map(|fit| self.plan_crossover(e, clicks, slots, spec.way, false, fit).ok())
+                } else {
+                    find_singles_for_spec(&self.w.net, spec).and_then(|(a, b)| self.plan_crossover_across(a, b, spec.way, false).ok())
+                };
+                plan.is_some_and(|plan| self.lay_plan(plan, spec.keys, spec.turn, laid))
+            }
+        })
+    }
+
+    /// Sketches the line of `edit` over the crossovers in `laid`; false where there are none or it can't run on them.
+    pub(super) fn sketch_pending(&mut self, edit: &PendingLineEdit, laid: &mut Laid) -> bool {
+        if laid.singles.is_empty() {
+            return false;
+        }
+        let Some((id, mut d)) = build_pending_line(&self.w.net, edit, laid) else { return false };
+        self.w.net.fit_kind(id, &mut d);
+        self.w.sketch(Op::Line { id, data: Some(d) }, true).map(|inv| laid.sketched.push(inv)).is_ok()
+    }
+
     fn apply_offer_inner(&mut self, offer: CrossoverOffer) -> Result<u32, Issue> {
         let line = offer.line;
         let abort = |this: &mut Self, mut laid: Laid| -> Result<u32, Issue> {
@@ -1507,23 +1532,12 @@ impl TrackApi {
             laid.sketched.push(inv);
             laid.ops.extend(offer.pre_ops.iter().cloned());
         }
-        for spec in &offer.specs {
-            let ok = if let Some(n) = spec.node {
-                find_join_for_spec(&self.w.net, n, spec).is_some_and(|(c, slots, length)| self.lay_join(n, c, slots, length, false, &mut laid))
-            } else {
-                let plan = if let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) {
-                    Fit::ORDER.into_iter().find_map(|fit| self.plan_crossover(e, clicks, slots, spec.way, false, fit).ok())
-                } else {
-                    find_singles_for_spec(&self.w.net, spec).and_then(|(a, b)| self.plan_crossover_across(a, b, spec.way, false).ok())
-                };
-                plan.is_some_and(|plan| self.lay_plan(plan, spec.keys, spec.turn, &mut laid))
-            };
-            if !ok {
-                return abort(self, laid);
-            }
-            if !(self.auto_crossovers || spec.turn) {
-                laid.placed.pop();
-            }
+        if !self.lay_specs(&offer.specs, &mut laid) {
+            return abort(self, laid);
+        }
+        if !self.auto_crossovers {
+            let mut specs = offer.specs.iter();
+            laid.placed.retain(|_| specs.next().is_some_and(|s| s.turn));
         }
         let Some((id, mut d)) = build_pending_line(&self.w.net, &offer.edit, &laid) else { return abort(self, laid) };
         self.w.net.fit_kind(id, &mut d);

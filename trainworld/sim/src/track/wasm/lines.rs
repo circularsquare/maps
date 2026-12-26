@@ -1215,11 +1215,11 @@ impl TrackApi {
                         self.finish_line_edit(id, d, false, false, crossovers::EditKind::Add, res)
                     }
                     Err(cands) => {
-                        let Some(d) = self.pick_best_runs(id, &d, cands.clone(), &[]) else {
+                        let Some(first) = self.pick_best_runs(id, &d, cands.clone(), &[]) else {
                             let fallback = (!self.train_kept_off(&d.stops, station)).then(|| self.nearest_runs(id, &cands, false)).flatten();
                             return self.refuse_no_insert(id, &d, station, fallback);
                         };
-                        self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
+                        self.put_stop(id, first, false, true, |a, left_out| a.pick_best_runs(id, &d, cands.clone(), left_out))
                     }
                 }
             }
