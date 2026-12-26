@@ -24,7 +24,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
 | **T-7434**: track drawn exactly over another is refused (her 12-25: "ok i think this should reject") | plan checked 12-25, handed over: P3, can start | none. + joining a double by itself is not built ("kinda on the plyaer"); don't bring it up again unless players do. Then T-6660, and T-7418 (first read her 12-20 "keep the refusal", a-2026-12-20-21: it may settle it) |
 | Rest of **T-7751**: one answer for crossovers | not designed; after T-7727 landing 2 | design; first what it costs on the Seoul save |
-| **T-7782, T-7781, T-7783**: waypoints as stops | T-7782 planned | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
+| **T-7782, T-7781, T-7783, T-7805**: waypoints as stops | T-7782, T-7781 (after T-7727 L2 and T-7864) and T-7805 (after T-7777 L2 and T-7727 L2) planned; the orchestrator runs the checks | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
 | **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
 | Normal lines as a ring | "might be nice... idk" | after T-7864: count what reads run 0 and 1 as out and back |
 | **T-7855, T-7546** landing 2, **T-7302** | not started | plan in the order below. **T-7878** (platforms down to 4 m, 5 m clear past the bend) planned, checked, handed over 12-25 (her "lets do it :)"). **T-7881** (new quads ABAB, a setting for AABB, off by default): planned, checked, handed over 12-25 |
@@ -120,7 +120,7 @@ saves have stay out of the row. The new wording goes into `docs/track-rules.md` 
 - 12-23, line drawing: "i liek new line drawing i thinkits fine as is basically". No more work on the drawing itself.
 - 12-23, on wavy track: "can we drop the correction and do this the right way? and make certain we dont just patch more  corrections?"
 - 12-23: drawing onto track with a planned move shouldn't be a refusal (T-7546).
-- 12-22: no crossover before the second to last station "for now" (T-7497).
+- 12-26: her last station idea (T-7497): asked to leave the automatic version unbuilt (a-2026-12-26-6); the plan is a small landing instead.
 - 12-25: a longer platform may grow to either side; no hover for it; new wording of E31 and E32 fine (T-7818).
 
 ## Causes found, and what each recurring bug has had tried

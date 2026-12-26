@@ -1,104 +1,85 @@
-# Plan for T-7497: lines run where the last station has no crossover room
+# T-7497: a line with no room to turn at its last station
 
-**Orchestrator, 12-22 20:00:** nothing is built from this yet. T-7494 counts how many stopped lines run when searched again after the joins settle (Step 1); if it holds, Step 1 is built with the check's five fixes. The full version (a crossover past the second to last station) waits for T-7494's count of lines that need it, then goes to Anita with that number. (20:05, Anita: "no last station idea for now"; looking again while loading: "i'd be down if it helps".)
+Rewritten 2026-12-26 by the track lead. The 12-22 plan is in git (`git show d3d97cded:trainworld/notes/T-7497-plan.md`). **Waits for Anita (a-2026-12-26-6 and the wording of R33); then one landing, about 60 min, Claude Opus.** Waits for no other task.
 
-## Recommendation
-**Don't build Anita's full version yet.** It is not self-contained when the crossover has to go before the second-to-last station. I can name only one line that surely needs that: S36 L21, a Madrid tram.
+**Anita's idea, 12-22**: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. "no last station idea for now".
 
-**Smallest useful part:** on loading an old save, look for a round trip again after the save's track joins are settled. That is about 10 lines, with no new rule and no new text. It probably fixes C02 L445, but one probe has to confirm that first.
+## Recommendation: don't build the automatic version; close the two gaps it leaves
 
-## Context
-Anita's idea is to put the crossover before the second-to-last station, or wherever it first fits, and use one track both ways past it. 0.4 turned trains with no crossover. T-6668 removed that, so these lines now stop on loading.
+The old plan's Step 1 (search again once an old save's joins settle) landed as T-7501 (46d6a390a). What was left was the full version, 250 to 400 lines: a new kind of crossover spot, trains running wrong-way through stations, and two holes in how capacity is counted there.
 
-## The four known lines
-This comes from the existing traces. I loaded no save.
+**The game can already do what the idea needs**: one track set both ways by hand. Trains may then go back on it through any station, the crossover search looks past the station, and capacity counts the stretch rightly (R61). So I set tracks both ways at the ends of every stopped line and asked for the route again.
 
-| Line | Behind the last station | Crossover further back? |
-|---|---|---|
-| C02 L445, train | One-way double for 164 m, then a **two-way single** (e3827, 160 m) | **None needed.** A train can go back wrong-way for 164 m onto the single. The game supports this (`t7112_arrival_turn_over_a_two_way_single`, `wasm/turns_tests.rs:1012`) |
-| C06 L376, train | The end piece has only 64 m; the trace doesn't list the track beyond | **Unknown.** Its searches also hit the 200,000-state limit |
-| S36 L21, tram | 72 m to the second-to-last stop, then a 124 m piece | **Past that stop, at least 72 m back.** This is Anita's exact case. Whether it fits on the 124 m piece depends on platform length, which isn't traced |
-| C13 L30, train | Double for 108 m, then three separate one-way singles | **Not on that double.** Past 108 m there are no paired tracks to cross between |
+Run on master's build of 12-26 (d3d97cded), nothing saved; scripts `artifacts/trainworld/scratch/t7497/` (`ends.mjs`, `endall.mjs`, `byhand.mjs`, `slots.mjs`, `whole.mjs`). Saves loaded as they are today: each line below still stops.
 
-L30 and L21 were also tried again after loading, and both still failed. L445 and L376 never were.
+| Line | With track at its ends set both ways |
+|---|---|
+| S36 L21 (Madrid tram) | runs: one track, back to the second stop (72 m), one crossover laid |
+| whigy6j9 L45 | runs: one track, back to the second stop, no crossover needed |
+| Premade Berlin 131, 132 | run: one track, back to the second stop (804 m) at the last end, a crossover laid |
+| Premade Berlin 43 | runs: one track at each end |
+| 8ng66bk6 L32, L33, L34 | run only with all tracks both ways over the first stretch, 30 km of 4 and 2 tracks. The end piece alone isn't enough, one or two of its tracks. Which part is needed isn't measured |
+| Premade Hong Kong 19 | runs only with every track both ways four stops back at both ends |
+| C13 L30 | doesn't run, even with its whole route both ways. Not an end's room |
+| kg7ixe2w L55 | not from its ends; runs with its whole route both ways. It lacks a junction link as well |
+| C01 L37, L173, L222 | not measured: the save took over 10 minutes to load and I stopped it |
 
-## Step 0: one probe, no code kept
-Load C02 and C06 with the t7494 probe.
-- **L445:** does the retry work once joins are settled?
-- **L376:** print the track for 600 m behind n4438.
+- The automatic version moves trains on one track both ways and nothing more, so I expect it to cure no line that this doesn't. By that it surely cures 2 of the ten lines in the surveyed saves and Berlin's 3; the three of 8ng66bk6 only if it may take many kilometres of track.
+- The survey: 35 of 17,236 lines stop, ten of them for this cause.
+- Doing the same by itself on loading was considered: it would change the direction of a player's track unasked. Anita, 12-03: "without silently flipping track two-way" (the decision's words, T-5410); 12-17, on stop clicks changing direction: "its confusing ing ameplay". Not proposed.
 
-If L445 fails, stop and report. The small part then belongs to T-7494, not here.
+## The two gaps
 
-## Step 1: search again after joins settle
+1. **The crossover doesn't come.** After the player sets the track both ways, S36 L21 and Berlin 131 and 132 stay stopped until a stop is edited: a direction change lays no crossover, while drawing track does since T-7751 landing 1. (whigy6j9 L45 runs at once.)
+2. **The hint can't be followed.** The broken line says "Trains can't turn back near X. Try: build a crossover next to the station", exactly where there is no room for one.
 
-**The fault**
-- Wrong-way turns need stored joins (`linked_ends_at`, `net/conns.rs:1546`).
-- The first repair runs while joins are still in the old form (`wasm/saves.rs:328`).
-- Joins settle at `saves.rs:367`. After that, only lines the settling broke are searched again (`:369`), so a line that failed the first time is never retried.
-- **This already happens to a real line.** C19 L38 failed the first repair, then worked on a retry in the same mode after loading.
+## The rule
 
-**The change**
-- `wasm/mend.rs:66`: `mend_old_cycles` returns the lines it tried.
-- `wasm/saves.rs:366-371`: add the tried lines that still fail `check_line` to `broken`, then sort and remove duplicates. The existing second repair handles them.
+**A track edit that could let a broken line run lays the crossovers it needs, whether the edit adds track or changes its direction.** This is the part of T-7751 listed as "broken lines whose stops were connected all along", for direction changes.
 
-**Why not settle joins first?** That would be simpler, but `net/conns.rs:949` and `saves.rs:365` say the first repair needs the original joins to place crossovers. The second pass is **on the edge**: it exists only because of that order. Whoever builds this should confirm the comment still holds. If it doesn't, settle first and delete the second pass.
+R33, reworded (needs her yes):
+- Old: "A touched line is routed again; a new station, platform or track lays the crossovers lines then need, but a built line keeps its route until they are constructed."
+- New: "A touched line is routed again; a new station, platform, track **or track direction** lays the crossovers lines then need, but a built line keeps its route until they are constructed."
 
-**Cost:** one more search per line that still fails, and nothing on current-version saves. C15 has about 25 such lines, so report its count of extra searches.
+## The change
 
-**Test:** one, in `wasm/mend_tests.rs`. Use L445's shape: a one-way double end meeting a two-way single 164 m back, with old-form joins. The line must run after loading with no crossover added, and the test must fail before the fix.
+1. `relay_connected` (`wasm/draw.rs`) splits: finding the lines stays with the drawing; laying for a list of lines, joined into the edit's undo step, becomes a function of its own, `relay_after(lines)`. The drawing calls it as today.
+2. `run_way_plan` (`wasm/oneway.rs`): when the change went through, and outside a dry run and with Auto-build on, `relay_after` gets the rail and tram lines that are still broken and stop at a station on a piece the change touched (the pieces in the `Op`, so all that the change spread to).
+   Turning track one way goes through here too. A line that this change breaks is not in the list: only lines broken before it, so a change never lays a crossover to mend its own damage. Take the list of broken lines before the commit.
+3. String `routeFault.tryCrossover`, one hint for both cures, no new logic:
+   - Old: "Try: build a crossover next to the station"
+   - New: "Try: build a crossover next to the station, or set one track there to run both ways"
+4. Docs: "Crossover offers" in `docs/track-and-service.md`, the sentence on `relay_connected` gains the direction change.
 
-**Checks:** `agent_cargo.py test --full`, `held-saves.mjs`, and the loading row's one `perf_bench` NYC run.
+About 30 lines in, 5 out. Capacity, search and saves are untouched.
 
-**Docs, strings, deletions:** no rule row, no strings, nothing to delete. Add one changelog fix: "Some lines from v0.4 saves that stopped on loading now run."
+**What the player sees**: a line that can't turn at its end says to try one track both ways. They Shift-click that track, the crossover appears further back as a blueprint, and the line runs once it is constructed. One undo takes both back. Fewer trains fit on the shared stretch, as on any single track. The change can reach far (8.6 km for the Madrid tram), but only the stretch trains really use both ways counts as shared (R61).
 
-## Answers to the brief
+## Production files
 
-**1. Is it that small?** No, not past a station.
-- **Finding the place:** the room search walks back at most 450 m and stops at any platform (`turn_walk_fits`, `net/xo_room.rs:593`). `far_cand` (`net/propose.rs:296`) stops there too.
-- **Riding it:** the wrong-way walk ends at the first built station (`stubturn.rs:400-407`). Even a crossover the player draws there wouldn't help.
-- **With no station between,** a drawn crossover 1,200 m back already works (the `t6124` tests).
-- **If built:** keep the track the train arrives on. Trains serve the last two stops at that platform in both directions, at 40 km/h beyond 450 m (R73).
+- trainworld/sim/src/track/wasm/draw.rs#relay_connected
+- trainworld/sim/src/track/wasm/oneway.rs#run_way_plan
+- trainworld/app/src/i18n/messages/en.json
+- trainworld/docs/track-and-service.md
+- trainworld/docs/track-rules.md
+- trainworld/changelog/next.json
 
-**2. When would it apply?** Only where no round trip exists, so no running line changes. The search's `past` rank already works that way.
-- **On loading and on the player's click:** use it for both, or a line would load but couldn't be rebuilt.
-- **What a player sees:** the crossover drawn on the map, and fewer trains per hour. For L21 I estimate about 12 an hour at most. Added crossovers aren't charged for today.
+(and the other language files, as `docs/text-style.md` says)
 
-**3. Could two trains meet?** In the full version, yes, as drawn. Limits are hourly rates and don't block trains.
-- **Without a station inside:** a long two-way stretch is counted correctly as single track, both directions, plus 120 s each (`capacity.rs:428-608`).
-- **With a station inside, there are two holes:**
-  - The piece next to the crossover counts as station approach (`throat.rs:86-205`), so its wrong-way trips are dropped.
-  - The stretch is split at the station, as if trains could pass there (`capacity.rs:488`).
-- T-7493's limit reads these same figures, so it would miss them too.
+## Checks
 
-**4. A second line on that track?** Where the stretch is counted, that line gets fewer trains and more delay. `keeps_mend` (`mend.rs:171`) checks only that it still has a route. The full version should refuse a track another line uses, because existing things stay put.
+- One new test in `wasm/gap_tests.rs`, from its scene `no_crossover_at_the_end`: a line stopped for want of room at its last station; that track set both ways: the line gets its crossover and runs; undo gives back both, in one step. Named under R33 if it has room (5 at most), else in place of its weakest.
+- A line broken by the same change gets nothing laid (a step in the same test).
+- The drawing tests of T-7751 landing 1 pass unchanged.
+- `agent_cargo.py test --full`, `track-rules.mjs`, `edit-work.mjs <tree> --saves typical`, then `--saves big`. Then a copy of `byhand.mjs` on the tree's build: S36 L21 and Berlin 131 and 132 say "by itself: RUNS".
+- One game run: S36, Shift-click the track at the tram's first stop, screenshot, undo.
+- **Stop** if a direction change on the big save does over 10% more work than master's: report the count.
+- Changelog, one item: `tools/changelog.py add "setting a track to both ways also builds the crossovers a stopped line needs to run" --area track --fix --task T-7497`.
 
-**5. The alternative:** reversing at the platform with no crossover, for converted lines only. The traces show it would fix L21 and L30. Anita had it removed (T-6668), so I don't recommend it.
+## For T-7549 (premade networks)
 
-**6. Size**
+Berlin 43, 131 and 132 need no game code: the network builder can set one track both ways at the ends named above before it saves, then set the line's stops again. Hong Kong 19 needs both ends, four stops back.
 
-| | Step 1 | Full version |
-|---|---|---|
-| Lines (rough guess) | about 10, plus a test | 250-400, plus tests |
-| Functions | 2 | about 8, in search, placing, walking and capacity |
-| New states | none | one new kind of crossover candidate |
-| Rule rows | none | none; reword R80 |
-| Search time | failing old lines only | longer for every line with no round trip; not measured |
-| Known lines fixed | L445, if confirmed | L21, if it fits; perhaps L376 |
+## If Anita wants the automatic version after all
 
-## Landing order
-1. t7494 and t7352 land first.
-2. Agree with T-7494 on who owns Step 1, since its traces found the same retry effect.
-3. Land Step 1 before or after T-7493, not alongside it: both edit `saves.rs` and `mend.rs`.
-4. T-7496 shares no functions with Step 1.
-
-T-7497 stays open after Step 1 for L21, L376 and L30.
-
-## For the orchestrator
-- **Correction to the brief:** wrong-way track is rejected at `propose.rs:238` because `track_of` finds no track running that way. `barred` covers trams, busways and loop laps.
-- **For T-7494:** C09 L61, C14 L76 and C19 L4, L12 and L27 ran only when the retry could also add crossovers mid-line. That is a separate change.
-- **My slip:** earlier I ran a few read-only PowerShell commands, although my brief allows only Read, Grep and Glob. They changed nothing.
-- I ran no tests or builds. I have no way to write files, so please save this as `trainworld/notes/T-7497-plan.md`.
-
-Ask Anita: Putting the crossover before the second-to-last station is a bigger change than it looks, and I know of only one line that surely needs it, a Madrid tram in a sandbox save. Should it wait until more lines turn up? I'd wait.
-
-VERDICT: FAIL - redo simpler: search again for a round trip after an old save's joins settle, and leave the crossover before the second-to-last station until more lines need it.
+Build it as a direction change the game makes, not as wrong-way running: try the ends as `ends.mjs` does, nearest first, only on track no other line uses. About 80 lines instead of 250 to 400, and none of the capacity holes. It would need a rule row saying when the game may change a track's direction.
