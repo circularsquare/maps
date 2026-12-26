@@ -13,6 +13,7 @@ use super::trackpaths_tests::{add_outer_tracks, lay};
 /// its middle two.
 fn quad(rh: bool) -> (TrackApi, [u32; 5], u32) {
     let Chain { mut a, nodes: ns, xm: q, my, .. } = chain(api(rh), None);
+    a.set_quad_by_direction(true);
     add_outer_tracks(&mut a, q);
     // Reverse the feeding doubles so their ways differ from the 4-track default (A A B B -> voted A B A B).
     let (w0, w1) = if rh { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
@@ -281,6 +282,7 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
 
         // 3. A A B B split by picks -> left pair A A, right pair B B, unset
         let mut c = api(rh);
+        c.set_quad_by_direction(true);
         assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
         let q_end = node_near(&c, 3000.0, 0.0);
         let q_e = piece(&c, node_near(&c, 0.0, 0.0), q_end);

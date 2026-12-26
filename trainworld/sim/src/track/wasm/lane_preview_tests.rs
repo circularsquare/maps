@@ -239,7 +239,9 @@ fn t5858_previews_draw_the_trial_rails() {
 }
 
 fn t6081_loose_quad_setup() -> (TrackApi, u32, u32, u32, u32, u32) {
-    let mut a = straight(4, 2000.0, &[(1600.0, "St")]).a;
+    let mut a = api();
+    a.set_quad_by_direction(true);
+    let mut a = test_util::scenes::straight_on(a, 4, 2000.0, &[(1600.0, "St")]).a;
     let mid = node_near(&a, 2000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, mid), free(2500.0, 0.0)), &[], 4, false), 0, "extend quad: {}", a.issues());
     let far = node_near(&a, 2500.0, 0.0);

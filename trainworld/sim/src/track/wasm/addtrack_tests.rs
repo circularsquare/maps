@@ -121,8 +121,10 @@ fn t6491_an_added_track_never_merges() {
 #[test]
 fn t6491_added_tracks_join_each_other_in_any_order() {
     for rh in [true, false] {
+        let mut a = api(rh);
+        a.set_quad_by_direction(true);
         let Scene { mut a, nodes: [w, x, _, y, e], stations: [_, st_e], xm, my } =
-            test_util::scenes::chain_with_tracks(api(rh), [4, 2, 2, 2], Some(400.0));
+            test_util::scenes::chain_with_tracks(a, [4, 2, 2, 2], Some(400.0));
         let wx = piece(&a, w, x, 4);
         let ye = piece(&a, y, e, 2);
         // E's outward platform would put the added rail 6 m out of line at Y.

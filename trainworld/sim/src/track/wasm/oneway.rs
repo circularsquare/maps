@@ -439,7 +439,9 @@ impl TrackApi {
             if d.tracks.n() == 1 || !tracks {
                 d.tracks.set_way(way);
             } else {
-                d.tracks.set_slot_way(slot as usize, way, net.right_hand);
+                let slot = slot as usize;
+                let auto = self.quad_ways(d.tracks.n()).map(|ways| ways[slot]);
+                d.tracks.set_slot_way_with_auto(slot, way, net.right_hand, auto);
             }
         }
         Ok(Op::Batch(pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect()))

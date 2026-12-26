@@ -612,6 +612,7 @@ export class ClockClient {
     effect(() => this.post({ kind: "bindNew", on: bindNewStations.value }));
     effect(() => this.post({ kind: "levelReach", all: levelReach.value }));
     effect(() => this.post({ kind: "autoCrossovers", on: display.value.autoCrossovers }));
+    effect(() => this.post({ kind: "quadByDirection", on: display.value.quadByDirection }));
     current = this;
     setClockHost(this);
     if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
@@ -1222,6 +1223,7 @@ export class ClockClient {
         this.post({ kind: "bindNew", on: bindNewStations.peek() });
         this.post({ kind: "levelReach", all: levelReach.peek() });
         this.post({ kind: "autoCrossovers", on: display.peek().autoCrossovers });
+        this.post({ kind: "quadByDirection", on: display.peek().quadByDirection });
         this.lastLoad = { from: msg.from, converted: !!msg.converted };
         noteLoad(msg.error ? "clock worker: game did not open" : `game open in clock worker (${msg.from})`); // i18n-ignore: diagnostics, not shown to players
         this.fitState = this.fitNext && msg.from !== "new" && !msg.error;

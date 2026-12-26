@@ -290,6 +290,10 @@ impl Tracks {
     /// back to the running side where they are its defaults. R55 (T-6108): a way given is the player's (`TrackRec::set`);
     /// 0 resets the track to the running side's default and clears `set`.
     pub fn set_slot_way(&mut self, slot: usize, way: u8, right_hand: bool) {
+        self.set_slot_way_with_auto(slot, way, right_hand, None);
+    }
+
+    pub(super) fn set_slot_way_with_auto(&mut self, slot: usize, way: u8, right_hand: bool, auto: Option<u8>) {
         let n = self.0.len();
         if n < 2 {
             return;
@@ -299,7 +303,7 @@ impl Tracks {
             t.way = w;
         }
         if let Some(t) = self.0.get_mut(slot) {
-            t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
+            t.way = if way == 0 { auto.unwrap_or_else(|| default_way(n, slot, right_hand)) } else { way };
             t.set = way != 0;
             // T-4520: a way the player sets runs from now
             t.held = false;

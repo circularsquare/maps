@@ -1383,6 +1383,7 @@ fn crossovers_sharing(a: &TrackApi, xo: u32) -> Vec<u32> {
 fn legs_on_the_other_pair_share_a_drawn_crossovers_nodes() {
     let setup = || {
         let mut a = api();
+        a.set_quad_by_direction(true);
         a.set_cash(6000.0);
         // (joined in the middle, so the scissors the game splits East's piece for leave West's whole)
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());

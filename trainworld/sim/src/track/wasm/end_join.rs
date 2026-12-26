@@ -109,7 +109,7 @@ impl TrackApi {
         let prefer = preferred_side(lean, net.right_hand);
         let answer = |row, write| EndJoin { row, write, th };
         let drawn = || {
-            let laid = laid_tracks(tracks, self.route_pitch, &[]);
+            let laid = laid_tracks(tracks, self.route_pitch, &[], self.quad_ways(tracks));
             (0..k).map(|i| laid.slot_off_m(i).own_line_m()).collect::<Vec<_>>()
         };
         if !quad {

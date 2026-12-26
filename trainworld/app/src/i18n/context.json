@@ -2276,6 +2276,7 @@
   "settingsTab.levelsFive": "Settings, Track levels choice: the level buttons offer levels −5 to +5. Short segmented button.",
   "settingsTab.levelsAny": "Settings, Track levels choice: the level buttons become one level between a down and an up arrow, any level from −30 to +30. Short segmented button.",
   "settingsTab.bindNew": "Settings, Game: checkbox, off for a new player; ticked, each station placed from now on shows the name of its complex (the group of platforms it belongs to); unticked, each new station keeps a name of its own. Stations already placed do not change.",
+  "settingsTab.quadByDirection": "Game settings checkbox, off by default. A and B stand for opposite directions. When checked, new four-track pieces group tracks by direction (AABB) instead of alternating (ABAB). Keep AABB literal.",
   "settingsTab.autoCrossovers": "Settings, Game: checkbox, on by default; ticked, the game automatically builds needed crossovers when the player finishes editing a line's stops; unticked, the game asks before placing crossovers.",
   "settingsTab.autoCrossoversTip": "Hover tooltip on the Auto-build crossovers setting explaining when crossovers are built.",
   "settingsTab.bindAllQuestion": "Question in a confirmation dialog (buttons Cancel, 'Apply to new stations only', 'Rename all stations') after the player ticks 'Name new stations after their complex' while some stations have names of their own: should only stations placed from now on take their complex's name, or every station already placed too?",

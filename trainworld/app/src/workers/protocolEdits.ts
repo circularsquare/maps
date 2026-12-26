@@ -557,6 +557,7 @@ export type ToClock =
   | { kind: "bindNew"; on: boolean }
   /** T-5054: auto-build crossovers setting (`DisplaySettings.autoCrossovers` -> `TrackApi::set_auto_crossovers`) */
   | { kind: "autoCrossovers"; on: boolean }
+  | { kind: "quadByDirection"; on: boolean }
   /** T-5054: discard any pending manual crossover offer (`TrackApi::clear_crossover_offer`) */
   | { kind: "clearCrossoverOffer" }
   /** T-3691, T-4711: `all`, how far up or down Settings' Track levels go (`levelReach`: 3, 5 or 30): the game's own

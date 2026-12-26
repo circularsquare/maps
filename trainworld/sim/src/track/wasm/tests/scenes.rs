@@ -265,6 +265,7 @@ pub(crate) fn four_track() -> FourTrack {
 
 pub(crate) fn four_track_with_station_tracks(count: u8) -> FourTrack {
     let mut b = Build::new("four_track");
+    b.a.set_quad_by_direction(true);
     b.route(free(0.0, 0.0), free(4000.0, 0.0), &[], 4);
     let st_a = b.station("A", 500.0, 0.0, 120, TEMPLATE_ISLAND, count, 0.0);
     let st_b = b.station("B", 2000.0, 0.0, 120, TEMPLATE_ISLAND, count, 0.0);

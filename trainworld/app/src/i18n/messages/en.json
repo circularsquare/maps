@@ -2315,6 +2315,7 @@
   "settingsTab.levelsFive": "−5 to +5",
   "settingsTab.levelsAny": "Any level",
   "settingsTab.bindNew": "Name new stations after their complex",
+  "settingsTab.quadByDirection": "Quad track default direction AABB",
   "settingsTab.autoCrossovers": "Auto-build crossovers",
   "settingsTab.autoCrossoversTip": "Build needed crossovers when you finish editing a line's stops",
   "settingsTab.stationNameLang": "New station names",

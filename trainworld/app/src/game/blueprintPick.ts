@@ -14,15 +14,15 @@ import { confirmRemove, hasBlueprint, isBigDelete, lineEffects, removalEffects, 
 import { editsSentCount } from "./pending";
 import type { Level, TrackEdge, WorldView } from "./types";
 import { checkPatches, edgeOf, sameBuilt, worldDiff } from "./worldDiff";
-import { ask, asksOneTrack, buildLevel, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
-import { edit, refusalText, say, stationsByNum, world } from "./world";
+import { ask, asksOneTrack, buildLevel, display, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
+import { edit, refusalText, rightHand, say, stationsByNum, world } from "./world";
 import { clickWorld } from "../map/clickMap";
 import { edgeOff, stationOff } from "../map/visibility";
 import { t, tList } from "../i18n";
 import { carriesOn, pairedIn, pickAt, type OneTrack } from "../map/trackPick";
 import { looseAt } from "../map/trackStrokes";
 import { defaultWay, trackDir } from "./oneTrack";
-import { trackIsSet } from "./trackShare";
+import { trackIsSet, trackWay } from "./trackShare";
 import { queryClock } from "../workers/clockClient";
 import { WHOLE_PIECE, type EditOp } from "../workers/protocolEdits";
 
@@ -399,14 +399,14 @@ export function directionHint(act: DirAct, oneWay: boolean) {
 }
 
 /** T-6135: whether `target` has any track that can be returned to automatic direction (set by the player, or a 2+ track
- * not on its running-side default). */
+ * different from the current drawing default). */
 export function canMakeAuto(target: DirectionTarget): boolean {
   if ("single" in target) return target.single.some((e) => !!e.setWay);
   const w = world.peek();
   if (!w) return false;
   return target.multi.some((o) => {
     const e = edgeOf(w, o.edge);
-    return !!e && (trackIsSet(e, o.slot) || (e.tracks >= 2 && !!e.ways?.[o.slot] && e.ways[o.slot] !== defaultWay(o.slot, e.tracks)));
+    return !!e && (trackIsSet(e, o.slot) || (e.tracks >= 2 && trackWay(e, o.slot, rightHand.peek()) !== defaultWay(o.slot, e.tracks, display.value.quadByDirection)));
   });
 }
 

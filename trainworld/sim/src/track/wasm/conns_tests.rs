@@ -209,20 +209,62 @@ fn t4993_tracks_drawn_off_a_doubles_end() {
     }
 }
 
-/// T-5186: bare drawn 4-track bundles default to W,W,E,E (same-direction local/express pairs); merging two double
-/// tracks into a quad track preserves the incoming tracks' directions (side-by-side -> W,E,W,E; inner+outer -> W,W,E,E).
 #[test]
 fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
     for rh in [true, false] {
         let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
 
-        // 1. Bare 4-track defaults to [left, left, right, right] with partners 0-3 and 1-2.
         let mut a = api_rich_side(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 1000.0), free(3000.0, 1000.0)), &[], 4, false), 0);
+        let alt = a.route_pieces[0];
+        let abab = [left_w, right_w, left_w, right_w];
+        let aabb = [left_w, left_w, right_w, right_w];
+        assert_eq!(a.w.net.slot_ways(alt), abab);
+        let recs = a.w.net.edge_recs[alt as usize].recs();
+        assert!(recs.iter().all(|r| !r.set));
+        assert_eq!(recs.iter().map(|r| r.partner).collect::<Vec<_>>(), [Some(1), Some(0), Some(3), Some(2)]);
+        assert_eq!(a.set_tracks_way(&[alt], &[1], &[left_w]), 0);
+        assert_eq!(a.set_tracks_way(&[alt], &[1], &[0]), 0);
+        assert_eq!(a.w.net.slot_ways(alt), abab);
+        assert!(!a.w.net.edge_recs[alt as usize].recs()[1].set);
+
+        a.set_quad_by_direction(true);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 3000.0, 0.0));
         assert_eq!(a.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: bare 4-track default");
         let partners: Vec<Option<u8>> = a.w.net.edge_recs[q as usize].recs().iter().map(|r| r.partner).collect();
         assert_eq!(partners, vec![Some(3), Some(2), Some(1), Some(0)], "rh {rh}: partners 0-3 and 1-2");
+
+        a.set_quad_by_direction(false);
+        let end = node_near(&a, 3000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, end), free(6000.0, 0.0)), &[], 4, false), 0);
+        let carried = a.route_pieces[0];
+        assert_eq!(a.w.net.slot_ways(carried), vec![left_w, left_w, right_w, right_w]);
+        a.set_route_ways(&[right_w, 0, 0, 0]);
+        assert_eq!(a.add_route(&ends(free(0.0, 2000.0), free(3000.0, 2000.0)), &[], 4, false), 0);
+        let picked = a.route_pieces[0];
+        assert_eq!(a.w.net.slot_ways(picked), vec![right_w, right_w, left_w, right_w]);
+        assert!(a.w.net.edge_recs[picked as usize].recs()[0].set);
+        let mut loaded = api_rich_side(rh);
+        assert!(loaded.load(&a.save()));
+        for e in [alt, q, carried, picked] {
+            assert_eq!(loaded.w.net.slot_ways(e), a.w.net.slot_ways(e));
+        }
+
+        for (grouped, picks, expected, mates) in [
+            (false, [left_w, 0, 0, right_w], abab, [1, 0, 3, 2]),
+            (true, abab, abab, [1, 0, 3, 2]),
+            (false, aabb, aabb, [3, 2, 1, 0]),
+        ] {
+            let mut api = api_rich_side(rh);
+            api.set_quad_by_direction(grouped);
+            api.set_route_ways(&picks);
+            assert_eq!(api.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0);
+            let e = api.route_pieces[0];
+            assert_eq!(api.w.net.slot_ways(e), expected);
+            let recs = api.w.net.edge_recs[e as usize].recs();
+            assert_eq!(recs.iter().map(|r| r.partner).collect::<Vec<_>>(), mates.map(Some));
+        }
 
         // 2. Side-by-side merge of two double tracks into a 4-track bundle preserves W,E,W,E (no flat crossings).
         let mut b = api_rich_side(rh);
@@ -241,6 +283,7 @@ fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
 
         // 3. Inner + outer merge of two doubles onto a 4-track end preserves W,W,E,E.
         let mut c = api_rich_side(rh);
+        c.set_quad_by_direction(true);
         assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
         let q_io = piece(&c, node_near(&c, 0.0, 0.0), node_near(&c, 3000.0, 0.0));
         let end = node_near(&c, 3000.0, 0.0);
@@ -386,6 +429,7 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
     // The click points west, but after sliding west past the platform the target
     // lies east of the junction. Clearance still forces the branch to leave west.
     let mut a = api_rich_side(true);
+    a.set_quad_by_direction(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0);
     let host = a.route_pieces[0];
     assert_eq!(a.add_station_as(3, host, 3000.0, 0.0, 200, "S".into(), draw::TEMPLATE_ISLAND, 4, 3000.0, 0.0), 0, "{}", a.issues());
@@ -418,6 +462,7 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
         let inner = if side > 0.0 { 0 } else { 1 };
         for (s0, s1, only_inner) in [(0usize, 1usize, false), (1, 2, false), (2, 3, false), (inner, inner + 1, true)] {
             let mut a = api_rich_side(rh);
+            a.set_quad_by_direction(true);
             assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
             let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
             let stroke = ends([2.0, q as f64, 1000.0, 0.0, 0.0], free(3500.0, side * 1500.0));
@@ -530,6 +575,7 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
     for rh in [true, false] {
         let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
         let mut a = api_rich_side(rh);
+        a.set_quad_by_direction(true);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
         assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[right_w, left_w]), 0, "{}", a.issues());

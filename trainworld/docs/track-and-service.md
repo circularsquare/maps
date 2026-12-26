@@ -375,7 +375,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `TrackRec::way` (`0` = the count's default) and is either set by the player (`TrackRec::set`: placing arrow, the
   switch, or Reverse; way `0` resets to default and clears `set`) or automatic. A single track holds
   no `set` flag; its stored `way != 0` is its mark, and automatic singles still work their direction
-  out after edits (`ways.rs`). When a 2+ stroke is laid,
+  out after edits (`ways.rs`). On a new quad or a reset to automatic, use A B A B unless **Quad track default direction AABB** is checked in Settings under Game. Stored zero still means A A B B, so changing the setting leaves existing tracks alone. When a 2+ stroke is laid,
   `bundle_widen` pairs outer tracks by place alone, and `end_ops` copies stored ways onto unset slots from the drawn-from
   end (else drawn-to end) all-or-nothing when every slot at that end meets a unique partner across (bare end, widening,
   or branch; R68, T-6188; a single gives its way only when stored one-way), clearing partners so

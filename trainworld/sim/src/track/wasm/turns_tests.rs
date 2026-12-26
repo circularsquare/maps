@@ -828,8 +828,10 @@ fn t6666_dropping_the_last_way_to_turn_back_breaks_the_line() {
 #[test]
 fn t6215_a_terminal_x_takes_the_partner_track() {
     use crate::track::net::other_platform_slot;
+    let mut a = crate::track::wasm::test_util::api_rich();
+    a.set_quad_by_direction(true);
     let crate::track::wasm::test_util::scenes::Straight { mut a, stations } =
-        crate::track::wasm::test_util::scenes::straight(4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+        crate::track::wasm::test_util::scenes::straight_on(a, 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
     let st_e = stations[1];
     let e = a.w.net.anchor_of(st_e).expect("E anchored").0;
     for (s_in, want) in [(1, 2), (2, 1), (0, 3), (3, 0)] {

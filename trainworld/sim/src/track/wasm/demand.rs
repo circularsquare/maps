@@ -439,6 +439,7 @@ mod tests {
         // 2. 4-track two-island: lanes 0-1 and lanes 2-3 have two separate islands (no shared middle platform).
         let mut q = TrackApi::new(-73.985, 40.758, true);
         q.set_auto_crossovers(true);
+        q.set_quad_by_direction(true);
         q.set_cash(1e9);
         assert_eq!(q.add_route(&ends, &[], 4, false), 0, "{}", q.issues());
         let eq = (0..q.w.net.edge_count() as u32).find(|&e| q.w.net.edge_ok(e)).unwrap();

@@ -830,7 +830,7 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     } else {
         per_track(tracks, kind.is_busway(), false, |slot| [LineOff::left(slot as f64 * pitch); 3])
     };
-    let laid = (member && !eased).then(|| laid_tracks(tracks, pitch, &[]));
+    let laid = (member && !eased).then(|| laid_tracks(tracks, pitch, &[], None));
     let plain = spaced(0.0, f.len, render_chainages(&f.pieces, &f.vert));
     let lims = geom::limits(&f.pieces, &f.vert, old, cap_v);
     let count = if member { tracks as usize } else { 1 };

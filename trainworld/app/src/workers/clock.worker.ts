@@ -970,6 +970,9 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   autoCrossovers: (msg) => {
     cs.api!.set_auto_crossovers(msg.on);
   },
+  quadByDirection: (msg) => {
+    cs.api!.set_quad_by_direction(msg.on);
+  },
   clearCrossoverOffer: () => {
     cs.api!.clear_crossover_offer();
   },

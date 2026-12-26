@@ -86,6 +86,10 @@ fn blueprint_node_ops(e: u32, mut host: EdgeData, s: f64, node: u32, nd: NodeDat
 
 #[wasm_bindgen]
 impl TrackApi {
+    pub fn set_quad_by_direction(&mut self, on: bool) {
+        self.quad_by_direction = on;
+    }
+
     /// Cut piece `e` at chainage `s` (snapped to `at` with `nd` from `split_plan_at`) for blueprint track:
     /// reuses an exact blueprint node hit, refuses within `SPLIT_ROOM` of another blueprint node (a drawn end has been
     /// moved clear by `Network::cut_spot`, so this is left for a stroke's own two ends),
@@ -659,7 +663,7 @@ impl TrackApi {
                 None => &self.route_laid_ways,
             }
         };
-        let laid = laid_tracks(tracks, self.route_pitch, ways);
+        let laid = laid_tracks(tracks, self.route_pitch, ways, self.quad_ways(tracks));
         let first = edges.len();
         for (k, (p, kind)) in pieces.iter().enumerate() {
             let kind = *kind;
@@ -737,6 +741,13 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    // Stored zero on a quad always means AABB, so only ABAB needs explicit automatic ways.
+    pub(super) fn quad_ways(&self, n: u8) -> Option<[u8; 4]> {
+        (n == 4 && !self.quad_by_direction).then(|| {
+            std::array::from_fn(|s| crate::track::compile::default_way(2, s % 2, self.w.net.right_hand))
+        })
+    }
+
     /// The broken rail and tram lines whose stops and waypoints are not all in one part of the track.
     fn cut_off_lines(&self) -> Vec<u32> {
         let net = &self.w.net;
@@ -806,8 +817,10 @@ impl TrackApi {
 
 /// T-4865, T-6080: `n` tracks spaced `pitch` m apart about the centre line (`TrackRec::off` left `None` at
 /// `TRACK_PITCH_M`), with player-set `ways` (1 forward, 2 back, 3 two-way; marked `set` on 2+).
-pub(super) fn laid_tracks(n: u8, pitch: f64, ways: &[u8]) -> Tracks {
+pub(super) fn laid_tracks(n: u8, pitch: f64, ways: &[u8], quad: Option<[u8; 4]>) -> Tracks {
     let mut t = Tracks::new(n);
+    // Repair would otherwise keep nested AABB partners that also run opposite ways on ABAB.
+    let pair_by_way = n == 4 && (quad.is_some() || ways.iter().take(4).any(|w| (1..=3).contains(w)));
     let spaced = n >= 2 && (pitch - TRACK_PITCH_M).abs() > 1e-3;
     let half = (n as f64 - 1.0) / 2.0;
     for (slot, r) in t.recs_mut().iter_mut().enumerate() {
@@ -819,6 +832,11 @@ pub(super) fn laid_tracks(n: u8, pitch: f64, ways: &[u8]) -> Tracks {
         if (1..=3).contains(&w) {
             r.way = w;
             r.set = n >= 2;
+        } else if let Some(auto) = quad {
+            r.way = auto[slot];
+        }
+        if pair_by_way {
+            r.partner = None;
         }
     }
     t

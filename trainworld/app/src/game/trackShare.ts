@@ -7,9 +7,8 @@ export function compass(h: number): Bound {
 }
 
 /** T-4038, T-4024, T-5140, T-5186: the way (1 a to b, 2 b to a, 3 both) track `slot` of a piece of `n` tracks
- * runs by the running side (`rightHand`; the sim's `compile::default_way`): doubles side by side, 4 tracks grouped by
- * direction (`[W, W, E, E]`), and for odd `n >= 3` the middle track runs both ways. */
-export function defaultWayFor(slot: number, n: number, rightHand: boolean): 1 | 2 | 3 {
+ * runs. Omit the setting when decoding saved tracks, where zero always means grouped directions on a quad. */
+export function defaultWayFor(slot: number, n: number, rightHand: boolean, quadByDirection = true): 1 | 2 | 3 {
   const right: 1 | 2 = rightHand ? 1 : 2;
   const left: 1 | 2 = right === 1 ? 2 : 1;
   if (n % 2 === 1) {
@@ -18,7 +17,7 @@ export function defaultWayFor(slot: number, n: number, rightHand: boolean): 1 | 
     const idx = slot > mid ? slot - 1 : slot;
     return idx % 2 === 0 ? left : right;
   }
-  if (n === 4) return slot < 2 ? left : right;
+  if (n === 4 && quadByDirection) return slot < 2 ? left : right;
   const s = n - 1 - slot;
   return s % 2 === 0 ? right : left;
 }

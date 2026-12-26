@@ -173,6 +173,7 @@ export interface DisplaySettings {
   modeShapes: Record<Vehicle, LineShape>;
   /** T-5054: automatically build needed crossovers when leaving Edit stops (temporary blueprint previews while editing); default ON */
   autoCrossovers: boolean;
+  quadByDirection: boolean;
 }
 
 /** T-247: the UI scale setting's steps */
@@ -242,6 +243,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   coarseDemand: mobileDevice(),
   modeShapes: { ...MODE_SHAPES },
   autoCrossovers: true,
+  quadByDirection: false,
 };
 
 const STORE = "trainworld-ui";

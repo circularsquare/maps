@@ -99,6 +99,7 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   newHeadway: "flush",
   bindNew: "flush",
   autoCrossovers: "flush",
+  quadByDirection: "flush",
   clearCrossoverOffer: "flush",
   levelReach: "flush",
   hideLines: "flush",
