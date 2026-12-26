@@ -74,9 +74,15 @@ export interface BridgeStation {
   distanceM?: number;
 }
 
+type BridgeLineStatus = Exclude<LineStatus, "owed">;
+
+function bridgeLineStatus(st?: LineStats): BridgeLineStatus | null {
+  return !st || st.status === "owed" ? null : st.status;
+}
+
 export interface ListLinesOpts {
   kind?: LineKind;
-  status?: LineStatus;
+  status?: BridgeLineStatus;
   search?: string;
   groupId?: number;
   includeStops?: boolean;
@@ -97,7 +103,7 @@ export interface BridgeLine {
   letter: string;
   colour: string;
   kind: LineKind;
-  status: LineStatus | null;
+  status: BridgeLineStatus | null;
   group: { id: number; name: string } | null;
   km: number;
   cars: number;
@@ -207,7 +213,7 @@ export interface BridgeTimetable {
   lineId: string;
   name: string;
   kind: LineKind;
-  status: LineStatus | null;
+  status: BridgeLineStatus | null;
   day: DayName;
   localUtcOffsetS: number;
   periodsCount: number;
@@ -474,7 +480,8 @@ function listLines(opts: ListLinesOpts = {}): { total: number; lines: BridgeLine
     const st = w.lineStats[l.id];
     const kind = lineKind(st);
     if (opts.kind && kind !== opts.kind) continue;
-    if (opts.status && (st?.status ?? null) !== opts.status) continue;
+    const status = bridgeLineStatus(st);
+    if (opts.status && status !== opts.status) continue;
     if (opts.groupId !== undefined && (l.group ?? null) !== opts.groupId) continue;
     if (search && !l.name.toLowerCase().includes(search) && !l.letter.toLowerCase().includes(search)) continue;
 
@@ -488,7 +495,7 @@ function listLines(opts: ListLinesOpts = {}): { total: number; lines: BridgeLine
       letter: l.letter,
       colour: l.colour,
       kind,
-      status: st?.status ?? null,
+      status,
       group: l.group !== undefined ? { id: l.group, name: l.groupName ?? "" } : null,
       km: st ? round(st.km, 2) : 0,
       cars: st?.cars ?? 0,
@@ -657,7 +664,7 @@ async function getTimetable(opts: GetTimetableOpts): Promise<BridgeTimetable> {
     lineId: l.id,
     name: l.name,
     kind: lineKind(st),
-    status: st.status,
+    status: bridgeLineStatus(st),
     day: dayName,
     localUtcOffsetS: st.shift,
     periodsCount: st.periods,

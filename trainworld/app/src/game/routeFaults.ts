@@ -9,12 +9,12 @@ import { display, lineDraft, selection, stopEditing, tool, troubleOpen } from ".
 import { greatCircleM } from "./frame";
 import { shortDistance } from "./format";
 import { stationsByNum, stopLabel, world } from "./world";
-import type { WorldView } from "./types";
+import type { LineStats, WorldView } from "./types";
 
 type Point = { lng: number; lat: number };
 export type RouteFault = { line: number; reason: number; from: number; to: number; metres: number; ends: Point[] };
 type RefusedStop = { line: number; station: number };
-type Answer = { lines: Map<number, RouteFault>; refusal?: { stop: RefusedStop; fault: RouteFault } };
+type Answer = { lines: Map<number, RouteFault | null>; refusal?: { stop: RefusedStop; fault: RouteFault } };
 const empty: Answer = { lines: new Map() };
 const answer = signal(empty);
 export const routeFaults = computed(() => answer.value.lines);
@@ -94,8 +94,9 @@ export function detourText(w: WorldView, d: Detour, tram?: boolean) {
     : t("routeFault.detour", args);
 }
 
-export function brokenLineText(w: WorldView, st: { tram?: boolean; issue?: string }, f?: RouteFault) {
-  return faultText(f, st.tram, f && nearestStop(w, f.from, f.to, f.ends[0], f.ends[1]), st.issue);
+export function brokenLineText(w: WorldView, st: { tram?: boolean; issue?: string }, f: RouteFault | null | undefined) {
+  if (f === undefined) return;
+  return faultText(f ?? undefined, st.tram, f ? nearestStop(w, f.from, f.to, f.ends[0], f.ends[1]) : undefined, st.issue);
 }
 
 // A later stop click can arrive before the worker refuses the first.
@@ -116,6 +117,24 @@ function frameRefusal(f: RouteFault) {
     const { x, y } = map.project(p);
     return x < 45 || y < 45 || x > c.clientWidth - 45 || y > c.clientHeight - 45;
   })) locatePoints(f.ends, map.getZoom(), STATIONS_ZOOM);
+}
+
+export function readFaults(d: Float64Array, lines: number[], stats: Record<string, Pick<LineStats, "status">>, refused: RefusedStop | null): Answer {
+  const next: Answer = { lines: new Map() };
+  // Only a line already broken when asked can use its issue if no location comes back.
+  for (const id of lines) if (stats[id]?.status === "broken") next.lines.set(id, null);
+  for (let i = 0; i < d.length; i += 9) {
+    const line = d[i];
+    const fault: RouteFault = {
+      line, reason: d[i + 1], from: d[i + 2], to: d[i + 3], metres: d[i + 4],
+      ends: [{ lng: d[i + 5], lat: d[i + 6] }, { lng: d[i + 7], lat: d[i + 8] }],
+    };
+    // A trial can find an existing fault first. Only a fault on the refused stop is map-only.
+    if (refused?.line === line && (fault.from === refused.station || fault.to === refused.station)) {
+      next.refusal = { stop: refused, fault };
+    } else next.lines.set(line, fault);
+  }
+  return next.lines.size || next.refusal ? next : empty;
 }
 
 export function startRouteFaults() {
@@ -168,7 +187,7 @@ export function startRouteFaults() {
       for (const l of w.save.lines) if (w.lineStats[l.id]?.status === "broken") lines.push(l.num);
     }
     if (w && line !== null && !lines.includes(line)) lines.push(line);
-    if (!lines.length) {
+    if (!w || !lines.length) {
       answer.value = empty;
       return;
     }
@@ -176,19 +195,7 @@ export function startRouteFaults() {
     let current = true;
     void queryClock({ what: "routeFaults", lines, stations }, false, () => current).then(d => {
       if (!current || !d || d === SKIPPED_QUERY) return;
-      const next: Answer = { lines: new Map() };
-      for (let i = 0; i < d.length; i += 9) {
-        const line = d[i];
-        const fault: RouteFault = {
-          line, reason: d[i + 1], from: d[i + 2], to: d[i + 3], metres: d[i + 4],
-          ends: [{ lng: d[i + 5], lat: d[i + 6] }, { lng: d[i + 7], lat: d[i + 8] }],
-        };
-        // A trial can find an existing fault first. Only a fault on the refused stop is map-only.
-        if (refused?.line === line && (fault.from === refused.station || fault.to === refused.station)) {
-          next.refusal = { stop: refused, fault };
-        } else next.lines.set(line, fault);
-      }
-      answer.value = d.length ? next : empty;
+      answer.value = readFaults(d, lines, w.lineStats, refused);
       if (refused && framed !== refused) {
         framed = refused;
         const f = visibleFault.peek();

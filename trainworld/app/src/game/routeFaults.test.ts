@@ -4,7 +4,7 @@
 (globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
 (globalThis as { window?: unknown }).window ??= { location, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-const { faultText, REASON } = await import("./routeFaults");
+const { brokenLineText, faultText, readFaults, REASON } = await import("./routeFaults");
 
 function check(actual: string[], ...expected: string[]) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Got ${actual}, expected ${expected}`);
@@ -27,4 +27,10 @@ check(faultText({ ...gap, reason: REASON.byReversal }), "No track here for 70 m"
 check(faultText(undefined, false, undefined, "NoWayBack"), "Trains can't turn back at the end of this line", crossover);
 check(faultText(undefined, false, undefined, "NoLapBack"), "This loop's track only goes around one way. Set the line to One way to run it.");
 check(faultText(undefined), "No route between these stops", rebuild);
+const w = {} as import("./types").WorldView;
+const issue = { issue: "NoWayBack" };
+const { lines } = readFaults(new Float64Array(), [1, 2], { 1: { status: "broken" }, 2: { status: "running" } }, null);
+if (lines.get(1) !== null || lines.has(2)) throw new Error("Only broken lines get a fallback");
+if (brokenLineText(w, issue, lines.get(2)) !== undefined) throw new Error("No reason before the answer");
+check(brokenLineText(w, issue, lines.get(1)) ?? [], "Trains can't turn back at the end of this line", crossover);
 export {};

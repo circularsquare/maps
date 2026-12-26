@@ -4,10 +4,23 @@
 import type { TrackApi } from "../wasm/track/sim";
 import type { ClockLine } from "./protocol";
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
-import { applyLinePatch, movedPaths, NEED_SETTLE } from "./clockPatchLines";
+import { applyLinePatch, lineStatus, movedPaths, NEED_SETTLE } from "./clockPatchLines";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
+}
+
+for (const [row, expected] of [
+  [{}, "owed"],
+  [{ stops: [1] }, "planned"],
+  [{ broken: true }, "broken"],
+  [{ broken: true, ok: true }, "broken"],
+  [{ ok: true }, "planned"],
+  [{ ok: true, inactive: true }, "inactive"],
+  [{ ok: true, running: true }, "running"],
+] satisfies [Partial<ClockLine>, string][]) {
+  const line = makeLineRow(1, { ok: false, running: false, ...row });
+  assert(lineStatus(line) === expected, `expected ${expected} for ${JSON.stringify(row)}`);
 }
 
 interface FakeLine {

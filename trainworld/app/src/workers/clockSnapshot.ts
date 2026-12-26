@@ -7,6 +7,7 @@ import { timed } from "../game/stepTimes";
 import { packToLngLat } from "../game/coords";
 import type { LineInput, LineStats, LineVia, MovePlanView, RowFigs, StationInput, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState } from "./protocol";
+import { lineStatus } from "./clockPatchLines";
 import { ROW_FIGS_STRIDE } from "./infoRows";
 import { backPathOf } from "../map/runRows";
 import { parseHeldRails, parseMovePlan } from "../map/movePlan";
@@ -558,7 +559,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     const lapKm = l.lapM / 1000;
     const whole = l.loopKind ? l.oneWay : l.turnEnds === 0;
     return {
-      status: l.running ? "running" : l.inactive ? "inactive" : l.ok || (!l.broken && l.stops.length < 2) ? "planned" : "broken",
+      status: lineStatus(l),
       issue: l.issue,
       km: whole ? lapKm : lapKm / 2,
       lapKm,

@@ -268,6 +268,8 @@ export interface BuildingInput {
 // ---------- results from the workers ----------
 
 export type LineStatus =
+  /** The route is known but its trains are still being worked out. */
+  | "owed"
   /** carries trains */
   | "running"
   /** stops and path fine, some of it still blueprint */

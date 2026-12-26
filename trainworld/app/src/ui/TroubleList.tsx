@@ -59,7 +59,7 @@ const pick = (s: Selection) => { if (selecting()) selection.value = s; };
 const goLine = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); };
 const goLineCrowding = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); crowdingShown.value = { line: l.id }; };
 
-function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null, faults?: Map<number, RouteFault>): Item[] {
+function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null, faults?: Map<number, RouteFault | null>): Item[] {
   const out: Item[] = [];
   for (const l of w.save.lines) {
     if (!l.stops.length) {
@@ -71,7 +71,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     if (!st) continue;
     if (st.status === "broken") {
       const fault = faults?.get(l.num);
-      const tip = brokenLineText(w, st, fault).join("\n");
+      const tip = brokenLineText(w, st, fault)?.join("\n") ?? "";
       const go = fault ? () => {
         if (!selecting()) pickTool("select");
         pick({ kind: "line", line: l.id });

@@ -625,7 +625,8 @@ function RailLineInspector({ id }: { id: string }) {
   const looks = traffic && st.status === "running" ? stretchLooks(l, l.stops.map((s) => name.get(s) ?? ""), crowded) : null;
   const times = st.fromStartByLevel[lev] ?? st.fromStartS;
   const hops = st.stretches;
-  const canAuto = l.stops.length >= 2 && st.status !== "broken";
+  const hasFigures = st.status !== "broken" && st.status !== "owed";
+  const hasTrip = l.stops.length >= 2 && hasFigures;
 
   const build = async () => {
     const a = await edit({ op: "constructLine", line: l.num }, false, false, "click");
@@ -916,7 +917,7 @@ function RailLineInspector({ id }: { id: string }) {
     <>
       <LineTitle l={l} t={title} />
       <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
-        <span class="line-summary">{tr(broken ? "lineInspector.brokenSub" : "lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
+        <span class="line-summary">{tr(hasFigures ? "lineInspector.sub" : "lineInspector.brokenSub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
       {!broken && detours?.line === l.num && detours.rows.map(d => (
         <div class="sub muted flush">
@@ -947,7 +948,7 @@ function RailLineInspector({ id }: { id: string }) {
       </div>
       {editingStops && stopsBlock}
 
-      <Schedule l={l} st={st} period={period} limits={limits} caps={heldAnswer?.caps} crowd={periods} canAuto={canAuto} copy={<ScheduleButtons l={l} st={st} />} />
+      <Schedule l={l} st={st} period={period} limits={limits} caps={heldAnswer?.caps} crowd={periods} canAuto={hasTrip} copy={<ScheduleButtons l={l} st={st} />} />
       {st.status !== "broken" && <TrainType l={l} st={st} lev={lev} />}
       {st.status !== "broken" && <TrainLength l={l} st={st} />}
       {st.status === "running" && held.length > 0 && (
@@ -967,9 +968,9 @@ function RailLineInspector({ id }: { id: string }) {
       {st.status === "running" && <div class="line-day"><PastDay l={l} st={st} periods={periods} kind={kind} extra={<PurposeSplit scope={[{ line: l.id }]} unit={tr("lineInspector.ridersUnit")} />} /></div>}
 
       {!editingStops && stopsBlock}
-      {st.status !== "broken" && l.stops.length >= 2 && <RoundTrip num={l.num} st={st} lev={lev} spots={spots} waitSpots={waitSpots} ends={[name.get(l.stops[l.stops.length - 1]) ?? "", name.get(l.stops[0]) ?? ""]} />}
-      {st.status !== "broken" && l.stops.length >= 2 && <LineTopSpeed l={l} st={st} />}
-      {st.status !== "broken" && l.stops.length >= 2 && <LineProfile l={l} version={w.version} />}
+      {hasTrip && <RoundTrip num={l.num} st={st} lev={lev} spots={spots} waitSpots={waitSpots} ends={[name.get(l.stops[l.stops.length - 1]) ?? "", name.get(l.stops[0]) ?? ""]} />}
+      {hasTrip && <LineTopSpeed l={l} st={st} />}
+      {hasTrip && <LineProfile l={l} version={w.version} />}
       {st.status !== "broken" && <LineFare l={l} />}
       {st.status === "running" && <LineMoney num={l.num} vehicle={vehicleOf(st)} />}
     </>

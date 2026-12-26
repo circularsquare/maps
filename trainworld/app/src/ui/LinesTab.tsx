@@ -120,7 +120,7 @@ function TrainsNow({ d, n, period, at, bus, ferry, tram, v, lev, stops, flip, en
 function GroupFigures({ ls, w, figure, period, col }: { ls: LineInput[]; w: WorldView; figure: (l: LineInput) => Figures; period: string; col: (c: LineCol) => boolean }) {
   const run = ls.filter((l) => w.lineStats[l.id]?.status === "running");
   if (!run.length) {
-    const st = (["planned", "inactive"] as const).find((s) => ls.some((l) => w.lineStats[l.id]?.status === s)) ?? "broken";
+    const st = (["planned", "inactive", "broken"] as const).find((s) => ls.some((l) => w.lineStats[l.id]?.status === s)) ?? "owed";
     return <span class="val muted">{statusText(st)}</span>;
   }
   const by = (f: (l: LineInput) => string) => run.map((l) => `${l.name}: ${f(l)}`).join("\n");

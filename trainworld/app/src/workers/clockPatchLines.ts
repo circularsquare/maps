@@ -2,11 +2,20 @@
 // decides which noted lines can be patched (moved paths, newly broken, gone, or new) and applies those patches.
 
 import type { TrackApi } from "../wasm/track/sim";
+import type { LineStatus } from "../game/types";
 import { backPathOf } from "../map/runRows";
 import type { ClockLine, PatchLine } from "./protocol";
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 
 const ALL = 0xffffffff;
+
+export function lineStatus(l: ClockLine): LineStatus {
+  // The track already knows about a break while the service can still describe the previous edit.
+  if (l.running) return "running";
+  if (l.inactive) return "inactive";
+  if (l.broken) return "broken";
+  return l.ok || l.stops.length < 2 ? "planned" : "owed";
+}
 
 /** Returned by `movedPaths` when owed services must settle before patching a mended, partly-built, or return-run line. */
 export const NEED_SETTLE = "services owed";

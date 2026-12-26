@@ -46,6 +46,7 @@ export function rowRuns(id: string, day: number, row: number): boolean {
 export type IdleWhy =
   | { kind: "stops" }
   | { kind: "broken" }
+  | { kind: "owed" }
   | { kind: "notBuilt" }
   | { kind: "inactive" }
   | { kind: "trains"; row: number; weekend: boolean };
@@ -56,7 +57,7 @@ export function idleWhy(id: string): IdleWhy | null {
   const w = world.value, st = w?.lineStats[id], l = w ? linesById(w).get(id) : undefined;
   if (!st || !l) return null;
   if (l.stops.length < 2) return { kind: "stops" };
-  if (st.status === "broken") return { kind: "broken" };
+  if (st.status === "broken" || st.status === "owed") return { kind: st.status };
   if (st.status === "planned") return { kind: "notBuilt" };
   if (st.status === "inactive") return { kind: "inactive" };
   const row = rowInForce(st);
