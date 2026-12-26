@@ -1,6 +1,6 @@
 # T-7864: an exact line is one ring of stops, and a click changes one of them
 
-Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landings, each Claude Opus, budget row "Trip figures, sim". After T-7863 landing 1 (same files, and landing 2 here needs its stop places). Cause and Anita's words: `notes/T-7864.md`. First check FAIL (`notes/T-7864-check.md`), rewritten 12-25 evening from it. Replays: `artifacts/trainworld/scratch/loopstop/` (`ring*.mjs`, `ends2.mjs`, `helper-click/`).
+Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landings, each Claude Opus, budget row "Trip figures, sim". After T-7863 landing 1 (same files, and landing 2 here needs its stop places). Cause and Anita's words: `notes/T-7864.md`. Checked twice 12-25 (`notes/T-7864-check.md`, `T-7864-check2.md`, both FAIL); everything they found is decided below. Both landings go in the same release: until the second is in, a line cut badly before can still be offered the longer way. Replays: `artifacts/trainworld/scratch/loopstop/` (`ring*.mjs`, `ends2.mjs`, `helper-click/`).
 
 Anita, 12-25: "every click in exact mode changes literally just one stop. every other stop is fixed." Zoomed out, a click on a station of the line still takes off all its stops there ("exception: yeah thats fine").
 
@@ -25,6 +25,8 @@ One pair of functions in `runs.rs` owns the ring: `ring(&Runs)` lists an open ex
 | "stations passed" (`stop_passed`, exact branch) | inserts in run 0 by its place in the list | the one gap where the line passes it |
 | taking a stop off (`remove_at`: the list, a lit platform) | takes the end's twin, then `share_ends` can add another stop | off the ring; a joint passes to the stop before it |
 | a platform or station deleted (`drop_stops_where`) | the same | the same as taking off, for each of its stops |
+| moving a stop to another platform (`move_visit`, `pin_with_twin`) | at a joint, pins both copies | changes that one stop; `cut` pins the arriving copy only (R22) |
+| shift-click on a station, zoomed out (`one_way_stop_in`) | takes a stop out of one run or puts one in, then `autofill` or `share_ends` can change others | the same one stop off or on, through the ring; which way it keeps is chosen as now |
 | station click, zoomed out (`add_stop`, `slot_cand`) | the station goes in each way | see "Zoomed out" |
 
 **Candidates of a click.** For each gap of the ring, the new stop with the joints as they are. Where the gap touches a joint, also with that joint moved to the new stop: her click then gives K-sw > L-sw > D, back D > L-ne > K-sw. `choose_runs` prices them as today and the cheapest goes in. None runs: the nearest goes in and the line breaks, as today. For a ring of N stops that is at most N + 4; today it is up to N + 6 (plan check), so a click does no more work than now.
@@ -51,7 +53,7 @@ Docs: `docs/track-and-service.md` "Exact stops", the sentences on a shared end. 
 
 ## Landing 2: the ends
 
-`cut_at_turns` puts the joints where trains turn. It runs wherever a route is stored for an exact line, beside `settle_auto`, and on the line's copy at the start of a click, so a line cut badly before is offered the right places too. It searches nothing and moves no train.
+`cut_at_turns` puts the joints where trains turn. It runs in two places: in `CycleInput::apply_runs` (`net/cycle.rs`), the one place a new route is stored for an exact line, and on the line's copy at the start of a click, so a line cut badly before is offered the right places too. Not at the other callers of `settle_auto`: loading, switching Exact on, and `impact.rs` promise to change no run. It searches nothing and changes no route.
 
 **A turn** is a stretch of the round trip between trains passing a piece of track one way and next passing the same piece (either of its tracks) the other way, with no smaller such stretch inside. Reversing at a platform is a stretch of no length; a loop is a long one. **Its stop is the one nearest the middle of the stretch**, along the trip; level, the one trains make first.
 
@@ -63,26 +65,31 @@ Docs: `docs/track-and-service.md` "Exact stops", the sentences on a shared end. 
 **Which two are the ends:**
 
 - With two turns, those are the ends. With fewer, or on a true ring, nothing changes. (Fewer can only happen where the whole line runs on separate one-way tracks.)
-- With more than two (Anita: "sometimes when people have reversals part way, how do we define ends? we do have to pick one sometimes"): first leave out the stations trains turn at both on the way out and on the way back, as long as two others are left. A line A - F - Z that reverses at F both ways ends at A and Z, however far away F is. Of the rest, the two farthest apart on the map, in a straight line. A tie keeps the ends it has.
+- With more than two (Anita: "sometimes when people have reversals part way, how do we define ends? we do have to pick one sometimes"): count each ring stop once, even when two turns fall to it. Then leave out the stations where two different ring stops are turns (trains turn there on the way out and on the way back), as long as two others are left. A line A - F - Z that reverses at F both ways ends at A and Z, however far away F is. Of the rest, the two farthest apart on the map, in a straight line. A tie keeps the ends it has.
 - So on A - S - B with reversals at S and B on the way out only, S can be an end when it is farther from A than B is. That is the rule she approved, and it is only a name.
 - Not by time or distance along the trip: with F near the middle, its two visits are as far apart as A and Z, so a few seconds would decide, and the ends would change with the timetable.
 - The first of the two stays the end that was first, else the one nearer the old first stop, so numbers in the list move as little as they can.
 
-**What moves with the cut**, all through what `cut` returns: `vias`, `only`, and the stored way (`path` and `back`), which is sliced again at the new joints. The stops' places on the way come from T-7863's `serve_walk`.
+**What moves with the cut**, all through what `cut` returns: `vias`, `only`, and the stored way (`path` and `back`), which is sliced again at the new joints. The stops' places on the way come from T-7863's `serve_walk`. A stop open to any platform (`Pin::Any`) that is no longer a joint is pinned where trains arrive, as in landing 1. A waypoint edit holds the new waypoint in `placed` (`wasm/vias.rs`) while the route is stored; it takes the renumbered one from the stored line, or its crossover offer looks for it in the wrong run.
 
-**Saves:** nothing is converted on load. A line not touched since keeps its cut, its timetable and its riders, and shows the right ends once it is next edited or routed. That is how routes work already (R33), and it leaves saved train positions (`line_moves`) and departures (`line_daily`), which count from each run's first stop, alone. Builder: confirm that an edited exact line's positions and departures are worked out again; if a case keeps them, stop and report it.
+**Hand-set departures and moved trains** (`line_daily`, `line_moves`) keep their times and count from the new first stop. That is what every edit that gives a line a new first stop does now, and it needs no code. What a player could see: on an exact line with its own timetable or a moved train, and with ends that were wrong, trains run some minutes earlier or later after its next edit, once. The run that was first stays first, so nothing swaps direction.
+
+**Saves:** nothing is converted on load. A line not touched since keeps its cut, its timetable and its riders, and shows the right ends once it is next edited or routed. That is how routes work already (R33).
 
 Then every reader of a line's first and last stop is right: names, "to X", the diagram's bullets, stop 1.
 
-**Tests**, in one table test on scenes: her four stops clicked in four orders (`ends2.mjs`) give the same two ends; A - F - Z reversing at F both ways ends at A and Z, with F nearest the middle and with F farthest out; a branch reversed at once on the way out only; a loop with three stops, both ways round; a true ring keeps its own. One more: a waypoint and a "pick up only" stop keep their place when the cut moves, and the way is the same before and after.
+**Tests**, in one table test on scenes: her four stops clicked in four orders (`ends2.mjs`) give the same two ends; A - F - Z reversing at F both ways ends at A and Z, with F nearest the middle and with F farthest out; a branch reversed at once on the way out only; reversing at F on the way back without stopping, with F a stop on the way out only: still A and Z; a loop with three stops, both ways round; a true ring keeps its own. The scenes are laid in the test the game's way (`teardrop`, `straight`), added to `docs/test-scenes.md` if new; a scene that doesn't show its case after two runs: stop and report. One more: a waypoint and a "pick up only" stop keep their place when the cut moves, and the way is the same before and after.
 
-Checks: as landing 1, plus one game run on her Krakow line: the four clicks, and the ends in the line's name and on the diagram. Changelog: one item, the wrong terminus.
+Checks: as landing 1, plus one game run, which the brief has to allow on top of the budget row: her Krakow save (`C:/Users/anita/Downloads/trainsworld-1-poland-day-15923.save`, line 70) through `checks/play.mjs`, the four clicks, then the ends in the line's name and on the diagram. On master the fourth click gives five stops. Changelog: one item, the wrong terminus.
 
 ## Track rules (hers; both approved 12-25: "yes new rules ok.")
 
-- R48, old, with her 12-25 yes: "Running an exact line pins all stops except ends open to any platform, and every stop edit keeps the pick of each stop it keeps and adds only the stop the player clicked." (33 words; the check allows 30.)
+- R48 on master: "Running an exact line pins all stops except ends open to any platform, and every stop edit keeps the pick of each stop it keeps."
+  A longer version for T-7863, never landed, with her 12-25 yes: "Running an exact line pins all stops except ends open to any platform, and every stop edit keeps the pick of each stop it keeps and adds only the stop the player clicked." (33 words; the check allows 30.)
   New: "Running an exact line pins all stops except ends open to any platform, and every click changes just one stop."
 - New, with landing 2: "An exact line's ends are the stops where its trains turn around, reversing or looping; with more, the two farthest apart, leaving out stops trains turn at both ways." (her yes, 12-25: "ok that rule for picking ends is fine.")
+
+One row more in a table meant to shrink (goal Track 8); she approved the row itself. T-6334, which folds the rows, takes it in with R22.
 
 ## Stops and waypoints
 
