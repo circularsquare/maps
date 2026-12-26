@@ -53,3 +53,42 @@ or is solved locally. So building while trips calculate puts the end off each ti
 - docs/ui-map.md L1340-1345 (map blank while a game loads), docs/demand-runtime.md L663 and L702 (estimates skipped behind the card).
 - docs/ui-panels.md L260, L1995, L2017 (busy tag, terrain, waiting click say nothing while the card is up).
 - Comments: `loading.ts` L138-144, `demandClient.ts` L331 and L462, `demandClientPacks.ts` L213 and L312, `zoneLoading.ts` L8, `BusyTag.tsx` L2, `StatusTag.tsx` L238.
+
+## Part C: early colors while a save loads (plan, 12-26, by reading; lines are master's)
+
+**Bringing back the estimate alone would not bring back colors.** In my first opening the figures were in at 44.1 s, but every request for colors came back empty
+until the final (64.5 s). `cellModes` (`demandQueries.ts` L854) also wants the city's airport trips and trips with other places, which a busy solving worker
+doesn't answer in time. T-7305's second pool was excused from that; the main workers' estimates never were. So two changes:
+
+1. **Estimates need no trips with other places.** `demandClientPublish.ts` beside `legsKey` (L154): one helper, true when the view is not final and either the
+   figures are the focus pool's or `marketVersion` is undefined. Use it for `legsKey`'s "none" (L155) and for the skip at `demandQueries.ts` L854. The key then
+   changes at the final, so colors are asked again, and `writeCache` (`demandClientCache.ts` L289) can't keep an estimate's colors as the final's.
+   This colors the whole solve's own rounds too, on phones as well, with no extra solving. It is worth having even if change 2 has to wait.
+2. **The one-city estimate under the hold.** `canEstimateZone` (`demandClient.ts` L463): for "main", `!hold || cacheShown() || !auxShared`; "focus" as now.
+   `flush` (`demandClientSolve.ts` L122) already asks it. Then:
+   - `roughSoon` (L209): with the hold on and no kept result shown, treat `shown` and `onFinal` as false (as `dispatch` does at L263). Else a second game opened
+     in the same page takes the last game's figures for its own. Mark this solve `cityOnly` (new flag on `Solve`, beside `rough`).
+   - `publish` (`demandClientPublish.ts` L270): pass `[]` for the layout when `s.cityOnly`, so no line or station gets a one-city figure.
+   - `publishCluster` (`alone`): also true when the view shown is a `cityOnly` solve's and all its cities are in `c.cities`. Else that cluster's lines wait longer than today.
+3. Part A's row 1 (`mapBlank`) must be in, or nothing is drawn before the first figures. Rewrite demand-runtime.md L663 and the comment at `demandClient.ts` L462.
+
+**Reverting e7cde1b8e instead:** it no longer applies (`submitNetwork` in demandClient.ts, `stationsAhead` in demandClientPacks.ts). By hand it brings back the
+second pool (343 MB on Tokyo, 918 MB on Belgrade, about a third of the load's CPU) and drops its fixes for a kept result that lacks a city. No part is better as a revert.
+
+**What the player sees.** Gray, then estimate colors from the city alone, then the whole solve's rounds, then final. Colors drawn stay until better ones come; the final is
+never followed by an estimate, since only a view that isn't final takes this path. The hover has the usual count and bar, with fewer trips than the final
+(none with other places yet) and nothing saying so; the top bar's hover does say it is recalculating. No new text. Lines, stations and money read as
+they do today before figures. Without `cityOnly` they would show one city's riders as the whole line's, and lines outside a finished cluster could be paid on them once the clock runs.
+Still gray until later: the Purpose colors, a city panned to after the whole solve has started (until its first round), and phones until that round.
+
+**Cost.** Memory: no second copy of a city; I expect no change in the peak. Final: later by about one city's first pass, since the packs waiting in that worker open after it.
+T-1533 measured that pass at 12-17 s for New York on a busy machine, with the final within noise. If every pack opens before the estimate is done, the whole solve replaces it: a little work lost.
+
+**Tests, failing before and passing after**
+- `demandKept.test.ts`: hold on, the city in view open, another pack still opening: `flush` posts a solve with `only: [view]`. The same with `auxShared` posts none.
+  With a last game's final in the days, the estimate still shows. Its published view has the city and no lines.
+- `cityBubbles.test.ts`: a view at round 0, its sums in, solving workers silent: the answer is full colors. At the final, `legsKey` differs and colors are asked again.
+
+**The one comparison:** player-big, first opening, bubbles on, camera on one of its cities from the start, same worker count, one after the other: this build with A and B, then with C too.
+`perf_bench` with `--focus` gives final and peak memory; add a mark for the first full color answer (`queries.modesP` resolved, not `first`), which stays, since its lack hid this.
+`diag7914/first.mjs` moves the camera only when the hold ends, too late for this. Good: colors well before today's first figures, peak within noise, final later by no more than one pass.

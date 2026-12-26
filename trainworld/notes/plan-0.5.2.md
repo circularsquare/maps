@@ -87,7 +87,7 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 - Live 0.5.1.1 against the release sim, every line's real route (41 saves, 1,962 lines; scratch/livevsnew/rel052-longer.txt, 12-26 13:14): none broken in only one of them. Longer: only game-day-324 line 125 (161.8 > 162.7 km) and 33 (198.2 > 198.4). Much shorter: polska 24, 25, 54, game-day-324 16 and 76, New York day 1 line 2. Tarnow - Kielce is no longer longer.
 
 **Running or waiting**
-- [ ] T-7914, demand bubbles while a save opens (Anita 12-26): parts A and B (gray early, kept colors on reopening), mapBlank, and part C, estimated colors early for the city in view, which T-7305 had stopped on 12-21 (Anita: "can we not just revert this change?"; only the main workers' estimate comes back, not the second pool, for memory). Then T-7915, the smoke's time limit on them. Both go on master, then cherry-picked onto tw/rel052 by the orchestrator.
+- [ ] T-7914, demand bubbles while a save opens (Anita 12-26): parts A and B (gray early, kept colors on reopening), and mapBlank. **Gray only: early colors on a first opening are T-7919, the update after (Anita 12-26: "ok, option 1").** Then T-7915, the smoke's time limit on them. Both go on master, then cherry-picked onto tw/rel052 by the orchestrator.
 - [ ] Held saves once more after the pins (held-saves2.log): only Polska 24 may be left.
 - [ ] riders_check 20261225-120044; give her the report's path.
 - [ ] Translations (T-7905 round 2): written in 15 languages, gates and `--stale` ok; left are the independent read's faults (es to pl with agent ad488410ef705cc64, the rest with a12f830d0538cb79c), then `i18n.mjs --stale`, gates and typecheck in rel052.
