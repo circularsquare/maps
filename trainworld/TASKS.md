@@ -399,7 +399,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
   - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
   - Other: Plan: notes/T-7581-landing4-plan.md, part A. T-7927 waits for this one
-- T-7930 [P2] {L:other-modes} {after:T-7692 and T-7694} Boats take their numbers from the train type table
+- T-7930 [P2] {L:other-modes} {after:T-7928} Boats take their numbers from the train type table
   - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
   - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
   - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
