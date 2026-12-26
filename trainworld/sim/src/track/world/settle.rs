@@ -1177,4 +1177,51 @@ impl TrackWorld {
             m
         }).collect()
     }
+
+    /// Of the listed `lines`, those the edit leaves running as they are, sorted: rail lines not in `named`, over none of
+    /// the track it touched, with nothing set for them changed since `snap`, whose build comes out as the one they have.
+    pub(super) fn lines_as_they_were(&self, lines: &[u32], named: &[&[u32]], der: &super::net::Derived, cap_nodes: &[u32], snap: &RunSnap) -> Vec<u32> {
+        if self.rebuild_all || lines.is_empty() {
+            return vec![];
+        }
+        let sorted = |lists: &[&[u32]]| {
+            let mut v = lists.concat();
+            v.sort_unstable();
+            v
+        };
+        let (named, pieces, nodes) = (sorted(named), sorted(&[&der.edges, &der.rails, &der.moved]), sorted(&[cap_nodes]));
+        let net = &self.net;
+        let touched = |ls: &LineSvc| ls.runs.iter().any(|r| {
+            r.segs.iter().any(|p| !net.d_live(p.edge()) || pieces.binary_search(&net.d_piece(p.edge())).is_ok())
+                || r.nodes.iter().any(|n| nodes.binary_search(n).is_ok())
+        });
+        lines.iter().copied().filter(|&l| {
+            let i = l as usize;
+            net.line_ok(l) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && named.binary_search(&l).is_err()
+                && self.svc.lines.get(i).is_some_and(|ls| !touched(ls))
+                && snap.line_moved(self, i) == (false, false)
+                && self.svc.builds_same(net, l)
+        }).collect()
+    }
+
+    /// The lines `lines_as_they_were` left out are as a rebuild would leave them.
+    #[cfg(test)]
+    pub(super) fn test_left_alone(&self, same: &[u32]) {
+        if same.is_empty() {
+            return;
+        }
+        let want: Vec<bool> = (0..self.svc.lines.len() as u32).map(|l| same.binary_search(&l).is_ok()).collect();
+        for (l, holds) in crate::track::capacity::holds_for(&self.svc.cap, &self.svc.lines, Some(&want)) {
+            let ls = &self.svc.lines[l as usize];
+            if !ls.ok {
+                continue;
+            }
+            assert!(super::service::laid_afresh(&self.net, l, ls), "line {l} was left alone, and a rebuild lays it otherwise");
+            for (r, slots) in holds.iter().enumerate() {
+                for s in self.net.slots() {
+                    assert!(slots[s].0 == ls.runs[r].holds[s] && slots[s].1 == ls.runs[r].stop_holds[s], "line {l} run {r} slot {s} was left alone, and its holds moved");
+                }
+            }
+        }
+    }
 }

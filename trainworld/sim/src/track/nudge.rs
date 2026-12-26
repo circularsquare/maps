@@ -190,11 +190,11 @@ pub(super) fn release(n: &mut Network, l: u32) -> Vec<NudgeSet> {
     out
 }
 
-/// The lines `op`'s nudges move, into `out`.
+/// The lines whose trains `op` moves with nothing to rebuild or settle, into `out`.
 pub(super) fn lines_of(op: &Op, out: &mut Vec<u32>) {
     match op {
         Op::Nudge(v) => out.extend(v.iter().map(|x| x.line)),
-        Op::MoveTrain { line, .. } => out.push(*line),
+        Op::MoveTrain { line, .. } | Op::AutoSpace { id: line, .. } => out.push(*line),
         Op::Batch(v) => v.iter().for_each(|o| lines_of(o, out)),
         _ => {}
     }

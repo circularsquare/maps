@@ -305,6 +305,12 @@ fn auto_space_evens_out_lines_at_eleven_and_fourteen_minutes() {
     w.undo().unwrap();
     w.retime();
     assert!(w.svc.moves_of(b as usize).iter().all(|m| m.kind != MoveKind::Auto));
+    // (T-7738: the edit alone, with no other timing after it)
+    let auto_moves = |w: &TrackWorld| w.svc.moves_of(b as usize).iter().any(|m| m.kind == MoveKind::Auto);
+    w.apply(Op::AutoSpace { id: b, on: true }).unwrap();
+    assert!(auto_moves(&w), "on moves the trains");
+    w.undo().unwrap();
+    assert!(!auto_moves(&w), "undone puts them back");
     w.gap_on = false;
     w.retime();
     assert_eq!(stop_deps(&w, &[a, b]), before, "to the bit");

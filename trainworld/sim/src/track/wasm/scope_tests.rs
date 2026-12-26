@@ -293,34 +293,52 @@ fn a_station_on_track_no_line_runs_rebuilds_no_line() {
     }
 }
 
-/// T-7237 landing 1: an open-ground blueprint click reaches no line, so `settle_owed_step` finishes
-/// after `services_begin` with no placing, gap pass, or timing, leaves a passing pair with weekend
-/// trains and `gap_on` unchanged even if `retime()` runs after, and saves the same as its whole-path twin.
-#[test]
-fn t7237_open_ground_click_does_no_train_work() {
+/// A local overtaken by an express, both with weekend trains and the 90 s gap on, a line beside one-way platforms
+/// (`oneway_tests::loop_past`) and one of two stops, each of these on track of its own: those four lines.
+fn passing_pair_and_apart() -> (TrackApi, [u32; 4]) {
     use crate::track::net::Weekend;
     use crate::track::overtake::tests::{set_passing, shinkansen};
-    let build = || {
-        let (mut w, n, local, express) = shinkansen();
-        for id in [local, express] {
-            let k = w.net.line_trains[id as usize].unwrap_or([6, 6, 0]);
-            w.apply(Op::AutoTrains { id, auto: Some([600, 600, 0]), trains: Some(k) }).unwrap();
-        }
-        set_passing(&mut w, &n[1..6], true);
-        for id in [local, express] {
-            w.apply(Op::Weekend { id, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
-        }
-        w.gap_on = true;
-        w.retime();
-        assert!(w.net.rest_solved, "fixture has weekend trains");
-        assert!(w.svc.lines[local as usize].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())), "fixture has passing variants");
-        let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.w = w;
-        a.set_unlimited(true);
-        a
-    };
-    let mut a = build();
-    let mut twin = build();
+    use crate::track::tests::{edge, line, node, station, terminals_at_dead_ends};
+
+    let (mut w, n, local, express) = shinkansen();
+    for id in [local, express] {
+        let k = w.net.line_trains[id as usize].unwrap_or([6, 6, 0]);
+        w.apply(Op::AutoTrains { id, auto: Some([600, 600, 0]), trains: Some(k) }).unwrap();
+    }
+    set_passing(&mut w, &n[1..6], true);
+    for id in [local, express] {
+        w.apply(Op::Weekend { id, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
+    }
+    let ends = [0.0, 6000.0].map(|x| node(&mut w, x, -20_000.0, 0));
+    edge(&mut w, ends[0], ends[1], &[], 0).unwrap();
+    for x in ends {
+        station(&mut w, x, 200);
+    }
+    terminals_at_dead_ends(&mut w);
+    let two_stops = line(&mut w, &ends, [8.0, 4.0, 2.0]);
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.w = w;
+    a.set_unlimited(true);
+    let [s0, _, pa, pb, _, t] = super::oneway_tests::loop_past(&mut a, 20_000.0);
+    a.settle_owed();
+    let beside = line(&mut a.w, &[s0, pa, pb, t], [8.0, 4.0, 2.0]);
+    a.w.gap_on = true;
+    a.w.retime();
+    assert!(a.w.net.rest_solved, "fixture has weekend trains");
+    assert!(a.w.svc.lines[local as usize].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())), "fixture has passing variants");
+    assert!(a.w.net.back_watch(&[]).contains(&beside), "an edit anywhere lists the line beside one-way platforms");
+    (a, [local, express, beside, two_stops])
+}
+
+/// T-7237 landing 1: an open-ground blueprint click reaches no line, so `settle_owed_step` finishes
+/// after `services_begin` with no placing, gap pass, or timing, leaves a passing pair with weekend
+/// trains and `gap_on` unchanged even if `retime()` runs after, and saves the same as its whole-path twin. T-7738: nor
+/// does a line's new color, where anything its trains run by does.
+#[test]
+fn t7237_open_ground_click_does_no_train_work() {
+    let (mut a, lines) = passing_pair_and_apart();
+    let (mut twin, _) = passing_pair_and_apart();
     twin.set_answer_first(false);
 
     let ends: Vec<f64> = free(0.0, 6000.0).iter().chain(free(2000.0, 6000.0).iter()).copied().collect();
@@ -375,6 +393,59 @@ fn t7237_open_ground_click_does_no_train_work() {
         assert_eq!(if redo { twin.redo() } else { twin.undo() }, 0, "{}", twin.issues());
         assert_eq!(a.save(), twin.save());
     }
+
+    // T-7738: a color is no train work, and the line's row is still noted
+    let l = lines[1];
+    let _ = (a.take_changed_lines(), crate::track::scans::take_steps());
+    assert_eq!(a.set_line_look(l, "Express".into(), 0x123456), 0, "{}", a.issues());
+    a.settle_owed();
+    let steps = crate::track::scans::take_steps();
+    assert!(steps.iter().all(|s| !matches!(s.name, "tw.settle" | "tw.place_week" | "tw.retime")), "a color ran train work: {steps:?}");
+    assert!(a.take_changed_lines().contains(&l), "the recolored line's row");
+    a_line_set_otherwise_is_worked_out_again();
+}
+
+/// T-7738: what is set for a line's trains is never taken for a line that came out the same: each change rebuilds the line
+/// and leaves every line as rebuilding them all does.
+fn a_line_set_otherwise_is_worked_out_again() {
+    let (mut a, lines) = passing_pair_and_apart();
+    let (mut twin, _) = passing_pair_and_apart();
+    twin.set_rebuild_all(true);
+    let [local, _, beside, two_stops] = lines;
+    let all = |a: &TrackApi| format!("{}\n{:?}\n{:?}\n{:?}", figures(a), a.w.net.line_end_k, a.w.svc.moves, a.w.svc.pairs);
+    let set = |a: &mut TrackApi, id: u32, f: fn(&mut crate::track::net::LineData)| {
+        let mut d = a.w.net.line_data(id).unwrap();
+        f(&mut d);
+        a.run(Op::Line { id, data: Some(d) })
+    };
+    let steps: [(&str, u32, &dyn Fn(&mut TrackApi, u32) -> u32); 8] = [
+        ("dwell", two_stops, &|a, l| set(a, l, |d| d.dwell_s += 15.0)),
+        ("turnaround", two_stops, &|a, l| set(a, l, |d| d.turnaround_s += 60.0)),
+        ("trains", beside, &|a, l| a.set_train_counts(l, 3, 2, 1)),
+        ("trains with the rest of the line", beside, &|a, l| set(a, l, |d| (d.trains, d.auto) = (Some([2, 1, 1]), None))),
+        ("cars", beside, &|a, l| a.set_line_cars(l, 2)),
+        ("speed limit", beside, &|a, l| a.set_line_limit(l, 40)),
+        ("boarding", local, &|a, l| {
+            let stop = a.w.net.line_stops(l)[1];
+            a.set_stop_only(l, stop, crate::track::net::pack_only(crate::track::net::ALIGHT_ONLY, crate::track::net::ALIGHT_ONLY))
+        }),
+        ("color", beside, &|a, l| a.set_line_look(l, "Beside".into(), 0x123456)),
+    ];
+    for (what, l, change) in steps {
+        for t in [&mut a, &mut twin] {
+            assert_eq!(change(t, l), 0, "{what}: {}", t.issues());
+            t.settle_owed();
+        }
+        let same = what == "color";
+        let worked = a.last.as_ref().map_or(false, |r| r.dirty.service.rebuilt.contains(&l) || r.dirty.service.recomputed.contains(&l));
+        assert_eq!(worked, !same, "{what}: the line's trains worked out again");
+        assert!(all(&a) == all(&twin), "{what}: the lines as rebuilding every one leaves them");
+    }
+    let before = all(&a);
+    a.w.svc.forget_timing();
+    a.w.gap_cache = Default::default();
+    a.w.retime();
+    assert!(all(&a) == before, "a whole timing gives other timetables");
 }
 
 /// T-7316 (landing 1b): on `copied_city`, one stop click and one line delete read the same number of

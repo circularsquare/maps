@@ -969,7 +969,7 @@ impl TrackWorld {
 
     /// T-4442: one piece of the owed train work (`settle_owed`), so a click can come between them: the weekdays' services
     /// rebuilt, their weekend copy, the settle and placing, then the timing. Whether more is left. T-7237/T-7316: ends
-    /// after `services_begin` when nothing settles and no weekend row, non-empty restore, or owed end-wait search is pending.
+    /// after `services_begin` when no train runs otherwise (`Begun::idle`).
     /// A click owed together before the last piece begins it again over every click owed, from `Owed::snap`.
     pub fn settle_owed_step(&mut self) -> bool {
         self.settle_owed_step_at(f64::NAN).is_none()
@@ -1023,15 +1023,9 @@ impl TrackWorld {
                 }
                 let begun = self.services_begin(&o.t, &o.der, &o.snap, &edit, prev);
                 self.restore_to = None;
-                let restored_empty = |b: &Begun| b.restored.as_ref().is_none_or(|(set, _)| set.is_empty() && self.net.rest_solved == o.snap.tables.rest_solved);
-                let skip = matches!(&begun, Ok(b) if !b.settles && !b.has_settle && restored_empty(b) && o.t.weekend.is_empty() && self.end_k_owed.is_empty());
                 match begun {
-                    Ok(b) if skip => {
-                        if b.restored.is_some() {
-                            self.clear_weekend_if_shared();
-                        }
-                        let der = std::mem::take(&mut o.der);
-                        let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, lines: vec![], service: b.svc };
+                    Ok(b) if b.idle(self, &o.t, &o.snap, &edit) => {
+                        let dirty = self.services_idle(b, std::mem::take(&mut o.der));
                         Some(self.owed_worked(o, dirty, vec![], at))
                     }
                     Ok(begun) => {
@@ -1590,12 +1584,21 @@ impl TrackWorld {
     /// The services an applied edit touched (`t`, `der`) worked out again: rebuilt, settled, placed and timed.
     fn services_after(&mut self, t: &super::net::Touch, der: super::net::Derived, snap: &RunSnap, edit: &EditAhead) -> Dirty {
         match self.services_begin(t, &der, snap, edit, None) {
+            Ok(b) if b.idle(self, t, snap, edit) => self.services_idle(b, der),
             Ok(b) => {
                 self.services_weekend(&b, &der);
                 self.services_end(b, t, der, snap, edit)
             }
             Err(d) => d,
         }
+    }
+
+    /// The end of the services where `services_begin` left nothing to do (`Begun::idle`).
+    fn services_idle(&mut self, b: Begun, der: super::net::Derived) -> Dirty {
+        if b.restored.is_some() {
+            self.clear_weekend_if_shared();
+        }
+        Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, lines: vec![], service: b.svc }
     }
 
     /// `services_after` up to the weekdays' services rebuilt, which sets no rate; Err with what it touched where every line
@@ -1683,6 +1686,10 @@ impl TrackWorld {
             schedules.sort_unstable();
             schedules.dedup();
         }
+        // A line rebuilt for a click owed before this one still owes its settle.
+        let named: [&[u32]; 6] = [prev.as_ref().map_or(&[], |p| &p.lines), &schedules, &t.weekend, &t.route_lines, &t.backs, &edit.nudged];
+        let same = self.lines_as_they_were(&lines, &named, der, &cap_nodes, snap);
+        lines.retain(|l| same.binary_search(l).is_err());
         // T-3646: the lines sharing track with what the edit changed, as they did before it: a line
         // removed, or moved off their track, shares none with them after it, yet they may run more
         let mut changed: Vec<u32> = lines.iter().chain(&t.schedules).copied().collect();
@@ -1714,6 +1721,8 @@ impl TrackWorld {
         });
         self.svc.recut_only = der.recut_only.clone();
         let mut svc = self.svc.update_scoped(&self.net, &lines, &schedules, cap_dirty, Some((&der.edges, &cap_nodes, &der.rails)));
+        #[cfg(test)]
+        self.test_left_alone(&same);
         debug_assert!(
             !self.svc.lines.iter().enumerate().any(|(l, s)| s.ok && self.net.line_ok(l as u32) && s.stale(&self.net)),
             "a line's service holds track the edit took away (lines_touched missed it)"

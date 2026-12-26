@@ -344,6 +344,14 @@ struct Begun {
     mixed: Vec<u32>,
 }
 
+impl Begun {
+    /// Whether no train runs otherwise after the edit, so the pieces after `services_begin` have nothing to do.
+    fn idle(&self, w: &TrackWorld, t: &super::net::Touch, snap: &RunSnap, edit: &EditAhead) -> bool {
+        !self.settles && !self.has_settle && t.weekend.is_empty() && edit.nudged.is_empty() && w.end_k_owed.is_empty()
+            && self.restored.as_ref().is_none_or(|(set, _)| set.is_empty() && w.net.rest_solved == snap.tables.rest_solved)
+    }
+}
+
 /// T-4272: how an edit answered from what it touches went (`commit_local`).
 pub enum Local {
     /// applied and checked, its services owed
@@ -359,7 +367,7 @@ struct EditAhead {
     switch: Option<(u32, [bool; SLOTS])>,
     /// T-3542: the game's hours, which move every line (`reslot`)
     hours_game: bool,
-    /// T-3742: the lines the edit's nudges move (`nudge::lines_of`)
+    /// T-3742: the lines whose trains the edit moves with nothing to rebuild or settle (`nudge::lines_of`)
     nudged: Vec<u32>,
 }
 

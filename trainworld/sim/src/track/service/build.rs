@@ -748,7 +748,6 @@ thread_local! {
 }
 
 /// T-4431: two builds of a line alike in what a build lays (not the holds or profiles an update gives them).
-#[cfg(test)]
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
         ok: _, built: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
@@ -764,7 +763,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
         x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
-    a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way
+    a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way && a.asymmetric == b.asymmetric && a.dwell_stops == b.dwell_stops
         && a.cars == b.cars && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 
@@ -777,7 +776,7 @@ pub(crate) fn laid_afresh(net: &Network, l: u32, ls: &LineSvc) -> bool {
 /// T-4431: two rail runs alike in all their profiles read (`profile_for`, beside their holds and the line's dwell and turnaround).
 fn same_track(a: &Run, b: &Run) -> bool {
     a.stop_s == b.stop_s && a.stop_idx == b.stop_idx && a.jump == b.jump && a.turn == b.turn && a.pass == b.pass && a.ends == b.ends && a.limits == b.limits
-        && a.tram == b.tram && a.revisits == b.revisits
+        && a.tram == b.tram && a.revisits == b.revisits && a.end_back == b.end_back
 }
 
 fn profile_for(net: &Network, l: u32, run: &Run, level: usize) -> Profile {
@@ -807,6 +806,11 @@ pub(crate) fn profile_with_plan(net: &Network, l: u32, run: &Run, stop_holds: &[
 }
 
 impl Service {
+    /// Whether line `l` built now comes out as the build it has.
+    pub(crate) fn builds_same(&self, net: &Network, l: u32) -> bool {
+        self.lines.get(l as usize).is_some_and(|ls| same_build(ls, &build_line(net, l)))
+    }
+
     /// Bring everything up to date. `rebuilt` are lines whose path, stops, platforms or track
     /// geometry may have changed; `rescheduled` changed trains per hour. Stop changes are found
     /// by comparing with the stops the old profiles were built for.
