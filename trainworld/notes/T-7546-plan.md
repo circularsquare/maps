@@ -82,7 +82,7 @@ Ordinary refusals (too tight, no room for a platform) still apply, judged at the
 
 - `trainworld/sim/src/track/net/move_plan.rs`
 - `trainworld/sim/src/track/wasm/move_plan.rs`
-- `trainworld/sim/src/track/wasm/edits.rs`
+- `trainworld/sim/src/track/wasm/edits.rs#moved_by_inner`
 - `trainworld/sim/src/track/wasm/links.rs`
 - `trainworld/sim/src/track/save/blocks/mid.rs`
 - `trainworld/sim/src/track/save/blocks/late.rs`
