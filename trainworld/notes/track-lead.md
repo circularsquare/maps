@@ -40,7 +40,7 @@ landing of T-7751: after a drawing the line gets its crossover, one undo with it
 
 ## Waiting on her
 
-Nothing.
+R48's added words, "and adds only the stop the player clicked" (T-7863 landing 2; her Krakow Line 1, 12-25 evening, `notes/T-7863-plan.md`). Landing 1 needs nothing from her. After 0.5.2 unless she says otherwise; plan check owed. Her remark that the two legs are "all hidden from the player": for T-7782. javer's own case (Discord) not seen.
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 
