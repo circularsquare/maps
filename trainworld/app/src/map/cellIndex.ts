@@ -249,6 +249,8 @@ const RUNS_MAX = 4096;
 /** past this many grids of added items, they are merged into one (each item is laid again about once in this many edits) */
 const EXTRAS_MAX = 8;
 type Grid = CellIndex | PatchedIndex;
+/** a set's grids, by level */
+type Levels = (Grid | "asked" | undefined)[];
 
 /** Runs `job` when the main thread is idle. */
 export function whenIdle(job: () => void) {
@@ -258,7 +260,8 @@ export function whenIdle(job: () => void) {
 
 /** How a set of items came from an older one over an edit (T-1030), for `CellLevels.carried`. */
 interface CarriedFrom {
-  old: CellLevels;
+  /** the older set's grids and never its boxes: its arrays hold the newer network by now (map/strokePost.ts) */
+  grids: Levels;
   runs: Int32Array;
   itemBox?: (i: number, out: Float64Array, at: number) => void;
   /** the old items' new numbers (`RunMap`), and the new items, worked out when first needed */
@@ -275,7 +278,7 @@ type Boxes = ArrayLike<number> | (() => ArrayLike<number>);
 export class CellLevels {
   private static jobs: { owner: CellLevels; level: number; rank: number; build: Generator<void, CellIndex>; started?: boolean }[] = [];
   private static timer: ReturnType<typeof setTimeout> | undefined;
-  private levels: (Grid | "asked" | undefined)[] = [];
+  private levels: Levels = [];
   private from: CarriedFrom | null = null;
   /** Snap readers need exact cells immediately, including batches like hidden track marks. */
   constructor(private box: Boxes, readonly count: number, private now = false) {}
@@ -382,7 +385,7 @@ export class CellLevels {
     else {
       let more = false;
       for (let k = 0; k < CELL_SIDES.length; k++) {
-        const og = this.from.old.levels[k];
+        const og = this.from.grids[k];
         if (og && og !== "asked" && !this.levels[k]) { more = true; break; }
       }
       if (!more) this.from = null;
@@ -399,13 +402,8 @@ export class CellLevels {
   static carried(old: CellLevels, runs: Int32Array, box: Boxes, count: number, itemBox?: (i: number, out: Float64Array, at: number) => void): CellLevels {
     const pending = old.retire();
     const out = new CellLevels(box, count);
-    // edits with no query between: the older set's levels are carried now, so only one older set
-    // (and its boxes) is ever held
-    if (old.from) {
-      for (let L = 0; L < CELL_SIDES.length; L++) if (old.from && (old.from.old.levels[L] instanceof CellIndex || old.from.old.levels[L] instanceof PatchedIndex)) old.level(L);
-      old.from = null;
-    }
-    if (old.levels.some((g) => g && g !== "asked")) out.from = { old, runs, itemBox };
+    // (a level `old` had not yet carried is left behind: it is built anew when a query wants it)
+    if (old.levels.some((g) => g && g !== "asked")) out.from = { grids: old.levels, runs, itemBox };
     if (count) {
       for (const { level, rank } of pending) if (old.levels[level] === "asked") out.queue(level, rank);
     }
@@ -415,7 +413,7 @@ export class CellLevels {
   private carry(L: number): Grid | null {
     const f = this.from!;
     if (f.tooMany) return null;
-    const g = f.old.levels[L];
+    const g = f.grids[L];
     if (!g || g === "asked") return null;
     const maxAdd = Math.max(4096, this.count / 8);
     if (!f.step) {

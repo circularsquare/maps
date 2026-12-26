@@ -102,7 +102,8 @@ Web first, so it can be shared as a link.
   carried over through the same runs instead of built again (T-1030), their old items renumbered by the runs
   themselves and each edit's new segments put in a small grid of their own (the small grids merged into one past
   eight, T-4284), so a carry costs the runs and that edit's segments, never a pass over every segment.
-  Whole pick levels build in timer slices sharing about 4 ms per task. After a load or re-anchor the previous
+  A level is carried when a pick first asks for it. One not asked for before the next edit is built anew, since
+  the older network's arrays are rewritten by then. Whole pick levels build in timer slices sharing about 4 ms per task. After a load or re-anchor the previous
   levels warm first, or the coarsest on a fresh load. Until the requested level is ready, picks use the nearest
   completed coarser level or scan the segments. Snap grids build synchronously because some readers need
   immediate candidates for every mark. The snap grids (`map/snapIndex.ts`) are the
