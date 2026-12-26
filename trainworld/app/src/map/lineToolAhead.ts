@@ -73,10 +73,17 @@ export function hasHoverPlatform(target: PathTarget): boolean {
   return readFor(target) !== null;
 }
 
-/** The line's rows after a dry click, or null when that leaves it no route: the rows are then only their header. */
+/** The line's rows after a dry click, or null when there are none to draw. */
 function routeRows(data: Float64Array, target: PathTarget) {
   const rows = pathTail(data, prefixOf(target))?.rows;
   return rows && rows.length > 1 ? rows : null;
+}
+
+/** Whether the read held for `target` is of a click that goes through and leaves the line no route: its rows are only
+ * their header. A refused click, the crossover offer and missing money send no rows at all. */
+export function leavesNoRoute(target: PathTarget): boolean {
+  const data = readFor(target)?.data;
+  return !!data && pathTail(data, prefixOf(target))?.rows.length === 1;
 }
 
 export function hoverPath(target: PathTarget | null = current) {

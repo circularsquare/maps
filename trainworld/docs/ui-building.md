@@ -1397,6 +1397,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   A refusal for want of a route adds "Unreachable stop" in red. If adding a stop would break a line
   that already has stops, the red line reads "Unreachable stop. The line
   will not run if this stop is added." On an already broken line only a refusal gets a warning.
+  A platform circle's hover has the same line when its click would add a stop, or move one to that platform, and leave
+  the line no route. It has none for taking a stop off, "Turn back on any platform", a refused click, or one that
+  brings up the crossover offer or costs too much (the stop can be reached).
   The warning comes last and can arrive late without moving the other rows or changing the width (T-7565).
   Every four-second tag here stays on its map spot while the map moves, and hides while that spot is off screen (T-6907).
 - **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; if the line then has no way to turn back, it shows broken until fixed. Undo brings it back.

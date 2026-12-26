@@ -41,7 +41,7 @@ import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
 import { trackBuilt } from "../game/remove";
 import { stopClick } from "../game/routeFaults";
-import { hasHoverPlatform, hoverPlatform, hoverStop, hoverTier, hoverVia, type PathTarget } from "./lineToolAhead";
+import { hasHoverPlatform, hoverPlatform, hoverStop, hoverTier, hoverVia, leavesNoRoute, type PathTarget } from "./lineToolAhead";
 import { pointerRead } from "../workers/oneRead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
@@ -1196,7 +1196,7 @@ export class StopMarkers {
   /** What hovering a marker says: a stop's click, then its right click where that does something (T-3109). */
   private words(id: string, side: number | null = null, place = 0): (string | HTMLElement)[] {
     const lines = this.clickWords(id, side, place);
-    const warning = side === null && this.unreachable(id);
+    const warning = this.unreachable(id, side, place);
     if (!warning) return lines;
     const bad = document.createElement("div");
     bad.className = "bad";
@@ -1205,13 +1205,22 @@ export class StopMarkers {
     return [...lines, bad];
   }
 
-  private unreachable(id: string): string | null {
-    const hv = this.line && hoverTier(this.line.num, Number(id));
-    if (!this.line || !hv || hv.routed) return null;
-    const tier = TIER_NAMES[hv.tier] ?? "cut";
-    if (tier === "cut" || NO_CLICK_TIERS.has(tier)) return t("stopMarkers.unreachable");
-    if (!this.line.stops.length || world.peek()?.lineStats[this.line.id]?.status === "broken") return null;
-    return t("stopMarkers.breaksLine");
+  private unreachable(id: string, side: number | null, place: number): string | null {
+    const line = this.line;
+    if (!line) return null;
+    // a line already broken, or with no other station, has no route to lose
+    const running = line.stops.some((s) => s !== id) && world.peek()?.lineStats[line.id]?.status !== "broken";
+    if (side === null) {
+      const hv = hoverTier(line.num, Number(id));
+      if (!hv || hv.routed) return null;
+      const tier = TIER_NAMES[hv.tier] ?? "cut";
+      if (tier === "cut" || NO_CLICK_TIERS.has(tier)) return t("stopMarkers.unreachable");
+      return running ? t("stopMarkers.breaksLine") : null;
+    }
+    const p = this.plats.get(id)?.find((q) => q.side === side && q.place === place);
+    // only a click that adds or moves a stop: taking one off always works, and "any platform" only widens the choice
+    if (!running || !p || p.against || place === ANY_PLACE || (this.platOn(id, p) && !this.platStandsIn(id, p))) return null;
+    return leavesNoRoute(this.platTarget(line.num, id, p)) ? t("stopMarkers.breaksLine") : null;
   }
 
   private clickWords(id: string, side: number | null, place: number): string[] {
