@@ -7,6 +7,8 @@ use crate::track::geom::render_chainages;
 use crate::track::lateral::LineOff;
 use crate::track::net::rail_end::move_seen;
 
+use super::crossovers::{Laid, Relay};
+
 pub(super) use super::bridges::{flat_spans, stored_ramp, Ramp};
 pub(super) use super::stations::{
     template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE,
@@ -715,6 +717,7 @@ impl TrackApi {
         };
         let tracks = self.route_tracks;
         let op = self.finish_single_way(op, tracks);
+        let cut_off = if self.turnbacks_enabled() && self.dry.is_none() { self.cut_off_lines() } else { vec![] };
         self.w.drawn_xos = if self.route_is_crossover { self.route_pieces.clone() } else { vec![] };
         let r = self.run_answered(op);
         self.w.drawn_xos.clear();
@@ -725,10 +728,80 @@ impl TrackApi {
             if self.bridge_refused && self.money_short.is_none() {
                 self.issues = bridge_refusal(std::mem::take(&mut self.issues), &self.bridge_short);
             }
+        } else if !cut_off.is_empty() {
+            self.relay_connected(cut_off);
         }
         r
     }
 
+}
+
+impl TrackApi {
+    /// The broken rail and tram lines whose stops and waypoints are not all in one part of the track.
+    fn cut_off_lines(&self) -> Vec<u32> {
+        let net = &self.w.net;
+        let mut parts: Vec<Vec<u32>> = vec![];
+        self.rail_lines().filter(|&l| net.line_broken[l as usize]).filter(|&l| {
+            let Some(first) = net.line_run_stops(l).into_iter().flatten().next() else { return false };
+            let i = parts.iter().position(|p| p.binary_search(&first).is_ok()).unwrap_or_else(|| {
+                parts.push(net.track_part([first].into_iter()).0);
+                parts.len() - 1
+            });
+            !self.line_within(l, &parts[i])
+        }).collect()
+    }
+
+    /// Whether every stop and waypoint of line `l` is in the part of the track with nodes `part` (`Network::track_part`).
+    fn line_within(&self, l: u32, part: &[u32]) -> bool {
+        let net = &self.w.net;
+        let within = |n: u32| part.binary_search(&n).is_ok();
+        net.line_run_stops(l).into_iter().flatten().all(within)
+            && net.line_vias(l).iter().all(|v| net.edge_ok(v.piece) && within(net.edge_a[v.piece as usize]))
+    }
+
+    /// Lay the crossovers that the lines of `cut_off` connected by the route just drawn need to run, undone with it. The
+    /// answer stays the drawing's, which stands whether or not they go in.
+    fn relay_connected(&mut self, cut_off: Vec<u32>) {
+        let net = &self.w.net;
+        // (a two-pair quad's express pair can lie in another part)
+        let express = self.route_express_first.map(|(e, _)| e).filter(|&e| net.edge_ok(e)).map(|e| net.edge_a[e as usize]);
+        let part = net.track_part([self.route_end].into_iter().chain(express)).0;
+        let lines: Vec<u32> = cut_off.into_iter().filter(|&l| net.line_broken[l as usize] && self.line_within(l, &part)).collect();
+        let mut laid = Laid::default();
+        for l in lines {
+            let mark = laid.mark();
+            self.relay_broken([(l, Relay { built: false, running: false })], &mut laid);
+            // `relay_broken` ends by clearing crossovers its lines no longer use, and a line still broken keeps its own.
+            if !self.runs_join(l) {
+                self.unlay_to(&mut laid, mark);
+            }
+        }
+        self.unsketch_laid(&mut laid);
+        if laid.ops.is_empty() {
+            return;
+        }
+        let answer = (std::mem::take(&mut self.issues), self.money_short.take(), self.crossover_offer.take());
+        let (mut rows, drawn, trains) = (std::mem::take(&mut self.impact), self.last.take(), self.last_trains);
+        let was = std::mem::replace(&mut self.join, true);
+        let r = self.commit(Op::Batch(laid.ops), EditMode::free(false));
+        self.join = was;
+        (self.issues, self.money_short, self.crossover_offer) = answer;
+        rows.append(&mut self.impact);
+        self.impact = rows;
+        self.last_trains += trains;
+        match (&mut self.last, drawn) {
+            (Some(last), Some(drawn)) => {
+                last.charge += drawn.charge;
+                crate::track::world::merge_dirty(&mut last.dirty, drawn.dirty);
+            }
+            (last, drawn) => *last = drawn,
+        }
+        if r == 0 {
+            self.note_placed_turnbacks(laid.placed);
+        } else {
+            self.release(&laid.nodes, &laid.edges);
+        }
+    }
 }
 
 /// T-4865, T-6080: `n` tracks spaced `pitch` m apart about the centre line (`TrackRec::off` left `None` at

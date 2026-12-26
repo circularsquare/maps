@@ -890,6 +890,44 @@ fn no_crossover_at_the_end() -> Shape {
     (a, id, vec![sw, sm, se])
 }
 
+/// Constructed double track in `lengths` of 1000 m with 70 m missing between them: stops A and B on the first, one on each other.
+fn gapped(lengths: usize) -> (TrackApi, Vec<u32>) {
+    let mut a = api();
+    let mut at = vec![(150.0, "A"), (800.0, "B")];
+    for i in 0..lengths {
+        let x = 1070.0 * i as f64;
+        route(&mut a, x, 0.0, x + 1000.0, 0.0);
+        if i > 0 {
+            at.push((x + 630.0, ["C", "D"][i - 1]));
+        }
+    }
+    let stops = at.into_iter().map(|(x, name)| station(&mut a, x, 0.0, name)).collect();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (a, stops)
+}
+
+/// A line over `gapped` track, each stop added in turn: the ones past a gap leave it broken.
+fn gapped_line(a: &mut TrackApi, stops: &[u32]) -> u32 {
+    let id = line(a, &stops[..1]);
+    for &s in &stops[1..] {
+        assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
+    }
+    assert!(a.line_broken(id));
+    id
+}
+
+fn draw_missing(a: &mut TrackApi, gap: usize) {
+    let x = 1070.0 * gap as f64;
+    let e = ends(at_node(a, node_near(a, x + 1000.0, 0.0)), at_node(a, node_near(a, x + 1070.0, 0.0)));
+    assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issues());
+}
+
+/// Its automatic crossovers, and how many of them are blueprint.
+fn auto_xos(a: &TrackApi) -> [usize; 2] {
+    let xos: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.is_auto_turnback(e)).collect();
+    [xos.len(), xos.iter().filter(|&&e| !a.w.net.edge_built[e as usize]).count()]
+}
+
 /// Each row: the hop named (which stops) and the ring's place, or none for the hop's own stops.
 #[test]
 fn t7736_the_joint_that_stops_a_line_is_marked() {
@@ -948,4 +986,91 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
     let id = line(&mut a, &[st_a, st_b, st_c, st_d, st_a]);
     assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
     assert!(a.line_detours(id).is_empty());
+
+    // T-7751: drawing the missing track lays the crossover the line needs, one undo for both.
+    let bytes = |a: &TrackApi| crate::track::save::encode(&a.w.net);
+    let (mut a, stops) = gapped(2);
+    let id = gapped_line(&mut a, &stops);
+    let (before, [all, blueprint]) = (bytes(&a), auto_xos(&a));
+    draw_missing(&mut a, 0);
+    assert!(!a.line_broken(id), "{:?}", faults(&a, &[id], &[u32::MAX]));
+    assert_eq!(auto_xos(&a), [all + 1, blueprint + 1]);
+    let after = bytes(&a);
+    assert_eq!(a.undo(), 0);
+    assert!(bytes(&a) == before, "one undo takes back the track and the crossover");
+    assert_eq!(a.redo(), 0);
+    assert!(bytes(&a) == after && !a.line_broken(id), "redo brings both back");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.line_broken(id));
+    assert_eq!(auto_xos(&a), [all + 1, 0]);
+
+    // The end crossover deleted as track stays gone when track is drawn on from there, nearby or beside.
+    let xo_c = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.is_auto_turnback(e) && a.crossover_spot(e)[0] > 1070.0)
+        .expect("C's crossover");
+    assert_eq!(a.delete_edge(xo_c), 0, "{}", a.issues());
+    assert!(a.line_broken(id));
+    let left = auto_xos(&a);
+    let east = at_node(&a, node_near(&a, 2070.0, 0.0));
+    assert_eq!(a.add_route(&ends(east, free(2500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    route(&mut a, 1100.0, 60.0, 2000.0, 60.0);
+    let last = crate::track::wasm::test_util::edge_at(&a, 2300.0);
+    assert_eq!(a.add_track(&[last], 1), 0, "{}", a.issues());
+    assert_eq!(auto_xos(&a), left, "a crossover deleted as track came back");
+
+    // Automatic crossovers off: the track alone goes in.
+    let (mut a, stops) = gapped(2);
+    let id = gapped_line(&mut a, &stops);
+    let had = auto_xos(&a);
+    crate::track::wasm::test_util::auto_off(&mut a);
+    draw_missing(&mut a, 0);
+    assert!(a.line_broken(id));
+    assert_eq!(auto_xos(&a), had);
+
+    // One of two gaps filled: the track stays, and the line, still broken, neither gains nor loses a crossover.
+    let (mut a, stops) = gapped(3);
+    let id = gapped_line(&mut a, &stops);
+    let had = auto_xos(&a);
+    draw_missing(&mut a, 0);
+    assert!(a.line_broken(id));
+    assert_eq!(auto_xos(&a), had);
+    piece(&a, node_near(&a, 1000.0, 0.0), node_near(&a, 1070.0, 0.0));
+    draw_missing(&mut a, 1);
+    assert!(!a.line_broken(id));
+
+    // Two lines broken by one gap.
+    let (mut a, stops) = gapped(2);
+    let ids = [gapped_line(&mut a, &stops), gapped_line(&mut a, &stops[1..])];
+    draw_missing(&mut a, 0);
+    assert_eq!(ids.map(|id| a.line_broken(id)), [false; 2]);
+
+    // Exact stops, and an end stop on one platform only: the picks stay as they were.
+    let (east, west) = ((0, 1), (1, 0));
+    for exact in [true, false] {
+        let (mut a, stops) = gapped(2);
+        let id = if exact {
+            // Every platform picked: a stop without a pick is pinned once the line has a route.
+            let id = line(&mut a, &[]);
+            assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+            assert_eq!(a.platform_stop(id, stops[0], west.0, west.1), 0, "{}", a.issues());
+            for (run, stop, (side, place)) in [(0, stops[2], east), (0, stops[1], east), (1, stops[1], west)] {
+                assert_eq!(a.add_exact_stop_after(id, run, 0, stop, side, place, None), 0, "{}", a.issues());
+            }
+            let nodes = a.w.net.line_runs(id).clone().map(|r| r.iter().map(|s| s.node).collect::<Vec<_>>());
+            assert_eq!(nodes, [vec![stops[0], stops[1], stops[2]], vec![stops[2], stops[1], stops[0]]]);
+            assert!(a.line_visits(id).chunks_exact(7).all(|v| v[6] == 1.0), "{:?}", a.w.net.line_runs(id));
+            id
+        } else {
+            let id = line(&mut a, &[]);
+            for (stop, (side, place)) in [(stops[0], west), (stops[2], east)] {
+                assert_eq!(a.platform_stop(id, stop, side, place), 0, "{}", a.issues());
+            }
+            id
+        };
+        assert!(a.line_broken(id));
+        let picks = a.w.net.line_runs(id).clone();
+        draw_missing(&mut a, 0);
+        assert!(!a.line_broken(id), "exact {exact}: {:?}", faults(&a, &[id], &[u32::MAX]));
+        assert_eq!(*a.w.net.line_runs(id), picks, "exact {exact}");
+    }
 }
