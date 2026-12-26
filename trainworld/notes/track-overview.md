@@ -53,7 +53,7 @@ being extended, wavy track. What is left has five other causes.
 
 **Proposal**
 - T-7736 and T-7767 stay as planned: the texts have her yes.
-- T-7434 takes in T-7168. She chose on 12-19 ("A definitely."): the new track also joins the fork's leg on its side, and nothing placed moves.
+- T-7434 takes in T-7168. Her 12-25: the + needn't join anything there ("kinda on the plyaer"); what is left is the second single drawn by hand.
 - T-6660 and T-7418 wait for T-7801.
 
 ## Cause 3: stops and waypoints are two things, and each kind of edit has its own path (9 tasks)

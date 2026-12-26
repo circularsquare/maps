@@ -22,7 +22,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-7863**: exact stops on a loop | planned and checked, after T-7764 | none |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
-| **T-7434**: doubling a single joins at both ends | **she chose 12-19: "A definitely."** (a-2026-12-19-56). Plan written for A (`notes/T-7434-plan.md`), check running (`T-7434-check.md`) | read the check, hand over after T-7868; look at the picture of the joint. Then T-6660, and T-7418 (first read her 12-20 "keep the refusal", a-2026-12-20-21: it may settle it) |
+| **T-7434**: a second single drawn by hand lands on top of the first | small plan, low priority (`notes/T-7434-plan.md`), check running (`T-7434-check.md`) | read the check, hand over after T-7868. + joining by itself is not built (her 12-25: "its not like... required", "kinda on the plyaer"); don't bring it up again unless players do. Then T-6660, and T-7418 (first read her 12-20 "keep the refusal", a-2026-12-20-21: it may settle it) |
 | Rest of **T-7751**: one answer for crossovers | not designed; after T-7727 landing 2 | design; first what it costs on the Seoul save |
 | **T-7782, T-7781, T-7783**: waypoints as stops | T-7782 planned | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
 | **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
@@ -101,6 +101,7 @@ saves have stay out of the row. The new wording goes into `docs/track-rules.md` 
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)
 
+- 12-25, + beside a single that splits into a double: it "doesnt necessarilyhave to join anything ... its not like... required ... kinda on the plyaer". It stays loose (T-7434).
 - 12-25, exact stops: "every click in exact mode changes literally just one stop. every other stop is fixed." And both kinds of line as a circle, without ends, "might be nice... idk" (T-7864).
 - 12-25, Auto-build crossovers off, a new stop whose way on existing track is slow (T-7727 C): "yeah we should do whats consistent". So it goes in on existing track and the usual offer comes with the minutes saved.
   Later that day: "anyone whos using auto build off probably doesn't really want to rely on auto crossovers so we should mostly juts be looking at whats already there idk".
@@ -139,7 +140,7 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 1. What is building or planned now. T-7767 is covered (12-25, `scratch/livevsnew/twoway.mjs`): with automatic crossovers the stop goes in; without, the click offers them and the hover gives no warning.
 2. One answer for crossovers: design now, build after T-7727 (same files). First step: what it costs on the Seoul save. T-7750 can go first.
-3. Doubling a single joins at both ends (T-7434, her "A" of 12-19), then T-6660 and T-7418.
+3. T-7434, small, then T-6660 and T-7418.
 4. Waypoints as stops, after 0.5.2: T-7782, T-7781, T-7783.
 5. The old line drawing goes (T-7302 with T-7747), from about 12-27, in any gap.
 6. T-7546, then the page's copies (T-7763, T-7748).

@@ -2,7 +2,7 @@
 
 **Her answer, 12-19 ~22:30 (a-2026-12-19-56):** "A definitely." Version A: the new track also joins the fork leg on its side; nothing placed moves.
 
-**The build steps below are for B, which she turned down. Never build from this page.** Folded into T-7434 on 12-25; the plan for A will be `notes/T-7434-plan.md` (track lead).
+**The build steps below are for B, which she turned down. Never build from this page.** Folded into T-7434 on 12-25. A isn't built either: Anita 12-25, "its not like... required".
 
 Planner p7168, 12-19, against master 73ed445cc. Nothing here was run. Paths are under `trainworld/sim/src/track/` unless
 they start with `app/`, `docs/` or `checks/`.
