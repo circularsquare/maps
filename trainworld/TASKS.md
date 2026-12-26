@@ -206,10 +206,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7867 [P3] {L:small-fixes} The schematic lists every city it can draw (taking, 2026-12-26, agent t7867)
-  - Context: With blueprints in two regions the diagram draws their lines, but the city list counts only built stations, so a region can't be chosen (Discord 1586176374450954323, probably 1585784642299236432). listedCities, ui/DiagramButton.tsx.
-  - Goal: Every city with a line on the schematic can be chosen in its list
-  - Other: notes/player-bugs-2026-12-24.md, Sixth look
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -541,7 +537,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; T-7497 takes the crossovers a direction change needs (notes/T-7497-plan.md)
-- T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop
+- T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop (taking, 2026-12-26, agent t7753)
   - Context: From the bug fix review (T-7746): the app has a hand-made copy of the sim's rule for what share of riders leaves at each stop, for its panels. They agree today, but no test compares them.
   - Goal: The app's copy is gone and panels show the same shares
   - Other: notes/T-7746-app-state.md family 2
@@ -693,10 +689,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
-- T-7878 [P3] {L:track-rework} Platforms as narrow as 4 m, less room past them (taking, 2026-12-26, agent t7878)
-  - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
-  - Goal: Platforms fit in tighter places without moving existing track
-  - Other: notes/T-7878.md
 - T-7885 [P3] {L:track-rework} {after:T-7546} Built stations on blueprint track keep their level
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
