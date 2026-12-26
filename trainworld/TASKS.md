@@ -837,6 +837,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7909 [P2] {L:checks} A refused cp names the copy helper agents may use
   - Context: 12-15 gave workers tools/worker_copy.py (T-6696), but a refused cp doesn't mention it. On 12-26 T-7757's builder wrote its own copy scripts instead, and others went without. Anita 12-26: 'yes can copy files. did we not do this earlier?'
   - Goal: The refusal of cp gives the worker_copy.py command to run, and the worker rules name it
+- T-7923 [P3] {L:board} Running now on the board stays short (taking, 2026-12-26, agent t7923)
+  - Context: Anita 12-26, with a picture: a speed test's row shows its whole command, with a coded argument of hundreds of characters and full file paths. 'there shouldnt be things this long in twboard'. The text is a cores.py claim's (ops/bench_hold.ps1 puts the full command in). Holds for any long claim text or path.
+  - Goal: No row in Running now is longer than one line; a speed test says in plain words what it measures
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
