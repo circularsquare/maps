@@ -94,7 +94,7 @@ only; F and G keep them in `longhaul.json` and `market_zones.Field` (agreed). Fr
 |---|---|---|---|---|
 | L, W, 1.4 | 3 | `pipeline/longhaul.json` | by hand | a refit |
 | L as `domestic`, 1.4 as `domestic_fall` | 2 | registry `market.rule` | `market_zones.assign_places` | a refit |
-| `fh` = P / Q, to 7 digits (as `zone_ng`: the landing compares two runs byte for byte) | 1 a place | rows | the rows step, for every row on every run (12 s to load the field, about 2 s more) | every run |
+| `fh` = P / Q, to 7 digits (as `zone_ng`: the landing compares two runs byte for byte) | 1 a place | rows | the rows step, for every row on every run (field 20 to 40 s to load, then about 80 s on one core, 16 ms a place, measured 12-26) | every run |
 
 - **The country constant is gone, and with it two holes of the first check.** C1 (one resort zone redoing every row): neither W nor anything made from the field is in the rule, so nothing has to be kept out of its hash; a new W, F or
   resort outline rewrites `fh` and the corridor file (10 s) and redoes no row. L and 1.4 are in the hash. C2 (a new country): its first zone gets its number in the run that adds it.
@@ -107,7 +107,7 @@ edit time ok: no loop, cache or scan added; the leaving weight is picked once a 
 (`s2/plancheck/pairs.py`, at an L 1.5% lower; output `s3/pairs1.txt`). Memory: nothing a zone, about 0.1 MB on the 14.5 MB rows file.
 
 ## Landings
-Order: A, then 0 (it deletes a test file A's test leans on; both may be built at once), then B. They move no trip, need no empty world queue, and may be in any release or hotfix. C waits for the switch days.
+**A, 0 and B are on master (12-25 and 26)**, with T-6730 B and A3 and holidays H1 and H2. Their sections below are the record. **C is next.**
 
 ### 0. "Elsewhere" goes (trainworld, with its pipeline readers) - 45 min
 "Elsewhere" is a place's departures minus the mean of its trips out and in. In the new form places send and draw very different numbers, so it would invent trips to nowhere (23% of Brazil's faraway trips, all of Uruguay's).
@@ -155,15 +155,24 @@ Order: A, then 0 (it deletes a test file A's test leans on; both may be built at
 - Compared: T-6730's plan had 80 for its E, the same callers; T-4632 46 min in two runs, T-5958 56. The second proof is about 10 more. A guess.
 
 ### C. The switch, step 1 of the switch days (trainworld for the code, world data for the runs) - 30 + 45 min
-Held until the joint file's sections 1 to 3 are done. Built in the one tree the four steps share.
+Built in the one tree the four steps share. **Checked against master on 12-26 (3ba455b35); where an older line here names a place in the code, this wins:**
+- **Run 1 can start on master as it is.** Its Rust tests make their own worlds. Before step 2 of "Order around the switch" (not before run 1): the waiting rows with `near_open` on master, one freeze and sync, the tree rebased.
+- B's function is `PairRates::of(home, g, t, a, ta)` (`intercity.rs`), reached only through `Zone::pair_rates` and `Place::pair_rates`; in the app `pairRates` in `marketRule.ts`. C gives it `pop` too and returns that as `t` at home. No caller changes.
+- `fh` has its function: `market_zones.far_rate(F, parts, inc, country)`, from T-6730 A3. **Give it the country's own 250 km2 cells, `[(0, own, km)]`, not `F.cells`**: that is what the figures here were made with, while `F.cells` is up to 2.5% off (coarse cells far away) and slower (26 ms a place against 16).
+  Its share far away equals `final2.json`'s for 48 places in 8 countries (`s3/fhcheck.py`, `s3/fhfast.py`).
+- The constants `FAR_W` and `FAR_FALL` in `market_zones.py` go to `longhaul.json` as `far_w` and `domestic_fall`, and stay as names read from there (`border_fit.py` and its test use them). `far_w` is left out of the registry's rule. `NEAR_ABROAD` and `LIST_STRENGTH` stay for F and H3b.
+- `t7789.rs` already has the place 600 km off at home: C puts `fh` in that place's and place 0's rows in the test (Python writes `fh`, `world_rows` doesn't), and adds no world of its own.
+- `tests.rs` lines have moved; go by name: `RULE`, `pipeline_longhaul_and_borders_json_zero_drift_and_fi_ru_closed`, `long_trip_pull_by_destination_excess`, `domestic_levels_move_only_own_residents_domestic_trips`. The skip list of rule keys is at `market_zones.py#assign_places`, `longtrip_fit.py#check`, `test_longtrip_fit.py#base_rule`.
+- **Files, run 1**: `sim/src/demand/intercity.rs`, `intercity/build.rs`, `borders.rs`, `corridor_file.rs`, `tests.rs`, `t7789.rs`, `app/src/game/marketRule.ts`; `market.rs`, `selection.rs` and `api.rs` only if a caller needs it. **Run 2**: `pipeline/longhaul.json`, `market_zones.py`, `longtrip_fit.py`,
+  `test_longtrip_fit.py`, `test_market_zones.py` (new), `checks/market_check.py`, `checks/t1148-market-rule.mjs`, `tools/worker_allowlist.py` with its test, the docs and wiki under "Text", the changelog item.
+
 Run 1, sim and app:
 - `intercity.rs#Rule`: `domestic` becomes one number, L; `domestic_fall`. **Neither has a default**: a registry without them must not load with a wrong curve. `Row`, `Place`: `fh`. B's function returns `pop` as the faraway
   rate of a domestic pair; `pair_trip_rule` and `TripPrep` give it the faraway factor above, 0 between near places.
 - `intercity/borders.rs#rule_b`: its line for a domestic pair goes with the levels it reads (its answer was never used). `app/src/game/marketRule.ts#MarketRow#Rule#pairFactors` and B's function there.
 - **Refused**: today's registry, by itself (its `domestic` is a pair, not a number, and it has no `domestic_fall`). The same command writes rule and rows.
 Run 2, pipeline and text:
-- `pipeline/longhaul.json`; `pipeline/market_zones.py#domestic_rule#assign_places#_main` and a function for `fh`. The keys left out of the registry rule are listed in three places
-  (`market_zones.py:850`, `longtrip_fit.py:573`, `test_longtrip_fit.py:22`): one function instead.
+- `pipeline/longhaul.json`; `pipeline/market_zones.py#domestic_rule#assign_places#_main`, which writes `fh`. The keys left out of the registry rule are listed in three places (above): one function instead.
 - C carries step 3's L and W. The refit is the joint file's step 5, with the pipeline tool of its section 3 (from `s2/short/final.py` and `final2.py`; it takes the folder of the tree it runs on). Stop and report if either moves more than 5%.
 - `pipeline/longtrip_fit.py#Market#directed#check`, the deletes below, `checks/market_check.py`, `checks/t1148-market-rule.mjs`, tests, docs, wiki, changelog.
 - Compared: T-5998 41 + 25 min, T-6048 42, T-4720 50; T-6732, the nearest in kind, has no minutes on record.
@@ -171,7 +180,7 @@ Run 2, pipeline and text:
 **Order around the switch** (world queue empty and no run live from step 0 to step 7: a run writes its own copy of the rule back). **All four steps are one landing**: a landing takes a tree's whole change as one commit, so they can't go in one by one from a shared tree.
 C refuses the old registry, and a landing refuses edited game files, so new rows are made in the tree and lie outside it when it lands. The shared `data/work/market_rows.inputs.json` is not touched: a tree has a
 `data/work` of its own, where that file doesn't exist, so the run makes every row. `data/packs` is the shared one, only read here, except that step 3's `--holidays` rewrites `hol` in the holiday places' files (nothing on master reads it).
-0. In the main tree: `venv/Scripts/python.exe -I trainworld/pipeline/freeze.py`, then `-I trainworld/pipeline/run_commit.py sync`. The main tree's two files are usually uncommitted, and a tree gets the committed ones.
+0. World data first puts its waiting rows (`near_open`, no `dep`; equal to master's in every trip number, checked 12-26) on master. Then in the main tree: `venv/Scripts/python.exe -I trainworld/pipeline/freeze.py`, then `-I trainworld/pipeline/run_commit.py sync`. The main tree's two files are usually uncommitted, and a tree gets the committed ones.
 1. Rebase the tree; check its `registry.json` and `market-rows.json` are the main tree's; keep a copy of both: **the state before C**. (With an older registry `--rows` would rewrite shared packs that name a gone zone.)
    The trainworld orchestrator opens a merge window (`agent-tree.mjs hold`) only for step 5, and tells world data the day before.
 2. In the tree, for each of the joint file's four steps in turn: `venv/Scripts/python.exe <tree>/trainworld/pipeline/market_zones.py --rows` (7-8 min on 2 cores; stop if it prints "market packs naming a place no zone holds"), then its proof against the step before it, then a copy of the
@@ -208,8 +217,8 @@ All allowed for a Claude worker (`worker_allowlist.py`). In C, the Rust tests th
 ### Done when, for C (1-4 in the tree, new rows against the kept ones, same zone files; 5 in the tree on the whole update, before it lands; 6 at the joint file's step 6)
 1. Trips abroad equal to the digit: `s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows>` says 0 differences (every row's `g t a ta`, the 17,576 near totals
    across a border, the border numbers of the rule).
-2. `border_fit.py --dry` prints A's tables.
-3. Domestic: each country's trips of 100-300 km and of over 300 km (both kinds together: `trip_bands` counts by distance, not by kind) within 5% of "split1.4" in `s2/short/final2.json`. **Redo it first if it is
+2. `border_fit.py --dry` (about 8 min) prints the same before and after C, on the same zone files: once on step 1's copies, once on C's rows. It refuses rows without `near_open`. Its figures are only for this comparison: `near_open` already belongs to `zone_nh`.
+3. (`final2.json` is from 12-24 19:46. Since then every trip number of a place moved under 1% but for two in Germany and Hong Kong, so it stands.) Domestic: each country's trips of 100-300 km and of over 300 km (both kinds together: `trip_bands` counts by distance, not by kind) within 5% of "split1.4" in `s2/short/final2.json`. **Redo it first if it is
    stale**: the file names what it was made on and a hash of the registry parts it reads; the recipe is the heads of `final.py` (after `pot0.py`) and then `final2.py`, about 40 min on one core. Countries built under 90% (Nigeria,
    Iceland, Palestine, Cambodia, the Bahamas, Laos, Israel, Luxembourg, Nepal, Suriname, Syria) are listed with their coverage, not judged.
 4. No place gets over 26 trips a day over 300 km per 1,000 of its residents (expected over 20: Chicago 24.2, New York 22.8, Kansas City 21.4, St. Louis 20.7; today 13 places, New York highest at 27.0).
@@ -227,18 +236,18 @@ limits: ok. No fixed speed or memory number. One limit goes, `CurveInvariant`: i
 handover is unchanged.
 
 ## Deleted in C (landing 0 lists its own)
-- `market_zones.build`: `zone_dg`, `zone_dt` (and in `checks/market_check.py:69`); files that have them stay valid. `longhaul.json`: the `domestic` block with every level. `domestic_by_country` in the registry rule, Rust and TypeScript. No second model stays; saves hold none of this.
+- `market_zones.build`: `zone_dg`, `zone_dt` (and in `checks/market_check.py:111`); files that have them stay valid. `longhaul.json`: the `domestic` block with every level. `domestic_by_country` in the registry rule, Rust and TypeScript. No second model stays; saves hold none of this.
 - `longtrip_fit.py`: `fit_level`, `europe_pair`, `fit_levels`, `level_table`, `group_of`, `members`, `domestic_by_group`, `level_groups`, `national_rows`, `band_parts`, `group_rates`, `at`, `spread`,
-  `as_total`, `scenario(levels=)`, `--fit`, `--levels`, `--out`, `LEVEL_BANDS`, `TRUST`, `SIDES`, `MIN_DAY`, `MIN_VOTES`, `VOTE_KM`; `--fit` in `tools/worker_allowlist.py:61`. `--check` and `Market` stay.
+  `as_total`, `scenario(levels=)`, `--fit`, `--levels`, `--out`, `LEVEL_BANDS`, `TRUST`, `SIDES`, `MIN_DAY`, `MIN_VOTES`, `VOTE_KM`; `--fit` in `tools/worker_allowlist.py`. `--check` and `Market` stay.
 
 ## Tests that change
 | Test | Now | After |
 |---|---|---|
 | `tests.rs:718` `RULE` | no `domestic` | `domestic` 1 and `domestic_fall` 1.4; every made-up world shares it |
-| `tests.rs:2940` | levels [1.2, 3.5] and [0.85, 1.9] scale trips between places 0 and 1 (100 km) | L scales nearby ones between them; `fh` scales faraway ones to the new fifth place; "abroad untouched to the bit" stays; a rule with a pair or without either key: refused |
-| `tests.rs:2924-2925` | domestic resort boost on `t` between places 0 and 1 | on `pop`, from 0 to the fifth place (0 and 1 are too near for faraway trips), same exp(0.8) |
+| `tests.rs#domestic_levels_move_only_own_residents_domestic_trips` | levels [1.2, 3.5] and [0.85, 1.9] scale trips between places 0 and 1 (100 km) | L scales nearby ones between them; `fh` scales faraway ones to the new fifth place; "abroad untouched to the bit" stays; a rule with a pair or without either key: refused |
+| `tests.rs#long_trip_pull_by_destination_excess` | domestic resort boost on `t` between places 0 and 1 | on `pop`, from 0 to the fifth place (0 and 1 are too near for faraway trips), same exp(0.8) |
 | `tests.rs:913-935, 962` | flattens `domestic` by hand | reads the new keys; pins every shared constant listed under "What domestic shares with trips abroad" |
-| new, beside `tests.rs:748` | no made-up domestic pair over 250 km | a fifth place 600 km off in AA with `fh` in the rows: place pair = sum of its zone pairs, `TripPrep` = `place_eachway`, rows round trip; at twice the distance (past 700 km) 2^-1.4 of the trips |
+| `t7789.rs` | a fifth place 600 km off at home, no `fh` | `fh` in the rows: place pair = sum of its zone pairs, `TripPrep` = `place_eachway`, rows round trip; at twice the distance (past 700 km) 2^-1.4 of the trips |
 | `test_longtrip_fit.py:22, 129-177, 180-206` | level tests, skip list, `CurveInvariant` | one test: domestic numbers leave trips abroad alone; the rest go |
 | `t1148:102-115` | levels block, 4 PASS lines | gone (the first compare runs on the registry's rule), 3 PASS lines |
 | `test_market_zones.py` (new) | - | `fh` doesn't change with the zone list; F is 0 where nobody lives 300 km off; a changed W redoes no row, a changed L every row |
