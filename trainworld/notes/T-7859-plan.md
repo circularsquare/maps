@@ -42,56 +42,73 @@ The other seven lines of game-day-324 were not run on the builds in between.
 160 stop pairs on 90 lines of 11 saves (T-7852's replays, chosen near full places): **13 lines lose more than 1% here and not on live.** All share a full place with a line that waits for room. Not only junctions (platforms and turning track too), and not only lines set by count: 361 is set by headways. More lines lose on both builds, some 100% (260, 26 to 29).
 
 ## The fix
-**Rule: clicking a stop off and on again, or on and off again, takes the line back to how it was, by the first click's own inverse.** Route, platforms, crossovers and every line's rates come back as an undo brings them, but as a new step on the undo history. Two clicks sent together already cancel (`toggle_stops`).
+Revised 2026-12-25 after notes/T-7859-check.md, for the code of tree t7764. By reading; nothing new was run.
 
-It is an undo, so its result is known: **stop off, then the inverse, puts every line back exactly in 47 of 47 pairs** on the three saves (`inv.mjs`), with the same route. That covers all 13 lines, and those that lose on live too. The new step itself has not been built.
+**Rule: a stop clicked off and then on again, or on and then off again, with nothing in between, takes the line back to how it was, by the first click's own inverse.** Route, platforms, crossovers and every line's rates come back as an undo brings them, as a new step on the undo history. Two clicks sent together already cancel (`toggle_stops`).
 
-1. **`world/history.rs`, new `back_to_row(id, stations)`**, about 50 lines.
-   - Walk the undo history from the newest entry while each is an edit of line `id`'s stops (a mark, below; `again` entries pass). Stop at the first whose inverse gives a line with the same stops as now but for the clicked `stations`, and the same service, speed limit, dwell, turnaround and one-way setting. Read the line from the **last** `Op::RestoreLine` in the batch: the first is a step in between.
-   - Take them back newest first through `restore`, which puts the rates back. If one is refused, put back those done and return None: the click then goes on as today.
-   - Push one `Back`: the inverses as one batch, with `rates_moved` over the whole. Clear redo.
-   - The mark: `line_edit: Option<u32>` in `Rates`, set for edits that come through `commit_turnback_op`, kept where `owed_worked` writes `Rates` afresh. Without it the walk could take back a track edit the player made in between.
-2. **`wasm/edits.rs`, new `row_back(id, stations) -> bool`**, beside `step`: the dry case first (`dry_commit` with the inverses as one batch, so the hover shows the same route; not where the trial has already tried something), then `pay_owed` as an undo does, `edit_start`, `back_to_row`, `settle`. Money goes as in an undo.
-3. **`wasm/lines.rs`**: `add_stop_in`, `take_stop` and `toggle_stops` call it first. Not for buses, ferries or exact lines.
-4. **`wasm/vias.rs#drop_line_via`**: the same for a waypoint just added and taken out again. A waypoint clicked back in is a new point, so it stays as today.
+Stop off, then undo, puts every line back exactly, with its route, in 47 of 47 pairs on the three saves (`inv.mjs`). That covers all 13 lines, and those that lose on live too. **Not shown yet:** the new step is checked as an edit (point 3), an undo isn't. The builder's first replay shows whether that changes a route.
+
+1. **Match: `world/history.rs`, new `click_undone(id, change) -> Option<Op>`**, reads only. It looks at the newest undo entry and gives its inverse where all of these hold:
+   - It is no `again` entry. Passing one is not safe: `step` takes those back first and makes them again after, and other lines' edits can be among them.
+   - Its rates are known, or the entry is the only click of the owed run (`later` 0), whose rates `pay_owed` writes. A later click of a run settles as today: only the run's first entry gets them.
+   - Its inverse sets line `id`, and the line it gives (the **last** record of `id` in the batch) isn't broken. Against the line now, either the same stops but for exactly the clicked stations, or the same stops and waypoints but for the one taken out. Any other line in it keeps its stops.
+   - It makes or removes no station, and no piece that isn't a crossover (halves of a split come with one). So track the player drew is never taken back with a stop.
+2. **Click: `wasm/edits.rs`, new `row_back(id, change) -> bool`**. No match: false, having paid nothing and changed nothing, so a normal click rejoins the owed run as today. On a match, `crossover_offer = None`, then:
+   - **hover** (`dry`): `dry_commit(inverse)`, only where the trial has tried nothing yet. If refused, set `tried` back to false so what follows runs as it would in the click.
+   - **several edits of one action** (`join`): no match, as those become `again` entries.
+   - **click**: `pay_owed`, then `unrefused(|a| a.commit(inverse, mode))`, as `run_answered` commits an edit that goes the whole way: trains bought whatever the cash, never refused for money. `mode` is `EditMode::free(false)` with a new history kind, `PutBack`.
+3. **Commit: `HistoryMode::PutBack`** in `commit_edit`: as `Recorded`, but `commit_recorded` gets the newest entry's rates as `back`. Today `commit_recorded` skips the checks whenever it has a `back`. That becomes an argument of its own: checked here, not in `restore`. **Hover and click then pass the same check (`apply_checked`, checked)**, and where one is refused both go on as an ordinary click. `row_back` returns false, with its issues cleared.
+4. **Where it is called:**
+   - `add_stop_in` (wasm/lines.rs): after the guard `!d.exact && tapped_stop(..).is_none()`, before the first `move_target`. A stop moved to its sister platform changes two stops and falls through. In t7764 a shift-click on a one-way station comes through here too, and should.
+   - `take_stop`: after the bus and ferry guard, not for exact lines.
+   - `toggle_stops`: after its guards, with the deduplicated `flips`, never the raw `stations`. A single station goes to `toggle_stop`.
+   - `drop_line_via` (wasm/vias.rs): a waypoint just added and taken out again. A waypoint clicked back in is a new point, so it stays as today.
+
+No new state is kept: no walk, no mark in `Rates`.
 
 **What a player notices**
-- The stop comes back on the platform it had. To make the game choose again they pick a platform, or edit something else first.
-- Other lines go back to what they ran before the first click. They give up only what that click gave them. In the cases followed that is speed, seldom a train (line 9 of the sandbox save: none).
-- Time: that of an undo, with no settle. If the first click's train work is still owed, it is finished first, as before an undo.
+- The stop comes back on the platform it had. To make the game choose again they edit something else first.
+- Other lines go back to what they ran before the first click: they give up only what that click gave them. In the cases followed that is speed, seldom a train.
+- Time: about an undo's. If the first click's train work is still owed it is finished first, only on a match.
 
 **Tried and dropped** (prototypes, `proto.patch`): giving back only the rates when the route is the same misses game-day-324's 100% cases, whose route differs. Counting room as before the first click, without the old route, still loses 48% on line 48 and 50% on line 55.
-Matching the old route by position where crossovers were laid afresh doesn't help: on 33 and 48 the tracks themselves differ.
 
 ## Not covered
-- **Another edit in between** (another line, track, a train count), a load or construction: settles as today.
-- **Taking a stop off and leaving it off** can still cost the line trains: line 361 loses 41% from that alone. The prototype has a fix: others keep their place, then the edited line gets up to what it ran, then those that wait. Loss after stop off: 361 41% to 0, sandbox line 0 44% to 0, line 31 6% to 0, line 2 24% to 18%; line 16 stays at 50% (not looked into). About 60 minutes, `Capacity::fill` and `FirstCome` only. It changes who gets room, so it needs its own task and counts.
-- Stops moved by dragging or in the line's list, and one-way clicks.
+- **Two stops off, then both put back**: the first one back settles as today, and so does the second.
+- **Any edit in between**, a load or construction: settles as today.
+- **The second of several quick clicks** worked out together, taken back at once: settles as today.
+- **Taking a stop off and leaving it off**: T-7877.
+- Stops moved by dragging or in the line's list; shift-clicks on two-way stations.
 
 ## Tests
-- Extend `t7517_a_line_rerouted_onto_full_track_takes_nothing` (wasm/t1071_tests.rs) with a third line that waits for room: stop off and on gives every line's rates, trains and route to the bit; undo and redo of that step too. Then two stops off and on in reverse order. Then a train count set in between: settles as today.
-- In the same test, a case that lays a crossover, and the dry route equal to the click's.
-- Replay `inv.mjs` and `pairs2.mjs` (copy them) on the three saves: after "on", 0 lines differ in all 47 pairs. Then T-7852's other eight saves: no line loses.
-- `edit-work` typical, then big: no step above master's. A stop put back should be far below a stop added.
-- T-7654's own cases (a train added and taken out) don't reach this code; its table should not move.
+- **Extend `t7517_a_line_rerouted_onto_full_track_takes_nothing`** (wasm/t1071_tests.rs) with a third line that waits for room:
+  1. Stop off and on: every line's rates, trains, route and platforms to the bit, one undo step more. Undo and redo of it.
+  2. The same where the first click takes out a crossover; the hover's route equals the click's.
+  3. **A platform pick made in between stays, and so does a waypoint added in between.** The stop goes back in as today.
+  4. A station placed and stopped at in one action, then clicked off: the station stays.
+  5. No cash: the click is not refused.
+- **`t6972_accepted_click_after_hover_replays_its_op`** (wasm/stop_edit_tests.rs 544-593) tests that a click replays its hover's search, and does it by taking D off and clicking it on. That now restores D with no search, so three expectations would fail (outcome `Accepted`, a placed turnback recorded, fewer states than without the hover). **No expected result changes:** add one edit that touches no line after each of the two `take_stop` calls (`set_station_props(d, 400, "D1")`, the same on the twin), so D goes in by a search again.
+- By a text search, three other tests click the same thing twice in a row (`t7163_stop_click_reports_new_reversal_tier`, `t7352_adding_removing_and_moving_a_stop_stay_on_built_track`, `t7352_waypoint_and_one_way_stop_keep_a_running_line_on_built_track`). By reading they still pass. Any other that changes: stop and ask.
+- **Replay** copies of `pairs2.mjs` (without its `a.t7859?.(m)` calls) and `inv.mjs` on the three saves: after "on", 0 lines differ in all 47 pairs. Then T-7852's other eight saves: no line loses.
+- `edit-work` typical, then big: no step above master's; a normal stop click the same.
 
 **Figures expected to change:** the 13 lines above, and the pairs that lose on live too. No load, save or single edit changes. No save format change.
 
 ## Overlap
+- **T-7764** (landing first) changes `wasm/lines.rs`: this is written for its code.
 - **T-7738 landing 2**: also in `world/history.rs`, other functions (`services_begin`, `services_after`, `settle_owed_step_at`). Either order.
-- **T-7546 landing 1**: also `wasm/edits.rs`; here one new function. Either order.
-- **T-7764 and T-7727** change `wasm/lines.rs`, T-7727 also `wasm/vias.rs`: land one at a time and rebase.
+- **T-7546 landing 1**: also `wasm/edits.rs`; here one new function and one history kind. Either order.
+- **T-7727** changes `wasm/lines.rs` and `wasm/vias.rs`: land one at a time and rebase.
 
 **Docs:** the first come paragraph of docs/track-and-service.md, one sentence. **Changelog:** "Taking a stop off a line and putting it back no longer costs the line trains."
-**Goals:** none further away. No new refusal. The walk ends at the first entry that isn't this line's.
-**Time:** 75 to 90 minutes, Claude Opus, plus review.
+**Goals:** none further away; Track 6 holds, since nothing the player did in between is taken back. No new refusal.
+**Time:** 60 to 75 minutes, Claude Opus, plus review.
 
 ## Production files
-- trainworld/sim/src/track/world.rs#Rates
-- trainworld/sim/src/track/world/history.rs#back_to_row (new)#owed_worked
-- trainworld/sim/src/track/wasm/edits.rs#row_back (new)
-- trainworld/sim/src/track/wasm/crossovers.rs#commit_turnback_op
+- trainworld/sim/src/track/world/history.rs#HistoryMode#click_undone (new)#commit_edit#commit_recorded#restore
+- trainworld/sim/src/track/wasm/edits.rs#EditHistory#commit#row_back (new)
 - trainworld/sim/src/track/wasm/lines.rs#add_stop_in#take_stop#toggle_stops
 - trainworld/sim/src/track/wasm/vias.rs#drop_line_via
 - trainworld/sim/src/track/wasm/t1071_tests.rs#t7517_a_line_rerouted_onto_full_track_takes_nothing
+- trainworld/sim/src/track/wasm/stop_edit_tests.rs#t6972_accepted_click_after_hover_replays_its_op
 - trainworld/docs/track-and-service.md (one sentence)
