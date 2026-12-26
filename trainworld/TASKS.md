@@ -728,6 +728,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: players asked to set default track directions; she finds AABB quads confusing and the odd one out. Settings, Game gets a check, off by default: 'Quad track default direction AABB'. Existing quads stay as they are.
   - Goal: A new quad runs ABAB unless the player turns the setting on
   - Other: notes/T-7881-plan.md
+- T-7884 [P3] {L:track-rework} The stop list's waypoint button takes what Shift+click takes
+  - Context: From T-7863's build: on Anita's Krakow line, the waypoint button after a stop, then a click on the loop, is refused where only one way runs, while Shift+click there works. Same on the live game.
+  - Goal: The button takes every waypoint that Shift+click takes
+  - Other: likely run_hop_cands in wasm/vias.rs, read, not traced; after T-7863
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
