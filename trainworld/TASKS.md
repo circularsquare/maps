@@ -113,10 +113,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7873 [P2] {L:loading} Demand circles keep their last colors while calculating (taking, 2026-12-25, agent t7873)
-  - Context: Anita, 12-25, on 8800: circles turn gray more while calculating; where live still showed the last colors she wants them back. Since T-7552 (unpublished) only the last 6 cities keep theirs; others seen before, and purposes seen before, go gray.
-  - Goal: A city or purpose seen before keeps its last colors until the new ones come; gray only where there were none
-  - Other: Plan: notes/T-7873-plan.md; must be in 0.5.2
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -183,7 +179,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
-- T-7877 [P2] {L:edit-speed} Taking a stop off costs a line no trains
+- T-7877 [P2] {L:edit-speed} Taking a stop off costs a line no trains (taking, 2026-12-25, agent t7877)
   - Context: Split from T-7859: taking a stop off and leaving it off can cost the line trains on full track, since lines waiting for room take what it leaves in the same settle (line 361 of 7dtde7br loses 41%). Prototype: 361 and two others lose none, one still 50%.
   - Goal: A line that loses a stop keeps the trains and headway it had wherever the track still has room for them
   - Other: notes/T-7859-plan.md 'Not covered'; needs its own plan with counts
@@ -651,7 +647,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). 12-23: ten lines in the surveyed saves need it, so it is worth another look after 0.5.1.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
-- T-7546 [P2] {L:track-rework} Track can join track that is planned to move
+- T-7546 [P2] {L:track-rework} Track can join track that is planned to move (taking, 2026-12-25, agent t7546)
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
@@ -709,7 +705,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
-- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks (taking, 2026-12-25, agent t7806)
+- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks
   - Context: Landings 1 and 3 are in: opening a 0.4 save sends no line a longer way around, and a save from 0.5 on (before level 116) loses stored detours once, on existing track only. Left, landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
 - T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines
@@ -860,10 +856,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-25 20:55: the watch began to park t7806 ('ENOTEMPTY') while the landing agent's full Rust run was starting in it; the build folder went missing and the run was recorded as master not compiling, which held up landings. Parking judges by the last write an hour ago.
   - Goal: A tree with a running process or core claim is never parked
   - Other: agent-tree.mjs park, board/watch.py
-- T-7876 [P2] {L:checks} A commit during a landing never breaks the merge (taking, 2026-12-25, agent t7876)
-  - Context: 12-25 21:47: my commit in the main tree fell inside T-7848's landing; git had written its 30 files and could not move master. Orchestrators only looked for the lock (at a wrong path), and ffMerge in agent-tree.mjs leaves the files there.
-  - Goal: Commits in the main tree take landing.lock through one command, and a merge that master outran puts back the files it wrote and retries
-  - Other: checks/agent-tree.mjs ffMerge, takeLock
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
