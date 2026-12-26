@@ -244,13 +244,11 @@ About 90 minutes for an agent, Opus, plus landing. Most of it is the full Rust r
 Platform sides held on a constructed station with lines: nothing is laid until Construct, yet its lines are timed again. Skipping them needs a sound "nothing a train reads changed"; `trains_read` says yes today, because `StationData::built_view` compares the planned sides too, and riders already follow planned sides (`face_only`). Its own small task if 0.6 s at a 7-line station is still too slow.
 
 ## Production files
-- trainworld/sim/src/track/nudge.rs#lines_of
-- trainworld/sim/src/track/service/build.rs#same_build#builds_same (new)
-- trainworld/sim/src/track/world/history.rs#services_begin#services_after#settle_owed_step_at
-- trainworld/sim/src/track/world.rs#Begun#idle (new)
-- trainworld/sim/src/track/wasm/scope_tests.rs#t7237_open_ground_click_does_no_train_work
-- trainworld/sim/src/track/wasm/oneway_tests.rs#loop_past (visibility only)
-- trainworld/docs/track-and-service.md (one sentence)
+(landing 3, the one left; landing 2 is on master as ac1dae8ff)
+- trainworld/app/src/workers/clock.worker.ts#*
+- trainworld/app/src/workers/editTraits.ts#TRAITS
+- trainworld/app/src/game/quotes.ts#refreshBlueprintQuote
+- trainworld/docs/architecture.md (one sentence)
 
 ## Landing 3: the answer goes before the full state (about 60 min, app only)
 Platform sides and blueprint level are answered only after the whole network state is built (`{}` in `TRAITS`, editTraits.ts). A map click is answered once its patch is sent (`patched` in clock.worker.ts, which needs `msg.click`); let these two use that. A color already answers after its rows, but a full network still follows and holds up the next click; its color is already sent on its own (`lineWord`), so send no network, as a rename does. Each platform click also asks for the whole blueprint's price at once (`refreshBlueprintQuote`), a trial Construct of everything on the same worker; ask only after clicks pause. The price would then update a moment later than today. The saving is JavaScript, which `edit-work` doesn't count, so the proof is one game run showing the order: answer, then network, then price. Check first that the station panel reads nothing from the network that the patch lacks.
