@@ -101,11 +101,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-7560's look (r-75fff466): memory the browser doesn't name grew from about 581 to 750 MB across December's builds. T-7560 covers graphics memory only. Players on small machines lose graphics when memory runs out. Cause unknown.
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7914 [P1] {L:loading} Opening a big save shows demand bubbles while it calculates (taking, 2026-12-26, agent t7914)
-  - Context: Anita 12-26, 8800 on 0ceb3fcca, a big save: no demand bubbles at all until the loading bar was full ('this is a downgrade'). T-7552 (12-23) made them show within seconds, gray first; T-7873 (0415d81d2, 12-25) made them keep their last colors, gray only where there were none. 0.5.2 waits for this.
-  - Goal: Opening any save shows bubbles within seconds, as early as in 0.5.1.1 or earlier
-- T-7915 [P1] {L:loading} The release smoke fails when demand bubbles come late (taking, 2026-12-26, agent t7915)
-  - Context: Anita 12-26: 'im just not really seeing bubbles. this is really annoying. this has happened like at least 5 times where you guys have sped up bubbles showing up and then some change makes them slow again.' smoke.mjs only checks that bubbles exist, never when. DECISIONS 2026-12-23 (T-7552): always within seconds. 0.5.2 waits for this.
+- T-7915 [P1] {L:loading} The release smoke fails when demand bubbles come late
+  - Context: Nothing to build: syntax, runs and limits are done (25, 10 and 20 s). A full run of the new smoke comes with 0.5.2's final build.
   - Goal: Smoke times first bubbles on first opening, reopening and panning mid-calculation, and fails when late
 - T-7916 [P2] {L:loading} The loading card's time left doesn't jump
   - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her in another session: notes/load-time-left-plan.md. She said plan only: no yes yet to its first step or to building. The bar still stops at half while the time is an estimate (Anita 12-26). Not for 0.5.2.
