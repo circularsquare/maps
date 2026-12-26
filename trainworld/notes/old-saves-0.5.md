@@ -61,7 +61,7 @@ lose over half their trains, on the card. Survey: artifacts/trainworld/scratch/t
 | Stops lost | 14 in S10 | T-7506, not traced | open |
 | Stops gained | 87 in 16 saves (S21 L18) | T-7502 for the added return stops; T-7506 counts what is left | open |
 | Passing tracks, split stations, profit, stop order | see T-7491 | none | Anita, 12-22: "dont care" |
-| Converting takes minutes on big saves | CPU seconds, master to T-7511 part A: C13 99 to 41, C06 195 to 182, S33 349 to 269, C08 785 to 594. Clock seconds before it: C15 49, S31 390, C01 721. Once per save | T-7511 part A landed 2672f8eb1 (12-23), same routes | No further work planned for 0.5.1 (Anita, 12-22: not a big issue, it happens once). T-7511 part B and T-7512 are P3 |
+| Converting takes minutes on big saves | CPU seconds, master to T-7511 part A: C13 99 to 41, C06 195 to 182, S33 349 to 269, C08 785 to 594. Clock seconds before it: C15 49, S31 390, C01 721. Once per save | T-7511 part A landed 2672f8eb1 (12-23), same routes | No further work planned for 0.5.1 (Anita, 12-22: not a big issue, it happens once). T-7511 closed 12-26: C08 opens in about 187 s on 8800 with nothing else running. T-7512 is P3 |
 | Trams sharing streets take longer around once the stopped ones run again | C22 L112: 5,753 s in 0.4, 4,081 on master, 8,225 with T-7500; 32 trams longer in 3 saves | T-7506, not traced | open |
 | Round trip 9 to 16% slower with the same route after T-7502 | C15 L125, C22 L80 L81 L82 | T-7506, not traced | open |
 | Round trip about 21% longer with the same route on one build before T-7503 landed; the same as before on the last build | C16 L2, waiting where L27 runs again | none | accepted by the orchestrator, 12-23 |

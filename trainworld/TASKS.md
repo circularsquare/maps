@@ -81,10 +81,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7511 [P3] {L:loading} Big old saves convert faster
-  - Context: Part A is in 0.5.1. A third to a half of our held 0.4 saves still take over 10 s once, the biggest about 12 minutes. Next idea (12-24): a trial crossover doesn't check the lines, a line is checked once its mend is kept; at most a third off, untested. After T-7617 and T-7618, same files.
-  - Goal: C08 converts in under 5 minutes
-  - Other: notes/T-7504.md, notes/T-7643.md
 - T-7512 [P3] {L:loading} The slowest 0.4 saves convert in under two minutes
   - Context: After T-7511 the slowest are still over: C01 about 250-300 s, C08 245, S31 165 (estimates). Most of it is route searches that find nothing. Ideas not tried are in the note. S31 also spends 36 s on service (T-7417).
   - Goal: Every surveyed save converts in under two minutes
@@ -701,7 +697,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
-- T-7878 [P3] {L:track-rework} Platforms as narrow as 4 m, less room past them
+- T-7878 [P3] {L:track-rework} Platforms as narrow as 4 m, less room past them (taking, 2026-12-26, agent t7878)
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
@@ -841,9 +837,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7890 [P2] {L:checks} The changed-module test filter runs the long-trip tests
-  - Context: From T-7842's build, 12-26: 'agent_cargo.py test --demand' skipped demand::intercity although demand/intercity/pass.rs had changed; run by name, its 96 tests pass. Other trees' long-trip changes could go untested until the full run.
-  - Goal: A change in any demand/ or track/ folder runs that folder's tests with the filter
+- T-7891 [P3] {L:checks} agent_cargo.py's own test about unclaimed runs passes again (taking, 2026-12-26, agent t7891)
+  - Context: 12-26: test_check_first_and_unclaimed in tools/test_agent_cargo.py fails on master (found while landing T-7890; the other 60 pass). Either the tool's rule changed and the test is old, or the tool lost something it promised.
+  - Goal: All tests in test_agent_cargo.py pass, and the note says which of the two it was
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
