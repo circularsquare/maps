@@ -24,16 +24,16 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-26-6",
-    "title": "leave the last station crossover idea",
-    "text": "T-7497. Your idea of 12-22: where a line's last station has no room for a crossover, the game puts it further back and trains use one track both ways from there. Tried by hand on today's stopped lines: setting one track there to both ways already gives the same thing. OK to leave the automatic version unbuilt? Instead the game lays the crossover as soon as the player sets a track both ways (today the line stays stopped until its stops are edited), and the broken line's hint says to try it.",
+    "id": "a-2026-12-26-8",
+    "title": "rule R33 wording with track direction",
+    "text": "Rule R33 (T-7497). Old: A touched line is routed again; a new station, platform or track lays the crossovers lines then need, but a built line keeps its route until they are constructed. New: A touched line is routed again; a new station, platform, track or track direction lays the crossovers lines then need, but a built line keeps its route until they are constructed. OK?",
     "since": "2026-12-26",
     "by": "track-lead"
   },
   {
-    "id": "a-2026-12-26-8",
-    "title": "rule R33 wording with track direction",
-    "text": "Rule R33 (T-7497). Old: A touched line is routed again; a new station, platform or track lays the crossovers lines then need, but a built line keeps its route until they are constructed. New: A touched line is routed again; a new station, platform, track or track direction lays the crossovers lines then need, but a built line keeps its route until they are constructed. OK?",
+    "id": "a-2026-12-26-9",
+    "title": "leave the last station crossover idea",
+    "text": "T-7497, your last station idea of 12-22. Example: in a Madrid save a tram ends at Chopera. There is no room for a crossover next to that stop, so no tram can turn back and the line doesn't run. Your idea was that the game puts the crossover further back by itself and trams use one track both ways from there. A player can already get that: open Direction view, Shift-click a track at Chopera to make it two-way, then edit the line's stops, and the game adds the crossover further back. OK to leave the automatic version unbuilt, and make the manual way smoother? The crossover would come right after the Shift-click, with no need to edit the stops. The stopped line's hint would change from 'Try: build a crossover next to the station' to 'Try: build a crossover next to the station, or change track direction in Direction view'. The second half is the direction hint already in the game, in your wording.",
     "since": "2026-12-26",
     "by": "track-lead"
   }
