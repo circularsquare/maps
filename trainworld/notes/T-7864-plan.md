@@ -4,6 +4,16 @@ Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landing
 
 Anita, 12-25: "every click in exact mode changes literally just one stop. every other stop is fixed." Zoomed out, a click on a station of the line still takes off all its stops there ("exception: yeah thats fine").
 
+## The circle with two numbers (track lead, 12-26, from the Krakow run; in this landing)
+
+**A click on a circle that shows more than one number takes off the stop with the highest number shown.** The numbers are the player's, so the app says which stop it means; the sim doesn't know that the list is shown from the other end, and doesn't need to.
+- `platformStop` (`lineTool.ts`), when its turn comes: on an exact line, a circle that is lit for two or more rows of the stop list sends `dropExactStop` with the run and index of the last of those rows. That is the edit the list's own x sends. Any other click sends `platformStop` as now. Work it out from a fresh `linePlatformVisits` and the line's visits, not from the circle drawn at the click: after a quick first click the second one finds one number left. Ask only where the circle showed two numbers at the click.
+- The rows and their order come from the function that numbers the circles (`exactRows` with its `flip`, joined as `platNumbers` does), so one place decides what "highest" is.
+- The sim's pick in `plan_click` stays as it is, for a caller that names no stop.
+- Checks: a case in `exactRows.test.ts`, one platform stopped at twice, `flip` on and off: the last row's stop each time. The Krakow run once more: click "2, 4", 4 goes and 2 stays; click again, 2 goes.
+- Over about 30 lines: stop, then it is a task of its own.
+- Waypoints: each has a marker of its own, so nothing there.
+
 ## The last two tests (track lead, 12-26, third round; the tree's build replayed)
 
 **`t5199`: the crossover past C is the fault, and the test goes back to what master expects: 0 past C after C is taken off, 1 after the click on C's other platform, 0 after the undo.** This replaces point 2's counts below; its extra `lay_test_turnback` comes back too. Turning just past B is right: both of B's stops stay, and the way is shorter.
@@ -163,6 +173,9 @@ New functions in `runs.rs`: `ring` and `cut`, not in the list below because an u
 - trainworld/sim/src/track/wasm/cycle_price_tests.rs#t6348_router_price_is_the_stored_price
 - trainworld/sim/src/track/wasm/exact_tests.rs#t7863_a_stop_is_where_the_train_can_stand
 - trainworld/sim/src/track/wasm/crossovers.rs#run_line_turnbacks_core
+- trainworld/app/src/map/lineTool.ts#platformStop
+- trainworld/app/src/game/exactRows.ts#platNumbers
+- trainworld/app/src/game/exactRows.test.ts#*
 - trainworld/sim/src/track/wasm/turns.rs#sketch_cleanup_turnbacks
 - trainworld/docs/test-scenes.md
 - trainworld/docs/track-and-service.md (Exact stops)
