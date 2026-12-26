@@ -1,5 +1,10 @@
 # T-7877 plan: a line keeps its trains when a stop comes off
 
+**After the check (notes/T-7877-check.md, PASS WITH FIXES; the three reads found nothing); these win over the text below:**
+- No new tests: extend `t7517_a_line_rerouted_onto_full_track_takes_nothing` and an existing `fill` test in capacity/tests.rs, or the track test cap fails the landing.
+- The replay scripts (`off.mjs`, `on.mjs`) are copied with their `lib.mjs` and `load.mjs`, without the prototype call `a.t7859`, pointed at the tree's own WASM and writing to its own scratch folder.
+- `debug_assert!(next.is_empty() || next.len() == want.len())` in `Capacity::fill`.
+
 Written 2026-12-25. Production code unchanged. The rule was built as a small prototype and replayed on the three saves of T-7859 (`artifacts/trainworld/scratch/t7877/proto.patch`, 45 lines added): the replays on 95df2d375 and 7346b07eb, the tests and `edit-work` on master 907e3a9a0.
 
 ## Cause
