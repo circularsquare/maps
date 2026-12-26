@@ -12,10 +12,11 @@ only applies where it is under 1. So this is a delete with nothing in its place.
 ## The change
 
 1. `sim/src/demand/joint_solve.rs`: `DEFAULT_TAPER_KM`, `TaperTable`, `taper_factor`, `taper_enabled`, `taper_eligible`, the `--taper-km` and `--admin1` options, the
-   `taper_km` fields it writes, the "domestic commute taper" log line, and the fade's six tests. Pairs in one country take the factor 1.
+   `taper_km` fields it writes, the "domestic commute taper" log line, `nearest_in_grid` (only `TaperTable::build` calls it) and the fade's six tests.
+   Pairs in one country take the factor 1, but for the pairs listed by hand in `pipeline/border_pairs.json` and packs held fixed in a partial solve, both as today.
 2. `sim/src/demand/cross.rs`: `line_factor`. Its test `commute_reach_sets_the_domestic_line_factor` goes with it; first look at what else that test and the
    ones round lines 805-821 assert (a country's reach), and keep those parts.
-3. `sim/src/bin/joint_gravity.rs`: the two options in the usage text.
+3. `sim/src/bin/joint_gravity.rs`: the two options in the usage text, and lines 34 and 46, which speak of the country's line factor.
 4. `pipeline/borders.json`: `domestic_taper_km`, `domestic_taper_off` and the sentence about them in the note. Nothing else in that file: world runs write to it.
    If a per-country line factor is left there that only `line_factor` read, name it in the report before deleting it.
 5. Text: `docs/demand-worldwide.md` (the paragraph "An optional near-line domestic commute taper"), `docs/zones.md`, and a grep for `taper_km`,
@@ -38,8 +39,8 @@ Packs solved before this keep `taper_km` in `gravity.joint`; by grep nothing in 
 ## Proof
 
 - `agent_cargo.py test --demand`.
-- One small solve with `--dry --report` on master and on the tree: the reports are equal but for `taper_km`. If a worker may not run it, give the exact
-  command in the report and the orchestrator runs it.
+- One small solve with `--dry --report` on master and on the tree: the reports are equal but for `taper_km`. A worker may not run it: don't try. The orchestrator runs it, the commands are
+  in notes/T-7813-check.md, fix 3. The builder runs `agent_cargo.py check` and `test --demand`, and reports `Fate: left: the two solves compared`.
 
 Old saves: nothing (no save field). Player text and changelog: none. Track rules: none. Goals: none further away.
 limits: ok. No limit or stop rule changes.
