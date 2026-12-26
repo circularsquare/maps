@@ -101,6 +101,7 @@ saves have stay out of the row. The new wording goes into `docs/track-rules.md` 
 
 (her words, with dates; the older ones are in `docs/track-rules.md`, `DECISIONS.md` and `notes/rule-history.md`)
 
+- 12-25: "in general we might want to avoid track being drawn directly over each other cuz its confusing / not interpretable by the player and it does not reflect reality" (T-7434; the other ways to do it are refused already).
 - 12-25, + beside a single that splits into a double: it "doesnt necessarilyhave to join anything ... its not like... required ... kinda on the plyaer". It stays loose (T-7434).
 - 12-25, exact stops: "every click in exact mode changes literally just one stop. every other stop is fixed." And both kinds of line as a circle, without ends, "might be nice... idk" (T-7864).
 - 12-25, Auto-build crossovers off, a new stop whose way on existing track is slow (T-7727 C): "yeah we should do whats consistent". So it goes in on existing track and the usual offer comes with the minutes saved.

@@ -5,12 +5,15 @@ Written 2026-12-25 by the track lead; her last word is the top one below. One la
 ## Anita's words
 
 - 12-25, shown the second single lying on the first: "ok i think this should reject. i dont think we should have a track with the exact same endpoints as another track."
+- 12-25, after that: "in general we might want to avoid track being drawn directly over each other cuz its confusing / not interpretable by the player and it does not reflect reality." So the test is lying in the same place. Two tracks with the same two ends that go different ways stay allowed (told to her).
 - Goal Track 4, her list of what is refused: "it runs directly over an identical track". So this is a miss in the check, and no new refusal.
 - 12-25, on + beside a single that splits into a double: joining is "kinda on the plyaer". + stays as it is, with loose ends. The design for joining (version A, 12-19) is in this file's first version, 3ca702d1a.
 
 ## What happens
 
 Where a single splits into both tracks of a double at each end, a second single drawn from double to double is laid on the first. Replayed on master (`artifacts/trainworld/scratch/ontop/on.mjs`): accepted for every pair of picked tracks and with none picked, with nothing said. A lone single or double drawn over end to end is refused already, for another reason (`Geom:Reversal`).
+
+Other ways to lay track on track, replayed 12-25 (`scratch/ontop/over.mjs`, `over4.mjs`): along the middle, longer than the old one, from before it onto its middle, and a branch that runs along it 500 m or more are all refused already. Between the same two ends only the straight one over it is wrong; a loop 10 m out and a way round 300 m out are laid, as they should be.
 
 ## Cause, read in code
 
