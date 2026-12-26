@@ -143,6 +143,9 @@ Everything else you decide. Say in your report what you chose and why when someo
   popular countries first.
 - **Demand is simple on purpose**: sensible and fun over fitting real cities. Before demand work read "Principles" at the top of
   `docs/demand.md`; a demand task states its "done when" before the first run and stops when it is met.
+- **A save that is still loading is a game in use** (Anita 12-26): the loading card doesn't cover the map. The player sees the map around it,
+  pans it, and can close the card to build while trips calculate. On a big save that lasts minutes. Never hold back, skip or leave broken
+  something on the map because the card is up.
 - **Performance**: do the big ones first. An approximation is welcome when a player couldn't tell; say in your report what the lie
   is. A speedup that changes figures at all says so, with the shift on the typical save and the kind of network that would show it
   worst; aim to keep most lines' riders within 1%. A bigger shift is the orchestrator's to decide. Report every number your

@@ -1880,7 +1880,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   only trips are left to calculate (`STAGE_TEXT.demand`), a drag moves the card anywhere inside
   the window (not remembered between loads) and an x closes it into the top status tag ("Calculating
   trips here…" or "Calculating trips in N cities…" with the same filling bar) so the player can
-  build while the clock stays held until the final lands [T-4346]. The card goes when the clock
+  build while the clock stays held until the final lands [T-4346]. The map around the card is in view and in use the
+  whole time, so what it draws may not wait for the card to go (Anita 12-26, T-7914). The card goes when the clock
   starts; a failure still shows the failure screen whether the card was closed or not.
   **Motion while loading** [T-647, T-677, T-2693, Anita; `ui/Spinner.tsx`]: on top of the card a
   drawn bunny rides a toy train in the theme's accent (104 px wide; wheels turn, the track's ties run

@@ -337,7 +337,7 @@ stations and trains, drawn in the same frame as MapLibre's, as are the canvases 
 Workers: one clock worker (track model, lines, money, boarding account, autosave) and a pool of
 demand workers that each hold some of the zones. Threads talk by transferring
 versioned snapshots. The page opens on a start menu (New game, then the saved games); the workers
-start with the pick (T-677). A loaded game holds only its clock, behind a loading card, until its
+start with the pick (T-677). A loaded game holds only its clock, with a loading card that never hides the map around it, until its
 fresh demand solve's final result lands (T-347), or until its network is in when the last final
 result kept beside the save is for that very network (T-328, T-2560: the game plays on it while the
 same network is solved again; T-4202, T-4586: after an update or a country run, the kept result stands in

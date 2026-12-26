@@ -6,7 +6,7 @@ VERDICT: simplest
    - Phone/tablet (`phoneLoad`, `auxShared`, [demand-runtime.md](file:///C:/Users/anita/projects/maps/trainworld/docs/demand-runtime.md#L211-L215)): one worker is both solving and helper, so first drawing waits for its next break — **keep** (saves 65–80 MB on small devices).
    - Slow/failed download (10/30/60 s retry) — **keep** (network reality).
    - Kept result after opening a save or after a worker restart (Landing 2): no last final in the solving worker, so train share waits for the final while neutral bubbles still draw within seconds — **keep** (unavoidable without keeping solve state across loads/restarts).
-   - Game still loading (loading card covers the map) — **keep** (player is on the loading card).
+   - Game still loading (loading card covers the map) — **keep** (player is on the loading card). (WRONG, 12-26, T-7914: the map is in view and in use around the card, so this exception goes on computers.)
    - Bubble sizes grow slightly when the full answer adds trips with other places (~5.5% in Nanjing) — **keep** (unavoidable if the first drawing never waits on a solving worker).
 
 2. edit time ok

@@ -54,7 +54,7 @@ What still delays the first drawing after both landings, none of it a solving wo
 - **Slow or failed download.** Retried after 10, 30 and 60 s. The status tag already covers it.
 - **Helper busy** opening another city, or restarting. The city in view goes first (`first: true`).
 - **A phone.** Its one solving worker is also the helper, so it waits for that worker's next break. This is the one real exception, and the docs must say so.
-- **A game still loading.** Before the first figures the loading card covers the map. Check that `inGameLoad()` is false once a kept result is on screen. If it isn't, the "not while loading" condition must allow for `cacheShown()`.
+- **A game still loading.** (WRONG, 12-26, T-7914: the card doesn't cover the map; the player sees it, pans it and can close the card. The "not while loading" condition left out exactly the longest wait and goes.) Before the first figures the loading card covers the map. Check that `inGameLoad()` is false once a kept result is on screen. If it isn't, the "not while loading" condition must allow for `cacheShown()`.
 
 Two more checks:
 
