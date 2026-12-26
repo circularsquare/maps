@@ -684,7 +684,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7899 [P2] {L:track-rework} {after:T-7892} A crossover's price counts its junctions wherever it's shown
   - Context: The offer to build a crossover, and the note when Edit stops closes without enough money, add up its track alone (1.3M); the player then pays 20.1M, with two junctions. Also in 0.5.1.1. Found by T-7892's builder, by reading: notes/crossover-price-diagnosis.md.
   - Goal: Every price shown for a crossover is the price paid
-- T-7900 [P2] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
+- T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too
   - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
   - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
