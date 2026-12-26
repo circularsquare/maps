@@ -2,10 +2,12 @@
 
 **At the top**
 - One landing, TypeScript in the demand worker only. No Rust, no WASM build, no strings. Nothing in it needs Anita.
+- Settled after the plan check (12-25): kept figures are held per period and never written into; what is kept of a network, and for how long; step 2 is counted.
 - Two steps. Step 1 is the bug she hit. Step 2 is a second hole found on the way; it can be left out without hurting step 1.
 - A prototype of both ran in the real demand worker (not typechecked, not run in the game):
   `artifacts/trainworld/scratch/t7858/`: `make_proto.py` (every edit, as code), `proto/`, `replay.mjs`, `replay-now.log`, `replay-proto.log`,
-  `one_stop.mjs`, `one_stop.log`.
+  `one_stop.mjs`, `one_stop.log`, `hops.mjs`, `hops.json` (step 2's count). After the check's changes, four of the replay's eight cases were run again
+  (`replay-proto-some.log`: hers, city line deleted and undone, last stop dropped and back, ordinary new stop), all right.
 
 ## 1. Cause (shown)
 
@@ -15,7 +17,7 @@ nothing, so its riders are gone for good, though the market was never solved wit
 the network the market last **solved** on, which has the line. It looks like one stop changed: a city edit, so no whole solve. The line
 shows no intercity riders until the idle refresh, 2 minutes after the last edit.
 
-Her diagnostics (53), live 0.5.1.1, line 282 (63 stops in the edit log; the save has the name Indochina, but I did not tie name to number):
+Her diagnostics (53), live 0.5.1.1, line 282 (read from her save: Indochina, 63 stops, 2,590 km):
 
 | Time | What |
 |---|---|
@@ -49,16 +51,32 @@ The same steps in the real worker (Boston, Philadelphia, their market; intercity
 network to the one in hand, never through the networks between.** It holds for every edit, so no edit gets a case of its own.
 
 - `demandWorkerNet.ts`
-  - New `class Kept<K, V>`: each value with its network; `get` moves it on first read in a solve; `same(from, to)` copies an entry and keeps its network.
-  - `marketOn`, `sharedMkt`, `sharedTrail`, `capRatio` become `Kept` (all four were carried the same way). They move here from
-    `demandWorkerState.ts`, with `keepCapRatio`.
+  - New `class Kept<K, T>`: per key **one figure for each period**, each with the network it was made on. A figure is never written into;
+    `set(key, value, period)` replaces it. `get(key)` gives the periods' figures on the network in hand, moved on first read in a solve.
+    `same(from, to)` lets a second key share them.
+  - `marketOn` (one figure, so `get(p)?.[0]`), `sharedMkt`, `sharedTrail`, `capRatio` become `Kept` (all four were carried the same way). They move here
+    from `demandWorkerState.ts`, with `keepCapRatio`.
   - New `mapFrom(net)`: `nodeMap(net, lastNet)`, made once per solve.
-  - `remapKept` shrinks to: set `lastNet` and `netBefore`, forget the maps, clear all when either network has no ids.
-- `demandWorkerPlan.ts`: the three `nodeMap(base, lastNet!)` become `mapFrom(base)`; the capacity ratio's move to a new signature uses `same`.
-- `demandWorkerSolve.ts` `runEditLocal`: the same `same`. `demandWorkerTools.ts`, `demandWorkerMarket.ts`: imports only.
+  - `remapKept` shrinks to: set `lastNet` and `netBefore`, forget the maps and moved copies, drop the ratios nothing uses, clear all when either network has no ids.
+- `demandWorkerPlan.ts`: the three `nodeMap(base, lastNet!)` become `mapFrom(base)`; `marketOn.get(part)?.[0]`; the capacity ratio's move to a new signature uses `same`.
+- `demandWorkerSolve.ts`: the same `same` in `runEditLocal`; `finishJob` sets `sharedMkt` and `sharedTrail` per period; the import at the top.
+- `demandWorkerTools.ts`, `demandWorkerMarket.ts`: imports only.
 
-**Cost**: no extra solving. City edits still end locally, 0.65-0.72 s in the replay against 0.61-0.78 s now. The map is one the edit's
-classing already makes. Memory: a second copy of a table only while the network differs from the one it was made on.
+**Why per period (the check's first point: true).** `keepCapRatio` took the whole list, wrote one period into it and stored the list as made on the network in
+hand. A solve of some periods only (the idle refresh) then marks the others as made there too, so they have gone through a network in between; and
+after `same` the write shows under both keys. `finishJob` wrote `sharedMkt` and `sharedTrail` the same way. No wrong figure from it was seen: a period
+kept while a line is gone is one where that line runs no trains. Held per period, the case cannot arise.
+
+**Cost**: no extra solving. City edits still end locally, 0.62-0.74 s in the replay against 0.61-0.78 s now. The map is one the edit's
+classing already makes.
+
+**Memory, at most, in each solving worker**
+- Of a network, only what `nodeMap` reads (`lines`, `stations`, `lineN`, `stops`), never `tph` or `times`: about 0.1 MB on her save (worked out from its 3,400 stations).
+  Networks with the same lines and stops share one.
+- `marketOn`, `sharedMkt`, `sharedTrail`: one network for each market part held solved, until its next solve or until it is closed (`disturbed`), as now.
+- `capRatio`: 32 clusters, kept to on every path (`set` and `same`). At each solve's start, ratios of clusters no population holds and the last solve did not have go,
+  and their networks with them. So in practice one to three networks; 32 (about 3 MB on her save) is the ceiling.
+- Moved copies: one of each table read, only while its network differs, dropped as the next solve starts.
 
 ## 3. Step 2: one far stop counts as far
 
@@ -66,21 +84,39 @@ The rule in the docs: an edit that adds or drops a stop on a run of 20 minutes o
 only from the first changed stop to the last, so **one** stop always measures 0 minutes. `one_stop.log`: a stop added after a 60-minute
 hop is 0 minutes now, 60 with the fix. In the replay with the edit classed as a city edit (as master would), dropping Philadelphia from the long line left 962 intercity riders showing where 0 is right.
 
-Fix, in `run` inside `editedStations`: measure from the unchanged stop before to the unchanged stop after, inside the line:
+Fix, in `run` inside `editedStations` (so the window's reach, `minutes`, takes it too; a city edit opens no window either way): measure from the unchanged stop before to the unchanged stop after, inside the line:
 `for (let k = Math.max(o[l], i - 1); k < Math.min(o[l] + n.lineN[l] - 1, j + 1); k++)` (`i`, `j` count over all lines' stops, so the line's `o[l]` bounds them).
 
-**Cost**: one stop with 20 minutes or more of hops around it now gets the whole solve, as two such stops already do. On her save a
-whole solve was 11-18 s against about 2-5 s for a city edit; the local result still shows first. City lines with hops under 10 minutes never
-reach it. How many stops on players' saves do is not counted.
+**Counted** (`hops.mjs`, stop times read from the saves, nothing solved): 83 players' saves, 3,816 running lines, 77,246 stops.
+
+| Stops whose edit becomes an intercity one | hops either side summed | one hop of 20 minutes beside it |
+|---|---|---|
+| all 83 saves | **1.43%** | **0.69%** |
+| the median save / the 90th percentile | 0.4% / 2.9% | 0% / 1.6% |
+| typical save | 1.28% | 0.85% |
+| big save | 0.86% | 0.52% |
+| her save (day 678) | 6.79% | 2.69% |
+
+Another 0.72% count as intercity today (a station the line stops at twice). 40 of the 123 saves are not counted: nearly all are the larger files (over 0.24 MB), whose loads
+alone can take over a minute, and hers suggests big long-distance networks sit higher.
+
+**Decision: the sum**, as it takes in under 2% of stops, and it is how two or more stops are measured today. If it ever costs too much, the longest single hop is
+the same line with `Math.max` over the hops beside the changed stops.
+
+**Cost**: those edits get the whole solve, as two such stops already do. On her save that was 11-18 s against about 2-5 s for a city edit; the
+local result still shows first, and a newer edit stops it.
 
 ## 4. Tests
 
 - Extend `checks/t3925-restart-solve.mjs` with a line over both cities and three cases from `replay.mjs`: hers; a city line deleted and
   undone; one far stop dropped. The first two compare market boardings with a refresh of the same network, the third checks the edit goes whole.
-  Its `IDS` constant has to become per network. About 25 s more, on a check the landing runs. Master fails the first two (`replay-now.log`); the third should fail too (`one_stop.log`), not run on master.
-- Typecheck, that check once, then `edit-work.mjs <tree> --saves typical`, then `--saves big`. Expect no difference from step 1; step 2 may add a whole
-  solve where an edit in the set is one far stop, which is then the change and not a regression.
-- One game run on her save: blueprint station on 282, construct at once, read the line's riders at the final.
+  Its `IDS` constant has to become per network. Cite `docs/demand-runtime.md`, "Solving clusters", the paragraph "A city edit ends at its local result".
+  About 25 s more on a check that takes 4 minutes (today, on a busy machine). On master the check as it is passes, 40 of 40; of the new cases master fails the first two
+  (`replay-now.log`), and the third should fail too (`one_stop.log`; not run there).
+- Typecheck, then that check once. No `edit-work.mjs`: it counts the track model's work and never runs the demand worker, so it cannot see this change; the
+  replay's times (section 2) and the count (section 3) are the cost.
+- One game run on her save (`scratch/t7858/trainsworld-asianita-day-678.save`): blueprint station on line 282 (Indochina), construct at once, read the line's
+  riders at the final. If it can't be brought about in 2 runs, stop and report what happened; the extended check is then the proof.
 - Changelog: one raw item.
 
 ## 5. Docs
@@ -94,13 +130,13 @@ minutes are measured between the unchanged stops either side.
 - "calculating trips" on a line ends at the local result even when a whole solve follows (`linesSettled` in `demandClientPublish.ts`), so an
   intercity edit shows a gap of 8 s plus the whole solve with no label on the line. By design since T-1733; changing it also holds the clock's speed cap longer.
 
-**Minutes**: about 60 to build, 15 of checks.
+**Minutes**: about 70 to build, 15 of checks.
 
 ## Production files
 - trainworld/app/src/workers/demandWorkerNet.ts
 - trainworld/app/src/workers/demandWorkerState.ts
 - trainworld/app/src/workers/demandWorkerPlan.ts
-- trainworld/app/src/workers/demandWorkerSolve.ts#runEditLocal
+- trainworld/app/src/workers/demandWorkerSolve.ts#runEditLocal#finishJob (and its imports)
 - trainworld/app/src/workers/demandWorkerTools.ts
 - trainworld/app/src/workers/demandWorkerMarket.ts
 - trainworld/checks/t3925-restart-solve.mjs
