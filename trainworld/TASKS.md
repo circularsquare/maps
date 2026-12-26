@@ -229,10 +229,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: With blueprints in two regions the diagram draws their lines, but the city list counts only built stations, so a region can't be chosen (Discord 1586176374450954323, probably 1585784642299236432). listedCities, ui/DiagramButton.tsx.
   - Goal: Every city with a line on the schematic can be chosen in its list
   - Other: notes/player-bugs-2026-12-24.md, Sixth look
-- T-7871 [P1] {L:small-fixes} Clicking built track always finds it
+- T-7871 [P1] {L:small-fixes} Clicking built track always finds it (taking, 2026-12-25, agent t7871)
   - Context: After some edits a click or hover on built track finds nothing, while box select works; live has it too. The pick grid of a zoom level nobody pointed at between two edits is caught up from an array already rewritten. Reproduced 12-25 in a sandbox game.
   - Goal: A click on any built track selects it at every zoom, whatever was edited before
   - Other: Plan: notes/T-7871-plan.md; must be in 0.5.2
+- T-7872 [P2] {L:small-fixes} The curve handle's diamond shows up in dark mode
+  - Context: Anita, 12-25, from a Discord complaint: the diamond that adjusts a curve is a hollow black outline, hard to see on the dark map. She wants it white inside with a black outline.
+  - Goal: The diamond is white with a black outline, like the square handles, in both modes
+  - Other: Plan: notes/T-7872-plan.md; must be in 0.5.2
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
