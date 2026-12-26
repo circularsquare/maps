@@ -79,7 +79,9 @@ Today `pass_window` (`intercity/pass.rs`) keeps two weighted copies of the long 
 
 **If 3 lanes cost more instructions than master in the same run, use the fallback**: lines and stations keep one "Long trips" row holding both, and either filter draws all long trips there; circles, places, charts of trips and the explorer still split. If 2 lanes cost more too, land nothing. The third table costs S x 4 bytes for each destination station held at once (S stations; `live_w` in `pass_window`, its peak in `stats[1]`), twice that for a window: report it for the big save. `LEAN_OD_BYTES` (256 MB) is only the guard, S x S x 4 at worst. The fallback also applies to networks over that limit.
 
-**Must stay the same**: every load to the bit (each lane does today's additions in today's order). The tests that read `lean_loads` (`intercity/tests.rs` 407, 480) pass unedited.
+**The build players get (the `wasm` profile) judges the count** (orchestrator, 12-26): the agents' build is opt-level 1.
+
+**Must stay the same**: every load to the bit (each lane does today's additions in today's order). **The one place a load may differ** (orchestrator, 12-26, no guard): a weighted column whose sum is exactly 0 though its parts aren't, which the signed lean can give. Today its walk is skipped and those riders' lean is lost from the lines; in one walk it is loaded whenever the other lane has riders, which is the right figure. The tests that read `lean_loads` (`intercity/tests.rs` 407, 480) pass unedited.
 
 Checks: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --demand`; `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`; `node trainworld/checks/gates.mjs --change feature`. One new kernel test beside `kernel/tests.rs` 1523, its comment citing `docs/demand-kernel.md` "Loading and crowding": two lanes in one walk equal two walks, to the bit.
 

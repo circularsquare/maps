@@ -1200,13 +1200,13 @@ pub struct Strategy<'a> {
 impl Strategy<'_> {
     /// T-3718: the riders starting at each station moved to the station they walk to first, where
     /// they board (all taken before any is put, so none walks on from a station that walks too).
-    pub fn fold_start(&self, flow: &mut [f32]) {
+    pub fn fold_start<const L: usize>(&self, flow: &mut [[f32; L]]) {
         if self.start.is_empty() {
             return;
         }
-        let took: Vec<f32> = self.start.iter().map(|&(a, _)| std::mem::take(&mut flow[a as usize])).collect();
-        for (&(_, b), f) in self.start.iter().zip(took) {
-            flow[b as usize] += f;
+        let took: Vec<[f32; L]> = self.start.iter().map(|&(a, _)| std::mem::replace(&mut flow[a as usize], [0.0; L])).collect();
+        for (&(_, b), f) in self.start.iter().zip(&took) {
+            add_lanes(&mut flow[b as usize], f);
         }
     }
     /// T-3718: a column by node (a strategy's fare km, say) made a column by the station a trip

@@ -3,6 +3,9 @@ use super::*;
 /// T-2653: tests turn the far-zone table's by-column filling off, to compare a pass without it.
 pub(super) static ST_BY_ZONE_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The weighted copies of the longer trips' riders a pass loads beside them (`odw`).
+const WEIGHTS: usize = 2;
+
 impl IntercityApi {
     pub(super) fn on(m: Rc<Market>) -> Self {
         IntercityApi {
@@ -226,11 +229,12 @@ impl IntercityApi {
         let (mut odc, mut cc): (Vec<Box<[f32]>>, Vec<Box<[f32]>>) = (vec![], vec![]);
         // the longer trips times their pair's lean (`Market::zone_lean`, T-1373) and times its
         // touristiness (`Market::pair_tour`, T-5958): one antisymmetric weight, one symmetric
-        let mut odw: [Vec<Box<[f32]>>; 2] = [vec![], vec![]];
+        let mut odw: Vec<Box<[[f32; WEIGHTS]]>> = vec![];
+        let wcol = |on: bool| if on { vec![[0f32; WEIGHTS]; s].into_boxed_slice() } else { Box::default() };
         let mut ec: Vec<Vec<Box<[f32]>>> = kinds.iter().map(|_| vec![]).collect();
         // T-1735: the same for the legs to be turned round (a window's)
         let (mut mo, mut mcc): (Vec<Box<[f32]>>, Vec<Box<[f32]>>) = (vec![], vec![]);
-        let mut mw: [Vec<Box<[f32]>>; 2] = [vec![], vec![]];
+        let mut mw: Vec<Box<[[f32; WEIGHTS]]>> = vec![];
         let mut mec: Vec<Vec<Box<[f32]>>> = kinds.iter().map(|_| vec![]).collect();
         let mut held: Vec<Option<Held<'a>>> = vec![];
         let cap = if matches!(src, Columns::Skims(_)) { usize::MAX } else { WINDOW_STRATEGY_BYTES.with(|c| c.get()) };
@@ -314,19 +318,19 @@ impl IntercityApi {
         let counting = !(cfg!(test) && XFER_OFF.load(std::sync::atomic::Ordering::Relaxed));
         let (mut all, mut com) = (DestAssign::new(g, 0, counting), DestAssign::new(g, 0, false));
         com.fares = false;
-        let quiet = || {
+        fn quiet<const L: usize>(g: &Graph) -> DestAssign<L> {
             let mut a = DestAssign::new(g, 0, false);
             a.fares = false;
             a
-        };
-        let mut wl: [Option<DestAssign>; 2] = [lean_on.then(quiet), lean_on.then(quiet)];
-        let mut ev: Vec<Option<DestAssign>> = kinds.iter().map(|&on| on.then(quiet)).collect();
+        }
+        let mut wl: Option<DestAssign<WEIGHTS>> = lean_on.then(|| quiet(g));
+        let mut ev: Vec<Option<DestAssign>> = kinds.iter().map(|&on| on.then(|| quiet(g))).collect();
         let mut took = vec![false; ev.len()];
         // T-1735: the legs to be turned round, as the loads above
-        let mut mall = windowed.then(|| DestAssign::new(g, 0, false));
-        let mut mcom = (windowed && has_c).then(quiet);
-        let mut mwl: [Option<DestAssign>; 2] = [(windowed && lean_on).then(quiet), (windowed && lean_on).then(quiet)];
-        let mut mev: Vec<Option<DestAssign>> = kinds.iter().map(|&on| (windowed && on).then(quiet)).collect();
+        let mut mall: Option<DestAssign> = windowed.then(|| DestAssign::new(g, 0, false));
+        let mut mcom: Option<DestAssign> = (windowed && has_c).then(|| quiet(g));
+        let mut mwl: Option<DestAssign<WEIGHTS>> = (windowed && lean_on).then(|| quiet(g));
+        let mut mev: Vec<Option<DestAssign>> = kinds.iter().map(|&on| (windowed && on).then(|| quiet(g))).collect();
         let mut mtook = vec![false; mev.len()];
         let mut mecol = vec![0f32; if windowed && !kinds.is_empty() { s } else { 0 }];
         let mut xfer = vec![0.0; ix.len];
@@ -342,8 +346,11 @@ impl IntercityApi {
                 }
                 let k = match wfree.pop() {
                     Some(k) => {
-                        for c in [&mut odc[k], &mut cc[k], &mut mo[k], &mut mcc[k]].into_iter().chain(odw.iter_mut().chain(mw.iter_mut()).map(|v| &mut v[k])) {
+                        for c in [&mut odc[k], &mut cc[k], &mut mo[k], &mut mcc[k]] {
                             c.fill(0.);
+                        }
+                        for c in [&mut odw[k], &mut mw[k]] {
+                            c.fill([0.; WEIGHTS]);
                         }
                         for e in ec.iter_mut().chain(mec.iter_mut()) {
                             e[k].fill(0.);
@@ -355,10 +362,8 @@ impl IntercityApi {
                         cc.push(col(has_c));
                         mo.push(col(windowed));
                         mcc.push(col(windowed && has_c));
-                        for (o, w) in odw.iter_mut().zip(mw.iter_mut()) {
-                            o.push(col(lean_on));
-                            w.push(col(windowed && lean_on));
-                        }
+                        odw.push(wcol(lean_on));
+                        mw.push(wcol(windowed && lean_on));
                         for (e, &on) in ec.iter_mut().zip(&kinds) {
                             e.push(col(on));
                         }
@@ -455,7 +460,7 @@ impl IntercityApi {
                     let split = rule.split_car(from, to);
                     let (a, b) = (&self.access[za], &self.access_work[zb]);
                     let (ca, cb) = (nz + zcol[za] as usize, zcol[zb] as usize);
-                    let wts = if lean_on { [m.zone_lean(&m.zones[za], &m.zones[zb]), Market::pair_tour(&m.zones[za], &m.zones[zb])] } else { [0.; 2] };
+                    let wts = lean_on.then(|| [m.zone_lean(&m.zones[za], &m.zones[zb]), Market::pair_tour(&m.zones[za], &m.zones[zb])]);
                     let mut r_all = 0f64;
                     // T-1431: each income group of the place the trip starts from, every mode's
                     // money at its riders' minutes a dollar; T-1520: rail for all of them from one
@@ -495,10 +500,8 @@ impl IntercityApi {
                                 let (sa, sb) = (sa as usize, sb as usize);
                                 let k = ws[sb] as usize;
                                 mo[k][sa] += rr;
-                                for (c, &wt) in mw.iter_mut().zip(&wts) {
-                                    if wt != 0. {
-                                        c[k][sa] += rr * wt;
-                                    }
+                                if let Some(w) = &wts {
+                                    add_lanes(&mut mw[k][sa], &w.map(|w| rr * w));
                                 }
                                 continue;
                             }
@@ -516,10 +519,8 @@ impl IntercityApi {
                             let (sa, sb) = (sa as usize, sb as usize);
                             let k = ws[sb] as usize;
                             odc[k][sa] += rr;
-                            for (c, &wt) in odw.iter_mut().zip(&wts) {
-                                if wt != 0. {
-                                    c[k][sa] += rr * wt;
-                                }
+                            if let Some(w) = &wts {
+                                add_lanes(&mut odw[k][sa], &w.map(|w| rr * w));
                             }
                             if !windowed {
                                 st[ia] += rr;
@@ -684,18 +685,14 @@ impl IntercityApi {
                 }
                 let ecol: &[f32] = if kinds.is_empty() { &zero } else { &ecol };
                 let od = &odc[k];
-                let c = com.take(dst, |x| ccol[x]);
+                let c = com.take(dst, |x| [ccol[x]]);
                 // T-4041: the longer trips board first at the planned waits, as their costs have them
-                let a_plain = all.take(dst, |x| ccol[x] + ecol[x]);
-                let a_entry = all.take_entry(dst, |x| od[x]);
+                let a_plain = all.take(dst, |x| [ccol[x] + ecol[x]]);
+                let a_entry = all.take_entry(dst, |x| [od[x]]);
                 let a = a_plain | a_entry;
-                let mut wr = [false; 2];
-                for (i, l) in wl.iter_mut().enumerate() {
-                    wr[i] = l.as_mut().is_some_and(|l| l.take(dst, |_| 0.0) | l.take_entry(dst, |x| odw[i][k][x]));
-                }
-                let r = wr[0] | wr[1];
+                let r = wl.as_mut().is_some_and(|l| l.take(dst, |_| [0.0; WEIGHTS]) | l.take_entry(dst, |x| odw[k][x]));
                 for (i, ea) in ev.iter_mut().enumerate() {
-                    took[i] = ea.as_mut().is_some_and(|ea| ea.take(dst, |x| ec[i][k][x]));
+                    took[i] = ea.as_mut().is_some_and(|ea| ea.take(dst, |x| [ec[i][k][x]]));
                 }
                 // T-1735: the legs to be turned round
                 let mut mirrored = false;
@@ -714,18 +711,15 @@ impl IntercityApi {
                     let (mo, mcc, mecol) = (&mo[k], &mcc[k], &mecol);
                     let at = |v: &[f32], x: usize| v.get(x).copied().unwrap_or(0.);
                     // T-4041, T-1760: mirrored longer trips board at planned waits too, as `all` and `wl` above
-                    let ma_plain = mall.as_mut().is_some_and(|l| l.take(dst, |x| at(mcc, x) + at(mecol, x)));
-                    let ma_entry = mall.as_mut().is_some_and(|l| l.take_entry(dst, |x| mo[x]));
+                    let ma_plain = mall.as_mut().is_some_and(|l| l.take(dst, |x| [at(mcc, x) + at(mecol, x)]));
+                    let ma_entry = mall.as_mut().is_some_and(|l| l.take_entry(dst, |x| [mo[x]]));
                     mirrored |= ma_plain | ma_entry;
-                    mirrored |= mcom.as_mut().is_some_and(|l| l.take(dst, |x| mcc[x]));
-                    let mut ml_entry = false;
-                    for (i, l) in mwl.iter_mut().enumerate() {
-                        ml_entry |= l.as_mut().is_some_and(|l| l.take(dst, |_| 0.0) | l.take_entry(dst, |x| mw[i][k][x]));
-                    }
+                    mirrored |= mcom.as_mut().is_some_and(|l| l.take(dst, |x| [mcc[x]]));
+                    let ml_entry = mwl.as_mut().is_some_and(|l| l.take(dst, |_| [0.0; WEIGHTS]) | l.take_entry(dst, |x| mw[k][x]));
                     mirrored |= ml_entry;
                     m_entry = ma_entry | ml_entry;
                     for (i, ea) in mev.iter_mut().enumerate() {
-                        mtook[i] = ea.as_mut().is_some_and(|ea| ea.take(dst, |x| mec[i][k][x]));
+                        mtook[i] = ea.as_mut().is_some_and(|ea| ea.take(dst, |x| [mec[i][k][x]]));
                         mirrored |= mtook[i];
                     }
                 }
@@ -753,10 +747,8 @@ impl IntercityApi {
                 if c {
                     com.walk(g, dst, sv, None);
                 }
-                for (&took, l) in wr.iter().zip(wl.iter_mut()) {
-                    if let (true, Some(l)) = (took, l.as_mut()) {
-                        l.walk(g, dst, sv, None);
-                    }
+                if let (true, Some(l)) = (r, wl.as_mut()) {
+                    l.walk(g, dst, sv, None);
                 }
                 for (i, ea) in ev.iter_mut().enumerate() {
                     if let (true, Some(ea)) = (took[i], ea.as_mut()) {
@@ -768,7 +760,10 @@ impl IntercityApi {
                 }
                 if mirrored {
                     // (each walks a column of zeros harmlessly where it took none)
-                    for l in [&mut mall, &mut mcom].into_iter().chain(mwl.iter_mut()).chain(mev.iter_mut()).flatten() {
+                    for l in [&mut mall, &mut mcom].into_iter().chain(mev.iter_mut()).flatten() {
+                        l.walk(g, dst, sv, None);
+                    }
+                    if let Some(l) = &mut mwl {
                         l.walk(g, dst, sv, None);
                     }
                 }
@@ -790,20 +785,19 @@ impl IntercityApi {
             st.shrink_to_fit();
         }
         // T-1735: the window's legs turned round
-        if let Some(l) = &mall {
-            mirror_into(g, &l.l, &mut all.l);
-        }
-        if let Some(l) = &mcom {
-            mirror_into(g, &l.l, &mut com.l);
-        }
-        for (l, out) in mwl.iter().zip(wl.iter_mut()) {
-            if let (Some(l), Some(out)) = (l, out.as_mut()) {
-                mirror_into(g, &l.l, &mut out.l);
+        fn turned<const L: usize>(g: &Graph, from: &Option<DestAssign<L>>, out: &mut DestAssign<L>) {
+            for (l, out) in from.iter().flat_map(|a| &a.l).zip(&mut out.l) {
+                mirror_into(g, l, out);
             }
         }
+        turned(g, &mall, &mut all);
+        turned(g, &mcom, &mut com);
+        if let Some(out) = &mut wl {
+            turned(g, &mwl, out);
+        }
         for (i, l) in mev.iter().enumerate() {
-            if let (Some(l), Some(out)) = (l, ev[i].as_mut()) {
-                mirror_into(g, &l.l, &mut out.l);
+            if let (Some(_), Some(out)) = (l, ev[i].as_mut()) {
+                turned(g, l, out);
                 e_used[i] = true;
             }
         }
@@ -816,8 +810,11 @@ impl IntercityApi {
             v[4] += stats[4];
             w.set(v);
         });
-        let e_loads = ev.into_iter().zip(e_used).map(|(a, u)| a.filter(|_| u).map(|a| a.l)).collect();
-        all.l.dropped += dropped;
-        Pass { loads: all.l, c_loads: com.l, r_loads: wl.map(|l| l.map(|l| l.l)), rail, c_rail, c_frac, cor, c_cor, pair_rail, st, xfer, e_loads, e_rail, e_walk_lost, e_frac, rail_d }
+        let one = |[l]: [Loads; 1]| l;
+        let e_loads = ev.into_iter().zip(e_used).map(|(a, u)| a.filter(|_| u).map(|a| one(a.l))).collect();
+        let r_loads = wl.map_or([None, None], |a| a.l.map(Some));
+        let mut loads = one(all.l);
+        loads.dropped += dropped;
+        Pass { loads, c_loads: one(com.l), r_loads, rail, c_rail, c_frac, cor, c_cor, pair_rail, st, xfer, e_loads, e_rail, e_walk_lost, e_frac, rail_d }
     }
 }

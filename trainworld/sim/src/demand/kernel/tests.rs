@@ -1521,11 +1521,12 @@ fn an_inter_city_start_waits_the_planned_wait() {
     let sk = skims(&g, &p);
     let (plain_slow, planned_slow) = (first_two(2.0, 18.0, 60.0).1, first_two(2.0, 18.0, 30.0).1);
     let mut a = DestAssign::new(&g, 0, false);
-    assert!(a.take(1, |x| if x == 0 { 100.0 } else { 0.0 }) && a.take_entry(1, |x| if x == 0 { 100.0 } else { 0.0 }));
+    assert!(a.take(1, |x| [if x == 0 { 100.0 } else { 0.0 }]) && a.take_entry(1, |x| [if x == 0 { 100.0 } else { 0.0 }]));
     a.walk(&g, 1, sk.strategy(sk.slot[1] as usize), None);
     let want = 100.0 * (plain_slow + planned_slow);
-    assert!((a.l.rn_board[4] - want).abs() < 1e-3 && (a.l.rn_board[0] + a.l.rn_board[4] - 200.0).abs() < 1e-3, "{} against {want}", a.l.rn_board[4]);
-    assert!((a.l.seg[4] - want).abs() < 1e-3 && (a.l.board[0] - 200.0).abs() < 1e-3);
+    let [l] = &a.l;
+    assert!((l.rn_board[4] - want).abs() < 1e-3 && (l.rn_board[0] + l.rn_board[4] - 200.0).abs() < 1e-3, "{} against {want}", l.rn_board[4]);
+    assert!((l.seg[4] - want).abs() < 1e-3 && (l.board[0] - 200.0).abs() < 1e-3);
     assert!((planned_board_cost(240.0, 1.0, 1.0, &p) - p.transfer_min - 30.0).abs() < 1e-5);
     // every 10 minutes, then a change onto an hourly line: the change waits 30 as before
     let sk = skims(&build_graph(&common_test_net(&[&[0, 1], &[1, 2]], &[6.0, 1.0], &[2.0, 2.0]), &p), &p);
@@ -1534,6 +1535,37 @@ fn an_inter_city_start_waits_the_planned_wait() {
     assert_eq!(entry(&sk)[2], sk.r[2]);
     assert!(sk.entry.iter().flatten().all(|&(src, _)| src != 0), "only starts on the hourly line are cheaper");
     assert!((entry(&sk)[s + 2] - 17.0).abs() < 1e-4);
+}
+
+/// T-7842: two columns in one walk load as two walks of one column each, to the bit, one of them signed (a lean's),
+/// empty towards a station or starting where the other doesn't. docs/demand-kernel.md "Loading and crowding".
+#[test]
+fn two_lanes_in_one_walk_equal_two_walks() {
+    let p = Params { xfer_walk_m: 2500.0, ..common_test_params() };
+    let g = build_graph(&common_test_net(&[&[0, 1, 2], &[0, 1], &[1, 3]], &[1.0, 1.5, 6.0], &[2.0, 7.0, 3.0]), &p);
+    let sk = skims(&g, &p);
+    let plain = |x: usize, dst: usize| [(3 * x + dst) as f32 * 1.1, if x == 0 { -0.7 } else { 0.0 }];
+    let planned = |x: usize, dst: usize| [if x == 1 { 0.0 } else { 7.3 + x as f32 }, if dst == 2 { 0.0 } else { x as f32 * 0.37 - 0.5 }];
+    let mut both = DestAssign::<2>::new(&g, 0, false);
+    let mut apart = [DestAssign::<1>::new(&g, 0, false), DestAssign::<1>::new(&g, 0, false)];
+    for dst in 0..sk.s {
+        let st = sk.strategy(sk.slot[dst] as usize);
+        let on = |f: [f32; 2], x: usize| if x == dst { [0.0; 2] } else { f };
+        assert!(both.take(dst, |x| on(plain(x, dst), x)) | both.take_entry(dst, |x| on(planned(x, dst), x)));
+        both.walk(&g, dst, st, None);
+        for (i, a) in apart.iter_mut().enumerate() {
+            a.take(dst, |x| [on(plain(x, dst), x)[i]]);
+            a.take_entry(dst, |x| [on(planned(x, dst), x)[i]]);
+            a.walk(&g, dst, st, None);
+        }
+    }
+    for (l, a) in both.l.iter().zip(&apart) {
+        let [a] = &a.l;
+        for (x, y) in [(&l.seg, &a.seg), (&l.board, &a.board), (&l.alight, &a.alight), (&l.rn_board, &a.rn_board), (&l.rn_alight, &a.rn_alight), (&l.entry, &a.entry), (&l.exit, &a.exit)] {
+            assert!(x.iter().any(|v| *v != 0.0) && x == y, "{x:?} {y:?}");
+        }
+        assert_eq!(l.pax_min, a.pax_min);
+    }
 }
 
 /// T-1281: a change through a passage walks the straight line at 2 m/s; between other stations

@@ -181,16 +181,17 @@ pub(super) fn assign_inner(g: &Graph, sk: &Skims, od: &[f32], mut xf: Option<(&X
     let s = sk.s;
     let mut a = DestAssign::new(g, sk.most_change_nodes(), xf.is_some());
     for dst in 0..s {
-        if !a.take(dst, |src| od[src * s + dst]) { continue; }
+        if !a.take(dst, |src| [od[src * s + dst]]) { continue; }
         let slot = sk.slot[dst] as usize;
         if slot == NONE as usize {
-            a.l.dropped += a.taken;
-            note_dropped(dst, a.taken);
+            a.l[0].dropped += a.taken();
+            note_dropped(dst, a.taken());
             continue;
         }
         a.walk(g, dst, sk.strategy(slot), xf.as_mut().map(|(ix, x)| (*ix, &mut **x)));
     }
-    a.l
+    let [l] = a.l;
+    l
 }
 
 #[derive(Default)]
@@ -331,36 +332,37 @@ pub(super) fn board_extra_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &
 
 
 /// `assign`'s work one destination at a time, each destination's strategy handed in (T-761):
-/// destinations taken in station order give `assign`'s loads to the bit.
-pub struct DestAssign {
-    pub l: Loads,
-    pub(super) flow: Vec<f32>,
+/// destinations taken in station order give `assign`'s loads to the bit. `L` columns (lanes) go in one walk, each
+/// with its own loads, those a walk of its own would give, to the bit.
+pub struct DestAssign<const L: usize = 1> {
+    pub l: [Loads; L],
+    pub(super) flow: Vec<[f32; L]>,
     /// T-4041: per station, the riders of the column taken whose first boarding is an inter-city
     /// trip's (`take_entry`), boarded by `Strategy::entry_dep`; empty while none is taken.
-    pub(super) eflow: Vec<f32>,
+    pub(super) eflow: Vec<[f32; L]>,
     // T-176: riders arriving at each station towards this destination, as a list per station
     // and change node (first record, then each record's next): the arriving edge's first slot and
-    // the riders. A station is walked after every node that feeds it, so its list is whole by then.
+    // the riders, all lanes' together. A station is walked after every node that feeds it, so its list is whole by then.
     pub(super) head: Vec<u32>,
     pub(super) rec: Vec<(u32, f32, u32)>,
     pub(super) use_k: Vec<(u32, f32)>,
     pub(super) dep: Vec<(u32, f32)>,
     pub(super) counting: bool,
-    /// The riders the last `take` took (all stations' columns together).
+    /// The riders the last `take` took (all stations' and lanes' columns together).
     pub(super) taken: f64,
     /// Whether the fare curve's extra is put on the loads (`Loads::rn_fare_x`); on by default.
     pub fares: bool,
     fare_work: FareWork,
 }
 
-impl DestAssign {
+impl<const L: usize> DestAssign<L> {
     /// `change_nodes`: the most change nodes of a destination to come (more grows the tables);
     /// `counting`: transfers will be counted.
-    pub fn new(g: &Graph, change_nodes: usize, counting: bool) -> DestAssign {
+    pub fn new(g: &Graph, change_nodes: usize, counting: bool) -> DestAssign<L> {
         let (s, n) = (g.n_st, g.n);
         DestAssign {
-            l: Loads::zero(s, n - s),
-            flow: vec![0f32; n + change_nodes],
+            l: std::array::from_fn(|_| Loads::zero(s, n - s)),
+            flow: vec![[0.0; L]; n + change_nodes],
             eflow: vec![],
             head: if counting { vec![NONE; s + change_nodes] } else { vec![] },
             rec: vec![],
@@ -379,43 +381,26 @@ impl DestAssign {
     /// Take destination `dst`'s column of the OD, `col(src)` riders from each station; false
     /// when nobody rides there (there is nothing to walk).
     #[inline(always)]
-    pub fn take(&mut self, dst: usize, col: impl Fn(usize) -> f32) -> bool {
-        let s = self.l.entry.len();
-        self.flow.fill(0.0);
+    pub fn take(&mut self, dst: usize, col: impl Fn(usize) -> [f32; L]) -> bool {
+        self.flow.fill([0.0; L]);
         self.eflow.clear();
-        let mut total = 0.0;
-        for src in 0..s {
-            let v = col(src);
-            self.flow[src] = v;
-            self.l.entry[src] += v;
-            total += v;
-        }
-        self.l.exit[dst] += total;
-        self.taken = total as f64;
-        total != 0.0
+        self.taken = 0.0;
+        let Self { l, flow, taken, .. } = self;
+        take_column(l, flow, taken, dst, col)
     }
     /// T-4041: add to the column `take` took towards `dst` the inter-city trips `col(src)`, whose
     /// first boarding is at the planned waits (`Strategy::entry_dep`); false when it adds none.
-    pub fn take_entry(&mut self, dst: usize, col: impl Fn(usize) -> f32) -> bool {
-        let s = self.l.entry.len();
-        self.eflow.resize(s, 0.0);
-        let mut total = 0.0;
-        for src in 0..s {
-            let v = col(src);
-            self.eflow[src] += v;
-            self.l.entry[src] += v;
-            total += v;
-        }
-        self.l.exit[dst] += total;
-        self.taken += total as f64;
-        total != 0.0
+    pub fn take_entry(&mut self, dst: usize, col: impl Fn(usize) -> [f32; L]) -> bool {
+        self.eflow.resize(self.l[0].entry.len(), [0.0; L]);
+        let Self { l, eflow, taken, .. } = self;
+        take_column(l, eflow, taken, dst, col)
     }
     /// Walk the column taken towards `dst` along its strategy.
     pub fn walk(&mut self, g: &Graph, dst: usize, st: Strategy, xf: Option<(&XferIndex, &mut [f32])>) {
         let (s, n) = (g.n_st, g.n);
         let np = st.change.len();
         if self.flow.len() < n + np {
-            self.flow.resize(n + np, 0.0);
+            self.flow.resize(n + np, [0.0; L]);
         }
         if self.counting {
             if self.head.len() < s + np {
@@ -432,13 +417,15 @@ impl DestAssign {
             st.fold_start(&mut self.eflow);
             // (the fares below spread an inter-city start's along the plain strategy: a lie in where
             // income lands, not in what a trip pays)
-            for (f, e) in self.flow.iter_mut().zip(self.eflow.iter_mut()) {
-                *f += *e;
+            for (f, e) in self.flow.iter_mut().zip(&self.eflow) {
+                add_lanes(f, e);
             }
         }
         if self.fares && FareWork::needed(g) {
             let flow = &self.flow;
-            self.fare_work.spread(g, st, dst, |src| flow[src], xf.is_some(), &mut self.dep, &mut self.l.rn_fare_x, &mut self.l.rn_base_x);
+            for (i, l) in self.l.iter_mut().enumerate() {
+                self.fare_work.spread(g, st, dst, |src| flow[src][i], xf.is_some(), &mut self.dep, &mut l.rn_fare_x, &mut l.rn_base_x);
+            }
         }
         if entering {
             self.board_entries(g, st);
@@ -450,9 +437,7 @@ impl DestAssign {
             _ => unreachable!("a destination's ids in two widths"),
         }
     }
-}
 
-impl DestAssign {
     /// T-4041: the inter-city starts in `eflow` (also in `flow`) boarded where the strategy's
     /// planned-wait departures differ from its own, as the walk boards a station's riders.
     fn board_entries(&mut self, g: &Graph, st: Strategy) {
@@ -462,23 +447,26 @@ impl DestAssign {
             NodeIds::Long(x) => x[v].ix(),
         };
         for v in st.entry_dep.st.iter() {
-            let f = std::mem::take(&mut self.eflow[v]);
-            if f == 0.0 {
+            let f = std::mem::replace(&mut self.eflow[v], [0.0; L]);
+            if f == [0.0; L] {
                 continue;
             }
-            self.flow[v] -= f;
-            self.l.board[v] += f;
+            add_lanes(&mut self.flow[v], &f.map(|f| -f));
+            for (l, f) in self.l.iter_mut().zip(f) {
+                l.board[v] += f;
+            }
             for (r, sh) in st.entry_dep.of(v).unwrap() {
-                let x = f * sh;
-                self.l.rn_board[r] += x;
+                let x = f.map(|f| f * sh);
                 let nx = next(s + r);
-                if nx >= s && nx < g.n {
-                    self.flow[s + r] += x;
-                } else {
-                    // a boarding rides a stop first (T-1055)
-                    self.flow[g.rn_next[r] as usize] += x;
-                    self.l.seg[r] += x;
-                    self.l.pax_min += (x * g.rn_ride[r]) as f64;
+                let rides = nx >= s && nx < g.n;
+                // a boarding rides a stop first (T-1055)
+                add_lanes(&mut self.flow[if rides { s + r } else { g.rn_next[r] as usize }], &x);
+                for (l, x) in self.l.iter_mut().zip(x) {
+                    l.rn_board[r] += x;
+                    if !rides {
+                        l.seg[r] += x;
+                        l.pax_min += (x * g.rn_ride[r]) as f64;
+                    }
                 }
             }
         }
@@ -486,8 +474,34 @@ impl DestAssign {
     }
 }
 
+#[inline(always)]
+pub(crate) fn add_lanes<const L: usize>(a: &mut [f32; L], b: &[f32; L]) {
+    for k in 0..L {
+        a[k] += b[k];
+    }
+}
+
+/// A column of riders by station, each lane's own, added to `flow` and to the lanes' entries and exits.
+#[inline(always)]
+fn take_column<const L: usize>(l: &mut [Loads; L], flow: &mut [[f32; L]], taken: &mut f64, dst: usize, col: impl Fn(usize) -> [f32; L]) -> bool {
+    let mut total = [0.0; L];
+    for src in 0..l[0].entry.len() {
+        let v = col(src);
+        add_lanes(&mut flow[src], &v);
+        add_lanes(&mut total, &v);
+        for (l, v) in l.iter_mut().zip(v) {
+            l.entry[src] += v;
+        }
+    }
+    for (l, t) in l.iter_mut().zip(total) {
+        l.exit[dst] += t;
+        *taken += t as f64;
+    }
+    total != [0.0; L]
+}
+
 /// One destination's part of `assign_inner`: its flows walked back along the settle order.
-pub(super) struct DestWalk<'a> {
+pub(super) struct DestWalk<'a, const L: usize> {
     pub(super) g: &'a Graph,
     pub(super) s: usize,
     pub(super) n: usize,
@@ -495,8 +509,8 @@ pub(super) struct DestWalk<'a> {
     pub(super) bits: &'a [u64],
     pub(super) cn: &'a ChangeNodes,
     pub(super) sh: &'a Shares,
-    pub(super) flow: &'a mut [f32],
-    pub(super) l: &'a mut Loads,
+    pub(super) flow: &'a mut [[f32; L]],
+    pub(super) l: &'a mut [Loads; L],
     pub(super) head: &'a mut [u32],
     pub(super) rec: &'a mut Vec<(u32, f32, u32)>,
     pub(super) use_k: &'a mut Vec<(u32, f32)>,
@@ -570,7 +584,7 @@ fn put_shares(g: &Graph, sh: &Shares, v: usize, dep: &mut Vec<(u32, f32)>) {
     }
 }
 
-impl DestWalk<'_> {
+impl<const L: usize> DestWalk<'_, L> {
     #[inline(always)]
     pub(super) fn run<I: Id>(&mut self, next: &[I], order: &[I]) {
         let DestWalk { g, s, n, dst, bits, cn, sh, ref mut flow, ref mut l, ref mut head, ref mut rec, ref mut use_k, ref mut dep, ref mut xf } = *self;
@@ -578,27 +592,30 @@ impl DestWalk<'_> {
         for &v in order.iter().skip(1).rev() {
             let v = v.ix();
             let f = flow[v];
-            if f == 0.0 { continue; }
+            if f == [0.0; L] { continue; }
             if v < s || v >= n {
                 // a station, or a change node boarding at its station (head slot s + k)
                 let st = departures(g, bits, cn, sh, v, dep);
                 let hx = if v < s { v } else { s + v - n };
                 let sum: f32 = dep.iter().map(|x| x.1).sum();
                 if sum == 0.0 { continue; }
-                l.board[st] += f;
+                for (l, f) in l.iter_mut().zip(f) {
+                    l.board[st] += f;
+                }
                 for &(e, a) in dep.iter() {
                     let to = g.adj_to[e as usize] as usize;
-                    let share = f * a / sum;
-                    l.rn_board[to - s] += share;
+                    let r = to - s;
+                    let share = f.map(|f| f * a / sum);
                     let nx = next[to].ix();
-                    if nx >= s && nx < n {
-                        flow[to] += share;
-                    } else {
-                        // riders on board leave here, but a boarding rides a stop first (T-1055)
-                        let r = to - s;
-                        flow[g.rn_next[r] as usize] += share;
-                        l.seg[r] += share;
-                        l.pax_min += (share * g.rn_ride[r]) as f64;
+                    let rides = nx >= s && nx < n;
+                    // riders on board leave here, but a boarding rides a stop first (T-1055)
+                    add_lanes(&mut flow[if rides { to } else { g.rn_next[r] as usize }], &share);
+                    for (l, x) in l.iter_mut().zip(share) {
+                        l.rn_board[r] += x;
+                        if !rides {
+                            l.seg[r] += x;
+                            l.pax_min += (x * g.rn_ride[r]) as f64;
+                        }
                     }
                 }
                 if head.get(hx).is_some_and(|&h| h != NONE) {
@@ -623,19 +640,23 @@ impl DestWalk<'_> {
             } else {
                 let to = next[v].ix();
                 if to >= end { continue; }
-                flow[to] += f;
+                add_lanes(&mut flow[to], &f);
                 if to >= s && to < n {
-                    l.seg[v - s] += f;
-                    l.pax_min += (f * g.rn_ride[v - s]) as f64;
+                    for (l, f) in l.iter_mut().zip(f) {
+                        l.seg[v - s] += f;
+                        l.pax_min += (f * g.rn_ride[v - s]) as f64;
+                    }
                 } else {
                     // Walking transfers alight at the route node's station, not the walk's end.
-                    l.alight[g.rn_station[v - s] as usize] += f;
-                    l.rn_alight[v - s] += f;
+                    for (l, f) in l.iter_mut().zip(f) {
+                        l.alight[g.rn_station[v - s] as usize] += f;
+                        l.rn_alight[v - s] += f;
+                    }
                     let (st, hx) = if to < s { (to, to) } else { (cn.station(to - n), s + to - n) };
                     if st != dst {
                         if let Some((ix, _)) = xf.as_ref() {
                             let e = (g.adj_off[v] as usize..g.adj_off[v + 1] as usize).find(|&e| g.adj_to[e] as usize == st).unwrap();
-                            rec.push((ix.at[e], f, head[hx]));
+                            rec.push((ix.at[e], f.iter().sum(), head[hx]));
                             head[hx] = (rec.len() - 1) as u32;
                         }
                     }

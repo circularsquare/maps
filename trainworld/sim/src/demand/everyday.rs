@@ -498,13 +498,6 @@ const LANES: usize = 8;
 type Lanes = [f32; LANES];
 const ZERO: Lanes = [0.0; LANES];
 
-#[inline(always)]
-fn add_lanes(a: &mut Lanes, b: &Lanes) {
-    for k in 0..LANES {
-        a[k] += b[k];
-    }
-}
-
 /// Each purpose's station-pair trips by destination station (T-433): for kind k and destination
 /// b, entries `off[k][b]..off[k][b + 1]` of `src[k]` and `trips[k]`, origins ascending. `off[k]` is
 /// empty for a kind with no trips.
