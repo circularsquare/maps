@@ -17,7 +17,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 
 | What | Where it is | My next step |
 |---|---|---|
-| **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | landing 1 building (agent t7868) | none; landing 2, joining saves already cut on load, checked and handed over 12-25, after landing 1 |
+| **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | landing 1 building (agent t7868) | none; landing 2, joining saves already cut on load, checked, goes into 0.5.2 right after landing 1 |
 | **T-7864**: a click with exact stops changes one stop; ends where trains turn | plan passed its third check, handed over 12-25; two landings after T-7863, both in one release | none; look at her Krakow line's ends when landing 2 is in |
 | **T-7863**: exact stops on a loop | planned and checked, after T-7764 | none |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
