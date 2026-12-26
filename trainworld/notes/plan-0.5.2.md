@@ -96,11 +96,12 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 - Memory, 0.5.2 against live, each measured once the same way (both stamped NOISY for time): big save 5,524 MB at most (5,685), settled 5,114 (5,216), 109 MB down (110); typical 1,711 (1,968), 60 MB down (62).
 - Live 0.5.1.1 against the release sim, every line's real route (41 saves, 1,962 lines; scratch/livevsnew/rel052-longer.txt, 12-26 13:14): none broken in only one of them. Longer: only game-day-324 line 125 (161.8 > 162.7 km) and 33 (198.2 > 198.4). Much shorter: polska 24, 25, 54, game-day-324 16 and 76, New York day 1 line 2. Tarnow - Kielce is no longer longer.
 
-**Running or waiting**
+**Published 12-26 15:24** on Anita's "i think we can go ahead": commit ef1135a2e, build my4usnvj (artifacts/trainworld/publish/20261225-120044-r2/dist, the same game as the tested build but for the build number and the privacy page's date), data folder v0.5.2 on R2 (every upload check passed), website 4ad6e8a, open source copy 76d525c.
+
+**Left**
+- [ ] `deploy.py --verify --page --version v0.5.2` once the live page switches (rel052/verify.log), then `freeze.py keep 20261225-120044 --off`.
+- [ ] Merge tw/rel052 back, `perf_bench.mjs published`, release-findings.md, release-timings.md (landing agent).
 - [ ] Held saves `--detours` review (doesn't block).
-- [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; the server keeps 7 off-site backups, as the page says (read 12-26, `BACKUP_KEEP=7`).
 - Station tool without its trip count (Anita on 8800, 12-26): the count's code is as in 0.5.1.1; T-7922, the update after. Holds 0.5.2 only if she says the count stays away after trips are calculated and the map is still.
-- [ ] Opening three old saves (polska, game-day-324, Korea), live against the release build, one at a time, nothing else running. 12-25 on a development build: 35 > 51 s, 191 > 307 s, 310 > 505 s, which proves nothing. Slower on the release build too: find out why before asking for the yes.
-- [ ] Afghanistan's trips to other zones were up 20-30% in freeze 20261224-142150: if the final freeze still shows it, say so to players.
-- [ ] Her yes (no playtest list, she said so 12-26). Then deploy, website push, `--verify`, open-source export, merge tw/rel052 back.
-- [ ] World data gets "commit chosen" when the checks using the main tree's WASM are through, "timings are through" after the three old saves.
+- Opening old saves, live against the release build (rel052/firstopen-*.log), until trips are calculated: polska 96.6 > 88.8 s, Korea 394.5 > 387.5 s, both "same". game-day-324: first run 313 > 259 s, its timed run still going at 15:30.
+- [ ] World data: has "commit chosen"; "timings are through" after game-day-324.
