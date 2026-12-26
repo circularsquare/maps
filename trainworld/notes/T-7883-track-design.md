@@ -13,7 +13,8 @@ Other `is_bus()` readers ask something else (a route with no track, a bus's size
 ## The track
 
 - **Kind** Cable, its own join group, platform 20 m, always at +1, 21.6 km/h, drawn as two parallel cables, looking like double track zoomed in (hers, 12-26), but **one track** in the sim. Two tracks would need a crossover at each end and bring the end-turn rules back.
-- **A tower is a bend inside one piece**, never a node: ends that meet at a node must line up, so a cable couldn't turn there. Stations stand inside a piece without splitting it, as rail ones do. Clicked towers are the saved bends; the ones in between come from the length and the ground and are never saved.
+- **A tower is a bend inside one piece**, never a node: ends that meet at a node must line up, so a cable couldn't turn there. Stations stand inside a piece without splitting it, as rail ones do. Clicked towers are the saved bends; the ones in between (at most 300 m apart on any ground) come from the length and are never saved. Farther apart in mountains was dropped 12-26: she doubted it was realistic, and real ones agree with her
+  (Doppelmayr's usual range is 150 to 300 m; Genting Skyway, in mountains, averages about 160 m: 3,380 m on 22 towers. Longer spans exist where a cable crosses a valley.)
 - **A turn over 7 degrees** is a slow stretch, 15 m either side at 2 m/s, through `geom::cap_limits` (*seen*), which already does this for wrong-way track. In `edge_limits`, and in the drawing previews, which call `geom::limits` themselves.
 - **Levels**: a highest level beside `lowest_level` in the track table. **Water**: `WATER_SPAN_MAX`, one 30 km number today (*seen*), becomes a column: 1 km for a cable.
 - **Crossing other track** is always fine: one early return in `find_crossings`, one where new track is raised over old (wasm/bridges.rs `flat_spans`), and beside.rs near 685 to be read.
@@ -41,8 +42,8 @@ The drawing tool, dragging bends, the station tool and its key 2, blueprint and 
 | | What | Player sees |
 |---|---|---|
 | 1 (T-7883) | The kind, the cabin's row, `holds_track()`, crossing, level and water rules, the save bit; the trial above as its test; the departures measured | nothing |
-| 2 | Towers: spacing by ground, the price (US$6M a km and US$0.8M a tower, mine, for her to see), slow turns | nothing |
-| 3 | Drawing: two parallel cables a cabin's width apart when zoomed in, towers, cabins, stations | nothing |
+| 2 | Towers: spacing, the price (US$7M a km, the same on any ground, and US$0.8M a tower, mine, for her to see), slow turns | nothing |
+| 3 | Drawing: two parallel cables a cabin's width apart when zoomed in, towers, cabins, stations. **Cabins seen slowing down through a station, and going round from one cable to the other at the end stations** (hers, 12-26). Real ones creep through at 0.25 m/s and go round a big wheel. With 40 s in a station and a cabin every 12 s, three or four are inside at once, so they creep one behind another and never stand on the same spot: the drawn place follows from the arrival and departure times, which don't change | nothing |
 | 4 | The Cable car button behind `nextRules()`, a tower a click, key 2 snapping to towers, lists, icon, text | under `?channel=next` |
 | 5 | The trip model: a cabin isn't a bus, no fans | under `?channel=next` |
 | 6 | Docs and wiki | the wiki |
