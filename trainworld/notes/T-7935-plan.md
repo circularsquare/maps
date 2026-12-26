@@ -3,6 +3,13 @@
 Written 2026-12-26 by the track lead, from the code on master 490907d5a. Counts are from tree t7777c's build. T-7935-check.md's fixes are in. Three landings, each useful alone. **Landing 1 first: it is the biggest and helps every edit of track.**
 G = billion WASM instructions; on Connor's Boston about 10 G is a second.
 
+## Answers while landing 1 was built (12-26, by reading tree t7935's diff)
+
+1. **Not counting stations only on a run short enough to be a loop (`loop_room`) is right**; the plan's "along a loop run" was too wide. One-way track and splits are fine: where `on_loop` holds for a node station, nothing double lies beyond its pieces, so the run is that one piece, and a through station's run is at most its reach plus the run-out, inside `loop_cap(1)`. Two changes make it hold in every case:
+   - `passing_loop_end` asks every platform that reaches a piece (`platforms_on`), so also one that hangs over from another loop across a short single. Then it can be true on a run of any length. Ask only the stations standing on the run (`stops_cut_on`). This can change an answer in that one shape: compare old and new for every double piece on the two big saves and the held saves. Any difference: stop and report it.
+   - `beside_nodes` tests `edge_recs.n() == 2` and `built_tracks == 2`, while `on_loop` counts `line_slots`. A double with a third, unjoined track is missed. Use `line_slots(y, built).len() == 2` for both.
+2. **Step 1 stays.** The case that needs it: the edit makes the run too long to be a loop, so `loop_room` is empty just when the loop's turn goes away. The scene: single S, then a loop of two pieces met by a plain joint, **two** stations on the piece next to S, the far end a track end. Draw a long double on from the far end, so the run is over `loop_cap(2)`. Lay it all as blueprint, or construct the new double too, since a built loop keeps its turn until then. The edit touches the far piece and the joint, not the near piece or its stations. From the joint the walk meets two stations and stops, and S keeps a turn it no longer has. With one station the walk still gets there, so one doesn't show it.
+
 ## What the click does, counted
 
 Line 50 at 4991, Auto-build on: **211 G, 22 s**. The result is right and stays: 5 crossovers laid.
