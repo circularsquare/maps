@@ -18,7 +18,7 @@ For place or zone i in country A and j in country B, a weekday, `s` the income f
 1. **Nearby** = `g_i` x `near_open_i` x ground(d) x `a_j`. `g_i`, ground and `a_j` are the domestic ones. `near_open_i` is the one correction: domestic
    shares a person's nearby pot over the people around them with foreigners at a reduced weight; for "no border" they count whole. It is
    (that reduced sum) / (the plain sum) at the place's centre: the middle person's is 0.93, one in twenty is under 0.44, the least about 0.04 (Dominica).
-2. **Faraway** = people x `fx_i` x fade-in(d) x d^-1.4 x `ta_j` x `tx_j`. `fx_i` = W x s x (i's regional income factor) x F_i / Q_i: domestic's own function
+2. **Faraway** = people x `fx_i` x fade-in(d) x d^-1.4 x `ta_j` x `tx_j`. `fx_i` = W x s x (i's regional income factor, `makes_abroad`: section F) x F_i / Q_i: domestic's own function
    (`fh`) with "the country" being the whole world, **and with Q_i summing `ta_j x tx_j`, not `ta_j` alone**, so a person's faraway trips still add up to the pot. W is domestic's fitted 5.51 per 1,000 a
    weekday; **domestic's final tune must stay out of it**, or "no border", the lift and the targets held at no border all rise by it.
    `tx_j` = B's people x s / the sum of `ta` over B, the same for every place of B until holiday places go in: density moves trips inside a country and never adds any to it (her call), and a country draws by
@@ -156,6 +156,9 @@ Built in the switch days' one tree, after T-7600 C, income by region and visitor
 - T-7600 B's function (the four numbers of a zone or place for a domestic or an abroad pair) answers for an abroad pair: leaving nearby `g x near_open`, leaving faraway `pop`, arriving nearby `a`, arriving faraway `ta`. Everything about visitors from abroad, rooms and list, is in `tx`; F works it out with `extras()` (`market_zones.py`, H2's), and no file stores the extras.
 - **The 0.3 on nearby trips abroad** is one constant in the rule, beside W and the 1.4 (`longhaul.json`, copied into the registry's rule), read by Rust, `marketRule.ts`, `longtrip_fit.py` and `border_fit.py`, so fit and game can't differ; required, no default. Most readers get it where they get the border number (`pair_trip_rule`, `rule_b`, `TripPrep::factors`, `pairFactors`, `Market.directed`). **One works its trips out by itself and has to be changed by hand: `free` in `marketRule.ts#workSums`** (the country view's trips over each border), which `t1148` doesn't test. It applies to every pair of two countries, closed ones too, in near totals, zone pairs and solved pairs alike; commutes and everyday trips never take it.
 - The pair's faraway factor abroad is `fx x tx x` fade-in `x d^-1.4`, the expression T-7600 C wrote for domestic with `fh`. Both kinds then use one curve: `domestic_fall` stays as the one power.
+- **Income by region is `makes_abroad`** in `pipeline/place_income.csv` (`T-7600-income.md`, step 2 of the switch, adds the table): (residents' income / the country's average)^0.7, mean 1 over each country's people. It multiplies `fx` through `far_rate`'s argument `makes`.
+  Not the column `makes`, which is for `fh`: its mean is weighted by faraway domestic trips and would raise trips abroad (Honduras about 20%, Hungary 13%). A place with no line takes its nearest listed neighbor's in the same country, by step 2's lookup, which has to answer for this column too.
+  `border_fit.py#field_legs` works `fx` out by itself and passes the same number from the same lookup, or fit and game differ; a test holds its `fx` equal to the rows' (to the digits a row keeps).
 - The border number comes from the table, in Rust and `marketRule.ts`. A closed border's long trips come from the table too; commutes and everyday trips across it stay 0.
 - Refused at load: a rule without the table, a row without `near_open`, `fx` or `tx`. No fallback, or a wrong curve would load quietly.
 Run 2, pipeline and text: `assign_places` writes the table into the rule; the rows step writes `fx`, `tx`; docs, wiki, changelog, tests; **and everything that reads what run 1 deletes, in the same landing**, or every world run fails:
@@ -185,7 +188,7 @@ moves W, so compare trips. Both can run on the tree's rows because A3 takes noth
   Bahrain, Macau to China, Kinshasa to Brazzaville, Lesotho to South Africa and Cambodia to Vietnam, any gap over 30% explained; every target into Nigeria, Iceland and Palestine at most its unscaled figure x the built share; the table under "What it gives" printed again, with nothing in it a player would call obviously wrong.
 - **D**: 5 typed in a sandbox holds, survives save and reload, passes the shared-save check; undo then redo returns to it after 3 s.
 - **F**, in the tree, new rows against step 3's:
-  1. domestic equal to the digit (`cmp_rows.py`'s domestic side, from the T-7600 session);
+  1. domestic equal to the digit (`artifacts/trainworld/scratch/t7600/s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows> domestic`; rule keys F deletes are printed, not failed);
   2. every pair over 100 a day within 5% of the trips of F's own fit in the tree (not A3's), **read from the game on the average day**, the world within 2%; Lesotho to South Africa and Cambodia to Vietnam by name. The cut at 0.01 is in the fit, so it excuses nothing;
   3. Cairo to Tokyo and Dhaka to China under a tenth of today's;
   4. `t1148` passes (the app's copy), `longtrip_fit.py --check`, `market_check.py`;
