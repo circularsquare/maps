@@ -71,7 +71,7 @@ pub fn run_stop_nodes(d: &LineData) -> [Vec<u32>; 2] {
     stop_nodes_of(&d.runs, d.one_way)
 }
 
-pub(super) fn stop_nodes_of(runs: &Runs, one_way: bool) -> [Vec<u32>; 2] {
+pub(in crate::track) fn stop_nodes_of(runs: &Runs, one_way: bool) -> [Vec<u32>; 2] {
     let is_loop = exact_closed(&runs[0]);
     let r0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
     let r1 = if is_loop && one_way {

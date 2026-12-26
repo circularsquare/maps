@@ -7,6 +7,7 @@
 use super::compile::{WAY_AB, WAY_BA};
 use super::geom;
 use super::net::{path_edge, path_key, Network, PathEntry, StopRules};
+use super::runs::{both_stands, Stand};
 
 /// Most waypoints one hop goes through.
 pub const MAX_HOP_VIAS: usize = 4;
@@ -268,13 +269,14 @@ impl Network {
         Some((i, Via { hop: (st[k], st[k + 1]), hop_idx: k as u32, s, ..*v }))
     }
 
-    /// Where the rows `st` of a run stopping at `own` stand on its path `p` (`match_rows`).
-    fn rows_at(&self, st: &[u32], own: &[u32], p: &[PathEntry], rules: StopRules) -> Option<Vec<usize>> {
+    /// Where the rows `st` of run `rules.run` stand on its path `p` (`match_rows`), its line's own stops at `stands`.
+    fn rows_at(&self, st: &[u32], stands: &[Vec<Stand>; 2], p: &[PathEntry], rules: StopRules) -> Option<Vec<usize>> {
         if st.len() < 2 || p.is_empty() {
             return None;
         }
-        let sn = self.stop_nodes_for(p, own);
-        self.match_rows(&sn.nodes, st, own, &self.stop_turns(&sn, p), rules, &sn.arr).map(|m| m.0)
+        let own: Vec<u32> = stands[usize::from(rules.run)].iter().map(|s| s.node).collect();
+        let sn = self.stop_nodes_for(p, &own);
+        self.match_rows(&sn.nodes, st, stands, &self.stop_turns(&sn, p), rules, &sn.arr).map(|m| m.0)
     }
 
     /// Put each waypoint of `d` on the hop its run's path passes it in, once `stops` and `back` list their stops in
@@ -284,8 +286,9 @@ impl Network {
             return;
         }
         let own = super::net::run_stop_nodes(d);
-        let fwd = self.rows_at(&super::runs::run_nodes(&d.runs, &d.stops, 0), &own[0], &d.path, rules).map(|at| (&d.stops, &d.path, at));
-        let back = d.back.as_ref().and_then(|b| Some((&b.stops, &b.path, self.rows_at(&b.stops, &own[1], &b.path, rules.for_run(1))?)));
+        let stands = both_stands(&d.runs, d.one_way);
+        let fwd = self.rows_at(&super::runs::run_nodes(&d.runs, &d.stops, 0), &stands, &d.path, rules).map(|at| (&d.stops, &d.path, at));
+        let back = d.back.as_ref().and_then(|b| Some((&b.stops, &b.path, self.rows_at(&b.stops, &stands, &b.path, rules.for_run(1))?)));
         let runs = [fwd, back];
         let e = self.shunt_m(&own);
         d.vias = d.vias.iter().map(|v| {
@@ -328,8 +331,8 @@ impl Network {
             let runs_once = self.line_runs_once(l);
             let (stops, path) = (self.line_stops(l), self.line_path(l));
             let fwd_nodes = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
-            let own = self.line_run_stops(l);
-            let fwd = self.rows_at(&fwd_nodes, &own[0], path, self.line_rules(l)).map(|at0| {
+            let (own, stands) = (self.line_run_stops(l), self.line_stands(l));
+            let fwd = self.rows_at(&fwd_nodes, &stands, path, self.line_rules(l)).map(|at0| {
                 let st0 = if fwd_nodes.len() == stops.len() { stops.to_vec() } else { fwd_nodes };
                 (st0, path.to_vec(), at0)
             });
@@ -337,7 +340,7 @@ impl Network {
                 .then(|| self.back_run(l))
                 .flatten()
                 .and_then(|(bs, bp)| {
-                    let at1 = self.rows_at(&bs, &own[1], &bp, self.line_rules(l).for_run(1))?;
+                    let at1 = self.rows_at(&bs, &stands, &bp, self.line_rules(l).for_run(1))?;
                     Some((bs, bp, at1))
                 });
             let runs = [fwd, back];
@@ -406,12 +409,12 @@ impl Network {
         }
         let (stops, path) = (self.line_stops(l), self.line_path(l));
         let fwd = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
-        let own = self.line_run_stops(l);
-        let Some(at0) = self.rows_at(&fwd, &own[0], path, self.line_rules(l)) else {
+        let (own, stands) = (self.line_run_stops(l), self.line_stands(l));
+        let Some(at0) = self.rows_at(&fwd, &stands, path, self.line_rules(l)) else {
             return vias.iter().copied().filter(|v| self.via_live(v)).collect();
         };
         let back = (!self.line_runs_once(l)).then(|| self.back_run(l)).flatten().and_then(|(bs, bp)| {
-            let at1 = self.rows_at(&bs, &own[1], &bp, self.line_rules(l).for_run(1))?;
+            let at1 = self.rows_at(&bs, &stands, &bp, self.line_rules(l).for_run(1))?;
             Some((bs, bp, at1))
         });
         let e = self.shunt_m(&own);

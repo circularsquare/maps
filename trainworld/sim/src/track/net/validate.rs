@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::derived::DEntry;
-use crate::track::runs::{run_visits, serve_walk, stand_list, Visits};
+use crate::track::runs::{both_stands, run_visits, serve_walk, stand_list, Stand, Visits};
 use crate::track::shunt::Reversal;
 
 /// `match_rows`' answer for a run: each row's place among its path's nodes, and whether the run stops there.
@@ -605,9 +605,9 @@ impl Network {
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
     /// non-busway tracks open to the line (`tram`: line has a tram stop), consecutive entries step on or reverse in a
     /// shunt `shunt_m` in, ends match, and the stops it makes match the path under `rules`. `stops` are the line's rows for this run,
-    /// `own` the ones it makes (`run_stop_nodes`); it may pass the rest by. Returns the path's nodes and `match_rows`' answer.
+    /// `stands` the ones each run makes (`both_stands`); it may pass the rest by. Returns the path's nodes and `match_rows`' answer.
     #[allow(clippy::too_many_arguments)]
-    fn check_run(&self, l: u32, stops: &[u32], own: &[u32], path: &[PathEntry], rules: StopRules, tram: bool, shunt_m: f64) -> Result<(Vec<u32>, Placed), Issue> {
+    fn check_run(&self, l: u32, stops: &[u32], stands: &[Vec<Stand>; 2], path: &[PathEntry], rules: StopRules, tram: bool, shunt_m: f64) -> Result<(Vec<u32>, Placed), Issue> {
         // T-4374: each problem with the stops is its own issue, so a refusal says which
         if let Some(&s) = stops.iter().find(|&&s| !self.node_ok(s) || self.platform_len(s) == 0) {
             return Err(Issue::StopNotStation { line: l, node: s });
@@ -634,7 +634,8 @@ impl Network {
         if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
         }
-        if self.shunt_short(shunt_m, own, path).is_some() {
+        let own: Vec<u32> = stands[usize::from(rules.run)].iter().map(|s| s.node).collect();
+        if self.shunt_short(shunt_m, &own, path).is_some() {
             return Err(Issue::LinePath { line: l });
         }
         let mut nodes = Vec::with_capacity(path.len() + 1);
@@ -643,8 +644,8 @@ impl Network {
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::StopsOffPath { line: l });
         }
-        let turns = self.stop_reversals(own, path);
-        let Some(at) = self.match_rows(&nodes, stops, own, &turns, rules, path) else {
+        let turns = self.stop_reversals(&own, path);
+        let Some(at) = self.match_rows(&nodes, stops, stands, &turns, rules, path) else {
             return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
         Ok((nodes, at))
@@ -663,8 +664,9 @@ impl Network {
         let fwd = crate::track::runs::run_nodes(runs, stops, 0);
         let tram = self.stops_tram(stops) || self.stops_tram(&fwd) || back.is_some_and(|k| self.stops_tram(&k.stops));
         let own = super::cycle::stop_nodes_of(runs, once);
+        let stands = both_stands(runs, once);
         let e = self.shunt_m(&own);
-        let (nodes, at) = self.check_run(l, &fwd, &own[0], path, rules, tram, e)?;
+        let (nodes, at) = self.check_run(l, &fwd, &stands, path, rules, tram, e)?;
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
         if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
             return Err(Issue::LinePath { line: l });
@@ -676,7 +678,7 @@ impl Network {
             let Some(k) = back else {
                 return Err(if closed { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
             };
-            let back_at = match self.check_run(l, &k.stops, &own[1], &k.path, rules, tram, e) {
+            let back_at = match self.check_run(l, &k.stops, &stands, &k.path, rules.for_run(1), tram, e) {
                 Ok((_, back_at)) => back_at,
                 Err(err) => return Err(if closed { Issue::NoLapBack { line: l } } else { err }),
             };

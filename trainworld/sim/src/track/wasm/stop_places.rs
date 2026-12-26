@@ -124,6 +124,7 @@ fn loop_lap_insert(net: &Network, d: &LineData, station: u32) -> Option<Runs> {
     let back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
     let mut runs = d.runs.clone();
     let mut added = 0;
+    let stands = crate::track::runs::both_stands(&d.runs, d.one_way);
     for (r, p) in [(0, d.path.as_slice()), (1, back)] {
         if runs[r].len() < 2 || p.is_empty() || !net.path_runs(p) || !crate::track::runs::path_stands(net, p, station) {
             continue;
@@ -131,7 +132,8 @@ fn loop_lap_insert(net: &Network, d: &LineData, station: u32) -> Option<Runs> {
         let own: Vec<u32> = runs[r].iter().map(|s| s.node).collect();
         let sn = net.stop_nodes_for(p, &own);
         let turns = net.stop_turns(&sn, p);
-        let Some((at, _)) = net.match_run(&sn.nodes, &own, &turns, crate::track::net::StopRules::NONE, &sn.arr) else {
+        let rules = crate::track::net::StopRules { vias: &d.vias, run: r as u8, ..crate::track::net::StopRules::NONE };
+        let Some((at, _)) = net.match_rows(&sn.nodes, &own, &stands, &turns, rules, &sn.arr) else {
             continue;
         };
         if let Some(gap) = (0..own.len() - 1).find(|&g| {

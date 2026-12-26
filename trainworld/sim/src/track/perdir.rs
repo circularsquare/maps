@@ -10,6 +10,7 @@ use std::f64::consts::PI;
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::complexes::ComplexesOnce;
 use super::net::{match_stops, path_dir, path_edge, Network, RoutedBack, StopRules};
+use super::runs::{both_stands, serve_walk, Stand};
 
 /// Riders change on foot between stations up to this far apart (demand `Params::xfer_walk_m`),
 /// ground m (`wasm/joins.rs` reach limit for joining stations).
@@ -25,6 +26,34 @@ pub struct StopWay {
     pub heading: f64,
     pub at: [u32; 2],
     pub choices: [Vec<u32>; 2],
+}
+
+/// Per row of a run, which of its own stops it is; None for a stop only the other run makes. The last row is the run's end,
+/// even where its station is listed before. Each other stop takes the first row left at its station, so none is skipped for
+/// a later one. Platforms in a row at one station share its row, which gives the first of them.
+pub(crate) fn row_stands(rows: &[u32], own: &[Stand]) -> Vec<Option<usize>> {
+    let mut out = vec![None; rows.len()];
+    let (mut inner, mut stops) = (rows, own);
+    if let (Some((&end, before)), Some((_, later))) = (rows.split_last(), own.split_first()) {
+        let platforms = later.iter().rev().take_while(|s| s.node == end).count();
+        if platforms > 0 {
+            let listed = before.iter().rev().take_while(|&&n| n == end).count().min(platforms - 1);
+            let i = own.len() - platforms + listed;
+            out[before.len()] = Some(i);
+            (inner, stops) = (before, &own[..i]);
+        }
+    }
+    let mut next = 0;
+    for (i, s) in stops.iter().enumerate() {
+        if i > 0 && stops[i - 1].node == s.node && inner.get(next) != Some(&s.node) {
+            continue;
+        }
+        if let Some(j) = (next..inner.len()).find(|&j| inner[j] == s.node) {
+            out[j] = Some(i);
+            next = j + 1;
+        }
+    }
+    out
 }
 
 impl Network {
@@ -262,14 +291,57 @@ impl Network {
         (0..n).map(|j| j > 0 && j + 1 < n && leg(stops[j])).collect()
     }
 
-    /// `match_run` for a line's `rows` as the run stopping at `own` (`run_stop_nodes`) makes them. The rows also list the
-    /// stops only the other run makes: between the ends, the run may pass those by, whatever track it takes there.
-    pub fn match_rows(&self, nodes: &[u32], rows: &[u32], own: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
-        let mut passable = self.legs(rows, rules.ones);
-        for j in 1..rows.len().saturating_sub(1) {
-            passable[j] |= !own.contains(&rows[j]);
+    /// Where run `rules.run` of a line stands on `path` (whose nodes `nodes` are, turning back at `must`) for each of the
+    /// line's `rows` in that run's order, and whether it stops there. `stands` holds both runs' own stops (`both_stands`),
+    /// placed where their trains stand (`serve_walk`, R24). Between the ends the rows also list stops only the other run
+    /// makes: the run may pass those by, whatever track it takes there. Where the path misses one of the run's stops, or
+    /// turns back at none, the rows are matched by station alone, so a refusal can name the stop.
+    pub fn match_rows(&self, nodes: &[u32], rows: &[u32], stands: &[Vec<Stand>; 2], must: &[usize], rules: StopRules, path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
+        self.stood_rows(nodes, rows, stands, must, rules, path).or_else(|| {
+            let own = &stands[usize::from(rules.run)];
+            let mut passable = self.legs(rows, rules.ones);
+            for j in 1..rows.len().saturating_sub(1) {
+                passable[j] |= !own.iter().any(|s| s.node == rows[j]);
+            }
+            self.match_run_passable(nodes, rows, must, rules, path, &passable)
+        })
+    }
+
+    fn stood_rows(&self, nodes: &[u32], rows: &[u32], stands: &[Vec<Stand>; 2], must: &[usize], rules: StopRules, path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
+        let r = usize::from(rules.run);
+        let own = &stands[r];
+        if own.len() < 2 || rows.len() < 2 {
+            return None;
         }
-        self.match_run_passable(nodes, rows, must, rules, path, &passable)
+        let visits = if rules.vias.is_empty() {
+            serve_walk(self, own, &[], 0.0, path)
+        } else {
+            let runs = stands.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
+            serve_walk(self, own, &self.cycle_vias(&runs[r], rules.vias, r), self.shunt_m(&runs), path)
+        };
+        if visits.served.contains(&false) || must.iter().any(|&k| !visits.at.contains(&(k as u32))) {
+            return None;
+        }
+        let mut at: Vec<Option<usize>> = row_stands(rows, own).into_iter().map(|i| i.map(|i| visits.at[i] as usize)).collect();
+        let last = rows.len() - 1;
+        (at[0], at[last]) = (Some(0), Some(path.len()));
+        for j in 1..last {
+            if at[j].is_none() {
+                let lo = at[..j].iter().rev().flatten().next().copied().unwrap();
+                let hi = at[j + 1..].iter().flatten().next().copied().unwrap();
+                let side = self.one_stop_side(rules.ones, rows[j]);
+                at[j] = (lo + 1..hi).find(|&k| nodes[k] == rows[j]).filter(|&k| side.is_none() || self.arrive_side(path[k - 1]) == side);
+            }
+        }
+        let mut stopped: Vec<bool> = at.iter().map(Option::is_some).collect();
+        let at = self.place_passed(nodes, rows, must, at);
+        self.apply_end_once(rows, rules.ones, path, &at, &mut stopped);
+        Some((at, stopped))
+    }
+
+    /// Where line `l`'s runs stand at the stops they make (`both_stands`).
+    pub(crate) fn line_stands(&self, l: u32) -> [Vec<Stand>; 2] {
+        both_stands(self.line_runs(l), self.line_one_way.get(l as usize).copied().unwrap_or(false))
     }
 
     /// `match_stops` for one run of a line: where each of `stops` is among the run's path `nodes`
@@ -498,7 +570,7 @@ impl Network {
         let fwd: Vec<u32> = fwd_opt.iter().zip(stops).map(|(&m, &s)| m.unwrap_or(s)).collect();
         let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[0]);
         let turns = self.stop_turns(&sn, path);
-        let Some((at, stopped)) = self.match_rows(&sn.nodes, &fwd, &sn.own, &turns, rules, &sn.arr) else { return vec![] };
+        let Some((at, stopped)) = self.match_rows(&sn.nodes, &fwd, &self.line_stands(l), &turns, rules, &sn.arr) else { return vec![] };
         let rev = self.path_turns(&sn, path);
         let legs = self.legs(stops, rules.ones);
         let last = sn.nodes.len() - 1;
@@ -541,7 +613,7 @@ impl Network {
         }
         let fwd = crate::track::runs::run_nodes(runs, stops, 0);
         let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[0]);
-        let (at, stopped) = self.match_rows(&sn.nodes, &fwd, &sn.own, &self.stop_turns(&sn, path), rules, &sn.arr)?;
+        let (at, stopped) = self.match_rows(&sn.nodes, &fwd, &self.line_stands(l), &self.stop_turns(&sn, path), rules, &sn.arr)?;
         if !stopped[j] || at[j] == 0 || at[j] + 1 >= sn.nodes.len() || self.path_turns(&sn, path).contains(&at[j]) {
             return None;
         }

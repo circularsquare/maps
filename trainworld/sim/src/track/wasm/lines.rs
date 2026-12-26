@@ -4,7 +4,7 @@ use crate::track::net::{LineView, PathEntry};
 use crate::track::service::LineSvc;
 use std::borrow::Cow;
 use crate::track::complexes::ComplexesOnce;
-use crate::track::runs::{PathHint, RunStop, Runs};
+use crate::track::runs::{PathHint, RunStop, Runs, Stand};
 use crate::track::vias::Via;
 use super::*;
 use crate::track::net::{app_entry, Extra};
@@ -601,7 +601,8 @@ impl TrackApi {
         let fwd = crate::track::runs::run_nodes(&d.runs, stops, 0);
         let sn = net.stop_nodes_for(path, &net.line_run_stops(line)[0]);
         let must = net.stop_turns(&sn, path);
-        let Some((at, _)) = net.match_rows(&sn.nodes, &fwd, &sn.own, &must, net.line_rules(line), &sn.arr) else {
+        let stands = net.line_stands(line);
+        let Some((at, _)) = net.match_rows(&sn.nodes, &fwd, &stands, &must, net.line_rules(line), &sn.arr) else {
             return vec![];
         };
         let mut out = vec![];
@@ -618,10 +619,11 @@ impl TrackApi {
         // Return path too, for one-way stations on the return track (G / tier 1, T-7764).
         if !d.runs[1].is_empty() {
             if let Some(bp) = net.back_path(line).filter(|p| !p.is_empty()) {
-                let bwd = crate::track::runs::run_nodes(&d.runs, stops, 1);
+                let mut bwd = crate::track::runs::run_nodes(&d.runs, stops, 1);
+                bwd.reverse();
                 let bsn = net.stop_nodes_for(&bp, &net.line_run_stops(line)[1]);
                 let bmust = net.stop_turns(&bsn, &bp);
-                if let Some((bat, _)) = net.match_rows(&bsn.nodes, &bwd, &bsn.own, &bmust, net.line_rules(line), &bsn.arr) {
+                if let Some((bat, _)) = net.match_rows(&bsn.nodes, &bwd, &stands, &bmust, net.line_rules(line).for_run(1), &bsn.arr) {
                     for j in 0..stops.len() - 1 {
                         let gap = stops.len() - 2 - j;
                         let (lo, hi) = (bat[j], bat[j + 1]);
@@ -1653,18 +1655,20 @@ fn refill(net: &Network, l: u32, d: &LineData, old: &Runs, order: &[u32], cx: &C
 /// Positions in `nodes` where `path` already passes `station` without stopping, and where
 /// inserting `station` still matches `path` without adding an unstopped reversal.
 /// Pairs each insert position with the `PathEntry` arriving at that pass; keeps every pass.
-/// `own` is the stops of `nodes` the run itself makes (`run_stop_nodes`).
-pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], own: &[u32], station: u32) -> Vec<(usize, PathEntry)> {
+/// `nodes` are run `r`'s rows in its order, `stands` the stops each run makes (`both_stands`), `stop` the one put in.
+pub(super) fn pass_slots(net: &Network, id: u32, r: usize, path: &[PathEntry], nodes: &[u32], stands: &[Vec<Stand>; 2], stop: Stand) -> Vec<(usize, PathEntry)> {
     if path.is_empty() || nodes.len() < 2 {
         return vec![];
     }
-    let sn = net.stop_nodes_for(path, own);
+    let own: Vec<u32> = stands[r].iter().map(|s| s.node).collect();
+    let sn = net.stop_nodes_for(path, &own);
     let must = net.stop_turns(&sn, path);
-    let rules = net.line_rules(id);
-    let Some((at, _)) = net.match_rows(&sn.nodes, nodes, own, &must, rules, &sn.arr) else {
+    let rules = net.line_rules(id).for_run(r as u8);
+    let Some((at, _)) = net.match_rows(&sn.nodes, nodes, stands, &must, rules, &sn.arr) else {
         return vec![];
     };
-    let with_station = [own, &[station]].concat();
+    let station = stop.node;
+    let of_row = crate::track::perdir::row_stands(nodes, &stands[r]);
     let mut out = vec![];
     for (k, &n) in sn.nodes.iter().enumerate() {
         if n != station || at.contains(&k) {
@@ -1676,7 +1680,9 @@ pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u3
         }
         let mut nodes2 = nodes.to_vec();
         nodes2.insert(pos, station);
-        if net.match_rows(&sn.nodes, &nodes2, &with_station, &must, rules, &sn.arr).is_some() {
+        let mut stands2 = stands.clone();
+        stands2[r].insert(of_row[pos..].iter().flatten().next().copied().unwrap_or(own.len()), stop);
+        if net.match_rows(&sn.nodes, &nodes2, &stands2, &must, rules, &sn.arr).is_some() {
             out.push((pos, sn.arr[k - 1]));
         }
     }
@@ -1684,9 +1690,9 @@ pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u3
 }
 
 /// Deduplicated insert positions from `pass_slots`.
-fn passed_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], own: &[u32], station: u32) -> Vec<usize> {
+fn passed_slots(net: &Network, id: u32, r: usize, path: &[PathEntry], nodes: &[u32], stands: &[Vec<Stand>; 2], station: u32) -> Vec<usize> {
     let mut out = vec![];
-    for (pos, _) in pass_slots(net, id, path, nodes, own, station) {
+    for (pos, _) in pass_slots(net, id, r, path, nodes, stands, RunStop::auto(station).stand()) {
         if !out.contains(&pos) {
             out.push(pos);
         }
@@ -1701,7 +1707,7 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
     if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) {
         return None;
     }
-    let own = crate::track::net::run_stop_nodes(d);
+    let stands = crate::track::runs::both_stands(&d.runs, d.one_way);
     let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
     let at_pos = |pos: usize| {
         if pos == 0 || pos >= d.stops.len() || d.stops[pos - 1] == station || d.stops[pos] == station {
@@ -1711,13 +1717,14 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
         stops.insert(pos, station);
         Some(stops)
     };
-    if let Some(stops) = passed_slots(net, id, &d.path, &fwd, &own[0], station).into_iter().find_map(at_pos) {
+    if let Some(stops) = passed_slots(net, id, 0, &d.path, &fwd, &stands, station).into_iter().find_map(at_pos) {
         return Some(stops);
     }
     if net.one_way_station(station) && !d.runs[1].is_empty() {
         if let Some(bp) = net.back_path(id).filter(|p| !p.is_empty()) {
-            let bwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 1);
-            return passed_slots(net, id, &bp, &bwd, &own[1], station)
+            let mut bwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 1);
+            bwd.reverse();
+            return passed_slots(net, id, 1, &bp, &bwd, &stands, station)
                 .into_iter()
                 .filter_map(|p| d.stops.len().checked_sub(p))
                 .find_map(at_pos);

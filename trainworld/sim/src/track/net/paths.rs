@@ -239,12 +239,12 @@ impl Network {
         let rules = self.line_rules(l);
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
         let fwd_stops = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
-        let own = self.line_run_stops(l);
+        let (own, stands) = (self.line_run_stops(l), self.line_stands(l));
         let turns = self.stop_reversals(&own[0], path);
-        let Some(at) = self.match_rows(&nodes, &fwd_stops, &own[0], &turns, rules, path) else { return true };
+        let Some(at) = self.match_rows(&nodes, &fwd_stops, &stands, &turns, rules, path) else { return true };
         let back = self.back_run(l).filter(|(_, b)| !b.is_empty()).and_then(|(rs, b)| {
             let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-            let at = self.match_rows(&rnodes, &rs, &own[1], &self.stop_reversals(&own[1], &b), rules, &b)?;
+            let at = self.match_rows(&rnodes, &rs, &stands, &self.stop_reversals(&own[1], &b), rules.for_run(1), &b)?;
             Some((rs, b, at))
         });
         let back = back.as_ref().map(|(rs, b, at)| (&rs[..], &b[..], at));
@@ -272,9 +272,9 @@ impl Network {
     /// Stop places `(pos, end_of)` along `path` as path indices for line `l` run `r` (`0` forward, `1` return),
     /// using `match_rows` with run `r`'s stop rules.
     pub(crate) fn stop_places(&self, l: u32, r: u8, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<usize>)> {
-        let rules = if r == 0 { self.line_rules(l) } else { self.line_rules(l).for_run(1) };
+        let rules = self.line_rules(l).for_run(r);
         let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[r as usize]);
-        let (at, _) = self.match_rows(&sn.nodes, stops, &sn.own, &self.stop_turns(&sn, path), rules, &sn.arr)?;
+        let (at, _) = self.match_rows(&sn.nodes, stops, &self.line_stands(l), &self.stop_turns(&sn, path), rules, &sn.arr)?;
         let pos = at.iter().map(|&k| sn.path_from(k)).collect();
         let end_of = at.iter().map(|&k| sn.path_to(k)).collect();
         Some((pos, end_of))

@@ -608,15 +608,17 @@ pub(super) fn quickest_runs(
     (winner, clicked_route)
 }
 
-/// Stored path time between consecutive stops of `run` along `path`.
-fn run_seg_times(net: &Network, run: &[RunStop], path: &[PathEntry]) -> Vec<f64> {
+/// Time between consecutive stops of `d`'s run `r` along its stored `path`.
+fn run_seg_times(net: &Network, d: &LineData, r: usize, path: &[PathEntry]) -> Vec<f64> {
+    let run = &d.runs[r];
     if run.len() < 2 || path.is_empty() {
         return vec![0.0; run.len().saturating_sub(1)];
     }
     let nodes: Vec<u32> = run.iter().map(|s| s.node).collect();
     let sn = net.stop_nodes_for(path, &nodes);
     let turns = net.stop_turns(&sn, path);
-    let Some((at, _)) = net.match_run(&sn.nodes, &nodes, &turns, crate::track::net::StopRules::NONE, &sn.arr) else {
+    let rules = crate::track::net::StopRules { vias: &d.vias, run: r as u8, ..crate::track::net::StopRules::NONE };
+    let Some((at, _)) = net.match_rows(&sn.nodes, &nodes, &crate::track::runs::both_stands(&d.runs, d.one_way), &turns, rules, &sn.arr) else {
         return vec![0.0; run.len() - 1];
     };
     let mut prefix = Vec::with_capacity(sn.arr.len() + 1);
@@ -728,7 +730,7 @@ pub(super) fn unpassed_one_way_places(
             .or_else(|| table.times.get(&(from_h, to_h, true)).copied())
             .unwrap_or(RouteCost::INF)
     };
-    let seg_times = [run_seg_times(net, &d.runs[0], &d.path), run_seg_times(net, &d.runs[1], back_path)];
+    let seg_times = [run_seg_times(net, d, 0, &d.path), run_seg_times(net, d, 1, back_path)];
     enum Cand {
         Mid(usize, usize),
         End(bool),

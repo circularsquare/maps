@@ -244,6 +244,12 @@ pub(crate) fn stand_list(nodes: &[u32], exact: &[RunStop]) -> Vec<Stand> {
     }).collect()
 }
 
+/// Where both runs of a line stand at the stops they make (`stop_nodes_of`).
+pub(crate) fn both_stands(runs: &Runs, one_way: bool) -> [Vec<Stand>; 2] {
+    let own = crate::track::net::stop_nodes_of(runs, one_way);
+    [0, 1].map(|r| stand_list(&own[r], &runs[r]))
+}
+
 pub(crate) fn hop_targets<'a>(net: &'a Network, vias: &'a [(usize, HopVia)], hop: usize) -> impl Iterator<Item = HopVia> + 'a {
     vias.iter().filter(move |v| v.0 == hop && net.hop_via_live(v.1)).map(|v| v.1)
 }

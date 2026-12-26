@@ -180,10 +180,11 @@ fn plat_pin(
 
 fn platform_passes(net: &Network, id: u32, d: &LineData, stop: RunStop) -> Vec<(usize, usize)> {
     let stand = stop.stand();
+    let stands = crate::track::runs::both_stands(&d.runs, d.one_way);
     let mut passes = vec![];
     let mut check_run = |r: usize, path: &[PathEntry]| {
         let nodes: Vec<u32> = d.runs[r].iter().map(|s| s.node).collect();
-        for (pos, entry) in super::lines::pass_slots(net, id, path, &nodes, &nodes, stop.node) {
+        for (pos, entry) in super::lines::pass_slots(net, id, r, path, &nodes, &stands, stand) {
             if crate::track::runs::stand_at(net, &stand, entry).is_some() {
                 passes.push((r, pos));
             }
