@@ -1326,18 +1326,18 @@ impl IntercityApi {
         let rush = lean_sign(day) != 0.;
         let tilt = tour_tilt(day, LONGER) as f64;
         // per own place, once: its near places, its far places' rules both ways, and their sums
-        // (the coefficients of a zone's g, t, a and ta; then the same weighted by each far place's
-        // touristiness)
+        // (the coefficients of a zone's `pair_rates`; then the same weighted by each far place's
+        // touristiness), those abroad and those in its country apart, as a zone's rates may differ
         struct Own {
             near: Vec<usize>,
             far: Vec<(usize, PairRule, PairRule)>,
-            sums: [f64; 8],
+            sums: [[f64; 8]; 2],
         }
         let mut own: HashMap<usize, Own> = HashMap::new();
         for (z, zz) in m.zones.iter().enumerate().filter(|(z, _)| need[*z]) {
             let i = zz.place;
             let o = own.entry(i).or_insert_with(|| {
-                let mut o = Own { near: vec![], far: vec![], sums: [0.; 8] };
+                let mut o = Own { near: vec![], far: vec![], sums: [[0.; 8]; 2] };
                 for j in (0..np).filter(|&j| j != i && m.places[j].has) {
                     let r = m.pr(i, j);
                     if r.near {
@@ -1348,10 +1348,12 @@ impl IntercityApi {
                     let (g, t) = (m.rule.ground(r.km), m.rule.tail(r.km));
                     let (wg, wt) = (r.bg, r.bt * (1. + r.pull));
                     let (wbg, wbt) = (bk.bg, bk.bt * (1. + bk.pull));
-                    let s = [wg * g * q.a, wt * t * q.ta * r.rel, wbg * g * q.g, wbt * t * q.t * bk.rel];
+                    let there = q.pair_rates(r.home);
+                    let s = [wg * g * there.a, wt * t * there.ta * r.rel, wbg * g * there.g, wbt * t * there.t * bk.rel];
+                    let sums = &mut o.sums[r.home as usize];
                     for k in 0..4 {
-                        o.sums[k] += s[k];
-                        o.sums[4 + k] += s[k] * q.tour as f64;
+                        sums[k] += s[k];
+                        sums[4 + k] += s[k] * q.tour as f64;
                     }
                     if rush {
                         o.far.push((j, r, bk));
@@ -1385,20 +1387,22 @@ impl IntercityApi {
             // `directed` figures whose mean is `zone_place_eachway`
             if rush {
                 for (j, r, bk) in &o.far {
-                    let q = &m.places[*j];
-                    out += m.directed_by(r.bg, r.bt, r.rel, r.pull, zz.g, zz.t, q.a, q.ta, r.km) * m.day_weight(day, 0, zz, None, *j);
-                    back += m.directed_by(bk.bg, bk.bt, bk.rel, bk.pull, q.g, q.t, zz.a, zz.ta, r.km) * m.day_weight(day, 1, zz, None, *j);
+                    let (here, there) = (zz.pair_rates(r.home), m.places[*j].pair_rates(r.home));
+                    out += m.directed_by(r, &here, &there, r.km) * m.day_weight(day, 0, zz, None, *j);
+                    back += m.directed_by(bk, &there, &here, r.km) * m.day_weight(day, 1, zz, None, *j);
                 }
             } else {
-                let s = &o.sums;
-                let (go, come) = (zz.g * s[0] + zz.t * s[1], zz.a * s[2] + zz.ta * s[3]);
-                if tilt == 0. {
-                    out += go;
-                    back += come;
-                } else {
-                    let here = 1. + tilt * zz.tour as f64;
-                    out += here * go + tilt * (zz.g * s[4] + zz.t * s[5]);
-                    back += here * come + tilt * (zz.a * s[6] + zz.ta * s[7]);
+                for (s, home) in o.sums.iter().zip([false, true]) {
+                    let w = zz.pair_rates(home);
+                    let (go, come) = (w.g * s[0] + w.t * s[1], w.a * s[2] + w.ta * s[3]);
+                    if tilt == 0. {
+                        out += go;
+                        back += come;
+                    } else {
+                        let here = 1. + tilt * zz.tour as f64;
+                        out += here * go + tilt * (w.g * s[4] + w.t * s[5]);
+                        back += here * come + tilt * (w.a * s[6] + w.ta * s[7]);
+                    }
                 }
             }
             f(z, 0, out * sh, nw_out * sh);

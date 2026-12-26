@@ -2863,7 +2863,11 @@ fn corridor_mode_two_ways(m: &Market, a: usize, b: usize) -> [f32; 2] {
     let ((car, x), (_, y)) = (way(a, b), way(b, a));
     let air = 0.5 * (x + y);
     [air, if car { 1. - air } else { 0. }]
-}/// This process's working set and its peak, in bytes (T-2653), 0 off Windows.
+}
+/// `w` with its nearby trips alone, and with its faraway ones alone.
+fn near_and_far(w: PairRates) -> (PairRates, PairRates) {
+    (PairRates { t: 0., ..w }, PairRates { g: 0., ..w })
+}
 /// T-6732: the resort factor. Place 1 (100 km from 0, its country) and place 2 (abroad, 500 km) have an
 /// excess of 1; a resort destination's far-part attraction is times `exp(gamma x 1)` with no distance fade,
 /// the ground part untouched, the border's gamma abroad, none for residents of an `off` country, and nothing
@@ -2888,22 +2892,25 @@ fn long_trip_pull_by_destination_excess() {
     for (za, zb) in m.zones.iter().filter(|z| z.place == 0).flat_map(|a| m.zones.iter().filter(|z| z.place == 1).map(move |b| (a, b))) {
         let d = m.zone_km(za, zb);
         assert!(d < 300.);
-        assert_eq!(m.directed(0, 1, za.g, za.t, zb.a, zb.ta, d).to_bits(), m0.directed(0, 1, za.g, za.t, zb.a, zb.ta, d).to_bits());
-        assert_eq!(m.directed(1, 0, zb.g, zb.t, za.a, za.ta, d).to_bits(), m0.directed(1, 0, zb.g, zb.t, za.a, za.ta, d).to_bits());
+        let (wa, wb) = (za.pair_rates(true), zb.pair_rates(true));
+        assert_eq!(m.directed(0, 1, &wa, &wb, d).to_bits(), m0.directed(0, 1, &wa, &wb, d).to_bits());
+        assert_eq!(m.directed(1, 0, &wb, &wa, d).to_bits(), m0.directed(1, 0, &wb, &wa, d).to_bits());
     }
     // at 500 km (in the handover): ground unchanged, far part times exp(gamma) with no fade
-    let (p, q) = (&m.places[0], &m.places[2]);
-    let gr0 = m0.directed(0, 2, p.g, 0., q.a, 0., 500.);
-    let tl0 = m0.directed(0, 2, 0., p.t, 0., q.ta, 500.);
+    let (p, q) = (m.places[0].pair_rates(false), m.places[2].pair_rates(false));
+    let (near_p, far_p) = near_and_far(p);
+    let gr0 = m0.directed(0, 2, &near_p, &q, 500.);
+    let tl0 = m0.directed(0, 2, &far_p, &q, 500.);
     assert!(gr0 > 0. && tl0 > 0.);
-    assert_eq!(m.directed(0, 2, p.g, 0., q.a, 0., 500.).to_bits(), gr0.to_bits());
-    assert!((m.directed(0, 2, 0., p.t, 0., q.ta, 500.) / tl0 - 0.25f64.exp()).abs() < 1e-12);
+    assert_eq!(m.directed(0, 2, &near_p, &q, 500.).to_bits(), gr0.to_bits());
+    assert!((m.directed(0, 2, &far_p, &q, 500.) / tl0 - 0.25f64.exp()).abs() < 1e-12);
     // at place 2's actual distance (~787 km, past 700 km): tail only, times exp(gamma_x)
     let km = m.pr(0, 2).km;
-    assert_eq!(m0.directed(0, 2, p.g, 0., q.a, 0., km), 0.);
-    assert!((m.directed(0, 2, p.g, p.t, q.a, q.ta, km) / m0.directed(0, 2, p.g, p.t, q.a, q.ta, km) - 0.25f64.exp()).abs() < 1e-12);
+    assert_eq!(m0.directed(0, 2, &near_p, &q, km), 0.);
+    assert!((m.directed(0, 2, &p, &q, km) / m0.directed(0, 2, &p, &q, km) - 0.25f64.exp()).abs() < 1e-12);
     // domestic far trip (place 0 to place 1 at 500 km): full domestic gamma on the far part only
-    assert!((m.directed(0, 1, 0., p.t, 0., m.places[1].ta, 500.) / m0.directed(0, 1, 0., p.t, 0., m.places[1].ta, 500.) - 0.8f64.exp()).abs() < 1e-12);
+    let ((_, far_p), q) = (near_and_far(m.places[0].pair_rates(true)), m.places[1].pair_rates(true));
+    assert!((m.directed(0, 1, &far_p, &q, 500.) / m0.directed(0, 1, &far_p, &q, 500.) - 0.8f64.exp()).abs() < 1e-12);
     // residents of an `off` country see none
     let off = IntercityApi::new(&with(&pull.replace(r#"["CC"]"#, r#"["AA"]"#), None)).unwrap();
     assert_eq!((off.m.pr(0, 1).pull, off.m.pr(0, 2).pull, off.m.pr(2, 1).pull), (0., 0., 0.25f64.exp_m1()));
@@ -2942,9 +2949,9 @@ fn domestic_levels_move_only_own_residents_domestic_trips() {
     assert_eq!((m.pr(0, 2).bg, m.pr(0, 2).bt), (m0.pr(0, 2).bg, m0.pr(0, 2).bt));
     assert_eq!((m.pr(2, 0).bg, m.pr(2, 0).bt), (m0.pr(2, 0).bg, m0.pr(2, 0).bt));
     // ground scaled by kR, far by kT, abroad untouched to the bit
-    let (p0, p1) = (&m.places[0], &m.places[1]);
-    assert!((m.directed(0, 1, p0.g, 0., p1.a, 0., 100.) / m0.directed(0, 1, p0.g, 0., p1.a, 0., 100.) - 1.2).abs() < 1e-12);
-    assert!((m.directed(0, 1, 0., p0.t, 0., p1.ta, 500.) / m0.directed(0, 1, 0., p0.t, 0., p1.ta, 500.) - 3.5).abs() < 1e-12);
+    let ((near0, far0), p1) = (near_and_far(m.places[0].pair_rates(true)), m.places[1].pair_rates(true));
+    assert!((m.directed(0, 1, &near0, &p1, 100.) / m0.directed(0, 1, &near0, &p1, 100.) - 1.2).abs() < 1e-12);
+    assert!((m.directed(0, 1, &far0, &p1, 500.) / m0.directed(0, 1, &far0, &p1, 500.) - 3.5).abs() < 1e-12);
     assert_eq!(m.place_eachway(0, 2).to_bits(), m0.place_eachway(0, 2).to_bits());
     // TripPrep and world_rows agree
     let prep = corridor_file::TripPrep::of(m);
@@ -3270,8 +3277,8 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     let m = &shut.m;
     assert!(!m.places[1].open && !m.places[2].open && m.places[1].has && m.places[2].has);
     let got = shut.place_trip_bands(0, WEEKDAY);
-    let (p0, p2, r02) = (&m.places[0], &m.places[2], m.pr(0, 2));
-    let want_intl = day_rate(WEEKDAY, LONGER) as f64 * m.directed(0, 2, p0.g, p0.t, p2.a, p2.ta, r02.km);
+    let (p0, p2, r02) = (m.places[0].pair_rates(false), m.places[2].pair_rates(false), m.pr(0, 2));
+    let want_intl = day_rate(WEEKDAY, LONGER) as f64 * m.directed(0, 2, &p0, &p2, r02.km);
     let b02 = survey_band(r02.km as f32);
     assert!(want_intl > 0.0 && (got.long[1][b02] - want_intl).abs() <= 1e-9 * want_intl, "{} vs {want_intl}", got.long[1][b02]);
     assert_eq!(got.long[1].iter().sum::<f64>(), got.long[1][b02]);

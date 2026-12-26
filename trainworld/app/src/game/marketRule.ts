@@ -487,11 +487,15 @@ function pullOf(p: MarketRow, q: MarketRow): number {
   const g = p.country === q.country ? (RULE.pull_gamma ?? 0) : (RULE.pull_gamma_x ?? 0);
   return g > 0 ? 1 + Math.expm1(g * px) : 1;
 }
+/** What a place brings to its longer trips with one other, `home`: both in one country (intercity.rs `PairRates::of`).
+ * Every trip figure reads a row's `g`, `t`, `a` and `ta` here. */
+const pairRates = (r: MarketRow, _home: boolean): Pick<MarketRow, "g" | "t" | "a" | "ta"> => r;
 /** Trips a day from place p to q's attraction at `d` km (`Market::directed`), at ground/far factors `[bg, bt]`. */
 function directed(p: MarketRow, q: MarketRow, d: number, [bg, bt]: [number, number] = pairFactors(p, q)): number {
+  const home = p.country === q.country, from = pairRates(p, home), to = pairRates(q, home);
   const rel = income(p) > 0 ? Math.min(income(q) / income(p), 1) ** RULE.eps_t : 1;
-  const gr = p.g > 0 ? bg * p.g * ground(d) * q.a : 0;
-  const tl = p.t > 0 ? bt * pullOf(p, q) * p.t * tail(d) * q.ta * rel : 0;
+  const gr = from.g > 0 ? bg * from.g * ground(d) * to.a : 0;
+  const tl = from.t > 0 ? bt * pullOf(p, q) * from.t * tail(d) * to.ta * rel : 0;
   return gr + tl;
 }
 /** T-4632: what a near pair's trips from the rows (made with the rule's border factor) are multiplied by: both ways at
@@ -604,7 +608,7 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
   const pullOff = Uint8Array.from(all, (r) => (off.has(r.country) ? 1 : 0));
   // trips a day from row i to row j's attraction at d km with no border (`directed` at b = 1)
   const free = (i: number, j: number, gr: number, tl: number) => {
-    const p = all[i], q = all[j];
+    const p = pairRates(all[i], false), q = pairRates(all[j], false);
     const pull = pullOff[i] || !(pullX[j] > 0) ? 1 : 1 + pullX[j];
     const rel = inc[i] > 0 ? (inc[j] >= inc[i] ? 1 : ie[j] / ie[i]) : 1;
     return (p.g > 0 ? p.g * gr * q.a : 0) + (p.t > 0 ? pull * p.t * tl * q.ta * rel : 0);

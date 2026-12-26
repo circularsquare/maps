@@ -210,7 +210,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         let f = frames[zi_];
         for k in 0..nz {
             let land = zin.zone_land.get(k).map_or(MAIN_LAND, |&l| if l == MAIN_LAND || l >= 0 { l } else { place_land(place, l) });
-            mz.push(Zone { x: 0., y: 0., u: [0.; 3], pop: 0., w_attr: 0., jobs: 0., g: 0., t: 0., a: 0., ta: 0., place, park: 0., gid: places[place].off + k as u32, tour: 0., land, streets: Streets::default() });
+            mz.push(Zone { x: 0., y: 0., u: [0.; 3], pop: 0., w_attr: 0., jobs: 0., rate_g: 0., rate_t: 0., draw_a: 0., draw_ta: 0., place, park: 0., gid: places[place].off + k as u32, tour: 0., land, streets: Streets::default() });
         }
         let s_inc = zin.inc.min(1.).powf(rule.eps);
         let total_pop: f64 = zin.sites.pop.iter().sum();
@@ -247,9 +247,9 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             zz.pop += pop;
             zz.w_attr += attr;
             zz.jobs += jobs;
-            zz.a += attr * k_attr;
+            zz.draw_a += attr * k_attr;
             let u = (zin.cell_pop.at(si).unwrap_or(0.).max(1.) / rule.u_ref_people).max(1e-12);
-            zz.ta += attr * k_attr * u.powf(rule.th);
+            zz.draw_ta += attr * k_attr * u.powf(rule.th);
             site_u.push(u);
             let (sg, st) = (s_inc, s_inc * u.powf(rule.tho) / rule.u_mean_us);
             site_mult.push((sg, st));
@@ -274,7 +274,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 return Err(format!("place {place}: invalid resort attraction"));
             }
             for k in 0..nz {
-                mz[first + k].a += zin.zone_tw[k] * s_inc;
+                mz[first + k].draw_a += zin.zone_tw[k] * s_inc;
             }
             // T-6048: and their visits a year, raw (not times income), for the zones' touristiness
             if zin.tw_beta > 0. {
@@ -314,10 +314,10 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 let (ng, nt) = (zin.zone_ng[zk as usize], zin.zone_nt[zk as usize]);
                 let zz = &mut mz[z];
                 if ng > 0. {
-                    zz.g += pop * rule.r * sg / ng;
+                    zz.rate_g += pop * rule.r * sg / ng;
                 }
                 if nt > 0. {
-                    zz.t += pop * rule.rt * st / nt;
+                    zz.rate_t += pop * rule.rt * st / nt;
                 }
             }
         }
@@ -372,13 +372,13 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             for b in a + 1..mz.len() {
                 let f = rule.ground(ground_km(&mz[a], &mz[b]));
                 if f > 0. {
-                    n[a] += mz[b].a * f;
-                    n[b] += mz[a].a * f;
+                    n[a] += mz[b].draw_a * f;
+                    n[b] += mz[a].draw_a * f;
                 }
             }
         }
         for (z, zz) in mz.iter_mut().enumerate() {
-            zz.g = if n[z] > 0. { zz.pop * rule.r / n[z] } else { 0. };
+            zz.rate_g = if n[z] > 0. { zz.pop * rule.r / n[z] } else { 0. };
         }
     }
     // ---- the places' rows: the world's, or added up here
@@ -402,10 +402,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 pl.country = country_id(&r.country);
                 pl.inc = r.inc.min(1.);
                 pl.road = r.road;
-                pl.g = r.g;
-                pl.t = r.t;
-                pl.a = r.a;
-                pl.ta = r.ta;
+                (pl.rate_g, pl.rate_t, pl.draw_a, pl.draw_ta) = (r.g, r.t, r.a, r.ta);
                 pl.pop = r.pop;
                 pl.zone = r.zone.clone();
                 pl.air = r.air.iter().filter(|a| a.0.is_finite() && a.0 >= 0.).map(|a| (a.0, sorted(a.1.clone()))).collect();
@@ -426,10 +423,10 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             for z in &mz {
                 let pl = &mut places[z.place];
                 pl.has = true;
-                pl.g += z.g;
-                pl.t += z.t;
-                pl.a += z.a;
-                pl.ta += z.ta;
+                pl.rate_g += z.rate_g;
+                pl.rate_t += z.rate_t;
+                pl.draw_a += z.draw_a;
+                pl.draw_ta += z.draw_ta;
                 pl.pop += z.pop;
             }
             for (p, pl) in places.iter_mut().enumerate() {
@@ -883,10 +880,10 @@ pub fn world_rows_for(header: &str, only: Option<&[bool]>) -> Result<Vec<Row>, S
             country: m.countries[pl.country as usize].clone(),
             inc: pl.inc,
             road: pl.road,
-            g: pl.g,
-            t: pl.t,
-            a: pl.a,
-            ta: pl.ta,
+            g: pl.rate_g,
+            t: pl.rate_t,
+            a: pl.draw_a,
+            ta: pl.draw_ta,
             pop: pl.pop,
             zones: pl.zones,
             near,

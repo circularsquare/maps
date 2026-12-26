@@ -61,15 +61,20 @@ impl Market {
                     continue;
                 }
                 let pl = &self.places[p];
-                // (the zones' sums: a pair's trips are linear in them)
-                let (g, t, a, ta) = off.iter().fold((0., 0., 0., 0.), |s, &z| (s.0 + self.zones[z].g, s.1 + self.zones[z].t, s.2 + self.zones[z].a, s.3 + self.zones[z].ta));
-                let share = 0.5 * (if pl.g > 0. { g / pl.g } else { 0. } + if pl.a > 0. { a / pl.a } else { 0. });
+                // (the zones' sums, for pairs abroad and at home: a pair's trips are linear in them)
+                let sums = [false, true].map(|home| off.iter().fold(PairRates::default(), |s, &z| s.plus(self.zones[z].pair_rates(home))));
                 for q in 0..np {
                     if q == p || !self.places[q].has || self.places[q].road != pl.road {
                         continue;
                     }
-                    let (r, back, w) = (self.pr(p, q), self.pr(q, p), &self.places[q]);
-                    let x = if r.near { self.place_eachway(p, q) * share } else { 0.5 * (self.directed_by(r.bg, r.bt, r.rel, r.pull, g, t, w.a, w.ta, r.km) + self.directed_by(back.bg, back.bt, back.rel, back.pull, w.g, w.t, a, ta, r.km)) };
+                    let r = self.pr(p, q);
+                    let here = &sums[r.home as usize];
+                    let x = if r.near {
+                        self.place_eachway(p, q) * here.share_in(&pl.pair_rates(r.home))
+                    } else {
+                        let there = &self.places[q].pair_rates(r.home);
+                        0.5 * (self.directed_by(&r, here, there, r.km) + self.directed_by(&self.pr(q, p), there, here, r.km))
+                    };
                     if x > 0. {
                         *cross.entry(self.corridor(p, q) as u32).or_default() += x;
                     }
@@ -362,35 +367,40 @@ impl Market {
         }
         r
     }
-    /// Trips a day from zone-like sums `(g, t)` at place `i` to `(a, ta)` at place `j`, `d` km.
+    /// Trips a day from `from` at place `i` to `to` at place `j` (each the pair's, `pair_rates`), `d` km.
     #[inline(always)]
-    pub(super) fn directed(&self, i: usize, j: usize, g: f64, t: f64, a: f64, ta: f64, d: f64) -> f64 {
-        let r = self.pr(i, j);
-        self.directed_by(r.bg, r.bt, r.rel, r.pull, g, t, a, ta, d)
+    pub(super) fn directed(&self, i: usize, j: usize, from: &PairRates, to: &PairRates, d: f64) -> f64 {
+        self.directed_by(&self.pr(i, j), from, to, d)
     }
-    /// `directed` with the pair's ground/far factors, income factor and resort factor (`PairRule::pull`) given.
+    /// `directed` with the pair's rule given.
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn directed_by(&self, bg: f64, bt: f64, rel: f64, pull: f64, g: f64, t: f64, a: f64, ta: f64, d: f64) -> f64 {
-        let ground = if g > 0. { bg * g * self.rule.ground(d) * a } else { 0. };
-        let tail = if t > 0. { bt * (1. + pull) * t * self.rule.tail(d) * ta * rel } else { 0. };
+    pub(super) fn directed_by(&self, r: &PairRule, from: &PairRates, to: &PairRates, d: f64) -> f64 {
+        let ground = if from.g > 0. { r.bg * from.g * self.rule.ground(d) * to.a } else { 0. };
+        let tail = if from.t > 0. { r.bt * (1. + r.pull) * from.t * self.rule.tail(d) * to.ta * r.rel } else { 0. };
         ground + tail
     }
-    /// `directed_by` with the ground and tail curves at the pair's distance given (`curves`): the same figure to the bit.
+    /// `directed_by` with the pair's factors (ground, far, income, resort) and the ground and tail curves at its
+    /// distance given (`curves`): the same figure to the bit.
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn directed_with(bg: f64, bt: f64, rel: f64, pull: f64, g: f64, t: f64, a: f64, ta: f64, (gc, tc): (f64, f64)) -> f64 {
-        let ground = if g > 0. { bg * g * gc * a } else { 0. };
-        let tail = if t > 0. { bt * (1. + pull) * t * tc * ta * rel } else { 0. };
+    pub(super) fn directed_with((bg, bt, rel, pull): (f64, f64, f64, f64), from: &PairRates, to: &PairRates, (gc, tc): (f64, f64)) -> f64 {
+        let ground = if from.g > 0. { bg * from.g * gc * to.a } else { 0. };
+        let tail = if from.t > 0. { bt * (1. + pull) * from.t * tc * to.ta * rel } else { 0. };
         ground + tail
     }
     /// A 6 km zone pair's trips a day each way: the mean of the two directions. Near places' zones
     /// at their own distance, far places' at their centres' (so their pairs add up to the places').
     #[inline(always)]
     pub(super) fn eachway(&self, a: &Zone, b: &Zone) -> f64 {
+        let (ab, ba) = self.both_ways(a, b);
+        (ab + ba) * 0.5
+    }
+    /// The trips a day of zone a's residents to b, and of b's to a.
+    #[inline(always)]
+    fn both_ways(&self, a: &Zone, b: &Zone) -> (f64, f64) {
         let r = self.pr(a.place, b.place);
         let d = if r.near { self.zone_km(a, b) } else { r.km };
-        (self.directed(a.place, b.place, a.g, a.t, b.a, b.ta, d) + self.directed(b.place, a.place, b.g, b.t, a.a, a.ta, d)) * 0.5
+        let (za, zb) = (a.pair_rates(r.home), b.pair_rates(r.home));
+        (self.directed_by(&r, &za, &zb, d), self.directed(b.place, a.place, &zb, &za, d))
     }
     /// Of zones a and b's trips each way (`eachway`), the share a's residents make; the rest are b's. A
     /// selection's homes take the residents' and its destinations the visitors', so no trip is in both.
@@ -400,15 +410,18 @@ impl Market {
     /// `eachway` and `residents` together.
     #[inline(always)]
     pub(super) fn eachway_split(&self, a: &Zone, b: &Zone) -> (f64, f64) {
-        let r = self.pr(a.place, b.place);
-        let d = if r.near { self.zone_km(a, b) } else { r.km };
-        let (ab, ba) = (self.directed(a.place, b.place, a.g, a.t, b.a, b.ta, d), self.directed(b.place, a.place, b.g, b.t, a.a, a.ta, d));
+        let (ab, ba) = self.both_ways(a, b);
         ((ab + ba) * 0.5, share_of(ab, ba))
+    }
+    /// `both_ways` of zone z and place j as a whole, `r` the rule from z's place, at the places' distance.
+    fn both_ways_place(&self, z: &Zone, j: usize, r: &PairRule) -> (f64, f64) {
+        let (here, there) = (z.pair_rates(r.home), self.places[j].pair_rates(r.home));
+        (self.directed_by(r, &here, &there, r.km), self.directed(j, z.place, &there, &here, r.km))
     }
     /// `residents` of zone z's trips with place j as a whole (`zone_place_eachway`).
     pub(super) fn place_residents(&self, z: &Zone, j: usize) -> f64 {
-        let (r, q) = (self.pr(z.place, j), &self.places[j]);
-        share_of(self.directed(z.place, j, z.g, z.t, q.a, q.ta, r.km), self.directed(j, z.place, q.g, q.t, z.a, z.ta, r.km))
+        let (zj, jz) = self.both_ways_place(z, j, &self.pr(z.place, j));
+        share_of(zj, jz)
     }
     /// T-4720, T-4759: whether zones a and b's trips each way `t`, under `min_trips` and so never solved, still count
     /// beside the solve as a lump with no rail: a far place pair's corridor is counted centre to centre
@@ -420,9 +433,11 @@ impl Market {
     /// `eachway` with the curves at the pair's distance given (`curves`), so a run of far zones works
     /// them out once (T-780): the same figure to the bit.
     #[inline(always)]
-    pub(super) fn eachway_with(&self, a: &Zone, b: &Zone, (gc, tc): (f64, f64)) -> f64 {
-        let one = |r: PairRule, g: f64, t: f64, at: f64, ta: f64| (if g > 0. { r.bg * g * gc * at } else { 0. }) + if t > 0. { r.bt * (1. + r.pull) * t * tc * ta * r.rel } else { 0. };
-        (one(self.pr(a.place, b.place), a.g, a.t, b.a, b.ta) + one(self.pr(b.place, a.place), b.g, b.t, a.a, a.ta)) * 0.5
+    pub(super) fn eachway_with(&self, a: &Zone, b: &Zone, curves: (f64, f64)) -> f64 {
+        let (r, back) = (self.pr(a.place, b.place), self.pr(b.place, a.place));
+        let (za, zb) = (a.pair_rates(r.home), b.pair_rates(r.home));
+        let one = |r: &PairRule, from: &PairRates, to: &PairRates| Self::directed_with((r.bg, r.bt, r.rel, r.pull), from, to, curves);
+        (one(&r, &za, &zb) + one(&back, &zb, &za)) * 0.5
     }
     /// The ground and tail curves of zones a and b (`eachway_with`).
     #[inline(always)]
@@ -438,8 +453,8 @@ impl Market {
         if r.near {
             return self.near.get(&(i.min(j) as u32, i.max(j) as u32)).copied().unwrap_or(0.);
         }
-        let (p, q) = (&self.places[i], &self.places[j]);
-        (self.directed(i, j, p.g, p.t, q.a, q.ta, r.km) + self.directed(j, i, q.g, q.t, p.a, p.ta, r.km)) * 0.5
+        let (p, q) = (self.places[i].pair_rates(r.home), self.places[j].pair_rates(r.home));
+        (self.directed_by(&r, &p, &q, r.km) + self.directed(j, i, &q, &p, r.km)) * 0.5
     }
     /// A zone's trips a day each way with a place that is not open: far ones exactly; near ones
     /// the places' trips by the zone's share of its place's departures and attraction (judgement,
@@ -447,15 +462,15 @@ impl Market {
     pub(super) fn zone_place_eachway(&self, z: &Zone, j: usize) -> f64 {
         let r = self.pr(z.place, j);
         if r.near {
-            return self.place_eachway(z.place, j) * self.place_share(z);
+            return self.place_eachway(z.place, j) * self.place_share(z, r.home);
         }
-        let (q, back) = (&self.places[j], self.pr(j, z.place));
-        (self.directed_by(r.bg, r.bt, r.rel, r.pull, z.g, z.t, q.a, q.ta, r.km) + self.directed_by(back.bg, back.bt, back.rel, back.pull, q.g, q.t, z.a, z.ta, r.km)) * 0.5
+        let (zj, jz) = self.both_ways_place(z, j, &r);
+        (zj + jz) * 0.5
     }
-    /// Zone z's share of its place's departures and attraction (`zone_place_eachway`'s for a near place).
-    pub(super) fn place_share(&self, z: &Zone) -> f64 {
-        let p = &self.places[z.place];
-        0.5 * (if p.g > 0. { z.g / p.g } else { 0. } + if p.a > 0. { z.a / p.a } else { 0. })
+    /// Zone z's share of its place's departures and attraction (`zone_place_eachway`'s for a near place), for
+    /// trips within its country (`home`) or abroad.
+    pub(super) fn place_share(&self, z: &Zone, home: bool) -> f64 {
+        z.pair_rates(home).share_in(&self.places[z.place].pair_rates(home))
     }
     /// The corridor of places i and j (either order): pairs a <= b numbered a then b.
     pub(super) fn corridor(&self, i: usize, j: usize) -> usize {
@@ -664,16 +679,17 @@ impl Market {
                 if (gc == 0. && tc == 0.) || (bg_ab == 0. && bt_ab == 0. && bg_ba == 0. && bt_ba == 0.) {
                     continue;
                 }
-                let ab_g = if a.g > 0. { bg_ab * a.g * gc } else { 0. };
-                let ab_t = if a.t > 0. { bt_ab * a.t * tc } else { 0. };
+                let here = a.pair_rates(r.home);
+                let ab_g = if here.g > 0. { bg_ab * here.g * gc } else { 0. };
+                let ab_t = if here.t > 0. { bt_ab * here.t * tc } else { 0. };
                 let mut lump = 0.;
                 for i in lo..b {
                     if i == z {
                         continue;
                     }
-                    let zb = &self.zones[i];
-                    let ab = ab_g * zb.a + ab_t * zb.ta * r.rel;
-                    let ba = (if zb.g > 0. { bg_ba * zb.g * gc * a.a } else { 0. }) + if zb.t > 0. { bt_ba * zb.t * tc * a.ta * bk.rel } else { 0. };
+                    let there = self.zones[i].pair_rates(r.home);
+                    let ab = ab_g * there.a + ab_t * there.ta * r.rel;
+                    let ba = (if there.g > 0. { bg_ba * there.g * gc * here.a } else { 0. }) + if there.t > 0. { bt_ba * there.t * tc * here.ta * bk.rel } else { 0. };
                     let t = (ab + ba) * 0.5;
                     if t >= min {
                         on_zone(i, t, share_of(ab, ba), true);
@@ -712,24 +728,24 @@ impl Market {
     pub(super) fn closed_places(&self, market: usize, closed: &[usize]) -> Vec<ClosedPlace> {
         let mut out = Vec::with_capacity(closed.len());
         for &p in closed {
-            let (bg, bt, rel, pull, near, km) = pair_trip_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, market, p);
-            if near {
+            let r = pair_trip_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, market, p);
+            if r.near {
                 let ew = self.near.get(&(market.min(p) as u32, market.max(p) as u32)).copied().unwrap_or(0.);
                 if ew > 0. {
-                    out.push(ClosedPlace::Near(p, ew));
+                    out.push(ClosedPlace::Near { p, ew, home: r.home });
                 }
             } else {
-                let (gc, tc) = (self.rule.ground(km), self.rule.tail(km));
+                let (gc, tc) = (self.rule.ground(r.km), self.rule.tail(r.km));
                 if gc == 0. && tc == 0. {
                     continue;
                 }
-                let (bbg, bbt, bk_rel, bk_pull, _, _) = pair_trip_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, p, market);
-                let (bg_ab, bt_ab) = (bg, bt * (1. + pull));
-                let (bg_ba, bt_ba) = (bbg, bbt * (1. + bk_pull));
+                let bk = pair_trip_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, p, market);
+                let (bg_ab, bt_ab) = (r.bg, r.bt * (1. + r.pull));
+                let (bg_ba, bt_ba) = (bk.bg, bk.bt * (1. + bk.pull));
                 if bg_ab == 0. && bt_ab == 0. && bg_ba == 0. && bt_ba == 0. {
                     continue;
                 }
-                out.push(ClosedPlace::Far { p, bg_ab, bt_ab, bg_ba, bt_ba, gc, tc, rel, bk_rel });
+                out.push(ClosedPlace::Far { p, home: r.home, bg_ab, bt_ab, bg_ba, bt_ba, gc, tc, rel: r.rel, bk_rel: bk.rel });
             }
         }
         out
@@ -738,8 +754,8 @@ impl Market {
 
 /// Precomputed trip rule from a selection's place to one closed place (`Market::closed_places`).
 pub(super) enum ClosedPlace {
-    Near(usize, f64),
-    Far { p: usize, bg_ab: f64, bt_ab: f64, bg_ba: f64, bt_ba: f64, gc: f64, tc: f64, rel: f64, bk_rel: f64 },
+    Near { p: usize, ew: f64, home: bool },
+    Far { p: usize, home: bool, bg_ab: f64, bt_ab: f64, bg_ba: f64, bt_ba: f64, gc: f64, tc: f64, rel: f64, bk_rel: f64 },
 }
 impl ClosedPlace {
     /// Same figure as `Market::zone_place_eachway(z, p)` for a zone `z` of the selection's place, with
@@ -747,9 +763,9 @@ impl ClosedPlace {
     #[inline(always)]
     pub(super) fn eachway(&self, m: &Market, z: &Zone) -> (usize, f64, f64) {
         match *self {
-            ClosedPlace::Near(p, ew) => (p, ew * m.place_share(z), m.place_residents(z, p)),
-            ClosedPlace::Far { p, bg_ab, bt_ab, bg_ba, bt_ba, gc, tc, rel, bk_rel } => {
-                let q = &m.places[p];
+            ClosedPlace::Near { p, ew, home } => (p, ew * m.place_share(z, home), m.place_residents(z, p)),
+            ClosedPlace::Far { p, home, bg_ab, bt_ab, bg_ba, bt_ba, gc, tc, rel, bk_rel } => {
+                let (z, q) = (z.pair_rates(home), m.places[p].pair_rates(home));
                 let ab = (if z.g > 0. { bg_ab * z.g * gc * q.a } else { 0. }) + if z.t > 0. { bt_ab * z.t * tc * q.ta * rel } else { 0. };
                 let ba = (if q.g > 0. { bg_ba * q.g * gc * z.a } else { 0. }) + if q.t > 0. { bt_ba * q.t * tc * z.ta * bk_rel } else { 0. };
                 (p, (ab + ba) * 0.5, share_of(ab, ba))

@@ -79,7 +79,7 @@ impl IntercityApi {
     /// distance band (`lengths::SURVEY_BAND_EDGES_KM`): commutes leaving its zones (cross-pack and
     /// the 1% long add-back), everyday outings leaving its zones by `purpose::KINDS`, and
     /// inter-city long trips (via `zone_row_each` for open places, `zone_place_eachway` ×
-    /// `place_residents` for closed near places, and `directed` at `pr().km` for closed far
+    /// `place_residents` for closed near places, and `directed_by` at `pr().km` for closed far
     /// places).
     ///
     /// T-5975: each leg's scope (`SCOPES`) is read from the two places' rows' country codes, so
@@ -157,7 +157,7 @@ impl IntercityApi {
                     continue;
                 }
             }
-            let ab = m.directed(place, q, pl.g, pl.t, ql.a, ql.ta, r.km);
+            let ab = m.directed_by(&r, &pl.pair_rates(r.home), &ql.pair_rates(r.home), r.km);
             if ab > 0.0 {
                 out.long[scope(q)][survey_band(r.km as f32)] += tw(pl.tour, ql.tour) * ab;
             }

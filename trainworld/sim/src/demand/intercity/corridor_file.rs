@@ -118,12 +118,12 @@ impl TripPrep {
             .collect();
         TripPrep { general, floor, nc, dom, off, pull_home, pull_abroad, inc_id, rels, ni }
     }
-    /// `pair_trip_rule`'s factors from place i to place j: ground, far, income ratio, resort factor.
+    /// `pair_trip_rule`'s factors from place i to place j: ground, far, income ratio, resort factor; `home`: in one
+    /// country.
     #[inline(always)]
-    fn factors(&self, m: &Market, i: usize, j: usize) -> (f64, f64, f64, f64) {
+    fn factors(&self, m: &Market, i: usize, j: usize, home: bool) -> (f64, f64, f64, f64) {
         let (p, q) = (&m.places[i], &m.places[j]);
-        let same = p.country == q.country;
-        let (bg, bt) = if same {
+        let (bg, bt) = if home {
             let [kr, kt] = self.dom[p.country as usize];
             (kr, kt)
         } else {
@@ -132,7 +132,7 @@ impl TripPrep {
             (b, b)
         };
         let rel = self.rels[self.inc_id[i] as usize * self.ni + self.inc_id[j] as usize];
-        let pull = if q.px > 0. && !self.off[p.country as usize] { if same { self.pull_home[j] } else { self.pull_abroad[j] } } else { 0. };
+        let pull = if q.px > 0. && !self.off[p.country as usize] { if home { self.pull_home[j] } else { self.pull_abroad[j] } } else { 0. };
         (bg, bt, rel, pull)
     }
     /// Places i <= j (both with zones): their longer trips a day each way, as `place_eachway` gives them.
@@ -150,10 +150,11 @@ impl TripPrep {
             let k = (i as u32, j as u32);
             m.near.get(&k).copied().unwrap_or(0.)
         } else {
-            let ((bgi, bti, ri, ui), (bgj, btj, rj, uj)) = (self.factors(m, i, j), self.factors(m, j, i));
+            let home = p.country == q.country;
+            let (p, q) = (p.pair_rates(home), q.pair_rates(home));
             // the curves at the pair's distance once for both directions (`directed_by`'s, to the bit)
             let curves = (rule.ground(km), rule.tail(km));
-            (Market::directed_with(bgi, bti, ri, ui, p.g, p.t, q.a, q.ta, curves) + Market::directed_with(bgj, btj, rj, uj, q.g, q.t, p.a, p.ta, curves)) * 0.5
+            (Market::directed_with(self.factors(m, i, j, home), &p, &q, curves) + Market::directed_with(self.factors(m, j, i, home), &q, &p, curves)) * 0.5
         }
     }
 }

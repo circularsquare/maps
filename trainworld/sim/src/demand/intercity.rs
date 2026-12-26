@@ -694,10 +694,11 @@ struct Place {
     country: u32,
     inc: f64,
     road: i64,
-    g: f64,
-    t: f64,
-    a: f64,
-    ta: f64,
+    /// its row's `g`, `t`, `a` and `ta`, read through `pair_rates`
+    rate_g: f64,
+    rate_t: f64,
+    draw_a: f64,
+    draw_ta: f64,
     pop: f64,
     zones: u32,
     off: u32,
@@ -720,7 +721,36 @@ struct Place {
 /// T-1431: the most income groups a place's travellers come in.
 pub const GROUPS: usize = 3;
 const ONE_GROUP: [(f32, f32); 1] = [(1., 1.)];
+/// What a zone or place brings to its longer trips with one other: what its people leave at for nearby (`g`)
+/// and faraway trips (`t`), and what it draws of each (`a`, `ta`).
+#[derive(Clone, Copy, Default)]
+struct PairRates {
+    g: f64,
+    t: f64,
+    a: f64,
+    ta: f64,
+}
+impl PairRates {
+    /// The stored numbers as a pair takes them, `home`: within one country (`PairRule::home`). Every trip
+    /// figure reads them here, so a rate that differs by pair is set in one place; app/src/game/marketRule.ts
+    /// `pairRates` is the same.
+    #[inline(always)]
+    fn of(_home: bool, g: f64, t: f64, a: f64, ta: f64) -> PairRates {
+        PairRates { g, t, a, ta }
+    }
+    fn plus(self, o: PairRates) -> PairRates {
+        PairRates { g: self.g + o.g, t: self.t + o.t, a: self.a + o.a, ta: self.ta + o.ta }
+    }
+    /// The share of `whole`'s nearby trips, leaving and arriving, that these are.
+    fn share_in(&self, whole: &PairRates) -> f64 {
+        0.5 * (if whole.g > 0. { self.g / whole.g } else { 0. } + if whole.a > 0. { self.a / whole.a } else { 0. })
+    }
+}
 impl Place {
+    #[inline(always)]
+    fn pair_rates(&self, home: bool) -> PairRates {
+        PairRates::of(home, self.rate_g, self.rate_t, self.draw_a, self.draw_ta)
+    }
     /// Perceived minutes a dollar costs a rider of average income leaving here.
     fn w(&self) -> f32 {
         if self.fw > 0. { self.fw as f32 } else { FARE_MIN_PER_USD }
@@ -788,6 +818,8 @@ struct PairRule {
     rel: f64,
     /// T-6732: the second place's resort factor on far trips from the first, less 1 (0: none)
     pull: f64,
+    /// both places in one country
+    home: bool,
     near: bool,
     km: f64,
     car: bool,
@@ -915,10 +947,9 @@ impl PairRule {
         if !self.car && self.fl.is_some() { self.fl.at(w) } else { split.at(w) }
     }
 }
-/// The ordered pair (i, j)'s ground and far factors, the tail's income factor, j's resort factor on
-/// i's far trips (less 1), near or not, and the distance between their centres (`pair_rule`'s first part).
+/// The ordered pair (i, j)'s rule (`PairRule`) as far as its trips go, its modes left out.
 #[inline]
-fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, i: usize, j: usize) -> (f64, f64, f64, f64, bool, f64) {
+fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, i: usize, j: usize) -> PairRule {
     let (p, q) = (&places[i], &places[j]);
     let km = if i == j {
         0.
@@ -928,7 +959,8 @@ fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: 
         ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64
     };
     let (pc, qc) = (&countries[p.country as usize], &countries[q.country as usize]);
-    let (bg, bt) = if p.country == q.country {
+    let home = p.country == q.country;
+    let (bg, bt) = if home {
         let [kr, kt] = rule.domestic_of(pc);
         (kr, kt)
     } else {
@@ -937,13 +969,13 @@ fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: 
     };
     let rel = if p.inc > 0. { (q.inc / p.inc).min(1.).powf(rule.eps_t) } else { 1. };
     let pull = if q.px > 0. { (rule.pull_gamma_of(pc, qc) * q.px).exp_m1() } else { 0. };
-    (bg, bt, rel, pull, km < rule.near_km, km)
+    PairRule { bg, bt, rel, pull, home, near: km < rule.near_km, km, ..PairRule::default() }
 }
 /// The ordered pair (i, j)'s rule (`PairRule`).
 #[allow(clippy::too_many_arguments)]
 fn pair_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, drives: &Drives, i: usize, j: usize) -> PairRule {
-    let (bg, bt, rel, pull, near, km) = pair_trip_rule(places, countries, rule, borders, ground, i, j);
-    pair_mode_rule(places, countries, drives, i, j, near, km, PairRule { bg, bt, rel, pull, near, km, ..PairRule::default() })
+    let r = pair_trip_rule(places, countries, rule, borders, ground, i, j);
+    pair_mode_rule(places, countries, drives, i, j, r.near, r.km, r)
 }
 /// `pair_rule`'s modes for the ordered pair (i, j), near or not, `km` apart, into `r`: whether a car
 /// can go, the flight, the crossings, the routed drive, and the share of the trips not by rail that
@@ -997,11 +1029,11 @@ struct Zone {
     pop: f64,
     w_attr: f64,
     jobs: f64,
-    /// people over the normalisers (ground, tail) and attraction (ground, tail)
-    g: f64,
-    t: f64,
-    a: f64,
-    ta: f64,
+    /// people over the normalisers (ground, tail) and attraction (ground, tail), read through `pair_rates`
+    rate_g: f64,
+    rate_t: f64,
+    draw_a: f64,
+    draw_ta: f64,
     place: usize,
     /// parking for a car arriving here, perceived minutes (its sites' `site_park`, jobs-weighted)
     park: f32,
@@ -1013,6 +1045,12 @@ struct Zone {
     land: i64,
     /// T-4721: its streets where its commutes and outings across a zone line start or end
     streets: Streets,
+}
+impl Zone {
+    #[inline(always)]
+    fn pair_rates(&self, home: bool) -> PairRates {
+        PairRates::of(home, self.rate_g, self.rate_t, self.draw_a, self.draw_ta)
+    }
 }
 /// T-4721: a 6 km zone's streets where its commutes and everyday outings across a zone line start or
 /// end, as the local car meets them (`Params::place_min_per_km`: minutes a km on local streets, on
@@ -1293,5 +1331,8 @@ mod t2216;
 #[cfg(test)]
 mod t4199;
 #[cfg(test)]
-mod t4632;#[cfg(test)]
+mod t4632;
+#[cfg(test)]
 mod t4720;
+#[cfg(test)]
+mod t7789;

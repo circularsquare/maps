@@ -172,9 +172,11 @@ impl Market {
     /// A near pair's trips both ways at the places' centres, with its border factors against the rule's.
     fn near_scale(&self, i: usize, j: usize) -> f64 {
         let (r, back) = (self.pr(i, j), self.pr(j, i));
-        let (p, q) = (&self.places[i], &self.places[j]);
-        let both = |(igi, iti): (f64, f64), (igj, itj): (f64, f64), d: f64| self.directed_by(igi, iti, r.rel, r.pull, p.g, p.t, q.a, q.ta, d) + self.directed_by(igj, itj, back.rel, back.pull, q.g, q.t, p.a, p.ta, d);
-        let at = |d: f64| (both((r.bg, r.bt), (back.bg, back.bt), d), both(self.rule_b(i, j), self.rule_b(j, i), d));
+        let (p, q) = (self.places[i].pair_rates(r.home), self.places[j].pair_rates(r.home));
+        let by_rule = |r: PairRule, (bg, bt): (f64, f64)| PairRule { bg, bt, ..r };
+        let (r0, back0) = (by_rule(r, self.rule_b(i, j)), by_rule(back, self.rule_b(j, i)));
+        let both = |r: &PairRule, back: &PairRule, d: f64| self.directed_by(r, &p, &q, d) + self.directed_by(back, &q, &p, d);
+        let at = |d: f64| (both(&r, &back, d), both(&r0, &back0, d));
         let (mut now, mut was) = at(r.km);
         // (centres nearer than the ground's onset: the curve is common to both ways, so judged where it is on)
         if was <= 0. {
