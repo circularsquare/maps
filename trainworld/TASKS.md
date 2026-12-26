@@ -379,8 +379,8 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A 20 km bus takes 22 min without stops and 26 with one (Discord 1586123671695786127). A stop costs 28 s, but road class is chosen per hop, so splitting a hop seems to turn a highway into local street. Worked out by hand, not replayed.
   - Goal: Adding a stop on the way costs about its stand and braking time
   - Other: notes/player-bugs-2026-12-24.md, Sixth look; moves bus riders
-- T-7883 [P2] {L:other-modes} {after:T-7928} Cable cars run as a kind of track in the simulation (first of six stages)
-  - Context: Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. Its ends need not be stations. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
+- T-7883 [P2] {L:other-modes} {after:T-7928} Cable cars run as a kind of track
+  - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. Its ends need not be stations. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Design: notes/T-7883-track-design.md (notes/T-7883-plan.md is replaced)
 - T-7924 [P2] {L:other-modes} Monorail track is drawn as a beam on pillars (taking, 2026-12-26, agent t7924)
