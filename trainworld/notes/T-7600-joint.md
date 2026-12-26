@@ -10,7 +10,7 @@ Anita, 12-24 late: "i want to have this, trips abroad, holiday places all integr
 hotfixes". No long-lived branch (her 11-29): what moves no trip lands on master as it is ready; what moves trips is held and lands together.
 
 Plans: domestic `T-7600-plan.md` (settled, checked); trips abroad `T-6730-plan.md` (rewritten and checked 12-24 late); holiday places: `T-7600-holidays.md`
-(task T-6846; rule, list and landings H1 to H3); income by region: `T-7600-model.md`. Drafted 12-24 with the trips abroad
+(task T-6846; rule, list and landings H1 to H3); income by region: `T-7600-income.md`. Drafted 12-24 with the trips abroad
 session's answers (T-6730-state.md, fe29b8103). Minutes are builder minutes and guesses unless a plan compares them.
 
 ## 1. Lands now, moves no trip
@@ -39,12 +39,12 @@ These may be in any release or hotfix in between.
 | Holiday strength | here | **settled 12-24**: rooms above the usual number, plus a hand list (`T-7600-holidays.md`); at 70% (hers, 12-25). The domestic list, 53 places: "yeah, seems fine." (12-25) |
 | Visitors from abroad | her, in the trips abroad session | **settled 12-25** ("im pertty happy with holiday list too"), 59 places (`artifacts/trainworld/review/holiday-places-abroad.md`): a share of the country's faraway visitors from abroad, not extra people |
 | Guest totals per country that may be shipped; hotel files for Brazil outside the southeast, Syria, Jordan, Lebanon | here; the download needs her OK | |
-| About 25 Chinese cities' income | here | |
+| About 25 Chinese cities' income | here | done 12-26, in the table for `T-7600-income.md` |
 
 ## 3. Built off to the side, still moves no trip
 
 - The domestic refit as a pipeline tool that knows income by region and visitors (45; today it is `final2.py` in scratch, which knows neither). It takes the folder of the tree it runs on: the refit is made in the switch's tree.
-- Trips abroad and holiday places need nothing more here (H1 and H2 are in section 1). Income per place (a table, 45).
+- Trips abroad and holiday places need nothing more here (H1 and H2 are in section 1). Income per place: made (`T-7600-income.md`).
 - **One small data pass, H2's**: the nearby extras go into a new sum (`zone_nh`; master goes on reading `zone_ng`), and the same command remakes `near_open`. A changed faraway number needs `--holidays <ids>`, then rows; a changed nearby one the pass again.
 - One shared function in `market_zones.py` makes domestic's `fh` and trips abroad's `fx` (the same with the world as the country, its Q over `ta` x `tx`). Whoever builds first writes it; if that is A3, W and 1.4 are constants there until T-7600 C moves them to `longhaul.json`.
 - **Tell world data a few days before** the data pass and before the switch days: from about 4 January it builds Libya, Mauritania, Senegal, Mali and neighbours, and Sri Lanka, several days of queue. Countries added in
@@ -58,12 +58,12 @@ today's rules before and after the switch, and the new rules after it). The orde
 
 1. T-7600 C: domestic. Trips abroad equal to the digit.
 2. Income by region: only the faraway domestic leaving weight (one factor a place, mean 1 inside each country). Country totals within 1%, trips abroad equal
-   to the digit.
+   to the digit. Plan, table and check: `T-7600-income.md`.
 3. Holiday places, H3a (sim, app) and H3b (pipeline, text; it also deletes `purpose_fit.py`, which reads files this step deletes, so T-6730 F no longer does). Every country's domestic faraway trips within 1%; the named holiday pairs move as measured. Trips abroad move too, since `ta` is shared: they are proved at step 4.
    Then the list's numbers are made once more on the tree's rows, `--holidays` writes the changed ones into the zone files, and rows run (`T-7600-holidays.md`, risk 2).
    Then rows in the tree and a border fit (minutes, the orchestrator's run): F lands with that table and is proved against it.
-4. T-6730 F: trips abroad, reading the same income factor for faraway trips. Domestic equal to the digit: `s2/inventory/cmp_rows.py` proves only trips abroad today and needs a domestic side
-   first (the T-7600 session writes it once C's row fields exist).
+4. T-6730 F: trips abroad, `fx` times the place's `makes_abroad` from `pipeline/place_income.csv` (step 2's table; `makes` is the domestic one), in the border fit's `fx` too. Domestic equal to
+   the digit: `s2/inventory/cmp_rows.py <old registry> <old rows> <new registry> <new rows> domestic` (step 1 is `abroad`, step 2 `income`, step 3 `totals`).
 5. Rows (8 min), domestic refit (L, W), border fit again (the same trips; the table's numbers move if W does), rows again. Then solve work with its stop rule, the landing, one rows run on master, corridor file, freeze.
 6. After-checks once, on the whole: both plans' done-whens, the pile-up test, solved pairs in the three sets, a look at ten city pairs.
 7. She plays it. Then the publish, on her word.

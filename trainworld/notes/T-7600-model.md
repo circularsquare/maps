@@ -99,7 +99,7 @@ Every long trip, by any way of travelling, is one of four kinds.
   occupancy (about 0.45 guests a room a day, middle of the well-counted countries). St Louis 20,000 to 16,000, Mexico City 23,000 to 37,000, Brazil and
   Colombia 2-3x up. Not for China and India, whose official room counts hold only registered hotels.
 
-## For income by region (a later step)
+## For income by region (step 2 of the switch: its plan is `T-7600-income.md`)
 
 - What it does: richer regions make more faraway trips (income to the power 0.7), poorer ones fewer, averaged inside each country, so country
   totals stay. Residents' income, never GDP (output where people work). Research: scratch t7600/s2/income2/report.md (12-24).
