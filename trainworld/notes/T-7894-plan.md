@@ -1,5 +1,7 @@
 # T-7894: a platform is drawn clear of the next track
 
+**Calls made mid-build (orchestrator, 12-26):** two parts were added after the first review and reviewed later: the crowd gray uses the drawn platform's middle (`mid`), and T-7907 rode along (`anchors_at_end` compares ground meters, without `* k`).
+
 Written 2026-12-26 by the track lead, against master 8b2fe4116, all by reading; second version, after its check (`notes/T-7894-check.md`: the rule stands, the cost, the freshness and the app side are redone here). The five fixes of its second check (`notes/T-7894-check2.md`) are in, each read in the code; no further check, the build's review asks about them. One landing, Claude Opus, about 2.5 to 3 h. P2, wanted in 0.5.2, but **0.5.2 doesn't wait for it**: it is a drawing fault, and near the equator an old one. T-7895 needs no work (last section).
 
 ## Why

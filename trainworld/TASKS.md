@@ -202,12 +202,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7905 [P1] {L:small-fixes} 0.5.2's texts are translated in all 15 languages (taking, 2026-12-26, agent t7905)
-  - Context: 12-26: 59 keys missing and 6 stale in each language, plus the changelog's lines once it is published (notes/changelog-review.md). Starts on Anita's OK of the new texts, in the release tree; brief.py --kind translate makes the job (docs/orchestrator/publish.md, Release prep 1).
+- T-7905 [P1] {L:small-fixes} 0.5.2's texts are translated in all 15 languages
+  - Context: 0.5.2's texts are translated in all 15 languages and independently read. Left: the changelog's lines, on the release branch.
   - Goal: i18n.mjs --stale lists nothing missing or stale in 0.5.2
-- T-7910 [P2] {L:small-fixes} Year labels under the history charts stay readable (taking, 2026-12-26, agent t7910)
-  - Context: Anita, 12-26, screenshot: in a long game the labels under 'Transit rides in Katowice' lie on top of each other. MoneyHistory.tsx writes 'Year N' at every year's start, however narrow the years are.
-  - Goal: The labels never overlap, however many years a game has run
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -675,9 +672,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7894 [P2] {L:track-rework} A narrow platform is drawn as narrow as it is (taking, 2026-12-26, agent t7894)
-  - Context: Seen on 8800 (5feabe446), after T-7878: doubles with 9 m between their inner track centers, station on one. The side platform is drawn at full width, about 9 m, so its edge lies on the neighbor's track. Shot: artifacts/trainworld/scratch/try0226b/01-narrow.png.
-  - Goal: A platform beside close track is drawn clear of that track, in the hover and built
 - T-7899 [P2] {L:track-rework} A crossover's price counts its junctions wherever it's shown (taking, 2026-12-26, agent t7899)
   - Context: The offer to build a crossover, and the note when Edit stops closes without enough money, add up its track alone (1.3M); the player then pays 20.1M, with two junctions. Also in 0.5.1.1. Found by T-7892's builder, by reading: notes/crossover-price-diagnosis.md.
   - Goal: Every price shown for a crossover is the price paid
@@ -690,9 +684,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7906 [P1] {L:track-rework} One-way track under a two-track station keeps its lines running
   - Context: 0.5.2's release review, by reading, new since T-7764: one station across two single tracks, a line stops both ways on track 1. Making track 1 one way breaks the line; 0.5.1.1 moves the way back to the station's other track. runs.rs one_way_station is false when the other stop node serves that way, so kept_both keeps the old stop.
   - Goal: The way back moves to the station's other track, as in 0.5.1.1, whichever way track 1 points
-- T-7907 [P1] {L:track-rework} Rebuilding a piece at another level takes only that piece
-  - Context: 0.5.2's release review, by reading, new since T-7806: away from the equator the piece next to it is rebuilt and paid too when a station is near the joint, in London up to 386 m away where 240 is right. net/stations.rs anchors_at_end scales by k lengths that are already ground metres.
-  - Goal: A station counts as at the joint at the same real distance everywhere
 - T-7908 [P1] {L:track-rework} Switching to exact stops keeps all of a line's trains
   - Context: Measured by T-7902's builder, 12-26: on the typical save 5 of 49 lines lose trains at the switch (line 5: 35 to 19), and switching back doesn't return them. Likely the switch pins the end to one platform where trains turned on any; R48 allows an end open to any platform. The track lead decides; notes/T-7902.md has the figures.
   - Goal: A line switched to exact stops, or back, keeps its trains and trains per hour
@@ -700,7 +691,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
-- T-7912 [P1] {L:track-rework} Auto ramp may end on the higher level
+- T-7912 [P1] {L:track-rework} Auto ramp may end on the higher level (taking, 2026-12-26, agent t7912)
   - Context: Anita 12-26, 8800, Copenhagen: two tracks at +1 drawn past a platform at +1. Ending just past it is refused with 'A platform blocks this track.'; ending further ramps to +2 and back down to +1. She thinks it offered ending at +2 before (maybe not), as it does over water.
   - Goal: Where there's no room to come back down, the track is offered ending at +2
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
