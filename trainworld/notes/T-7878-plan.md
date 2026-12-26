@@ -1,7 +1,7 @@
 # T-7878: platforms as narrow as 4 m, and less room needed past them
 
 Anita 12-25: "yeah lets look into why we keep 20m clear. i think we could also potentially go with that 4m min width. i guess applied to all platforms, so also like side platforms in bundles." and "we dont have to
-solve their exact case, just trying to generally get this to be a bit more forgivign." Her yes to this plan, told in plain words, 12-25 23:31: "ok soudns good. lets do it :)". Checked 12-25 (`notes/T-7878-check.md`: pass with fixes, taken in; the Helium reads for saves and readers taken in). Background and figures: `notes/T-7878.md`. After T-7863, T-7864, T-7868. One landing.
+solve their exact case, just trying to generally get this to be a bit more forgivign." Her yes to this plan, told in plain words, 12-25 23:31: "ok soudns good. lets do it :)". Checked 12-25 (`notes/T-7878-check.md`: pass with fixes, taken in; three Helium reads: saves and readers taken in, undo found nothing). Background and figures: `notes/T-7878.md`. After T-7863, T-7864, T-7868. One landing.
 
 ## Why 20 m
 
