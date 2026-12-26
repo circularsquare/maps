@@ -1,6 +1,6 @@
 # T-7868: deleting one track of a double keeps the other track joined
 
-Written 2026-12-25 by the track lead. Two landings, Claude Sonnet, budget row "Trip figures, sim". Landing 1 (the fix) can start: plan check PASS WITH FIXES 12-25 (`notes/T-7868-check.md`), all in below. Landing 2 (saves already cut) is written below from the count of 12-25; it waits for its own check and for landing 1. Found while looking at a player's Lisbon save (`artifacts/trainworld/scratch/orchestrator/reports-2026-12-25/1585855694140219402-trainsworld-lisbon-day-1482.save`).
+Written 2026-12-25 by the track lead. Two landings, Claude Sonnet, budget row "Trip figures, sim". Landing 1 (the fix) can start: plan check PASS WITH FIXES 12-25 (`notes/T-7868-check.md`), all in below. Landing 2 (saves already cut) is written below from the count of 12-25; check PASS WITH FIXES (`notes/T-7868-check2.md`), all in below; it waits only for landing 1. Found while looking at a player's Lisbon save (`artifacts/trainworld/scratch/orchestrator/reports-2026-12-25/1585855694140219402-trainsworld-lisbon-day-1482.save`).
 
 ## What a player sees
 
@@ -38,7 +38,7 @@ After landing 1, or the next delete cuts them again. Same budget row. Scripts an
 
 **The change.** One step on load beside `pair_met_ends()` (`wasm/saves.rs`, about 358), for saves older than a new save level. It joins two track ends when all of this holds:
 
-- the node has exactly two pieces, one track each, and no platform;
+- the node has exactly two pieces, on opposite sides of it, one track each, and no platform;
 - both ends are joined to nothing, and neither is marked `Join::Loose`;
 - the rails meet in line within `LEAD_M` (0.5 m, the tolerance the code already uses; Lisbon's gap is 0);
 - `join_group` matches (R109);
@@ -46,8 +46,10 @@ After landing 1, or the next delete cuts them again. Same budget row. Scripts an
 
 It is a pass of its own. Don't loosen the single-track test in `net/conns.rs` (about 620): that code also runs after every edit (`world/reroute.rs`, about 134) and pairs when only one end is free (about 637), which would add joins at 8 junctions in the Sao Paulo, Boston, New York and rateast saves.
 
-**Lines.** Joining moves no line that runs (R33). Line 82 of the Lisbon save keeps its long way at load and takes the short one when it is next routed: in the replay, the edit that joined the stretch took it from 296 to 144 km. A line the cut left broken must be routed by the load's own mend, so the step runs before that; the builder confirms the order in code.
+**Lines.** Joining moves no line that runs (R33). Line 82 of the Lisbon save keeps its long way at load and takes the short one when it is next routed: in the replay, the edit that joined the stretch took it from 296 to 144 km.
 
-**Tests.** One Rust test: a run of singles with its joins taken out, at the old level, loads joined; at the new level it is left alone; beside it, one end marked `Join::Loose`, two opposite one-way tracks, and a single against a double stay apart. Then with `cutjoints/count.mjs` on the tree's WASM: Lisbon 10 -> 0, and on the four saves above plus one typical save no join is added and no line's way changes.
+A line the cut left broken needs a routing step of its own: at these save levels nothing on load routes a broken line (`mend_old_cycles` and `relay_detours` in `saves.rs` run only for older saves or lines already mended). So, right after the joins and before `rebuild_service()`, and only when at least one joint was joined: each rail line that fails `check_line` is routed on the track that is there (`CycleInput::on_track`, then `check_route_with`), as an edit does it. No crossover is laid here. A line that still finds no way stays as it was and says what is missing (T-7845). Lines that run aren't looked at.
+
+**Tests.** Extend `t7209_her_legionowo_split_joins_on_load` (`mend_tests.rs`, it already tests the older joining step), no new test: a run of singles with its joins taken out, at the old level, loads joined; at the new level it is left alone; beside it, one end marked `Join::Loose`, two opposite one-way tracks, and a single against a double stay apart. A line the cut broke runs again after the load, and a running line on a long way over the same track keeps it. Then `cutjoints/count.mjs` and its `lib2.mjs`, copied to your scratch folder and pointed at the tree's WASM (they name master's), with a comparison of every line's way against master's: Lisbon 10 -> 0, and on the four saves above plus one typical save no join is added; on all of them no line that ran changes its way. The new save level also needs its file in `sim/save-levels/` and its assert in `save.rs`.
 
 No rule row changes (R13). No strings. Changelog: one item, "Track cut by deleting the track beside it is joined again when a save is opened".
