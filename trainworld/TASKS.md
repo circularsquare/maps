@@ -670,10 +670,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side
-  - Context: On master and complete: a one-way station is served only the way its own platforms allow, the station on the other track takes its own click, and stand-ins stored in saves stay. Left: only the full Rust run after the merge; close the task when it passes.
-  - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
-  - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
 - T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
@@ -724,7 +720,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
-- T-7881 [P3] {L:track-rework} New quad track runs ABAB, with a setting for AABB
+- T-7881 [P3] {L:track-rework} New quad track runs ABAB, with a setting for AABB (taking, 2026-12-25, agent t7881)
   - Context: Anita 12-25: players asked to set default track directions; she finds AABB quads confusing and the odd one out. Settings, Game gets a check, off by default: 'Quad track default direction AABB'. Existing quads stay as they are.
   - Goal: A new quad runs ABAB unless the player turns the setting on
   - Other: notes/T-7881-plan.md
@@ -856,14 +852,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7879 [P2] {L:checks} Closing a task reads its newest report, whoever built it (taking, 2026-12-25, agent t7879)
-  - Context: 12-25: finish --task refused T-7764 because it reads only the last Gemini or Astra report, never a Claude builder's hand-back. The retry limit in tasks.py also counts runs whose work landed, so T-7847 needed a diagnosis for nothing.
-  - Goal: A task closes on its newest report, and landed runs don't count toward the retry limit
-  - Other: tasks.py done, run_history.py, agent-tree.mjs finish
-- T-7880 [P2] {L:checks} A landing keeps its tree when the full tests fail
-  - Context: 12-25 23:06: finish removed t7764 after its full Rust run failed, so the builder sent to fix it had no tree and a new one had to be made. After T-7870, which changes the same file.
-  - Goal: After a failed full run the tree stays, and a passing one is removed as now
-  - Other: agent-tree.mjs finish; do it together with T-7879
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
