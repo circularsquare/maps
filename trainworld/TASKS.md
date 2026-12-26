@@ -716,10 +716,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: clicking a 4th stop added a 5th and ran the loop twice. javer 12-25: a terminus badge on a station the line runs past. Both come from cutting an exact line's ring of stops in two at the wrong places. Planned in two landings, the click and the ends; after T-7863.
   - Goal: Every exact stop click changes one stop, and a line shows the same ends however its stops were clicked
   - Other: Plan: notes/T-7864-plan.md; two landings, after T-7863
-- T-7868 [P1] {L:track-rework} Saves already cut by deleting one track are joined again (taking, 2026-12-25, agent t7868b)
-  - Context: Landing 1 is on master: one delete along several pieces of double, by Delete or the minus button, no longer cuts the kept track (up to 23 joints in a player's Lisbon save, now 0). Left, landing 2: join saves that were already cut, once their count is known. It takes the next free save level. Plan: notes/T-7868-plan.md.
-  - Goal: One delete along a stretch keeps every joint of the kept track, and saves already cut are joined again
-  - Other: notes/T-7868-plan.md
 - T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
@@ -728,9 +724,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
-- T-7881 [P3] {L:track-rework} New quad track runs ABAB, with a setting
-  - Context: Anita 12-25: players asked to set default track directions; she finds AABB quads confusing and the odd one out. A check in Settings, Game, on by default. Existing quads stay as they are.
-  - Goal: A new quad alternates directions unless the player turns that off
+- T-7881 [P3] {L:track-rework} New quad track runs ABAB, with a setting for AABB
+  - Context: Anita 12-25: players asked to set default track directions; she finds AABB quads confusing and the odd one out. Settings, Game gets a check, off by default: 'Quad track default direction AABB'. Existing quads stay as they are.
+  - Goal: A new quad runs ABAB unless the player turns the setting on
   - Other: notes/T-7881-plan.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
