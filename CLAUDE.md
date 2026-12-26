@@ -33,10 +33,11 @@ serve a map, for her and for your own screenshots; don't start another server fo
 `cores.py` at the root is the shared core ledger for every session. The cap is whatever `python cores.py list` says;
 it is set with `python cores.py cap <n>`, never written into a doc.
 
-- **A long job** (more than 2 cores) claims first: `python cores.py claim <n> <name> --pid <pid> "what it is"`. The
-  last line printed is what you may use; size workers to it. Trainworld's Playwright checks claim for themselves.
-- **Release when done**: `python cores.py release <name>`. A claim whose pid died is dropped on the next call.
-  A claim that does nothing for 10 minutes stops counting until it works again. A detached job must pass `--pid`.
+- **A long job** (more than 2 cores) asks first: `python cores.py claim <n> <name> --pid <pid> "what it is"`. It waits
+  until the computer has room, then prints how many workers to use. All jobs share the job cores. After its first minute
+  a claim holds nothing back. Trainworld's Playwright checks claim for themselves.
+- **Release when done**: `python cores.py release <name>`. A claim whose pid died is dropped on the next call. A detached
+  job must pass `--pid`. A timing run goes through `trainworld/tools/ops/bench_hold.ps1`, which gets cores to itself.
 
 ## Orchestrator sessions
 

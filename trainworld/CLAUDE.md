@@ -84,7 +84,7 @@ Everything else you decide. Say in your report what you chose and why when someo
   `agent-tree.mjs continue <name>` (`git add` is refused).
 - **Playing the game**: probe with `node trainworld/checks/play.mjs` (how-to at its top). A standing check makes the
   same calls through `checks/lib/play.mjs`, which uses the real toolbar, pointer and panels. Build fixtures by the
-  player's path where it matters; a new read goes in `checks/lib/reads.mjs`.
+  player's path where it matters; a new read goes in `checks/lib/reads.mjs`. In `do`, `await edit(item)` makes one edit, written as in an edits file.
 - **The saves to judge on** (speed, memory, edits, trip figures) are two players' saves, a typical one and a big one, named in `checks/player-saves.json`. `?new=1` never writes a slot.
 - **Before you report**, run what your brief lists (gates, Rust tests, typecheck). No full builds, never `npm run wasm`: your tree's WASM
   comes from `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, only when the typecheck or a game check needs it.
@@ -105,7 +105,7 @@ Everything else you decide. Say in your report what you chose and why when someo
   hunts for new failures (no trying 20 shapes to see what breaks); a generated property test only after the fix, checking
   the stated rule.
 - **No `--help` to learn a script** (one without it ran its default and made a freeze): read its top or `main()`.
-- **Waiting**: `node trainworld/checks/wait.mjs` for a log or build, `play.mjs do 'wait.final()'` for the game; no `sleep` or polling loops.
+- **Waiting**: `node trainworld/checks/wait.mjs` for a log or build, `play.mjs do 'wait.settled()'` for an edit to be drawn (`shot(name)` does it itself), `'wait.final()'` for trips; no `sleep` or polling loops.
   Never end your turn while something you need is running (a watch on a background process doesn't hold it open), and read a final
   check's result before you report. A script you write that can take over a minute prints its
   progress at least once a minute (`checks/lib/progress.mjs`, `tools/progress.py`; a child's progress is passed on with
