@@ -1,0 +1,4 @@
+# T-7875 plan
+
+**Call made mid-build, 12-25 22:04 (orchestrator, to t7875):** Anita saw the pictures, 12-25: 'yea pictures look fine. maybe lets make the advanced rows left aligned as well. so theyre all left aligned.' So every row in Advanced starts at the bar's left edge, in line with the rows above: Target max speed and Flyover target max speed; the three switches, Tracks and Track spacing; Busway's two switches; and on phones too, each setting's row from the left. Keep the gaps and the order. Prefer taking out the rule that pushes them right over adding a new one, and say what docs/ui-building.md says about it. The bar's width must not jump more than today when Advanced opens. Also reword your changelog item to 'moved auto ramps, keep placing track and color track by distance into Advanced'. Typecheck, gates, then the same four screenshots again (closed, open, busway, phone at 320 px).
+
