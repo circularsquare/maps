@@ -9,6 +9,7 @@ file market_pack would refuse or whose neighbours would read it wrongly:
   - a commute or outing whose home zone, place or zone index is out of range, or whose place has no file
     ("invalid commute between zones", T-2702)
   - zones that the file's own sites do not give (the 6 km squares in first-seen order)
+  - a `near_open` (T-7797) not over 0 and at most 1, or missing where other files have it (no file having it is fine)
 With --cells the zones are also worked out from the pack's cells as a later run without a rewrite would do
 (slower: reads every pack); a file written under older code then differs (thl: 159 zones against its file's 158).
 --save writes each pack's zone count and row counts; --against compares to such a file and lists packs that changed,
@@ -53,6 +54,9 @@ def check(tw, cells=False, only=None):
     for n in sorted(os.listdir(packs)):
         if n.endswith(".market.json") and n[:-12] not in live:
             bad.append((n[:-12], "market file of a zone not in the registry"))
+    opened = sum("near_open" in m for m in files.values())
+    if not opened:
+        print("no market file has near_open yet (market_zones.py --near-open)")
     nz = {m["place"]: len(m["zones"]) for m in files.values()}
     snap = {}
     own = None
@@ -65,6 +69,9 @@ def check(tw, cells=False, only=None):
             continue
         if m["place"] != live[cid]["place"]:
             bad.append((cid, f"place {m['place']} in the file, {live[cid]['place']} in the registry"))
+        if opened and not 0 < m.get("near_open", 0) <= 1:
+            bad.append((cid, f"near_open {m['near_open']}, not over 0 and at most 1" if "near_open" in m
+                        else f"no near_open, which {opened} of {len(files)} files have (market_zones.py --near-open)"))
         z = len(m["zones"])
         for k in ("zone_ng", "zone_nt", "zone_parts", "zone_dg", "zone_dt"):
             if k in m and len(m[k]) != z:

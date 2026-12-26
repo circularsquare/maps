@@ -48,6 +48,8 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
     (0.5) between two countries of `open_area` (the EU 27, Norway, Iceland, Switzerland, Liechtenstein
     and the UK, by the rows' `country`; all 32 codes in `pipeline/longhaul.json`, copied into
     `registry.market.rule`), else 0. Each 6 km zone's two normalisers are computed offline at its centre.
+    Each place also stores `near_open` in its pack and its row (T-7797): at its people's centre, the ground
+    normaliser over the same sum with every `b` at 1 (New York 0.99, Singapore 0.26). No trip reads it yet.
 - **Closed borders** (T-4634): `b` is 0 between two countries `pipeline/borders.json` gives a commute factor of
   0 (the two Koreas, India and Pakistan, Ukraine with Russia and Belarus, Armenia with Azerbaijan and Turkey,
   Azerbaijan with Georgia and Russia, Algeria and Morocco, Finland and Russia), which reach the market as the world's `closed`

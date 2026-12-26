@@ -4,7 +4,9 @@
     python pipeline/market_zones.py --air        only every zone file's airports (T-378), then the rows
     python pipeline/market_zones.py --rows       only the rows (after a zone left the registry)
     python pipeline/market_zones.py --parts [id ...]   only the land part fields (T-2213) into the zone files as they are
-    ... --full    (with any of these) every row worked out again, not only those a change reaches
+    python pipeline/market_zones.py --near-open [id ...]   only `near_open` into the zone files that lack it (no rows);
+                                                 stopped, it goes on where it was; with --full into every one
+    ... --full    (with any of the others) every row worked out again, not only those a change reaches
     ... --workers N   the zone files over N processes (T-3244; about 1 GB each), the same files as one
 
 Writes `data/packs/<id>.market.json` per zone (seconds each), then runs the sim crate's `market_pack`,
@@ -19,7 +21,7 @@ market rule redoes them all.
 A zone's file holds its endpoint sites (its pack's cells in 600 m squares of its own pack frame),
 each site's parking for an arriving car and the people of its H3 r5 cell (the long-haul tail's
 density, notes/T-376.md), its 6 km zones with their two normalisers against the world field (T-375:
-ground and tail, constants in pipeline/longhaul.json), the commutes from it to other zones (its joint
+ground and tail, constants in pipeline/longhaul.json), its `near_open` (T-7797), the commutes from it to other zones (its joint
 gravity group's, from data/built/pairs/<group>.joint_commutes.json, T-463), the everyday outings from it
 across zone lines (T-1175, from data/built/pairs/<unit>.cross_everyday.json), and (T-378) the airports its
 people fly from with the zones each flies to directly. A pack with land parts (T-2213) gives its file
@@ -33,6 +35,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
@@ -650,6 +653,27 @@ def main_land(wf, zlon, zlat, people, parts):
     return max(on, key=on.get)
 
 
+def income(cinfo):
+    """A country's income as the long trips take it: over the US's, at most 1."""
+    return min(cinfo["gdp"] / RULE["y_us"], 1.0)
+
+
+def people_centre(sites, frame):
+    """The centre of a pack's 6 km zones weighted by their people (lon, lat)."""
+    keys, zi, cx, cy = zones_of(sites)
+    people = np.bincount(zi, [s[2] for s in sites], len(keys))
+    _, to_ll = equirect(frame["lon"], frame["lat"])
+    lon, lat = to_ll(np.average(cx, weights=people), np.average(cy, weights=people))
+    return float(lon), float(lat)
+
+
+def near_open(F, lon, lat, country, inc):
+    """T-7797: the ground sum the nearby trips from here are shared by (`zone_ng`'s) over the same sum were there no
+    border: what turns a nearby rate into the one its people would have with the whole world one country."""
+    whole, *_ = F.trip_terms(lon, lat, country, inc, np.ones_like)
+    return float(f"{F.normalisers(lon, lat, country, inc)[0] / whole:.7g}")
+
+
 def zone_centres(cid, reg, F):
     """A pack's place, country (its index in the field's `wf.countries`), road, income, frame, sites
     (with their parking), land part fields and 6 km zones with each one's centre."""
@@ -666,7 +690,7 @@ def zone_centres(cid, reg, F):
     zlon, zlat = to_ll(cx, cy)
     parts = {} if site_parts is None else part_fields(site_parts, zi, len(keys), head)
     road = main_land(F.wf, zlon, zlat, np.bincount(zi, [s[2] for s in sites], len(keys)), parts)
-    return SimpleNamespace(place=city["place"], country=country, cinfo=cinfo, road=road, inc=min(cinfo["gdp"] / RULE["y_us"], 1.0),
+    return SimpleNamespace(place=city["place"], country=country, cinfo=cinfo, road=road, inc=income(cinfo),
                            frame=frame, sites=sites, parks=parks, parts=parts,
                            keys=keys, zi=zi, to_ll=to_ll, zlon=zlon, zlat=zlat)
 
@@ -688,6 +712,7 @@ def build(cid, reg, F, air):
            "country": cinfo["iso2"], "inc": round(inc, 6), "road": road,
            "zones": [list(k) for k in keys], "zone_ng": [float(f"{v:.7g}") for v in ng], "zone_nt": [float(f"{v:.7g}") for v in nt],
            "zone_dg": [float(f"{v:.7g}") for v in dg], "zone_dt": [float(f"{v:.7g}") for v in dt],
+           "near_open": near_open(F, *people_centre(sites, frame), country, inc),
            "sites": [r + [int(z)] for r, z in zip(sites, zi)], "site_park": parks,
            "cell_pop": [round(float(v)) for v in cell],
            "px": PULL["places"].get(cid, [0.0])[0],
@@ -950,6 +975,26 @@ def parts_only(ids):
     return moved
 
 
+def near_open_only(ids, again=False):
+    """T-7797: `near_open` into each zone file as it stands, nothing else changed; a file that has it is left alone
+    unless `again`."""
+    F = Field()
+    index = {}
+    for k, c in enumerate(F.wf.countries):
+        index.setdefault(c["iso2"], k)
+    t0, n = time.time(), 0
+    for i, cid in enumerate(ids, 1):
+        path = PACKS / f"{cid}.market.json"
+        out = shared_lock.read_json(path) if path.exists() else None
+        if out is not None and (again or "near_open" not in out):
+            country = index[out["country"]]
+            out["near_open"] = near_open(F, *people_centre(out["sites"], out["frame"]), country, income(F.wf.countries[country]))
+            write(path, out)
+            n += 1
+        if i % 100 == 0 or i == len(ids):
+            print(f"near_open: {i}/{len(ids)} zone files, {n} written, {time.time() - t0:.0f} s", flush=True)
+
+
 def build_one(cid, reg, F, air):
     out = build(cid, reg, F, air)
     path = PACKS / f"{cid}.market.json"
@@ -982,7 +1027,6 @@ def pooled(ids, named, air, workers):
     run but not the chunk come from its cells, as a single run's do (the T-2702 trap), so the files are
     the single run's byte for byte."""
     from concurrent.futures import ProcessPoolExecutor
-    import time
     t0 = time.time()
     # big chunks: each chunk's Groups reads the joint and everyday files of its packs' units again
     n = max(1, min(200, -(-len(ids) // (workers * 2))))
@@ -1014,16 +1058,19 @@ def _main(args):
         i = args.index("--workers")
         workers = int(args[i + 1])
         args = args[:i] + args[i + 2:]
+    reg = shared_lock.read_json(REG)
+    named = [a for a in args if not a.startswith("--")] or [c["id"] for c in reg["cities"]]
     if "--parts" in args:
-        reg = shared_lock.read_json(REG)
-        parts_only([a for a in args if not a.startswith("--")] or [c["id"] for c in reg["cities"]])
+        parts_only(named)
+        return
+    if "--near-open" in args:
+        near_open_only(named, again="--full" in args)
         return
     air_only = "--air" in args
-    reg = shared_lock.read_json(REG)
     if "--rows" in args:
         ids = []  # T-540: only the market rows, after a zone left the registry
     else:
-        ids = [a for a in args if not a.startswith("--")] or [c["id"] for c in reg["cities"]]
+        ids = named
     if not air_only and len(ids) < len(reg["cities"]):
         extra = [i for i in naming_gone(reg) if i not in set(ids)]
         if extra:

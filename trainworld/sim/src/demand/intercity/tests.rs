@@ -2925,6 +2925,21 @@ fn long_trip_pull_by_destination_excess() {
     // a bad rule does not open
     assert!(IntercityApi::new(&with(&pull.replace("0.8", "-0.8"), None)).is_err());
 }
+/// T-7797 (docs/regional.md "Sites, pairs and what is solved"): a pack's `near_open` reaches its row, a pack without
+/// it leaves its row without, and no trip reads it.
+#[test]
+fn near_open_reaches_the_row_and_moves_no_trip() {
+    let packs: Vec<String> = world_packs().iter().enumerate().map(|(p, s)| if p == 1 { s.replacen(r#""zone":"#, r#""near_open":0.25,"zone":"#, 1) } else { s.clone() }).collect();
+    let (with, plain) = (rows_json(&packs), rows_json(&world_packs()));
+    assert_eq!(with.matches(r#","near_open":0.25"#).count(), 1);
+    assert_eq!(with.replace(r#","near_open":0.25"#, ""), plain);
+    let trips = |packs: &[String], rows: &str| {
+        let m = IntercityApi::new(&composition(packs, Some(rows))).unwrap();
+        assert_eq!(m.m.places[1].near_open, if rows == with { 0.25 } else { 0. });
+        m.corridor_trips().iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+    };
+    assert_eq!(trips(&packs, &with), trips(&world_packs(), &plain));
+}
 /// T-6732: the S-curve handover and per-country domestic levels `[kR, kT]` move only that country's
 /// residents' domestic trips (ground by `kR`, far by `kT`), leaving trips abroad and other countries untouched.
 #[test]

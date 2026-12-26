@@ -341,6 +341,10 @@ struct ZoneRaw {
     /// T-3240: the place's pull excess (`Rule`'s pull)
     #[serde(default)]
     px: f64,
+    /// T-7797: its nearby normaliser over the same sum with no border weights, over 0 and at most 1 (0: a
+    /// file written before it)
+    #[serde(default)]
+    near_open: f64,
     /// T-3280: each 6 km zone's resort-town attraction in people (none where the pack holds no resort town)
     #[serde(default)]
     zone_tw: Vec<f64>,
@@ -527,6 +531,7 @@ struct ZoneIn {
     site_park: Vec<f32>,
     cell_pop: Col,
     px: f64,
+    near_open: f64,
     zone_tw: Vec<f64>,
     tw_beta: f64,
     commute_home: Ix,
@@ -584,6 +589,7 @@ impl From<ZoneRaw> for ZoneIn {
             site_park: tight(z.site_park),
             cell_pop: Col::of(z.cell_pop),
             px: z.px,
+            near_open: z.near_open,
             zone_tw: z.zone_tw,
             tw_beta: z.tw_beta,
             commute_home: Ix::of(z.commute_home),
@@ -638,6 +644,9 @@ pub struct Row {
     /// T-3240: its pull excess (`Rule`'s pull); absent: 0
     #[serde(default, skip_serializing_if = "is_zero")]
     px: f64,
+    /// T-7797: its zone file's `near_open`; absent where the file has none
+    #[serde(default, skip_serializing_if = "is_zero")]
+    near_open: f64,
     /// T-1277: perceived minutes a fare dollar costs people leaving here (the app adds it to the
     /// row from its country's income, game/income.ts); 0 or absent: `FARE_MIN_PER_USD`. Never
     /// written to market-rows.json
@@ -717,6 +726,8 @@ struct Place {
     tour: f32,
     /// T-3240: its pull excess (its row's or pack's)
     px: f64,
+    /// T-7797: its row's or pack's `near_open` (0: none)
+    near_open: f64,
 }
 /// T-1431: the most income groups a place's travellers come in.
 pub const GROUPS: usize = 3;
