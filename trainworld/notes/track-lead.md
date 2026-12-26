@@ -146,4 +146,4 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 ## Handed over, and waiting
 
-T-7751 landing 1 is on master (6e1aa9084); my gap replay runs as asked (gap drawn: the line runs; one of two gaps: nothing laid). Not tried in the game yet. The tester's small finds are in `notes/T-7751.md`.
+T-7751 landing 1 is on master (6e1aa9084); my gap replay runs as asked (gap drawn: the line runs; one of two gaps: nothing laid). The builder ran it in the game (pictures `scratch/t7751/gap-drawn.png`, `gap-constructed.png`: as asked). 8800 doesn't have it yet: the orchestrator says when, then ask her once, with the new step in `gaps.txt`. Handed over: `notes/T-7751-ways-plan.md`, no warning about a line a direction change fixes.
