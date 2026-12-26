@@ -30,6 +30,10 @@ const MARKET_ZONES = join(dirname(MARKET_DRIVES), "market-zones.bin");
 /** T-3958: TW_PACKS_REAL, the real network starts (`packs/real/<id>.save`) from another folder, served and built: a release's,
  * converted to its own format (pipeline/freeze.py build), or rebuilt ones tried before they replace data/packs/real. */
 const PACKS_REAL = process.env.TW_PACKS_REAL ? resolve(process.env.TW_PACKS_REAL) : null;
+/** TW_CHECK_BUILD, set only by `pipeline/freeze.py build --check`, names its out folder: that build compares figures
+ * with an older freeze, so data lacking only what the map draws doesn't stop it. A build into any other folder still
+ * stops, whatever its environment holds. */
+const CHECK_OUT = process.env.TW_CHECK_BUILD ? resolve(process.env.TW_CHECK_BUILD) : null;
 
 /** TW_LINK_PACKS=1 (snapbuild.cmd): a build holds the packs as hard links to the data files instead of copies, 6 GB in
  * 5 s instead of 35. Safe because every pipeline writer replaces a pack (a .part renamed over it), never rewrites it in
@@ -136,7 +140,8 @@ function packs(): Plugin {
       });
     },
     writeBundle(opts) {
-      const out = join(opts.dir ?? resolve(here, "dist"), "packs");
+      const dist = resolve(opts.dir ?? join(here, "dist"));
+      const out = join(dist, "packs");
       mkdirSync(out, { recursive: true });
       for (const c of CITIES)
         for (const ext of [".json", ".bin", ".boundary.geojson", ".places.json", ".market.json"]) {
@@ -164,8 +169,14 @@ function packs(): Plugin {
       const outlines = join(PACKS, "outlines.json");
       if (!existsSync(outlines)) this.warn("coarse zone outlines missing: run pipeline/zone_outlines.py");
       // T-5907: without its clear shapes the map would shade the whole world
-      else if (!readFileSync(outlines, "utf8").includes('"shapes":{"')) this.error(`${outlines} has no clear shapes: run pipeline/zone_outlines.py (a release: then a new freeze)`);
-      else put(outlines, join(out, "outlines.json"));
+      else if (!readFileSync(outlines, "utf8").includes('"shapes":{"')) {
+        const why = `${outlines} has no clear shapes: run pipeline/zone_outlines.py (a release: then a new freeze)`;
+        if (dist !== CHECK_OUT) this.error(why);
+        this.warn(why);
+        // the app takes nothing from a file without the key, and riders depend on its zones (never written
+        // through a link to the source: emptyOutDir has removed any earlier copy)
+        writeFileSync(join(out, "outlines.json"), JSON.stringify({ ...JSON.parse(readFileSync(outlines, "utf8")), shapes: {} }), { flag: "wx" });
+      } else put(outlines, join(out, "outlines.json"));
       const outlinesDir = join(PACKS, "outlines");
       const outRealms = join(out, "outlines");
       if (existsSync(outlinesDir)) {

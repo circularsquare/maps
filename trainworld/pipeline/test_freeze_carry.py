@@ -494,6 +494,25 @@ class Publishable(Scratch):
         self.assertNotIn("vite-early-line", msg)
         self.assertEqual(json.loads((out / "frozen.json").read_text(encoding="utf-8")), {"check": True})
 
+    def test_only_a_check_build_tells_vite_so(self):
+        path = self.frozen()
+        tree = self._build_stubs(
+            "import fs from 'node:fs';\n"
+            "fs.writeFileSync('src/game/market-corridors.bin', 'corridor');\n"
+            "fs.utimesSync('src/game/market-corridors.bin', 2000000000, 2000000000);\n",
+            "const out = process.argv[process.argv.indexOf('--outDir') + 1];\n"
+            "const set = process.env.TW_CHECK_BUILD;\n"
+            "console.error('check build: ' + (set === undefined ? 'no' : set === out ? 'yes' : set));\n"
+            "process.exit(1);\n",
+        )
+        (tree / "trainworld/app/src/game").mkdir(parents=True, exist_ok=True)
+        for for_check, said in ((True, "check build: yes"), (False, "check build: no")):
+            with mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()), \
+                    self.assertRaises(SystemExit) as x:
+                os.environ.pop("TW_CHECK_BUILD", None)
+                freeze.build(path, tree, self.r.p / "env-check/dist", for_check=for_check)
+            self.assertIn(said, str(x.exception.code))
+
     def test_deploy_refuses_a_freeze_not_publishable(self):
         path = self.frozen(carried={"ang": {"name": "Angeles", "country": "PH", "status": "parked"}})
         d = self.dist({"freeze": str(path), "stamp": path.name, "app": str(self.r.p / "app"), "corridors": {}})

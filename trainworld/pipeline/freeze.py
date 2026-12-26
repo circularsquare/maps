@@ -51,7 +51,8 @@ freeze's real network starts converted to the tree's save format, from `starts/`
 the freeze keeps its own), and stops if converting changes a line, its stops or trains. It refuses a freeze whose
 registry lacks a zone the tree's HEAD ships and the tree's zone-successors.json does not name.
 `build --check` skips both publish gates, links packs under artifacts/trainworld/riders/<stamp>/dist by default
-and marks frozen.json so deploy refuses the result.
+and marks frozen.json so deploy refuses the result. It tells vite.config.ts (TW_CHECK_BUILD) to build an older
+freeze whose outlines lack the map's clear shapes, which a publish build refuses.
 """
 import contextlib
 import datetime
@@ -858,6 +859,7 @@ def build(path, tree, out, *, for_check=False):
     env = dict(os.environ, TW_PACKS=str(path / "packs"))
     if for_check:
         env["TW_LINK_PACKS"] = "1"
+        env["TW_CHECK_BUILD"] = str(out)  # vite.config.ts lets an older freeze's map-only gaps through
     else:
         why = publishable_at(path)
         if why:

@@ -48,6 +48,15 @@ pathlib.Path(sys.argv[1]).touch()
         self.assertEqual(result.returncode, 0)
         self.assertIn("still running", output.getvalue())
 
+    def test_echo_replaces_what_the_log_cannot_show(self):
+        data = io.BytesIO()
+        code = "import sys; sys.stdout.buffer.write('built \\u2713\\n'.encode())"
+        with redirect_stdout(io.TextIOWrapper(data, encoding="cp1252", newline="\n")):
+            result = progress.run_child([sys.executable, "-c", code], echo=True)
+            sys.stdout.flush()
+            self.assertIn(b"built ?\n", data.getvalue())
+        self.assertEqual(result.stdout, "built \u2713\n")
+
     def test_counts(self):
         parse = agent_cargo.cargo_progress()
         self.assertEqual(parse("   Compiling example"), "compiling, 1 crate")

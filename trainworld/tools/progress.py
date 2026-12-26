@@ -68,7 +68,9 @@ def run_child(cmd, *, log=None, echo=False, parse=None, every=60, **popen):
                 log.write(line)
                 log.flush()
             if echo or line.startswith(MARK):
-                print(line, end="", flush=True)
+                # a log opened in cp1252 can't hold every character a child prints (a check mark)
+                encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+                print(line.encode(encoding, "replace").decode(encoding), end="", flush=True)
             if parse:
                 status.label = parse(line) or status.label
     return subprocess.CompletedProcess(cmd, child.returncode, stdout="".join(chunks))
