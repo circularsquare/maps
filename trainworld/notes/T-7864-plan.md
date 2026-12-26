@@ -4,6 +4,16 @@ Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landing
 
 Anita, 12-25: "every click in exact mode changes literally just one stop. every other stop is fixed." Zoomed out, a click on a station of the line still takes off all its stops there ("exception: yeah thats fine").
 
+## The unused crossover, and the next best place (track lead, 12-26, newest; the 06:06 build replayed)
+
+**The cleanup after an edit stays out of this landing.** Another test's result changed (`t6827`), which was the limit set for it. It becomes a task of its own, in the same release as this one.
+- `t5199`, the exact one-way case only: past C it is **1 after C is taken off, 2 after the click on C's other platform, 1 after the undo**. Every other case keeps 0, 1, 0, and so does the text of the test. A comment by the exact counts names the new task, which puts 0, 1, 0 back. Any other assert of that test failing: stop.
+- What a player sees until then: one blueprint crossover too many near the end, which goes when Edit stops closes (replayed: `artifacts/trainworld/scratch/t7864lead/stray.mjs`).
+- **Why it can't wait long: Construct all while Edit stops is open builds the unused one too**, 40.1 instead of 20.1 in the replay, and a built one is never taken off again. "Construct" on the line alone leaves it out. Master lays no unused one in this scene, so this landing brings it.
+- **The new task, a better place for the same fix:** not after every stop edit but when paying. `construct_all` first takes off automatic blueprint crossovers no line uses or waits for (`turnbacks_unwanted`), as closing Edit stops does, in the same undo step; the quoted cost leaves them out too. No built piece then changes its id on a stop click; closing Edit stops joins those pieces already. The second one beside it, laid by a second click, goes the same way. Whether a click should also lay on top of an unused one there: not now.
+
+**The next best place (step 2 of the first order) is needed after all: yes, build it.** As first ordered: places in order of price, the first that stands is taken, an offer counts as standing, one function for all three clicks. Where none stands, it answers as a station's click does there. In the case found (West, East, automatic crossovers off) that gives the offer master gives. The other step, ends as they are first on a tie, stays unbuilt.
+
 ## The circle with two numbers (track lead, 12-26, from the Krakow run; in this landing)
 
 **A click on a circle that shows more than one number takes off the stop with the highest number shown.** The numbers are the player's, so the app says which stop it means; the sim doesn't know that the list is shown from the other end, and doesn't need to.
@@ -24,7 +34,7 @@ Anita, 12-25: "every click in exact mode changes literally just one stop. every 
 
 **`t7863_a_stop_is_where_the_train_can_stand`: yes, for the three clicks First, Mid, Back.** Run 0 is First, Mid; run 1 Mid, Back, First. That is landing 2's rule: Mid is the stop nearest the middle of the loop. The test is there to show each stop stands after the loop, so keep that for all three: Mid on run 0 past `loop_out`, Back found on run 1's way, before and after the waypoint. The two cases with two clicks stay as they are.
 
-**The two steps not built (ends as they are first on a tie, one function for the next best place): agreed.** They were only for tests that still failed.
+**The two steps not built (ends as they are first on a tie, one function for the next best place): agreed.** They were only for tests that still failed. (Later on 12-26 the second one is needed after all, see above.)
 
 ## Answers on the six tests (track lead, 12-26, second round; master's build tried, the tree only read)
 
