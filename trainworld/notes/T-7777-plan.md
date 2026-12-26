@@ -75,10 +75,13 @@ Lines: big save 322 open and 4 loops, typical save 45 and 4. 37 spots were tried
 
 **Landing 2, settled 12-26 after its trace (tree t7777c, notes/T-7777.md "Landing 2: the trace"):** ask once, before any place is priced, whether trains stopping at the station can reach another stop of the line and come in from one: `Network::cut_off` in net/cycle.rs, erring only towards "not cut off". It covers unjoined track too. It takes `with: Option<&Candidates>`, as `broken_hop` does, because T-7805 asks it from `via_slot`.
 
+(12-26, orchestrator: `cut_off` gets its own file, net/cut_off.rs; cycle.rs is at its line limit and T-7692 holds it.)
+
 ## Production files
 (landing 2, the one left; 1 and 3 are on master)
 - trainworld/sim/src/track/wasm/stop_places.rs#best_runs
-- trainworld/sim/src/track/net/cycle.rs#cut_off (new)
+- trainworld/sim/src/track/net/cut_off.rs (new)
+- trainworld/sim/src/track/net.rs
 - trainworld/docs/track-and-service.md (only if a rule there changes)
 
 ## Checks
