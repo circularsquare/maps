@@ -111,7 +111,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Review of T-7914 (12-26), by reading: figures stay in memory when a save is opened over another without a reload, and many readers don't check whose they are; the old riders also reach the new game's trains. Older than T-7914. 0.5.2 keeps the map blank there, as live. Review: artifacts/trainworld/review/t7914-T-7914-direct2-neon.md, problems 1 to 4.
   - Goal: One check at the source; a second save then shows its bubbles as early as the first
 - T-7937 [P3] {L:loading} The game starts on a slow or broken connection
-  - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 24 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
+  - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -215,7 +215,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7922 [P1] {L:small-fixes} The station tool always shows its trip count
+- T-7922 [P1] {L:small-fixes} The station tool always shows its trip count (taking, 2026-12-26, agent t7922)
   - Context: Anita 12-26 on 8800: placing a station often shows no 'trips within 1km', with bubbles all around (Romont). It reads only the zone under the view's centre, and only once that zone's trips are answered. The code is as in 0.5.1.1; bubbles now come earlier than the count. Diagnosis and fix: notes/T-7922.md.
   - Goal: Where bubbles show within 1 km, the tag shows a count, across city borders too
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
