@@ -19,31 +19,36 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 
 ## Still wanted in it
 
-| Task | For players | State 12-25 17:44 |
+| Task | For players | State 12-25 20:40 |
 |---|---|---|
 | T-7841 | Long trips can be picked in the purpose dropdown | on master, on 8800 |
 | T-7818 | A longer platform grows to the free side | on master 580f6f136, full run green |
 | T-7831 | One notice with both costs when a construction buys trains | on master 4f9a08c82 |
 | T-7828 | Track drawn beside a curve follows it smoothly | on master f0c704bcf, full run green |
 | T-7851 | The grey detour text gives the way trains really go (60 of 99 were false) | on master f11f651ee, full run green |
-| T-7852 | Trains no longer come back by themselves: T-7739 comes out, as in live | on master 95df2d375, full run going |
+| T-7852 | Trains no longer come back by themselves: T-7739 comes out, as in live | on master 95df2d375, full run green |
 | T-7853 | A full track hover names the right kind of track | on master c6170ce81 |
 | T-7856 | Pages that can't get graphics at the start are counted | on master 401c96a43 |
-| T-7847 | Opening a 0.4 save never makes a line's way longer | landing 1 written, reviewed, checked on 41 saves (6 lines shorter, none longer); when T-7727 landing 1 is on master, resume its builder aeb80f82f6192326e: rebase, held saves, polska once more, then land; landings 2 and 3 after |
+| T-7847 | Opening a 0.4 save never makes a line's way longer | landing 1 done, approved, landing now (41 saves: lines only got shorter); landings 2 and 3 open |
 | T-7844 | Crossing tracks that don't connect say so | on master af9cf1bb1, full run green |
 | T-7845 | A broken line says what's wrong and what to build | on master 0cb2a6cce |
 | T-7387 | A minus beside each plus on selected track | on master a6ce08990 |
 | T-7830, T-7832 | Paler blue blueprint arrows and station circles | on master |
-| T-7836 | Test tour of the detour work, for Anita | tour ready; to Anita once T-7851 is on 8800 |
+| T-7836 | Test tour of the detour work, for Anita | done: she tried the gap tour ("all seem fine") and Poland ("seems fine"); the rest is optional |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 starts when T-7848 is on master (both change service/build.rs), 3 after it |
-| T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | plan ready, two landings (80 and 60 min); landing 1 starts when T-7851 is in; the price notice is dropped, Anita 12-25: "crossover cost is small. i dont really care about communicating it strictly. consistency is a higher priority" |
-| T-7764 | Clicking a one-way station adds only that station; trains the other way go past | code ready, module tests pass (117); about 95 min left once T-7727 landing 1 is in: rebase, held saves, edit-work, full tests, review. E25 approved |
-| T-7848 | Any city with track can be deactivated, and a line on track there goes inactive | being built since 19:52 (a898b989ef4706cb6); **must be in 0.5.2**: live has no deactivated cities, so no player's line changes |
-| T-7806 | One straight piece of built track can change its level | landing 2 on master d193d52d7, full run started 19:36; landing 3 (a station at the end of the pick) open |
-| T-7751 | A broken line runs again once its missing track is drawn | landing 1 on master 6e1aa9084, full run going; the rest of the task stays open |
-| T-7858 (P1) | A new intercity line gets its intercity riders at once (Anita's playtest, 12-25) | cause found (live has it too), plan being checked; about an hour |
+| T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | landing 1 on master 027ff193a, full run going; landing 2 after T-7764 |
+| T-7764 | Clicking a one-way station adds only that station; trains the other way go past | code ready, module tests pass; starts when T-7847 is in, about 95 min: rebase, held saves, edit-work, review |
+| T-7848 | Any city with track can be deactivated, and a line whose trains run through it goes inactive | written (tree t7848), game run and review going; **must be in 0.5.2** |
+| T-7806 | One straight piece of built track can change its level | landing 2 on master d193d52d7, full run green; landing 3 (a station at the end of the pick) open |
+| T-7751 | A broken line runs again once its missing track is drawn | landing 1 on master 6e1aa9084, full run green; the rest stays open |
+| T-7858 (P1) | An intercity line keeps its intercity riders when it is changed, or deleted and undone (Anita's playtest) | done, works on her save; in review, then lands |
 | T-7859 (P1) | A stop taken off and put back costs a line no trains (13 lines on 3 saves lose some, live loses none) | cause being found since 19:45; must be in |
-| T-7857 | The track hover says calculating trips while it calculates (Anita, 12-25) | planned, being checked; about an hour |
+| T-7857 | Hovers and panels say calculating trips until the intercity riders are in (Anita, 12-25) | done, seen in the game; lands after T-7858 |
+| T-7862 | The one-way hint: "Try: change track direction in Direction view" (Anita, 12-25) | in T-7848's tree |
+| T-7860 | No "takes another way" question about a line the change repairs | written, closing checks going |
+| T-7863 | Exact stops on a loop take waypoints and add no stop nobody clicked (Anita's Krakow Line 1) | landing 1 planned and checked, after T-7764; landing 2 replanned with T-7864 |
+| T-7864 | An exact line's ends are where its trains turn (javer) | being planned by the track lead |
+| T-7865 (P1) | Points stuck on calculating trips (a player's report) | cause being looked for since 20:40 |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
 **Must be answered first:** which of the 95 detours in the held player saves (T-7835) our own load makes; the track lead has it. One of ours holds the update.
