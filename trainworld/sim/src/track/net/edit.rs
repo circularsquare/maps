@@ -164,9 +164,13 @@ impl Network {
     }
     /// The type of train line `l` runs. A bus or ferry line has none; ask only for a rail line.
     pub fn line_type(&self, l: u32) -> TrainType {
-        // a high-speed line's type doesn't depend on its stops, so they are not read
-        let fast = self.line_fast[l as usize];
-        TrainType::of_line(if fast { 0 } else { self.stops_family(self.line_stops(l)) }, fast)
+        self.run_type([self.line_stops(l), &[]], self.line_fast[l as usize])
+    }
+
+    /// Use the listed stops where available. A platform serving one can be on a different kind of track.
+    pub(super) fn run_type(&self, runs: [&[u32]; 2], fast: bool) -> TrainType {
+        let family = if fast { 0 } else { self.stops_family(runs[0]).max(self.stops_family(runs[1])) };
+        TrainType::of_line(family, fast)
     }
     /// The edge is high-speed track.
     pub fn edge_hsr(&self, e: u32) -> bool {

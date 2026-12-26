@@ -518,7 +518,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   defaults. A tram line (its figures are the `TRAM` row of `TRAIN_TYPES`)
   starts with a train's 30 s dwell (T-3921; a saved tram line at the old 15 s and 120 s loads at 30 s, any other
   value stays, `save::bump_tram_dwell`), 120 s turnaround and 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
-  like a train (`TRAM_BRAKE`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
+  like a train (`TRAM.brake`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
   what a train's does at the same speed; real trams brake harder, about 1.2-1.3 m/s² in service), and uses
   the tram fleet ("Tram cars" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
   a train's. Demand counts a tram car as 0.75 of a car (docs/demand-worldwide.md).
@@ -1730,7 +1730,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
   these two, tram and monorail (`Network::line_type` gives a line's); a kind of track's row says only what the track
   does. These two differ by top speed and cost (6.4), never by urban vs intercity; a line's choice is saved with it (`LineData::fast`,
-  old saves ordinary). Both accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
+  old saves ordinary). Each type's row sets its braking rate and a factor on all three acceleration bands.
+  All four types use a factor of 1.0. Trains accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
   (a power-limited EMU, kept as constant rates so motion stays exact; only high-speed trains reach
   the third band: 0 to 320 in 206 s and 11 km) and brake at 0.9 m/s²: a 1 km stop-to-stop run
   takes 67.5 s. The whole train must be under a limit before it may speed up again, so where

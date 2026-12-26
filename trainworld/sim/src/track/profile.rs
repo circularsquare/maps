@@ -54,8 +54,14 @@ fn band(u2: f64) -> (usize, f64) {
     (k, BANDS[k].0 * BANDS[k].0)
 }
 
+impl Motion {
+    fn rate(self, k: usize) -> f64 {
+        BANDS[k].1 * self.accel
+    }
+}
+
 /// Distance to accelerate from u² to v².
-fn acc_dist(u2: f64, v2: f64) -> f64 {
+fn acc_dist(u2: f64, v2: f64, motion: Motion) -> f64 {
     if v2 <= u2 {
         return 0.0;
     }
@@ -64,9 +70,9 @@ fn acc_dist(u2: f64, v2: f64) -> f64 {
     let mut d = 0.0;
     loop {
         if v2 <= end {
-            return d + (v2 - from) / (2.0 * BANDS[k].1);
+            return d + (v2 - from) / (2.0 * motion.rate(k));
         }
-        d += (end - from) / (2.0 * BANDS[k].1);
+        d += (end - from) / (2.0 * motion.rate(k));
         from = end;
         k += 1;
         end = BANDS[k].0 * BANDS[k].0;
@@ -74,13 +80,13 @@ fn acc_dist(u2: f64, v2: f64) -> f64 {
 }
 
 /// v² after accelerating `d` metres from u².
-fn acc_v2(u2: f64, d: f64) -> f64 {
+fn acc_v2(u2: f64, d: f64, motion: Motion) -> f64 {
     let (mut k, mut end) = band(u2);
     let (mut from, mut at) = (u2, 0.0);
     loop {
-        let dk = (end - from) / (2.0 * BANDS[k].1);
+        let dk = (end - from) / (2.0 * motion.rate(k));
         if d - at <= dk {
-            return from + 2.0 * BANDS[k].1 * (d - at);
+            return from + 2.0 * motion.rate(k) * (d - at);
         }
         at += dk;
         from = end;
@@ -128,7 +134,7 @@ fn with_scratch<T>(f: impl FnOnce(&mut Scratch) -> T) -> T {
 }
 
 /// Accelerate from offset x0 (speed² u2) to x1.
-fn accel(out: &mut Sink, mut t: f64, x0: f64, x1: f64, u2: f64) -> f64 {
+fn accel(out: &mut Sink, mut t: f64, x0: f64, x1: f64, u2: f64, motion: Motion) -> f64 {
     if x1 <= x0 + 1e-12 {
         return t;
     }
@@ -137,10 +143,10 @@ fn accel(out: &mut Sink, mut t: f64, x0: f64, x1: f64, u2: f64) -> f64 {
     // each band's end as a distance from x0, as acc_v2 measures it, so speeds are taken from u2
     let (mut from, mut reach) = (u2, 0.0);
     loop {
-        let a = BANDS[k].1;
+        let a = motion.rate(k);
         reach += (end - from) / (2.0 * a);
         let e = x1.min(x0 + reach);
-        let v1 = acc_v2(u2, e - x0).sqrt();
+        let v1 = acc_v2(u2, e - x0, motion).sqrt();
         out.push(t, s, v0, a);
         t += (v1 - v0) / a;
         if x1 <= x0 + reach {
@@ -154,20 +160,20 @@ fn accel(out: &mut Sink, mut t: f64, x0: f64, x1: f64, u2: f64) -> f64 {
     }
 }
 
-/// Brake at `br` m/s² from x0 to x1, ending at speed² w2.
-fn brake(out: &mut Sink, t: f64, x0: f64, x1: f64, w2: f64, br: f64) -> f64 {
+/// Brake from x0 to x1, ending at speed² w2.
+fn brake(out: &mut Sink, t: f64, x0: f64, x1: f64, w2: f64, motion: Motion) -> f64 {
     if x1 <= x0 + 1e-12 {
         return t;
     }
-    let v0 = (w2 + 2.0 * br * (x1 - x0)).sqrt();
+    let v0 = (w2 + 2.0 * motion.brake * (x1 - x0)).sqrt();
     let v1 = w2.max(0.0).sqrt();
-    out.push(t, x0, v0, -br);
-    t + (v0 - v1) / br
+    out.push(t, x0, v0, -motion.brake);
+    t + (v0 - v1) / motion.brake
 }
 
 /// From standstill at the first interval's start to standstill at the last one's end, through
-/// intervals `(x0, x1, v_limit)`, braking at `br`. Returns the end time.
-fn segment(iv: &[(f64, f64, f64)], fw: &mut Vec<f64>, bend: &mut Vec<f64>, mut t: f64, out: &mut Sink, br: f64) -> f64 {
+/// intervals `(x0, x1, v_limit)`. Returns the end time.
+fn segment(iv: &[(f64, f64, f64)], fw: &mut Vec<f64>, bend: &mut Vec<f64>, mut t: f64, out: &mut Sink, motion: Motion) -> f64 {
     let m = iv.len();
     if m == 0 {
         return t;
@@ -181,50 +187,50 @@ fn segment(iv: &[(f64, f64, f64)], fw: &mut Vec<f64>, bend: &mut Vec<f64>, mut t
         let v2 = iv[k].2 * iv[k].2;
         let u = f.min(v2);
         fw[k] = u;
-        f = acc_v2(u, iv[k].1 - iv[k].0).min(v2);
+        f = acc_v2(u, iv[k].1 - iv[k].0, motion).min(v2);
     }
     let mut b = 0.0f64;
     for k in (0..m).rev() {
         let v2 = iv[k].2 * iv[k].2;
         let w = b.min(v2);
         bend[k] = w;
-        b = (w + 2.0 * br * (iv[k].1 - iv[k].0)).min(v2);
+        b = (w + 2.0 * motion.brake * (iv[k].1 - iv[k].0)).min(v2);
     }
     for k in 0..m {
-        t = cross(out, t, iv[k], fw[k], bend[k], br);
+        t = cross(out, t, iv[k], fw[k], bend[k], motion);
     }
     t
 }
 
 /// Across one interval `(xa, xb, v_limit)`, entering at speed² u2 and leaving at w2 (the forward
-/// and braking envelopes there), braking at `br`. Returns the time at its end.
-fn cross(out: &mut Sink, mut t: f64, (xa, xb, vl): (f64, f64, f64), u2: f64, w2: f64, br: f64) -> f64 {
+/// and braking envelopes there). Returns the time at its end.
+fn cross(out: &mut Sink, mut t: f64, (xa, xb, vl): (f64, f64, f64), u2: f64, w2: f64, motion: Motion) -> f64 {
     let (v2, len) = (vl * vl, xb - xa);
-    let s_fv = xa + acc_dist(u2, v2);
-    let s_bv = xb - (v2 - w2) / (2.0 * br);
+    let s_fv = xa + acc_dist(u2, v2, motion);
+    let s_bv = xb - (v2 - w2) / (2.0 * motion.brake);
     if s_fv <= s_bv {
-        t = accel(out, t, xa, s_fv, u2);
+        t = accel(out, t, xa, s_fv, u2, motion);
         if s_bv > s_fv {
             out.push(t, s_fv, vl, 0.0);
             t += (s_bv - s_fv) / vl;
         }
-        brake(out, t, s_bv, xb, w2, br)
+        brake(out, t, s_bv, xb, w2, motion)
     } else {
-        let b_at_xa = w2 + 2.0 * br * len;
+        let b_at_xa = w2 + 2.0 * motion.brake * len;
         let sx = if u2 >= b_at_xa {
             xa
-        } else if acc_v2(u2, len) <= w2 {
+        } else if acc_v2(u2, len, motion) <= w2 {
             xb
         } else {
             // acc_v2(u2, d) = w2 + 2B(len - d), solved per traction band: v² = c + 2 a d there.
-            let rhs = w2 + 2.0 * br * len;
+            let rhs = w2 + 2.0 * motion.brake * len;
             let (mut k, mut end) = band(u2);
             let (mut from, mut at) = (u2, 0.0);
             let d = loop {
-                let a = BANDS[k].1;
+                let a = motion.rate(k);
                 let dk = (end - from) / (2.0 * a);
                 let c = from - 2.0 * a * at;
-                let d = (rhs - c) / (2.0 * (a + br));
+                let d = (rhs - c) / (2.0 * (a + motion.brake));
                 if d <= at + dk || k + 1 == BANDS.len() {
                     break d;
                 }
@@ -235,8 +241,8 @@ fn cross(out: &mut Sink, mut t: f64, (xa, xb, vl): (f64, f64, f64), u2: f64, w2:
             };
             xa + d.clamp(0.0, len)
         };
-        t = accel(out, t, xa, sx, u2);
-        brake(out, t, sx, xb, w2, br)
+        t = accel(out, t, xa, sx, u2, motion);
+        brake(out, t, sx, xb, w2, motion)
     }
 }
 
@@ -282,13 +288,13 @@ fn intervals(sc: &mut Scratch, limits: &[[f64; 2]], a: f64, b: f64, zones: &[(f6
 }
 
 /// One hop from a stop at `a` to a stop at `b`, with slow zones and intermediate standstills
-/// `(s, stand seconds)` (sorted), braking at `br`. Returns the arrival time.
-fn hop(sc: &mut Scratch, limits: &[[f64; 2]], a: f64, b: f64, zones: &[(f64, f64, f64)], mids: &[(f64, f64)], mut t: f64, out: &mut Sink, br: f64) -> f64 {
+/// `(s, stand seconds)` (sorted). Returns the arrival time.
+fn hop(sc: &mut Scratch, limits: &[[f64; 2]], a: f64, b: f64, zones: &[(f64, f64, f64)], mids: &[(f64, f64)], mut t: f64, out: &mut Sink, motion: Motion) -> f64 {
     let mut from = a;
     for &(s, stand) in mids {
         t = {
             intervals(sc, limits, from, s, zones);
-            segment(&sc.iv, &mut sc.fw, &mut sc.bend, t, out, br)
+            segment(&sc.iv, &mut sc.fw, &mut sc.bend, t, out, motion)
         };
         if stand > 0.0 {
             out.push(t, s, 0.0, 0.0);
@@ -297,17 +303,17 @@ fn hop(sc: &mut Scratch, limits: &[[f64; 2]], a: f64, b: f64, zones: &[(f64, f64
         from = s;
     }
     intervals(sc, limits, from, b, zones);
-    segment(&sc.iv, &mut sc.fw, &mut sc.bend, t, out, br)
+    segment(&sc.iv, &mut sc.fw, &mut sc.bend, t, out, motion)
 }
 
-/// What a leg of `m` metres charged `s` seconds at line speed loses to starting and braking at `br`, where its train
+/// What a leg of `m` metres charged `s` seconds at line speed loses to starting and braking, where its train
 /// stands at both ends and runs `short` metres less than the leg; never below zero.
-pub fn stand_loss(m: f64, s: f64, short: f64, br: f64) -> f64 {
+pub fn stand_loss(m: f64, s: f64, short: f64, motion: Motion) -> f64 {
     let run = m - short;
     if run <= 0.0 || s <= 0.0 {
         return 0.0;
     }
-    let time = with_scratch(|sc| segment(&[(0.0, run, m / s)], &mut sc.fw, &mut sc.bend, 0.0, &mut Sink(None), br));
+    let time = with_scratch(|sc| segment(&[(0.0, run, m / s)], &mut sc.fw, &mut sc.bend, 0.0, &mut Sink(None), motion));
     (time - s).max(0.0)
 }
 
@@ -326,8 +332,7 @@ struct Stretch {
     /// The hop's time before the stretch (earlier stretches and stands), and the stretch's own.
     pre: f64,
     total: f64,
-    /// Braking rate, m/s².
-    br: f64,
+    motion: Motion,
 }
 
 /// A piece of track standing in for some of a stretch's intervals in `retime`: `(xa, xb, v_limit,
@@ -345,16 +350,16 @@ struct Retime {
 
 impl Stretch {
     /// The hop from `a` to `b` with these zones and standstills between: the stretches before the
-    /// last one timed, the last one kept; braking at `br`.
-    fn of_hop(&mut self, sc: &mut Scratch, limits: &[[f64; 2]], a: f64, b: f64, zones: &[(f64, f64, f64)], mids: &[(f64, f64)], br: f64) {
+    /// last one timed, the last one kept.
+    fn of_hop(&mut self, sc: &mut Scratch, limits: &[[f64; 2]], a: f64, b: f64, zones: &[(f64, f64, f64)], mids: &[(f64, f64)], motion: Motion) {
         let (mut from, mut t) = (a, 0.0);
         for &(s, stand) in mids {
             intervals(sc, limits, from, s, zones);
-            t = segment(&sc.iv, &mut sc.fw, &mut sc.bend, t, &mut Sink(None), br) + stand;
+            t = segment(&sc.iv, &mut sc.fw, &mut sc.bend, t, &mut Sink(None), motion) + stand;
             from = s;
         }
         intervals(sc, limits, from, b, zones);
-        self.br = br;
+        self.motion = motion;
         self.pre = t;
         self.iv.clone_from(&sc.iv);
         let m = self.iv.len();
@@ -365,7 +370,7 @@ impl Stretch {
         for &(xa, xb, v) in &self.iv {
             let u = f.min(v * v);
             self.fw.push(u);
-            f = acc_v2(u, xb - xa).min(v * v);
+            f = acc_v2(u, xb - xa, motion).min(v * v);
         }
         self.bend.resize(m, 0.0);
         let mut w_next = 0.0f64;
@@ -373,11 +378,11 @@ impl Stretch {
             let (xa, xb, v) = self.iv[k];
             let w = w_next.min(v * v);
             self.bend[k] = w;
-            w_next = (w + 2.0 * br * (xb - xa)).min(v * v);
+            w_next = (w + 2.0 * motion.brake * (xb - xa)).min(v * v);
         }
         self.total = 0.0;
         for k in 0..m {
-            let d = cross(&mut Sink(None), 0.0, self.iv[k], self.fw[k], self.bend[k], br);
+            let d = cross(&mut Sink(None), 0.0, self.iv[k], self.fw[k], self.bend[k], motion);
             self.dt.push(d);
             self.total += d;
         }
@@ -404,7 +409,7 @@ impl Stretch {
         let mut sink = Sink(Some(buf));
         let mut t = 0.0;
         for k in k0..=k1 {
-            t = cross(&mut sink, t, self.iv[k], self.fw[k], self.bend[k], self.br);
+            t = cross(&mut sink, t, self.iv[k], self.fw[k], self.bend[k], self.motion);
         }
         (time_at(buf, z1) - time_at(buf, z0), v_max(buf, z0, z1))
     }
@@ -455,7 +460,7 @@ impl Stretch {
     /// envelope after the pieces until it meets the old one (where both reach a speed limit), the
     /// braking one before them likewise.
     fn retime(&self, rt: &mut Retime, k0: usize, k1: usize) -> f64 {
-        let (m, br) = (self.iv.len(), self.br);
+        let (m, motion) = (self.iv.len(), self.motion);
         let (pfw, pbend, nfw, nbend) = (&mut rt.pfw, &mut rt.pbend, &mut rt.nfw, &mut rt.nbend);
         pfw.clear();
         nfw.clear();
@@ -463,7 +468,7 @@ impl Stretch {
         let mut f = match k0.checked_sub(1) {
             Some(k) => {
                 let (xa, xb, v) = self.iv[k];
-                acc_v2(self.fw[k], xb - xa).min(v * v)
+                acc_v2(self.fw[k], xb - xa, motion).min(v * v)
             }
             None => 0.0,
         };
@@ -473,7 +478,7 @@ impl Stretch {
             }
             let u = f.min(v * v);
             pfw.push(u);
-            f = acc_v2(u, xb - xa).min(v * v);
+            f = acc_v2(u, xb - xa, motion).min(v * v);
         }
         let mut kf = k1 + 1;
         while kf < m {
@@ -483,18 +488,18 @@ impl Stretch {
                 break;
             }
             nfw.push(u);
-            f = acc_v2(u, xb - xa).min(v * v);
+            f = acc_v2(u, xb - xa, motion).min(v * v);
             kf += 1;
         }
         let mut b = match self.iv.get(k1 + 1) {
-            Some(&(xa, xb, v)) => (self.bend[k1 + 1] + 2.0 * br * (xb - xa)).min(v * v),
+            Some(&(xa, xb, v)) => (self.bend[k1 + 1] + 2.0 * motion.brake * (xb - xa)).min(v * v),
             None => 0.0,
         };
         pbend.resize(rt.pieces.len(), 0.0);
         for (j, &(xa, xb, v, stand)) in rt.pieces.iter().enumerate().rev() {
             let w = b.min(v * v);
             pbend[j] = w;
-            b = if stand { 0.0 } else { (w + 2.0 * br * (xb - xa)).min(v * v) };
+            b = if stand { 0.0 } else { (w + 2.0 * motion.brake * (xb - xa)).min(v * v) };
         }
         let mut kb = k0;
         while kb > 0 {
@@ -504,19 +509,19 @@ impl Stretch {
                 break;
             }
             nbend.push(w);
-            b = (w + 2.0 * br * (xb - xa)).min(v * v);
+            b = (w + 2.0 * motion.brake * (xb - xa)).min(v * v);
             kb -= 1;
         }
         let none = &mut Sink(None);
         let mut t = self.total - self.dt[kb..kf].iter().sum::<f64>();
         for k in kb..k0 {
-            t += cross(none, 0.0, self.iv[k], self.fw[k], nbend[k0 - 1 - k], br);
+            t += cross(none, 0.0, self.iv[k], self.fw[k], nbend[k0 - 1 - k], motion);
         }
         for (j, &(xa, xb, v, _)) in rt.pieces.iter().enumerate() {
-            t += cross(none, 0.0, (xa, xb, v), pfw[j], pbend[j], br);
+            t += cross(none, 0.0, (xa, xb, v), pfw[j], pbend[j], motion);
         }
         for k in k1 + 1..kf {
-            t += cross(none, 0.0, self.iv[k], nfw[k - k1 - 1], self.bend[k], br);
+            t += cross(none, 0.0, self.iv[k], nfw[k - k1 - 1], self.bend[k], motion);
         }
         t
     }
@@ -607,34 +612,33 @@ fn crawl_speed(mut time: impl FnMut(f64) -> f64, base: f64, delay: f64, len: f64
 #[derive(Clone, Debug, Default)]
 pub struct Hops(Vec<(Vec<Phase>, f64)>);
 
-pub fn hops(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], br: f64) -> Hops {
+pub fn hops(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], motion: Motion) -> Hops {
     let leave = |i: usize| stops[i] + jump.get(i).copied().unwrap_or(0.0);
     Hops((0..stops.len().saturating_sub(1)).map(|i| {
         let mut out = vec![];
         let d = {
             let mut sink = Sink(Some(&mut out));
-            with_scratch(|sc| hop(sc, limits, leave(i), stops[i + 1], &[], &[], 0.0, &mut sink, br))
+            with_scratch(|sc| hop(sc, limits, leave(i), stops[i + 1], &[], &[], 0.0, &mut sink, motion))
         };
         (out, d)
     }).collect())
 }
 
-/// A train's trip profile (braking at `BRAKE`). `limits` are speed-limit breakpoints `[s, v]` from 0 (already widened by
+/// A train's trip profile. `limits` are speed-limit breakpoints `[s, v]` from 0 (already widened by
 /// half the train length); `stops` are the stop offsets in order; `jump[i]` (empty for none)
 /// moves stop i's departure on from its arrival (a reversal, T-797: the train is drawn jumping
 /// once as it stops); `dwell[i]` is the standing time at stop i (extra at the first stop delays
 /// departure; the last is ignored); `holds` are capacity delays at track points, sorted by offset.
-pub fn run(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], dwell: &[f64], holds: &[Hold]) -> Profile {
-    run_with(limits, stops, jump, dwell, holds, &Hops::default(), BRAKE)
+pub fn run(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], dwell: &[f64], holds: &[Hold], motion: Motion) -> Profile {
+    run_with(limits, stops, jump, dwell, holds, &Hops::default(), motion)
 }
 
-/// `run`, braking at `br` (T-3921: `TRAM_BRAKE` for a tram line), with `hops` from `hops` over the
-/// same limits, stops, jumps and braking (or none).
-pub fn run_with(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], dwell: &[f64], holds: &[Hold], hops: &Hops, br: f64) -> Profile {
+/// `run` with hops over the same limits, stops, jumps and motion (or none).
+pub fn run_with(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], dwell: &[f64], holds: &[Hold], hops: &Hops, motion: Motion) -> Profile {
     if stops.len() < 2 {
         return Profile::default();
     }
-    run_planned(limits, stops, jump, dwell, &plan_holds(limits, stops, jump, holds, br, &mut PlanMemo::default()), hops, br)
+    run_planned(limits, stops, jump, dwell, &plan_holds(limits, stops, jump, holds, motion, &mut PlanMemo::default()), hops, motion)
 }
 
 /// What `plan_holds` worked out for one run, to take again where a timetable's holds differ from
@@ -681,7 +685,7 @@ pub(super) fn hold_stop(stops: &[f64], jump: &[f64], s: f64) -> Option<usize> {
 }
 
 /// `HoldPlan` of `holds` over these stops (at least two).
-pub fn plan_holds(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], holds: &[Hold], br: f64, memo: &mut PlanMemo) -> HoldPlan {
+pub fn plan_holds(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], holds: &[Hold], motion: Motion, memo: &mut PlanMemo) -> HoldPlan {
     let n = stops.len();
     let mut plan = HoldPlan::default();
     if n < 2 {
@@ -727,7 +731,7 @@ pub fn plan_holds(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], holds: &[Hol
         }
         let (mut base, mut t_in, mut v_in, mut len) = (0.0, 0.0, 0.0f64, 0.0);
         for (j, &(i, z0, z1)) in parts.iter().enumerate() {
-            with_scratch(|sc| st[j].of_hop(sc, limits, leave(i), stops[i + 1], &hop_zones[i], &[], br));
+            with_scratch(|sc| st[j].of_hop(sc, limits, leave(i), stops[i + 1], &hop_zones[i], &[], motion));
             let (ti, vi) = st[j].through(z0, z1, &mut buf);
             base += st[j].time();
             t_in += ti;
@@ -788,7 +792,7 @@ pub fn plan_holds(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], holds: &[Hol
         for h in per_hop[i].iter().filter(|_| known.is_none()) {
             // every point hold lies after the stands so far (holds are sorted), so in the last stretch
             let sr = &mut st[0];
-            with_scratch(|sc| sr.of_hop(sc, limits, a, b, &zones, &mids, br));
+            with_scratch(|sc| sr.of_hop(sc, limits, a, b, &zones, &mids, motion));
             let base = sr.time();
             let loss = sr.with_stand(&mut rt, h.s) - base;
             let k = mids.partition_point(|m| m.0 < h.s);
@@ -824,7 +828,7 @@ pub fn plan_holds(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], holds: &[Hol
                 .entry(key)
                 .or_insert_with(|| {
                     let mut out = vec![];
-                    let d = with_scratch(|sc| hop(sc, limits, a, b, &zones, &mids, 0.0, &mut Sink(Some(&mut out)), br));
+                    let d = with_scratch(|sc| hop(sc, limits, a, b, &zones, &mids, 0.0, &mut Sink(Some(&mut out)), motion));
                     std::rc::Rc::new((out, d))
                 })
                 .clone()
@@ -836,7 +840,7 @@ pub fn plan_holds(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], holds: &[Hol
 
 /// `run_with` for holds already planned over these stops (`plan_holds`).
 #[allow(clippy::too_many_arguments)]
-pub fn run_planned(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], dwell: &[f64], plan: &HoldPlan, hops: &Hops, br: f64) -> Profile {
+pub fn run_planned(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], dwell: &[f64], plan: &HoldPlan, hops: &Hops, motion: Motion) -> Profile {
     let n = stops.len();
     let mut p = Profile::default();
     if n < 2 {
@@ -870,7 +874,7 @@ pub fn run_planned(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], dwell: &[f6
             }
             None => {
                 let mut sink = Sink(Some(&mut out));
-                t = with_scratch(|sc| hop(sc, limits, a, b, &[], &[], t, &mut sink, br));
+                t = with_scratch(|sc| hop(sc, limits, a, b, &[], &[], t, &mut sink, motion));
             }
         }
         p.arr.push(t);
@@ -999,8 +1003,36 @@ mod tests {
     }
 
     #[test]
+    fn high_speed_acceleration_takes_the_third_band() {
+        let p = run(&[[0.0, V_HSR]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[], TrainType::HighSpeed.spec().motion());
+        // 0-60 at 1.0, 60-200 at 0.5, 200-320 at 0.3 (notes/T-817.md): 206 s and 10.97 km
+        let (v1, v2, v3) = (ACCEL_SWITCH_V, ACCEL_TOP_V, V_HSR);
+        let d = v1 * v1 / 2.0 + (v2 * v2 - v1 * v1) / 1.0 + (v3 * v3 - v2 * v2) / 0.6;
+        let t = v1 + (v2 - v1) / 0.5 + (v3 - v2) / 0.3;
+        assert!((d - 10972.0).abs() < 1.0 && (t - 205.6).abs() < 0.1, "{d} {t}");
+        assert!((speed_at(&p.phases, d) - V_HSR).abs() < 1e-6);
+        assert!((time_at(&p.phases, d) - t).abs() < 1e-6);
+        assert!(speed_at(&p.phases, d - 100.0) < V_HSR - 0.1);
+        // the time is exact: d / v at 320 for the rest, braking at 0.9
+        let brake = V_HSR * V_HSR / (2.0 * BRAKE);
+        let want = t + (60000.0 - d - brake) / V_HSR + V_HSR / BRAKE;
+        assert!((p.duration - want).abs() < 1e-6, "{} {want}", p.duration);
+        // an ordinary train never leaves the second band: 0-160 unchanged
+        let q = run(&[[0.0, V_TOP]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[], TrainType::Train.spec().motion());
+        assert!(q.phases.iter().all(|ph| ph.a != ACCEL_TOP));
+
+        let motion = Motion { accel: 0.8, ..TrainType::HighSpeed.spec().motion() };
+        let p = run(&[[0.0, V_HSR]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[], motion);
+        let (v1, v2, v3) = (60.0 / 3.6, 200.0 / 3.6, 320.0 / 3.6);
+        let d = v1 * v1 / 1.6 + (v2 * v2 - v1 * v1) / 0.8 + (v3 * v3 - v2 * v2) / 0.48;
+        let t = v1 / 0.8 + (v2 - v1) / 0.4 + (v3 - v2) / 0.24;
+        let want = t + (60000.0 - d - v3 * v3 / 1.8) / v3 + v3 / 0.9;
+        assert!((p.duration - want).abs() < 1e-6, "{} {want}", p.duration);
+    }
+
+    #[test]
     fn one_km_straight_matches_hand_calculation() {
-        let p = run(&top(), &[0.0, 1000.0], &[], &[0.0, 0.0], &[]);
+        let p = run(&top(), &[0.0, 1000.0], &[], &[0.0, 0.0], &[], Motion::default());
         // By hand: 1.0 m/s² to 60 km/h, then 0.5 m/s², then braking at 0.9 m/s² to a stand.
         let vs: f64 = 60.0 / 3.6;
         let d1 = vs * vs / 2.0;
@@ -1014,7 +1046,7 @@ mod tests {
         let (s, v_end) = state_at(&p.phases, p.duration);
         assert!((s - 1000.0).abs() < 1e-6 && v_end.abs() < 1e-6);
         // Reaches top speed on a long run.
-        let p = run(&top(), &[0.0, 10000.0], &[], &[0.0, 0.0], &[]);
+        let p = run(&top(), &[0.0, 10000.0], &[], &[0.0, 0.0], &[], Motion::default());
         assert!((v_max(&p.phases, 0.0, 10000.0) - V_TOP).abs() < 1e-9);
     }
 
@@ -1022,15 +1054,15 @@ mod tests {
     fn stand_loss_is_the_hop_minus_its_line_speed_time() {
         let v = 160.0 / 3.6;
         for (m, short) in [(392.0, 0.0), (392.0, 60.0), (5000.0, 0.0)] {
-            let hop = run(&[[0.0, v]], &[0.0, m - short], &[], &[0.0, 0.0], &[]).duration;
-            let lost = stand_loss(m, m / v, short, BRAKE);
+            let hop = run(&[[0.0, v]], &[0.0, m - short], &[], &[0.0, 0.0], &[], Motion::default()).duration;
+            let lost = stand_loss(m, m / v, short, Motion::default());
             assert!((lost - (hop - m / v)).abs() < 1e-9, "{m} m, {short} m short: {lost} s, hop {hop} s");
         }
-        let lost = stand_loss(392.0, 392.0 / v, 0.0, BRAKE);
+        let lost = stand_loss(392.0, 392.0 / v, 0.0, Motion::default());
         assert!((25.0..35.0).contains(&lost), "{lost} s");
         // A leg its two stands meet over, and one slower than the train would run it, lose nothing.
-        assert_eq!((stand_loss(100.0, 5.0, 100.0, BRAKE), stand_loss(0.0, 0.0, 0.0, BRAKE)), (0.0, 0.0));
-        assert_eq!(stand_loss(100.0, 10.0, 90.0, BRAKE), 0.0);
+        assert_eq!((stand_loss(100.0, 5.0, 100.0, Motion::default()), stand_loss(0.0, 0.0, 0.0, Motion::default())), (0.0, 0.0));
+        assert_eq!(stand_loss(100.0, 10.0, 90.0, Motion::default()), 0.0);
     }
 
     #[test]
@@ -1038,7 +1070,7 @@ mod tests {
         let raw = vec![[0.0, V_TOP], [1000.0, 10.0], [1300.0, V_TOP]];
         let lim = widen(&raw, 3000.0, 50.0);
         assert_eq!(lim, vec![[0.0, V_TOP], [950.0, 10.0], [1350.0, V_TOP]]);
-        let p = run(&lim, &[0.0, 3000.0], &[], &[0.0, 0.0], &[]);
+        let p = run(&lim, &[0.0, 3000.0], &[], &[0.0, 0.0], &[], Motion::default());
         for j in 0..3000 {
             let s = j as f64;
             assert!(speed_at(&p.phases, s) <= limit_at(&lim, s) + 1e-6, "at {s}");
@@ -1059,26 +1091,26 @@ mod tests {
     fn stretch_retimes_match_whole_hops() {
         let raw = vec![[0.0, V_TOP], [800.0, 12.0], [1100.0, 30.0], [2600.0, 20.0], [3900.0, V_TOP]];
         let lim = widen(&raw, 6000.0, 60.0);
-        let whole = |zones: &[(f64, f64, f64)], mids: &[(f64, f64)], br: f64| with_scratch(|sc| hop(sc, &lim, 0.0, 6000.0, zones, mids, 0.0, &mut Sink(None), br));
+        let whole = |zones: &[(f64, f64, f64)], mids: &[(f64, f64)], motion: Motion| with_scratch(|sc| hop(sc, &lim, 0.0, 6000.0, zones, mids, 0.0, &mut Sink(None), motion));
         let mut rt = Retime::default();
-        // a train's braking and a tram's (T-3921)
-        let cases = [BRAKE, TRAM_BRAKE].into_iter().flat_map(|br| [(br, vec![]), (br, vec![(1500.0, 20.0)])]);
-        for (br, mids) in cases {
+        let motions = [Motion::default(), TrainType::Tram.spec().motion(), Motion { accel: 0.8, ..Motion::default() }];
+        let cases = motions.into_iter().flat_map(|motion| [(motion, vec![]), (motion, vec![(1500.0, 20.0)])]);
+        for (motion, mids) in cases {
             for zones in [vec![], vec![(2000.0, 2300.0, 9.0)]] {
                 let mut st = Stretch::default();
-                with_scratch(|sc| st.of_hop(sc, &lim, 0.0, 6000.0, &zones, &mids, br));
-                assert!((st.time() - whole(&zones, &mids, br)).abs() < 1e-9);
+                with_scratch(|sc| st.of_hop(sc, &lim, 0.0, 6000.0, &zones, &mids, motion));
+                assert!((st.time() - whole(&zones, &mids, motion)).abs() < 1e-9);
                 for x in [1700.0, 2150.0, 3000.0, 3950.0, 5990.0] {
                     let mut m = mids.clone();
                     m.push((x, 0.0));
-                    let (a, b) = (st.with_stand(&mut rt, x), whole(&zones, &m, br));
+                    let (a, b) = (st.with_stand(&mut rt, x), whole(&zones, &m, motion));
                     assert!((a - b).abs() < 1e-9, "stand at {x}, {mids:?} {zones:?}: {a} vs {b}");
                 }
                 for (z0, z1) in [(1600.0, 1900.0), (2100.0, 2400.0), (3700.0, 4000.0), (5700.0, 5999.0), (1501.0, 5000.0)] {
                     for vc in [0.5, 5.0, 11.0, 19.0, 25.0, 45.0] {
                         let mut z = zones.clone();
                         z.push((z0, z1, vc));
-                        let (a, b) = (st.with_zone(&mut rt, z0, z1, vc), whole(&z, &mids, br));
+                        let (a, b) = (st.with_zone(&mut rt, z0, z1, vc), whole(&z, &mids, motion));
                         assert!((a - b).abs() < 1e-9, "zone {z0}-{z1} at {vc}, {mids:?} {zones:?}: {a} vs {b}");
                     }
                 }
@@ -1089,34 +1121,34 @@ mod tests {
     #[test]
     fn dwell_and_holds_add_their_time() {
         let stops = [0.0, 2000.0, 5000.0];
-        let base = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[]);
+        let base = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[], Motion::default());
         assert!((base.dep[1] - base.arr[1] - 30.0).abs() < 1e-9);
         for delay in [5.0, 20.0, 45.0, 120.0] {
-            let p = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[Hold { s: 3500.0, delay, span: 0.0 }]);
+            let p = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[Hold { s: 3500.0, delay, span: 0.0 }], Motion::default());
             assert!((p.duration - base.duration - delay).abs() < 0.5, "delay {delay}: {} vs {}", p.duration, base.duration);
             assert!((p.arr[1] - base.arr[1]).abs() < 1e-9);
         }
         // A long hold is a stop in front of the point; a short one is not.
-        let p = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[Hold { s: 3500.0, delay: 120.0, span: 0.0 }]);
+        let p = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[Hold { s: 3500.0, delay: 120.0, span: 0.0 }], Motion::default());
         assert!(p.phases.iter().any(|ph| ph.v == 0.0 && (ph.s - 3500.0).abs() < 1e-9));
-        let p = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[Hold { s: 3500.0, delay: 5.0, span: 0.0 }]);
+        let p = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[Hold { s: 3500.0, delay: 5.0, span: 0.0 }], Motion::default());
         assert!(!p.phases.iter().any(|ph| ph.v == 0.0 && (ph.s - 3500.0).abs() < 1e-9));
         // T-3550: crawls (several point holds in one hop, spread holds over two hops) add their
         // delays to within the crawl speed's tolerance.
         let lim = widen(&[[0.0, V_TOP], [2600.0, 20.0], [3300.0, V_TOP]], 5000.0, 60.0);
-        let none = run(&lim, &stops, &[], &[0.0, 30.0, 0.0], &[]);
+        let none = run(&lim, &stops, &[], &[0.0, 30.0, 0.0], &[], Motion::default());
         for hs in [
             vec![Hold { s: 2700.0, delay: 3.0, span: 0.0 }, Hold { s: 3000.0, delay: 8.0, span: 0.0 }, Hold { s: 4200.0, delay: 2.5, span: 0.0 }],
             vec![Hold { s: 500.0, delay: 12.0, span: 3000.0 }, Hold { s: 2500.0, delay: 4.0, span: 900.0 }],
             vec![Hold { s: 900.0, delay: 6.0, span: 400.0 }, Hold { s: 3600.0, delay: 9.0, span: 0.0 }],
         ] {
-            let p = run(&lim, &stops, &[], &[0.0, 30.0, 0.0], &hs);
+            let p = run(&lim, &stops, &[], &[0.0, 30.0, 0.0], &hs, Motion::default());
             let want: f64 = hs.iter().map(|h| h.delay).sum();
             assert!((p.duration - none.duration - want).abs() < 0.011 * hs.len() as f64, "{hs:?}: {} vs {}", p.duration - none.duration, want);
             assert!(!p.phases.iter().any(|ph| ph.v == 0.0 && ph.s > 0.0 && ph.s < 5000.0 && ph.s != 2000.0), "{hs:?}: stands between stops");
         }
         // A hold right after a stop becomes dwell there.
-        let p = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[Hold { s: 2010.0, delay: 40.0, span: 0.0 }]);
+        let p = run(&top(), &stops, &[], &[0.0, 30.0, 0.0], &[Hold { s: 2010.0, delay: 40.0, span: 0.0 }], Motion::default());
         assert!((p.dep[1] - p.arr[1] - 70.0).abs() < 1e-9);
     }
 }

@@ -71,7 +71,7 @@ struct Served<'a> {
 
 fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<PathEntry>)>, rev: bool, train_len: f64, dwell: f64) -> Option<Run> {
     let path = on.path;
-    let mut run = Run { tram: net.line_tram(l), ..Default::default() };
+    let mut run = Run { motion: on.cycle.motion, ..Default::default() };
     // T-3348: each run's own stop nodes, run 1's in its order
     let psegs: Vec<PathEntry>;
     let stops = if rev {
@@ -275,8 +275,8 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     let turn = net.line_turn[l as usize] as f64;
     let dw = stand_times(&run, dwell, turn);
     run.hops = match with_ends(&run, &dw, dwell, turn) {
-        None => profile::hops(&run.limits, &run.stop_s, &run.jump, run.brake()),
-        Some((s, jump, ..)) => profile::hops(&run.limits, &s, &jump, run.brake()),
+        None => profile::hops(&run.limits, &run.stop_s, &run.jump, run.motion),
+        Some((s, jump, ..)) => profile::hops(&run.limits, &s, &jump, run.motion),
     };
     run.free = run_profile(&run, &dw, dwell, turn, &[]);
     Some(run)
@@ -317,17 +317,17 @@ fn run_profile(run: &Run, dw: &[f64], dwell: f64, turn: f64, holds: &[Hold]) -> 
 /// What `holds` do on a run's hops (`profile::plan_holds`), the same for every timetable of it.
 pub(crate) fn hold_plan(run: &Run, holds: &[Hold], memo: &mut profile::PlanMemo) -> profile::HoldPlan {
     match with_ends(run, &[], 0.0, 0.0) {
-        None => profile::plan_holds(&run.limits, &run.stop_s, &run.jump, holds, run.brake(), memo),
-        Some((s, jump, ..)) => profile::plan_holds(&run.limits, &s, &jump, holds, run.brake(), memo),
+        None => profile::plan_holds(&run.limits, &run.stop_s, &run.jump, holds, run.motion, memo),
+        Some((s, jump, ..)) => profile::plan_holds(&run.limits, &s, &jump, holds, run.motion, memo),
     }
 }
 
 /// `run_profile` with the holds planned.
 fn run_profile_planned(run: &Run, dw: &[f64], dwell: f64, turn: f64, plan: &profile::HoldPlan) -> Profile {
     let Some((s, jump, stand, keep)) = with_ends(run, dw, dwell, turn) else {
-        return profile::run_planned(&run.limits, &run.stop_s, &run.jump, dw, plan, &run.hops, run.brake());
+        return profile::run_planned(&run.limits, &run.stop_s, &run.jump, dw, plan, &run.hops, run.motion);
     };
-    let mut p = profile::run_planned(&run.limits, &s, &jump, &stand, plan, &run.hops, run.brake());
+    let mut p = profile::run_planned(&run.limits, &s, &jump, &stand, plan, &run.hops, run.motion);
     let n = run.stop_s.len();
     let (mut arr, mut dep) = (vec![0.0; n], vec![0.0; n]);
     let mut previous = None;
@@ -757,7 +757,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let run = |x: &Run, y: &Run| {
         let Run {
             segs: _, seg_off: _, nodes: _, node_s: _, len: _, stop_idx: _, revisits: _, stop_s: _, turn: _, jump: _,
-            pass: _, away: _, ends: _, end_back: _, shunts: _, limits: _, hops: _, tram: _, free: _, holds: _,
+            pass: _, away: _, ends: _, end_back: _, shunts: _, limits: _, hops: _, motion: _, free: _, holds: _,
             stop_holds: _, prof: _, vars: _, pattern: _,
         } = x;
         x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len
@@ -776,7 +776,7 @@ pub(crate) fn laid_afresh(net: &Network, l: u32, ls: &LineSvc) -> bool {
 /// T-4431: two rail runs alike in all their profiles read (`profile_for`, beside their holds and the line's dwell and turnaround).
 fn same_track(a: &Run, b: &Run) -> bool {
     a.stop_s == b.stop_s && a.stop_idx == b.stop_idx && a.jump == b.jump && a.turn == b.turn && a.pass == b.pass && a.ends == b.ends && a.limits == b.limits
-        && a.tram == b.tram && a.revisits == b.revisits && a.end_back == b.end_back
+        && a.motion == b.motion && a.revisits == b.revisits && a.end_back == b.end_back
 }
 
 fn profile_for(net: &Network, l: u32, run: &Run, level: usize) -> Profile {

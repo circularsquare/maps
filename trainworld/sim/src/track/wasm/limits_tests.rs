@@ -58,7 +58,7 @@ fn a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly() {
     let half = (40000.0 - lim60[0]).max(0.0);
     assert!(half > 0.0 && half < 300.0, "{:?}", s1.limits);
     let prof = |lim: &[[f64; 2]], r: &crate::track::service::Run| {
-        crate::track::profile::run(lim, &r.stop_s, &r.jump, &vec![0.0; r.stop_s.len()], &[]).duration
+        crate::track::profile::run(lim, &r.stop_s, &r.jump, &vec![0.0; r.stop_s.len()], &[], r.motion).duration
     };
     let want = prof(&s1.limits, &s1) - prof(&s0.limits, &s0);
     let more = s1.free.duration - s0.free.duration;

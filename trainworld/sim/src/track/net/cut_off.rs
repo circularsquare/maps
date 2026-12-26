@@ -112,6 +112,7 @@ impl Network {
             vias: [&[], &[]],
             one_way: false,
             tram: self.stops_tram(&own) || self.stops_tram(&others) || self.path_tram(&d.path),
+            motion: self.run_type([&d.stops, &[]], d.fast).spec().motion(),
             line: None,
             turn_s: TurnCosts { terminus_s: 0.0, dwell_s: 0.0 },
             exact: [&[], &[]],

@@ -143,6 +143,7 @@ pub struct CycleInput {
     no_partway: bool,
     is_exact: bool,
     tram: bool,
+    motion: Motion,
     line: u32,
     turn_s: TurnCosts,
     view: View,
@@ -204,6 +205,7 @@ impl CycleInput {
             no_partway,
             is_exact: d.exact,
             tram,
+            motion: net.run_type([&d.stops, &[]], d.fast).spec().motion(),
             line: id,
             turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
             runs,
@@ -240,6 +242,7 @@ impl CycleInput {
             vias: [&self.vias[0], &self.vias[1]],
             one_way: self.one_way,
             tram: self.tram,
+            motion: self.motion,
             line: Some(self.line),
             turn_s: self.turn_s,
             exact: [&self.exact[0], &self.exact[1]],
@@ -447,6 +450,7 @@ pub struct CycleRuns<'a> {
     pub vias: [&'a [(usize, HopVia)]; 2],
     pub one_way: bool,
     pub tram: bool,
+    pub motion: Motion,
     pub line: Option<u32>,
     pub turn_s: TurnCosts,
     pub exact: [&'a [RunStop]; 2],
@@ -691,7 +695,7 @@ impl Leg {
     /// stands half a shunt short of where it reverses, at most half the leg (`build_run`).
     fn stand(&mut self, turns: bool, shunt_m: f64, c: &CycleRuns) -> f64 {
         let short = f64::from(u8::from(self.turned) + u8::from(turns)) * shunt_m.min(self.m) / 2.0;
-        let lost = crate::track::profile::stand_loss(self.m, self.s, short, if c.tram { TRAM_BRAKE } else { BRAKE });
+        let lost = crate::track::profile::stand_loss(self.m, self.s, short, c.motion);
         *self = Leg { turned: turns, ..Leg::default() };
         lost + if turns { 0.0 } else { c.turn_s.dwell_s }
     }
@@ -1514,10 +1518,11 @@ impl Network {
             TurnCosts { terminus_s: crate::track::params::DEFAULT_TURNAROUND_S as f64, dwell_s: crate::track::params::DEFAULT_DWELL_S as f64 },
             |l| TurnCosts::line(self, l),
         );
+        let motion = self.run_type(runs, line.is_some_and(|l| self.line_fast[l as usize])).spec().motion();
         let prefer_circle = closed && line.is_some_and(|l| !stops_closed(self.line_stops(l)) || self.line_kind[l as usize] == LoopKind::Circle);
         let try_lap = |lap: LapMode| {
             let cr = CycleRuns {
-                runs, vias: [&v0, &v1], one_way, tram, line, turn_s,
+                runs, vias: [&v0, &v1], one_way, tram, motion, line, turn_s,
                 exact: [&[], &[]], lap, no_partway: false, is_exact: line.is_some_and(|l| self.line_exact[l as usize]), view, own,
             };
             // An old save's repairs lay nothing at a track end partway while its joins are converted (`lay_input`).
@@ -1538,12 +1543,9 @@ impl Network {
         let rev: Vec<u32> = if one_way { vec![] } else { stops.iter().rev().copied().collect() };
         let runs = if one_way { [stops, &[][..]] } else { [stops, &rev[..]] };
         let tram = self.stops_tram(stops);
-        let turn_s = TurnCosts {
-            terminus_s: crate::track::params::DEFAULT_TURNAROUND_S as f64,
-            dwell_s: crate::track::params::DEFAULT_DWELL_S as f64,
-        };
+        let turn_s = TurnCosts { terminus_s: DEFAULT_TURNAROUND_S as f64, dwell_s: DEFAULT_DWELL_S as f64 };
         let cr = CycleRuns {
-            runs, vias: [&[], &[]], one_way, tram, line: None, turn_s,
+            runs, vias: [&[], &[]], one_way, tram, motion: self.run_type(runs, false).spec().motion(), line: None, turn_s,
             exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
         };
         self.route_cycle(&cr).map(|cy| { let [p, _] = cy.runs; p }).filter(|p| !p.is_empty())

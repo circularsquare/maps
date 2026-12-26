@@ -83,7 +83,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert!((top - 75.0 / 3.6).abs() < 1e-9, "top {} km/h", top * 3.6);
     // T-3921: it brakes as a tram, on the rail too
     let braking: Vec<f64> = l.runs.iter().flat_map(|r| r.free.phases.iter().filter(|p| p.a < 0.0).map(|p| p.a)).collect();
-    assert!(!braking.is_empty() && braking.iter().all(|&b| b == -TRAM_BRAKE), "{braking:?}");
+    assert!(!braking.is_empty() && braking.iter().all(|&b| b == -TrainType::Tram.spec().brake), "{braking:?}");
     assert!(cars_needed(&a.w)[4] > 0 && cars_needed(&a.w)[0] == 0);
 
     let train = a.new_line_id();
@@ -670,7 +670,7 @@ fn t7319_unbuilt_station_turnless_and_load_reroute() {
     // Build the valid cycle (which reverses at `Mid` or shunts past `j3`), then write a path reversing at `bp` and save/load.
     let cr = CycleRuns {
         runs: [&[na, nb], &[nb, na]], exact: [&[], &[]], vias: [&[], &[]],
-        line: None, one_way: false, tram: false, no_partway: false, is_exact: false, lap: LapMode::Either,
+        line: None, one_way: false, tram: false, motion: Default::default(), no_partway: false, is_exact: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         view: crate::track::net::View::AsBuilt, own: [&[], &[]],
     };
@@ -1698,7 +1698,7 @@ fn t7334_shunt_with_unbuilt_second_leg_not_taken() {
         runs: [&r0, &r1],
         vias: [&[], &[]],
         one_way: false,
-        tram: false,
+        tram: false, motion: Default::default(),
         line: None,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: DEFAULT_DWELL_S as f64 },
         exact: [&[], &[]],
@@ -1746,7 +1746,7 @@ fn t7334_blueprint_platform_not_taken_over_built_platform() {
         runs: [&r0, &r1],
         vias: [&[], &[]],
         one_way: false,
-        tram: false,
+        tram: false, motion: Default::default(),
         line: None,
         turn_s: TurnCosts { terminus_s: 120.0, dwell_s: DEFAULT_DWELL_S as f64 },
         exact: [&[], &[]],

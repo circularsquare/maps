@@ -120,7 +120,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]] };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, motion: Default::default(), line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]] };
         let cy = net.route_cycle(&runs).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -146,7 +146,7 @@ fn t6021_exact_loops_keep_no_partway() {
             runs: [&stops, &[]],
             vias: [&[], &[]],
             one_way: true,
-            tram: false,
+            tram: false, motion: Default::default(),
             line: None,
             turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&[], &[]],
@@ -201,7 +201,7 @@ fn t6021_exact_loops_keep_no_partway() {
             runs: [&cstops, &[]],
             vias: [&[], &[]],
             one_way: true,
-            tram: false,
+            tram: false, motion: Default::default(),
             line: None,
             turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&[], &[]],
@@ -256,7 +256,7 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         runs: [&loop_stops, &[]],
         vias: [&[], &[]],
         one_way: true,
-        tram: false,
+        tram: false, motion: Default::default(),
         line: None,
         turn_s,
         exact: [&[], &[]],
@@ -283,7 +283,7 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         runs: [&open_r0, &open_r1],
         vias: [&[], &[]],
         one_way: false,
-        tram: false,
+        tram: false, motion: Default::default(),
         line: None,
         turn_s,
         exact: [&[], &[]],
@@ -392,7 +392,7 @@ fn capped_search_repeats_only_over_blueprint() {
         let (net, out, back) = (&w.net, [*a, *b], [*b, *a]);
         Network::take_search_counts();
         let c = CycleRuns {
-            runs: [&out, &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            runs: [&out, &back], vias: [&[], &[]], one_way: false, tram: false, motion: Default::default(), line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view, own: [&[], &[]],
         };
         let found = net.route_cycle_in(&c, None, cap, f64::INFINITY).map(|p| p.cycle.past);

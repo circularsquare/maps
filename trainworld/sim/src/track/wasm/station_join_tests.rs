@@ -412,6 +412,31 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
         train_ids.iter().any(|id| tram_ids.contains(id)),
         "train and tram share an island strip: train={train_ids:?}, tram={tram_ids:?}, all={isl:?}",
     );
+
+    // A rail platform can stand in for the listed tram stop without changing the line's train type.
+    use crate::track::net::{CycleInput, View};
+    let net = &mut a.w.net;
+    let mut d = net.line_data(lt).unwrap();
+    for run in &mut d.runs {
+        run[1].serves = tram_mid;
+    }
+    d.sync_stops(net);
+    let input = CycleInput::of(net, lt, &d, View::AsBuilt).unwrap();
+    let cycle = net.route_cycle(&input.runs()).unwrap();
+    assert!(CycleInput::put_on(net, lt, &mut d, cycle.runs));
+    net.set_line(lt, Some(d)).unwrap();
+    let stored = net.line_data(lt).unwrap();
+    assert_eq!(stored.stops, [ta, tram_mid, tb]);
+    assert!(stored.runs.iter().all(|run| run[1].node == train_mid));
+    assert_eq!(net.line_type(lt), TrainType::Tram);
+    let motion = net.line_type(lt).spec().motion();
+    assert_eq!(input.runs().motion, motion);
+    input.runs().assert_price(cycle.cost_s, route_search::line_cycle_cost(net, lt, &stored).unwrap(), None);
+    let line = crate::track::service::build_line(net, lt);
+    assert!(line.running);
+    for run in &line.runs {
+        assert_eq!(run.motion, motion);
+    }
 }
 
 /// T-6318: clicking a train track beside a tram track stays in the clicked kind (both ghost rows and placed platforms).

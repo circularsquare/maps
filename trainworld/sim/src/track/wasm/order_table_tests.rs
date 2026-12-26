@@ -72,12 +72,13 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
     HopTable::prepare(&mut a.w, id, stops, f64::INFINITY);
     let net = &a.w.net;
     let table = a.w.order_table.as_mut().unwrap();
+    let motion = net.line_type(id).spec().motion();
     let mut skipped = 0;
     let mut checked = 0;
     for (i, &x) in stops.iter().enumerate() {
         for &y in &stops[i + 1..] {
             let runs = CycleRuns {
-                runs: [&[x, y], &[y, x]], line: Some(id), tram: net.stops_tram(&[x, y]),
+                runs: [&[x, y], &[y, x]], line: Some(id), tram: net.stops_tram(&[x, y]), motion,
                 one_way: false, turn_s: TurnCosts::line(net, id), exact: [&[], &[]],
                 vias: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: crate::track::net::View::Planned, own: [&[], &[]],
             };

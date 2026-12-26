@@ -422,6 +422,7 @@ fn t7691_type_rows_hold_todays_values() {
     assert_eq!(rows.map(|r| r.0), TrainType::ALL);
     for (t, top_kmh, dwell_s, turnaround_s, riders_scale, max_cars, new_cars, run_train_km, run_car_km, fleet, car_price, track) in rows {
         let s = t.spec();
+        assert_eq!((s.accel, s.brake), (1.0, 0.9), "{t:?}");
         assert_eq!((s.top_kmh, s.dwell_s, s.turnaround_s, s.riders_scale), (top_kmh, dwell_s, turnaround_s, riders_scale), "{t:?}");
         assert_eq!((s.max_cars, s.new_cars), (max_cars, new_cars), "{t:?}");
         assert_eq!((s.run_train_km, s.run_car_km), (run_train_km, run_car_km), "{t:?}");

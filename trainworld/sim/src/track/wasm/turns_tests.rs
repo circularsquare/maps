@@ -176,7 +176,7 @@ fn turn_quote(a: &TrackApi, stops: &[u32], skip: &[Candidate]) -> (f64, Candidat
     use crate::track::net::{LapMode, TurnCosts};
     let back: Vec<u32> = stops.iter().rev().copied().collect();
     let runs = CycleRuns {
-        runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None,
+        runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, motion: Default::default(), line: None,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
     };
     let p = a.w.net.propose_cycle(&runs, &mut Candidates { disabled: skip.to_vec(), ..Candidates::default() }).expect("a cycle closes");
@@ -1455,7 +1455,7 @@ fn stand(a: &mut TrackApi, x: f64, south_only: bool) -> u32 {
 
 fn planned<'a>(runs: [&'a [u32]; 2], lap: crate::track::net::LapMode) -> CycleRuns<'a> {
     CycleRuns {
-        runs, vias: [&[], &[]], one_way: false, tram: false, line: None,
+        runs, vias: [&[], &[]], one_way: false, tram: false, motion: Default::default(), line: None,
         turn_s: crate::track::net::TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]], lap, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
     }

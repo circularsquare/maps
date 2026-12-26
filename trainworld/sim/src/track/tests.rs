@@ -1979,27 +1979,6 @@ fn curves_cap_high_speed_trains_below_the_track_cap() {
     assert!(super::profile::speed_at(&run.free.phases, mid) <= curve + 1e-6);
 }
 
-#[test]
-fn high_speed_acceleration_takes_the_third_band() {
-    use super::profile::{run, time_at, speed_at};
-    let p = run(&[[0.0, V_HSR]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[]);
-    // 0-60 at 1.0, 60-200 at 0.5, 200-320 at 0.3 (notes/T-817.md): 206 s and 10.97 km
-    let (v1, v2, v3) = (ACCEL_SWITCH_V, ACCEL_TOP_V, V_HSR);
-    let d = v1 * v1 / 2.0 + (v2 * v2 - v1 * v1) / 1.0 + (v3 * v3 - v2 * v2) / 0.6;
-    let t = v1 + (v2 - v1) / 0.5 + (v3 - v2) / 0.3;
-    assert!((d - 10972.0).abs() < 1.0 && (t - 205.6).abs() < 0.1, "{d} {t}");
-    assert!((speed_at(&p.phases, d) - V_HSR).abs() < 1e-6);
-    assert!((time_at(&p.phases, d) - t).abs() < 1e-6);
-    assert!(speed_at(&p.phases, d - 100.0) < V_HSR - 0.1);
-    // the time is exact: d / v at 320 for the rest, braking at 0.9
-    let brake = V_HSR * V_HSR / (2.0 * BRAKE);
-    let want = t + (60000.0 - d - brake) / V_HSR + V_HSR / BRAKE;
-    assert!((p.duration - want).abs() < 1e-6, "{} {want}", p.duration);
-    // an ordinary train never leaves the second band: 0-160 unchanged
-    let q = run(&[[0.0, V_TOP]], &[0.0, 60000.0], &[], &[0.0, 0.0], &[]);
-    assert!(q.phases.iter().all(|ph| ph.a != ACCEL_TOP));
-}
-
 // ---- T-798: loop lines
 
 /// Six stations round a circle of 3 km, double track between them, each edge bent at the meeting

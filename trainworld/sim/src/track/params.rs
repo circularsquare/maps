@@ -161,10 +161,6 @@ pub const ACCEL_TOP: f64 = 0.3;
 pub const ACCEL_SWITCH_V: f64 = 60.0 / 3.6;
 pub const ACCEL_TOP_V: f64 = 200.0 / 3.6;
 pub const BRAKE: f64 = 0.9;
-/// T-3921 (Anita, 2026-11-21): a tram line's braking, 0.8 at first and raised to a train's 0.9 for
-/// consistency. Its own constant so it can differ again; with the dwell matched a tram stop now
-/// costs what a train's does at the same speed. Real trams brake harder in service (about 1.2-1.3 m/s²).
-pub const TRAM_BRAKE: f64 = 0.9;
 
 // ---- costs, US$M (SPEC 6.4) ----
 
@@ -630,10 +626,32 @@ pub enum TrainType {
     Monorail,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Motion {
+    pub accel: f64,
+    pub brake: f64,
+}
+
+impl Default for Motion {
+    fn default() -> Self {
+        TrainType::Train.spec().motion()
+    }
+}
+
+impl TrainSpec {
+    pub fn motion(&self) -> Motion {
+        Motion { accel: self.accel, brake: self.brake }
+    }
+}
+
 /// How a type of train runs.
 pub struct TrainSpec {
     /// Its own top speed; slower track holds it to the track's cap (`TrackSpec::v_cap_kmh`).
     pub top_kmh: f64,
+    /// Multiplier on all three acceleration bands.
+    pub accel: f64,
+    /// Service braking, m/s².
+    pub brake: f64,
     /// What a new line starts with.
     pub dwell_s: f32,
     pub turnaround_s: f32,
@@ -655,6 +673,8 @@ pub struct TrainSpec {
 // tools/wiki_build.py reads these rows: one field a line, none from another row
 const TRAIN: TrainSpec = TrainSpec {
     top_kmh: 160.0,
+    accel: 1.0,
+    brake: BRAKE,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: DEFAULT_TURNAROUND_S,
     riders_scale: 1.0,
@@ -666,6 +686,8 @@ const TRAIN: TrainSpec = TrainSpec {
 };
 const HIGH_SPEED: TrainSpec = TrainSpec {
     top_kmh: 320.0,
+    accel: 1.0,
+    brake: BRAKE,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: DEFAULT_TURNAROUND_S,
     riders_scale: 1.0,
@@ -677,6 +699,8 @@ const HIGH_SPEED: TrainSpec = TrainSpec {
 };
 const TRAM: TrainSpec = TrainSpec {
     top_kmh: 75.0,
+    accel: 1.0,
+    brake: BRAKE,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: 120.0,
     riders_scale: 0.75,
@@ -688,6 +712,8 @@ const TRAM: TrainSpec = TrainSpec {
 };
 const MONORAIL: TrainSpec = TrainSpec {
     top_kmh: 80.0,
+    accel: 1.0,
+    brake: BRAKE,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: DEFAULT_TURNAROUND_S,
     riders_scale: 1.0,

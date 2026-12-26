@@ -97,8 +97,7 @@ pub struct Run {
     pub limits: Vec<[f64; 2]>,
     /// The hops between stops and ends with no holds (`run_profile`).
     pub hops: profile::Hops,
-    /// A tram line's run (`Network::line_tram`): it brakes at `TRAM_BRAKE` (T-3921).
-    pub tram: bool,
+    pub motion: Motion,
     /// No capacity delay.
     pub free: Profile,
     /// Per slot (`params::SLOTS`): track holds and extra dwell per stop from the capacity pass.
@@ -271,11 +270,6 @@ impl Run {
     /// Trains stop at stop `j` (not passed, or a run-on `end_back` serves stop 0 on the return).
     pub fn stops_at(&self, j: usize) -> bool {
         !self.passes(j) || (j == 0 && self.end_back.is_some())
-    }
-
-    /// Its trains' braking, m/s².
-    pub fn brake(&self) -> f64 {
-        if self.tram { TRAM_BRAKE } else { BRAKE }
     }
 
     /// Entry `i`'s length along the run, m.
