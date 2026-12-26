@@ -43,12 +43,14 @@ Two facing side platforms use the same function, so by reading 60 m ones at an a
    "too narrow", search the other side. Track with two or more tracks is unchanged: the pointer past its outer track asks that side only.
 3. `is_narrow_wedge` becomes the one place that says why a pair doesn't fit: too narrow somewhere, else too wide somewhere, else nothing to say.
    `WedgePick` gets `TooWide`, **only for a single track**: on two or more tracks the island goes between its own tracks, as today. It refuses with a
-   new `Issue` and the string below. "Too narrow" wins over "too wide".
+   new `Issue` and the string below. "Too narrow" wins over "too wide". "Too wide" counts only up to 60 m between the two tracks' centres at the
+   platform's middle, on either side; past that there is no second track, and the old text stays. The search box already reaches about 108 m,
+   so nothing new is looked up. The reason is only worked out once no island fits, so hovers that place pay nothing for it.
 4. Near a track's end (within about half a platform) Side platforms slide back onto the track and Island refuses. **Check first:** pass
    `wedge_parts` the slid place (`pick_s`, when `pick_e == e`) in place of `s`. If it takes more than that, leave it out and say so in the report.
 5. **Test**, in `island_auto_wedge_in_y_and_undo` (`wasm/wedge_tests.rs`; no new test, since no rule row names these). With `hover_is_click`: two singles
    6.6 degrees apart that never join, 17 m apart at the click, 60 m platform, pointer on the track, and again 5 m to its outer side. `station_islands` has one
-   row afterwards. Then 45 m apart: the new refusal. The 60 m platform on the track fails without change 1.
+   row afterwards. Then 45 m apart: the new refusal; 80 m apart: the old one. The 60 m platform on the track fails without change 1.
 6. **Docs:** `docs/track-and-service.md` "Joined island platforms and tapering wedges" and `docs/ui-building.md` (Island platform): the new minimum, the
    pointer's side, and "between two diverging legs of a Y" becomes "between two tracks, joined in a Y or separate".
 7. **Changelog:** one item.
@@ -57,7 +59,8 @@ Two facing side platforms use the same function, so by reading 60 m ones at an a
 ## String (new)
 
 `issues.islandTooFar`: "These tracks are too far apart for an island platform."
-Shown when hovering a single track with Island, the nearest usable track being over 34 m away. The old one stays for track with nothing beside it: "An island
+Shown when hovering a single track with Island, where a second track on either side is over 34 m away and no more than 60 m. The old one stays where there
+is no second track within 60 m: "An island
 platform goes between two tracks."
 
 ## What stays as it is
