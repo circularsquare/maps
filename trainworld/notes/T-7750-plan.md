@@ -25,7 +25,7 @@ But opening a save still guesses a record for each automatic crossover from the 
 4. `placed_turnbacks` becomes a `HashSet<(u32, u32)>`, and every `Vec<((u32, u32), TurnbackRecord)>` a `Vec<(u32, u32)>`: `Laid`, `DryRun`, `CommitOutcome` and the functions listed below. `load` fills the set directly from `auto_turnbacks`.
 5. `net/stations.rs`: `platforms_on_strict` has no caller left. It goes, and `platforms_on_with` folds into `platforms_on`.
 6. `wasm/tests/reach_tests.rs`: part "1b" goes; it tests only the guess. No other expected result changes.
-7. Comments that speak of restoring: `net.rs` `auto_turnbacks`, `finalize_line_crossovers`' last one, `drop_turnback_ops`' first.
+7. Comments that speak of restoring directions: `finalize_line_crossovers`' last one, `drop_turnback_ops`' first. (`net.rs` stays as it is: the comment on `auto_turnbacks` is still true.)
 
 About 260 lines out, 10 in, plus the test.
 
@@ -46,7 +46,6 @@ That is TWT7 saves of body levels 4 to 17. In saves from 0.4, and others whose o
 - trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade
 - trainworld/sim/src/track/wasm.rs#TrackApi#new
 - trainworld/sim/src/track/net/stations.rs#platforms_on#platforms_on_strict#platforms_on_with
-- trainworld/sim/src/track/net.rs#Network
 - trainworld/sim/src/track/wasm/oneway_tests.rs#t7117_set_way_carries_past_a_crossover_end
 - trainworld/sim/src/track/wasm/tests/reach_tests.rs#t7329_reload_two_way_and_twice_and_between_ends
 - trainworld/sim/src/track/wasm/turns_tests.rs#t6823_an_auto_crossover_across_singles_is_cleaned_up
