@@ -1,6 +1,6 @@
 # T-7859 plan: a stop put back gives the line back what it had
 
-**After the second check (notes/T-7859-check2.md, PASS WITH FIXES); these win over the text below:**
+**After the second check (notes/T-7859-check.md, PASS WITH FIXES); these win over the text below:**
 - The match has a direction: `take_stop` matches only when the station is a stop now and is not one in the inverse, `add_stop_in` the other way round, `toggle_stops` the exact flips, `drop_line_via` exactly the vias without that one.
 - Owed work: match only `OwedFrom::Click { first }` or `OwedFrom::Redo { first, .. }` with `later == 0` and `first + 1 == self.undo.len()`, so an owed undo never matches.
 - The put-back step is checked but never mends (`allow_mend = false`), like the hover and an undo: a line that is broken now and was running before the first click comes back by the inverse alone, never routed afresh (notes/T-7859-read-undo.md). Hover, click and undo of the click then agree.
@@ -49,7 +49,7 @@ The other seven lines of game-day-324 were not run on the builds in between.
 160 stop pairs on 90 lines of 11 saves (T-7852's replays, chosen near full places): **13 lines lose more than 1% here and not on live.** All share a full place with a line that waits for room. Not only junctions (platforms and turning track too), and not only lines set by count: 361 is set by headways. More lines lose on both builds, some 100% (260, 26 to 29).
 
 ## The fix
-Revised 2026-12-25 after notes/T-7859-check.md, for the code of tree t7764. By reading; nothing new was run.
+Revised 2026-12-25 after notes/T-7859-check1.md, for the code of tree t7764. By reading; nothing new was run.
 
 **Rule: a stop clicked off and then on again, or on and then off again, with nothing in between, takes the line back to how it was, by the first click's own inverse.** Route, platforms, crossovers and every line's rates come back as an undo brings them, as a new step on the undo history. Two clicks sent together already cancel (`toggle_stops`).
 

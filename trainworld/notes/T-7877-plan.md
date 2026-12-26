@@ -86,6 +86,6 @@ Stop put on (27 pairs, the first two saves; each stop goes back on after it came
 - trainworld/sim/src/track/world/settle.rs#FirstCome#new#saved#swap_days#before (new)#fill_rates#snap_once
 - trainworld/sim/src/track/capacity/tests.rs
 - trainworld/sim/src/track/tests.rs (the new argument)
-- trainworld/sim/src/track/wasm/tram_tests.rs (the new argument)
+- trainworld/sim/src/track/wasm/tram_tests.rs#fill_tram_crossing (the new argument)
 - trainworld/sim/src/track/wasm/t1071_tests.rs
 - trainworld/docs/track-and-service.md (one bullet)
