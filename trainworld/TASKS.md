@@ -552,7 +552,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7751 [P2] {L:track-simplify} One function for a crossover's place, time or refusal
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
-  - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first
+  - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; T-7497 takes the crossovers a direction change needs (notes/T-7497-plan.md)
 - T-7753 [P2] {L:track-simplify} The sim sends who gets off at each stop
   - Context: From the bug fix review (T-7746): the app has a hand-made copy of the sim's rule for what share of riders leaves at each stop, for its panels. They agree today, but no test compares them.
   - Goal: The app's copy is gone and panels show the same shares
@@ -653,7 +653,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
   - Context: Folds in T-7591: built again from today's sources, 51 lines on eight networks stop, mostly since the builder adds a turnback and then refuses it for a curve too tight. In the files players get, 30 of 1,838 lines stop when a new game opens (12-23). All ran on 12-14. After T-7751, which may fix part.
   - Goal: All 1,838 lines on the 41 real networks run when a new game opens, and when a network is built again
-  - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log
+  - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md)
 - T-7554 [P2] {L:track-rework} {goal:S1} Two old lines still stop after converting
   - Context: Two of the three single lines run now. C06 L415 needs a search four to eight times longer, about ten lines of code and a slower load; its way back would be twice as long. The update card names it. The card does not name qmdm82q3 L4, partly built: that save has no record of which lines ran in 0.4.
   - Goal: C06 L415 runs after loading if that costs other saves nothing, and the card names qmdm82q3 L4

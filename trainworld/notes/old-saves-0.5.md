@@ -31,7 +31,7 @@ lose over half their trains, on the card. Survey: artifacts/trainworld/scratch/t
 | 6 and 9 together: a junction with no link, and no turn at the last station | 2 | kg7ixe2w L55; C01 L222 | none for the link; T-7497 for the turn | the card names both |
 | 7. Turns at a bare track end | 3 | S10 L11 L12; C16 L27 | T-7503 (loading half of T-7460) | landed 46d6a390a (12-23): all 3 run. T-7460 stays open for lines a player draws |
 | 8. Reversed where no turn fits | 2 | C21 L18 L23 | none: the player changes the line; the card names it | closes with the rerun |
-| 9. No crossover room at the last station | 8 | C13 L30; S36 L21; 8ng66bk6 L32 L33 L34; whigy6j9 L45; C01 L37 L173 | T-7497 | set aside by Anita, 12-22, to look at again if more lines need it: 6 more do |
+| 9. No crossover room at the last station | 8 | C13 L30; S36 L21; 8ng66bk6 L32 L33 L34; whigy6j9 L45; C01 L37 L173 | T-7497 | set aside by Anita, 12-22, to look at again if more lines need it: 6 more do; 12-26: C13 L30 is another case, it doesn't run even with its whole route both ways, cause not traced |
 | 9. No crossover room at a station partway where the line reverses | 7 | S21 L33; C22 L117 L118; 2rxa7mzv L9; ifh2gg37 L2 L19; sb5dg8cm L171 | none: the player moves the stop or adds track; the card names the line | closes with the rerun |
 | 10. Repaired onto platforms or track not built | 4 | C14 L95; 4eg8fxpm L3 L17; iz9i9rnp L51 | T-7526 (C14 L95); T-7508 (the other three) | all four run (C14 L95 since 0.5.1; the others with T-7508, for the update after) |
 | 11. 0.4 ran the built part of a line that was partly planned | 4 | S30 L148; k9sj7wvk L32 L39; qmdm82q3 L4 | none | open, Anita's call: trim to the built part, or leave planned and say what to construct. L39 had no trains in 0.4 |

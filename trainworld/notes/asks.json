@@ -22,5 +22,19 @@
     "since": "2026-12-26",
     "by": "orchestrator (T-7546)",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-26-6",
+    "title": "leave the last station crossover idea",
+    "text": "T-7497. Your idea of 12-22: where a line's last station has no room for a crossover, the game puts it further back and trains use one track both ways from there. Tried by hand on today's stopped lines: setting one track there to both ways already gives the same thing. OK to leave the automatic version unbuilt? Instead the game lays the crossover as soon as the player sets a track both ways (today the line stays stopped until its stops are edited), and the broken line's hint says to try it.",
+    "since": "2026-12-26",
+    "by": "track-lead"
+  },
+  {
+    "id": "a-2026-12-26-8",
+    "title": "rule R33 wording with track direction",
+    "text": "Rule R33 (T-7497). Old: A touched line is routed again; a new station, platform or track lays the crossovers lines then need, but a built line keeps its route until they are constructed. New: A touched line is routed again; a new station, platform, track or track direction lays the crossovers lines then need, but a built line keeps its route until they are constructed. OK?",
+    "since": "2026-12-26",
+    "by": "track-lead"
   }
 ]
