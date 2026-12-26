@@ -538,7 +538,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7751 [P2] {L:track-simplify} One function for a crossover's place, time or refusal
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
-  - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; T-7497 takes the crossovers a direction change needs (notes/T-7497-plan.md)
+  - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed)
 - T-7754 [P3] {L:track-simplify} The sim says which region a charge belongs to
   - Context: From the bug fix review (T-7746): after a paid edit the page compares the map before and after to guess where the money went. First check the sim can list costs by place for every kind of edit. With or after T-7236.
   - Goal: The page's before and after comparison is gone (about 100 lines fewer) with the same money per region
@@ -624,10 +624,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
   - Other: notes/T-7429.md. Needs a plan Plan: notes/T-7469-plan.md (checked, pass with fixes). Wording and two questions go to her
-- T-7497 [P2] {L:track-rework} Lines run where the last station has no crossover room
-  - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). 12-23: ten lines in the surveyed saves need it, so it is worth another look after 0.5.1.
-  - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
-  - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
 - T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be

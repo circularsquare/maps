@@ -1,0 +1,7 @@
+No undo/redo misses found.
+
+- `hop_time` and `run_profile` ([bus.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/bus.rs#L1381-L1387), [bus.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/bus.rs#L1456-L1510)) remain pure functions of `Pace` and `stop_s`, adding no saved field, cache, or `Pace` layout change ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L979-L990) stays unaffected).
+- Every bus edit goes through `Op::Line` ([wasm/bus.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bus.rs#L35-L276)) and rebuilds via `build_bus` ([service/build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L597-L691)), so undoing two edits in turn, undoing after Construct, or redoing reproduces the exact track, stations, routes, trains, and blueprint marks.
+- Undo while train work is owed still settles owed work first ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L227-L284), [edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1224-L1259)); any shortfall purchase on a slowed loaded save follows the existing non-refunding `cash`/`fleet` path ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L394-L401), [money.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/money.rs#L529-L596)), which the plan already notes.
+
+MISSED: none
