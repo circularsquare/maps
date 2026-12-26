@@ -36,6 +36,8 @@ cores.json
 cores.json.lock
 cores.json.oslock
 cores.json.tmp
+cores.json.load*
+cores-waiting.json*
 
 # Local game screenshots and diagnostic plots, outside the trainworld source tree.
 /artifacts/trainworld/

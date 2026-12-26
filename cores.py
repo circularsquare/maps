@@ -1,69 +1,69 @@
-"""A shared ledger of CPU cores, so long jobs from different projects stay under one cap.
+"""Decides when a long job may start, so jobs from every project share this computer's cores and memory.
 
     python cores.py list
     python cores.py claim 6 religiondots-build --pid 12345 "python build.py --jobs N"
     python cores.py release religiondots-build
     python cores.py cap          # show the cap
     python cores.py cap 12       # set it (1-16); default 10
-    python cores.py total        # exit 3 when over the cap
 
-The machine has 16 cores.  Anita's cap is about 10 in all, every agent together, while she is
-using it, and 12-15 overnight or while she is away.  Set the cap when that changes.
+Nobody reserves cores.  The cap says how many cores jobs may use, counted from the top; the rest are Anita's
+(job_cores).  Every job may run on all of the job cores, and Windows shares them out.  A job only waits to start, until
+the job cores have room for it by measurement:
 
-A claim is never granted past the cap.  If fewer than n cores are free it prints one line
-("waiting for 8 cores: cap 14, claimed 14") and re-checks every few seconds until they are, then
-prints the number granted as its last line (the waiting line goes to stderr), so a script can read it:
+    room = job cores - how busy they were over the last 20 s or more - the full number of every claim under 60 s old
+
+After its first minute a claim's number holds nothing back: what the job uses shows in the measurement.  Memory has to
+have room too: KEEP_FREE_GB stays free, counting JOB_GB for this job and for each one under 60 s old.  With no other job
+alive the first in line always starts, or Anita's own programs could stop all work.  Where the cores can't be measured
+(Linux), every claim counts in full for its whole life.
+
+If fewer than n cores have room it prints one line ("waiting for 8 cores: 9 of 14 busy") and re-checks every few seconds
+until they do, then prints the number granted as its last line (the waiting line goes to stderr), so a script can read it:
 
     jobs=$(python cores.py claim 8 mybuild --pid $$ | tail -n 1)
 
-    --min m        take fewer than asked: granted once at least m are free (then min(n, free)).
+    --min m        take fewer than asked: granted once there is room for m (then min(n, room)).
                    Default m = n.  Size --jobs or workers to the number printed.
     --timeout s    give up after s seconds (default 1800): prints why on stderr, exits 2, claims
                    nothing.  Always check the exit code.
     --timeout 0    do not wait: grant or fail at once.
     --first        wait ahead of every other waiting claim (a landing's run).
+    --alone mask   the claim has these cores to itself (a timing run, trainworld/tools/ops/bench_hold.ps1, which also
+                   moves everything else off them): they stop counting as job cores while it lives.
 
-Free cores go to whoever has waited longest: a claim takes cores only if every older waiting claim's need still fits
-afterwards.  A nested claim waits behind nobody, and one waiting on a full pool (not on the cap) holds nobody back.  A
+Room goes to whoever has waited longest: a claim starts only if every older waiting claim's need still fits
+afterwards.  A nested claim waits behind nobody, and one waiting on a full pool (not on room) holds nobody back.  A
 name that asks again within 2 minutes of giving up keeps its first waiting time.
 
-A claim never waits on itself: the claim being replaced (same name) counts as free and is replaced
+A claim never waits on itself: the claim being replaced (same name) is left out and is replaced
 rather than nested into, even if an ancestor holds that name.  A claim whose process (--pid, else
 this one) descends from a process holding a differently named claim is inside that claim: it is
 granted that claim's count at once and adds nothing to the ledger (unless it enters a pool its
 enclosing claim is not in, in which case it is capped to the pool and recorded as nested so the
-pool counts it without double-counting the shared cap), so its release finds nothing.
+pool counts it without double-counting it), so its release finds nothing.
 
 A claim that has to wait is listed in cores-waiting.json beside the ledger (name, cores, the waiting
 process's pid) until it is granted or gives up (then 2 minutes as a row with no pid: its place), so a filler of spare cores (trainworld/tools/rebuildq.py)
 can see that someone wants cores and start nothing new.  `list` prints each as "waiting for n: name".
 
 Pools: `--pool <name>` or `TW_CORE_POOL` in the environment (e.g. `world`) tags the claim with that pool
-and caps it under POOLS (6 cores for `world`, T-5935) as well as the shared cap, under the ledger lock; an
+and caps it under POOLS (6 cores for `world`, T-5935), by the claims' numbers for their whole life; an
 unknown pool name is refused.  A claim with no pool behaves without any pool cap.  When `--pid` is omitted
 and `TW_CLAIM_PID` names an ancestor pid (set by an agent launcher), the claim is recorded under that pid so
 child claims nest inside it via `enclosing()`.  `list` shows each claim's `[pool]` and active pool totals.
 
-    python cores.py total [--since EPOCH]   exit 0 if claimed <= cap (and, with --since, the ledger
-                   was never seen over the cap since then), else exit 3: a timing run calls it
-                   before and after and refuses to record a time when it fails.
-
 Nothing is enforced on any process; this is a promise between agents.  A claim whose process (pid and start time) is gone is dropped on the next call, so
-a job that dies releases its cores without anyone remembering to.  Claiming a name that already exists replaces that claim.
-
-A claim whose processes have done nothing for 10 minutes stops counting against the cap, and counts again as soon as
-they work.  Its row stays, and `list` marks it "idle 12m, not counted".  Any call measures it, at most every 30 s.
-
-A claim made without --pid belongs to the agent session that made it: it counts while that session runs something, and
-is dropped when the session ends or after 6 hours.  A detached job is not under its session, so it must pass --pid.
+a job that dies needs no one to release it.  Claiming a name that already exists replaces that claim.  A claim made
+without --pid is dropped after 6 hours, so a detached job must pass --pid.
 
 The ledger is cores.json at the maps root (trainworld/tools/twpaths.py, asked at each use; a test gets its own), also
-from a worktree's or .tw-snap's copy of this file (checks/cores.mjs and win_pin.py read it there too).  Standard
-library only.
+from a worktree's or .tw-snap's copy of this file (win_pin.py reads its cap there too).  Standard library only.
 """
 import json
+import math
 import os
 import pathlib
+import re
 import sys
 import time
 
@@ -83,14 +83,16 @@ def waiting_path():
 MACHINE = 16
 DEFAULT_CAP = 10
 NO_PID_HOURS = 6
-IDLE_S = 600                    # a claim quiet this long stops counting
-SAMPLE_S = 30                   # least time between two measurements of a claim
-MAX_GAP_S = 90                  # the most quiet one gap can add: nobody saw what ran in a longer one
+NEW_S = 60                      # a claim's number counts in full this long; then the measurement shows the job
+SAMPLE_S = 20                   # least time a measurement covers when an earlier call left its counters
+STALE_S = 120                   # counters older than this say too little about now
+FRESH_S = 2                     # how long a call measures when it has no such counters
+KEEP_FREE_GB = 8                # of memory, for Anita's own programs
+JOB_GB = 5                      # what a job may grow to: checks take 2.4-5.2 GB, Rust builds 2.4-4.9 (notes/T-7931-plan.md)
+IN_USE = "in-use"
 LOCK_WAIT_S = 45                # longer than LOCK_STALE_S, so a call outlasts a lock left behind
 LOCK_STALE_S = 30
 GAVE_UP_S = 120                 # how long a claim that gave up keeps its place
-BUSY = 0.05                     # of one core. Idle sessions read up to 0.005, working claims mostly 0.95 and up (notes/T-7551.md)
-AGENTS = {"claude.exe", "agy.exe", "codex.exe"}     # their own CPU is an agent talking, not a job
 POOL_ENV = "TW_CORE_POOL"
 CLAIM_PID_ENV = "TW_CLAIM_PID"
 POOLS = {"world": 6}            # per-pool core allowance; her 12-09: world data always gets its 6 cores
@@ -237,87 +239,87 @@ def ancestors(pid):
         child = parent
 
 
-def snapshot():
-    """{pid: (parent, start time, CPU seconds, name)} of every process, or None when it can't be read."""
+def job_cores(cap, total=MACHINE):
+    """The cores jobs run on, counted from the top; the ones below are Anita's (never fewer than 2)."""
+    if total <= 2:
+        return list(range(total // 2, total))
+    return list(range(max(2, min(total - 2, total - (cap or total))), total))
+
+
+def core_times():
+    """(idle, all) seconds of each core since the computer started, or None when they can't be read."""
     if sys.platform != "win32":
         return None
     import ctypes
-    import struct
-    try:
-        query = ctypes.WinDLL("ntdll").NtQuerySystemInformation
-        query.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p]
-        size, need = 1 << 20, ctypes.c_ulong()
-        for _ in range(5):
-            buf = ctypes.create_string_buffer(size)
-            status = query(5, buf, size, ctypes.byref(need)) & 0xFFFFFFFF       # SystemProcessInformation
-            if status != 0xC0000004:                    # STATUS_INFO_LENGTH_MISMATCH: processes were added meanwhile
-                break
-            size = need.value + (1 << 18)
-        if status:
-            return None
-        raw, base, at, procs = buf.raw, ctypes.addressof(buf), 0, {}
-        while True:
-            step = struct.unpack_from("<I", raw, at)[0]
-            started, user, kernel, length, name = struct.unpack_from("<qqqH6xQ", raw, at + 32)
-            pid, parent = struct.unpack_from("<QQ", raw, at + 80)
-            text = raw[name - base:name - base + length].decode("utf-16-le", "replace") if name else ""
-            procs[pid] = parent, started, (user + kernel) / 1e7, text.lower()
-            if not step:
-                return procs
-            at += step
-    except (OSError, AttributeError, struct.error):
+    query = ctypes.WinDLL("ntdll").NtQuerySystemInformation
+    query.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p]
+    rows, size = (ctypes.c_longlong * (6 * 64))(), ctypes.c_ulong()     # 48 bytes a core
+    if query(8, rows, ctypes.sizeof(rows), ctypes.byref(size)):         # SystemProcessorPerformanceInformation
         return None
+    starts = range(0, size.value // 8, 6)
+    return [rows[i] / 1e7 for i in starts], [(rows[i + 1] + rows[i + 2]) / 1e7 for i in starts]     # kernel time holds idle
 
 
-def tree_cpu(procs, kids, root, skip=()):
-    """CPU seconds of root and its descendants, without the agent programs' own and the trees under skip."""
-    total, todo, seen = 0.0, [root], {root}
-    while todo:
-        up = todo.pop()
-        _, started, cpu, name = procs[up]
-        total += 0 if name in AGENTS else cpu
-        for kid in kids.get(up, ()):
-            # Windows reuses pids: a "child" older than its parent is a stranger's
-            if kid not in seen and kid not in skip and procs[kid][1] >= started:
-                seen.add(kid)
-                todo.append(kid)
-    return total
+def busy_between(old, new):
+    """How busy each core was (0-1) between two core_times(), or None when they don't follow each other (a restart)."""
+    idle = [b - a for a, b in zip(old[0], new[0])]
+    spent = [b - a for a, b in zip(old[1], new[1])]
+    if len(old[0]) != len(new[0]) or min(idle, default=-1) < 0 or min(spent) <= 0:
+        return None
+    return [min(1, max(0, 1 - i / s)) for i, s in zip(idle, spent)]
 
 
-def due(c, now):
-    return not 0 <= now - c.get("seen", 0) < SAMPLE_S
+def reading():
+    """How busy each core has been (0-1) over the last 20 s to 2 minutes, or over 2 s taken now when no call left counters
+    that recent.  None when the cores can't be measured.  Call it before Locked(): it may take those 2 s."""
+    if os.environ.get(twpaths.OVERRIDE):
+        return None             # a test's ledger has nothing to do with how busy the computer is
+    return measure(load_path())
 
 
-def measure(claims, procs, now):
-    """Bring each claim's idle seconds up to date from one process list."""
-    kids = {}
-    for pid, row in procs.items():
-        kids.setdefault(row[0], []).append(pid)
-    named = {c["pid"] for c in claims if c.get("pid")}
-    for c in claims:
-        root = c.get("pid") or c.get("owner")
-        if root not in procs or not due(c, now):
-            continue
-        cpu = tree_cpu(procs, kids, root, () if c.get("pid") else named)
-        gap = max(0, now - c.get("seen", now))
-        # A fall is work too: a child that was busy has ended and took its seconds with it
-        worked = abs(cpu - c.get("cpu", cpu)) >= BUSY * gap
-        c["idle"] = 0 if worked else round(c.get("idle", 0) + min(gap, MAX_GAP_S))
-        c["cpu"], c["seen"] = round(cpu, 2), round(now, 1)
+def load_path():
+    # A name that starts with the ledger's: a worker may write only those (twpaths.writable)
+    p = ledger_path()
+    return p.with_name(p.name + ".load")
 
 
-def is_idle(c):
-    return c.get("idle", 0) >= IDLE_S
+def measure(path):
+    now, times = time.time(), core_times()
+    if times is None:
+        return None
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8"))
+        age, busy = now - kept["t"], kept["busy"]
+        if 0 <= age < SAMPLE_S and len(busy) == len(times[0]):
+            return busy
+        busy = busy_between(kept["times"], times) if SAMPLE_S <= age <= STALE_S else None
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        busy = None
+    if busy is None:
+        time.sleep(FRESH_S)
+        first, now, times = times, time.time(), core_times()
+        busy = busy_between(first, times)
+        if busy is None:
+            return None
+    tmp = path.with_name(f"{path.name}.{os.getpid()}")
+    try:
+        tmp.write_text(json.dumps({"t": now, "times": times, "busy": busy}), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:             # a sandbox, or another call reading it: the next call measures for itself
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return busy
 
 
-def owner_of(chain, procs):
-    """The process a claim without --pid belongs to: the nearest agent program above it, else TW_CLAIM_PID's.
-    In that order because a builder's TW_CLAIM_PID (tools/builder.py) lives only as long as one command."""
-    for up in chain:
-        if up in (procs or {}) and procs[up][3] in AGENTS:
-            return up
-    raw = os.environ.get(CLAIM_PID_ENV, "").strip()
-    return int(raw) if raw.isdigit() and alive(int(raw)) else None
+def free_ram():
+    """GB of memory free, or None when it can't be read."""
+    if sys.platform != "win32" or os.environ.get(twpaths.OVERRIDE):
+        return None
+    import ctypes
+    status = (ctypes.c_ulonglong * 8)(64)       # MEMORYSTATUSEX: its size, then the total and the available bytes
+    return status[2] / 2**30 if ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(status) else None
 
 
 SANDBOX_REFUSED = "from inside the sandbox"
@@ -416,28 +418,29 @@ class Locked:
 
 def load():
     """(cap, claims) from cores.json; defaults if it is missing or half-written."""
-    global OVER
     try:
         data = json.loads(ledger_path().read_text(encoding="utf-8"))
         cap = int(data.get("cap", DEFAULT_CAP))
-        claims = [c for c in data.get("claims", []) if isinstance(c, dict) and "name" in c]
-        OVER = float(data.get("over", 0))
-        return cap, claims
+        return cap, [c for c in data.get("claims", []) if isinstance(c, dict) and "name" in c and c["name"] != IN_USE]
     except (OSError, ValueError, TypeError, AttributeError):
         return DEFAULT_CAP, []
 
 
-OVER = 0.0      # when a call last saw the ledger over its cap (epoch seconds); see "total --since"
+def in_use(cap, claims, busy):
+    """A row for copies of this script from before T-7931, which add up the rows' cores: it makes their sum cap - room.
+    They drop a row with no pid after 6 hours, so its time makes them drop it 5 minutes after the last new copy wrote it."""
+    return {"name": IN_USE, "cores": cap - room(cap, claims, busy) - claimed(claims), "pid": None,
+            "note": "measured, for older copies of cores.py", "t": int(time.time()) - NO_PID_HOURS * 3600 + 300}
 
 
-def save(cap, claims):
-    global OVER
-    if claimed(claims) > cap:
-        OVER = time.time()
+def save(cap, claims, busy=None):
+    if busy is not None:
+        for c in claims:
+            c.pop("idle", None)         # an older copy leaves a row marked idle out of its sum
+        claims = claims + [in_use(cap, claims, busy)]
     ledger = ledger_path()
     tmp = ledger.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps({"cap": cap, "claims": claims, "over": OVER}, indent=2, ensure_ascii=False) + "\n",
-                   encoding="utf-8")
+    tmp.write_text(json.dumps({"cap": cap, "claims": claims}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for _ in range(20):
         try:
             return os.replace(tmp, ledger)
@@ -446,20 +449,13 @@ def save(cap, claims):
     os.replace(tmp, ledger)
 
 
-def owner_gone(c):
-    return bool(c.get("owner")) and not alive(c["owner"], born=c.get("owner_born"))
-
-
 def prune(claims):
-    """(kept, dropped): claims whose process or session has ended, or that had no PID and are old."""
+    """(kept, dropped): claims whose process has ended, or that had no PID and are old."""
     kept, dropped = [], []
     now = time.time()
     for c in claims:
         pid = c.get("pid")
-        if pid:
-            ok = alive(int(pid), born=c.get("born"), since=c.get("t"))
-        else:
-            ok = now - c.get("t", 0) < NO_PID_HOURS * 3600 and not owner_gone(c)
+        ok = alive(int(pid), born=c.get("born"), since=c.get("t")) if pid else now - c.get("t", 0) < NO_PID_HOURS * 3600
         (kept if ok else dropped).append(c)
     return kept, dropped
 
@@ -534,7 +530,7 @@ def queue_place(w):
 
 
 def ahead(claims, others, name, first):
-    """(cap cores, {pool: cores}) to leave for the claims waiting ahead of `name`; `others` are all claims but its own."""
+    """(cores, {pool: cores}) to leave for the claims waiting ahead of `name`; `others` are all claims but its own."""
     rows = load_waiting()
     was = my_waiting(rows, name) or load_gave_up().get(name)
     place = not first, was["t"] if was else float("inf"), os.getpid()
@@ -543,10 +539,10 @@ def ahead(claims, others, name, first):
         if w["name"] == name or queue_place(w) >= place:
             continue
         need, pool = w["cores"], w.get("pool")
-        own = [c for c in claims if c["name"] == w["name"]]     # a resize: the claim it replaces counts as free
+        own = [c for c in claims if c["name"] == w["name"]]     # a resize: it needs only what it adds
         if pool in POOLS:
             if need - claimed(own, pool) > POOLS[pool] - claimed(others, pool) - pools.get(pool, 0):
-                continue            # waiting on its pool, not on the cap
+                continue            # waiting on its pool, not on room
             pools[pool] = pools.get(pool, 0) + max(0, need - claimed(own, pool))
         if not w.get("nested"):
             total += max(0, need - claimed(own))
@@ -558,8 +554,48 @@ def cores_of(claims):
 
 
 def claimed(claims, pool=None):
-    """Cores that count against the cap, or against a pool's."""
-    return cores_of(c for c in claims if not is_idle(c) and (c.get("pool") == pool if pool else not c.get("nested")))
+    """The sum of the claims' numbers, or of a pool's."""
+    return cores_of(c for c in claims if (c.get("pool") == pool if pool else not c.get("nested")))
+
+
+def is_new(c):
+    """Whether a job started too recently for the measurement to show what it uses."""
+    return time.time() - c.get("t", 0) < NEW_S and not c.get("nested")
+
+
+def shared_cores(cap, claims, total):
+    """The job cores that no timing run has to itself."""
+    alone = 0
+    for c in claims:
+        alone |= c.get("alone", 0)
+    return [i for i in job_cores(cap, total) if not alone >> i & 1]
+
+
+def room(cap, claims, busy):
+    """Whole cores a new job could use now; below 0 when too much has just started. `busy` is reading()'s."""
+    if busy is None:
+        return cap - claimed(claims)
+    cores = shared_cores(cap, claims, len(busy))
+    new = cores_of(c for c in claims if is_new(c) and not c.get("alone"))
+    return min(cap, math.floor(len(cores) - sum(busy[i] for i in cores) - new))
+
+
+def refusal(cap, claims, need, busy, kept=0):
+    """Why a job that needs `need` cores can't start now beside `claims`, or None. `kept`: cores left for older waiters."""
+    others = [c for c in claims if c.get("pid") or is_new(c) or busy is None]
+    if not others and not kept:
+        return None
+    free = room(cap, claims, busy)
+    if free - kept < need:
+        longer = f", {kept} kept for claims waiting longer" if kept else ""
+        if busy is None:
+            return f"waiting for {need} cores: cap {cap}, claimed {claimed(claims)}{longer}"
+        shared = len(shared_cores(cap, claims, len(busy)))
+        return f"waiting for {need} cores: {shared - free} of {shared} busy{longer}"
+    ram, wanted = free_ram(), KEEP_FREE_GB + JOB_GB * (1 + sum(map(is_new, others)))
+    if ram is not None and ram < wanted:
+        return f"waiting for memory: {ram:.0f} GB free, {wanted} needed"
+    return None
 
 
 def claim_pid(pid, pool, chain):
@@ -588,52 +624,47 @@ def age(c):
 
 def report_pruned(dropped):
     for c in dropped:
-        why = (f"pid {c['pid']} is gone" if c.get("pid") else f"its session (pid {c['owner']}) ended" if owner_gone(c)
-               else f"older than {NO_PID_HOURS} h with no pid")
+        why = f"pid {c['pid']} is gone" if c.get("pid") else f"older than {NO_PID_HOURS} h with no pid"
         print(f"dropped {c['name']} ({c.get('cores')} cores): {why}")
 
 
 def update(change):
-    """Lock, load, prune, measure, let change(cap, claims) edit them, save.  Returns what change returns."""
+    """Measure, lock, load, prune, let change(cap, claims, busy) edit the claims, save.  Returns what change returns."""
+    busy = reading()
     with Locked():
         cap, claims = load()
         claims, dropped = prune(claims)
         report_pruned(dropped)
-        now = time.time()
-        if any(due(c, now) for c in claims):
-            procs = snapshot()
-            if procs:
-                measure(claims, procs, now)
-        result = change(cap, claims)
-        save(cap, claims)
+        result = change(cap, claims, busy)
+        save(cap, claims, busy)
     return result
 
 
 def cmd_list():
-    def change(cap, claims):
-        total = claimed(claims)
+    def change(cap, claims, busy):
         for c in claims:
             pid = f"pid {c['pid']}" if c.get("pid") else "no pid"
             pool = f"[{c['pool']}] " if c.get("pool") else ""
-            idle = f"idle {c['idle'] // 60}m, not counted: " if is_idle(c) else ""
-            print(f"{c['name']:24} {c['cores']:>2} {'core ' if c['cores'] == 1 else 'cores'} {pid:12} {age(c):>7}  {pool}{idle}{c.get('note', '')}")
+            new = "just started: " if busy is not None and is_new(c) else ""
+            print(f"{c['name']:24} {c['cores']:>2} {'core ' if c['cores'] == 1 else 'cores'} {pid:12} {age(c):>7}  {pool}{new}{c.get('note', '')}")
         if not claims:
             print("no claims")
         for w in sorted(load_waiting(), key=queue_place):
             print(f"waiting for {w['cores']}: {w['name']} (pid {w['pid']}, {age(w)})")
-        over = f"  (over by {total - cap})" if total > cap else ""
         pools = "".join(f", {p} {claimed(claims, p)}/{lim}" for p, lim in POOLS.items() if claimed(claims, p))
-        print(f"claimed {total} of cap {cap} (machine {MACHINE}), free {max(0, cap - total)}{over}{pools}")
+        # The board, tasks.py and handoff.py read this line. Its "claimed" is every core in use, claimed or not
+        free = room(cap, claims, busy)
+        print(f"claimed {cap - free} of cap {cap} (machine {MACHINE}), free {max(0, free)}{pools}")
     update(change)
 
 
-def cmd_claim(n, name, pid, note, low, timeout, pool=None, first=False):
+def cmd_claim(n, name, pid, note, low, timeout, pool=None, first=False, alone=0):
     pool = (pool if pool is not None else os.environ.get(POOL_ENV, "")).strip() or None
     if pool is not None and pool not in POOLS:
         sys.exit(f"unknown pool {pool!r}; known: {', '.join(sorted(POOLS))}")
     pool_cap = POOLS.get(pool)
 
-    def change(cap, claims):
+    def change(cap, claims, busy):
         chain = list(ancestors(pid or os.getpid()))
         record_pid = claim_pid(pid, pool, chain)
         others = [c for c in claims if c["name"] != name]     # a claim never waits on its own
@@ -642,57 +673,52 @@ def cmd_claim(n, name, pid, note, low, timeout, pool=None, first=False):
             outer = [c for c in outer if c.get("pid") != record_pid]
         if outer and (pool_cap is None or all(c.get("pool") == pool for c in outer)):
             print(f"inside the claim of {', '.join(c['name'] for c in outer)}: no claim of its own")
-            return cores_of(outer), None        # even an idle one's: this child is about to work
+            return cores_of(outer), None
         nested = bool(outer)
         want = min(n, cap) if pool_cap is None else min(n, cap, pool_cap)
         if nested:
             want = min(want, cores_of(outer))
         need = min(low, want)
-        held = claimed(others)
         kept, kept_pools = (0, {}) if nested else ahead(claims, others, name, first)
-        free = cores_of(outer) if nested else max(0, cap - held - kept)
+        why = None if nested else refusal(cap, others, need, busy, kept)
         pool_held = claimed(others, pool) if pool_cap is not None else 0
-        pool_free = max(0, pool_cap - pool_held - kept_pools.get(pool, 0)) if pool_cap is not None else free
-        avail = min(free, pool_free)
-        longer = f", {kept} kept for claims waiting longer" if kept else ""
-        if avail < need:
+        pool_free = pool_cap - pool_held - kept_pools.get(pool, 0) if pool_cap is not None else want
+        if why is None and pool_free < need:
+            why = f"waiting for {need} cores: pool {pool} cap {pool_cap}, claimed {pool_held}"
+        if why:
             set_waiting(name, need, True, pool=pool, first=first, nested=nested)
-            if pool_cap is not None and pool_free < need and free >= need:
-                return None, f"waiting for {need} cores: pool {pool} cap {pool_cap}, claimed {pool_held}"
-            return None, f"waiting for {need} cores: cap {cap}, claimed {held}{longer}"
+            return None, why
         set_waiting(name, need, False)
-        granted = min(want, avail)
+        free = cores_of(outer) if nested else max(need, room(cap, others, busy) - kept)
+        granted = min(want, free, pool_free)
         entry = {"name": name, "cores": granted, "pid": record_pid, "note": note, "t": int(time.time())}
         if record_pid:
             b = born(record_pid)
             if b is not None:
                 entry["born"] = b
-        else:
-            owner = owner_of(chain, snapshot())
-            if owner:
-                entry["owner"], entry["owner_born"] = owner, born(owner)
-                print("no --pid: counted while this session runs something; a detached job needs --pid", file=sys.stderr)
         if pool:
             entry["pool"] = pool
         if nested:
             entry["nested"] = True
+        if alone:
+            entry["alone"] = alone
         claims[:] = others + [entry]
         if granted < n:
-            if pool_cap is not None and pool_free < min(n, cap, free):
+            if pool_free < min(want, free):
                 print(f"asked for {n}, pool {pool} cap is {pool_cap} and others hold {pool_held}: granted {granted}")
             else:
-                print(f"asked for {n}, cap is {cap} and others hold {held}{longer}: granted {granted}")
+                print(f"asked for {n}, cap is {cap} with room for {free}: granted {granted}")
         return granted, None
     start = last_said = time.time()
-    said = None
+    said = None                 # the reason without its numbers, which change at every look
     while True:
         granted, why = update(change)
         if granted is not None:
             print(granted)
             return
-        if why != said or time.time() - last_said > 300:
+        if re.sub(r"\d+", "", why) != said or time.time() - last_said > 300:
             print(why, file=sys.stderr, flush=True)       # stdout stays the number alone
-            said, last_said = why, time.time()
+            said, last_said = re.sub(r"\d+", "", why), time.time()
         if time.time() - start >= timeout:
             with Locked():
                 give_up(name)
@@ -702,19 +728,15 @@ def cmd_claim(n, name, pid, note, low, timeout, pool=None, first=False):
         time.sleep(min(3, max(0.1, timeout - (time.time() - start))))
 
 
-def cmd_total(since):
-    def change(cap, claims):
-        total = claimed(claims)
-        over = total > cap or (since is not None and OVER and OVER >= since)
-        print(f"claimed {total} of cap {cap}" + (" (over)" if total > cap else "")
-              + (f", ledger was over the cap at {int(OVER)}" if since is not None and OVER and OVER >= since else ""))
-        return over
-    if update(change):
-        sys.exit(3)
+def cmd_total():
+    # Benchmarks in trees from before T-7931 run this and stop on another exit code
+    def change(cap, claims, busy):
+        print(f"claimed {cap - room(cap, claims, busy)} of cap {cap}")
+    update(change)
 
 
 def cmd_release(name):
-    def change(cap, claims):
+    def change(cap, claims, busy):
         kept = [c for c in claims if c["name"] != name]
         if len(kept) == len(claims):
             print(f"{name} has no claim")
@@ -726,23 +748,24 @@ def cmd_release(name):
 
 def cmd_cap(n):
     if n is None:
-        def change(cap, claims):
+        def change(cap, claims, busy):
             print(cap)
         return update(change)
     if not 1 <= n <= MACHINE:
         sys.exit(f"cap must be 1-{MACHINE}")
 
+    busy = reading()
     with Locked():
         old, claims = load()
         claims, dropped = prune(claims)
         report_pruned(dropped)
         print(f"cap {old} -> {n}")
-        save(n, claims)
+        save(n, claims, busy)
 
 
 def number(text, what):
     try:
-        return int(text)
+        return int(text, 0)
     except ValueError:
         sys.exit(f"{what} must be a whole number, got {text!r}")
 
@@ -767,7 +790,7 @@ def main():
     if first:
         args.remove("--first")
     opts = {}
-    for flag in ("--min", "--timeout", "--since"):
+    for flag in ("--min", "--timeout", "--since", "--alone"):
         if flag in args:
             i = args.index(flag)
             if i + 1 >= len(args):
@@ -777,7 +800,7 @@ def main():
     if args == ["list"] and pid is None:
         return cmd_list()
     if args == ["total"]:
-        return cmd_total(opts.get("--since"))
+        return cmd_total()
     if args[:1] == ["claim"] and len(args) in (3, 4):
         n = number(args[1], "cores")
         if n < 1:
@@ -786,7 +809,7 @@ def main():
         if low < 1:
             sys.exit("--min is at least 1")
         return cmd_claim(n, args[2], pid, args[3] if len(args) == 4 else "", low, opts.get("--timeout", 1800),
-                         pool=pool, first=first)
+                         pool=pool, first=first, alone=opts.get("--alone", 0))
     if args[:1] == ["release"] and len(args) == 2:
         return cmd_release(args[1])
     if args[:1] == ["cap"] and len(args) in (1, 2):
