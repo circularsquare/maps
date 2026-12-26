@@ -92,3 +92,9 @@ T-1533 measured that pass at 12-17 s for New York on a busy machine, with the fi
 **The one comparison:** player-big, first opening, bubbles on, camera on one of its cities from the start, same worker count, one after the other: this build with A and B, then with C too.
 `perf_bench` with `--focus` gives final and peak memory; add a mark for the first full color answer (`queries.modesP` resolved, not `first`), which stays, since its lack hid this.
 `diag7914/first.mjs` moves the camera only when the hold ends, too late for this. Good: colors well before today's first figures, peak within noise, final later by no more than one pass.
+
+## For T-7919: measured on player-big, 12-26
+
+Build of T-7914 just before its second-game rule changed, 3 cores, Cairo in view, seconds from opening. First opening: lines 42.5, gray bubbles 54.0,
+card gone 532, first full result 714.5, final 829.5, first colored bubbles 831. The bubbles stayed gray through that first full result until a second
+solve ended. Reopened after a reload: lines 40.9, card gone 47.9, bubbles 53.7, already colored.
