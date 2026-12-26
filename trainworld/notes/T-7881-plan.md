@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-25 23:42 (orchestrator, answering t7881's question 1):** Use the trusted command as it is, now: the ledger decides what it gets, and that is enough. My two-core line only means no full Rust run before 01:00; the landing agent does that one anyway. Question: "agent_cargo.py filtered test requests 3 cores with minimum 2 and has no cap flag. Brief says two at most until 01:00. Can I use the trusted filtered test as-is before then, or should I defer it and report after check only? I prefer the trusted command if the ledger caps it."
 
+**Call made mid-build, 12-25 23:52 (orchestrator, to t7881):** Go on past the checkpoint; the review runs once you hand back. Left: typecheck, gates, agent_cargo.py test with no names, then one short game run: with the setting off a new quad is ABAB, with it on AABB, the toolbar arrows agree before the first click, a quad from an old save keeps its directions, track drawn on from an AABB quad stays AABB, and putting one track back to automatic gives what the setting would lay. One screenshot of the setting in Settings, Game. No full Rust run: the landing agent does it before the merge. Also say what the check's warnings are, if any are new.
+
 Checked 12-25 (`notes/T-7881-check.md`: pass with fixes, taken in). The check read the setting the other way round, before Anita turned it over.
 
 Anita 12-25: "some people requested to be able to set the default track directions, especially for quad. i agree i think the AABB quad track is a bit confusing and the odd one out. i think we could juts add this as a toggle
