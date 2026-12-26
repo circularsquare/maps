@@ -10,7 +10,7 @@ import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
 import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, ribbonFade, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
-import { kAtLat, kAtY } from "./geo";
+import { kAtLat, kAtY, pxPerUnitAt } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M, StrokeBuilder } from "./trackStrokes";
 import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, acrossAt, bandAt, bandGapPx, bandPitch, bandWidth, lineShiftPx, ribbonMember, pairExtra, readRailOff, widthRamp } from "./bandConstants";
@@ -59,8 +59,13 @@ const marksClean = STROKE_VS.slice(markFrom, markTo)
   .replace(/v_stripe\.x = [^;]+;/g, "")
   .replace(/v_stripe\.z = /g, "v_stripe_z = ")
   .replace(/v_stripe\.w = /g, "v_stripe_w = ");
-type Drawn = { core: number; lineK: number; loneW: number; cas: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
+type Drawn = { core: number; lineK: number; loneW: number; cas: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; period: number; fade: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
+const packFade = /int packWireFade\([^{]+\{([^}]+)\}/.exec(STROKE_VS)?.[1];
+const unpackFade = /float unpackWireFade\([^{]+\{([^}]+)\}/.exec(STROKE_FS)?.[1];
+assert(packFade && unpackFade, "missing wire fade packing");
 const drawnOf = new Function("env", `with (env) {
+function packWireFade(opacity) { ${packFade} }
+function unpackWireFade(flags) { ${unpackFade} }
 let ${sliceSets.join(", ")};
 function strokeEnd(${endParams}) {
 ${endBody}
@@ -70,7 +75,7 @@ ${body}
 let u = typeof u_override === "number" ? u_override : along;
 let e = along < 0.5 ? e0 : e1;
 ${marksClean}
-return { core, lineK, loneW, cas, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, pairEdge: e.pairEdge, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
+return { core, lineK, loneW, cas, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, pairEdge: e.pairEdge, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, period: v_wire_dash, fade: unpackWireFade(v_stroke_flags), flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
@@ -96,7 +101,7 @@ const twin = (name: string) => {
 const glsl = {
   trafficWidth: twin("trafficWidth"), ribbonFade: twin("ribbonFade"),
   abs: Math.abs, pairExtra, mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0,
-  StrokeEnd, lineShiftPx,
+  StrokeEnd, lineShiftPx, int: Math.trunc,
   lineWidthEased: (baseW: number, lt: number, muteW: number, extra: number, t: number, cap: number) => shaderWidthEased(baseW, lt, muteW, extra, t, cap, mix, Math.min),
   lineGrowth: (G: number, partAt: number) => shaderGrowth(G, partAt, clamp),
   lineSpreadPx: (g: number, growth: number, W: number, ribbon: number) => shaderSpread(g, growth, W, ribbon, Math.max),
@@ -661,6 +666,20 @@ assert(partedStripe({ traffic: 1 }) === 0.4 && partedStripe({ traffic: 1 }, 0) =
 assert(partedStripe({ traffic: 1, kind: 1 }) === 0, "lines paint no stripe in colour pass");
 for (const opts of [{ overlay: true }, { blueprint: true }, { ghost: true, kind: 2 }]) {
   assert(partedStripe(opts) === 0.8, `unexpected stripe change for ${JSON.stringify(opts)}`);
+}
+for (const zoom of [12, 14, 16, 18]) {
+  const k = kAtLat(40.78), m = pxPerUnitAt(zoom) * k;
+  const { gap: G, t, grow: z, share } = laneState(zoom, k);
+  const width = trackRampPx(zoom, 1, 1, false), lt = share * G * width / lineRampPx(zoom, 1, 1);
+  for (const monorail of [true, false]) {
+    const d = drawnOf({
+      ...env({ kind: 0, traffic: 0, z, flags: 0, lane: 0, mode: 2, t, G, lt, width, tram: !monorail }),
+      monorail, busway: !monorail, road: !monorail, u_band_m: m,
+    });
+    const mark = monorail ? "pillar" : "busway dash";
+    assert(d && near(d.period / m, monorail ? 30 : 12), `${mark} spacing at zoom ${zoom}`);
+    if (zoom === 12 || zoom === 18) assert(d.fade === (zoom === 12 ? 0 : 1), `${mark} fade at zoom ${zoom}`);
+  }
 }
 // R38: narrowing the monorail beam must leave both the track and casing at regular track's width and position.
 for (let i = 180; i <= 400; i++) {

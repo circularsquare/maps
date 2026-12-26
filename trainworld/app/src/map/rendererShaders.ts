@@ -16,7 +16,7 @@ import { TRAIN_EVAL_GLSL } from "./trainEval";
 import { TRAIN_ROW_GLSL } from "./terminalBays";
 import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_RUN } from "./profiles";
-import { BARE_PILLAR_TINT, BEAM_K, PILLAR_RIM_TINT, PILLAR_TINT, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 import { REACH_PLACE_GLSL, REACH_RAMP } from "./reachColour";
 
@@ -258,7 +258,7 @@ out vec4 v_cap;             // px: along from the segment's start, along to its 
 out vec4 v_stripe;          // LINE_GAP needs interpolated spacing. Other strokes carry the stripe colour in rgb.
 out vec4 v_wire;       // T-2927: a tram's wires, their colour and how far each one's middle is from the centre (px)
 out float v_wire_hw;        // and each one's half width (px), 0 none
-flat out float v_wire_dash; // T-3378: a busway's centre line dashed at this period (px), 0 solid
+flat out float v_wire_dash; // pillar or centre dash period in device px, 0 for solid wires
 flat out float v_dash;      // T-1284: the red band's dash period (px), 0 for every other stroke
 out float v_along;          // T-2184: px along the stroke's run, so dashes keep one length round curves
 out vec4 v_inner;           // T-2184: a band's red edges over its neighbours: its colour's half width, the red's and the rim's px, strength; 0 none
@@ -298,6 +298,8 @@ ${PAIR_LOOK_GLSL}
 ${RAIL_GLSL}
 ${TRACK_PAINT_GLSL}
 ${TOUCHED_GLSL}
+// Bits 0..10 are stroke flags and 11..15 hold the rail. A separate fade would need a ninth varying vector.
+int packWireFade(float opacity) { return int(opacity * 255.0 + 0.5) << 16; }
 // What a stroke's two ends share: set once in main before any strokeEnd call. Main must not redeclare one, which would hide it from strokeEnd.
 bool hsr, bpLine, bpTrack, bpShape, bareOpen, trafficLine, builtLine, road, ghost, shared, tBand, casing, full, hsrFill, trafficBand;
 int lm;
@@ -666,6 +668,7 @@ void main() {
   // track (dark in the dark theme), the rail colour on blueprint; once its tracks part, the
   // stroke's own colour between them
   vec3 rail = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : ghost ? u_bp_rail : placement ? u_sel : u_casing_rgb;
+  float wireFade = 1.0;
   float hs0 = lm == 0 ? (bpShape || placement ? max(0.3, STRIPE_SHARE * e0.w)
     : STRIPE_SHARE * e0.cw * smoothstep(u_hsr.y, u_hsr.z, e0.cw))
     : max(0.3, bpShape && bareOpen ? mix(STRIPE_SHARE * e0.w, 0.08 * G, t) : 0.08 * G);
@@ -703,7 +706,8 @@ void main() {
     // Share the wire slots. All layers need the same inset and pitch so the rim follows each pillar.
     v_stroke_flags |= BEAM;
     v_wire_hw = ${(1 - BEAM_K) / 2} * e0.trackW;
-    v_wire_dash = max(5.0 * e0.trackW, 30.0 * u_band_m);
+    v_wire_dash = 30.0 * u_band_m;
+    wireFade = smoothstep(${PILLAR_FADE_WIDTHS[0].toFixed(1)}, ${PILLAR_FADE_WIDTHS[1].toFixed(1)}, v_wire_dash / e0.trackW);
     // Plain built rails have only a pixel or two of colour, so the dot needs its rim for contrast.
     float tint = !casing && (!ghost || u_ghost_layer == 2) ? ${PILLAR_TINT} : 0.0;
     if (!blueprint && u_paint == 0) tint = casing ? ${PILLAR_RIM_TINT} : ${BARE_PILLAR_TINT}; // view: trackOverlay
@@ -725,9 +729,11 @@ void main() {
     if (busway) {
       if (road) v_stroke_flags |= ROAD;
       v_wire.w = 0.0;
-      v_wire_dash = max(6.0, 12.0 * u_band_m);
+      v_wire_dash = 12.0 * u_band_m;
+      wireFade = smoothstep(${BUSWAY_FADE_PX[0].toFixed(1)}, ${BUSWAY_FADE_PX[1].toFixed(1)}, v_wire_dash);
     }
   }
+  v_stroke_flags |= packWireFade(wireFade);
   // Traffic pale band behind the line: one fade path in STROKE_FS via v_stripe.z (plain and HSR alike)
   if (trafficBand) v_stripe.z = fade; // view: paleBand
   // T-1125: a line at capacity a little darker under its red edge, as strong as the edge (T-1152)
@@ -740,7 +746,7 @@ export const STROKE_FS = `#version 300 es
 precision highp float;
 in vec3 v_color;
 in vec3 v_color_l;
-flat in int v_stroke_flags;
+flat in highp int v_stroke_flags;
 in float v_alpha;
 in vec4 v_cap;
 in vec4 v_stripe;
@@ -765,6 +771,7 @@ uniform vec2 u_mute;
 out vec4 o;
 ${BP_FADE_GLSL}
 ${TOUCHED_GLSL}
+float unpackWireFade(highp int flags) { return float(flags >> 16) / 255.0; }
 ${PROFIT_GLSL}
 uniform int u_paint;
 uniform vec4 u_reach;
@@ -775,7 +782,7 @@ vec3 reachRgb() {
   if (k == 0) return u_track;
   int count = int(profitTexel(k)), tracks = int(profitTexel(k+1));
   float x = clamp(v_profit_at / max(profitTexel(k+2), 1e-8), 0.0, 1.0) * profitTexel(k+3);
-  int rail = v_stroke_flags >> 11;
+  int rail = (v_stroke_flags >> 11) & 31;
   if (tracks == 1) rail = 1;
   if (tracks == 2 && rail == 0) rail = v_cap.z >= 0.0 ? 1 : 2;
   float d = 1e30;
@@ -823,6 +830,7 @@ void main() {
     // A cap covers its own segment's discs but must never invent one on the extension past a bend.
     if (delta >= -v_cap.x && delta <= v_cap.y)
       pillar = clamp(hw + 0.5 - length(vec2(delta, v_cap.z)), 0.0, 1.0);
+    pillar *= unpackWireFade(v_stroke_flags);
     a = v_alpha * max(clamp(beam, 0.0, 1.0), pillar);
     if (a <= 0.0) discard;
   }
@@ -903,6 +911,7 @@ void main() {
     float rWire = max(v_wire_hw, v_wire.w > 0.0 ? 0.5 : 1.0);
     wire = v_wire_hw > 0.0 && (v_wire_dash <= 0.0 || mod(v_along, v_wire_dash) < 0.5 * v_wire_dash)
       ? clamp(rWire + 0.5 - dWire, 0.0, 1.0) * (v_wire_hw / rWire) : 0.0;
+    wire *= unpackWireFade(v_stroke_flags);
     // T-4246: a round cap's wire runs straight on past the segment's end, so at a corner it stuck out as a spur
     // (the wider the stroke, the longer). A cap is only for the run's ends (a joint's cap lies over the next segment, drawn in
     // the same colour), so past a short stretch (about a mitre's length) it draws no wire and leaves what is under it:

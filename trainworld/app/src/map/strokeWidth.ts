@@ -30,6 +30,8 @@ export const HSR_SOLID_BY = 0.25;
 /** Tram cables (T-2927, T-7001): each wire's offset from centre and width as shares of the stroke width. */
 export const WIRE_OFF = 0.17, WIRE_SHARE = 0.11;
 export const BEAM_K = 0.6, PILLAR_TINT = 0.35;
+export const PILLAR_FADE_WIDTHS = [2.5, 5] as const;
+export const BUSWAY_FADE_PX = [3, 6] as const;
 export const BARE_PILLAR_TINT = 0.75, PILLAR_RIM_TINT = 0.6;
 /** Tram lines' width in Line view (and the diagram) as a share of a train line's width at every zoom (Anita 12-18, T-7024). */
 export const TRAM_WIDTH = 0.75;
