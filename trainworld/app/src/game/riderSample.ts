@@ -8,7 +8,14 @@ import { stretchIndex } from "./lineRuns";
 import type { DemandView } from "./demand";
 import type { PurposeKey } from "./purposes";
 
-const share = (v: number | undefined) => Math.min(1, Math.max(0, v ?? 0));
+/** A line's boardings and the share of the riders arriving at each stop who get off there, per period, each
+ * per route node (`run * stops.length + stop`, `Boarding::line_alight`). */
+export interface LineAlight {
+  board: Float64Array[];
+  shares: Float64Array[];
+}
+
+const share = (v: number | undefined) =>Math.min(1, Math.max(0, v ?? 0));
 
 /** An index drawn in proportion to `w`; none carries weight, an even draw over `fallback`. */
 function draw(w: number[], fallback: number[], rand: () => number): number {
@@ -26,10 +33,10 @@ function draw(w: number[], fallback: number[], rand: () => number): number {
 /**
  * Where a rider aboard on stretch `seg` (stop `seg` to `seg + 1`) got on and gets off. `board` is the
  * period's boardings per route node (`run * n + stop`), `shares` the share of the riders arriving at
- * each stop who get off there (`alightShares`), `last` the last stop a trip reaches (a circle's is
+ * each stop who get off there (the sim's, `Boarding::line_alight`), `last` the last stop a trip reaches (a circle's is
  * the one before its first stop again). Null where the stretch has no stop ahead.
  */
-export function pickStops(o: { board: Float32Array; run: number; n: number; seg: number; last: number; shares: number[]; rand: () => number }): { from: number; to: number } | null {
+export function pickStops(o: { board: ArrayLike<number>; run: number; n: number; seg: number; last: number; shares: ArrayLike<number>; rand: () => number }): { from: number; to: number } | null {
   const { board, run, n, seg, last, shares, rand } = o;
   if (seg < 0 || seg >= last) return null;
   const on = new Array<number>(seg + 1).fill(0);

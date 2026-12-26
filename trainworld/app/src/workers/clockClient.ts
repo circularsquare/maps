@@ -83,7 +83,7 @@ export {
 export type { GameChoice } from "./clockSaves";
 
 /** T-1815: the panels' account reads, held while track previews are asked */
-const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);
+const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount", "lineAlight"]);
 const PANEL_HOLD_MS = 250;
 /** T-2766: the line tool's reads of the track model's lines, which pass while a stop click is out */
 const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "linePlatformsAgainst", "linePlatformUsers", "linePlatformVisits", "platformReach", "routeFaults", "lineDetours", "clickPath", "viaPath", "passedStations"]);
@@ -118,7 +118,7 @@ function answer(h: Waiting, d: Float64Array) {
  * ask, `fresh` (ui/useClockQuery.ts `useFirstAsk`), goes at once (T-5631). */
 const POLL_READS = new Set<ClockQ["what"]>(["today", "pastFares", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
   "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
-  "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "constructCost"]);
+  "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "constructCost", "lineAlight"]);
 const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
 /** a read unanswered this long, ms, no longer counts as queued (a worker that never answers holds no read for ever) */

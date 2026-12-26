@@ -10,6 +10,7 @@
 // each hour's trips (and the next hour's, ahead); when the hour turns, only that buffer is
 // re-uploaded. Phase tables change only on edits.
 
+import { signal } from "@preact/signals";
 import { levelColour, rgbf } from "../game/palette";
 import { phasesInOrder, type ProfileMeta } from "./profiles";
 import { LEVELS } from "../game/types";
@@ -308,8 +309,11 @@ export class NetworkRenderer {
   textureMax = WEBGL2_TEXTURE_MIN;
   /** trips per epoch from the worker, newest version kept, with the boarding account's hour */
   tripsBy = new Map<number, { version: number; data: Float32Array; ends?: Float32Array; nexts?: Float32Array; bays?: Float32Array; board?: BoardHour }>();
-  /** what the trip buffer holds */
-  tripEpoch = NaN;
+  /** what the trip buffer holds; a signal, so a panel reading the loads of that hour is drawn again with them,
+   * paused too */
+  readonly tripHour = signal(NaN);
+  get tripEpoch() { return this.tripHour.peek(); }
+  set tripEpoch(epoch: number) { this.tripHour.value = epoch; }
   tripVersion = -1;
   tripCount = 0;
   /** the trips in the buffer, profile and departure - epoch (for picking) */

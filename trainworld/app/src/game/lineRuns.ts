@@ -8,15 +8,10 @@ export function runsFit(n: number, st: LineStats) {
   return st.stopS[0]?.length === n && st.stopS[1]?.length === (st.backRun?.length ?? n);
 }
 
-/** Whether run `r` receives riders staying aboard from another run (`fed`) and carries riders past
- * its last stop (`ridesOn`), matching `boarding.rs::line_carry`. */
-export function runCarry(st: LineStats | undefined, n: number, r: number): { fed: boolean; ridesOn: boolean } {
-  const ro = st?.runsOn;
-  if (!ro) return { fed: false, ridesOn: false };
-  const live = st.oneWay ? 1 : 2;
-  const fits = (p: number) => p >= 0 && p < live && st.stopS[p].length === (p === 0 ? n : st.backRun?.length ?? n);
-  const ok = (p: number) => fits(p) && fits(ro[p]);
-  return { ridesOn: ok(r), fed: (ok(0) && ro[0] === r) || (ok(1) && ro[1] === r) };
+/** Whether run `r` carries riders past its last stop, into the run `runsOn` names; a one-way line has no run 1. */
+export function ridesOn(st: LineStats | undefined, r: number): boolean {
+  const to = st?.runsOn?.[r] ?? -1;
+  return to >= 0 && !(st!.oneWay && (r === 1 || to === 1));
 }
 
 export function figuresFit(loads: readonly Float32Array[] | undefined, n: number, back?: number, solved?: { backCount?: number }) {

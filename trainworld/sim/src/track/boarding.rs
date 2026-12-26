@@ -839,9 +839,7 @@ impl Boarding {
             if hours.is_some_and(|es| !es.iter().any(|&e| self.kind_at(e + ls.shift, l) == day)) {
                 continue;
             }
-            let lr = self.riders[day].get(l).and_then(|r| r.as_ref());
-            let want = [ls.run_stop_count(0), ls.run_stop_count(1)];
-            let ok = ls.running && l < net.line_count() && lr.map_or(false, |r| r.n == want && r.n[0] >= 2 && r.n[1] >= 2);
+            let ok = ls.running && l < net.line_count() && self.fitting_riders(day, l, ls).is_some();
             if !ok {
                 if self.accounts[day][l].take().is_some() {
                     self.lost[day][l] = true;
@@ -885,6 +883,32 @@ impl Boarding {
             }
         }
         false
+    }
+
+    /// Kind of day `day`'s riders for line `l`, where their stop counts are its service's.
+    fn fitting_riders(&self, day: usize, l: usize, ls: &LineSvc) -> Option<&LineRiders> {
+        let want = [ls.run_stop_count(0), ls.run_stop_count(1)];
+        self.riders[day].get(l)?.as_ref().filter(|r| r.n == want && r.n[0] >= 2 && r.n[1] >= 2)
+    }
+
+    /// Line `l`'s boardings on the day the loads of the hour starting at `epoch` read (`kind_at`), then the
+    /// share of the riders arriving at each stop who get off there, each laid out as `LineRiders::slot`; empty
+    /// without riders for that day.
+    pub fn line_alight(&self, svc: &Service, l: usize, epoch: f64) -> Vec<f64> {
+        let Some(ls) = svc.lines.get(l) else { return vec![] };
+        let Some(lr) = self.fitting_riders(self.kind_at(epoch + ls.shift, l), l, ls) else { return vec![] };
+        let (rides_on, feeder) = line_carry(ls, lr.n);
+        let mut out = lr.board.clone();
+        out.resize(2 * lr.board.len(), 0.0);
+        let shares = &mut out[lr.board.len()..];
+        for r in 0..2 {
+            let alpha = alight_shares(lr, r, feeder[r].is_some(), rides_on[r]);
+            for p in 0..PERIODS {
+                let from = lr.slot(p, r, 0);
+                shares[from..from + lr.n[r]].copy_from_slice(&alpha[p * lr.n[r]..(p + 1) * lr.n[r]]);
+            }
+        }
+        out
     }
 
     fn account_key(&self, base: u64, day: usize) -> u64 {

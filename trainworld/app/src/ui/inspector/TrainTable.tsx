@@ -12,7 +12,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock, lineSeconds } from "../../game/clock";
 import { lineCountry, rowIn } from "../../game/holidays";
-import { runCarry, runStops } from "../../game/lineRuns";
+import { ridesOn, runStops } from "../../game/lineRuns";
 import { drawnReversed } from "../../game/northUp";
 import { inkOn, legibleOn } from "../../game/palette";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
@@ -806,7 +806,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const rules = lanes ? rowsNow.flatMap((r, j) => (j && r.first ? [{ y: j * ROW - 1, faint: r.station !== null }] : [])) : [];
   const label = (d: number) => depDirection(w, axis, st, d, 0);
   // a loop's trains carry on into the same direction, and a group's lines can differ
-  const goesOn = !others.length && !st.loop && runCarry(st, n, dir).ridesOn;
+  const goesOn = !others.length && !st.loop && ridesOn(st, dir);
   // time marks from the day's start, as far apart as a label needs
   const h0 = (((Math.round((day0 + shift) / HOUR)) % 24) + 24) % 24;
   const step = (MARK_MIN.find((m) => m * 60 * scale >= 52) ?? 240) * 60;

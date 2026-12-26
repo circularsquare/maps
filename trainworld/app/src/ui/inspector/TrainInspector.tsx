@@ -11,7 +11,9 @@ import type { LineInput } from "../../game/types";
 import { linesById, stationNames, world } from "../../game/world";
 import { live } from "../../map/live";
 import { tripAt } from "../../map/networkEval";
-import { capacity, standLoad, tripLoad } from "../../game/boarding";
+import { accountVersion, capacity, standLoad, tripLoad } from "../../game/boarding";
+import type { LineAlight } from "../../game/riderSample";
+import { useClockQuery } from "../useClockQuery";
 import { nameBeforeNoun, vehicleCars, vehicleOf, type Vehicle } from "../../game/vehicle";
 import { following, toggleFollow } from "../../map/cameraFollow";
 import { Chip, Icon, Row } from "../widgets";
@@ -32,6 +34,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
   // a train standing at a terminal for its next departure is drawn past its trip (T-206)
   const ren = live.overlay!.renderer, ti = ren.tripIndex(profile, dep - ren.tripsEpoch);
   const at = tripAt(net, profile, dep + ren.tripLag(ti), clock.now(), ti >= 0 && ren.tripEnds ? ren.tripEnds[ti] + ren.tripsEpoch : -Infinity);
+  const hour = ren.tripHour.value;
   const name = stationNames(w);
   const run = profileRun(profile);
   const stops = runStops(l.stops, st.backRun, run);
@@ -63,7 +66,8 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
       ) : (
         <p class="muted">{t("trainInspector.finished", { vehicle: vehicleOf(st) })}</p>
       )}
-      {at && <OnBoard line={l} run={run} s={at.s} stopS={stopS} cars={vehicleCars(st)} what={vehicleOf(st)} profile={profile} dep={dep} />}
+      {/* keyed by the line's local day of the loads drawn, whose riders it asks for */}
+      {at && <OnBoard key={`${l.id}:${Math.floor((hour + (st.shift ?? 0)) / 86400)}`} hour={hour} line={l} run={run} s={at.s} stopS={stopS} cars={vehicleCars(st)} what={vehicleOf(st)} profile={profile} dep={dep} />}
     </>
   );
 }
@@ -73,7 +77,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
  * from the boarding account (game/boarding.ts), against seats and crush load; and the typical
  * train of the period, demand's riders on the stretch shared among the trains then.
  */
-function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: LineInput; run: number; s: number; stopS: number[]; cars: number; what: Vehicle; profile: number; dep: number }) {
+function OnBoard({ hour, line, run, s, stopS, cars, what, profile, dep }: { hour: number; line: LineInput; run: number; s: number; stopS: number[]; cars: number; what: Vehicle; profile: number; dep: number }) {
   const dm = lineDemand(line.id);
   const st = world.value?.lineStats[line.id];
   const n = stopS.length;
@@ -88,7 +92,15 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
   const i = r?.board ? r.tripIndex(profile, dep - r.tripsEpoch) : -1;
   const stretch = run0Stretch(line.stops, st?.backRun, run, seg);
   const own = r?.board && i >= 0 ? tripLoad(r.board, i, stretch) : null;
-  if (!demandView.value || own === null || !loads || !figuresFit([loads], line.stops.length, st?.backRun?.length) || trains <= 0)
+  const answer = useClockQuery(Number.isNaN(hour) ? null : { what: "lineAlight", line: line.num, epoch: hour }, [accountVersion.value], (d) => d);
+  // (an answer from before an edit changed the line's stops no longer fits)
+  const nodes = line.stops.length + (st?.backRun?.length ?? line.stops.length);
+  let riders: LineAlight | null = null;
+  if (answer && answer.length === 2 * PERIODS.length * nodes) {
+    const rows = (from: number) => PERIODS.map((_, k) => answer.subarray((from + k) * nodes, (from + k + 1) * nodes));
+    riders = { board: rows(0), shares: rows(PERIODS.length) };
+  }
+  if(!demandView.value || own === null || !loads || !figuresFit([loads], line.stops.length, st?.backRun?.length) || trains <= 0)
     return (
       <ul class="rows">
         <Row label={t("trainInspector.riders")}>
@@ -137,8 +149,8 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
         </li>
         <Row label={t("trainInspector.fullAt")}>{exact(crush)}</Row>
       </ul>
-      {!atEnd && dm && <TrainStops line={line} dm={dm} board={b} trip={i} run={run} seg={seg} stopS={stopS} profile={profile} dep={dep} />}
-      {!atEnd && dm && aboard > 0.5 && <OneRider key={`${profile}:${dep}`} line={line} dm={dm} run={run} seg={seg} p={p} vehicle={what} />}
+      {!atEnd && riders && <TrainStops line={line} shares={riders.shares} board={b} trip={i} run={run} seg={seg} stopS={stopS} profile={profile} dep={dep} />}
+      {!atEnd && riders && aboard > 0.5 && <OneRider key={`${profile}:${dep}`} line={line} riders={riders} run={run} seg={seg} p={p} vehicle={what} />}
     </>
   );
 }

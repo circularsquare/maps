@@ -372,6 +372,17 @@ fn t6855_an_open_line_carries_riders_through_a_carry_on_end_only() {
     // past_day counts each rider once
     let pd = b.past_day(&w.net, &w.svc, 2.0 * DAY + 12.0 * 3600.0);
     assert!((pd[3] - (day_x + day_y)).abs() < 0.02 * (day_x + day_y), "past_day {} vs {}", pd[3], day_x + day_y);
+    // the panel's shares: everyone off where run 1 turns back, not where run 0's riders stay on
+    let midnight = 6.0 * DAY - ls.shift; // Friday into Saturday
+    let half = PERIODS * 2 * n;
+    let friday = b.line_alight(&w.svc, l as usize, midnight - 3600.0);
+    assert_eq!(friday.len(), 2 * half);
+    assert!(friday[half + n - 1] < 1.0, "{}", friday[half + n - 1]);
+    assert_eq!(friday[half + 2 * n - 1], 1.0);
+    let mut saturdays = v.clone();
+    saturdays[PERIODS + 3..].iter_mut().for_each(|x| *x *= 2.0);
+    b.set_riders_day(&saturdays, 1);
+    assert_eq!(b.line_alight(&w.svc, l as usize, midnight)[0], 2.0 * friday[0]);
 }
 
 #[test]

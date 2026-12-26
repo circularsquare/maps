@@ -4,21 +4,20 @@
 // explorer for the same two stations.
 
 import type { Vehicle } from "../../game/vehicle";
-import { runCarry, runStops } from "../../game/lineRuns";
+import { runStops } from "../../game/lineRuns";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { demandView, type LineDemand } from "../../game/demand";
+import { demandView } from "../../game/demand";
 import { exact } from "../../game/format";
 import { PERIODS } from "../../game/periods";
 import { lowerWord, t } from "../../i18n";
 import { asFilter, purposeColour, purposeName, type PurposeKey } from "../../game/purposes";
-import { pickPurpose, pickStops, purposeWeights } from "../../game/riderSample";
+import { pickPurpose, pickStops, purposeWeights, type LineAlight } from "../../game/riderSample";
 import { stationPoint, tripOpenedFrom, tripPeriod } from "../../game/trip";
 import type { LineInput, Selection } from "../../game/types";
 import { purposeFilter, selection } from "../../game/ui";
 import { stationNames, world } from "../../game/world";
 import { riderTrip, type RiderTrip } from "../../map/tripView";
 import { Icon } from "../widgets";
-import { alightShares } from "./TrainStops";
 import { minText, noRoad, pctWhole } from "../../game/tripText";
 
 interface Rider {
@@ -32,7 +31,7 @@ const TRIES = 6;
 
 const pct = (v: number | null) => (v === null ? "" : pctWhole(v));
 
-export function OneRider({ line, dm, run, seg, p, vehicle }: { line: LineInput; dm: LineDemand; run: number; seg: number; p: number; vehicle: Vehicle }) {
+export function OneRider({ line, riders, run, seg, p, vehicle }: { line: LineInput; riders: LineAlight; run: number; seg: number; p: number; vehicle: Vehicle }) {
   const w = world.value;
   const dv = demandView.value;
   const n = line.stops.length;
@@ -44,13 +43,12 @@ export function OneRider({ line, dm, run, seg, p, vehicle }: { line: LineInput; 
   const [, again] = useState(0);
   const [read, setRead] = useState<{ id: string; trip: RiderTrip | null | undefined } | null>(null);
   const weights = dv ? purposeWeights(dv, line.id, p, n, run, seg) : [];
-  const { fed, ridesOn } = runCarry(st, n, run);
-  const shares = alightShares(dm, stops.length, run * n, fed, ridesOn)[p] ?? [];
 
   let r = picked.current;
   // a rider who has got off by now is replaced
   if (!r || r.to <= seg || r.from > seg) {
-    const at = dm.board?.[p] ? pickStops({ board: dm.board[p], run, n, seg, last, shares, rand: Math.random }) : null;
+    const shares = riders.shares[p].subarray(run * n, run * n + stops.length);
+    const at = pickStops({ board: riders.board[p], run, n, seg, last, shares, rand: Math.random });
     r = picked.current = at ? { ...at, purpose: pickPurpose(weights, Math.random) } : null;
   }
   const id = r ? `${line.id}:${run}:${r.from}:${r.to}:${r.purpose}:${p}` : "";

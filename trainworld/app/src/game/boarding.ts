@@ -9,7 +9,7 @@ import { signal } from "@preact/signals";
 import { BOATS, boatOf, type Boat } from "./boats";
 import { BUSES, busSizeOf, type BusSize } from "./buses";
 import type { DemandView } from "./demand";
-import { run0Stretch, runCarry, runStops } from "./lineRuns";
+import { ridesOn, run0Stretch, runStops } from "./lineRuns";
 import type { LineStats } from "./types";
 import { nextTrip, profileLine, profileRun } from "../map/profiles";
 
@@ -293,7 +293,7 @@ export function nextLeavingAt(h: BoardHour, node: number, t: number): number {
 
 /** Per trip of the hour, its train's stand at its last stop before its next departure (T-1785), four numbers
  * (`standLoad`): the stand's start and end (s from the epoch, the platform event's, so train and platform flow
- * together), the riders it comes in with who may stay on (0 unless its run carries on into the next, `runCarry`), and
+ * together), the riders it comes in with who may stay on (0 unless its run carries on into the next, `ridesOn`), and
  * the riders it leaves with. A next trip in a later hour has no loads yet: a train that carries on holds its riders,
  * another takes the platform's. With no platform event the change waits for the departure. All 0 with no next trip.
  * `ends` and `nexts`: per trip, when its train's next trip leaves (s from the epoch) and that trip's
@@ -312,7 +312,7 @@ export function trainStands(h: BoardHour, trips: Float32Array, ends: Float32Arra
       way = l && {
         first: run0Stretch(l.stops, back, run, 0),
         last: run0Stretch(l.stops, back, run, runStops(l.stops, back, run).length - 2),
-        ridesOn: runCarry(l.st, l.stops.length, run).ridesOn,
+        ridesOn: ridesOn(l.st, run),
       };
       ways.set(key, way);
     }

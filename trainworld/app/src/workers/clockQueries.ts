@@ -66,6 +66,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   traceTrack: (a, q) => new Float64Array(a.trace_track(q.edge, q.slot)),
   lineAccount: (a, q) => a.line_account(q.line, q.day),
   linePeriods: (a, q) => a.line_periods(q.line, q.day),
+  lineAlight: (a, q) => a.line_alight(q.line, q.epoch),
   lineCrowdingDetail: (a, q) => a.line_crowding_detail(q.line, q.day),
   linesPeriods: (a, q) => linesPeriods(a, q.lines, q.day),
   today: () => today(),

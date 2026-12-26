@@ -62,6 +62,10 @@ impl TrackApi {
     pub fn line_periods_whole(&self, line: u32, day: u32) -> Vec<f64> {
         self.boarding.line_periods_whole(&self.w.svc, line as usize, day as usize)
     }
+    /// A line's boardings and alighting shares for the hour starting at `epoch` (`Boarding::line_alight`).
+    pub fn line_alight(&self, line: u32, epoch: f64) -> Vec<f64> {
+        self.boarding.line_alight(&self.w.svc, line as usize, epoch)
+    }
     /// Every line's day so far at game time `t` (T-293, `Boarding::today` has the layout).
     pub fn today(&self, t: f64) -> Vec<f64> {
         self.boarding.today(&self.w.net, &self.w.svc, t)

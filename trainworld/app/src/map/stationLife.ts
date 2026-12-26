@@ -17,7 +17,7 @@ import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { boardedBy, QUEUE_STRIDE, stoppedAt, tripLoad, waitingAt, type BoardHour } from "../game/boarding";
 import { clock } from "../game/clock";
-import { run0Stretch, runCarry, runStops } from "../game/lineRuns";
+import { ridesOn, run0Stretch, runStops } from "../game/lineRuns";
 import { display } from "../game/ui";
 import type { LineInput, StationInput } from "../game/types";
 import { world } from "../game/world";
@@ -248,12 +248,12 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
     let off = 0, on = 0, mood: Mood = "happy";
     const st = world.peek()!.lineStats[vl.line.id], n = st.stopS[run].length;
     // a train whose riders stay on past its last stop boards the run it carries on into; one leaving service has no next trip
-    const ridesOn = k === n - 1 && !Number.isNaN(overlay.renderer.tripNexts?.[i] ?? NaN) && runCarry(st, vl.line.stops.length, run).ridesOn;
-    const q = board ? queueOf(board, s.num, vl.num, ridesOn ? st.runsOn![run] : run) : -1;
+    const staysOn = k === n - 1 && !Number.isNaN(overlay.renderer.tripNexts?.[i] ?? NaN) && ridesOn(st, run);
+    const q = board ? queueOf(board, s.num, vl.num, staysOn ? st.runsOn![run] : run) : -1;
     if (board) {
       const stretch = (seg: number) => run0Stretch(vl.line.stops, st.backRun, run, seg);
       const before = k > 0 ? tripLoad(board, i, stretch(k - 1)) : 0;
-      const after = k < n - 1 ? tripLoad(board, i, stretch(k)) : ridesOn ? overlay.renderer.tripStands?.[i * 4 + 3] ?? 0 : 0;
+      const after = k < n - 1 ? tripLoad(board, i, stretch(k)) : staysOn ?overlay.renderer.tripStands?.[i * 4 + 3] ?? 0 : 0;
       if (before !== null && after !== null) {
         const b = q >= 0 ? boardedAt(board, q, tEpoch) : { boarded: 0, waited: 0, left: 0 };
         on = b.boarded;
