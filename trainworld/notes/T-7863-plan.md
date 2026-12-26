@@ -1,6 +1,6 @@
 # T-7863: exact stops on a loop
 
-Written 2026-12-25 by the track lead. Two landings. The first needs no answer from Anita. The second changes R48's wording and has her yes (12-25: "yeah that rule chagne is fine."). Landing 1: plan check PASS WITH FIXES (12-25, all in below), can start when its files are free. Landing 1: Claude Opus, budget row "Trip figures, sim".
+Written 2026-12-25 by the track lead. One landing; the second moved to T-7864. Landing 1: plan check PASS WITH FIXES (12-25, all in below), can start when its files are free. Landing 1: Claude Opus, budget row "Trip figures, sim".
 
 ## Her case
 
@@ -62,27 +62,6 @@ Then her save: the waypoint goes in on the 4-stop line. Copy `lib.mjs`, `st.mjs`
 
 **Changelog:** one item, area as `docs/changelog-style.md` has it: a line can stop at a one-way platform after going past it round a loop.
 
-## Landing 2: to be rewritten (2026-12-25 evening, after Anita's question)
+## Landing 2: moved
 
-**What stands below is partly wrong.** It says the end extension was the only place left for D-s. It isn't. Put in by hand after L-sw (`add_exact_stop_after`, run 1, after 0) the line is K-sw > L-sw, back L-sw > D-s > L-ne > K-sw: it runs, goes round the loop once, adds nothing, and then takes K-ne, which is her own order (`artifacts/trainworld/scratch/loopstop/ring.mjs`, `ring2.mjs`). `plan_click` seems to offer that place too (`run_inserts(1)`), yet the click picks the extension, with automatic crossovers on or off (`ring3.mjs`). Why is not known; `price_slots` is where to look. Find that first.
-
-**Direction (Anita 12-25: "i dont really understand the concept of "end". this isn't really something that ahs an intuitive meaning here right? is this something that we can fix generally?"):** an exact line is one ring of stops. A click puts the stop in the gap between two stops in a row where the round trip is quickest, and changes no other stop. No end extension, no shared end. Where the ring is cut into out and back is storage only, and an "end" is worked out only for names and the diagram (T-7864). Plan the two together.
-
-## Landing 2, first version: a click adds only the stop that was clicked
-
-**Cause.** `plan_click` (`wasm/platforms.rs`), "Terminus-extension candidates": a platform clicked past an end keeps the old end's stop in both directions. Klonowa was the end, so its other platform became a stop. The other end could not be offered: extending at Lipowa keeps L-sw on the way back too, where it has no platform. So the only extension left was the one that runs the loop twice.
-
-`docs/ui-building.md` already says exact lines add no opposite-direction stop when extending past a terminus. T-5971 and T-6019 (12-09) chose "both ways" on purpose. It goes against her 2026-11-30 decision for exact stops ("every stop requires a manual click (no implicit additions)"), and her words on 12-25: "for some reason it also adds a 5th stop at klonowa which i didnt click".
-
-**Change.** On an exact line, an end extension keeps the old end's stop on the platform and in the direction the player has it, and drops the unpinned leaving copy. If trains still turn at the old end it stays an end as now. An end open to any platform stays served both ways, since the player asked for every platform. Then both extensions are priced and the cheaper goes in: her click gives K-sw > L-sw > D-s, back D-s > L-ne > K-sw, and Klonowa's other platform goes in when she clicks it. Lines without exact stops don't change.
-
-**What a player notices:** on an ordinary exact line A - B, clicking C past B leaves B served only toward C until its other platform is clicked.
-
-**Changed expected result:** `t5971_platform_click_past_end_keeps_old_end_both_ways`, both cases. `docs/track-and-service.md` "Exact stops": the sentence on extending past a shared end.
-
-**R48**, old: "Running an exact line pins all stops except ends open to any platform, and every stop edit keeps the pick of each stop it keeps."
-New: "Running an exact line pins all stops except ends open to any platform, and every stop edit keeps the pick of each stop it keeps and adds only the stop the player clicked."
-
-## Not in this
-
-The two directions of a line are still hidden from the player. T-7782 makes a waypoint follow a stop in its own run, which is the place for that.
+The extra stop is in `notes/T-7864-plan.md`, landing 1. T-7863 is done when landing 1 above is in.
