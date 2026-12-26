@@ -251,8 +251,8 @@ impl CycleInput {
 
     /// Settle routed runs `[r0, r1]` onto `d` (loop kind for an unset closing lap, any cleared first exact stop,
     /// Auto stops, `d.path` and views) and build the stored return when run 1 is non-empty and the runs join
-    /// (`runs_gap` None).
-    pub fn apply_runs(net: &Network, l: u32, d: &mut LineData, mut runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
+    /// (`runs_gap` None). The ends stay as searched: a trial's price is the search's, with its wait at each end.
+    pub(crate) fn settle_runs(net: &Network, l: u32, d: &mut LineData, mut runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
         let is_loop = exact_closed(&d.runs[0]);
         if is_loop && d.loop_kind == LoopKind::None && !runs[0].is_empty() && net.cycle_gap(&[&runs[0]]).is_none() {
             d.path = runs[0].clone();

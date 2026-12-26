@@ -1839,9 +1839,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   turn one platform of a station on or off for an open rail line, the others as they were. A through station that can
   be a one-way stop the player sets has two, one per side its trains arrive by; a station on one-way track or a one-track
   station on double track one. Off to on: a station not on the line goes in as itself (comparing every insertion slot
-  — per run in exact mode — priced through `choose_runs`
-  on the one router; on an exact line, clicking a platform past a shared end keeps the old end served both ways (its
-  departing copy is unpinned, R22, falling back to serving the old end one way only when keeping both runs cannot route at all) as a
+  priced through `choose_runs` on the one router; on an exact line as one stop, see "Exact stops") as a
   one-way stop the player set by that side, or for a one-platform station a stop with no pick; a
   station already stopped at the other way (another stop's pick) becomes a stop served both ways. On to off: a through
   station served both ways becomes a one-way stop served by the other side; a stop's only platform goes, and its pick,
@@ -1881,10 +1879,19 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). At a shared end of an open line the pin
   is stored once, on the arriving copy, and the departing copy mirrors it unpinned (`runs::share_ends`, `runs::end_pin`,
-  R22, T-6030); when a stop edit extends past a shared end, the arriving copy keeps its pin and the departing copy is
-  already Auto so the router settles it (and on an exact line `settle_auto` then pins it where it first runs). On an
-  exact line a click never moves or drops another stop; where the track can't keep them all it offers crossovers or is
-  refused (T-6019). Demand packs two runs that share no order as two one-way lines and keeps their figures per
+  R22, T-6030). **Every click on an exact line changes one stop** (T-7864): an open line's stops are one ring in running
+  order, each end once (`ring.rs` `ring`), the edit adds, moves or takes off one stop of it, and `cut` makes the two
+  runs again, with waypoints and pick up or drop off only stops kept where they were (`LineData::recut`). A new stop is
+  priced in every gap of the ring, and next to an end also as that end; the old end then stays the one stop it was, on
+  the way its trains arrived. An end taken off passes to the stop before it. Where the
+  quickest place can't be built, a click on a station or a platform, or Add a stop after, takes the next quickest that
+  can or that a crossover offer can make run (`put_stop`); only where none can does the stop go in without a route and
+  the line stop. **The ends are where trains turn around** (R110): each time a route is stored,
+  `LineData::cut_at_turns` puts them at the stops nearest the middle of its turns, whatever order the stops were clicked
+  in. No stop, order or way changes. A line saved with a route that holds keeps its ends on opening, until its next edit.
+  A click on a circle that shows several numbers takes off the stop with the highest (`exactRows.ts` `lastRowAt`). Zoomed out, a click on a station adds a stop each way, or
+  one as the new end past an end (`StopPlaces::choose`), or takes off all its stops.
+  Demand packs two runs that share no order as two one-way lines and keeps their figures per
   run. Riders pay on their own run's stretches (T-4897, T-6879), and the boarding account runs each on its own
   stops (T-6957), with per-stop counts listing the line's stops followed by any stations only the way back stops at
   (T-6979). Left for later (T-3981, T-2920):

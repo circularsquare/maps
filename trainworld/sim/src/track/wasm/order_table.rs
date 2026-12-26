@@ -490,14 +490,14 @@ pub(super) fn quickest_runs(
     if net.line_ok(id) { base.runs = net.line_runs(id).clone(); }
     let pick_price = api.w.stop_memo.pick.as_ref().and_then(|((pid, _, p_auto), res)| {
         let pick = res.as_ref().ok()?;
-        (*pid == id && *p_auto == auto && pick.runs == d.runs && pick.price.cost.is_finite()
+        (*pid == id && *p_auto == auto && pick.line.runs == d.runs && pick.price.cost.is_finite()
             && net.line_data(id).as_ref() == Some(&base))
             .then_some(pick.price)
     });
     let price = |net: &Network, runs: &Runs, initial| {
         #[cfg(test)]
         PRICED.set(PRICED.get() + 1);
-        super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(runs), auto, initial)
+        super::platforms::choose_runs_in(net, id, &base, &[LineData { runs: runs.clone(), ..base.clone() }], auto, initial)
             .map(|v| (v.1, v.3)).filter(|v| v.0.cost.is_finite())
     };
     let mut clicked_route: Option<RouteMemo> = None;
@@ -506,7 +506,7 @@ pub(super) fn quickest_runs(
             if let Some(p) = pick_price {
                 #[cfg(test)]
                 if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-                    let fresh = super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(&d.runs), auto, None)
+                    let fresh = super::platforms::choose_runs_in(net, id, &base, &[LineData { runs: d.runs.clone(), ..base.clone() }], auto, None)
                         .map(|v| v.1).filter(|p| p.cost.is_finite());
                     let key = |p: Price| (p.cost.key(), p.on_track);
                     assert_eq!(fresh.map(key), Some(key(p)), "stale pick price for line {id}");

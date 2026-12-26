@@ -2,7 +2,7 @@
 // and the platform circles read them, and a simple line's stop count while every rail line carries its visits.
 // Run with: npx vite-node src/game/exactRows.test.ts
 import type { LineStats } from "./types";
-import { displayedStopCount, exactRows, platNumbers, type Visit } from "./exactRows";
+import { displayedStopCount, exactRows, lastRowAt, platNumbers, type Visit } from "./exactRows";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -61,6 +61,15 @@ same(pathCNums.get("10/1/2"), "1", "path C: side 1 gets 1");
 const sharedNums = platNumbers(rows, [30, 0, 1, 1, 0, 30, 0, 1, 0, 2, 10, 0, 1, 0, 0, 10, 0, 1, 1, 2]);
 same(sharedNums.get("30/0/1"), "3", "merged terminus deduplicates to its single row number");
 same(sharedNums.get("10/0/1"), "1, 5", "two distinct rows on one platform sort ascending");
+
+// T-7864: a click on a circle with two numbers takes off the highest one shown, so a flipped list gives the other stop
+const twicePairs = [20, 0, 1, 0, 1, 20, 0, 1, 1, 1, 10, 0, 1, 0, 0];
+for (const [flip, nums, stop] of [[false, "2, 4", [1, 1]], [true, "2, 5", [0, 1]]] as const) {
+  const shown = exactRows(line, flip), last = lastRowAt(shown, twicePairs, "20/0/1");
+  same(platNumbers(shown, twicePairs).get("20/0/1"), nums, `flip ${flip}: the circle's numbers`);
+  same([last?.run, last?.runIdx], stop, `flip ${flip}: the last row's stop`);
+}
+same(lastRowAt(rows, twicePairs, "10/0/1"), undefined, "a circle with one number names no stop");
 
 // a simple two-way line of N stops carries its visits too, but is no exact line: N stops and the Exact toggle off
 const simple = { stops: ["10", "20", "30"] };

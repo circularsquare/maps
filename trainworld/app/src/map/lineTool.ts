@@ -4,13 +4,15 @@ import { t as tr } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 import { type MapMouseEvent } from "maplibre-gl";
 import { settleNewLineColour } from "../game/lineColour";
+import { exactRows, lastRowAt } from "../game/exactRows";
+import { lineDrawnReversed } from "../game/northUp";
 import { stopClick } from "../game/routeFaults";
 import { type RailAddPosition, stopRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
-import { gameStamp, type EditAnswer } from "../workers/clockClient";
+import { gameStamp, queryClock, type EditAnswer } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
 import { slotLines } from "./trackStrokes";
 import { ANY_PLACE } from "./stopCircleLayout";
@@ -314,14 +316,27 @@ export function queueStop(tk: Tools, station: number, tier?: StopTier, oneWay = 
   });
 }
 
+/** T-7864: a click on a circle with several numbers takes off the highest one shown. Only the app knows the order the list
+ * is shown in, and an earlier queued click may have left one number by now. */
+async function lastStopAt(id: number, plat: string): Promise<EditOp | null> {
+  const pairs = await queryClock({ what: "linePlatformVisits", line: id });
+  const w = clickWorld(), line = w?.save.lines.find((l) => l.num === id), st = line && w?.lineStats[line.id];
+  if (!pairs || !line || !st?.visits) throw new Error("no stops to read");
+  const row = lastRowAt(exactRows(st.visits, lineDrawnReversed(line.stops, w, !!st.loop)), pairs, plat);
+  return row ? { op: "dropExactStop", line: id, run: row.run, index: row.runIdx } : null;
+}
+
 /** T-4749, a platform button: that platform of the station on or off for the line (`platformStop`), its other
  * platform as it was; it waits its turn, as a shift-click does, since what it does depends on the stops before it. */
 export function platformStop(tk: Tools, station: number, side: number, place: number) {
   const id = lineDraft.peek().line, game = gameStamp.peek();
   if (id === null) return;
+  const twice = tk.stops?.numberedTwice(station, side, place);
   const go = async () => {
     if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const op: EditOp = { op: "platformStop", line: id, station, side, place, autoFast: tk.autoFast(id) };
+    const last = twice ? await lastStopAt(id, `${station}/${side}/${place}`) : null;
+    if (game !== gameStamp.peek()) return;
+    const op: EditOp = last ?? { op: "platformStop", line: id, station, side, place, autoFast: tk.autoFast(id) };
     const a = await edit(op, true, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id, a.clickTier, station);

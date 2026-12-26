@@ -1,10 +1,11 @@
 //! Where a clicked stop goes on a rail line: its quickest place, then the next ones where that can't be built.
 
 use super::lines::{slot_cand, tapped_stop};
-use super::platforms::{choose_slots, Choice, Slots, StopPick};
+use super::platforms::{choose_runs, choose_slots, with_runs, Choice, PlatReach, Slots, StopPick};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::{HopBounds, NewStop};
+use crate::track::ring::RingEdit;
 use crate::track::runs::{stops_closed, PathHint, RunStop, Runs};
 
 #[cfg(test)]
@@ -24,12 +25,20 @@ pub(super) struct StopPlaces<'a> {
     /// For a one-way station on an open line, each interior place is two candidates (run 0 or run 1) built directly
     /// from `d.runs` without `autofill_in`; `None` for ends or other stations.
     run_of: Vec<Option<usize>>,
+    /// Empty for an open exact line, whose places are `ring_places`, all filled.
     pub(super) orders: Vec<Vec<u32>>,
-    pub(super) filled: Vec<std::cell::OnceCell<Runs>>,
+    pub(super) filled: Vec<std::cell::OnceCell<LineData>>,
+    /// Past each end of an open exact line: the line as it is priced against the places between two stops, the old end
+    /// stopped at both ways as they stop at the new station, and the places in `filled` that put one stop there.
+    past_ends: Vec<(LineData, Vec<usize>)>,
 }
 
 impl<'a> StopPlaces<'a> {
     pub(super) fn new(net: &'a Network, id: u32, d: &'a LineData, station: u32, cx: &'a ComplexesOnce) -> Self {
+        let new = NewStop { station, ways: new_ways(net, station) };
+        if let Some((lines, past_ends)) = ring_places(net, d, station) {
+            return StopPlaces { net, id, d, cx, new, run_of: vec![], orders: vec![], filled: lines.into_iter().map(Into::into).collect(), past_ends };
+        }
         let raw_orders = super::route_search::slot_orders(&d.stops, station, d.balloon());
         let one_way_open = !d.exact
             && !stops_closed(&d.stops)
@@ -58,25 +67,33 @@ impl<'a> StopPlaces<'a> {
             (raw_orders, vec![None; n])
         };
         let filled = vec![Default::default(); orders.len()];
-        StopPlaces { net, id, d, cx, new: NewStop { station, ways: new_ways(net, station) }, run_of, orders, filled }
+        StopPlaces { net, id, d, cx, new, run_of, orders, filled, past_ends: vec![] }
     }
 
-    /// The line's runs with the stop in place `i`.
-    pub(super) fn runs(&self, i: usize) -> &Runs {
-        self.filled[i].get_or_init(|| match self.run_of[i] {
+    /// The line with the stop in place `i`.
+    pub(super) fn line(&self, i: usize) -> &LineData {
+        self.filled[i].get_or_init(|| with_runs(self.d, match self.run_of[i] {
             Some(r) => insert_one_way(self.d, &self.orders[i], self.new.station, r),
             None => slot_cand(self.net, self.id, self.d, &self.orders[i], self.cx),
-        })
+        }))
+    }
+
+    pub(super) fn runs(&self, i: usize) -> &Runs {
+        &self.line(i).runs
     }
 
     pub(super) fn all(&self) -> impl Iterator<Item = &Runs> + '_ {
-        (0..self.orders.len()).map(|i| self.runs(i))
+        (0..self.filled.len()).map(|i| self.runs(i))
     }
 
     /// Seconds no trip with the stop in each place can beat, 0 where unknown. None for a loop, whose stops alone don't
-    /// tell: its ends may stand at another station of their complex, and it may be routed as an open line.
+    /// tell: its ends may stand at another station of their complex, and it may be routed as an open line. None too for an
+    /// open exact line, whose places have their runs already.
     pub(super) fn floors(&self) -> Option<Vec<f64>> {
         let (net, d) = (self.net, self.d);
+        if self.orders.is_empty() {
+            return None;
+        }
         if !d.stops.first().is_some_and(|&s| net.joined(self.new.station, s)) {
             return Some(vec![0.0; self.orders.len()]);
         }
@@ -98,9 +115,26 @@ impl<'a> StopPlaces<'a> {
 
     /// The quickest place whose runs are not in `left_out`.
     pub(super) fn choose(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
+        let choose = |lines: &[&LineData]| {
+            choose_slots(self.net, self.id, self.d, &Slots { n: lines.len(), line: &|i| lines[i], floors: None, left_out, allow_dup: false }, auto_xo, None, None)
+        };
         HopBounds::scoped(self.net, || {
-            let slots = Slots { n: self.orders.len(), runs: &|i| self.runs(i), floors: self.floors(), left_out };
-            choose_slots(self.net, self.id, self.d, &slots, auto_xo, None, None)
+            if self.past_ends.is_empty() {
+                let slots = Slots { n: self.filled.len(), line: &|i| self.line(i), floors: self.floors(), left_out, allow_dup: false };
+                return choose_slots(self.net, self.id, self.d, &slots, auto_xo, None, None);
+            }
+            let mut ends: Vec<_> = self.past_ends.iter().filter(|(_, at)| at.iter().any(|&i| !left_out.contains(self.runs(i)))).collect();
+            let between: Vec<usize> = (0..self.filled.len()).filter(|i| !self.past_ends.iter().any(|(_, at)| at.contains(i))).collect();
+            loop {
+                let lines: Vec<&LineData> = ends.iter().map(|e| &e.0).chain(between.iter().map(|&i| self.line(i))).collect();
+                let won = choose(&lines)?;
+                let Some((_, at)) = ends.get(won.0) else { return Some((between[won.0 - ends.len()], won.1, won.2, won.3)) };
+                if let Some(one) = choose(&at.iter().map(|&i| self.line(i)).collect::<Vec<_>>()) {
+                    return Some((at[one.0], one.1, one.2, one.3));
+                }
+                // As that end the line stops at the old one both ways, so it can have a price where no single stop there has.
+                ends.remove(won.0);
+            }
         })
     }
 }
@@ -109,11 +143,38 @@ impl<'a> StopPlaces<'a> {
 fn insert_one_way(d: &LineData, order: &[u32], station: u32, r: usize) -> Runs {
     let k = order.iter().position(|&s| s == station).unwrap_or(1);
     let mut runs = d.runs.clone();
-    let pos = runs[r].iter().position(|s| {
-        d.stops.iter().position(|&x| x == s.serves).is_some_and(|i| if r == 0 { i >= k } else { i < k })
-    }).unwrap_or(runs[r].len());
-    runs[r].insert(pos, RunStop::auto(station));
+    runs[r].insert(place_in_run(d, r, k), RunStop::auto(station));
     runs
+}
+
+/// Where in run `r` a stop goes that goes in `d.stops` at `k`.
+fn place_in_run(d: &LineData, r: usize, k: usize) -> usize {
+    d.runs[r].iter().position(|s| {
+        d.stops.iter().position(|&x| x == s.serves).is_some_and(|i| if r == 0 { i >= k } else { i < k })
+    }).unwrap_or(d.runs[r].len())
+}
+
+/// Every place `station` can take on open exact line `d`, and `StopPlaces::past_ends`; None for any other line. Past or
+/// right before an end it takes one stop, as that end, between two stops a stop each way; at a one-way station one stop
+/// anywhere.
+fn ring_places(net: &Network, d: &LineData, station: u32) -> Option<(Vec<LineData>, Vec<(LineData, Vec<usize>)>)> {
+    let ring = d.ring()?;
+    let stop = RunStop::auto(station);
+    let line = |e: &RingEdit| d.recut(net, &ring, e, None);
+    let mut edits = ring.insertions(stop, 0..ring.stops.len());
+    let mut past_ends = vec![];
+    if !net.one_way_station(station) {
+        let as_end = |edit: &RingEdit, e: usize| edit.stops[edit.ends[e]].node == station;
+        edits.retain(|edit| as_end(edit, 0) || as_end(edit, 1));
+        for e in [1, 0] {
+            past_ends.push((line(&ring.past_end(e, stop)), (0..edits.len()).filter(|&i| as_end(&edits[i], e)).collect()));
+        }
+        for k in 1..d.stops.len() {
+            let gaps = [0, 1].map(|r| ring.places[r][place_in_run(d, r, k).clamp(1, d.runs[r].len() - 1) - 1]);
+            edits.push(ring.insert(&gaps, stop, None));
+        }
+    }
+    Some((edits.iter().map(line).collect(), past_ends))
 }
 
 /// Insert `station` into whichever stored lap of a closed loop passes it at a usable platform (`path_stands`).
@@ -164,7 +225,7 @@ impl TrackApi {
     /// The runs that put `station` onto rail line `id` in its quickest place not in `left_out`, priced by `choose_slots` on
     /// the one router, and `StopPick::retried`; on failure, caches the nearest straight-line candidate so a click after
     /// hover does not re-search.
-    pub(super) fn best_runs(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs]) -> Result<(Runs, bool), Option<Runs>> {
+    pub(super) fn best_runs(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs]) -> Result<(LineData, bool), Option<LineData>> {
         let net = &self.w.net;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.trackless(station)
             || d.stops.contains(&station) || tapped_stop(net, d.runs.iter().flatten(), station).is_some() {
@@ -172,28 +233,34 @@ impl TrackApi {
         }
         if net.one_way_station(station) {
             if let Some(runs) = crate::track::runs::stand_in_to_stop(&d.runs, station) {
-                return Ok((runs, false));
+                return Ok((with_runs(d, runs), false));
             }
         }
         if let Some(runs) = loop_lap_insert(net, d, station) {
-            return Ok((runs, false));
+            return Ok((with_runs(d, runs), false));
         }
         if d.stops.is_empty() {
             let from = net.edit_from(id);
             let runs = crate::track::runs::autofill_in(net, &d.runs, &[station], d.one_way, PathHint::Search(from.see(net, d)), cx);
-            return Ok((runs, false));
+            return Ok((with_runs(d, runs), false));
         }
         let turnbacks = self.turnbacks_enabled();
+        let as_stored = &d.runs == net.line_runs(id);
+        let mut cut = std::borrow::Cow::Borrowed(d);
+        if d.exact {
+            cut.to_mut().end_at_turns(net);
+        }
+        let d = cut.as_ref();
         let price = || {
             let places = StopPlaces::new(net, id, d, station, cx);
             match places.choose(left_out, turnbacks) {
-                Some((i, price, _, route)) => Ok(StopPick { runs: places.runs(i).clone(), price, route, retried: !left_out.is_empty() }),
-                None => Err(self.nearest_runs(id, d, &places.all().cloned().collect::<Vec<_>>())),
+                Some((i, price, _, route)) => Ok(StopPick { line: places.line(i).clone(), price, route, retried: !left_out.is_empty() }),
+                None => Err(self.nearest_runs(id, &(0..places.filled.len()).map(|i| places.line(i).clone()).collect::<Vec<_>>(), false)),
             }
         };
-        let answer = |pick: &Result<StopPick, Option<Runs>>| pick.as_ref().map(|p| (p.runs.clone(), p.retried)).map_err(Clone::clone);
+        let answer = |pick: &Result<StopPick, Option<LineData>>| pick.as_ref().map(|p| (p.line.clone(), p.retried)).map_err(Clone::clone);
         // (a retry follows the first place's trial, already taken back)
-        if left_out.is_empty() && (!self.untried() || &d.runs != net.line_runs(id)) {
+        if left_out.is_empty() && (!self.untried() || !as_stored) {
             return answer(&price());
         }
         let key = (id, station, turnbacks);
@@ -202,8 +269,8 @@ impl TrackApi {
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check && !pick.as_ref().is_ok_and(|p| p.retried) {
                 let fresh = price();
                 assert_eq!(
-                    pick.as_ref().map(|p| (&p.runs, p.price.cost.key(), p.price.on_track)),
-                    fresh.as_ref().map(|p| (&p.runs, p.price.cost.key(), p.price.on_track)),
+                    pick.as_ref().map(|p| (&p.line, p.price.cost.key(), p.price.on_track)),
+                    fresh.as_ref().map(|p| (&p.line, p.price.cost.key(), p.price.on_track)),
                     "stale stop pick {key:?}"
                 );
             }
@@ -215,16 +282,14 @@ impl TrackApi {
         out
     }
 
-    /// Fallback when `best_runs` found no routing slot for `station`: refuse tram track, delegate `Some(runs)` to
+    /// Fallback when `best_runs` found no routing slot for `station`: refuse tram track, delegate `Some(line)` to
     /// `finish_line_edit` (refusing one-way or committing unrouted), else `no_route`.
-    pub(super) fn refuse_no_insert(&mut self, id: u32, d: &LineData, station: u32, fallback: Option<Runs>) -> u32 {
+    pub(super) fn refuse_no_insert(&mut self, id: u32, d: &LineData, station: u32, fallback: Option<LineData>) -> u32 {
         if self.train_kept_off(&d.stops, station) {
             return self.refuse(Issue::TramTrack { line: id });
         }
-        if let Some(runs) = fallback {
-            let mut next = d.clone();
-            next.runs = runs;
-            return self.finish_line_edit(id, next, false, false, crossovers::EditKind::Add, Err(super::platforms::PlatReach::NoRoute));
+        if let Some(next) = fallback {
+            return self.finish_line_edit(id, next, false, false, crossovers::EditKind::Add, Err(PlatReach::NoRoute));
         }
         if let Some(&anchor) = d.stops.iter().find(|&&s| self.w.net.tram_stop(s)).or_else(|| d.stops.first()) {
             return self.no_route(id, anchor, station);
@@ -232,29 +297,71 @@ impl TrackApi {
         self.refuse(Issue::LinePath { line: id })
     }
 
-    /// `add_stop`: puts `station` in its quickest place (`best_runs`). On a running line, a place that can't be built is left
-    /// out for the next quickest; where none of `STOP_PLACES_MAX` can, the stop goes in at the first without a route, as
-    /// `finish_line_edit` does for any stop edit.
-    pub(super) fn add_stop_with(&mut self, id: u32, station: u32, cx: &ComplexesOnce) -> u32 {
+    /// The quickest of `cands` not in `left_out`, and true; where none has a route the nearest, and false: only the first
+    /// pick may be that one.
+    pub(super) fn best_or_nearest(&self, id: u32, d0: &LineData, cands: &[LineData], allow_dup: bool, left_out: &[Runs]) -> Option<(LineData, bool)> {
+        match choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), left_out, allow_dup) {
+            Some(i) => Some((cands[i].clone(), true)),
+            None if left_out.is_empty() => self.nearest_runs(id, cands, allow_dup).map(|line| (line, false)),
+            None => None,
+        }
+    }
+
+    /// Commits line `id` with a stop in one place. `after`: right after a stop the player named, so the order is kept and
+    /// the stop may be a second one at its platform.
+    fn try_place(&mut self, id: u32, line: &LineData, after: bool) -> Result<u32, PlatReach> {
         use crossovers::EditKind::Add;
+        #[cfg(test)]
+        if REFUSE_PLACES.get() > 0 {
+            REFUSE_PLACES.set(REFUSE_PLACES.get() - 1);
+            if let Some(dry) = self.dry.as_mut() {
+                dry.tried = true;
+            }
+            return Err(PlatReach::NoRoute);
+        }
+        if after { self.commit_order(id, line.clone(), vec![], Add, true, false) } else { self.commit_line(id, line.clone(), vec![], Add, false) }
+    }
+
+    /// Whether a place just tried is the answer: the line runs there, or needs crossovers offered or money.
+    fn place_stands(&self, res: &Result<u32, PlatReach>) -> bool {
+        matches!(res, Ok(0)) || self.crossover_offer.is_some() || self.money_short.is_some()
+    }
+
+    /// Puts a stop on line `id`: `first` is the line with it in its quickest place. On a running line, a place that can't
+    /// be built is left out for the `next` quickest, unless `more` is false; where none of `STOP_PLACES_MAX` can, the stop
+    /// goes in at the first without a route, as `finish_line_edit` does for any stop edit.
+    pub(super) fn put_stop(&mut self, id: u32, first: LineData, after: bool, more: bool, next: impl Fn(&mut Self, &[Runs]) -> Option<LineData>) -> u32 {
+        use crossovers::EditKind::Add;
+        let more = more && !self.w.net.line_path(id).is_empty();
+        let res = self.try_place(id, &first, after);
+        if more && !self.place_stands(&res) {
+            let (issues, memo) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.w.stop_memo));
+            let mut left_out = vec![first.runs.clone()];
+            while left_out.len() < crate::track::params::STOP_PLACES_MAX {
+                let Some(line) = next(self, &left_out) else { break };
+                self.issues.clear();
+                let res = self.try_place(id, &line, after);
+                if self.place_stands(&res) {
+                    return self.finish_line_edit(id, line, after, false, Add, res);
+                }
+                left_out.push(line.runs);
+            }
+            self.issues = issues;
+            self.w.stop_memo = memo;
+            if let Some((_, Ok(pick))) = &mut self.w.stop_memo.pick {
+                pick.retried |= pick.line == first;
+            }
+        }
+        self.finish_line_edit(id, first, after, false, Add, res)
+    }
+
+    /// `add_stop`: puts `station` in its quickest place (`best_runs`, `put_stop`).
+    pub(super) fn add_stop_with(&mut self, id: u32, station: u32, cx: &ComplexesOnce) -> u32 {
         use super::order_table::OneWayPlace;
         let Some(before) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if let Some(node) = self.no_track_stop(&before, &[station]) {
             return self.refuse(Issue::NoTrackStop { line: id, node });
         }
-        let place = |runs: &Runs| LineData { runs: runs.clone(), ..before.clone() };
-        let stands = |a: &Self, res: &Result<u32, super::platforms::PlatReach>| matches!(res, Ok(0)) || a.crossover_offer.is_some() || a.money_short.is_some();
-        let commit = |a: &mut Self, runs: &Runs| {
-            #[cfg(test)]
-            if REFUSE_PLACES.get() > 0 {
-                REFUSE_PLACES.set(REFUSE_PLACES.get() - 1);
-                if let Some(dry) = a.dry.as_mut() {
-                    dry.tried = true;
-                }
-                return Err(super::platforms::PlatReach::NoRoute);
-            }
-            a.commit_line_in(id, place(runs), vec![], Add, false, false)
-        };
         // A one-way station no train of an open line passes is placed by hop times: no floor rules enough places out.
         // Where they give no place that can be built, every place is priced, as for any other station.
         if !before.stops.contains(&station)
@@ -281,36 +388,18 @@ impl TrackApi {
                     }
                 };
                 self.issues.clear();
-                let res = commit(self, &runs);
-                if stands(self, &res) {
-                    return self.finish_line_edit(id, place(&runs), false, false, Add, res);
+                let line = with_runs(&before, runs);
+                let res = self.try_place(id, &line, false);
+                if self.place_stands(&res) {
+                    return self.finish_line_edit(id, line, false, false, crossovers::EditKind::Add, res);
                 }
             }
         }
-        let (runs, retried) = match self.best_runs(id, &before, station, cx, &[]) {
+        let (line, retried) = match self.best_runs(id, &before, station, cx, &[]) {
             Ok(pick) => pick,
             Err(fallback) => return self.refuse_no_insert(id, &before, station, fallback),
         };
         self.issues.clear();
-        let res = commit(self, &runs);
-        if !(before.path.is_empty() || retried || stands(self, &res)) {
-            let (issues, memo) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.w.stop_memo));
-            let mut left_out = vec![runs.clone()];
-            while left_out.len() < crate::track::params::STOP_PLACES_MAX {
-                let Ok((runs, _)) = self.best_runs(id, &before, station, cx, &left_out) else { break };
-                self.issues.clear();
-                let res = commit(self, &runs);
-                if stands(self, &res) {
-                    return self.finish_line_edit(id, place(&runs), false, false, Add, res);
-                }
-                left_out.push(runs);
-            }
-            self.issues = issues;
-            self.w.stop_memo = memo;
-            if let Some((_, Ok(pick))) = &mut self.w.stop_memo.pick {
-                pick.retried = true;
-            }
-        }
-        self.finish_line_edit(id, place(&runs), false, false, Add, res)
+        self.put_stop(id, line, false, !retried, |a, left_out| Some(a.best_runs(id, &before, station, cx, left_out).ok()?.0))
     }
 }

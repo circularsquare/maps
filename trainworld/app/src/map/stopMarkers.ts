@@ -30,7 +30,7 @@ import type { LineInput, LineVia, StationInput, TrackEdge, TrackNode, WorldView 
 import { stopRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing, viaTap } from "../game/ui";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
-import { exactRows, platNumbers } from "../game/exactRows";
+import { exactRows, lastRowAt, platNumbers } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
@@ -452,8 +452,12 @@ export class StopMarkers {
       if (!d || asked !== this.platAsked || world.peek() !== w || this.line?.num !== line) return;
       const st = w.lineStats[lineId];
       const flip = exact && lineDrawnReversed(stops, w, !!st?.loop);
-      const nums = exact && pv && st?.visits?.length ? platNumbers(exactRows(st.visits, flip), pv) : undefined;
-      this.plats = platsFrom(d, dim, w, nums);
+      const visits = exact && pv && st?.visits?.length ? exactRows(st.visits, flip) : null;
+      this.plats = platsFrom(d, dim, w, visits ? platNumbers(visits, pv!) : undefined);
+      if (visits) for (const [id, ps] of this.plats) for (const p of ps) {
+        const last = p.num && lastRowAt(visits, pv!, `${Number(id)}/${p.side}/${p.place}`);
+        if (last) p.drop = [last.run, last.runIdx];
+      }
       this.platUsers = u ? platUsersFrom(u, w) : new Map();
       for (const [k, g] of this.platGuess) if (k.startsWith(`${line}:`) && g.n === 0 && g.asked <= asked) this.platGuess.delete(k);
       this.place();
@@ -559,6 +563,11 @@ export class StopMarkers {
     this.askPlatReach(id);
   }
 
+  /** What the pointer over circle `p` of station `id` asks the worker: the line after its click. */
+  private platTarget(line: number, id: string, p: Pick<Plat, "side" | "place" | "drop">): PathTarget {
+    return { what: "platformReach", line, station: Number(id), side: p.side, place: p.place, path: true, drop: p.drop };
+  }
+
   /** One owner for platform circle reads: hovered button first (with `path` when it can show a ghost), then the rest. */
   private askPlatReach(id: string) {
     if (!this.line || this.hoverPlat?.id !== id) return;
@@ -569,9 +578,10 @@ export class StopMarkers {
     const rows = this.plats.get(id);
     const hovered = rows?.find((p) => p.side === h.side && p.place === h.place);
     if (!hovered || hovered.against) return;
-    if (h.ghost && !hasHoverPlatform(line, Number(id), h.side, h.place)) {
+    const target = this.platTarget(line, id, hovered);
+    if (h.ghost && !hasHoverPlatform(target)) {
       const key = keyOf(hovered);
-      hoverPlatform(line, Number(id), h.side, h.place, (d) =>
+      hoverPlatform(target, (d) =>
         this.recordPlatReach(id, h.side, h.place, key, line, this.stamp(), d),
       );
       return;
@@ -591,7 +601,8 @@ export class StopMarkers {
       const curStamp = this.syncPlatReach();
       const curLine = this.line.num;
       const hp = this.hoverPlat;
-      if (hp.ghost && !hasHoverPlatform(curLine, Number(id), hp.side, hp.place)) {
+      const cur = this.plats.get(id)?.find((p) => p.side === hp.side && p.place === hp.place);
+      if (hp.ghost && cur && !hasHoverPlatform(this.platTarget(curLine, id, cur))) {
         this.askPlatReach(id);
         return;
       }
@@ -656,6 +667,11 @@ export class StopMarkers {
     m.num.className = "visit-num num" + (label.length >= 3 ? " tight" : "");
     if (m.num.textContent !== label) m.num.textContent = label;
     m.num.style.display = "";
+  }
+
+  /** T-7864: the circle shows more than one stop's number. */
+  numberedTwice(station: number, side: number, place: number): boolean {
+    return !!this.plats.get(String(station))?.find((p) => p.side === side && p.place === place)?.drop;
   }
 
   private guessPlat(id: string, side: number, place: number) {
@@ -1376,7 +1392,7 @@ export class StopMarkers {
     if (this.line && h && h.side !== null) {
       const platRow = this.plats.get(id)?.find((p) => p.side === h.side && p.place === h.place);
       if (platGhost && platRow && !platRow.against) {
-        target = { what: "platformReach", line: this.line.num, station: Number(id), side: h.side, place: h.place, path: true };
+        target = this.platTarget(this.line.num, id, platRow);
       }
       this.askPlatReach(id);
     }

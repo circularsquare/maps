@@ -484,14 +484,16 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
                 .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.node_x[net.edge_a[e as usize] as usize] > 3000.0)
                 .count()
         };
-        assert_eq!(past_c(&a), 0);
+        // T-7892: taking C off an exact line leaves one no line uses.
+        let unused = usize::from(exact);
+        assert_eq!(past_c(&a), unused, "exact={exact}");
         assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: {}", a.issues());
         assert!(runs(&a, l), "exact={exact}: {}", a.issues());
-        assert_eq!(past_c(&a), 1, "exact={exact}: one crossover past C");
+        assert_eq!(past_c(&a), unused + 1, "exact={exact}: one crossover past C");
         let added = a.w.net.line_runs(l).iter().flatten().find(|s| s.node == nc).copied().expect("C added");
         assert_eq!(added.side, opp_side, "exact={exact}: C must keep clicked opp_side, not snap back to orig_side");
         assert_eq!(a.undo(), 0);
-        assert_eq!(past_c(&a), 0, "exact={exact}: undo takes the crossover back");
+        assert_eq!(past_c(&a), unused, "exact={exact}: undo takes the crossover back");
         a.clear_crossover_offer();
 
         // With a crossover on the tail past C, clicking C's opposite platform succeeds and stays on opp_side.

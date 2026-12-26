@@ -66,8 +66,8 @@ export function exactRows(v: ArrayLike<number>, flip = false): Visit[] {
 }
 
 /** T-6207: for each `[node, side, place, run, runIdx]` pair from `TrackApi::line_platform_visits`, the 1-based row
- * numbers of the stops lighting `${node}/${side}/${place}`, ascending and deduplicated, joined ", ". */
-export function platNumbers(rows: readonly Visit[], pairs: ArrayLike<number>): Map<string, string> {
+ * numbers of the stops lighting `${node}/${side}/${place}`, ascending and deduplicated. */
+function platRows(rows: readonly Visit[], pairs: ArrayLike<number>): Map<string, number[]> {
   const rowOf = new Map<string, number>();
   for (let k = 0; k < rows.length; k++) {
     for (const [run, runIdx] of rows[k].stops) rowOf.set(`${run}/${runIdx}`, k + 1);
@@ -79,9 +79,18 @@ export function platNumbers(rows: readonly Visit[], pairs: ArrayLike<number>): M
     const key = `${pairs[i]}/${pairs[i + 1]}/${pairs[i + 2]}`;
     (perPlat.get(key) ?? perPlat.set(key, new Set()).get(key)!).add(n);
   }
-  const out = new Map<string, string>();
-  for (const [key, nums] of perPlat) out.set(key, [...nums].sort((a, b) => a - b).join(", "));
-  return out;
+  return new Map([...perPlat].map(([key, nums]) => [key, [...nums].sort((a, b) => a - b)]));
+}
+
+/** The numbers each platform circle shows, joined ", ". */
+export function platNumbers(rows: readonly Visit[], pairs: ArrayLike<number>): Map<string, string> {
+  return new Map([...platRows(rows, pairs)].map(([key, nums]) => [key, nums.join(", ")]));
+}
+
+/** T-7864: the row a click on circle `plat` takes off where it shows more than one number: the highest. */
+export function lastRowAt(rows: readonly Visit[], pairs: ArrayLike<number>, plat: string): Visit | undefined {
+  const nums = platRows(rows, pairs).get(plat) ?? [];
+  return nums.length > 1 ? rows[nums[nums.length - 1] - 1] : undefined;
 }
 
 /** Single stop-count rule shared by the line inspector panel and the Edit stops banner. Only an

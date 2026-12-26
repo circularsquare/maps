@@ -40,7 +40,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   linePlatformUsers: (a, q) => new Float64Array(a.line_platform_users(q.line)),
   linePlatformVisits: (a, q) => new Float64Array(a.line_platform_visits(q.line)),
   platformReach: (a, q) => {
-    const d = a.platform_reach_at(q.line, q.station, q.side, q.place, !!q.path);
+    const d = q.path && q.drop ? a.exact_drop_at(q.line, q.side, q.place, ...q.drop) : a.platform_reach_at(q.line, q.station, q.side, q.place, !!q.path);
     return q.path ? tailToWorld(d, 6) : d;
   },
   routeFaults: (a, q) => a.route_faults(new Uint32Array(q.lines), new Uint32Array(q.stations)),

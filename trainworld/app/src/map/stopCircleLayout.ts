@@ -26,6 +26,8 @@ export interface CirclePlat {
   standIn?: boolean;
   /** T-6207: 1-based stop number(s) from the sim's `line_platform_visits`, e.g. "1" or "3, 9". */
   num?: string;
+  /** With several numbers: the stop a click takes off, the highest one shown (`lastRowAt`). */
+  drop?: readonly [run: number, index: number];
 }
 
 export interface CircleItem {

@@ -41,35 +41,43 @@ fn t7198_list_edits_keep_the_line_broken() {
 
 #[test]
 fn t7165_removal_keeps_two_platforms_of_one_station() {
-    use crate::track::runs::{drop_station, reclose_exact_loop, Pin, RunStop};
-    let a = RunStop::pinned(1, 0, Some(0));
+    use crate::track::ring::{cut, ring as ring_of};
+    use crate::track::runs::{drop_stops_where, reclose_exact_loop, Pin, RunStop, Runs};
+    // (an open line's way out and back is a ring, which the line takes its stops off)
+    let drop_b = |runs: &mut Runs| {
+        let Some(ring) = ring_of(runs) else { return drop_stops_where(runs, true, |_, _, s| s.node != 2) };
+        let edit = ring.without(|i| ring.stops[i].node != 2);
+        *runs = cut(&edit.stops, edit.ends).0;
+        edit.stops.len() < ring.stops.len()
+    };
+    let a= RunStop::pinned(1, 0, Some(0));
     let b = RunStop::pinned(2, 0, Some(0));
     let c = RunStop::pinned(3, 1, Some(0));
     let other = RunStop::pinned(1, 0, Some(1));
     for (next, expected) in [(other, vec![a, other, c]), (a, vec![a, c])] {
         let mut runs = [vec![a, b, next, c], vec![]];
-        assert!(drop_station(&mut runs, true, |s| s.node != b.node));
+        assert!(drop_b(&mut runs));
         assert_eq!(runs[0], expected);
     }
     for leave in [RunStop { side: 1, ..a }, other] {
         let mut ring = [vec![leave, b, a], vec![]];
-        assert!(drop_station(&mut ring, true, |s| s.node != b.node));
+        assert!(drop_b(&mut ring));
         assert_eq!(ring[0], [a]);
     }
     let mut ring = [vec![a, other, b, c], vec![]];
     reclose_exact_loop(&mut ring[0], true);
     let leave = ring[0][0];
-    assert!(drop_station(&mut ring, true, |s| s.node != b.node));
+    assert!(drop_b(&mut ring));
     assert_eq!(ring[0], [leave, other, c, a]);
 
     for pin in [Pin::Any, Pin::Auto] {
         let open = RunStop { pin, ..RunStop::auto(a.node) };
         let mut single = [vec![open, b, a, c], vec![]];
-        assert!(drop_station(&mut single, true, |s| s.node != b.node));
+        assert!(drop_b(&mut single));
         assert_eq!(single[0], [a, c]);
 
         let mut shared = [vec![RunStop::auto(a.node), a, b, c], vec![c, open]];
-        assert!(drop_station(&mut shared, true, |s| s.node != b.node));
+        assert!(drop_b(&mut shared));
         assert_eq!(shared[0], [RunStop { pin: Pin::Auto, ..a }, c]);
         assert_eq!(shared[1].last(), Some(&a));
     }
@@ -209,7 +217,7 @@ fn t7618_a_bound_drops_no_winner() {
             for (i, floor) in places.floors().unwrap().into_iter().enumerate().filter(|&(i, _)| !is_end(i)) {
                 let without = net.order_floor(s.line, &places.orders[i], |_| true, &NewStop { station: s.stop, ways: vec![[None; 2]] }).unwrap();
                 assert!(if tag.starts_with("four") { floor == without } else { floor > without + 1.0 }, "{tag}: place {i}, {floor} over {without}");
-                if let Some((_, cost, ..)) = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.runs(i)), true, None) {
+                if let Some((_, cost, ..)) = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i)), true, None) {
                     assert!(floor <= cost.cost.secs + 0.001, "{tag}: place {i}, {floor} over its price {cost:?}");
                 }
             }
@@ -323,8 +331,8 @@ fn t7618_a_bound_drops_no_winner() {
         assert_eq!(places.floors(), None, "{tag}: floors come from the runs");
         let from = net.edit_from(s.line);
         for i in 0..places.orders.len() {
-            let floor = super::platforms::Placed::new(net, s.line, &d, places.runs(i), &from).unwrap().floor(net, s.line, &from);
-            let price = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.runs(i)), true, None).map(|c| c.1.cost.secs);
+            let floor = super::platforms::Placed::new(net, s.line, places.line(i), &from).unwrap().floor(net, s.line, &from);
+            let price = super::platforms::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i)), true, None).map(|c| c.1.cost.secs);
             assert!(floor > 0.0 && price.is_none_or(|p| floor <= p + 0.001), "{tag}: place {i}, floor {floor}, price {price:?}");
         }
         same_pick(&mut s, tag);
@@ -757,13 +765,15 @@ fn t5685_click_path_is_the_commit() {
         assert!(t_r0_before.is_pinned());
         for s in [b3, b1, b2, s1] {
             check_click(&mut a, id, s, &format!("y_fixture exact s={s}"));
+            // (b3 goes past the end t, the others between two stops)
+            assert!(s == b3 || a.w.net.line_runs(id).iter().all(|run| run.iter().any(|x| x.node == s)), "{s} is served both ways");
         }
         assert_eq!(a.w.net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
         let runs = a.w.net.line_runs(id);
         let t_r0_after = runs[0].iter().find(|s| s.node == t).expect("t in run 0");
         assert_eq!(t_r0_after.side, t_r0_before.side, "run 0's t keeps its pinned side");
         assert!(t_r0_after.is_pinned(), "run 0's t stays pinned");
-        assert!(runs[1].iter().any(|s| s.node == t), "t is in run 1");
+        assert!(runs[1].iter().all(|s| s.node != t), "the click on b3 adds no stop at t on the way back");
         assert!(a.line_reversals(id).is_empty(), "no reversals");
     }
 
@@ -836,7 +846,7 @@ fn t5685_click_path_is_the_commit() {
         let east_r0_after = runs[0].iter().find(|s| s.node == sl.east).expect("East in run 0");
         assert_eq!(east_r0_after.side, east_r0_before.side, "East keeps its pinned side in run 0");
         assert!(east_r0_after.is_pinned(), "East stays pinned in run 0");
-        assert!(runs[1].iter().any(|s| s.node == sl.east), "East is in run 1");
+        assert!(runs[1].iter().all(|s| s.node != sl.east), "the click on Far adds no stop at East on the way back");
     }
 
     // 7. stand-in swap, pick and out
@@ -909,7 +919,7 @@ fn t5916_one_way_double_line() -> (crate::track::wasm::test_util::scenes::Straig
     assert_eq!(s.a.set_line_with_trains(l, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
     // Premise: runs A-B-C close no cycle on existing track before C gets its own turnback.
     let mut cand = s.a.w.net.line_data(l).unwrap();
-    cand.runs = super::lines::removal_runs(&s.a.w.net, l, &cand, |rs| rs.node != d && rs.serves != d);
+    cand = super::lines::line_without(&s.a.w.net, l, &cand, |rs| rs.node != d && rs.serves != d);
     assert!(
         crate::track::net::CycleInput::route(&s.a.w.net, l, &cand, crate::track::net::View::Planned).is_none(),
         "premise: A-B-C must close no cycle on existing track"
@@ -1092,6 +1102,20 @@ fn t6966_ghost_rows_are_the_clicks_rows() {
         assert_eq!(super::lines::tail_rows(&with_path, 6), after.as_slice(), "platform ({label}) hover rows must equal post-click rows");
         assert_eq!(a.undo(), 0);
         a.settle_owed();
+    }
+
+    // 4. A circle with several numbers names the stop its click takes off: each stop's hover shows that stop gone.
+    for run in 0..2 {
+        for idx in 0..a.w.net.line_runs(s.local)[run].len() as u32 {
+            let before = snap(a);
+            let hover = a.exact_drop_at(s.local, 0, 0, run as u32, idx);
+            assert_eq!(snap(a), before, "exact_drop_at must not mutate game state");
+            assert_eq!(a.remove_exact_stop(s.local, run as u32, idx), 0, "{}", a.issues());
+            a.settle_owed();
+            assert_eq!(super::lines::tail_rows(&hover, 6), a.line_polylines_of(&[s.local]).as_slice(), "stop {idx} of run {run}: hover rows must equal post-click rows");
+            assert_eq!(a.undo(), 0);
+            a.settle_owed();
+        }
     }
 }
 

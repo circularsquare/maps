@@ -373,12 +373,12 @@ fn t5416_autofill_promotes_end_and_drop_station_dedups() {
     assert_eq!(next[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![a, b]);
     assert_eq!(next[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![b, a], "B promoted to run 1 terminus");
 
-    // drop_station collapses adjacent stops at the same node on different platforms into one.
+    // drop_stops_where collapses adjacent stops at the same node on different platforms into one.
     let mut r: Runs = [
         vec![RunStop::pinned(a, 0, Some(0)), RunStop::pinned(b, 0, Some(0)), RunStop::pinned(a, 1, Some(1))],
         vec![],
     ];
-    drop_station(&mut r, false, |s| s.node != b);
+    drop_stops_where(&mut r, false, |_, _, s| s.node != b);
     assert_eq!(r[0].len(), 1, "adjacent A stops collapse to one after dropping B: {:?}", r[0]);
 }
 
@@ -1267,9 +1267,9 @@ fn t7155_reload_syncs_and_routes_unjoined_line() {
     let w2 = crate::track::world::TrackWorld::loaded(net2, true);
     let r0_stations: Vec<u32> = w2.net.line_runs(l)[0].iter().map(|s| s.serves).collect();
     assert_eq!(w2.net.line_stops(l), r0_stations.as_slice(), "line_stops matches run 0's stations");
-    assert_eq!(r0_stations, vec![bukhara, mirabad], "run 0 joined with Mirabad");
+    assert_eq!(r0_stations, vec![bukhara, mirabad, turn], "its ends are where trains turn");
     let runs2 = w2.net.line_runs(l);
-    assert_eq!(runs2[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![mirabad, turn, mirabad, bukhara], "run 1 joined with Bukhara");
+    assert_eq!(runs2[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![turn, mirabad, bukhara], "run 1 joined with Bukhara");
     assert!(!w2.net.line_path(l).is_empty(), "reloaded line routes on existing track");
     assert!(!w2.net.line_broken[l as usize], "reloaded line is not broken: {:?}", w2.net.check_line(l));
 }

@@ -211,7 +211,7 @@ impl RunStop {
     pub fn auto(node: u32) -> Self { Self { node, side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, serves: node } }
     pub fn pinned(node: u32, side: u8, place: Option<u8>) -> Self { Self { node, side, place, pin: Pin::Pinned, one: false, serves: node } }
     pub fn is_pinned(&self) -> bool { self.pin == Pin::Pinned }
-    fn prefer_pinned(self, other: Self) -> Self {
+    pub(crate) fn prefer_pinned(self, other: Self) -> Self {
         if !self.is_pinned() && other.is_pinned() { other } else { self }
     }
     pub fn same_plat(&self, o: &Self) -> bool { (self.node, self.side, self.place) == (o.node, o.side, o.place) }
@@ -577,12 +577,8 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
     true
 }
 
-/// A shared end's departing copy follows its arrival so the end is dropped or kept whole.
-pub fn drop_station(runs: &mut Runs, exact: bool, keep: impl Fn(&RunStop) -> bool) -> bool {
-    drop_stops_where(runs, exact, |_, _, s| keep(s))
-}
-
-/// Positional form of `drop_station`: `keep(run_idx, stop_idx, stop)` decides each stop.
+/// Take off every stop `keep(run_idx, stop_idx, stop)` refuses. A shared end's departing copy follows its arrival, so the
+/// end is dropped or kept whole.
 pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
     let was_closed = [exact_closed(&runs[0]), exact_closed(&runs[1])];
     let keep_dep = [0, 1].map(|r| {

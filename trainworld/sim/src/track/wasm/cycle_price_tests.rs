@@ -40,7 +40,7 @@ fn t6348_router_price_is_the_stored_price() {
         let net = &t.w.net;
         let ld = net.line_data(id).unwrap();
         let inp = CycleInput::of(net, id, &ld, crate::track::net::View::Planned).unwrap();
-        assert_eq!(inp.runs, [vec![a, c, d], vec![d, c, a]], "slot 0");
+        assert_eq!(inp.runs, [vec![a, c, d], vec![d, a]], "slot 0");
         let cy = net.route_cycle(&inp.runs()).unwrap();
         let stored = route_search::line_cycle_cost(net, id, &ld).unwrap();
         inp.runs().assert_price(cy.cost_s, stored, Some(0));

@@ -90,10 +90,14 @@ impl TrackApi {
             }
         };
         match found {
-            Ok((mut d, vias, runs, placed)) => {
+            Ok((mut d, vias, runs, mut placed)) => {
                 let via_xy = self.w.net.via_xy(&placed);
                 d.vias = vias;
                 d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, runs);
+                // (the ends may have moved, and its run and hop with them)
+                if let Some(v) = d.vias.iter().find(|v| (v.piece, v.key, v.s) == (placed.piece, placed.key, placed.s)) {
+                    placed = *v;
+                }
                 let d_backup = d.clone();
                 let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Add, None));
                 if r == 0 {

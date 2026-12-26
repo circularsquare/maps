@@ -318,9 +318,7 @@ impl TrackWorld {
     /// and re-route an unrouted line once on its existing track when two or more stops remain.
     fn drop_no_track_stops(&mut self, l: u32) -> bool {
         let Some(mut d) = self.net.line_data(l) else { return false };
-        crate::track::runs::drop_station(&mut d.runs, d.exact, |s| {
-            !self.net.trackless(s.serves) && !self.net.trackless(s.node)
-        });
+        d.drop_stops(&self.net, |_, _, s| !self.net.trackless(s.serves) && !self.net.trackless(s.node));
         d.sync_stops(&self.net);
         d.only.retain(|x| !self.net.trackless(x.0));
         d.back = None;

@@ -32,7 +32,7 @@ function readFor(target: PathTarget) {
     : t.what === "viaPath" && target.what === "viaPath"
       ? t.edge === target.edge && t.slot === target.slot
       : t.what === "platformReach" && target.what === "platformReach"
-        ? t.station === target.station && t.side === target.side && t.place === target.place
+        ? t.station === target.station && t.side === target.side && t.place === target.place && t.drop?.join() === target.drop?.join()
         : false;
   return same ? read : null;
 }
@@ -65,12 +65,12 @@ export function hoverVia(line: number, spot: { edge: number; slot: number; at: n
   return askPath({ what: "viaPath", line, ...spot });
 }
 
-export function hoverPlatform(line: number, station: number, side: number, place: number, landed?: (data: Float64Array | null) => void) {
-  return askPath({ what: "platformReach", line, station, side, place, path: true }, landed);
+export function hoverPlatform(target: PathTarget, landed?: (data: Float64Array | null) => void) {
+  return askPath(target, landed);
 }
 
-export function hasHoverPlatform(line: number, station: number, side: number, place: number): boolean {
-  return readFor({ what: "platformReach", line, station, side, place, path: true }) !== null;
+export function hasHoverPlatform(target: PathTarget): boolean {
+  return readFor(target) !== null;
 }
 
 /** The line's rows after a dry click, or null when that leaves it no route: the rows are then only their header. */

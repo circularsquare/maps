@@ -1521,7 +1521,7 @@ impl TrackApi {
         if !rail.is_empty() {
             let inv = self.w.sketch(Op::Batch(ops.clone()), false).ok();
             for (l, mut d, running) in rail {
-                d.runs = super::lines::removal_runs(&self.w.net, l, &d, |rs| {
+                d = super::lines::line_without(&self.w.net, l, &d, |rs| {
                     st.binary_search(&rs.node).is_err() && st.binary_search(&rs.serves).is_err()
                 });
                 d.only.retain(|x| st.binary_search(&x.0).is_err());
