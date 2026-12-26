@@ -121,7 +121,6 @@ So about 7 jobs instead of 5, and keeping 8 GB instead of 4 costs almost nothing
 - `trainworld/tools/release/riders_check.py#build_both`
 - `trainworld/tools/ops/bench_hold.ps1`
 - `trainworld/tools/bench_gate.mjs#withinCap#claimedNow#noiseWatch`
-- `trainworld/tools/perf_bench.mjs#measure#compareSave#compare#main`
 - `trainworld/tools/edit_bench.mjs#main`
 - `trainworld/checks/cores.mjs#corePlan#readReserved#pickCores#watchChrome`
 - `trainworld/checks/lib.mjs#launchChrome`
@@ -133,6 +132,10 @@ So about 7 jobs instead of 5, and keeping 8 GB instead of 4 costs almost nothing
 - `trainworld/tools/ops/test_bench_hold.py`
 - `trainworld/docs/orchestrator/agents.md`
 - `trainworld/docs/code-map.md`
+
+## Also changed, not held at launch
+- `trainworld/tools/perf_bench.mjs#measure#compareSave#compare#main`
+T-7919 still has this file declared but put it back as on master (its notes, 12-26), so nobody else edits it. Rebase before you change it.
 
 ## By hand, outside trainworld
 Outside `trainworld/`: the worker edits and tests `cores.py` and `.gitignore` (add `cores.json.load` and `cores-waiting.json`) in its tree and leaves both uncommitted. The orchestrator lands them, and writes what a worker may not: `CLAUDE.md` and `trainworld/DECISIONS.md`.
