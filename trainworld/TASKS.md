@@ -108,7 +108,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-26: 'im just not really seeing bubbles. this is really annoying. this has happened like at least 5 times where you guys have sped up bubbles showing up and then some change makes them slow again.' smoke.mjs only checks that bubbles exist, never when. DECISIONS 2026-12-23 (T-7552): always within seconds. 0.5.2 waits for this.
   - Goal: Smoke times first bubbles on first opening, reopening and panning mid-calculation, and fails when late
 - T-7916 [P2] {L:loading} The loading card's time left doesn't jump
-  - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her in another session: notes/load-time-left-plan.md. She said plan only: no yes yet to its first step or to building. Open with her: may the bar pass half while the time is an estimate. Not for 0.5.2.
+  - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her in another session: notes/load-time-left-plan.md. She said plan only: no yes yet to its first step or to building. The bar still stops at half while the time is an estimate (Anita 12-26). Not for 0.5.2.
   - Goal: The time left on the loading card falls steadily and ends near zero
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
@@ -691,6 +691,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
+- T-7917 [P2] {L:track-rework} Drawing track with a move open stays fast
+  - Context: 0.5.2's review (artifacts/trainworld/gemini/rel052-a-review.md, finding 1): with a built-track move pending, every track hover runs a full trial just to see if it's refused, summing the whole network's cost twice (wasm/draw.rs preview_route, T-7546). Suggests trial_check, and skipping it when the move isn't touched. Not measured. Finding 2 is cosmetic.
+  - Goal: Hovering track with a move open costs about what it does without one
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
