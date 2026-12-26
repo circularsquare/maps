@@ -93,12 +93,12 @@ three touch `vite.config.ts`.
 
 ## Production files
 
-For the second landing, A2 (A1's landed in 741d78242).
+A is live since 0.5.1 (world data, 12-25). What is left, B and C:
 
-- `trainworld/pipeline/market_drives.py`
-- `trainworld/pipeline/freeze.py`
-- `trainworld/tools/ops/pack_integrity.py`
-- `trainworld/checks/build_inputs.py`
+- trainworld/app/src/game/cities.ts
+- trainworld/app/src/workers/saveFile.ts
+- trainworld/app/src/game/oneNear.ts (new)
+- trainworld/app/vite.config.ts
 
 ## Readers of the drives file (A)
 
