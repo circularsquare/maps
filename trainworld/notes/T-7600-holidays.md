@@ -128,6 +128,9 @@ Done when: master's rows come out the same byte for byte but for `near_open` (th
 
 **H3a.** `ZoneRaw`, `ZoneIn`, `build.rs` read `hol` and `zone_nh`; the pull goes, in Rust and `marketRule.ts`; `set_tourism` takes the visits. A file without `zone_nh` is refused.
 **H3b.** `Field` adds the extras to Q; everything in section 3 goes; docs (`regional.md`, `demand-worldwide.md`, `demand-market.md`, `code-map.md`, `data-register.md`), wiki `between-cities.md`, one changelog item. The `tx` part (list shares, rooms from abroad) is F's code; H3b gives it `extras()`. `border_fit.py` (after T-6730 A3) sums zone pairs from the zone files: H3b moves it to `zone_nh` and `hol`, or F's table lacks the extras. `checks/t1177-data.mjs` and `market_check.py:69` read `zone_ng`: they move to `zone_nh`, and `build` stops writing `zone_ng` here.
+- **H3b also writes two row fields for T-7842** (Holidays shown as their own purpose), left out where 0, display only: no trip sum reads them. `notes/T-7842-plan.md`, "Where x is stored", has the formulas and the `market_check.py` checks.
+- `hh` is the holiday extra's part of the place's faraway draw for visitors from home; `hx` is the same for visitors from abroad.
+- For this `hol` keeps the faraway and nearby extras apart and before the strength s, as H2 writes them.
 
 Tests that change: `long_trip_pull_by_destination_excess` (goes), `resort_towns_join_a_zones_ground_attraction` (now on `hol`), `test_longtrip_fit.py`, `t1148-market-rule.mjs`. New: a place pair is the sum of its zone pairs with extras on both sides.
 

@@ -310,7 +310,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
-- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
+- T-7842 [P2] {L:demand-ideas} {after:T-7789} Holidays are their own purpose, in yellow
   - Context: Anita 12-25: split long trips 'so that we can see where resort towns are', 'we can do holidays as yellow'. Goes with the long trips switch in 0.6. Each zone needs the holiday share of its draw stored before H2 and H3 run, or it costs another run. Needs a plan; notes/T-7842.md.
   - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
