@@ -972,7 +972,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7797 [P3] {L:world-rebuild} {after:T-7789} Zone files carry the nearby share of trips abroad
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing B of trips abroad (T-6730), world data's. Adds near_open to the zone files and rows; nothing reads it yet, so it moves no trip.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
-  - Other: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze
+  - Other: Plan: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze, after 0.5.2's final freeze
 - T-7798 [P3] {L:world-rebuild} {after:T-7797} The border fit uses the agreed rule for trips abroad
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). The plan is final and checked (2c5185b1e, 12-25): 0.3 on nearby trips, no ceiling at GTMD's all visits, totals to hit 11.88M and 10.38M a day. Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
   - Goal: The fit gives the numbers per country pair that the switch will read
