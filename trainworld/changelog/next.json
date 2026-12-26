@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c1152",
+      "text": "A broken line runs again once you build its missing track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7751",
+      "by": "t7751",
+      "at": "2026-12-26T00:42:50Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c1151",
+      "text": "changing the level of one straight piece of built track works, and a refusal says why",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7806",
+      "by": "t7806",
+      "at": "2026-12-26T00:36:24Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c1150",
       "text": "added map icons for broken lines and repair suggestions in the line panel",
       "edited": null,
@@ -215,13 +239,14 @@
       "id": "c1133",
       "text": "trains cut because the track was full come back when there is room again",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7739",
       "by": "t7739",
       "at": "2026-12-25T19:02:08Z",
-      "rev": 1,
+      "rev": 2,
       "area": "scheduling",
-      "fix": false
+      "fix": false,
+      "changed": "2026-12-26T00:51:18Z"
     },
     {
       "id": "c1132",

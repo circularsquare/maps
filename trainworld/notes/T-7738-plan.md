@@ -104,7 +104,7 @@ One run, `edit-work.mjs t7738 --saves typical`, tree against master. The orchest
 
 **Steps for T-7812 to add to the script** (each with its undo; not in this landing's files): line color on the busiest line (`set_line_look`), line rename, platform sides on a constructed and on a blueprint station (`set_platform_edges`), level of one blueprint piece (`set_edges_level`), and the blueprint price asked after a side change (`blueprint_quote`). Landing 1 can land on `drag`; landing 2 needs these.
 
-## Production files
+## Files of landing 1 (on master)
 - trainworld/sim/src/track/world/history.rs#commit_edit#commit_recorded#commit_with#restore#make_again#apply#trial_with_bill
 - trainworld/sim/src/track/wasm/kept.rs#costs#refresh and the price reader (new)
 - trainworld/sim/src/track/wasm/touched.rs#kept_with#drain_priced
@@ -243,7 +243,7 @@ About 90 minutes for an agent, Opus, plus landing. Most of it is the full Rust r
 ### Left for later
 Platform sides held on a constructed station with lines: nothing is laid until Construct, yet its lines are timed again. Skipping them needs a sound "nothing a train reads changed"; `trains_read` says yes today, because `StationData::built_view` compares the planned sides too, and riders already follow planned sides (`face_only`). Its own small task if 0.6 s at a 7-line station is still too slow.
 
-## Production files, landing 2
+## Production files
 - trainworld/sim/src/track/nudge.rs#lines_of
 - trainworld/sim/src/track/service/build.rs#same_build#builds_same (new)
 - trainworld/sim/src/track/world/history.rs#services_begin#services_after#settle_owed_step_at
