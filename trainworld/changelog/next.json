@@ -6,13 +6,14 @@
       "id": "c1185",
       "text": "you can draw track onto track with a pending move, and it joins the track where it will be",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-7546",
       "by": "t7546",
       "at": "2026-12-26T15:28:34Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": false
+      "fix": false,
+      "changed": "2026-12-26T15:38:39Z"
     },
     {
       "id": "c1173",
