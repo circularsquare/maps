@@ -113,6 +113,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7918 [P2] {L:loading} Nothing else on the map waits for a loading save
   - Context: notes/T-7914-loading.md, rows 2 and 4 to 7 (1 and 3 are in T-7914): no early figures for the city in view since T-7305 (memory against time, needs a perf_bench run), neighbouring cities without bubbles, Traffic widths, status tag hiding terrain errors, zone bars. Anita 12-26: the loading card doesn't cover the map.
   - Goal: While a save loads, the map and tags show what they can as soon as it's known
+- T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
+  - Context: Anita 12-26: 'why can we not have the colors early?', then 'ok, option 1': the update after 0.5.2. T-7305 (12-21) stopped the one-city solve during a load. Plan with two steps, measured apart: notes/T-7914-loading.md 'Part C'. The smoke's color limit on a first opening (T-7915) comes back with it.
+  - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
