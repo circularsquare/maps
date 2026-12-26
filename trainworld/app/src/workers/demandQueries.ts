@@ -894,9 +894,10 @@ export class DemandQueries {
     return commute;
   }
   /** How a bare answer is marked: where the newest network reaches the zone, or its reach is not known yet, the 0 train
-   * trips in it are not the zone's */
+   * trips in it are not the zone's. A loading game's reach is not known before its network comes: the one in hand is the
+   * last game's */
   private shareless(city: CityId): Partial<CellModes> {
-    const reach = this.h.packs.knownReach();
+    const reach = this.h.latest() && this.h.packs.netOnItsWay() ? null : this.h.packs.knownReach();
     return !reach || reach.has(city) ? { first: true, noShare: true } : {};
   }
   /**
@@ -910,9 +911,9 @@ export class DemandQueries {
     if (!cells) return null;
     const day = shownDay.peek();
     const m = await this.bareLegs(city, bareKinds(purpose), cells.n);
-    const version = demandView.peek()?.version;
-    if (!m || version === undefined || shownDay.peek() !== day) return null;
-    return { ...cellModesOf(version, day, m), first: true, ...this.shareless(city) };
+    if (!m || shownDay.peek() !== day) return null;
+    // (no figures are needed; -1 is no solve's version)
+    return { ...cellModesOf(demandView.peek()?.version ?? -1, day, m), first: true, ...this.shareless(city) };
   }
 
   /** A station's riders, or a station complex's (`members`, T-146): every member is asked, and

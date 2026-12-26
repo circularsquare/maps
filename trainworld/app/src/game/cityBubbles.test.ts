@@ -5,6 +5,7 @@ import type { CellModes, DemandQueries as Wired, DemandView } from "./demand";
 import type { PurposeFilter } from "./purposes";
 import type { BubbleHost, Drawn } from "./cityBubbles";
 import type { ToCommuters } from "../workers/commutersProtocol";
+import type { NetworkSnapshot } from "../workers/protocol";
 
 const RULE = "DECISIONS.md 2026-12-23 (Anita, T-7552): a city's bubbles show within seconds, grey if need be, while trips are calculated. "
   + "Their first drawing may ask the helper worker alone, never a solving worker, and memory is no reason to undo it.";
@@ -55,6 +56,9 @@ interface State {
   focus?: boolean;
   /** a solving worker is being replaced */
   restarting?: boolean;
+  /** this game has no figures yet; `loading`: and its load holds the clock (no city beside the view is drawn then) */
+  noFigures?: boolean;
+  loading?: boolean;
 }
 // (a phone is no case: its one worker solves and helps, so its first drawing waits for that worker's next break)
 const STATES: Record<string, State> = {
@@ -67,6 +71,8 @@ const STATES: Record<string, State> = {
   "estimates only": { reached: true, covered: true, final: false },
   "a city shown from the focus pool": { reached: true, covered: true, solving: true, focus: true },
   "a reach not known yet": { reached: true, covered: true, reachUnknown: true, solving: true },
+  "a game with no figures": { reached: true, covered: false, solving: true, noFigures: true },
+  "a save still loading": { reached: true, covered: false, solving: true, noFigures: true, loading: true },
 };
 
 /** The demand client as far as the bubbles' questions go, in state `s` for city `city` */
@@ -81,7 +87,7 @@ function client(city: CityId, s: State) {
   const silent = (who: string) => ({ postMessage: (m: { kind: string }) => { unanswered.push(`${who} ${m.kind}`); } });
   const focusSource = (id: CityId) => (s.focus && id === city ? { s: focusSolve, round: 1 } : null);
   const h: any = {
-    failed: false, hold: null, newGame: false, lastKey: "x", computeN: SOLVING, auxAt: HELPER, auxShared: false, latest: () => svc,
+    failed: false, hold: s.loading ? {} : null, newGame: false, lastKey: "x", computeN: SOLVING, auxAt: HELPER, auxShared: false, latest: () => svc,
     cur: s.solving ? newer : shownSolve, log: s.solving ? [shownSolve, newer] : [shownSolve], holding: {}, idle: () => false,
     solvingHolders: () => [0], placedHolders: () => [0],
     asides: {
@@ -90,7 +96,7 @@ function client(city: CityId, s: State) {
     },
     pub: { cityVersion: new Map(), pushed: new Map(), legsKey: () => "", unsettledZone: () => false, addBareViews() {}, askTurn() {} },
     memCtrl: { allReady: () => !s.restarting, reopening: () => !!s.restarting, refreshing: !!s.restarting, respawnWaits: [] },
-    levels: { levelPosted: new Map(), releveling: new Set(), levelFor: () => 0 },
+    levels: { levelPosted: new Map(), releveling: new Set(), levelFor: () => 0, openLevel: () => 0 }, checkHold() {},
     cache: { cachedModes: null, cacheShown: () => version === CACHE_VERSION, hashPack() {} },
     start: { loads: [] }, bars: { progress() {}, progressSoon() {} }, solver: { flush() {}, airportVisitors: 0.5 },
   };
@@ -117,12 +123,12 @@ function client(city: CityId, s: State) {
   };
   h.workers = [silent("solving 0"), silent("solving 1"), helper];
   const view = { version, day: shownDay.peek(), round: s.final === false ? 0 : ROUNDS, final: s.final !== false } as DemandView;
-  demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: { ...view } }));
+  demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: s.noFigures ? null : { ...view } }));
   setDemandQueries({
     cellModes: (purpose: PurposeFilter | undefined, id: CityId) => queries.purposeModes(purpose ?? "all", id),
     firstModes: (purpose: PurposeFilter, id: CityId) => queries.firstModes(purpose, id).catch((e: Error) => { unanswered.push(`(the first drawing threw: ${e.stack})`); return null; }), bubblesDone: (id: CityId) => packs.bubbleCopyDone(id), legsKey: () => "",
   } as unknown as Wired);
-  return { packs, view, unanswered };
+  return { h, packs, view, dv: s.noFigures ? null : view, unanswered };
 }
 function map() {
   let shown: CellModes | null = null, tell: (m: CellModes) => void;
@@ -136,10 +142,11 @@ function map() {
 }
 
 for (const [name, s] of Object.entries(STATES)) for (const city of [VIEW, BESIDE]) for (const purpose of ["all", "work", "school", "airport"] as PurposeFilter[]) {
+  if (s.loading && city === BESIDE) continue;
   const what = `${name}, ${city === VIEW ? "in view" : "beside the view"}, ${purpose}`;
-  const { view, unanswered } = client(city, s), m = map();
+  const { view, dv: shown, unanswered } = client(city, s), m = map();
   const b = new CityBubbles(city, m.host);
-  b.want({ dv: view, purpose });
+  b.want({ dv: shown, purpose });
   const got = await within(m.first, 1500);
   if (!got) fail(`No bubbles for ${what}, while these workers stay busy: ${unanswered.join(", ") || "none asked"}`);
   if (!got!.first) fail(`${what}: bubbles without the trips with other places must be marked as a first drawing`);
@@ -222,6 +229,37 @@ for (const [name, s] of Object.entries(STATES)) for (const city of [VIEW, BESIDE
     if (!(await within(back.first, 1500))?.noShare || stale !== 1) fail("Changed cells must fall back to gray once");
     retry.stop();
   }
+}
+
+// a save opening with its city's download under way: the copy comes from that download, and the drawing gives way to the
+// figures, never the other way round
+{
+  const { packs, view } = client(VIEW, STATES["a save still loading"]), m = map(), b = new CityBubbles(VIEW, m.host);
+  let downloads = 0, downloaded!: () => void;
+  const data = new Promise<void>((r) => { downloaded = r; });
+  packs.fetching.clear();
+  packs.downloadPack = async () => { downloads++; await data; return [new TextEncoder().encode("{}"), new Uint8Array(4)]; };
+  packs.fetchCity(VIEW, "undecided");
+  b.want({ dv: null, purpose: "all" });
+  await new Promise((r) => setTimeout(r, 3000));
+  downloaded();
+  if (!(await within(m.first, 1500))?.first) fail("No bubbles once a loading save's city is in");
+  if (downloads !== 1) throw new Error(`The city was downloaded ${downloads} times for its bubbles`);
+  const colours = { ...m.shown()!, version: view.version, first: undefined, noShare: undefined };
+  setDemandQueries({ cellModes: async () => colours, firstModes: async () => ({ ...colours, first: true }), bubblesDone() {}, legsKey: () => "" } as unknown as Wired);
+  b.want({ dv: view, purpose: "all" });
+  await new Promise((r) => setTimeout(r, 1000));
+  if (m.shown() !== colours) throw new Error("The first drawing did not give way to the figures' own");
+  b.want({ dv: null, purpose: "all" });
+  await new Promise((r) => setTimeout(r, 4000));
+  if (m.shown() !== colours) throw new Error("A first drawing replaced the full bubbles");
+  b.stop();
+}
+// a phone's one worker solves and draws: the copy waits for the load
+{
+  const { h, packs } = client(VIEW, STATES["a save still loading"]);
+  h.auxShared = true;
+  if (await within(packs.bubbleCopy(VIEW), 500) !== false) throw new Error("A phone's loading save must not open a second copy of the city");
 }
 
 // asked while nothing could answer (the city's zone not in view yet), with that ask's retry still pending: the next ask draws
@@ -335,8 +373,17 @@ for (const city of [VIEW, BESIDE]) {
   const { view } = client(VIEW, STATES["a connected city"]);
   nearbyZones.value = [BESIDE];
   display.value = { ...display.peek(), commuters: true };
-  const asks: CityId[] = [];
+  const asks: CityId[] = [], grays: CityId[] = [];
+  /** both cities are asked for their gray drawings, and for nothing of the figures on the page */
+  const onlyGray = async (what: string) => {
+    if (asks.length) fail(what);
+    grays.length = 0;
+    await new Promise((r) => setTimeout(r, 10000)); // (an unanswered one is asked again within 8 s)
+    if (asks.length) fail(what);
+    if (!grays.includes(VIEW) || !grays.includes(BESIDE)) fail(`${what}: and no gray bubbles either`);
+  };
   setDemandQueries({
+    firstModes: async (_p: PurposeFilter, id: CityId) => { grays.push(id); return null; },
     cityCells: () => new Promise(() => {}),
     cellModes: async (_p: PurposeFilter, id: CityId) => { asks.push(id); return { version: view.version, day: view.day }; },
     legsKey: () => "", bubblesDone() {},
@@ -351,14 +398,40 @@ for (const city of [VIEW, BESIDE]) {
   asks.length = 0;
   numberedAt.value++;
   display.value = { ...display.peek(), dayShown: "saturday" };
-  if (asks.length || cityBubbles.size) fail("The new game asked for the old game's bubbles");
+  await onlyGray("The new game asked for the old game's bubbles");
   figuresKept.value++;
   if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("Demand kept the figures but the map stayed empty");
   asks.length = 0;
   numberedAt.value++;
-  if (asks.length || cityBubbles.size) fail("A second game inherited kept figures");
+  await onlyGray("A second game inherited kept figures");
   demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: { ...view, version: view.version + 1 } }));
   if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("New figures never reached the map");
+
+  // A game's kept result can show before its lines are numbered: its network's arrival says whose figures they are.
+  const { DemandClient } = await import("../workers/demandClient");
+  const { keyOf, serviceFromSnapshot } = await import("../workers/demandClientCores");
+  const { holdForGameLoad, loadComplete } = await import("./loading");
+  const network = (base: number): NetworkSnapshot => ({ version: 1, city: VIEW, stations: [], lines: [], fare: { base, perKm: 0 } });
+  const lax = <T extends object>(o: T): T => new Proxy(o, { get: (t, k) => (k in t ? t[k as keyof T] : () => {}) });
+  const open = async (arrives: NetworkSnapshot) => {
+    const svc = serviceFromSnapshot(network(1));
+    holdForGameLoad();
+    asks.length = 0;
+    numberedAt.value++;
+    await onlyGray("Figures drawn before anything said they are this game's");
+    const page = Object.assign(Object.create(DemandClient.prototype) as object, {
+      status: "ready", lastKey: "", version: 0, hold: null, waiting: null, inHand: null, log: [],
+      cache: lax({ early: { svc, key: keyOf(svc), shown: true }, loadKey: null, cacheOn: true, cacheShown: () => true }),
+      packs: lax({ ahead: null }), pub: lax({ netWorld: new WeakMap(), uncovered: [], pushed: new Map() }), bars: lax({ job: null }),
+      levels: lax({}), asides: lax({}), memCtrl: lax({}),
+    }) as unknown as InstanceType<typeof DemandClient>;
+    page.submitNetwork(arrives);
+    loadComplete();
+  };
+  await open(network(2));
+  await onlyGray("Another network's kept figures were taken for this game's");
+  await open(network(1));
+  if (!asks.includes(VIEW) || !asks.includes(BESIDE)) fail("No bubbles over a kept result shown before the game's lines were numbered");
   display.value = { ...display.peek(), commuters: false };
 
   // One cell is one disc. Transfer the arrays as the worker does so a second visit catches detached buffers.
@@ -392,7 +465,7 @@ for (const city of [VIEW, BESIDE]) {
       const zero = new Float32Array(1), drive = Float32Array.of(count);
       return { version, day: shownDay.peek(), homeDrive: drive, workDrive: drive, homeRail: zero, workRail: zero, homeWalk: zero, workWalk: zero, homeNone: zero, workNone: zero };
     },
-    legsKey: () => String(version), bubblesDone() {},
+    firstModes: async () => null, legsKey: () => String(version), bubblesDone() {},
   } as unknown as Wired);
   numberedAt.value++;
   nearbyZones.value = [];

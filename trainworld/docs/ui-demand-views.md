@@ -79,10 +79,9 @@ closest pair), the same in the pie, bars, filter swatch and purpose split.
   colour rows show folded (ui-panels.md "Tutorial card") [T-2123, T-2263].
 - **Day** [T-464, T-703]: a Settings choice under the bubbles' Opacity, not on the map; see "Demand
   shown for" in [ui-panels.md](ui-panels.md).
-- **Readiness** [T-143]: while the focused zone has no published result, Homes and Destinations fade
-  (their text only), keeping the stored choice, with "Calculating demand" on hover; while its pack
-  is still loading the hover says "Loading Boston, 37%" [T-149]. Over dead space they say "Nothing
-  modelled here" [T-318].
+- **Readiness** [T-143, T-7914]: the choices work once the opened game is on the map (`mapBlank`), its trips calculated or not
+  (the bubbles are gray until then). Before that, and over dead space, Homes, Destinations and Total fade (their text
+  only), keeping the stored choice; over dead space the hover says "Nothing modelled here" [T-318].
 - **Purpose filter** [T-158, T-192, T-305; `game/purposes.ts`]: a dropdown at the end of the bar (not shown on a phone, which has the settings tab's Purpose choice only [T-2548]):
   All purposes (default), Work, School, Errands, Leisure, Medical, Airports, Attractions, Long trips
   [T-7841]. School and university are one shown purpose everywhere, "School", though the model keeps

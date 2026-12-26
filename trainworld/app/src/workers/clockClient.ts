@@ -22,7 +22,7 @@ import { takeDiagramCities } from "../game/diagramCities";
 import { setInactive } from "../game/inactiveCities";
 import { hiddenZones, setGameStart } from "../game/realms";
 import { home } from "../game/home";
-import { clockStepNow, fitView, holdForGameLoad, loadCannotFinish, markAlive, networkInWithoutTrips, noteClockStep, noteConverting, noteLoad, noteLoadSlot } from "../game/loading";
+import { clockStepNow, fitView, gameStateIn, holdForGameLoad, loadCannotFinish, markAlive, networkInWithoutTrips, noteClockStep, noteConverting, noteLoad, noteLoadSlot } from "../game/loading";
 import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
@@ -1050,7 +1050,7 @@ export class ClockClient {
       this.post({ kind: "chargeShares", seq: s.seq, ...chargeShares(s.before, s.after, s.line, s.paid) });
     }
     // T-2766: rows alone leave the renderer's network as it is until the full state
-    if (!msg.state.rows) this.onState(msg.state);
+    if (!msg.state.rows) { this.onState(msg.state); gameStateIn(); }
     if (!msg.state.rows && this.lastLoad) networkInWithoutTrips(); // T-3851: with trips off, the loaded network is the whole load
   }
 

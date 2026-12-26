@@ -26,7 +26,7 @@
 import { language, t as tr, tSeries } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { computed, effect, signal, untracked } from "@preact/signals";
-import { mapBlank, tripsOff, zoneLoads } from "../game/loading";
+import { gameReady, mapBlank, tripsOff, zoneLoads } from "../game/loading";
 import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, CITIES, type City } from "../game/cities";
 import { shownRealms, zoneShown } from "../game/realms";
@@ -451,9 +451,11 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     points.forEach((p, i) => {
       const [x, y] = toLocal(p.city.center[0], p.city.center[1], a);
       const inactive = isInactive(p.city.id);
-      const c = p.unbuilt ? (p.tier && !inactive ? tierDot[p.tier] : dot) : zoneColour(p.city.id, p.rail, p.walk, p.all, p.none);
+      // (an opened zone whose figures are still to come: its train share is unknown, not 0. One no station reaches never gets any)
+      const unknown = !own && !p.unbuilt && !local.has(p.city.id) && (!demandView.peek() || !gameReady.peek());
+      const c = p.unbuilt ? (p.tier && !inactive ? tierDot[p.tier] : dot) : unknown ? shareUnknown() : zoneColour(p.city.id, p.rail, p.walk, p.all, p.none);
       const outline = p.isOwn ? 2 : 1;
-      const edge = p.unbuilt ? UNBUILT_EDGE : inactive ? outline : edgeOf(outline, p.rail, p.all);
+      const edge = p.unbuilt ? UNBUILT_EDGE : inactive || unknown ? outline : edgeOf(outline, p.rail, p.all);
       let r = Math.sqrt(p.all / (own ? SELECTED_TRIPS_PER_PX2 : TRIPS_PER_PX2)) * zoomScale / pxPerUnit;
       // T-976: a zone not opened is a dot of half the radius it would have, in whole CSS px, at least 2
       // so its 1 px outline leaves some fill; then a quarter bigger (T-1886: beside the opened zones' bubbles it read small)
@@ -592,6 +594,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     loadingZones.value;
     shownRealms.value;
     mapBlank.value;
+    gameReady.value; // (no zone waits in gray for figures any more)
     pickingCities.value;
     tripsOff.value;
     farAreaPerTrip.value;

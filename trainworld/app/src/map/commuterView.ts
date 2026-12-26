@@ -303,8 +303,8 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   /** whether bubbles already shown are the ones the current result, end and purpose would build */
   // (T-2508: while updating, a view of the same version may carry the zone's figures of another solve: a game load's
   // focus pool or an edit's local result put into the result shown before)
-  const isCurrent = (s: ZoneShown, dv: DemandView, end: BubbleEnd, purpose: PurposeFilter, updating: boolean, zone?: CityId) =>
-    !s.base.modes.first && sameResult(s.dv, dv) && s.end === end && s.purpose === purpose && (s.dv === dv || (updating && s.src === legsKey(zone))) && s.base.bubbles.anchor.version === anchor().version;
+  const isCurrent = (s: ZoneShown, dv: DemandView | null, end: BubbleEnd, purpose: PurposeFilter, updating: boolean, zone?: CityId) =>
+    !s.base.modes.first && !!s.dv && !!dv && sameResult(s.dv, dv) && s.end === end && s.purpose === purpose && (s.dv === dv || (updating && s.src === legsKey(zone))) && s.base.bubbles.anchor.version === anchor().version;
   let shown: ZoneShown | null = null;
   let built: Built | null = null;
   const last = new LastBubbles();
@@ -412,14 +412,14 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   };
   /** Zone `id`'s bubbles, wanted for the result, end, purpose and draw anchor chosen now and not on show as such: what is
    * in hand of an earlier result or the other end stands in at once (T-1533, T-1904), and the result's own replace it. */
-  const want = (id: CityId, dv: DemandView, end: BubbleEnd, purpose: PurposeFilter) => {
+  const want = (id: CityId, dv: DemandView | null, end: BubbleEnd, purpose: PurposeFilter) => {
     const s = slotOf(id);
     if (!s) return;
     void s.start(); // (beside the question for its legs)
     const had = s.built?.purpose === purpose && s.shown ? s.built : null;
     const hit = last.get(id, purpose);
-    const have = had?.dv === dv && !had.modes.first ? had.modes
-      : hit && sameResult(hit.dv, dv) && hit.src === legsKey(id) ? hit.modes : null;
+    const have = !dv ? null : had?.dv === dv && !had.modes.first ? had.modes
+      : hit?.dv && sameResult(hit.dv, dv) && hit.src === legsKey(id) ? hit.modes : null;
     if (had && !have && !(s.shown?.end === end && s.shown.bubbles.anchor.version === anchor().version)) void draw(id, had.modes, had, () => s.holds(had));
     let b = cityBubbles.get(id);
     if (!b) {
@@ -490,7 +490,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       drawPick();
     }
     // T-879: do not spawn bubble workers or recolour hidden local bubbles while the city overview is on show
-    if (!d.commuters || !dv || overview || isInactive(focus)) return unwant(focus);
+    if (!d.commuters || overview || isInactive(focus)) return unwant(focus);
     const end = d.commuterEnd;
     // a solve's first estimate, and its refined result once the crowding rounds are done
     const settled = !!dv?.final;
@@ -530,11 +530,12 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const settled = !!dv?.final;
     const purpose = purposeFilter.value;
     anchorVersion.value; // again at a new draw anchor (T-317)
+    numberedAt.value; // (another game: the effect above let go of these)
     demandAskTurn.value; // (T-4501: as the zone in view's)
     const overview = cityOverview.value;
     // the focused zone's own entry is left for the focus change to take over (above)
     for (const id of [...zones.keys()]) if (!ids.includes(id) && id !== focus) dropZone(id);
-    const off = !d.commuters || !dv || overview;
+    const off = !d.commuters || overview;
     for (const id of [...cityBubbles.keys()]) if (id !== focus && (off || !ids.includes(id))) unwant(id);
     if (off) return;
     const end = d.commuterEnd;
@@ -1221,6 +1222,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     // the far end: asked again when the selection or the demand result changes, and summed
     // again for another purpose filter from the answer in hand (T-158)
     const dv = gameDemandView.peek();
+    if (!dv) return; // (a far end now would be the last game's)
     const key = [sel, dv, purpose, anchor().version, flowRetry.peek(), m.noShare]; // the far end is summed again at a new draw anchor (T-317)
     if ((lastFlowKey as unknown[] | null)?.every((v, i) => v === key[i])) return;
     lastFlowKey = key;

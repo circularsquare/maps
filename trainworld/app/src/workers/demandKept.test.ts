@@ -1,6 +1,6 @@
 // docs/demand-runtime.md "Solving clusters" (T-7598, T-7606): which figures an edit keeps, that figures with a hole
 // in them never reach the page, that a city left alone solves nothing by itself (T-7621), and when an edit held behind
-// a whole solve has its zone refined aside (T-7656).
+// a whole solve has its zone refined aside (T-7656); and when the map shows a game being opened (T-7914).
 // Run with: npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts
 
 import type { PopView } from "./demandClusters";
@@ -467,6 +467,31 @@ const clockAt = await import("../game/clock");
   assert(loaded.starts.length === 1, "a new game's zone in view does not wait for the last game's edit to be quiet");
   await after(300);
   assert(loaded.starts.length === 1, "and that edit asks for nothing any more");
+}
+
+// the first game opened in a tab is on the map from its own state, its figures still to come; for a later one the page still
+// holds the last game's, so the map waits for its figures (T-7914)
+{
+  const { choosing, gameLoadSeq, gameStateIn, holdForGameLoad, loadComplete, mapBlank, startGameWait, takeGameLoadHold, viewFiguresIn } = await import("../game/loading");
+  holdForGameLoad(); // (as a page starts: held, no game picked yet)
+  gameLoadSeq.value = 0;
+  startGameWait("a");
+  holdForGameLoad("a");
+  assert(!choosing.peek() && mapBlank.peek(), "nothing shows before the first game's state");
+  gameStateIn();
+  assert(!mapBlank.peek(), "the first game shows from its state, without figures");
+  takeGameLoadHold();
+  loadComplete();
+  holdForGameLoad("a", true);
+  gameStateIn();
+  assert(!mapBlank.peek(), "the same game loaded again stays on the map");
+  takeGameLoadHold();
+  loadComplete();
+  holdForGameLoad("b");
+  gameStateIn();
+  assert(mapBlank.peek(), "a second game stays off the map while its figures are not in");
+  viewFiguresIn();
+  assert(!mapBlank.peek(), "and shows with them");
 }
 
 console.log("demandKept.test.ts: ok");
