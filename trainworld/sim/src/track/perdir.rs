@@ -204,6 +204,11 @@ impl Network {
         self.node_ok(m) && self.is_station(m) && c.abs() >= WAY_COS && self.serves_way(m, c > 0.0)
     }
 
+    /// Another stop node of `s`'s own station, not in `taken`, whose platform serves heading `th` (radians, world frame).
+    pub(crate) fn sister_serving(&self, s: u32, th: f64, taken: &[u32]) -> Option<u32> {
+        self.station_nodes(self.station_of(s)?).iter().copied().find(|&m| m != s && !taken.contains(&m) && self.serves_heading(m, th))
+    }
+
     /// T-3565: the heading (radians, world frame) trains run through station `s` on one-way single
     /// track, a one-way station; None for any other node (a one-track station on double track,
     /// T-3332, is none). T-4770: on any number of tracks that all run the one way (`one_way_piece`), a one-track

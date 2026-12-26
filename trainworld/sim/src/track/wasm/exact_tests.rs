@@ -163,6 +163,48 @@ fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
     assert!(!t.w.net.line_constructed(waits), "its only stop at M is on the blueprint");
     assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
     assert!([l, waits].iter().all(|&l| t.w.net.line_constructed(l)));
+
+    // Switched back from exact stops, a line keeps its stop at a platform in blueprint over save and load, though the
+    // station's other track, constructed and quicker, serves that way.
+    use crate::track::wasm::test_util::{api_rich, at_node, ends, free, node_near};
+    let mut a = api_rich();
+    let k = a.w.net.k_at(0.0);
+    for (x0, x1) in [(0.0, 1500.0), (4500.0, 6000.0)] {
+        assert_eq!(a.add_route(&ends(free(x0, 0.0), free(x1, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    }
+    let (j0, j1) = (node_near(&a, 1500.0, 0.0), node_near(&a, 4500.0, 0.0));
+    let detour = [2100.0, -300.0, 300.0, 0.0, 2700.0, -6.0 * k, 300.0, 0.0, 3300.0, -6.0 * k, 300.0, 0.0, 3900.0, -300.0, 300.0, 0.0];
+    assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &detour, 2, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[], 1, false), 0, "{}", a.issue_text());
+    let [double, single] = [-6.0 * k, 0.0].map(|y| scenes::piece_near(&a, 3000.0, y));
+    assert_eq!([double, single].map(|e| a.w.net.edge_tracks[e as usize]), [2, 1], "premise: a double and a single side by side");
+    assert_eq!(a.set_edge_oneway(single, 3), 0, "{}", a.issue_text());
+    for (x, name) in [(500.0, "P"), (5500.0, "Q")] {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 60, name.into(), scenes::TEMPLATE_SINGLE, 1, x, 0.0), 0, "{}", a.issue_text());
+    }
+    let (p, q) = (scenes::station_named(&a, "P"), scenes::station_named(&a, "Q"));
+    let mut platform = |e: u32, y: f64, py: f64| {
+        assert_eq!(a.add_station_as(3, e, 3000.0, y, 60, "N".into(), scenes::TEMPLATE_SINGLE, 2, 3000.0, py), 0, "{}", a.issue_text());
+        a.last_stations()[0]
+    };
+    let n = platform(double, -6.0 * k, -4.0 * k);
+    platform(single, 0.0, 0.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    // (the first platform pushes the double's south track 6 m out)
+    assert_eq!(a.add_station_as(3, double, 3000.0, -6.0 * k, 60, "N".into(), scenes::TEMPLATE_SINGLE, 2, 3000.0, -14.0 * k), 0, "{}", a.issue_text());
+    let net = &a.w.net;
+    assert!(net.has_blueprint_platforms(n) && net.way_limited(n) && !net.one_way_station(n), "premise: one way constructed, one planned, and the station's other track serves both");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issue_text());
+    assert_eq!(set_exact_runs(&mut a, l, &[p, n, q], &[q, n, p]), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issue_text());
+    let runs = a.w.net.line_runs(l).clone();
+    assert!(runs.iter().all(|r| r.iter().any(|s| s.node == n && s.serves == n && !s.is_pinned())), "premise: both ways stop at the double: {runs:?}");
+    let mut b = api_rich();
+    assert!(b.load(&a.save()));
+    assert_eq!(b.w.net.line_runs(l), &runs, "as saved");
 }
 
 /// T-5249: removing or moving a station platform with stopping lines (simple, exact, one-way stop, terminus,

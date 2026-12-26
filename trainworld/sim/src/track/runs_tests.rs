@@ -919,6 +919,72 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             assert!(a.w.net.line_runs(sl)[1].iter().all(|s| s.serves != n), "rh={right_hand}: run toward P drops N");
         }
 
+        // The same where the station has a stop on each leg: the run that loses its track moves to the other leg's (T-7906),
+        // but not off a platform the player set. A quicker track past the station doesn't tempt it there.
+        for (lost, bypass, pinned) in [(0, false, false), (1, false, false), (0, true, false), (1, true, false), (0, false, true), (1, false, true)] {
+            use crate::track::wasm::test_util::{api_rich_side, at_node, node_near};
+            let tag = format!("rh={right_hand}, run {lost} loses its track, bypass {bypass}, pinned {pinned}");
+            let mut a = api_rich_side(right_hand);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+            assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+            let (j0, j1) = (node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
+            if bypass {
+                assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[], 1, false), 0, "{}", a.issue_text());
+            }
+            let mid = if bypass { 100.0 } else { 0.0 };
+            for y in [mid + 2.0, mid - 2.0] {
+                assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[2400.0, y, 300.0, 0.0, 3600.0, y, 300.0, 0.0], 1, false), 0, "{}", a.issue_text());
+            }
+            let [ep, eq, north, south] = [(500.0, 0.0), (5500.0, 0.0), (3000.0, mid + 2.0), (3000.0, mid - 2.0)].map(|(x, y)| scenes::piece_near(&a, x, y));
+            assert_ne!(north, south, "premise: two parallel single tracks");
+            assert_eq!(a.add_station_as(2, ep, 500.0, 0.0, 60, "P".into(), scenes::TEMPLATE_SINGLE, 1, 500.0, 0.0), 0, "{}", a.issue_text());
+            assert_eq!(a.add_station_as(2, eq, 5500.0, 0.0, 60, "Q".into(), scenes::TEMPLATE_SINGLE, 1, 5500.0, 0.0), 0, "{}", a.issue_text());
+            assert_eq!(a.add_station_as(3, north, 3000.0, mid, 60, "N".into(), scenes::TEMPLATE_SIDE, 2, 3000.0, mid), 0, "{}", a.issue_text());
+            let (p, q, n) = (scenes::station_named(&a, "P"), scenes::station_named(&a, "Q"), scenes::station_named(&a, "N"));
+            let nodes = a.w.net.station_nodes(a.w.net.station_of(n).unwrap()).to_vec();
+            assert_eq!(nodes.len(), 2, "premise: one station, a stop on each track");
+            let other = nodes[usize::from(nodes[0] == n)];
+            for m in [n, other] {
+                assert_eq!(a.set_edge_oneway(a.w.net.anchor_of(m).unwrap().0, 3), 0, "{}", a.issue_text());
+            }
+            assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+            let at_n = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|r| r.iter().find(|s| s.serves == n).map(|s| s.node));
+            assert_eq!(at_n(&a), [Some(n); 2], "{tag}: premise: both runs stop on one track");
+            if pinned {
+                let stop = *a.w.net.line_runs(l)[lost].iter().find(|s| s.serves == n).unwrap();
+                // (off, then on again as the player's pick)
+                for _ in 0..2 {
+                    assert_eq!(a.platform_stop(l, n, stop.side as u32, stop.place.unwrap() as u32), 0, "{tag}: {}", a.issue_text());
+                }
+                assert_eq!(at_n(&a), [Some(n); 2], "{tag}: premise: both runs still stop there");
+                assert!(a.w.net.line_runs(l)[lost].iter().any(|s| s.node == n && s.is_pinned()), "{tag}: premise: the player set it: {:?}", a.w.net.line_runs(l));
+            }
+            let track = a.w.net.anchor_of(n).unwrap().0;
+            let way = |a: &TrackApi, e: u32| {
+                let net = &a.w.net;
+                let eastward = net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize];
+                if eastward == (lost == 1) { 1 } else { 2 }
+            };
+            if bypass {
+                // all three tracks one way at once leaves no way back; the line gets its route once the others run both ways
+                let edges = [track, a.w.net.anchor_of(other).unwrap().0, scenes::piece_near(&a, 3000.0, 0.0)];
+                let ways = edges.map(|e| way(&a, e));
+                assert_eq!(a.set_edges_oneway(&edges, &ways), 0, "{tag}: {}", a.issue_text());
+                assert!(a.w.net.line_broken[l as usize], "{tag}: premise: no way back");
+                assert_eq!(a.set_edges_oneway(&edges[1..], &[3, 3]), 0, "{tag}: {}", a.issue_text());
+            } else {
+                assert_eq!(a.set_edge_oneway(track, way(&a, track)), 0, "{tag}: {}", a.issue_text());
+            }
+            let mut want = [Some(n); 2];
+            if !pinned {
+                want[lost] = Some(other);
+                assert!(!a.w.net.line_broken[l as usize], "{tag}: {:?}", a.w.net.check_line(l));
+            }
+            assert_eq!(at_n(&a), want, "{tag}: {:?}", a.w.net.check_line(l));
+        }
+
         // Stored both-ways stop (detour) on a one-way station survives adding a stop, track edit elsewhere, and save/load;
         // shift-clicking it drops the slower run.
         let mut det = scenes::double_line();

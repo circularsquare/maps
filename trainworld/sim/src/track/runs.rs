@@ -898,7 +898,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
             if nodes.iter().any(|&m| m != st && order.contains(&m) && net.serves_heading(m, th)) {
                 return None;
             }
-            nodes.iter().copied().find(|&m| m != st && !taken.contains(&m) && net.serves_heading(m, th))
+            net.sister_serving(st, th, taken)
         })?;
         if !taken.contains(&m) {
             taken.push(m);
@@ -1211,9 +1211,9 @@ fn shared_order_differs(runs: &Runs) -> bool {
     out != back
 }
 
-/// Drop any middle unpinned one-way stop from a run its station no longer serves (open simple lines where both runs
-/// stop at the station's own node). Never drops both copies.
-pub(crate) fn drop_unserved_one_way(
+/// Where both runs of an open simple line stop at one node between its ends and it no longer serves one of them, move
+/// that run's stop to the station's other node serving its way, else drop it. Pinned stops stay.
+pub(crate) fn move_unserved_one_way(
     net: &Network,
     runs: &mut Runs,
     stops: &[u32],
@@ -1225,7 +1225,8 @@ pub(crate) fn drop_unserved_one_way(
     }
     let (first, last) = (stops[0], stops[stops.len() - 1]);
     for &st in &stops[1..stops.len() - 1] {
-        if st == first || st == last || !net.node_ok(st) || !net.one_way_station(st) {
+        // (blueprint: a line switched back from exact stops, where the player picked a platform still to be constructed)
+        if st == first || st == last || !net.node_ok(st) || !(net.one_way_station(st) || net.way_limited(st) && !net.has_blueprint_platforms(st)) {
             continue;
         }
         let Some(rs0) = runs[0].iter().find(|s| s.serves == st && s.node == st).copied() else { continue };
@@ -1240,12 +1241,19 @@ pub(crate) fn drop_unserved_one_way(
                 paths.is_some_and(|ps| !ps[r].is_empty() && net.path_runs(ps[r]) && !path_stands(net, ps[r], st))
             }
         };
-        let d0 = should_drop(0, rs0);
-        let d1 = should_drop(1, rs1);
-        if d0 && !d1 {
-            runs[0].retain(|s| !(s.serves == st && s.node == st));
-        } else if d1 && !d0 {
-            runs[1].retain(|s| !(s.serves == st && s.node == st));
+        let r = match (should_drop(0, rs0), should_drop(1, rs1)) {
+            (true, false) => 0,
+            (false, true) => 1,
+            _ => continue,
+        };
+        // (asked with no side: the kept stop's stored one is from before the edit)
+        let taken: Vec<u32> = stops.iter().copied().chain(runs.iter().flatten().map(|s| s.node)).collect();
+        if let Some(m) = net.unserved_heading(RunStop::auto(st)).and_then(|th| net.sister_serving(st, th, &taken)) {
+            for s in runs[r].iter_mut().filter(|s| s.serves == st && s.node == st) {
+                (s.node, s.side, s.place) = (m, EXACT_ONLY, None);
+            }
+        } else {
+            runs[r].retain(|s| !(s.serves == st && s.node == st));
         }
     }
 }
@@ -1269,7 +1277,7 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
         return None;
     }
     let mut cleaned = runs.clone();
-    drop_unserved_one_way(net, &mut cleaned, stops, exact, paths);
+    move_unserved_one_way(net, &mut cleaned, stops, exact, paths);
     let hint = paths
         .filter(|[p0, _]| net.path_runs(p0))
         .map_or(PathHint::Search(view.into()), |[p0, p1]| {

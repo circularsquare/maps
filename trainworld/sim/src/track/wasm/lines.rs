@@ -1580,8 +1580,7 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
     let node = match net.unserved_heading(kept) {
         Some(th) if !net.serves_heading(station, th) => {
             let taken: Vec<u32> = d.stops.iter().copied().chain(d.runs.iter().flatten().map(|s| s.node)).collect();
-            let sid = net.station_of(station)?;
-            net.station_nodes(sid).iter().copied().find(|&m| m != station && !taken.contains(&m) && net.serves_heading(m, th))?
+            net.sister_serving(station, th, &taken)?
         }
         _ => station,
     };

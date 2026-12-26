@@ -417,7 +417,7 @@ impl TrackWorld {
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !off { continue; }
             }
-            crate::track::runs::drop_unserved_one_way(net, &mut d.runs, &d.stops, d.exact, None);
+            crate::track::runs::move_unserved_one_way(net, &mut d.runs, &d.stops, d.exact, None);
             let Some((mut runs, ())) = route_once(&d) else {
                 if why == Why::Bridged {
                     let old_runs = d.runs.clone();
