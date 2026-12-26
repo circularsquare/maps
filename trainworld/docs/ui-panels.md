@@ -233,8 +233,8 @@ wide so a longer date moves nothing [T-1868].
   when a unit runs over [T-6202].
   **"Calculation 1 day behind"** ("Calculation 3 days behind") takes the tag's place when a whole game
   day or more has passed since the oldest edit no solve's final covers yet (`demandBehindFrom`) while
-  some figures in play still miss it: a line reading "calculating...", or the zone
-  in view recomputing [T-2409]. Lines whose local result is in count for nothing [T-1733, T-2410]. While the
+  a line is in `linesPending` or the zone in view is recomputing [T-2409]. A line stops contributing
+  to `behindDays` at its local result, even if its label stays up for intercity trips [T-1733, T-2410, T-7857]. While the
   edit changes the zone in view's figures the split is faded, the figures held [T-232]; a zone the edit
   does not touch, or whose cluster is already done, keeps its split unfaded. The split's hover ends
   "(calculating trips…)" in the same cases. A city loading later shows "Loading data" with a thin bar
@@ -322,18 +322,18 @@ wide so a longer date moves nothing [T-1868].
   comma key slows and the period key speeds up by one step (`clock.stepSpeed`, `main.ts`; listed in Help; held, they keep stepping every 90 ms at most [T-3717]). **Click the speed** for the slider [T-1664, T-3717];
   the speed stays until changed (not saved with the game). Replaced the 1x, 4x, 16x buttons; Settings > Game "Use legacy time speed controls" (remembered in the browser, T-3765; on for a browser with no stored settings and no saved game, off for one that has played before without choosing, T-3847) brings them back: pause, 1x, 4x and a third button showing the speed as text (a click runs it, a double click opens the slider), with the comma and period keys still stepping.
   **While the player's edits are not yet in the figures** the clock runs no faster than 4x [T-1665,
-  `demandCapped` in `game/lineFigures.ts`]: after an edit, until every line it changed has its riders
-  again (each reads "calculating..." meanwhile: its cluster's local result, or the
-  solve's end), and after an edit no line's riders follow (fares, a station link or building, a line
-  removed or stopped running, an undo), until the whole solve's final; and while a load the network waits on is going
-  (a game's, a zone a station has just reached). The rule is the same wherever the camera is
+  `demandCapped` in `game/lineFigures.ts`]: after an edit, until every changed line leaves
+  `linesPending` at its cluster's local result or, if there is none, the whole result.
+  On an intercity edit the "calculating trips…" label (`linesCalculating`) stays until the whole
+  result [T-7857]. After an edit no line's riders follow (fares, a station link or building, a line
+  removed or stopped running, an undo), the cap holds until the whole solve's final. It also holds while
+  the network waits for a game or a zone a station has just reached to load. The rule is the same wherever the camera is
   [T-2622]: nothing the view alone starts caps (a pack opened on a pan, the zone in view refined from
   rough, the zone in view solved first), and nor does a whole solve with no edit in it (a load's after
   the clock starts, a cached result's network solved again). The chosen speed's button is dimmed,
   its hover says the clock is held at 4x while demand updates and then returns to the chosen speed, and
   the cap lifts by itself; the status tag shows all the while it holds [T-1790].
-  A new line still "calculating..." holds
-  the cap until its riders land, after quiet edits too [T-2409]. The cap is never lower
+  A new line in `linesPending` holds the cap after quiet edits too [T-2409]. The cap is never lower
   than 4x (Anita, 2026-11-04).
   Demand that stopped (its notice) caps nothing. **A quiet edit does not cap** [T-1803,
   `game/editCap.ts`]: a train count or headway change at a level not in force on that line now, or by

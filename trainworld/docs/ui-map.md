@@ -1164,6 +1164,8 @@ those who got on, less the load carried on.
 
 ## Hover tags on the network
 
+On the map and diagram, daily riders and money stay visible under one “calculating trips…” label while any line counted there still awaits its edit’s local city result or full intercity result [T-7857].
+
 - **Track** [T-157, T-526, `map/trackHover.ts`]: with the select tool or a build tool, the pointer on
   a line or track shows a tag at once saying what the track display draws there. Line: the line's
   bullet, then its name, on one row [T-2007]; under it, in every track view, "41,200 riders per
@@ -1190,13 +1192,13 @@ those who got on, less the load carried on.
   here" where the limit is shown [T-1271]; in the Profit view the first rows are the stretch's
   "Fares cover 64% of costs" (the share on its colour), "Profit −$280k per day" (the day shown's phrase), "−$512k per km",
   "Fares $400k", "Running trains −$590k" and "Upkeep −$90k", negative money red; on bare track "No
-  trains run here" and "Upkeep −$40k per day"; "Calculating demand" before the first answer or while a line on it has no figures [T-2420, T-2440]; and last, over bare track only, every line using the track as
+  trains run here" and "Upkeep −$40k per day"; "Calculating trips" before the first answer or while a line on it has no figures [T-2420, T-2440]; and last, over bare track only, every line using the track as
   line bullets, in the save's order, wrapping (over a line the tag is that line's alone, its bullet
   heading it [T-2007, T-2387]) (the markup and CSS of
   the `Chip` in `ui/widgets.tsx`, built as plain DOM by `lineBullets`; no row when none runs
   there) [T-532, T-559]. A planned line adds
   "Not running yet", an inactive one "Inactive because it stops in {city}" (T-7505), a broken one "Not running"; before the first solve the traffic view says
-  "Calculating demand". The tag follows the pointer along the track; leaving, pressing, dragging or
+  "Calculating trips". The tag follows the pointer along the track; leaving, pressing, dragging or
   zooming hides it. It follows the pick order: with the select tool, bubbles, capacity tags and
   handles above the network keep it hidden, except on a line, station or train, which come before
   the bubbles [T-1515], and inside a station ridership circle [T-1448]; with a build tool it sits above the pointer, clear of

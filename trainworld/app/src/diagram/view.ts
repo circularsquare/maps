@@ -56,7 +56,8 @@ import { purposeBeforeTrips } from "../game/tripText";
 import { forecast } from "../game/format";
 import { activeCity } from "../game/cities";
 import { zoneAt } from "../game/zones";
-import { complexTip, type TipLine } from "../map/networkTips";
+import { complexTip, withPending, type TipLine } from "../map/networkTips";
+import { linesCalculating } from "../game/lineFigures";
 import { dailyRiders } from "../map/trackHover";
 import { lineNameRow } from "../map/trackTagRows";
 import { sortLines } from "../game/placeLineOrder";
@@ -606,7 +607,8 @@ function lineTag(l: LineInput, s: Shown, drawn: number, at: number): TipLine[] {
   if (status === "inactive") return [name, inactiveText(world.peek()!, l)];
   if (status === "broken") return [name, t("trackHover.notRunning")];
   const dv = demandView.peek();
-  if (!dv) return [name];
+  const out = [name, ...withPending([], [l])];
+  if (!dv) return out;
   // the stretch: the stops the line has made up to the last node passed, less one
   const gl = s.graph.lines[s.d.lineOf[drawn]], c = s.d.chainAt[drawn][at] ?? 0;
   // T-3409: a run of a line cut to the chosen cities counts from its first stop's place in the line
@@ -615,9 +617,11 @@ function lineTag(l: LineInput, s: Shown, drawn: number, at: number): TipLine[] {
   k = Math.max(0, Math.min(l.stops.length - 2, k));
   const purpose = purposeFilter.peek();
   const day = dailyRiders(dv, l.id, l.stops, k, purpose);
-  if (day === null) return [name];
+  if (day === null) return out;
   const count = t("trackHover.riders", { n: day < 0.5 ? "0" : forecast(day), when: shownDayPhrase.peek() });
-  return purpose === "all" ? [name, count] : [name, count, t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) })];
+  out.push(count);
+  if (purpose !== "all") out.push(t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) }));
+  return out;
 }
 
 export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void {
@@ -640,9 +644,9 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   /** whether the view was panned, zoomed or the selection changed since it opened: only then does
    * going back move the map */
   let moved = false;
-  let tagShown = false;
+  let tagAt: [number, number] | null = null;
   const hideTag = () => {
-    if (tagShown) (tag.style.display = "none"), (tagShown = false);
+    if (tagAt) (tag.style.display = "none"), (tagAt = null);
     if (hot >= 0) (hot = -1), draw();
     if (ghostHot) (ghostHot = null), draw();
   };
@@ -1294,14 +1298,17 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
       if (l) lines = [lineNameRow(l)];
     }
     if (!lines) {
-      if (tagShown) (tag.style.display = "none"), (tagShown = false);
+      if (tagAt) (tag.style.display = "none"), (tagAt = null);
       return;
     }
     tagLines(tag, lines);
     tag.style.display = "";
     tag.style.transform = `translate(${Math.round(px + TAG_OFFSET_PX)}px, ${Math.round(py + TAG_OFFSET_PX)}px)`;
-    tagShown = true;
+    tagAt = [px, py];
   };
+  linesCalculating.subscribe(() => {
+    if (tagAt) hover(...tagAt);
+  });
   const click = (px: number, py: number) => {
     const s = shown;
     if (!s) return;

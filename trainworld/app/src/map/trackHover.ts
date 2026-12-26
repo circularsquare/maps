@@ -29,7 +29,8 @@ import { markAt, markTip } from "./gradeMarks";
 import { hoverHeld } from "../game/blurHold";
 import { live } from "./live";
 import { levelAtStart, type NetworkBuffers } from "./networkTypes";
-import { circleTip, stationTip, trainTip, upgradeTip, type TipLine } from "./networkTips";
+import { circleTip, stationTip, trainTip, upgradeTip, withPending, type TipLine } from "./networkTips";
+import { linesCalculating } from "../game/lineFigures";
 import { busLineTip, busStopTip } from "./busLayer";
 import { busPlaceOf } from "../game/busLinks";
 import type { Overlay } from "./overlay";
@@ -98,15 +99,14 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
   if (status === "inactive") return [name, inactiveText(w!, l!)];
   if (status === "broken") return [name, t("trackHover.notRunning")];
   if (!l) return [name];
-  // T-1907: the riders in every track view; outside Traffic a tag without them says nothing of demand
-  if (!dv) return traffic ? [name, t("trackHover.calculating")] : [name];
   const k = n.lines.stretch ? n.lines.stretch[i] : -1;
   const purpose = purposeFilter.peek();
   const day = dailyRiders(dv, l.id, l.stops, k, purpose);
-  if (day === null) return traffic ? [name, t("trackHover.calculating")] : [name];
+  if (day === null) return [name, ...withPending(traffic ? [t("trackHover.calculating")] : [], [l])];
   const count = t("trackHover.riders", { n: day < 0.5 ? "0" : forecast(day), when: shownDayPhrase.peek() });
   // the purpose filter (T-158) says what it counted
-  const out: TipLine[] = purpose === "all" ? [name, count] : [name, count, t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) })];
+  const out = [name, ...withPending([count], [l])];
+  if (purpose !== "all") out.push(t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purpose) }));
   if (!traffic) return out;
   // T-2007: the stretch's average load, every purpose's riders against the day's trips at the rated load
   const st = w?.lineStats[l.id];
@@ -163,7 +163,7 @@ function busRows(ov: Overlay, w: WorldView, line: number, px: number, py: number
     const v = ov.renderer.buses.speedAt(ov, px, py, line);
     out.push(v !== null ? factRow(trainSpeedFact(v, ferry ? "boat" : "bus")) : t("trackHover.noVehicles", { vehicles }));
   }
-  return out;
+  return withPending(out, [l]);
 }
 
 /** The tag's lines at a point (CSS px in the map), or null: what the current track display draws
@@ -256,7 +256,7 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   const on = linesOn(w, hit.edge);
   const money = d.trackColour === "profit" ? profitRows(ov, hit.edge, px, py, edgeVehicles(w, hit.edge)) : [];
   if (on.length) {
-    return [...money, ...edgeRiders(n, hit.edge, on), ...facts, lineBullets(on)];
+    return [...withPending([...money, ...edgeRiders(n, hit.edge, on)], on), ...facts, lineBullets(on)];
   }
   return !w && lineOnEdge(n, hit.edge) ? [...facts, t("trackHover.lineRuns")] : [...money, ...facts];
 }
@@ -531,6 +531,7 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
   effect(() => {
     world.value;
     demandView.value;
+    linesCalculating.value;
     display.value;
     purposeFilter.value;
     selection.value;

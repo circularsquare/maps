@@ -40,7 +40,7 @@ import { lineMoneyTip, Money } from "./MoneyText";
 import { locateLine } from "./locate";
 import { byNear, linesFind, linesFindOpen, ListFind, ListFindButton, MoreRows, nameHas, natural, Near, ScopeToggle, useRowLimit } from "./listParts";
 import { normalise } from "../game/nameMatch";
-import { linesPending, pendingLabel, type PendingKind } from "../game/lineFigures";
+import { linesCalculating, linesPending, pendingLabel, type PendingKind } from "../game/lineFigures";
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
 import { vehicleOf } from "../game/vehicle";
 import { lineTypeRank } from "../game/placeLineOrder";
@@ -533,6 +533,7 @@ export function LinesTab() {
   if (!w || !listed || !sc || !meta || !groupData || !filtered) return null;
   const tod = today.value;
   void todayService.value;
+  void linesCalculating.value;
   void demandView.value; // (read in `lineRow`, not held here: rows kept from an earlier draw keep this scope, T-7423)
   const figures = new Map<string, Figures>();
   // Lazy per-line figures; stay untracked so reading world/moneyState does not subscribe LinesTab to edits.

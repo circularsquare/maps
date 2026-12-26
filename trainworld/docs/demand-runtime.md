@@ -514,8 +514,11 @@ read through its old route nodes, mapped from the network they were made on to t
 (`solve.ids`), never through the networks between (`Kept`, demandWorkerNet.ts). Each is sent as a cluster result marked `local`, its cities the touched zones, after
 those zones' subzone sums (marked `local`, kept apart on the page until the whole solve's of the same
 round are all in, T-2532), so their bubbles follow the figures: the page
-puts its lines (not one shown at other fares, T-3303), their stations and those zones' views in (never the market's own figures) and
-clears the lines' pending label ("calculating...", ui-inspectors.md). **Period by period** (T-2624, notes/T-2624.md): each period runs through two crowding rounds first (`EARLY_ROUND = 2`, T-2879) and sends that
+puts its lines (not one shown at other fares, T-3303), their stations and those zones' views in (never the market's own figures).
+At the completed local result those lines leave `linesPending`, releasing their clock and payment holds and
+ending their contribution to `behindDays`. On an intercity edit they stay in `linesCalculating` and keep the
+"calculating trips…" label until the whole result arrives [T-7857, ui-inspectors.md].
+**Period by period** (T-2624, notes/T-2624.md): each period runs through two crowding rounds first (`EARLY_ROUND = 2`, T-2879) and sends that
 early result as each period finishes (the page shows it without clearing the pending label or settling `cityVersion`),
 then refines through round 3, the market window and the capacity fit to the final. Each period's result goes as its period is solved, the periods whose trains an hour changed
 on one of the cluster's lines first (an edit's trains can change nothing at a level, a line at its most trains an
@@ -525,8 +528,8 @@ the last (`localStep`, workers/demandSteps.ts): the cluster's lines take the sol
 period keeps the figures shown before the first step, except on a line the edit changed (its stops, trains or
 cars), where it gets the change of its level's solved periods in proportion, gaining at most as many riders an hour as
 they did (T-7419); riders a day and boardings by stop are
-summed from the periods and the lines' stations move by their change. Zones, purposes, bubbles and the pending
-label wait for the last step, which is the local result above to the bit. A worker then waits for the page's `whole`, sent 8 s after the
+summed from the periods and the lines' stations move by their change. Zones, purposes and bubbles wait for
+the last step, which is the completed local result above. A worker then waits for the page's `whole`, sent 8 s after the
 local results are shown, or at once when a worker solves nothing locally, so an edit following
 within that time is solved locally too; the whole solves follow as above and replace everything.
 **A city edit ends at its local result** (T-2188, notes/T-2188.md): an edit is an

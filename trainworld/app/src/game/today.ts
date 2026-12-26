@@ -14,7 +14,7 @@ import { stationsById, world } from "./world";
 import { queryClock } from "../workers/clockClient";
 import { accountVersion, type CrowdedStretch } from "./boarding";
 import { demandView, type DemandView } from "./demand";
-import { linesPending, type PendingKind } from "./lineFigures";
+import { linesCalculating, linesPending, type PendingKind } from "./lineFigures";
 import { sameNumbers } from "../same";
 import { lineRunningADay } from "./profitEstimate";
 import { clockTime } from "./format";
@@ -236,11 +236,11 @@ export const profitKnown = (l: LineInput) => {
   return hasTrains(l) && !!dv && (dv.lines.has(l.id) || !linesPending.value.has(l.id));
 };
 
-/** T-2658: why a line's riders show as being worked out: its change not yet solved (`linesPending`), or
+/** T-2658: why a line's riders show as being worked out: its change not yet solved (`linesCalculating`), or
  * solved with riders the boarding account has not counted yet (seconds on a big game: the figure would
  * read 0 meanwhile), "build" when it has no counts at all. Undefined once its figures show. */
 export function pendingOf(l: LineInput): PendingKind | undefined {
-  const k = linesPending.value.get(l.id);
+  const k = linesCalculating.value.get(l.id);
   if (k) return k;
   const d = today.value.get(l.id);
   if (d && d.riders >= 1) return undefined;

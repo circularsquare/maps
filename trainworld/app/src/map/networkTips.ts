@@ -27,24 +27,38 @@ import type { Overlay } from "./overlay";
 import { circleColour, circleColours, circleList, stationCircles, type Circle } from "./stationCircles";
 import { factRow, lineBullet, lineBullets } from "./trackTagRows";
 import { shapeOf } from "../game/lineShapeState";
-import { linesAtMap } from "../game/world";
+import { linesAtMap, world } from "../game/world";
+import { linesCalculating, pendingLabel } from "../game/lineFigures";
 import { headingOnScreen } from "./stopHeading";
 import { profileRun } from "./profiles";
 
 /** A line of a tag: plain text, or a row built as DOM. */
 export type TipLine = string | HTMLElement;
 
+export function withPending(rows: TipLine[], lines: readonly LineInput[]): TipLine[] {
+  const calculating = linesCalculating.peek();
+  if (!calculating.size || rows.includes(t("trackHover.calculating"))) return rows;
+  for (const l of lines) {
+    const kind = calculating.get(l.id);
+    if (kind) return [Object.assign(document.createElement("div"), { className: "muted", textContent: pendingLabel(kind) }), ...rows];
+  }
+  return rows;
+}
+
 /** A ridership circle's riders (T-482, T-722, T-1448), as the station ridership choice counts: under
  * Total its entries and transfers apart, each after a dot in its end colour, and the total after a
  * dot in the circle's own, between them (T-1531). The circles count every
  * purpose, whatever the purpose filter says. */
-function circleLines(c: Pick<Circle, "riders" | "transfers">): TipLine[] {
+function circleLines(c: Pick<Circle, "station" | "riders" | "transfers">): TipLine[] {
   const m = display.peek().stationUse, day = shownDayPhrase.peek(), col = circleColours();
   const out: TipLine[] = m === "total"
     ? [part(circleColour(c.transfers / c.riders, col), t("networkTips.riders", { n: forecast(c.riders), when: day })), part(col.entries, t("networkTips.entries", { n: forecast(c.riders - c.transfers) })), part(col.transfers, t("networkTips.transfers", { n: forecast(c.transfers) }))]
     : [part(m === "origins" ? col.entries : col.transfers, t("networkTips.use", { mode: m, n: forecast(c.riders), when: day }))];
   if (purposeFilter.peek() !== "all") out.push(t("networkTips.allPurposes"));
-  return out;
+  const w = world.peek();
+  if (!w || !linesCalculating.peek().size) return out;
+  const at = linesAtMap(w);
+  return withPending(out, membersOf(complexes.peek(), c.station).flatMap((id) => at.get(id) ?? []));
 }
 
 /** A tag row: a dot in a circle's colour, then its count. */

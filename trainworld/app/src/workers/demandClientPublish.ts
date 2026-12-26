@@ -720,7 +720,7 @@ export class DemandClientPublish {
           if (this.h.asides.frefine && c.cities.includes(this.h.asides.frefine) && !kept) this.h.asides.endFocus();
         }
         // T-1733: its lines' riders are worked out (a local result's too, longer trips as last solved)
-        linesSettled(fresh.map((l) => l.id), this.netWorld.get(s.svc) ?? -1);
+        linesSettled(fresh.map((l) => l.id), this.netWorld.get(s.svc) ?? -1, !!c.local && !s.endLocal);
         if (c.local) {
           const first = s.localShownAt === undefined;
           s.localShownAt ??= performance.now();

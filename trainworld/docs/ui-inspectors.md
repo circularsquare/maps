@@ -151,7 +151,7 @@ purpose filter the purpose drawn is ringed in the bar.
   shows, then counts up to it over 2.4 s, fast at first and slowing to the end; the hover always
   gives the real figure.
   **A line whose riders are being worked out again after an edit** keeps a riders figure
-  with a small label above it [T-2392], "calculating..." [T-2678], both for a line that has just started running
+  with a small label above it [T-2392], "calculating trips…" [T-2678], both for a line that has just started running
   (its blueprint constructed, or new) and for one already running whose stops, service or times changed (a train
   count, say, or track moved under it [T-2622]). The figure is the last there is
   [T-2678, `pendingRiders` in game/today.ts]: its count now; else its last count while the line exists
@@ -162,14 +162,11 @@ purpose filter the purpose drawn is ringed in the bar.
   workers/clockWorked.ts]: a half-done answer never shows or books a dip or a jump. A new line has nothing settled: it shows and
   is paid the fares of the riders it shows at each stage [T-4615]. With none,
   for a line that never had riders, the label stands alone. A group's row takes the label of its
-  lines, "calculating..." first, and adds up the figures its rows show. The line inspector's counts
+  lines, "calculating trips…" first, and adds up the figures its rows show. The line inspector's counts
   block shows the same figure with its other figures, the label at the right of its heading and the
-  purpose split hidden. The label stays
-  until the riders that count the change land: its cluster's local result after the
-  edit (T-1733, intercity lines too; their longer trips as last solved, or for an edit of 20 minutes'
-  run or more those in a window of zones around it re-solved, T-1735; its steps period by period before it,
-  T-2624, keep the label) or the whole final [T-1665,
-  `game/lineFigures.ts`], and only a result solved for a network made after the change [T-2658]: each
+  purpose split hidden. The local result releases the clock and fare holds. The label stays until
+  the local result for a city edit or the whole result for an intercity edit [T-7857,
+  `game/lineFigures.ts`]. Only a network made after the change counts [T-2658]. Each
   network demand is given carries the world version it was made at (`networkWorld`, and `finalWorld`
   for the whole final shown, in game/demand.ts), and the label stays while the result shown is older
   than the change, so an earlier edit's solve finishing first (the edit waits for it, T-1734) never
