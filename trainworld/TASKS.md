@@ -714,11 +714,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-25, after the gap tour: 'let trains run both ways there' is a poor hint, since often the track should be flipped. She wants it to send the player to the Direction view to see the problem.
   - Goal: A line broken by one-way track suggests changing track direction in Direction view
   - Other: Plan: notes/T-7862.md; must be in 0.5.2
-- T-7863 [P2] {L:track-rework} {waits:Anita} Exact stops on a loop refuse waypoints and add stops
+- T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and add stops
   - Need from Anita: a yes to R48's added words (landing 2 only)
   - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and clicking a 4th stop adds a 5th and runs the loop twice. A stop is matched where the train first passes the station, even on the wrong track, and a click past an end keeps the old end's stop both ways.
   - Goal: On her save the waypoint goes in, and a click adds only the stop clicked, with the loop run once
   - Other: notes/T-7863-plan.md; after 0.5.2 unless she says otherwise
+- T-7864 [P2] {L:track-rework} An exact line's ends are where its trains turn
+  - Context: javer 12-25: a terminus badge stands on a station the line runs past, and line names use it. The page takes the first and last stop of the outward run as the ends, and on an exact line that split depends on which stops were clicked first. Same trains, four click orders, four pairs of ends.
+  - Goal: The same exact line shows the same ends however its stops were clicked, in names, on the diagram and as stop 1
+  - Other: notes/T-7864.md; plan to be written by the track lead
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
