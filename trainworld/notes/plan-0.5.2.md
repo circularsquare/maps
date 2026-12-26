@@ -37,22 +37,24 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7836 | Test tour of the detour work, for Anita | done: she tried the gap tour ("all seem fine") and Poland ("seems fine"); the rest is optional |
 | T-7738 | Small edits on huge games answer sooner | landing 1 in; 2 starts when T-7848 is on master (both change service/build.rs), 3 after it |
 | T-7727 | The same edit builds the same crossovers everywhere: stops, waypoints, turned ends, panel, Edit stops | landing 1 on master 027ff193a, full run going; landing 2 after T-7764 |
-| T-7764 | Clicking a one-way station adds only that station; trains the other way go past | being built since 20:45, about 95 min |
-| T-7848 | Any city with track can be deactivated, and a line whose trains run through it goes inactive | written, game run and review passed, two small fixes left; **must be in 0.5.2** |
+| T-7764 | Clicking a one-way station adds only that station; trains the other way go past | written, review and full tests left |
+| T-7848 | Any city with track can be deactivated, and a line whose trains run through it goes inactive | on master 60c3d9d58 |
 | T-7806 | One straight piece of built track can change its level | landing 2 on master d193d52d7, full run green; landing 3 (a station at the end of the pick) open |
 | T-7751 | A broken line runs again once its missing track is drawn | landing 1 on master 6e1aa9084, full run green; the rest stays open |
 | T-7858 (P1) | An intercity line keeps its intercity riders when it is changed, or deleted and undone (Anita's playtest) | on master 1294b4771 |
-| T-7859 (P1) | A stop taken off and put back costs a line no trains (13 lines on 3 saves lose some, live loses none) | cause being found since 19:45; must be in |
+| T-7859 (P1) | A stop taken off and put back costs a line no trains (13 lines on 3 saves lose some, live loses none) | cause found, plan being checked, build after T-7764; must be in |
 | T-7857 | Hovers and panels say calculating trips until the intercity riders are in (Anita, 12-25) | on master 3e783b10e |
-| T-7862 | The one-way hint: "Try: change track direction in Direction view" (Anita, 12-25) | in T-7848's tree |
+| T-7862 | The one-way hint: "Try: change track direction in Direction view" (Anita, 12-25) | on master 60c3d9d58 |
 | T-7860 | No "takes another way" question about a line the change repairs | on master 3903382eb, its full run going |
 | T-7863 | Exact stops on a loop take waypoints and add no stop nobody clicked (Anita's Krakow Line 1) | planned and checked, one landing, after T-7764 |
 | T-7864 | An exact line's ends are where its trains turn; a click changes one stop (javer, Anita) | planned and checked, two landings that go out together, after T-7863 |
 | T-7865 (P1) | Points stuck on calculating trips (a player's report) | on master e091e9b04 |
-| T-7868 (P1) | Deleting one track of a double keeps the other joined (Lisbon save) | landing 1 being built since 20:57; landing 2 mends saves already cut |
-| T-7871 (P1) | Built track can always be clicked (live since 10-26) | being built since 21:01 |
-| T-7872 | The curve diamond shows up in dark mode (Anita, from Discord) | being built since 21:04 |
+| T-7868 (P1) | Deleting one track of a double keeps the other joined (Lisbon save) | landing 1 written, review left; landing 2 (mends saves already cut) after it, both in 0.5.2 |
+| T-7871 (P1) | Built track can always be clicked (live since 10-26) | written, in review |
+| T-7872 | The curve diamond shows up in dark mode (Anita, from Discord) | on master 5307fbafa |
 | T-7873 | Demand circles keep their last colors while calculating (Anita, 12-25) | being built since 21:37 |
+| T-7875 | Ramp, keep placing and color by distance move into Advanced (Anita, 12-25: "can do whenever") | being built since 21:55 |
+| T-7877 | Taking a stop off costs a line no trains | needs a plan |
 | T-7640 (P1) | Bus lines that suddenly lose money | needs the player's answer; doesn't hold the update |
 
 **Must be answered first:** which of the 95 detours in the held player saves (T-7835) our own load makes; the track lead has it. One of ours holds the update.
