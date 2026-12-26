@@ -16,12 +16,12 @@ This is one list with a fourth row, in place of a separate "medium" beside the b
 
    | Row | Cabin | Where it was |
    |---|---|---|
-   | riders at crush | 10, a twenty-fourth of `CRUSH_PER_CAR` | `cars()` is a whole number, so `crush()` replaces it: 1, 2, 8 cars' worth and 10 riders |
+   | riders at crush | 10, a twenty-fourth of `CRUSH_PER_CAR` | `cars()` is a whole number, so `crush()` replaces it: 1, 2, 8 cars' worth (`BOAT_CRUSH` for Medium, as now) and 10 riders |
    | speed | at most 6 m/s (21.6 km/h) whatever the route says | `v` |
    | acceleration and braking | 1.0 m/s² | new `accel()`; the three boats give `BOAT_A`, 0.15 as now |
    | dwell / turnaround | 40 s / 60 s | `dwell_turn` |
    | fleet | 9 | `fleet` |
-   | price, running cost | US$0.1M, US$0.30 a km | `price`, `run_km`, from params.rs |
+   | price, running cost | US$0.1M, US$0.30 a km | `price`, `run_km`; the three new constants (these two and `CABLE_STATION_COST`) stand in ferry.rs beside `BOAT_A`, so params.rs isn't touched (12-26) |
    | length | 4 m | `len_m` |
 
 2. **`StationData::berth` and `Station::berth` become `Option<Berth>`**, `enum Berth { Water([f64; 2]), Air }`. About forty places ask only
@@ -109,7 +109,6 @@ symbols: write_lfr3, write_lfb1
 
 ## Production files
 - `trainworld/sim/src/track/ferry.rs#*`
-- `trainworld/sim/src/track/params.rs#CABLE_STATION_COST#CABIN_PRICE#RUN_COST_CABIN_KM#BOAT_CRUSH` (new: the first three)
 - `trainworld/sim/src/track/net.rs#StationData#Station`
 - `trainworld/sim/src/track/net/store.rs#is_port#is_cable_station#station_base_price` (new: is_cable_station)
 - `trainworld/sim/src/track/net/stations.rs#station_berth#check_station`
@@ -132,9 +131,9 @@ symbols: write_lfr3, write_lfb1
 
 `same_build` in service/build.rs names `boat:` in a pattern; the rename touches that one word, in a function T-7692 and T-7738 also change.
 
-**Order**: after T-7546, which holds save/blocks/mid.rs and save/frame.rs whole. T-7692 and T-7694 share files with it but no function besides
-that one word. T-7520's plan names workers/saveFile.ts whole; this adds one name to one list there. It raises the save level, so it lands
-after 0.5.2's commit is chosen.
+**Order** (12-26): T-7546 is in; only T-7777 landing 2 still holds a file of this (net.rs), so it starts once that is in, and waits for neither T-7692 nor T-7694. T-7692 and T-7694 share files with it but no function besides
+that one word. T-7520's plan names workers/saveFile.ts whole; this adds one name to one list there. It raises the save level, and 0.5.2 is out,
+so nothing holds its landing.
 
 ## Tests
 
