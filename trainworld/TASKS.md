@@ -687,6 +687,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7899 [P2] {L:track-rework} {after:T-7892} A crossover's price counts its junctions wherever it's shown
   - Context: The offer to build a crossover, and the note when Edit stops closes without enough money, add up its track alone (1.3M); the player then pays 20.1M, with two junctions. Also in 0.5.1.1. Found by T-7892's builder, by reading: notes/crossover-price-diagnosis.md.
   - Goal: Every price shown for a crossover is the price paid
+- T-7900 [P2] {L:track-rework} Island platform between tracks that aren't quite parallel
+  - Context: Anita 12-26, screenshot: two single tracks about 2 degrees apart refuse an island ('An island platform goes between two tracks.'). One click wants them parallel within 1 m at the platform's ends (LANE_PARALLEL_M); two facing side stations joined, and Y splits, allow 45 degrees with a tapering platform (wedge.rs island_stretch).
+  - Goal: One click with Island places a tapering island wherever two facing side platforms could join into one
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
