@@ -297,6 +297,10 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
   - Context: Landing 1 is in: one walk loads all weighted copies, 0.6% less work per solve on the players' build, every figure equal to the bit on both saves. Left, for 0.6: landing 2, the holiday share as a third weight. It is accepted at +0.85 G on the typical save; the patch is artifacts/trainworld/scratch/t7842/lane3.patch, the figures are in notes/T-7842.md.
   - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
+- T-7933 [P3] {L:demand-ideas} {after:T-7790} Domestic faraway trips follow each region's income (taking, 2026-12-26, agent t7790)
+  - Context: Hers, 12-24: 'ok with 0.7 and 0.75', trips abroad too: 'yes i think so, consistent'. Step 2 of the switch days, on top of T-7790 in its tree (t7790), uncommitted there, never landed alone.
+  - Goal: People in a country's richer regions make more of its faraway trips and people in poorer ones fewer, and the country's total stays
+  - Other: Plan: notes/T-7600-income.md; notes/T-7600-joint.md section 4
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
