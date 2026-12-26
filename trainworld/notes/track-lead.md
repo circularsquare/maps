@@ -31,7 +31,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | Poland "parted rails", Boston 233 "drawn gap" (red strips tour) | page's drawing only, sim rows agree to 0.5 m | look again on the next 8800; a task only if still there |
 | No task until a save shows it: Seoul line 6 "1/1 trains an hour", fanassymic's bypass on a running line, javer's crossover that can't be removed, Boston 126 "routed rows apart" | reports judged 12-25 | none; reopen on a save |
 
-With the orchestrator, nothing for me (file lists read against master 12-26, order sent; her 23:55: don't hold work back for not being in 0.5.2): T-7878, T-7847 landing 2, T-7806 landing 3 and T-7434 can start, T-7727 landing 2 after T-7881 and T-7777. Also T-7860, T-7862, T-7869, and `trackAt` giving -1 on built track.
+With the orchestrator, nothing for me (file lists read against master 12-26, order sent; her 23:55: don't hold work back for not being in 0.5.2): T-7878 (12-26: loose ends and forks keep 20 m, top of its plan), T-7847 landing 2 (second version 12-26, builder t7847b waits), T-7806 landing 3 and T-7434 can start, T-7727 landing 2 after T-7881 and T-7777. Also T-7860, T-7862, T-7869, and `trackAt` giving -1 on built track.
 
 ## Settled, don't ask again
 
