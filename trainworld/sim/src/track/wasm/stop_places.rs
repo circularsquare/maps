@@ -94,9 +94,6 @@ impl<'a> StopPlaces<'a> {
         if self.orders.is_empty() {
             return None;
         }
-        if !d.stops.first().is_some_and(|&s| net.joined(self.new.station, s)) {
-            return Some(vec![0.0; self.orders.len()]);
-        }
         // A stop the line passes one way, or makes at another station of its complex, may be no part of both ways.
         let both_ways = |s: u32| d.runs.iter().all(|r| r.iter().any(|x| x.node == s && x.serves == s));
         let at = Some(RunStop::auto(self.new.station));
@@ -113,8 +110,20 @@ impl<'a> StopPlaces<'a> {
         })
     }
 
-    /// The quickest place whose runs are not in `left_out`.
+    /// The quickest place whose runs are not in `left_out`; none is priced where trains can't get between the station and
+    /// the line's stops (`Network::cut_off`).
     pub(super) fn choose(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
+        if self.net.cut_off(self.d, self.new.station, Some(&crate::track::net::Candidates::default())) {
+            #[cfg(test)]
+            if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+                assert!(self.quickest(left_out, auto_xo).is_none(), "station {} of line {} is no cut off", self.new.station, self.id);
+            }
+            return None;
+        }
+        self.quickest(left_out, auto_xo)
+    }
+
+    fn quickest(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
         let choose = |lines: &[&LineData]| {
             choose_slots(self.net, self.id, self.d, &Slots { n: lines.len(), line: &|i| lines[i], floors: None, left_out, allow_dup: false }, auto_xo, None, None)
         };

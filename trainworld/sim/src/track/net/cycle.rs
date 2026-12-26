@@ -47,6 +47,8 @@ mod propose;
 mod aims;
 #[path = "opposed.rs"]
 mod opposed;
+#[path = "cut_off.rs"]
+mod cut_off;
 pub use aims::{HopBounds, NewStop};
 use aims::{distance_to, end_turns, HopAim, Trip, AIM_SLACK};
 pub use opposed::OpposedJoint;
@@ -855,8 +857,6 @@ impl<'a> Pass<'a> {
             matches!(l, Layer::Stop { stand, .. } if [stand.node, stand.serves].into_iter().any(|n| !net.station_built(n) || net.has_blueprint_platforms(n)))
         });
         Some(Pass {
-            net,
-            c,
             met_blueprint,
             layers,
             hop_start,
@@ -870,18 +870,9 @@ impl<'a> Pass<'a> {
             aims,
             plats,
             run_through_s: if prefs { UNAIMED_S } else { RUN_THROUGH_LAYING_S },
-            shunt_m,
-            room: RefCell::default(),
-            xo_room: RefCell::default(),
-            turn_room: RefCell::default(),
-            join_room: RefCell::default(),
-            successors: RefCell::default(),
             cap,
-            labelled: 0,
-            settled: 0,
-            reached: 0,
-            cut: false,
             any_room,
+            ..Pass::bare(net, c, shunt_m)
         })
     }
 
@@ -1136,12 +1127,7 @@ impl<'a> Pass<'a> {
                     let parts = successors.entry(p).or_default();
                     let mut next = self.hop_steps(parts, at, k, turn_with);
                     if let Some(off) = with {
-                        if off.mid.allows(path_edge(p)) && net.track_of(p).is_some() {
-                            next.extend(self.cands(parts, p, false, off).map(|x| (x.q, false, false)));
-                            if matches!(off.mid, MidPieces::Anywhere) {
-                                next.extend(self.join_cands(parts, p, off).map(|(q, ..)| (q, false, false)));
-                            }
-                        }
+                        next.extend(self.over_cands(parts, p, off).into_iter().map(|q| (q, false, false)));
                         if !stands && !self.circle && !self.into_cands(parts, p, k, off).is_empty() {
                             hit = Some(at);
                             break;

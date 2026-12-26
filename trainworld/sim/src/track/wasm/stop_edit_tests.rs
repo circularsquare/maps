@@ -337,6 +337,34 @@ fn t7618_a_bound_drops_no_winner() {
         }
         same_pick(&mut s, tag);
     }
+
+    // Where trains can't get between a station and the line's stops, no place for it is priced (T-7777).
+    use crate::track::wasm::test_util::{ends, free};
+    // A single-track branch off a double line to a track end, one way (1 away from the line, 2 to it) or both (3), then
+    // the same track not joined to the line.
+    for (way, joined, cut_off) in [(1, true, true), (2, true, true), (3, true, false), (3, false, true)] {
+        let tag = format!("way {way}, joined {joined}");
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 8000.0, &[(500.0, "A"), (7500.0, "B")]);
+        let from = if joined { [2.0, scenes::piece_near(&a, 1500.0, 0.0) as f64, 1500.0, 0.0, 0.0] } else { free(1500.0, 300.0) };
+        a.set_route_ways(&[way]);
+        assert_eq!(a.add_route(&ends(from, free(5500.0, 700.0)), &[2600.0, 700.0, 0.0, 0.0], 1, false), 0, "{tag}: {}", a.issues());
+        a.set_route_ways(&[]);
+        let e = scenes::piece_near(&a, 4500.0, 700.0);
+        assert_eq!(a.add_station(3, e, 4500.0, 700.0, 120, "P".into()), 0, "{tag}: {}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+        let p = scenes::station_named(&a, "P");
+        let mut s = one_way_line(a, &stations, p);
+        let net = &s.a.w.net;
+        let d = net.line_data(s.line).unwrap();
+        assert_eq!(net.joined(p, d.stops[0]), joined, "premise, {tag}");
+        let cx = crate::track::complexes::ComplexesOnce::new();
+        let places = stop_places::StopPlaces::new(net, s.line, &d, p, &cx);
+        assert_eq!(with_bound(Bound::On, || places.choose(&[], true)).is_none(), cut_off, "{tag}");
+        assert_eq!(places.filled.iter().all(|f| f.get().is_none()), cut_off, "{tag}: places priced");
+        s.a.toggle_stop(s.line, p);
+        let runs = !s.a.line_broken(s.line) && s.a.w.net.line_stops(s.line).contains(&p);
+        assert_eq!(runs, !cut_off, "{tag}: {}", s.a.issues());
+    }
 }
 
 /// A line, and a station off it, in most scenes one whose platform serves one direction.
