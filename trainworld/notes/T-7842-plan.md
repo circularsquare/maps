@@ -15,11 +15,11 @@ x is the part of a destination's draw that is its holiday extra, 0 to 1. A draw 
 - **"No new row field" in T-7600-holidays.md holds for the draw, not for this.** A place that isn't open has only its row, and `ta`'s people part can't be worked out back from it.
 - **T-7797 adds nothing.** It writes `near_open` only.
 - **H2 adds nothing** beyond its own plan: `hol` = [zone, faraway, nearby, visits a year] with the two extras apart and before s, and `zone_nh`. If H2 stored one summed extra, x would need another pass over the zone files.
-- **The switch's rows step (H3b, with T-6730 F) writes `hh` and `hx`** in `market-rows.json`, in the same step as `fh`, `fx`, `tx`, from the same `extras()`; left out where 0. No extra run.
+- **The switch writes `hh` and `hx`** in `market-rows.json`, left out where 0. No extra run. `hh` comes from the sim's row builder (H3a, T-7939), which reads the zone files' `hol`; `hx` from T-6730 F, in the same step as `fx` and `tx`.
   - `hh` = the place's summed `hol` faraway x s / `ta`.
   - `hx` = 1 - (people's part of the abroad weight / the weight), never under 0; for a place on the abroad list, 1 - (its people's share of the country / its share of the country's visitors), as `artifacts/trainworld/scratch/t6730-plan/r16/hol60.py`.
   - `market_check.py` fails on: either outside 0 to 1; `hh` off the summed `hol`; and, for open places, the row formula for nearby x off the summed `hol` nearby x s / `a` by over 0.01. The last one proves the formula on the switch's new `a`.
-- **H3a reads them**: `Row` gets `hh`, `hx` (`#[serde(default, skip_serializing_if = "is_zero")]`, as `px`); `Place` and `Zone` each keep two numbers, x nearby and x faraway from home, set in `build.rs` where the extras are added (`Place` also `hx`). No trip sum may read them.
+- **H3a gives `Row` and `Place` their `hh`, and F their `hx`** (`#[serde(default, skip_serializing_if = "is_zero")]`). **The x of each `Zone` and `Place`, nearby and faraway from home, comes from whichever of landing 2 and T-7840 is built first**, by the table above, set in `build.rs` where H3a reads `hol` (a `Place`'s faraway x is its `hh`). H3a leaves them out because nothing in the switch reads them. No trip sum may read them, but for T-7840's sharing inside a zone.
 - **Cost**: about 1,330 places have one, about 30 KB in a 14.5 MB file before compression (world data's planning session, 12-25). Memory about 24 bytes a place (4,944 places, 0.1 MB) and 16 a zone. Any change to the rows' text makes the corridor file again (`world_key`); the switch does that anyway.
 
 ## The rule
@@ -63,7 +63,7 @@ Saves hold no purpose figures, so nothing converts. Results kept in the browser 
 | | What | Model, minutes | Past task (measured) | When |
 |---|---|---|---|---|
 | 1 | One walk for the weighted long trips | Opus, 60 | T-5958, 56 | after T-7789; may go in before 0.5.2's version is chosen, since no figure moves |
-| - | `hh`, `hx` in rows and `Row` | inside H3a and H3b, +20 | | the switch |
+| - | `hh`, `hx` in rows and `Row` | inside H3a (`hh`) and T-6730 F (`hx`) | | the switch |
 | 2 | Sim: the share and its answers, nothing shown | Opus, 75 | T-5998, 66 | after the switch |
 | 3 | App: Holidays on screen, text, docs | Sonnet, 75 | T-6048, 42 | after 2, same release (0.6) |
 

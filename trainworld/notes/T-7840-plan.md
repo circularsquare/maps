@@ -1,6 +1,6 @@
 # T-7840 plan, sim half: Holiday visitors arrive at the hotels inside a zone
 
-**Easy: yes.** One builder run, about 60 minutes. Nothing extra to download, no extra work in a solve, and a game with no holiday place open behaves as today to the bit. Waits for the switch (T-6846 H3a).
+**Easy: yes.** One builder run, about 60 minutes. Nothing extra to download, no extra work in a solve, and a game with no holiday place open behaves as today to the bit. Waits for the switch (H3a, T-7939).
 
 Written 2026-12-26 from master 5feabe446 and tree t7842 (its landing 1 changes `pass.rs` and the kernel only, nothing here). Nothing built or run. The zone figures below are measured from the live zone files; minutes and line counts are estimates.
 
@@ -12,7 +12,7 @@ So there is still one arriving share a square, with the hotels mixed into it:
 
     arriving(square) = (1 - x) * (its people + 2 jobs / the zone's) + x * (its rooms / the zone's rooms)
 
-x is one number a zone, worked out once when the market is built, from the two H3a keeps on each zone (x nearby and x faraway from home) weighted by how many trips a resident makes of each kind (`Rule.r`, `Rule.rt`):
+x is one number a zone, worked out once when the market is built, from two parts of its draw (x nearby and x faraway from home; T-7842's plan, "Where x is stored", has the formulas) weighted by how many trips a resident makes of each kind (`Rule.r`, `Rule.rt`):
 
     x = (R * a * x_near + Rt * ta * x_far) / (R * a + Rt * ta)
 
@@ -78,7 +78,7 @@ The app gets legs by 600 m square and shares them among the square's cells (`dem
 5. **`selection` and the trip explorer use `selected_weights`** in place of their own copies of the same sums. Long trips read arriving, outings today's share, commutes jobs. `market_trip_w` gets the outings' weights beside the two it has, and goes through the zones that have them; `market_trip_between` passes ones for all three.
 6. Docs and the changelog item.
 
-**Stop and report** if step 2 finds no x nearby and x faraway on `Zone` (H3a landed another way), or if any all-modes total of a whole place differs from master's in the same test.
+**If `Zone` has no x nearby and x faraway yet**, step 2 adds them in `build.rs`, where the zone file's `hol` is read: T-7842 landing 2 adds them if it is built first. **Stop and report** if `hol` isn't read there (H3a landed another way), or if any all-modes total of a whole place differs from master's in the same test.
 
 ## Deletes
 
@@ -140,7 +140,7 @@ Existing tests pass unedited, `selection_all_and_rail_match_selection` and `the_
 
 ## Order and builder
 
-- **After the switch has landed** (H3a puts `hol` into the draws and x on the zones; T-7842's plan, "Where x is stored"). Not in the switch's own tree: its proofs compare riders, and this moves some.
+- **After the switch has landed** (H3a puts `hol` into the draws; this task or T-7842 landing 2, whichever is first, puts x on the zones: T-7842's plan, "Where x is stored"). Not in the switch's own tree: its proofs compare riders, and this moves some.
 - **Not beside T-7842 landing 2**: both change `selection.rs` and `market_trip.rs`. This one first is easier, since landing 2 then finds one function for a square's shares. If landing 2 is first, its two holiday numbers at the arriving end take the arriving share too.
 - World data's half is done: `hol_sq` is in every live zone file (T-6846 H2, f3e1975a6).
 - **Builder: Opus, about 60 minutes** (T-6048 42, T-5958 56, both measured, in the same files), about 130 lines added and 60 removed. Opus because a reader given the wrong share crashes nothing and only shifts numbers.
