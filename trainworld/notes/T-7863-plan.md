@@ -1,6 +1,6 @@
 # T-7863: exact stops on a loop
 
-Written 2026-12-25 by the track lead. Two landings. The first needs no answer from Anita. The second changes R48's wording and has her yes (12-25: "yeah that rule chagne is fine."). Landing 1 can start once the plan check passes and its files are free. Landing 1: Claude Opus, budget row "Trip figures, sim".
+Written 2026-12-25 by the track lead. Two landings. The first needs no answer from Anita. The second changes R48's wording and has her yes (12-25: "yeah that rule chagne is fine."). Landing 1: plan check PASS WITH FIXES (12-25, all in below), can start when its files are free. Landing 1: Claude Opus, budget row "Trip figures, sim".
 
 ## Her case
 
@@ -24,7 +24,7 @@ Short names: D-s, L-sw, L-ne, K-sw, K-ne (station, then the way trains leave). R
 
 The app sent the right hop for her waypoint (run 1, after L-ne). The refusal came from the line's other run, D-s > L-sw. That is why the text made no sense to her.
 
-Read, not proven: that the same check is why the line has no route without a waypoint (`line_issue` says `LinePath`). The builder confirms this first. If the search drops the route for a reason of its own, the same rule goes there, and the report says so.
+Without a waypoint the same refusal happens out of sight: the search finds the route, `check_route_with` refuses it, and `finish_line_edit` (`wasm/platforms.rs`) stores the line without a route, which `line_issue` then calls `LinePath` (plan check, by reading).
 
 **Two answers to one question.** The route search already places stops rightly: `serve_walk` (`runs.rs`), which asks `stand_at` (R24: the track has a platform that way, and it is the player's pick) and puts the last stop at the end of the path. The check afterwards places them a second time with `match_rows` (`perdir.rs`), which knows only the station's node.
 
@@ -38,9 +38,16 @@ Read, not proven: that the same check is why the line has no route without a way
 
 The signature change makes the compiler list every caller of `match_rows`: `net/validate.rs` `check_run`, `net/paths.rs` (3 places), `perdir.rs` (2), `vias.rs:277`, `wasm/detour.rs`, `wasm/lines.rs` (3), `wasm/route_search.rs` (4). They all change in this landing, so the timetable, the distances and the check agree. `match_run` (`runs.rs`, `perdir.rs`, `platgoal.rs`, `vias.rs:103`, `save/migrate_runs.rs`) works on stop lists that have no runs yet, and stays. So do the three direct uses of `match_stops` in `net/edit.rs`, `wasm/lines.rs` and `wasm/route_search.rs`: closed loops whose stops are a node list.
 
-**Edit time.** `serve_walk` is one pass over the run's path, no table. Where it serves every stop, `match_stops` and its stops-times-nodes table are not run for that run, so a check does less than today. Nothing is added to a loop over lines or stations, and nothing is stored. Count: `edit-work.mjs <tree> --saves typical`, then `--saves big` before the report.
+**Edit time.** `serve_walk` is one pass over the run's path, no table. It skips every node that is no stop. `match_stops` is one pass too where a run doesn't turn back, and a table of stops times nodes where it does; where `serve_walk` serves every stop, neither is run. Nothing is added to a loop over lines or stations, and nothing is stored. Count: `edit-work.mjs <tree> --saves typical`, then `--saves big` before the report.
 
-**First step, before the change:** a test with the broken line D-s > L-sw on the scene below, and which check refuses it. If the search itself finds no route, stop and report: the plan's cause is then only half of it.
+**What the change has to keep right** (from the plan check, `notes/T-7863-check.md`):
+
+- A two-way loop can have an empty `runs[1]`; its stops back are `runs[0]` reversed (`stop_nodes_of`). Build the stands with `stand_list(&own[r], &runs[r])`, never from `runs[1]` alone.
+- `check_route_with` (`net/validate.rs:679`) and `stop_platforms_built` (`net/paths.rs:247`) pass the rules without `.for_run(1)` for the way back. They must, or the way out's waypoints are read. Leave `shunt_m` and `cycle_vias` out where a line has no waypoints.
+- `pass_slots` (`wasm/lines.rs:1653`) adds the tried station at the end of `own`, which was only a set. Now the order counts: its stand goes in at its place in the run (`RunStop::auto(station)` from `stopped_at`, `stop.stand()` from `platform_passes`).
+- `apply_end_once` still runs on the result: `serve_walk` always counts the first stop as served.
+
+**First step, before the change:** a test with the broken line D-s > L-sw on the scene below that shows the refusal. If the search itself finds no route there, stop and report.
 
 **Tests** in `wasm/exact_tests.rs`, one test for R24 that takes the place of `t6013_circle_on_ring` as a case if the count of tests must not rise. Scene: `teardrop` with `loop_tracks: 1`, with two stations with a platform on one track each on the stem and one station with both nearer the loop, as in her case. If it doesn't show the fault in 2 runs, stop and report the shape needed.
 
@@ -49,7 +56,7 @@ The signature change makes the compiler list every caller of `match_rows`: `net/
 - On each, a waypoint on the loop goes in.
 - `runs_tests.rs:61` keeps its `OneTrackStop`.
 
-Then her save: the waypoint goes in on the 4-stop line (`brk.mjs`, `hyp.mjs` against the tree's WASM). Rust tests with `--full`. The landing's figure diff covers the held saves: only lines broken for this reason may change.
+Then her save: the waypoint goes in on the 4-stop line. Copy `lib.mjs`, `st.mjs`, `brk.mjs` and `hyp.mjs` to your own scratch folder and point `lib.mjs` at the tree's WASM (the allowlist doesn't let you run them where they are). Rust tests with `--full`. The landing's figure diff covers the held saves. Two kinds of line may change: those broken for this reason, and running ones whose trains go past a stop's station earlier at a platform that isn't the one they stop at (D-s > K-sw). Those had wrong distances and times between stops. List them, old and new.
 
 **Stops and waypoints:** waypoints are matched by track already, so only stops change.
 
