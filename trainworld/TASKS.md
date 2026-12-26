@@ -20,9 +20,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash
   - Context: Her 12-07 19:45: restart allowing partial progress. Since T-5756 a full rerun takes about 40 min with per-country gap-fill caches. Her 12-07 23:15: leave it; start only if a state rebuild crashes or runs past about 2 h, freeze or not. Estimate 60-90 min.
   - Goal: A rerun after a crash loads every country already finished and starts at the failed one; a test kills a build midway and resumes it.
-- T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
-  - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
-  - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
 - T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
   - Context: 12-10 15:36: 8800 died mid-run; the gate's Vite proxies /noritetsu to 8800, and the 502s counted as page errors, so Al-Shatra parked wrongly and Iraq's run stopped (Macau failed the same way). T-6084 makes 8800 less likely to die; nothing stops a restart mid-gate. The old one-build-per-run remainder is moot (about 6 s a chunk).
   - Goal: A gate's browser verdict never depends on 8800 being up, and every failed-load error names its URL.
