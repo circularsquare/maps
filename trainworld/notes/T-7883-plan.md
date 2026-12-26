@@ -30,11 +30,12 @@ This is one list with a fourth row, in place of a separate "medium" beside the b
 3. **A cable route** has only `K_PORT` points (its stations) and `K_WAYPOINT` points (angle stations): straight between them.
    `ferry::check` refuses a `K_ROUTE` point in an air route, and a stop of the other kind of station, as it refuses a rail station on a
    ferry line today (`StopNotStation`).
-4. **An angle station** is a slow stretch laid by `ferry::limits`: 15 m either side at 2 m/s, about 13 s, clipped at the
+4. **A tower or an angle station.** A waypoint where the cable turns by 7 degrees or less is a tower: cabins pass at full speed. Where it turns more it is an
+   angle station (12-26: real towers bend the cable 2 to 7 degrees, notes/T-4334.md 3.1; Anita calls every click a tower). An angle station is a slow stretch laid by `ferry::limits`: 15 m either side at 2 m/s, about 13 s, clipped at the
    route's ends; two that overlap make one stretch. Nobody boards, so `profile` doesn't stop there.
 5. **`ferry::profile`, `segment`, `accel` and `brake`** take the acceleration. `build_ferry` and `ferry_quote` pass the craft's.
 6. **Waiting room**: `LineSvc::waiting_cap` gives `BRT_STATION_WAITING` at a cable line's stops, not a port's 5,000.
-7. **A station taken out of a cable line** (`without_ports`) leaves its point a `K_WAYPOINT`: the rope stays where it is and turns there. On a ferry it
+7. **A station taken out of a cable line** (`without_ports`) leaves its point a `K_WAYPOINT`: the rope stays where it is, and a point on a straight stretch then costs no time (4). On a ferry it
    stays plain route, as now.
 
 ## Refusals
@@ -139,7 +140,7 @@ so nothing holds its landing.
 
 All in wasm/ferry_tests.rs and ferry/tests.rs, their comments citing docs/track-and-service.md "6.10 Cable car lines" (new):
 
-- **`a_cable_line_runs_its_cabins`**: three stations and one waypoint, a bend at it. The run time against the time worked out by hand (two hops at 6 m/s and
+- **`a_cable_line_runs_its_cabins`**: three stations, one waypoint with a bend of 30 degrees and one on a straight stretch, which adds no time. The run time against the time worked out by hand (two hops at 6 m/s and
   1.0 m/s², the 30 m at 2 m/s, 40 s at the middle station), crush 10, 60 s at the ends, the cabins needed for a 12 s headway, out of fleet 9 alone.
 - **`a_cable_line_is_refused_over_wide_water_and_on_ferry_ports`**: 1.2 km of water refused, 0.8 km taken, 1.2 km with a waypoint in it refused; a port as
   a stop refused; a cable station as a ferry's stop refused; a station on water refused. The water comes from `water` in the wasm tests, as rebuild_tests.rs `wet_run` lays it.

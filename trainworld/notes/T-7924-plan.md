@@ -1,0 +1,101 @@
+# T-7924: monorail track is drawn as a beam with a dot at each pillar
+
+First part of landing 10 of the new modes plan (notes/T-7581-plan.md). The monorail track kind is in the simulation since T-4483; the map
+draws it as train track. No tool offers it, so no player sees a change, and nothing goes behind the rules switch (T-7694).
+
+Her look, 12-24 ("ok looks fine to me", with "nothing wider than regular track"): one thin beam with a dot at each pillar
+(artifacts/trainworld/scratch/t7581/map-looks.png). Sizes and the dot's shade below are mine, for her to judge on 8800 once a button exists.
+
+**The rule:** what a piece of track looks like is one number, worked out from its kind in one function. No drawing code
+works it out again from booleans.
+
+App paths are under `trainworld/app/src/`. Written 12-26 at 2d2b05bdc by reading; nothing was run.
+
+## Today
+
+A stroke's flags hold three bits: high speed (256), tram (4096), busway (16384, always with tram). Six places put them together by
+hand from `hsr`, `kind` and `trackLook`: networkEdges.ts `buildEdges`, trackStrokes.ts `strokesFromRows` and `strokesFromPreview`
+(two booleans its callers fill in), lineAhead.ts `withLook`, edgeEdit.ts `edgePreviewStrokes`, ghostLocal.ts `laidStrokes`. A fourth look would
+be a third boolean in each.
+
+## Steps
+
+1. **networkTypes.ts**: `F_LOOK = F_HSR | F_TRAM | F_BUSWAY` and `F_MONORAIL = F_BUSWAY` alone (a busway stays `F_TRAM | F_BUSWAY`), with a
+   comment that the three bits are read as one number. The other three combinations stay free: landings 11 and 12 take two.
+   `strokeLook(kind)`, one table by track kind number: regular 0, high speed `F_HSR`, street tram and tram `F_TRAM`, busway both, monorail
+   `F_MONORAIL`. It goes in trackStrokes.ts, which already imports trackKinds.ts and which the page and the worker both use.
+2. **The six places** call `strokeLook(kindOf(piece))`. `strokesFromPreview` takes `look = 0` in place of `hsr, tram`; `previewStrokes(a, hsr)` keeps its
+   own argument and passes `F_HSR` or 0. Callers that change: edgeEdit.ts:59, ghostLocal.ts:180, streetSnap.ts:357 and :397 (`F_TRAM`),
+   trackDraw.ts:460 and :691 (the picked track type's kind, from `trackSettings`). realSnap.ts passes neither today and doesn't change.
+   `withLook` keeps its one exception, that a line over a piece takes the tram look only.
+3. **Readers of the bits**: a test for one look compares all three (`(flags & F_LOOK) === F_MONORAIL`). By name: visibility.ts `strokeMode` (busway,
+   then tram, then high speed, else train, so monorail is hidden with trains until it has a mode of its own), and the vertex shader's
+   `hsr`, `tram` and `busway`. pick.ts:216 and drawnJoins.ts:84 ask `F_TRAM` of line strokes, which never carry the monorail look: no change.
+4. **The beam**, in rendererShaders.ts. The stroke's own width, casing and hit area stay a regular track's, so nothing else in the vertex shader
+   moves. For monorail track (`u_kind == 0` or the ghost, never a line) the vertex shader sets a new flag `BEAM`, the inset
+   `v_wire_hw = 0.5 * (1.0 - BEAM_K) * ` the track's width without its casing, and the pillar spacing `v_wire_dash`. Both varyings are unused on
+   this track (no wires), so no varying is added. In the fragment shader, before the colour is worked out:
+   - along the beam, coverage is the stroke's own with its half width less the inset, round ends included;
+   - at each multiple of the spacing along the piece (`v_along`), a disc of the stroke's full half width;
+   - the pixel's alpha is the larger of the two.
+
+   Every pass (casing, blueprint rails and middle, the ghost's three layers, the selected pass) goes through the same lines with its own width,
+   so the casing follows the beam and the dots without a rule of its own.
+   In the pass that paints the track's colour, the disc is that colour mixed 0.35 towards black (towards white in the dark theme; a uniform set beside `u_wire` in rendererDraw.ts).
+   `BEAM_K = 0.6` and the 0.35 go in strokeWidth.ts beside `WIRE_SHARE`.
+   Spacing: `max(5 track widths, 30 m)`, as the busway's dashes follow the zoom. Real pillars stand 20 to 30 m apart.
+   `BEAM` takes bit 10 of `v_stroke_flags`; the Reach view's rail number there (`rail << 10` and `>> 10`) moves to 11, its only two places.
+5. **Double track** follows by itself: two strokes once its tracks part, one stroke with one row of dots while they touch.
+
+## Not changed
+
+- A line over monorail track is drawn as over train track. Trains, the hover's track count icon and color, the map filter, ramp marks: as train track's
+  until the mode has its own row (second part of landing 10).
+- While a node or a box of picked track is dragged, `previewStrokes` draws monorail as regular track, as it draws trams today. Not reachable
+  without a button; second part.
+- No name, icon or mode color, no text. Track rules: none added or reworded (R38, one width per kind, holds: the stroke's width stays regular track's).
+
+## What the player will see
+
+Drawing a busway: its preview has one dashed middle, as the planned busway already does, in place of the two wires of a tram. It follows from the one table.
+Nothing else. No strings, no changelog item.
+
+## Edit time and derived state
+
+One table read per piece in place of three tests. A few more operations a pixel, on monorail track only. Derived state: none. No pass over the world.
+
+## Tests
+
+- `strokeWidth.test.ts` runs the vertex shader's text: one case added, that monorail track's width, casing and place equal regular track's at every zoom
+  it already walks, single and double. Its comment cites R38. No expected result changes; if one would, stop and ask.
+- Existing checks: `node trainworld/checks/shader-varyings.mjs`, `node trainworld/checks/preview-strokes.mjs` (it calls `strokesFromPreview`: change its arguments, no assertion).
+- One game run in the tree (`play.mjs`), a new game: a double and a single monorail piece with a curve and a ramp (the `route` edit with `track: 5`, as no tool
+  offers it), planned, then built; beside it regular, high-speed, tram and busway track. Screenshots at zoom 13, 15 and 17, light and dark, and one of the Level view. The
+  other four kinds must look as on master.
+
+**Done when** the five kinds can be told apart in the zoom 15 screenshot, dots don't bead or double at a piece's joints, and typecheck, gates and the two checks pass.
+Put the zoom 15 screenshot's path in the report, for Anita.
+
+## Production files
+- `trainworld/app/src/map/networkTypes.ts#*`
+- `trainworld/app/src/map/trackStrokes.ts#strokeLook#strokesFromPreview#previewStrokes#strokesFromRows` (new: strokeLook)
+- `trainworld/app/src/map/networkEdges.ts#buildEdges`
+- `trainworld/app/src/map/lineAhead.ts#withLook`
+- `trainworld/app/src/map/edgeEdit.ts#edgePreviewStrokes`
+- `trainworld/app/src/map/ghostLocal.ts#laidStrokes`
+- `trainworld/app/src/map/streetSnap.ts#StreetSnap`
+- `trainworld/app/src/map/trackDraw.ts#standIn#ghostStrokes`
+- `trainworld/app/src/map/visibility.ts#strokeMode`
+- `trainworld/app/src/map/rendererShaders.ts#*`
+- `trainworld/app/src/map/renderer.ts#Renderer`
+- `trainworld/app/src/map/rendererDraw.ts#*`
+- `trainworld/app/src/map/strokeWidth.ts#*`
+- `trainworld/app/src/map/strokeWidth.test.ts#*`
+- `trainworld/checks/preview-strokes.mjs#*`
+- `trainworld/docs/ui-map.md`
+
+Doc: one sentence in docs/ui-map.md, where the widths of track are described.
+
+## Size
+
+About 110 lines and 60 minutes, app only. Sonnet can do steps 1 to 3; the shader wants a careful eye, so Opus or Astra for the whole.
