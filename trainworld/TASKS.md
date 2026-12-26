@@ -116,6 +116,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7919 [P1] {L:loading} Colored bubbles come early when a save opens
   - Context: Anita 12-26: 'why can we not have the colors early?', then 'ok, option 1': the update after 0.5.2. T-7305 (12-21) stopped the one-city solve during a load. Plan with two steps, measured apart: notes/T-7914-loading.md 'Part C'. The smoke's color limit on a first opening (T-7915) comes back with it.
   - Goal: First opening shows estimated colors well before the final, which comes at most slightly later
+- T-7920 [P2] {L:loading} A second save never gets the first one's numbers
+  - Context: Review of T-7914 (12-26), by reading: figures stay in memory when a save is opened over another without a reload, and many readers don't check whose they are; the old riders also reach the new game's trains. Older than T-7914. 0.5.2 keeps the map blank there, as live. Review: artifacts/trainworld/review/t7914-T-7914-direct2-neon.md, problems 1 to 4.
+  - Goal: One check at the source; a second save then shows its bubbles as early as the first
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
