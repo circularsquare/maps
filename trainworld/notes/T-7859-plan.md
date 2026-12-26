@@ -111,6 +111,8 @@ No new state is kept: no walk, no mark in `Rates`.
 **Goals:** none further away; Track 6 holds, since nothing the player did in between is taken back. No new refusal.
 **Time:** 60 to 75 minutes, Claude Opus, plus review.
 
+**Added after the review (12-26, on master with a1fb7c35c):** a click never puts back an edit made before Auto-build crossovers was switched on or off; it goes in as an ordinary edit. t7618's test caught it.
+
 ## Production files
 - trainworld/sim/src/track/world/history.rs#HistoryMode#commit_edit#commit_recorded#restore#click_undone (new)
 - trainworld/sim/src/track/wasm/edits.rs#EditHistory#commit#row_back (new)
