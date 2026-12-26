@@ -19,11 +19,9 @@ export function endWhyText(why: number, vehicle: Vehicle): string | undefined {
   }
 }
 
-/** The reason with what to do about it, for a full turning resource's advice; none where the kind's own advice is the better one. */
+/** The reason, as a full turning resource's advice; none where the kind's own advice is the better one. */
 export function endWhyAdvice(why: number, vehicle: Vehicle): string | undefined {
-  if (why === END_WHY.set) return endWhyText(why, vehicle);
-  if (why === END_WHY.missingCrossover) return `${endWhyText(why, vehicle)} ${t("endWhy.addCrossover")}`;
-  return undefined;
+  return why === END_WHY.set || why === END_WHY.missingCrossover ? endWhyText(why, vehicle) : undefined;
 }
 
 /** What an end left open to any platform says of trains that still use one; none for a set end, which A opens. */
