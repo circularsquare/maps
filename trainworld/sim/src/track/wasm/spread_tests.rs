@@ -509,7 +509,7 @@ fn t4940_short_of_room_the_s_is_shorter_and_slower() {
         let mid = 100.0 + gap_m;
         let pv = c.preview_station_pick(e, mid, 0.0, 200, TEMPLATE_ISLAND, 2, mid, 0.0);
         assert_eq!(pv[0], 1.0, "gap={gap_m}: {}", c.issues());
-        let pv_offs: Vec<f64> = pv[4..].chunks_exact(8).map(|r| r[6]).collect();
+        let pv_offs: Vec<f64> = pv[6..].chunks_exact(8).map(|r| r[6]).collect();
         assert_eq!(place(&mut c, e, mid, TEMPLATE_ISLAND, 2, 0.0), 0, "gap={gap_m}: {}", c.issues());
         let st = station_on(&c, e);
         let pushes = c.w.net.station_spread(st).unwrap();
@@ -2655,6 +2655,75 @@ fn t6769_station_edits_keep_or_take_the_room() {
         assert_eq!(a.add_station_as(3, e2, 2000.0, 40.0 * k, 200, "T".into(), TEMPLATE_ISLAND, 2, 2000.0, 40.0 * k), 0, "{}", a.issues());
         let t = station_on(&a, e2);
         assert_eq!(a.join_station(s, t), 0, "join 6-track added station to T: {}", a.issues());
+    }
+    // T-7894: a station keeps the next track beside it (11 m left of its centre line, 9 m past its outer track, or none).
+    {
+        let double = |a: &mut TrackApi, y: f64| {
+            let y = y * a.w.net.k_at(0.0);
+            assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+            a.route_pieces[0]
+        };
+        let beside = |a: &mut TrackApi, st: u32, what: &str| {
+            assert_eq!(a.kept_check(&[4.0, 6.0, 4.0, 4.0, 6.0]), "", "{what}");
+            let v = a.node_flags_of(&[st]);
+            assert_eq!(v.len(), 13);
+            [v[11], v[12]]
+        };
+        let left_11 = |b: [f64; 2], what: &str| assert!((b[0] - 11.0).abs() < 0.011 && b[1].is_nan(), "{what}: {b:?}");
+        let none = |b: [f64; 2], what: &str| assert!(b[0].is_nan() && b[1].is_nan(), "{what}: {b:?}");
+        for second_node in [false, true] {
+            let mut a = api();
+            let k = a.w.net.k_at(0.0);
+            let e = double(&mut a, 0.0);
+            let next = double(&mut a, 13.0);
+            let hover = a.preview_station_pick(e, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, 0.0);
+            assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+            let st = station_on(&a, e);
+            left_11([hover[4], hover[5]], "hover");
+            if second_node {
+                let far = double(&mut a, -40.0);
+                assert_eq!(a.add_station_as(3, far, 2000.0, -40.0 * k, 200, "T".into(), TEMPLATE_SIDE, 2, 2000.0, -40.0 * k), 0, "{}", a.issues());
+                let t = station_on(&a, far);
+                assert_eq!(a.join_station(st, t), 0, "{}", a.issues());
+                assert_eq!(a.w.net.spread_node(st), t.min(st));
+            }
+            left_11(beside(&mut a, st, "placed"), "placed");
+            assert!(a.station_besides().chunks_exact(3).any(|r| r[0] == f64::from(st) && r[1] == hover[4] && r[2].is_nan()));
+            a.take_flag_changes();
+            assert_eq!(a.delete_edge(next), 0, "{}", a.issues());
+            assert!(a.peek_flag_nodes().contains(&st));
+            none(beside(&mut a, st, "deleted"), "deleted");
+            a.take_flag_changes();
+            assert_eq!(a.undo(), 0);
+            assert!(a.peek_flag_nodes().contains(&st));
+            left_11(beside(&mut a, st, "undone"), "undone");
+        }
+        // a track forking off before one platform end, and one ending 20 m short of it
+        for forks in [true, false] {
+            let mut a = api();
+            let k = a.w.net.k_at(0.0);
+            let e = double(&mut a, 0.0);
+            assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+            let y = 11.0 * k;
+            let (end, pis) = if forks { ([4000.0, y + 400.0], vec![2050.0, y, 0.0, 0.0]) } else { ([2080.0, y], vec![]) };
+            assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, end[0], end[1], 0.0], &pis, 1, false), 0, "{}", a.issues());
+            let st = station_on(&a, e);
+            none(beside(&mut a, st, "partway"), "partway");
+        }
+        // the next piece in line past both ends of a 20 m tram stop is the stop's own track
+        let mut a = api();
+        a.set_route_kind(crate::track::params::TrackKind::Tram as u8);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let mut on = |to: f64| {
+            let n = a.route_end() as f64;
+            let x = a.w.net.node_x[n as usize];
+            assert_eq!(a.add_route(&[1.0, n, x, 0.0, 0.0, 0.0, 0.0, to, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+            a.route_pieces[0]
+        };
+        let (stop, _) = (on(1030.0), on(2000.0));
+        assert_eq!(a.add_station_as(3, stop, 1015.0, 0.0, 20, "S".into(), TEMPLATE_SIDE, 2, 1015.0, 0.0), 0, "{}", a.issues());
+        let st = station_on(&a, stop);
+        none(beside(&mut a, st, "tram stop"), "tram stop");
     }
 }
 

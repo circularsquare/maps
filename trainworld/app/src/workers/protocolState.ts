@@ -268,6 +268,9 @@ export interface ClockNode {
   slots?: number[];
   /** Drawn lateral offsets (m, left looking a to b) of every slot of `anchor` / `slotsOn` at the station (`TrackApi.station_slot_offs`) */
   slotOffs?: number[];
+  /** Where the next track on another piece lies left and right of an anchor along its whole platform, in `slotOffs`' frame,
+   * null for none within reach (`TrackApi.station_besides`); absent with none on either side */
+  beside?: [number | null, number | null];
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
   plannedSlots?: number[];

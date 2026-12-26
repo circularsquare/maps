@@ -154,7 +154,7 @@ pub(crate) const SPREAD_OPEN_CLEAR_M: f64 = 20.0;
 /// The most the headings of two pieces side by side may differ by (sin).
 const LANE_SIN: f64 = 0.1;
 
-fn parallel(a: f64, b: f64) -> bool {
+pub(super) fn parallel(a: f64, b: f64) -> bool {
     (a - b).sin().abs() <= LANE_SIN
 }
 
@@ -162,7 +162,7 @@ fn parallel(a: f64, b: f64) -> bool {
 /// and the pieces part company (a branch) under the platform.
 const LANE_PARALLEL_M: f64 = 1.0;
 /// Two tracks this near (ground m) are one lane.
-const LANE_SAME_M: f64 = 1.0;
+pub(super) const LANE_SAME_M: f64 = 1.0;
 /// T-4940: how often a piece beside is measured against the station's along an S, m.
 const BESIDE_STEP_M: f64 = 10.0;
 /// T-5088: how often a moved track is checked for clearance against neighbouring tracks along its spread, m.
@@ -172,7 +172,7 @@ pub(crate) const CLEAR_OTHER_M: f64 = TRACK_PITCH_M - 0.1;
 /// T-5088: least clearance between two tracks moved the same way by one station (allows small arc-length phase shift on curves), ground m.
 const CLEAR_SAME_M: f64 = TRACK_PITCH_M - 0.5;
 /// The most a track beside may differ in height from the hovered piece's, m.
-const LANE_LEVEL_M: f64 = 2.0;
+pub(super) const LANE_LEVEL_M: f64 = 2.0;
 
 /// A track of the tracks side by side at a station (T-4827).
 #[derive(Clone, Copy, Debug)]

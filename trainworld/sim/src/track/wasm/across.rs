@@ -446,7 +446,7 @@ impl TrackApi {
     }
 
     /// T-3963, T-4827, T-5062, T-5253: unified preview row builder for single-piece, across-piece, and Y-wedge picks:
-    /// `[joined, count, island, x0, y0, x1, y1, way, state, off, face, ...]`. When `plan.parts` stays wholly on one
+    /// `[joined, count, island, left, right, x0, y0, x1, y1, way, state, off, face, ...]`. When `plan.parts` stays wholly on one
     /// piece, emits that piece's tracks only; when it covers multiple pieces, emits every track side by side in
     /// `plan.lanes`, left to right in `e`'s direction.
     pub(super) fn station_pick_with(&self, e: u32, s: f64, platform: u16, plan: &StationPlan, trial: Option<(Vec<Push>, Vec<u32>)>) -> Vec<f64> {
@@ -520,10 +520,16 @@ impl TrackApi {
         }
         let (pushes, joined_nodes) = trial.unwrap_or_else(|| self.pick_pushes((joined >= 0.0).then_some(joined as u32), &added, platform));
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
-        let header: [f64; super::stations::STATION_PICK_HEADER] = [joined, plan.lanes.len() as f64, is_island as u8 as f64];
+        // a track's offset on its piece as drawn once placed (eased, ramped, then pushed)
+        let drawn = |piece: u32, key: u8, c: f64| {
+            let pushed: f64 = pushes.iter().filter(|p| p.piece == piece && p.key == key).map(|p| p.d.own_line_m()).sum();
+            net.rail(piece, key).unpushed_at(c).own_line_m() + self.pushed_at_excluding(piece, key, c, &joined_nodes) + pushed
+        };
+        let header: [f64; super::stations::STATION_PICK_HEADER] = [joined, plan.lanes.len() as f64, is_island as u8 as f64, f64::NAN, f64::NAN];
         let mut out = header.to_vec();
         let mut ends_cache: Vec<(u32, u64, u16, Vec<(u8, (f64, f64), (f64, f64))>)> = vec![];
-        for l in &plan.lanes {
+        let mut looked: Option<(u32, [Option<f64>; 2])> = None;
+        for (i, l) in plan.lanes.iter().enumerate() {
             let fallback = snapped.map_or(l.chain, |m| net.project(l.piece, net.node_x[m as usize], net.node_y[m as usize]).0);
             let (mid, plat, have, want) = rows_plan.iter().find(|q| q.0 == l.piece).map_or((fallback, platform, &[][..], &[][..]), |q| (q.1, q.2, q.3.as_slice(), q.4.as_slice()));
             let half = plat as f64 / 2.0;
@@ -531,12 +537,23 @@ impl TrackApi {
             let at = |c: f64| geom::pos_at(net.edge_pieces(l.piece), c.clamp(0.0, len));
             let k = net.k_at(at(mid).1);
             // arrow ends stay at each track's current (pre-spread) drawn position; the 7th value is the track's
-            // offset as drawn there (eased, ramped, then pushed) for the ghost box
+            // offset as drawn there once placed, for the ghost box
             let rail = net.rail(l.piece, l.key);
             let own = rail.off_at(mid).own_line_m() * k;
-            let ease = rail.unpushed_at(mid).gap(rail.own);
-            let pushed: f64 = pushes.iter().filter(|p| p.piece == l.piece && p.key == l.key).map(|p| p.d.own_line_m()).sum();
-            let post_push = self.pushed_at_excluding(l.piece, l.key, mid, &joined_nodes) + pushed;
+            let to = drawn(l.piece, l.key, mid);
+            let sign = if l.turned { -1.0 } else { 1.0 };
+            let off = l.off / kh + sign * (to - rail.own.own_line_m());
+            for (side, end) in [(0, 0), (1, plan.lanes.len() - 1)] {
+                if i != end { continue; }
+                let beside = match looked {
+                    Some((p, b)) if p == l.piece => b,
+                    _ => net.beside_at(l.piece, mid, plat, &drawn),
+                };
+                looked = Some((l.piece, beside));
+                if let Some(o) = beside[if l.turned { 1 - side } else { side }] {
+                    out[3 + side] = off + sign * (o - to);
+                }
+            }
             let ci = match ends_cache.iter().position(|c| c.0 == l.piece && c.1 == mid.to_bits() && c.2 == plat) {
                 Some(i) => i,
                 None => {
@@ -571,7 +588,7 @@ impl TrackApi {
                 pb.1,
                 way as f64,
                 state,
-                l.off / kh + if l.turned { -(ease + post_push) } else { ease + post_push },
+                off,
                 face as f64,
             ];
             out.extend(row);

@@ -16,8 +16,8 @@ const MIN_HW_LOC = 20;
 /** Minimum capacity for dynamic gather buffers. */
 const MIN_CAP = 64;
 
-/** Static per-station floats in `StationGather`: a_st(3) + a_axis(2) + a_shape(4) + a_idx(1). */
-const ST_STATIC_F = 10;
+/** Static per-station floats in `StationGather`: a_st(3) + a_axis(2) + a_shape(4) + a_idx(1) + a_tracks(1). */
+const ST_STATIC_F = 11;
 /** Crowd per-station floats in `StationGather`: a_dcrowd(2) + a_crowd(4). */
 const ST_CROWD_F = 6;
 /** Static per-platform floats in `PlatGather`: a_st(3) + a_axis(2) + a_shape(4) + a_plat(4). */
@@ -401,7 +401,7 @@ export class StationGather {
 
   constructor(gl: WebGL2RenderingContext, prog: WebGLProgram) {
     this.g = new InstanceGather(gl, prog, [
-      [["a_st", 3], ["a_axis", 2], ["a_shape", 4], ["a_idx", 1]],
+      [["a_st", 3], ["a_axis", 2], ["a_shape", 4], ["a_idx", 1], ["a_tracks", 1]],
       [["a_sel", 1]],
       [["a_dcrowd", 2], ["a_crowd", 4]],
     ], MIN_CAP);
@@ -444,6 +444,7 @@ export class StationGather {
         if (s4 + 3 < shLen) { dst[o + 5] = sh![s4]; dst[o + 6] = sh![s4 + 1]; dst[o + 7] = sh![s4 + 2]; dst[o + 8] = sh![s4 + 3]; }
         else { dst[o + 5] = 0; dst[o + 6] = 0; dst[o + 7] = 0; dst[o + 8] = 0; }
         dst[o + 9] = si;
+        dst[o + 10] = n.stationTracks?.[si] ?? 0;
       }
       this.g.upload(0, count);
       this.lastNet = new WeakRef(n);

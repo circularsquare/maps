@@ -108,8 +108,8 @@ fn trim_terminus(line: &mut LineData, old_line: Option<&LineData>, node: u32, ol
     }
 }
 
-/// Packed row layout for `preview_station_pick` (`app/src/workers/infoRows.ts`): header `[joined, count, island]`, then 8 per track.
-pub(super) const STATION_PICK_HEADER: usize = 3;
+/// Packed row layout for `preview_station_pick` (`app/src/workers/infoRows.ts`): header `[joined, count, island, left, right]`, then 8 per track.
+pub(super) const STATION_PICK_HEADER: usize = 5;
 pub(super) const STATION_PICK_STRIDE: usize = 8;
 
 #[wasm_bindgen]
@@ -168,9 +168,10 @@ impl TrackApi {
     }
 
     /// T-5163, T-5253: combined hover preview for `add_station_as` on an edge (`STATION_KIND`).
-    /// Validates placement without full-network cost scans (`trial_check`) and returns `[ok, joined, count, island, ...rows]`
+    /// Validates placement without full-network cost scans (`trial_check`) and returns `[ok, joined, count, island, left, right, ...rows]`
     /// (`ok` is `1.0` when accepted, `0.0` when refused with `issue_kinds()` holding the reasons; `joined` is the station
-    /// it would add platforms to or `-1`; then per track from the left looking a to b: its platform's two ends `(x0, y0, x1, y1)`
+    /// it would add platforms to or `-1`; `left` and `right` the next track past the rows (`Network::beside_at`, in the rows'
+    /// offsets, NaN for none); then per track from the left looking a to b: its platform's two ends `(x0, y0, x1, y1)`
     /// at the track's current pre-spread drawn position, `way` (1 a->b, 2 b->a, 3 both), `state` (0 none, 1 new, 2 existing),
     /// offset left of the hovered piece's centre line as drawn including spread push, and `face`). Empty when no pick resolves.
     #[allow(clippy::too_many_arguments)]

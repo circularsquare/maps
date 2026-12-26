@@ -326,12 +326,22 @@ impl TrackApi {
         self.kept.peek_flag_nodes()
     }
 
-    /// T-4299: per live node among `ids`, 11 numbers: id, off, named, unbound, one track (0, 1, 2), one platform, fare zone,
-    /// upgrades, upgrade upkeep a game day US$M, complex, distance group.
+    /// T-4299: per live node among `ids`, 13 numbers: id, off, named, unbound, one track (0, 1, 2), one platform, fare zone,
+    /// upgrades, upgrade upkeep a game day US$M, complex, distance group, next track left and right (`station_besides`).
     pub fn node_flags_of(&mut self, ids: &[u32]) -> Vec<f64> {
         self.kept_now();
         let n = &self.w.net;
-        ids.iter().filter(|&&v| n.node_ok(v)).flat_map(|&v| std::iter::once(v as f64).chain(super::kept::node_flags(n, v).map(|x| x as f64)).chain([self.kept.up_of(v)]).chain(self.kept.groups.get(&v).map_or([v, v], |g| [g[0], g[1]]).map(f64::from))).collect()
+        ids.iter().filter(|&&v| n.node_ok(v)).flat_map(|&v| {
+            let (flags, beside) = self.kept.node_flags_kept(v);
+            std::iter::once(v as f64).chain(flags.map(f64::from)).chain([self.kept.up_of(v)]).chain(self.kept.groups.get(&v).map_or([v, v], |g| [g[0], g[1]]).map(f64::from)).chain(beside)
+        }).collect()
+    }
+
+    /// T-7894: per station with a track of another piece all along its platforms: id, that track's offset left and right
+    /// of the station's piece (`station_slot_offs`'s frame, m; NaN for none).
+    pub fn station_besides(&mut self) -> Vec<f64> {
+        self.kept_now();
+        self.kept.besides()
     }
 
     /// T-4214: `take_touched` without taking: what the edits since the last take touched, for the page's clickable map

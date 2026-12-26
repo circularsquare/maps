@@ -917,6 +917,7 @@ export class NetworkRenderer {
     attrib(this, this.stationProg, "a_dcrowd", this.dotCrowdBuf, 2, gl.FLOAT, 1);
     attrib(this, this.stationProg, "a_crowd", this.crowdBuf, 4, gl.FLOAT, 1);
     attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(n.stationCount)), 1, gl.FLOAT, 1);
+    attrib(this, this.stationProg, "a_tracks", buffer(this, n.stationTracks?.length ? n.stationTracks : new Float32Array(Math.max(1, n.stationCount))), 1, gl.FLOAT, 1);
     this.stationSelFlags = new Float32Array(Math.max(1, n.stationCount));
     this.selVersion++;
     this.crowdVersion++;

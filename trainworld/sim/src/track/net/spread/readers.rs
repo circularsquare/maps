@@ -13,7 +13,8 @@ fn by_owner(index: &Spreads) -> BTreeMap<u32, Vec<Push>> {
 
 impl Network {
     /// A spread can be priced at a different station after a group splits, or after its owner disappears.
-    /// Both generations of the pushes and both locations of a moved piece matter.
+    /// Both generations of the pushes and both locations of a moved piece matter. Second, every station found near the
+    /// changes, faced or not: each keeps the next track beside it (`station_beside`).
     pub(crate) fn spread_readers(
         &self,
         mut pieces: BTreeSet<u32>,
@@ -23,7 +24,7 @@ impl Network {
         held: &BTreeSet<u32>,
         bbox: impl Fn(u32) -> Option<[f64; 4]>,
         old_owner: impl Fn(u32) -> Option<u32>,
-    ) -> BTreeSet<u32> {
+    ) -> (BTreeSet<u32>, Vec<u32>) {
         let now = self.spread_all();
         if !Arc::ptr_eq(previous, &now) {
             let before = by_owner(previous);
@@ -76,7 +77,7 @@ impl Network {
             found.extend([self.edge_a[e as usize], self.edge_b[e as usize]]);
         }
         let mut groups = BTreeSet::new();
-        for v in found {
+        for &v in &found {
             groups.extend(old_owner(v));
             if self.node_ok(v) && self.station_faced(v) {
                 groups.insert(self.spread_node(v));
@@ -97,6 +98,6 @@ impl Network {
                 readers.extend(off);
             }
         }
-        readers
+        (readers, found.into_iter().filter(|&v| self.is_station(v)).collect())
     }
 }

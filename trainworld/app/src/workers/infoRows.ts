@@ -69,13 +69,16 @@ export const LINE_COL = {
   built: 25, // running, or stopped only because it runs through an inactive city
 } as const;
 
-/** `TrackApi::preview_station_pick` rows past `ok`: 3-number header (`joined`, `count`, `island`), then 8 numbers per track. */
-export const STATION_PICK_HEADER = 3;
+/** `TrackApi::preview_station_pick` rows past `ok`: 5-number header (`joined`, `count`, `island`, and the next
+ * track on another piece `left` and `right` in the rows' `off`, NaN for none), then 8 numbers per track. */
+export const STATION_PICK_HEADER = 5;
 export const STATION_PICK_STRIDE = 8;
 export const PICK_HDR = {
   joined: 0,
   count: 1,
   island: 2,
+  left: 3,
+  right: 4,
 } as const;
 export const PICK_COL = {
   x0: 0,

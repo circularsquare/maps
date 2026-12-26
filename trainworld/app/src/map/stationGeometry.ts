@@ -14,6 +14,7 @@
 
 import { unitPerPxAt } from "./geo";
 import { interp } from "./gl";
+import { LINE_PX } from "./strokeWidth";
 
 export type Project = (x: number, y: number) => [number, number];
 
@@ -319,11 +320,12 @@ export function platformPoints(sh: PlatformShape): ArrayLike<number> {
 }
 
 /** Offset left of the piece and true half width in metres. Open sides (left 1, right 2)
- * have room for the full drawn platform, even where two platforms overlap. */
-export interface PlatformSpan { off: number; half: number; open: number }
+ * have room for the full drawn platform, even where two platforms overlap. `mid`: the middle of its own tracks, off the
+ * piece as `off` is; the box's own middle lies elsewhere where one side is held back. */
+export interface PlatformSpan { off: number; half: number; open: number; mid: number }
 
 export function mirrorSpan(s: PlatformSpan): PlatformSpan {
-  return { off: -s.off, half: s.half, open: ((s.open & 1) << 1) | (s.open >> 1) };
+  return { off: -s.off, half: s.half, open: ((s.open & 1) << 1) | (s.open >> 1), mid: -s.mid };
 }
 
 /** How far a box reaches past the centre of its outermost track, m (T-4874). */
@@ -337,17 +339,37 @@ export function facesBySlot(count: number, pairs: readonly number[]): Uint8Array
   return faces;
 }
 
-export function runFaces(faces: ArrayLike<number> | undefined, a: number, b: number): number {
-  return faces ? (faces[a] & 1) | (faces[b] & 2) : 0;
+export function runFaces(faces: ArrayLike<number>, a: number, b: number): number {
+  return (faces[a] & 1) | (faces[b] & 2);
 }
 
-export function spanForRun(bySlot: readonly number[], a: number, b: number, faced: number, table?: Float32Array, oneScale?: number): PlatformSpan {
+/** From a track's centre to its edge, m: half the sim's `TRACK_PITCH_M`. A platform ends this short of the next track. */
+const TRACK_EDGE_M = 2;
+
+/** What a box needs to stop at the next track (`spanForRun`): its latitude, whether it is a tram's, and the next track on
+ * another piece left and right (`ClockNode.beside`). */
+export interface BoxRoom { lat: number; tram?: boolean; beside?: readonly (number | null)[] }
+
+/** How far a platform at `lat` reaches past its track's centre with nothing beside it, m (`boxSidePx`'s open side). */
+export function fullReachM(lat: number, tram?: boolean): number {
+  const half = boxHalfPxAtBoxZoom({ boxLinePx: interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx: stationRing(BOX_WIDTH_ZOOM) }) * BOX_UNIT * Math.cos(lat * Math.PI / 180);
+  return Math.max(PLATFORM_HALF_M, (tram ? TRAM_BOX : 1) * half) - TRACK_EDGE_M;
+}
+
+/** The box over slots `a` to `b`. `faced`: the outer sides with a platform (1 left, 2 right), undefined where no track's
+ * faces are known. A platform is drawn at its full width, or to the edge of the next track where that is nearer; a side
+ * without one ends 4 m out, or halfway to the next track. Without `room` nothing beside it is looked at. */
+export function spanForRun(bySlot: readonly number[], a: number, b: number, faced: number | undefined, table?: Float32Array, oneScale?: number, room?: BoxRoom): PlatformSpan {
   // A one-platform box keeps its back closed even on an outside track.
-  const open = faced | (oneScale === undefined ? (a === 0 ? 1 : 0) | (b === bySlot.length - 1 ? 2 : 0) : 0);
-  const rim = (side: number, slot: number, next: number) => open & side ? SPAN_RIM_M : Math.min(
-    (oneScale ?? 1) * SPAN_RIM_M,
-    bySlot[next] === undefined ? Infinity : Math.abs(bySlot[slot] - bySlot[next]) / 2,
-  );
+  let open = (faced ?? 0) | (oneScale === undefined ? (a === 0 ? 1 : 0) | (b === bySlot.length - 1 ? 2 : 0) : 0);
+  const rim = (side: number, slot: number, next: number) => {
+    const at = bySlot[next] ?? room?.beside?.[side - 1], gap = at === undefined || at === null ? Infinity : Math.abs(bySlot[slot] - at);
+    const bare = Math.min((oneScale ?? 1) * SPAN_RIM_M, gap / 2);
+    if (!(open & side)) return bare;
+    if (!room || gap - TRACK_EDGE_M >= fullReachM(room.lat, room.tram)) return SPAN_RIM_M;
+    open &= ~side;
+    return faced === undefined || faced & side ? Math.max(Math.min(SPAN_RIM_M, gap / 2), gap - TRACK_EDGE_M) : bare;
+  };
   let lo = Infinity, hi = -Infinity;
   for (let s = a; s <= b; s++) {
     const o = bySlot[s];
@@ -356,19 +378,19 @@ export function spanForRun(bySlot: readonly number[], a: number, b: number, face
     hi = Math.max(hi, range ? range[1] : o);
   }
   const top = hi + rim(1, a, a - 1), bot = lo - rim(2, b, b + 1);
-  return { off: (bot + top) / 2, half: (top - bot) / 2, open };
+  return { off: (bot + top) / 2, half: (top - bot) / 2, open, mid: (bySlot[a] + bySlot[b]) / 2 };
 }
 
 /** T-4857, T-5063: boxes over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m
  * left of its centre line (`station_slot_offs`), one box per contiguous run of slots so uncovered middle tracks stay bare. */
-export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined, table?: Float32Array, faces?: readonly number[]): PlatformSpan[] {
+export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined, table?: Float32Array, faces?: readonly number[], room?: BoxRoom): PlatformSpan[] {
   if (!slots?.length) return [];
   const valid: number[] = [];
   for (const s of slots) if (bySlot[s] !== undefined) valid.push(s);
   if (!valid.length) return [];
   valid.sort((a, b) => a - b);
   const faceOf = faces && facesBySlot(bySlot.length, faces);
-  const span = (a: number, b: number) => spanForRun(bySlot, a, b, runFaces(faceOf, a, b), table);
+  const span = (a: number, b: number) => spanForRun(bySlot, a, b, faceOf && runFaces(faceOf, a, b), table, undefined, room);
   const out: PlatformSpan[] = [];
   let start = valid[0], prev = valid[0];
   for (let i = 1; i < valid.length; i++) {

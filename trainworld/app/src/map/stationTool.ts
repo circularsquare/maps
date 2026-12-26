@@ -453,7 +453,7 @@ type PickRun = { span: PlatformSpan; have: boolean; lo: number; hi: number };
 
 /** T-4857, T-5063, T-5069, T-5253: ghost box span(s) and per-track faces across a piece of 3+ tracks, spread/wide
  * tracks, across pieces, subset picks (e.g. 1 of 2 tracks), or merges: one plain-rectangle box per contiguous run of
- * picked tracks, leaving uncovered tracks bare; empty runs on full plain 1/2-track non-merge pieces. T-5891: one new
+ * picked tracks, leaving uncovered tracks bare; empty runs on full plain 1/2-track non-merge pieces no next track holds back. T-5891: one new
  * platform alone is its one box (`oneBox`, `outside` as there), `side` its platform's side. */
 function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined, outside: () => number): { runs: PickRun[]; offs: number[]; faces: number[]; each: boolean; side: number } {
   if (!pick || h.kind !== "edge") return { runs: [], offs: [], faces: [], each: false, side: 0 };
@@ -471,27 +471,27 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
     else if (st === 2) hasHave = true;
   }
   if (!slots.length) return { runs: [], offs: [], faces: [], each: false, side: 0 };
-  const one = hasNew && !hasHave ? oneBox({ slotOffs: offs, slots, faces: [slots[0], faces[slots[0]]] }, outside, stationOnTram.peek()) : null;
+  const nextAt = (k: number) => Number.isNaN(pick[k]) ? null : pick[k];
+  const room = { lat: toLngLat(h.lx, h.ly)[1], tram: stationOnTram.peek(), beside: [nextAt(PICK_HDR.left), nextAt(PICK_HDR.right)] };
+  const one = hasNew && !hasHave ? oneBox({ ...room, slotOffs: offs, slots, faces: [slots[0], faces[slots[0]]] }, outside, room.tram) : null;
   if (one) return { runs: [{ span: one.span, have: false, lo: slots[0], hi: slots[0] }], offs, faces, each: true, side: one.side };
   // T-4827: more rows than the piece has tracks (across pieces beside it)
   const across = pick[PICK_HDR.count] > e.tracks;
   const subset = slots.length < offs.length;
   const baseEach = drawnEach(e, tk.pickNet?.edgeDraw?.get(h.edge));
-  // T-5126, T-5253: plain 1-track and standard 4 m full 2-track non-merge pieces use the standard full box
-  if (!across && standardLayout(offs) && !subset && !(hasNew && hasHave)) {
-    return { runs: [], offs, faces, each: baseEach, side: 0 };
-  }
-  const each = across || subset || (hasNew && hasHave) || baseEach;
+  const plain = !across && standardLayout(offs) && !subset && !(hasNew && hasHave);
   const runs: PickRun[] = [];
   for (let a = 0; a < states.length; ) {
     const st = states[a];
     if (st !== 1 && st !== 2) { a++; continue; }
     let b = a;
     while (b + 1 < states.length && states[b + 1] === st) b++;
-    runs.push({ span: spanForRun(offs, a, b, runFaces(faces, a, b)), have: st === 2, lo: a, hi: b });
+    runs.push({ span: spanForRun(offs, a, b, runFaces(faces, a, b), undefined, undefined, room), have: st === 2, lo: a, hi: b });
     a = b + 1;
   }
-  return { runs, offs, faces, each, side: 0 };
+  // T-5126, T-5253: plain 1-track and standard 4 m full 2-track non-merge pieces use the standard full box
+  if (plain && runs[0].span.open === 3) return { runs: [], offs, faces, each: baseEach, side: 0 };
+  return { runs, offs, faces, each: plain || across || subset || (hasNew && hasHave) || baseEach, side: 0 };
 }
 
 /** T-5069, T-5063: replace the single ghost box with per-run boxes (blue for new platforms, lighter blue for existing
@@ -690,7 +690,7 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const end=node.anchor===undefined&&ae&&slotPts?{first:b.ways[0],pts:slotPts,atA:ae.a===node.id}:undefined;
   const tram = isTram(node) || !!node.brtStation;
   const one=oneBox(node,()=>b.outside?.(sh)??0,tram,end);
-  const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end,node.lineOffs,node.faces);
+  const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end,node.lineOffs,node.faces,{lat:node.lat,beside:node.beside,tram});
   return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side:one?.side??0,tram,...(spans.length?{spans}:{}),...(way?{way}:{})};
 }
 

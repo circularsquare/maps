@@ -82,7 +82,7 @@ fn t6315_click_short_of_a_loose_end_places_an_end_station() {
         let (_, end, covered) = a.w.net.loose_end_reached(home, mid, &a.w.net.anchor_keys(n, home), 104.0, false).unwrap();
         assert!(a.w.net.node_x[end as usize].abs() < 0.001 && (covered - 103.0).abs() < 0.001);
         if first == 3000.0 {
-            assert!(((preview[4] + preview[6]) / 2.0 - mid).abs() < 0.001, "{preview:?} vs {mid}");
+            assert!(((preview[6] + preview[8]) / 2.0 - mid).abs() < 0.001, "{preview:?} vs {mid}");
         }
         assert_eq!(a.undo(), 0);
         assert!(a.nodes_info().chunks(10).all(|c| c[7] == 0.0));
@@ -114,7 +114,7 @@ fn t6315_bay_ghost_and_placement_choose_the_end_before_a_station_beside_it() {
     let blocked = a.preview_station_pick(bay, 2000.0, y, 200, scenes::TEMPLATE_SIDE, 2, 2000.0, y);
     assert_eq!(blocked[0], 0.0);
     assert!(a.issue_kinds().contains("NoRoomToSpread"));
-    assert!(((blocked[4] + blocked[6]) / 2.0 - 1957.0).abs() < 0.001, "{blocked:?}");
+    assert!(((blocked[6] + blocked[8]) / 2.0 - 1957.0).abs() < 0.001, "{blocked:?}");
     // The outside face leaves the occupied main tracks where they are.
     let py = y - 5.0 * a.w.net.k_at(y);
     let preview = a.preview_station_pick(bay, 2000.0, y, 200, scenes::TEMPLATE_SINGLE, 1, 2000.0, py);
@@ -123,7 +123,7 @@ fn t6315_bay_ghost_and_placement_choose_the_end_before_a_station_beside_it() {
     let n = a.last_stations()[0];
     assert_ne!(a.w.net.station_of(n), a.w.net.station_of(m));
     let x = a.w.net.node_x[n as usize];
-    assert!((x - 1957.0).abs() < 0.001 && ((preview[4] + preview[6]) / 2.0 - x).abs() < 0.001, "{x} {preview:?}");
+    assert!((x - 1957.0).abs() < 0.001 && ((preview[6] + preview[8]) / 2.0 - x).abs() < 0.001, "{x} {preview:?}");
 }
 
 fn terminus_line(built: bool) -> (TrackApi, u32, u32, u32) {

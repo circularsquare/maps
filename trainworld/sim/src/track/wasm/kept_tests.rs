@@ -148,7 +148,7 @@ fn kept_flags_match_join_and_one_track_getters() {
     assert_eq!(ef[4], a.w.net.edge_join_code(single_join_edge));
     let nf = a.node_flags_of(&[st_double, st_single]);
     assert_eq!(nf[4] as u32, 1);
-    assert_eq!(nf[11 + 4] as u32, 2);
+    assert_eq!(nf[13 + 4] as u32, 2);
     same(&mut a, "initial join and one-track stations");
 
     // Incremental toggle -> undo -> redo reports dirty nodes and stays in sync with getters.

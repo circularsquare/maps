@@ -6,6 +6,7 @@
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 
+mod beside;
 mod shift;
 pub(crate) use shift::END_PAD;
 
@@ -498,10 +499,9 @@ impl Network {
     pub(crate) fn anchors_at_end(&self, n: u32, e: u32) -> impl Iterator<Item = u32> + '_ {
         let at_b = self.edge_b[e as usize] == n;
         let len = self.edge_len[e as usize];
-        let k = self.k_at(self.node_y[n as usize]);
-        let reach = self.edge_ramps(e).per_level * k;
+        let reach = self.edge_ramps(e).per_level;
         self.cuts_of(e).iter().filter_map(move |&(_, mid, st)| {
-            let half = self.platform_len(st) as f64 / 2.0 * k;
+            let half = self.platform_len(st) as f64 / 2.0;
             let gap = if at_b { len - (mid + half) } else { mid - half };
             (gap < reach).then_some(st)
         })

@@ -273,6 +273,9 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   /** Per station, PLATFORM_POINTS x, y pairs (T-254): its track's centre line along the platform
    * from the node, local units (`PlatformShape.pts`). Absent: the arc of `stationShape`. */
   stationLine?: Float32Array;
+  /** Per station: the middle of its own tracks across from its box's middle, right of its axis +, local units
+   * (`PlatformSpan.mid`), for its riders' places. Absent: 0. */
+  stationTracks?: Float32Array;
   /** T-5092, T-4998: faint platform rectangles drawn inside zoomed-in station boxes, 4 floats each:
    * `(stationIdx, mode | (use0 << 3) | (use1 << 5), p0, p1)` — mode 0 island between tracks `p0..p1` (local units
    * across), 1/2 single-sided inner platform beside track `p0`/`p1`, 3 outer side platform on a track-by-track piece

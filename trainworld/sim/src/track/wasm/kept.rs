@@ -182,7 +182,7 @@ pub(super) struct Kept {
     /// the list flags the clock worker's rows read, per edge and node (`edge_flags`, `node_flags`), and the records whose
     /// flags or upgrade upkeep moved since `take_flags` (`flags_all`: every one)
     ef: Vec<[u32; 6]>,
-    nf: Vec<[u32; 7]>,
+    nf: Vec<NodeFlags>,
     flag_edges: Vec<u32>,
     flag_nodes: Vec<u32>,
     flags_all: bool,
@@ -359,13 +359,25 @@ pub(super) fn edge_flags(n: &Network, e: u32) -> [u32; 6] {
 
 /// T-4299: a node's list flags as the rows read them (`off_stations`, `named_stations`, `unbound_stations`,
 /// `one_track_stations`, `one_platform_stations`, `station_fares`, `station_upgrades`): off, named, unbound, one track (0,
-/// 1, 2: `station_one_code`), one platform, fare zone, upgrades; a gone node's all 0
-pub(super) fn node_flags(n: &Network, v: u32) -> [u32; 7] {
+/// 1, 2: `station_one_code`), one platform, fare zone, upgrades, and the next track beside it left and right
+/// (`Network::station_beside`, `beside_cm`); a gone node's `NO_FLAGS`
+pub(super) fn node_flags(n: &Network, v: u32) -> NodeFlags {
     if !n.node_ok(v) {
-        return [0; 7];
+        return NO_FLAGS;
     }
     let station = n.is_station(v);
-    [(n.platform_len(v) > 0 && n.station_off(v)) as u32, (station && n.station_named(v)) as u32, (station && !n.station_own(v).is_empty()) as u32, n.station_one_code(v) as u32, n.one_platform(v) as u32, if station { n.station_fare(v) } else { 0 }, if station { n.station_upgrades(v) as u32 } else { 0 }]
+    let [left, right] = if station { n.station_beside(v) } else { [None; 2] }.map(beside_cm);
+    [(n.platform_len(v) > 0 && n.station_off(v)) as u32, (station && n.station_named(v)) as u32, (station && !n.station_own(v).is_empty()) as u32, n.station_one_code(v) as u32, n.one_platform(v) as u32, if station { n.station_fare(v) } else { 0 }, if station { n.station_upgrades(v) as u32 } else { 0 }, left, right]
+}
+
+pub(super) type NodeFlags = [u32; 9];
+/// An offset has a sign and 0 is a real one, so none is a number no offset has.
+const NO_BESIDE: u32 = i32::MIN as u32;
+const NO_FLAGS: NodeFlags = [0, 0, 0, 0, 0, 0, 0, NO_BESIDE, NO_BESIDE];
+
+/// An offset beside a station as `node_flags` holds it, whole ground cm.
+fn beside_cm(off: Option<f64>) -> u32 {
+    off.map_or(NO_BESIDE, |o| (o * 100.0).round() as i32 as u32)
 }
 
 fn update_index(index: &mut HashMap<u32, Vec<u32>>, l: u32, changed: &[u32], now: &[u32]) {
@@ -669,6 +681,8 @@ impl Kept {
             self.cost[1] += now.cost[1];
             self.e[i] = now;
         }
+        // the nodes whose list flags may move: a station's say what track lies beside it, which no price reads
+        let mut flagged = vec![];
         if !edges.is_empty() || !nodes.is_empty() {
             let mates: Vec<u32> = nodes.iter().filter_map(|&v| n.station_of(v)).flat_map(|s| n.station_nodes(s).iter().copied()).collect();
             nodes.extend(mates);
@@ -683,10 +697,11 @@ impl Kept {
                     pieces.extend(n.platform_cover(v).into_iter().map(|c| c.piece));
                 }
             }
-            let readers = n.spread_readers(pieces, old_boxes, &nodes, &self.spreads, &self.held,
+            let (readers, stations) = n.spread_readers(pieces, old_boxes, &nodes, &self.spreads, &self.held,
                 |e| self.e.get(e as usize).and_then(|k| k.bbox),
                 |v| self.n.get(v as usize).and_then(|k| k.owner));
             nodes.extend(readers);
+            flagged = stations;
             self.spreads = n.spread_all();
         }
         // (the same for a station placed, removed or changed with no edge edited: those beside the node it stood on)
@@ -711,7 +726,10 @@ impl Kept {
             self.n[i] = now;
             named_nodes.push(v);
         }
-        self.flags_named(n, &edges, &nodes);
+        flagged.extend(&nodes);
+        flagged.sort_unstable();
+        flagged.dedup();
+        self.flags_named(n, &edges, &flagged);
         // the lines whose money moved join the noted ones; the share units of those whose edges or stops moved, before and
         // after, are worked out again
         let (mut unit_edges, mut unit_nodes) = (edges, named_nodes);
@@ -950,7 +968,7 @@ impl Kept {
             self.ef.resize(n.edge_alive.len(), [0; 6]);
         }
         if self.nf.len() < n.node_alive.len() {
-            self.nf.resize(n.node_alive.len(), [0; 7]);
+            self.nf.resize(n.node_alive.len(), NO_FLAGS);
         }
         let mut es: Vec<u32> = edges.to_vec();
         for &v in nodes {
@@ -1000,7 +1018,7 @@ impl Kept {
         let ne = self.ef.len().max(whole.ef.len());
         let e: Vec<usize> = (0..ne).filter(|&i| self.ef.get(i).copied().unwrap_or([0; 6]) != whole.ef.get(i).copied().unwrap_or([0; 6])).take(6).collect();
         let nn = self.nf.len().max(whole.nf.len());
-        let v: Vec<usize> = (0..nn).filter(|&i| self.nf.get(i).copied().unwrap_or([0; 7]) != whole.nf.get(i).copied().unwrap_or([0; 7]) || self.up_of(i as u32).to_bits() != whole.up_of(i as u32).to_bits()).take(6).collect();
+        let v: Vec<usize> = (0..nn).filter(|&i| self.nf.get(i).copied().unwrap_or(NO_FLAGS) != whole.nf.get(i).copied().unwrap_or(NO_FLAGS) || self.up_of(i as u32).to_bits() != whole.up_of(i as u32).to_bits()).take(6).collect();
         if e.is_empty() && v.is_empty() { String::new() } else { format!("list flags of edges {e:?} and nodes {v:?}") }
     }
 
@@ -1030,6 +1048,17 @@ impl Kept {
             }
         }
         out
+    }
+
+    /// A node's list flags as kept, less the tracks beside it, and those (ground m, NaN for none).
+    pub(super) fn node_flags_kept(&self, v: u32) -> ([u32; 7], [f64; 2]) {
+        let [a, b, c, d, e, f, g, left, right] = self.nf.get(v as usize).copied().unwrap_or(NO_FLAGS);
+        ([a, b, c, d, e, f, g], [left, right].map(|x| if x == NO_BESIDE { f64::NAN } else { f64::from(x as i32) / 100.0 }))
+    }
+
+    /// Per station with track beside it: node, the next track's offset left and right (m, NaN for none).
+    pub(super) fn besides(&self) -> Vec<f64> {
+        (0..self.nf.len() as u32).map(|v| (v, self.node_flags_kept(v).1)).filter(|(_, b)| b.iter().any(|x| !x.is_nan())).flat_map(|(v, [l, r])| [f64::from(v), l, r]).collect()
     }
 
     /// a node's upgrade upkeep a game day as kept (`upgrade_upkeep`'s figure, 0 for none)

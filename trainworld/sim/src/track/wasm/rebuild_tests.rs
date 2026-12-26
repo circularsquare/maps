@@ -359,6 +359,36 @@ fn ramps_beyond_a_rebuilt_piece() {
         all_valid(&a);
     }
 
+    // at 51 N, where a ground metre is 1.6 plane metres: the piece beyond comes along only where the station's
+    // platform (80 m) ends within a ramp (200 m) of the joint
+    for (back, joins) in [(230.0, true), (310.0, false)] {
+        let mut a = api();
+        a.w = TrackWorld::new(Network::new(-0.1, 51.0, true));
+        a.set_cash(1e6);
+        let o = a.from_lonlat(-0.1, 51.0);
+        let (x0, y, k) = (o[0], o[1], a.w.net.k_at(o[1]));
+        assert_eq!(a.add_route(&[0.0, 0.0, x0, y, 0.0, 0.0, 0.0, x0 + 2000.0 * k, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let joint = a.route_end();
+        assert_eq!(a.add_route(&[1.0, joint as f64, 0.0, 0.0, 0.0, 0.0, 0.0, x0 + 4000.0 * k, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+        both_ways(&mut a);
+        let (home, other) = (piece_at(&a, x0 + 1000.0 * k, y), piece_at(&a, x0 + 3000.0 * k, y));
+        assert_eq!(a.add_station(3, home, x0 + (2000.0 - back) * k, y, 80, "S".into()), 0, "{}", a.issues());
+        let st = a.w.net.cuts_of(home)[0].2;
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let q = a.rebuild_quote(&[home], &[], 1.0, 0);
+        assert_eq!((q[1], q[2], q[3]), (1.0, 1.0, 0.0), "{back}: {q:?} {}", a.issue_kinds());
+        assert_eq!(beyond_of(&q).iter().map(|b| b.0).collect::<Vec<_>>(), if joins { vec![other] } else { vec![] }, "{back}");
+        let cash = a.cash();
+        assert_eq!(a.rebuild_pieces(&[home], &[], 1.0, 0), 0, "{}", a.issues());
+        assert!((cash - a.cash() - q[0]).abs() < 1e-9);
+        assert_eq!((a.w.net.node_level[st as usize], a.w.net.node_level[joint as usize]), (Lv::of(1), Lv::of(joins as i8)), "{back}");
+        if !joins {
+            assert!((q[0] - a.w.net.built_edge_cost(home) - a.w.net.station_build_price(st)).abs() < 1e-9, "only the piece and its station are paid for");
+            flat_at(&a, other, 0);
+        }
+        all_valid(&a);
+    }
+
     let mut a = api();
     a.set_cash(1e6);
     let joint = drawn(&mut a, &[0.0, 2000.0, 4000.0])[1];

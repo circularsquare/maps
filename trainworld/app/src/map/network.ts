@@ -421,6 +421,7 @@ function stationShapes(sb: StationsBuildResult) {
   return {
     stationShape: sb.stationShape,
     stationLine: sb.stationLine,
+    stationTracks: sb.stationTracks,
     stationPlatforms: sb.stationPlatforms,
     platformOffsets: sb.platformOffsets,
     ...(sb.stationWedges.length ? { stationWedges: sb.stationWedges } : {}),

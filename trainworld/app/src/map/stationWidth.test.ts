@@ -1,6 +1,6 @@
 // The reference is the drawn double. Run the shader's own side calculation alongside the CPU's.
 import "./testLocation";
-import { ANNEX_GLSL, BOX_HW_GLSL, BOX_WIDTH_ZOOM, CENTRE_AT_GLSL, DOT_GLSL, ONE_BULGE_SHARE, PLATFORM_HALF_M, PLATFORM_POINTS, SPAN_MIN_EXTRA_PX, SPAN_RIM_M, ST_FLIP, ST_OPEN_NEG, ST_OPEN_POS, ST_ROOM, ST_TRAM, TRAM_BOX, boxHalfPxAtBoxZoom, boxKind, boxSidePx, centreAt, dotRing, offAlong, platformSpans, platformWayLine, shapePoints, spanBox, spanFlags, stationAnnexes, stationRadii, stationRing, stationShape, type PlatformSpan, type StationStyle } from "./stationGeometry";
+import { ANNEX_GLSL, BOX_HW_GLSL, BOX_WIDTH_ZOOM, CENTRE_AT_GLSL, DOT_GLSL, ONE_BULGE_SHARE, PLATFORM_HALF_M, PLATFORM_POINTS, SPAN_MIN_EXTRA_PX, SPAN_RIM_M, ST_FLIP, ST_OPEN_NEG, ST_OPEN_POS, ST_ROOM, ST_TRAM, TRAM_BOX, boxHalfPxAtBoxZoom, boxKind, boxSidePx, centreAt, dotRing, fullReachM, offAlong, platformSpans, platformWayLine, shapePoints, spanBox, spanFlags, stationAnnexes, stationRadii, stationRing, stationShape, type PlatformSpan, type StationStyle } from "./stationGeometry";
 import { STATION_VS } from "./rendererShaders";
 import { anchorSpans, oneBox, stationSpans } from "./trackStrokes";
 import { interp } from "./gl";
@@ -92,13 +92,32 @@ function pieces(): { name: string; offs: number[] }[] {
 let checked = 0;
 {
   const offs = [4, 0, -4], slots = [0, 1];
-  const [span] = stationSpans(offs, slots, false, undefined, undefined, [0, 1, 1, 2]);
-  assert(span.open === 3, "platform facing slot 2 is closed");
-  const at = (side: number) => boxSidePx(span.half, 1 / unitPerPxAt(17), 1, style(17, 2), spanFlags(span), side);
-  assert(at(ST_OPEN_NEG) === at(ST_OPEN_POS), "inner platform narrower than outer platform");
+  const [span] = stationSpans(offs, slots, false, undefined, undefined, [0, 1, 1, 2], { lat: 40.7 });
+  assert(span.open === 1 && span.off - span.half === -2, "platform facing slot 2 does not stop at its edge");
   checkSides(span, 4, 0, false, "facing slot 2");
   const [bare] = stationSpans(offs, slots, false, undefined, undefined, [0, 1, 1, 1]);
   assert(bare.open === 1 && bare.off - bare.half === -2, "bare side did not stop halfway to slot 2");
+}
+// The next track on another piece bounds a side as one of the same piece does.
+{
+  const lat = 40.7, both = [0, 1, 1, 2], full = fullReachM(lat);
+  const mPerPx = Math.cos(lat * Math.PI / 180) * unitPerPxAt(18);
+  assert(Math.abs(full + 2 - boxSidePx(PLATFORM_HALF_M / mPerPx, 1 / unitPerPxAt(18), 1 / mPerPx, style(18), 0, ST_OPEN_NEG) * mPerPx) < 1e-6, "full reach is not the plain box's");
+  const spans = (beside: (number | null)[], at = lat, faces = both) => stationSpans([2, -2], [0, 1], false, undefined, undefined, faces, { lat: at, beside });
+  const [left] = spans([11, null]), [right] = spans([null, -11]);
+  assert(left.open === 2 && left.off + left.half === 9 && left.off - left.half === -6, "side beside a track 9 m off does not end 7 m past its own");
+  assert(right.open === 1 && right.off === -left.off && right.half === left.half, "right side is not the left mirrored");
+  checkSides(left, 2, -2, false, "held left");
+  checkSides(right, 2, -2, false, "held right");
+  assert(!spans([null, null]).length && !spans([2 + full + 2.01, null]).length, "a double with room both sides is not the plain box");
+  const [island] = spans([11, null], lat, [0, 2, 1, 1]);
+  assert(island.off + island.half === 6, "a side without a platform reaches past 4 m beside another piece");
+  const [close] = spans([6, null]);
+  assert(close.off + close.half === 4, "tracks 4 m apart: not halfway between them");
+  const inner = stationSpans([16, 12, 2, -2], [0, 1, 2, 3], false, undefined, undefined, [0, 1, 1, 2, 2, 1, 3, 2], { lat: 0 });
+  assert(inner.length === 1 && inner[0].open === 3, "four tracks in one box");
+  const [a] = stationSpans([16, 12, 2, -2], [0, 1], false, undefined, undefined, [0, 1, 1, 2], { lat: 0 }), [b] = stationSpans([16, 12, 2, -2], [2, 3], false, undefined, undefined, [2, 1, 3, 2], { lat: 0 });
+  assert(a.open === 1 && a.off - a.half === 4 && b.open === 2 && b.off + b.half === 10, "inner platforms 10 m apart do not end 8 m past their tracks");
 }
 for (const p of pieces()) {
   const bySlot = p.offs;
@@ -124,30 +143,31 @@ for (const p of pieces()) {
   const offs = p.offs, n = offs.length;
   for (let slot = 0; slot < n; slot++) for (const face of [1, 2]) for (const tram of [false, true]) {
     const at = `${p.name} slot ${slot} face ${face}${tram ? " tram" : ""}`;
-    const b = oneBox({ slotOffs: offs, slots: [slot], faces: [slot, face] }, () => 0, tram);
+    const b = oneBox({ lat: 40.7, slotOffs: offs, slots: [slot], faces: [slot, face] }, () => 0, tram);
     assert(b, `${at}: no box`);
     const k = tram ? TRAM_BOX : 1, t = offs[slot];
     const capL = slot > 0 ? Math.abs(offs[slot - 1] - t) / 2 : Infinity, capR = slot + 1 < n ? Math.abs(t - offs[slot + 1]) / 2 : Infinity;
     const left = b.span.off + b.span.half - t, right = t - (b.span.off - b.span.half);
-    const want = (platform: boolean, cap: number) => platform ? SPAN_RIM_M : Math.min(k * SPAN_RIM_M, cap);
+    const held = (cap: number) => 2 * cap - 2 < fullReachM(40.7, tram);
+    const want = (platform: boolean, cap: number) => !platform ? Math.min(k * SPAN_RIM_M, cap) : held(cap) ? Math.max(Math.min(SPAN_RIM_M, cap), 2 * cap - 2) : SPAN_RIM_M;
     assert(Math.abs(left - want(face === 1, capL)) < 1e-9 && Math.abs(right - want(face === 2, capR)) < 1e-9, `${at}: rims ${left} ${right}`);
-    assert(b.span.open === face, `${at}: wrong open face`);
+    assert(b.span.open === (held(face === 1 ? capL : capR) ? 0 : face), `${at}: wrong open face`);
     checkSides(b.span, t, t, tram, at);
     assert(b.side === (face === 1 ? -1 : 1) && b.trackOff === t, `${at}: side ${b.side}, track ${b.trackOff}`);
     // a face-less track takes the drawn outside; a box laid from the piece's b end back along it is mirrored
-    const out = oneBox({ slotOffs: offs, slots: [slot] }, () => (face === 1 ? -1 : 1), tram);
+    const out = oneBox({ lat: 40.7, slotOffs: offs, slots: [slot] }, () => (face === 1 ? -1 : 1), tram);
     assert(out && out.span.off === b.span.off && out.side === b.side, `${at}: outside differs from the laid face`);
-    const back = oneBox({ slotOffs: offs, slots: [slot], faces: [slot, face] }, () => 0, tram, { first: [100, 0, 0, 0, 0, 0], pts: [0, 0, 0, 100, 0, 0], atA: false });
+    const back = oneBox({ lat: 40.7, slotOffs: offs, slots: [slot], faces: [slot, face] }, () => 0, tram, { first: [100, 0, 0, 0, 0, 0], pts: [0, 0, 0, 100, 0, 0], atA: false });
     assert(back && back.span.open === (b.span.open ? 3 - b.span.open : 0) && back.span.off === -b.span.off && back.side === -b.side && back.trackOff === -t, `${at}: not mirrored against its piece`);
     ones++;
   }
   // an island (edges laid both sides) is no one-platform box
   assert(!oneBox({ slotOffs: offs, slots: [0], faces: [0, 3] }, () => 1, false), `${p.name}: island drawn as one box`);
 }
-// Facing platforms get the same drawn reach as outside platforms.
+// Facing platforms with room for it get the same drawn reach as outside platforms.
 {
-  const offs = [6, -6], l = oneBox({ slotOffs: offs, slots: [0], faces: [0, 2] }, () => 0, false)!, r = oneBox({ slotOffs: offs, slots: [1], faces: [1, 1] }, () => 0, false)!;
-  const outer = oneBox({ slotOffs: offs, slots: [0], faces: [0, 1] }, () => 0, false)!;
+  const offs = [6, -6], lat = 40.7, l = oneBox({ lat, slotOffs: offs, slots: [0], faces: [0, 2] }, () => 0, false)!, r = oneBox({ lat, slotOffs: offs, slots: [1], faces: [1, 1] }, () => 0, false)!;
+  const outer = oneBox({ lat, slotOffs: offs, slots: [0], faces: [0, 1] }, () => 0, false)!;
   const reach = (b: typeof l) => boxSidePx(b.span.half, 1 / unitPerPxAt(17), 1, style(17, 2), spanFlags(b.span), b.side < 0 ? ST_OPEN_NEG : ST_OPEN_POS)
     + b.side * (b.trackOff - b.span.off);
   assert(reach(l) === reach(outer) && reach(r) === reach(outer), "facing one-platform boxes lost width");

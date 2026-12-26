@@ -215,6 +215,8 @@ export interface TrackNode {
   slots?: number[];
   /** Drawn lateral offsets (m, left looking a to b) of every slot of `anchor` / `slotsOn` at the station (`ClockNode.slotOffs`) */
   slotOffs?: number[];
+  /** The next track on another piece, left and right (`ClockNode.beside`) */
+  beside?: [number | null, number | null];
   lineOffs?: Float32Array;
   /** Laid platform faces `(slot, faces)` pairs on `anchor` / `slotsOn` (`ClockNode.faces`) */
   faces?: number[];
