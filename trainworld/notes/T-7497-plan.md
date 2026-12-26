@@ -1,6 +1,6 @@
 # T-7497: a line with no room to turn at its last station
 
-Rewritten 2026-12-26 by the track lead. The 12-22 plan is in git (`git show d3d97cded:trainworld/notes/T-7497-plan.md`). **Waits for Anita (a-2026-12-26-6 and the wording of R33); then one landing, about 60 min, Claude Opus.** Waits for no other task.
+Rewritten 2026-12-26 by the track lead. The 12-22 plan is in git (`git show d3d97cded:trainworld/notes/T-7497-plan.md`). **Waits for Anita (a-2026-12-26-9 and the wording of R33); then one landing, about 60 min, Claude Opus.** Waits for no other task.
 
 **Anita's idea, 12-22**: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. "no last station idea for now".
 
@@ -48,12 +48,13 @@ R33, reworded (needs her yes):
    Turning track one way goes through here too. A line that this change breaks is not in the list: only lines broken before it, so a change never lays a crossover to mend its own damage. Take the list of broken lines before the commit.
 3. String `routeFault.tryCrossover`, one hint for both cures, no new logic:
    - Old: "Try: build a crossover next to the station"
-   - New: "Try: build a crossover next to the station, or set one track there to run both ways"
+   - New: "Try: build a crossover next to the station, or change track direction in Direction view"
+   - The second half is `routeFault.tryDirection` as it stands on master, which is Anita's wording: she turned down naming both ways in a hint (12-25, T-7862: "sometimes the appropriate solution is to flip a track direction"). It fits here too: in Direction view the player sees which way the tracks at the end run, and the cure can be either.
 4. Docs: "Crossover offers" in `docs/track-and-service.md`, the sentence on `relay_connected` gains the direction change.
 
 About 30 lines in, 5 out. Capacity, search and saves are untouched.
 
-**What the player sees**: a line that can't turn at its end says to try one track both ways. They Shift-click that track, the crossover appears further back as a blueprint, and the line runs once it is constructed. One undo takes both back. Fewer trains fit on the shared stretch, as on any single track. The change can reach far (8.6 km for the Madrid tram), but only the stretch trains really use both ways counts as shared (R61).
+**What the player sees**: a line that can't turn at its end says to try a crossover or the track direction. In Direction view they Shift-click a track at the end to turn it two-way, the crossover appears further back as a blueprint, and the line runs once it is constructed. One undo takes both back. Fewer trains fit on the shared stretch, as on any single track. The change can reach far (8.6 km for the Madrid tram), but only the stretch trains really use both ways counts as shared (R61).
 
 ## Production files
 
@@ -72,7 +73,7 @@ About 30 lines in, 5 out. Capacity, search and saves are untouched.
 - A line broken by the same change gets nothing laid (a step in the same test).
 - The drawing tests of T-7751 landing 1 pass unchanged.
 - `agent_cargo.py test --full`, `track-rules.mjs`, `edit-work.mjs <tree> --saves typical`, then `--saves big`. Then a copy of `byhand.mjs` on the tree's build: S36 L21 and Berlin 131 and 132 say "by itself: RUNS".
-- One game run: S36, Shift-click the track at the tram's first stop, screenshot, undo.
+- One game run: S36, Direction view, Shift-click a track at Chopera, the tram's first stop, screenshot, undo.
 - **Stop** if a direction change on the big save does over 10% more work than master's: report the count.
 - Changelog, one item: `tools/changelog.py add "setting a track to both ways also builds the crossovers a stopped line needs to run" --area track --fix --task T-7497`.
 
