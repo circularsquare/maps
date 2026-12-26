@@ -155,7 +155,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second
+- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second (taking, 2026-12-25, agent t7738)
   - Context: Landing 1 is in: every paid edit is priced from the kept figures instead of a sum over the whole network. The big save's count and the state rows check were run before the merge. Landings 2 (skip retiming unchanged lines) and 3 (answer before the full state) of notes/T-7738-plan.md are left.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/T-7738-plan.md, three landings: 1 every edit priced from kept figures, 2 a line with the same service is not settled again (also does T-7792), 3 the answer goes first; notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
@@ -670,8 +670,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764)
-  - Context: From T-7681's 26 detours, measured on two real networks: a station with a platform on one track only is served in both directions, so trains the other way run on, turn around and come back (Hong Kong light rail 610, Leung Choi Lane: 3.8 km for 0.8; St Petersburg tram 33, Narvskaya: 7.8 for 0.6). One way fixed 610, not 33.
+- T-7764 [P2] {L:track-rework} Trains skip a stop with no platform on their side (taking, 2026-12-25, agent t7764b)
+  - Context: On master and complete: a one-way station is served only the way its own platforms allow, the station on the other track takes its own click, and stand-ins stored in saves stay. Left: only the full Rust run after the merge; close the task when it passes.
   - Goal: The cause is known, and a line isn't sent the long way round to serve a platform on the other track unless the player asked for it
   - Other: rows R24, R44, R49; first find where both directions are given; compare with notes/two-way-stations-2026-12-24.md. Read 12-25, notes/T-7764.md: likely autofill_in, which gives a stop both directions whenever its match against the route fails. Left: the short run in its section 5, then a plan. The stop traced for tram 33 is Kryukov canal, not Narvskaya. Settled 12-25, notes/T-7764-plan.md (one landing, about 90 min): the cause is not the route match but the stand-in, which autofill_in takes from the nearest station of the complex even when the line never passes it. No line of the two player saves changes
 - T-7781 [P1] {L:track-rework} Stops and waypoints share one hover and click path
@@ -708,7 +708,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks
   - Context: Landings 1 and 3 are in: opening a 0.4 save sends no line a longer way around, and a save from 0.5 on (before level 116) loses stored detours once, on existing track only. Left, landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines
+- T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines (taking, 2026-12-25, agent t7863)
   - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and a line that goes past a one-way station before stopping there breaks. The check after routing takes the stop where the train first passes. Planned and checked, one landing; the extra stop moved to T-7864.
   - Goal: On her save the waypoint goes in, and Dzialkowcow to Lipowa runs round the loop
   - Other: Plan: notes/T-7863-plan.md; one landing, after T-7764 (same files)
@@ -856,7 +856,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7870 [P2] {L:checks} Parking leaves a tree alone while a run uses it
+- T-7870 [P2] {L:checks} Parking leaves a tree alone while a run uses it (taking, 2026-12-25, agent t7870)
   - Context: 12-25 20:55: the watch began to park t7806 ('ENOTEMPTY') while the landing agent's full Rust run was starting in it; the build folder went missing and the run was recorded as master not compiling, which held up landings. Parking judges by the last write an hour ago.
   - Goal: A tree with a running process or core claim is never parked
   - Other: agent-tree.mjs park, board/watch.py
