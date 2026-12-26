@@ -91,13 +91,14 @@ Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c7405
 - T-7914 (demand bubbles while a save opens) and T-7915 (the smoke's time limit on them): master b6aec2b92 and 24c489a6c, on tw/rel052 as 1e10eba50 and debd6c850. New York save, first opening: gray after 7.2 s from the city's data (53-56 s before), reopening in color after 0.1 s (74-78 s). **Gray only; early colors are T-7919 (Anita 12-26: "ok, option 1").** A second save in the same tab stays blank until its figures, as live (T-7920).
 - **Final build**: debd6c850 on 20261225-120044, artifacts/trainworld/publish/20261225-120044/dist (14:03). Smoke 35 of 35, 356 s (rel052/smoke-final.log). `--leaks`: five rounds the same. 8800 is on 24c489a6c, the same code on master.
 - Short agent try of 8800 (12-26 14:14, artifacts/trainworld/scratch/try052): new game, stops off and on, bubbles, crossover, blueprint, undo, history charts, dark mode all work; no console errors. Exact stops not tried. `deploy.py --dry-run --version v0.5.2` ok (rel052/dryrun.log).
+- Speed, `compare` with 0.5.1.1 on typical (rel052/compare-typical.log): processor time of the load 20% less, highest memory 8% less, everything else the same within the normal range.
+- First edits on the big save, both builds side by side, 3 cores each (rel052/pair): train count final after 8.7 s (live 13.2), undo at 4x 9.5 s (12.7), a blueprint route asks for no calculation in either. The load itself 545 s (619).
 - Live 0.5.1.1 against the release sim, every line's real route (41 saves, 1,962 lines; scratch/livevsnew/rel052-longer.txt, 12-26 13:14): none broken in only one of them. Longer: only game-day-324 line 125 (161.8 > 162.7 km) and 33 (198.2 > 198.4). Much shorter: polska 24, 25, 54, game-day-324 16 and 76, New York day 1 line 2. Tarnow - Kielce is no longer longer.
 
 **Running or waiting**
 - [ ] Held saves `--detours` review (doesn't block).
 - [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; the server keeps 7 off-site backups, as the page says (read 12-26, `BACKUP_KEEP=7`).
-- [ ] On the final build: `perf_bench` typical and big (memory, bytes; label v0.5.2), then `compare` with v0.5.1.1 on typical, quiet computer.
-- [ ] First edit on the big save, new and old build at the same moment (publish.md "The full speed test").
+- [ ] Memory on the big save: 0.5.2 5,524 MB at most, 5,114 settled (NOISY); the live build is being measured the same way (rel052/bench-run-live.log).
 - [ ] Opening three old saves (polska, game-day-324, Korea), live against the release build, one at a time, nothing else running. 12-25 on a development build: 35 > 51 s, 191 > 307 s, 310 > 505 s, which proves nothing. Slower on the release build too: find out why before asking for the yes.
 - [ ] Afghanistan's trips to other zones were up 20-30% in freeze 20261224-142150: if the final freeze still shows it, say so to players.
 - [ ] Her yes (no playtest list, she said so 12-26). Then deploy, website push, `--verify`, open-source export, merge tw/rel052 back.
