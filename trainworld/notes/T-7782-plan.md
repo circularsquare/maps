@@ -36,6 +36,9 @@ A fault this leaves (read, not run): on a broken line there is no path, so nothi
 | Exact lines | the row is the run's own place, so nothing converts except one-way return stops |
 | Loading | `LRW1` and `LRW2` stay as they are, with rows as places, so decode order doesn't matter and older saves need no new path. `vias_to_passing_run` still compares with rows, then every line's waypoints are set by step 1. Load-only from then on: `rows_at`, `via_in_run` |
 
+**T-7884 folds in here (track lead, 12-26).** On a loop where a stop K is served on the way back only, the waypoint button after D-s is refused, while Shift+click on the same track works. The button names the run's own hop, D-s to L-sw; `run_hop_cands` looks for those two side by side among the rows, and the rows list K between them (read in code, not traced). Step 5 lists the run's own hops, so the pair is found. Nothing extra to build. No fix of its own before this: it would be written into the matching this plan deletes, Shift+click does the job until then, and no player has reported it.
+Test, added in `t6040_one_way_waypoint_moves_on_reverse_or_refuses`' scene or, if it doesn't fit there, Anita's Krakow line: a loop with a stop on the way back only, a waypoint asked for after the stop before it, on the way out: it goes in, in that hop, and gives the same trip as a free click on the same spot.
+
 ## Readers (grep, non-test)
 - `hop`, `hop_idx`: vias.rs; wasm/vias.rs:64,69,148-165,247-265,314-324; wasm/platforms.rs:529-541; wasm/copy.rs:368; net/cycle.rs:1913; save/blocks/mid.rs:957-961,999,1429-1436,1481. Owner after: `vias.rs`.
 - `hop_vias` through `cycle_vias`: net/cycle.rs:190,1508; perdir.rs:568; runs.rs:958; wasm/platforms.rs:623
