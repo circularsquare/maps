@@ -841,6 +841,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
+- T-7890 [P2] {L:checks} The changed-module test filter runs the long-trip tests
+  - Context: From T-7842's build, 12-26: 'agent_cargo.py test --demand' skipped demand::intercity although demand/intercity/pass.rs had changed; run by name, its 96 tests pass. Other trees' long-trip changes could go untested until the full run.
+  - Goal: A change in any demand/ or track/ folder runs that folder's tests with the filter
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -958,7 +961,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Code in, every live zone file has the number (12-26); the new rows equal master's in all 4,944 but for it and the retired dep. They wait beside master until 0.5.2's commit is chosen (Trainworld's word). Left: put them on master, a freeze with H2's (it measures 117 countries again), and market_check.py's pass for a world without it goes.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
   - Other: Plan: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze, after 0.5.2's final freeze
-- T-7798 [P3] {L:world-rebuild} The border fit uses the agreed rule for trips abroad
+- T-7798 [P3] {L:world-rebuild} The border fit uses the agreed rule for trips abroad (taking, 2026-12-26, agent t7798)
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). The plan is final and checked (2c5185b1e, 12-25): 0.3 on nearby trips, no ceiling at GTMD's all visits, totals to hit 11.88M and 10.38M a day. Landing A3 of trips abroad (T-6730), world data's. The fit uses the domestic rule over the whole world, times one number per country pair. Moves no trip.
   - Goal: The fit gives the numbers per country pair that the switch will read
   - Other: Plan: notes/T-6730-plan.md section A3. Closed borders: real figure 0, no factor of their own; nothing after the 1.2, with a test (Anita 12-25)
