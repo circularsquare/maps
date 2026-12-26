@@ -46,20 +46,24 @@ Docs: `docs/track-and-service.md` "Exact stops", the sentences on a shared end. 
 After an exact edit is routed, and once when a save loads, `cut_at_turns` puts the joints where trains turn. The path is known by then, so it searches nothing and moves no train.
 
 - A stop is a turn when its trains reverse there, or when it is the last stop before the trains come back over track they have run the other way (a loop). Both are read in one pass over the round trip's path.
-- With two turns, those are the ends. With more, the two farthest apart along the round trip. With fewer than two, or on a true ring, nothing changes.
+- With two turns, those are the ends. With fewer, or on a true ring, nothing changes.
+- With more than two (Anita: "sometimes when people have reversals part way, how do we define ends? we do have to pick one sometimes"): first leave out the stations trains turn at both on the way out and on the way back, as long as two others are left. A line A - F - Z that reverses at F both ways ends at A and Z, however far away F is. Of the rest, the two farthest apart on the map, in a straight line. A tie keeps the ends it has.
+- Not by time or distance along the trip: with F near the middle, its two visits are as far apart as A and Z, so a few seconds would decide, and the ends would change with the timetable.
+- The pick changes names, bullets and numbering only. Every turn is charged its turnaround wherever the cut is, so an odd pick never changes a route.
 - The first of the two stays the end that was first, else the one nearer the old first stop, so numbers in the list move as little as they can.
 
 Then every reader of a line's first and last stop is right: names, "to X", the diagram's bullets, stop 1.
 
 **Step 1, before the rest:** count on the held saves how many exact lines move their cut, and what that does to riders, since an exact line's runs are packed as two one-way lines (`asymmetric`). If riders on a line move by more than 1%, stop and report the lines: then saved lines are cut again at their next edit only.
 
-**Tests:** the four click orders of `ends2.mjs` give the same two ends; a ring keeps its own; a save with a waypoint on a moved gap loads with the same route.
+**Tests:** the four click orders of `ends2.mjs` give the same two ends; A - F - Z reversing at F both ways ends at A and Z, with F nearest the middle and with F farthest out; a branch reversed at once on the way out only; a ring keeps its own; a save with a waypoint on a moved gap loads with the same route.
 
-## Track rules (hers to approve)
+## Track rules (hers; both approved 12-25: "yes new rules ok.")
 
 - R48, old, with her 12-25 yes: "Running an exact line pins all stops except ends open to any platform, and every stop edit keeps the pick of each stop it keeps and adds only the stop the player clicked." (33 words; the check allows 30.)
   New: "Running an exact line pins all stops except ends open to any platform, and every click changes just one stop."
 - New, with landing 2: "An exact line's ends are the stops where its trains turn around, reversing or looping."
+  Words to add for partway reversals, asked 12-25: "; with more, the two farthest apart, leaving out stops trains turn at both ways."
 
 ## Stops and waypoints
 
