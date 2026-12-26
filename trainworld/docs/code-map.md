@@ -612,7 +612,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `enrich_everyday.py`, `everyday_rates.py`: everyday sectors and country survey outing rates
 - `enrich_medical.py`, `hospital_beds.py`, `hospital_beds.json`: medical POIs and pooled hospital beds
 - `enrich_parks.py`, `enrich_schools.py`, `enrich_universities.py`, `education_sources.py`: parks, schools, universities
-- `campus_pools.py`, `ca_campuses.csv`, `wikidata_prefill.py`, `light_pass.py`: light-pass university/Wikidata enrichment
+- `campus_pools.py`, `ca_campuses.csv`, `split_campuses.csv`, `wikidata_prefill.py`, `light_pass.py`: light-pass university/Wikidata enrichment
 - `arcgis.py`, `geofabrik.py`, `osm_features.py`, `osm_units.py` read cached ArcGIS and Geofabrik data.
 - `osm_elements.py` caches terminals, medical sites, hospital buildings and parks from extracts.
 - `overpass.py` handles OSM element caches and polygons. Only `realnet.py` queries Overpass, one request at a time after a free slot.

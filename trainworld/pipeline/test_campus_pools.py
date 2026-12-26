@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import pandas as pd
+import shapely
 from shapely.geometry import MultiPolygon, box
 
 import campus_pools as cp
@@ -44,6 +45,40 @@ class CampusPools(unittest.TestCase):
         rows, _ = tier0.university_sizes(ed, COUNTS, PARENTS)
         self.assertEqual(list(rows.inst), ["Q1", "Q1"])
         self.assertAlmostEqual(rows.weight.sum(), COUNTS["Q1"][0])
+
+    def test_split_campus_comes_back(self):
+        table = pd.read_csv(tier0.SPLIT_CAMPUSES, comment="#", keep_default_na=False).set_index("pack", drop=False)
+        bristol, ntnu, lyon = table.loc["bry"], table.loc["trd"], table.loc["lyo"]
+
+        def site(name, kind, q, geometry):
+            return pd.DataFrame({"name": [name], "amenity": [kind], "geometry": [geometry],
+                                 "other_tags": [f'"wikidata"=>"{q}"' if q else ""]})
+
+        def around(s):
+            return box(s.lon - 0.01, s.lat - 0.01, s.lon + 0.01, s.lat + 0.01)
+        none = site("", "", "", None).iloc[:0]
+        whole = site(bristol["name"], bristol.kind, bristol.wikidata, shapely.from_wkt(bristol.wkt))
+
+        def read(city, sites):
+            with tempfile.TemporaryDirectory() as folder, patch.object(tier0, "raw", side_effect=lambda p: os.path.join(folder, p)), \
+                    patch.object(osm_features, "read", side_effect=[sites, none]):
+                tier0.osm_education(city, box(-3, 51, -2, 52), "test")
+                return tier0.osm_education(city)
+        back = read("bry", none)
+        self.assertEqual(back.to_dict("records"), [bristol.drop("pack").to_dict()])
+        held = read("bry", whole)
+        self.assertEqual(list(held.wikidata), [bristol.wikidata])
+        pd.testing.assert_frame_equal(held, read("elsewhere", whole))
+        self.assertTrue(read("elsewhere", none).empty)
+        school = read("bry", site("School", "school", bristol.wikidata, around(bristol)))
+        self.assertEqual(list(school.kind), ["school", "university"])
+        # NTNU has no id: an outline of its kind holding its point is the campus, another kind's isn't.
+        self.assertEqual(list(read("trd", none)["name"]), [ntnu["name"]])
+        self.assertEqual(list(read("trd", site("Held", "university", "", around(ntnu)))["name"]), ["Held"])
+        self.assertEqual(list(read("trd", site("College", "college", "", around(ntnu)))["name"]), ["College", ntnu["name"]])
+        # Lyon 1's point lies in the outline of La Doua, another id.
+        doua = read("lyo", site("Lyon-Tech La Doua", "university", "Q3208343", around(lyon)))
+        self.assertEqual(list(doua.wikidata), ["Q3208343", lyon.wikidata])
 
     def test_registered_sites(self):
         # docs/demand-worldwide.md "Universities": overlapping extract boxes must not double a site's share.

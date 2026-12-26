@@ -1191,6 +1191,7 @@ def finish(city, kids=None):
 # ---------------------------------------------------------------- schools and universities
 
 CAMPUS_KINDS = ("university", "college")
+SPLIT_CAMPUSES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "split_campuses.csv")
 
 
 def pack_outline(city):
@@ -1233,6 +1234,15 @@ def osm_education(city, boundary=None, extract=None):
             wkt = shapely.to_wkt(g.simplify(0.00003), rounding_precision=6)  # ~3 m
         rows.append((r.amenity, r.name or "", c.y, c.x, a, rt.tag(r.other_tags, "wikidata"), wkt))
         polys[r.amenity].append(g)
+    split = pd.read_csv(SPLIT_CAMPUSES, comment="#", keep_default_na=False)
+    for s in split[split["pack"] == city].drop(columns="pack").itertuples(index=False, name=None):
+        kind, _, lat, lon, _, q, wkt = s
+        # By id alone where there is one: another institution's outline can hold the point (La Doua, Lyon 1's).
+        if any(r[0] in CAMPUS_KINDS and r[5] == q for r in rows) if q else any(shapely.intersects_xy(g, lon, lat) for g in polys[kind]):
+            continue
+        print(f"  OSM education: {city}'s campus split between extracts added from {os.path.basename(SPLIT_CAMPUSES)}", flush=True)
+        rows.append(s)
+        polys[kind].append(shapely.make_valid(shapely.from_wkt(wkt)))
     trees = {k: shapely.STRtree(v) for k, v in polys.items() if v}
     n_dup = 0
     for r in pts.itertuples():

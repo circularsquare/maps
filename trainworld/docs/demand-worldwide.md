@@ -135,6 +135,8 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
 - **Universities** are OSM campuses with Wikidata student counts, which few OSM campuses carry,
   so most are sized by area. The education cache keeps university and college ways even when
   they form part of a larger relation, since a member may hold the only Wikidata link.
+  A relation split between two extracts is in neither one's read: `pipeline/split_campuses.csv` holds eight of the
+  nine known ones (the ninth's parts carry its id), and a pack's fresh read takes its row when it has no campus with that Wikidata id (T-7837).
   A campus item with no count takes its institution's (part of, parent
   organisation, occupant or operator: UBC Vancouver's is UBC's 71,201; T-3216), and a campus with
   no count whose name holds a counted institution's Wikidata label takes that one's (two words or
