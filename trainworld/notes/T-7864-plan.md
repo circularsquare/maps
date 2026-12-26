@@ -1,6 +1,6 @@
 # T-7864: an exact line is one ring of stops, and a click changes one of them
 
-Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landings, each Claude Opus, budget row "Trip figures, sim". After T-7863 landing 1 (same files, and landing 2 here needs its stop places). Cause and Anita's words: `notes/T-7864.md`. Replays: `artifacts/trainworld/scratch/loopstop/` (`ring*.mjs`, `ends2.mjs`, `helper-click/`).
+Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landings, each Claude Opus, budget row "Trip figures, sim". After T-7863 landing 1 (same files, and landing 2 here needs its stop places). Cause and Anita's words: `notes/T-7864.md`. First check FAIL (`notes/T-7864-check.md`), rewritten 12-25 evening from it. Replays: `artifacts/trainworld/scratch/loopstop/` (`ring*.mjs`, `ends2.mjs`, `helper-click/`).
 
 Anita, 12-25: "every click in exact mode changes literally just one stop. every other stop is fixed." Zoomed out, a click on a station of the line still takes off all its stops there ("exception: yeah thats fine").
 
@@ -16,47 +16,67 @@ R100 stays as it is: two ends, one turnaround each. The fault is that the ends a
 
 ## Landing 1: the click
 
-One pair of functions in `runs.rs` owns the ring: `ring(&Runs)` lists an open exact line's stops in running order, each joint once, and `cut(ring, a, b)` makes the two runs from it with ring stops `a` and `b` as the joints, pins stored as R22 says.
+One pair of functions in `runs.rs` owns the ring: `ring(&Runs)` lists an open exact line's stops in running order, each joint once, and `cut(ring, a, b)` makes the two runs from it with ring stops `a` and `b` as the joints, pins stored as R22 says. Every change of an open exact line's stops goes ring, one change, `cut`:
 
-A platform click that adds a stop, and "Add a stop after":
+| What | Today | After |
+|---|---|---|
+| platform click that adds (`plan_click`) | `run_inserts`, `end_exts`, shared-end pairs | the candidates below |
+| "Add a stop after" (`add_exact_stop_after`) | inserts in one run | the candidates below, for its one gap |
+| "stations passed" (`stop_passed`, exact branch) | inserts in run 0 by its place in the list | the one gap where the line passes it |
+| taking a stop off (`remove_at`: the list, a lit platform) | takes the end's twin, then `share_ends` can add another stop | off the ring; a joint passes to the stop before it |
+| a platform or station deleted (`drop_stops_where`) | the same | the same as taking off, for each of its stops |
+| station click, zoomed out (`add_stop`, `slot_cand`) | the station goes in each way | see "Zoomed out" |
 
-- For each gap of the ring (for "Add a stop after", the one gap), the new stop goes in with the joints as they are.
-- Where the gap touches a joint, also with that joint moved to the new stop. Her click then gives K-sw > L-sw > D, back D > L-ne > K-sw.
-- `choose_runs` prices them as today and the cheapest goes in. None runs: the nearest goes in and the line breaks, as today.
+**Candidates of a click.** For each gap of the ring, the new stop with the joints as they are. Where the gap touches a joint, also with that joint moved to the new stop: her click then gives K-sw > L-sw > D, back D > L-ne > K-sw. `choose_runs` prices them as today and the cheapest goes in. None runs: the nearest goes in and the line breaks, as today. For a ring of N stops that is at most N + 4; today it is up to N + 6 (plan check), so a click does no more work than now.
 
-That is at most four candidates more than the gaps, and today's per-run inserts, shared-end pairs and end extensions go, so a click prices about as many as now. Count it on the longest exact line of the big save.
+**`share_ends` stays as it is.** `CycleInput::of` and others need both runs to meet at both joints, and it makes sure of that when an old save loads and when a normal line becomes exact. After `cut` the runs already meet, so it finds nothing to add. No flag, and no second way of doing it.
 
-Deleted: `end_exts`, the broken-line pairs and `run_inserts` for exact lines in `plan_click`. `share_ends` no longer promotes a stop into the other run for an exact line whose runs come from `cut`; it stays for normal lines and for conversion.
+Deleted: `end_exts`, the shared-end and broken-line pairs, and `run_inserts` for exact lines.
 
 - **One-way loops and balloons** (first stop = closing stop): the ring is run 0 without its closing copy. The balloon's stem growth keeps the old first stop once, on the platform it arrives at.
 - **Loops both ways**: two rings. A click changes one lap only, as now (`t6013_circle_on_ring`).
 - **One stop**: the second click pairs both runs, as now.
 - **An end open to any platform** (Any) that is no longer an end keeps its one stop, on the platform trains arrive at.
-- **Taking a stop off** and **moving one** go through the same `ring` and `cut`. A joint taken off passes to the neighbour that prices lower.
-- **Waypoints** name a run and hop. When the cut moves, each keeps its gap in the ring. T-7782 later makes them follow a stop, which removes this step.
+- **Waypoints** name a run and hop, and "pick up only / drop off only" (`only`) is kept per direction. `cut` returns where each ring gap and stop went, and both are renumbered from that. T-7782 later makes waypoints follow a stop.
 
-**Tests.** One helper compares the ring before and after an exact edit and fails unless one stop was added, moved or taken off. It is called where the exact tests' edits go through, so every one of them checks it. New cases: her line with its four stops (a scene on `teardrop` with `loop_tracks: 1`), and the same with K as the clicked stop.
+**Zoomed out.** A click on a station works on the station as a whole. On a station of the line it takes off all its stops (hers, 12-19 and 12-25). On a new one it puts a stop in each way (`t6017_exact_station_click_pins_and_breaks`), as now. Whether that stays is asked 12-25; build it as now unless she says otherwise. It goes in through `ring` and `cut` like the rest, so it adds that station's stops and no other.
 
-Changed expected results, approved by Anita's words above: `t6030_shared_end_pin_stored_once` (Mid is served toward East only), `t5971_platform_click_past_end_keeps_old_end_both_ways` (both cases). `t6348_router_price_is_the_stored_price` and `t5685_click_path_is_the_commit` case 6 only if they go through an exact line. Any other changed result: stop and ask.
+**Tests.** One helper compares the ring before and after an exact edit and fails unless one stop was added, moved or taken off (for a station: only that station's). It also fails if `share_ends` would still change the runs. It is called where the exact tests' edits go through, so every one of them checks it. New cases, in place of the end-extension tests that go: her line with its four stops (`teardrop` with `loop_tracks: 1`), the same with K clicked last, and taking off a joint.
+
+Changed expected result, approved by Anita's words above: `t6030_shared_end_pin_stored_once` (Mid is served toward East only). `t5685_click_path_is_the_commit` case 6 only if it goes through an exact line's end. Any other: stop and ask.
+
+Checks: `agent_cargo.py test --full`, then `edit-work.mjs <tree> --saves typical` once. Changelog: one item, that a click with exact stops never adds a second stop.
 
 Docs: `docs/track-and-service.md` "Exact stops", the sentences on a shared end. `docs/ui-building.md` already says it.
 
 ## Landing 2: the ends
 
-After an exact edit is routed, and once when a save loads, `cut_at_turns` puts the joints where trains turn. The path is known by then, so it searches nothing and moves no train.
+`cut_at_turns` puts the joints where trains turn. It runs wherever a route is stored for an exact line, beside `settle_auto`, and on the line's copy at the start of a click, so a line cut badly before is offered the right places too. It searches nothing and moves no train.
 
-- A stop is a turn when its trains reverse there, or when it is the last stop before the trains come back over track they have run the other way (a loop). Both are read in one pass over the round trip's path.
-- With two turns, those are the ends. With fewer, or on a true ring, nothing changes.
+**A turn** is a stretch of the round trip between trains passing a piece of track one way and next passing the same piece (either of its tracks) the other way, with no smaller such stretch inside. Reversing at a platform is a stretch of no length; a loop is a long one. **Its stop is the one nearest the middle of the stretch**, along the trip; level, the one trains make first.
+
+- Her line: the stretch from the stem round the loop to the stem. Klonowa is nearest its middle, whichever of its platforms is a stop. Not Lipowa, which the plan's first version picked.
+- A loop with stops P1, P2, P3: P2, whichever way trains go round.
+- A turnback past the last station: that station.
+- One-way tracks apart from each other: the stretch starts where they join, and the middle is still the loop's.
+
+**Which two are the ends:**
+
+- With two turns, those are the ends. With fewer, or on a true ring, nothing changes. (Fewer can only happen where the whole line runs on separate one-way tracks.)
 - With more than two (Anita: "sometimes when people have reversals part way, how do we define ends? we do have to pick one sometimes"): first leave out the stations trains turn at both on the way out and on the way back, as long as two others are left. A line A - F - Z that reverses at F both ways ends at A and Z, however far away F is. Of the rest, the two farthest apart on the map, in a straight line. A tie keeps the ends it has.
+- So on A - S - B with reversals at S and B on the way out only, S can be an end when it is farther from A than B is. That is the rule she approved, and it is only a name.
 - Not by time or distance along the trip: with F near the middle, its two visits are as far apart as A and Z, so a few seconds would decide, and the ends would change with the timetable.
-- The pick changes names, bullets and numbering only. Every turn is charged its turnaround wherever the cut is, so an odd pick never changes a route.
 - The first of the two stays the end that was first, else the one nearer the old first stop, so numbers in the list move as little as they can.
+
+**What moves with the cut**, all through what `cut` returns: `vias`, `only`, and the stored way (`path` and `back`), which is sliced again at the new joints. The stops' places on the way come from T-7863's `serve_walk`.
+
+**Saves:** nothing is converted on load. A line not touched since keeps its cut, its timetable and its riders, and shows the right ends once it is next edited or routed. That is how routes work already (R33), and it leaves saved train positions (`line_moves`) and departures (`line_daily`), which count from each run's first stop, alone. Builder: confirm that an edited exact line's positions and departures are worked out again; if a case keeps them, stop and report it.
 
 Then every reader of a line's first and last stop is right: names, "to X", the diagram's bullets, stop 1.
 
-**Step 1, before the rest:** count on the held saves how many exact lines move their cut, and what that does to riders, since an exact line's runs are packed as two one-way lines (`asymmetric`). If riders on a line move by more than 1%, stop and report the lines: then saved lines are cut again at their next edit only.
+**Tests**, in one table test on scenes: her four stops clicked in four orders (`ends2.mjs`) give the same two ends; A - F - Z reversing at F both ways ends at A and Z, with F nearest the middle and with F farthest out; a branch reversed at once on the way out only; a loop with three stops, both ways round; a true ring keeps its own. One more: a waypoint and a "pick up only" stop keep their place when the cut moves, and the way is the same before and after.
 
-**Tests:** the four click orders of `ends2.mjs` give the same two ends; A - F - Z reversing at F both ways ends at A and Z, with F nearest the middle and with F farthest out; a branch reversed at once on the way out only; a ring keeps its own; a save with a waypoint on a moved gap loads with the same route.
+Checks: as landing 1, plus one game run on her Krakow line: the four clicks, and the ends in the line's name and on the diagram. Changelog: one item, the wrong terminus.
 
 ## Track rules (hers; both approved 12-25: "yes new rules ok.")
 
