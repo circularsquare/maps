@@ -247,7 +247,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
-- T-7858 [P1] {L:solve-speed} A new intercity line gets its intercity riders at once
+- T-7858 [P1] {L:solve-speed} A new intercity line gets its intercity riders at once (taking, 2026-12-25, agent t7858)
   - Context: Anita 12-25, playtesting: Indochina (2,590 km) had no intercity riders. Her diagnostics: the line left the network at 19:28:35 and came back at 19:28:38 while trips were being calculated; that solve ended as a city edit (19:28:43, final, no whole solve), so intercity riders came only with the idle refresh, 19:31:18. For 0.5.2.
   - Goal: After an edit that adds or changes an intercity line, calculating trips ends only once its intercity riders are in
   - Other: Save and diagnostics: artifacts/trainworld/scratch/t7858/
@@ -706,7 +706,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} Opening a 0.4 save never makes a line's way longer (taking, 2026-12-25, agent t7847)
   - Context: Track lead, 12-25: of the ten longest detours, opening the save makes 3 (Rybnik - Katowice 141 km for 1.8, polska line 54 31 for 1.5, game-day-324 line 76 41 for 2.3), the same in live 0.5.1.1. Tarnow - Kielce's way back is 646.6 km in live and 736.6 now; T-7618 (8409dc2c1) suspected, not tested. Code: wasm/mend.rs, turns.rs.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7860 [P3] {L:track-rework} Repairing a broken line gives no takes another way warning
+- T-7860 [P3] {L:track-rework} Repairing a broken line gives no takes another way warning (taking, 2026-12-25, agent t7860)
   - Context: Found 12-25 trying 8800: turning one-way track back to two-way says 'Line 2 takes another way' though the line is broken and the change repairs it. Split from T-7751 by the track lead's plan.
   - Goal: A direction change that repairs a line lists no effect on it
   - Other: Plan: notes/T-7751-ways-plan.md
