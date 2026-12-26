@@ -155,7 +155,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second (taking, 2026-12-26, agent t7738c)
+- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second
   - Context: Landings 1 and 2 are in: every paid edit is priced from the kept figures, and a line that comes out the same is not settled or timed again. Name and color cost 71% less work on the big save. Landing 3 (the answer goes first, before the full state) of notes/T-7738-plan.md is left.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/T-7738-plan.md, three landings: 1 every edit priced from kept figures, 2 a line with the same service is not settled again (also does T-7792), 3 the answer goes first; notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
@@ -245,8 +245,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
-- T-7859 [P1] {L:solve-speed} A stop put back costs a line no trains (taking, 2026-12-26, agent t7859)
-  - Context: Found 12-25 comparing with live (T-7852): on 3 of 11 saves, 13 lines lose 6 to 100% of their trains in a period when a stop is taken off and put back; live loses none. New since live, from 12-24 between 11:50 and 17:59, likely T-7654. Must be in 0.5.2.
+- T-7859 [P1] {L:solve-speed} A stop put back costs a line no trains
+  - Context: The code is in and tested. Left: the plan gets a line on the rule added after the review (no put-back of an edit made before Auto-build crossovers was switched), and the exception in track-rules.md waits for Anita's yes.
   - Goal: On the 160 cases compared, no line loses trains it keeps on live
   - Other: notes/T-7852.md, last part; scripts in artifacts/trainworld/scratch/t7852
 
@@ -396,9 +396,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stage C1 of T-4336, landing 13 of the new modes plan (T-7581). Cable lines run in the simulation as ferry routes in the air, with cabins of 10, and are saved. No button makes one yet, so nobody sees it. The rope's prices are stage C2.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Plan: notes/T-7883-plan.md
-- T-7887 [P2] {L:other-modes} {goal:T6} The app writes a level's height once (taking, 2026-12-26, agent t7887)
-  - Context: Groundwork for 0.6 (T-7581, landings 8 and 10). A level goes from 8 m to 6 m in 0.6, and the app writes the 8 by hand in nine files. A kind of line or station missing from a list is not a type error today. No player sees a change. Can start now.
-  - Goal: The app has one number for a level's height, and a missing mode or station kind fails the typecheck
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -511,6 +508,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 8800 tester, 12-25: Boston save, Blue Line (219), Washington, -77.0199, 38.9015, zoom 16.3: just east of the station the line is a thick lump, 3.4 to 4.0 px over, in 3 places. Not traced. Picture: artifacts/trainworld/review/8800-cb51ccb9e/boston-blue-z16.3.png
   - Goal: The line keeps one width there at every zoom
   - Other: After 0.5.2, the track lead first
+- T-7889 [P3] {L:track-drawing} One line in Anita's Krakow save draws with two gaps
+  - Context: 8800 at a1fb7c35c, 12-26: the save opens with the red banner 'I5 parted rails, 2 places, worst 2.00 m, line 19 (Katowice - Rydultowy)', again after a reload. Her own diagnostics had it before this build.
+  - Goal: The save opens with no gap banner and the line is drawn whole
+  - Other: save: artifacts/trainworld/scratch/try0226/krakow.save; T-7295 was a like case, closed 12-20
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -638,7 +639,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7434 [P3] {L:track-rework} Track that lies fully on top of another is refused (taking, 2026-12-26, agent t7434)
+- T-7434 [P3] {L:track-rework} Track that lies fully on top of another is refused
   - Context: A single drawn between two doubles, straight over the single already there, is laid on top of it with no warning. Anita 12-25: 'my issue is just with if they actually like fully overlap. if they have same endpoitns but curve differently thats totally fine.' Every other way to draw track on track is refused already.
   - Goal: Track that runs directly over an identical track is refused, with the text the game already has
   - Other: notes/T-7434-plan.md; after T-7868. Not for 0.5.2.
@@ -650,7 +651,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). 12-23: ten lines in the surveyed saves need it, so it is worth another look after 0.5.1.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
-- T-7546 [P2] {L:track-rework} Track can join track that is planned to move (taking, 2026-12-26, agent t7546)
+- T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
@@ -669,7 +670,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found in T-7589's review by reading, not run: when an edit changes who uses a passing station (a third line on one side is deleted), the shared track there stays cut in two until the save is reopened, so the lines left wait a few seconds more at each station.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md; build_sections in capacity/sections.rs
-- T-7727 [P1] {L:track-rework} Crossovers for line edits, landing 2
+- T-7727 [P1] {L:track-rework} {after:T-7546} Crossovers for line edits, landing 2
   - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
   - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
   - Other: After T-7726 (same files). MidRun in wasm/turns.rs
@@ -707,7 +708,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks
   - Context: Landings 1 and 3 are in: opening a 0.4 save sends no line a longer way around, and a save from 0.5 on (before level 116) loses stored detours once, on existing track only. Left, landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
-- T-7864 [P2] {L:track-rework} In exact mode a click changes one stop
+- T-7864 [P2] {L:track-rework} In exact mode a click changes one stop (taking, 2026-12-26, agent t7864)
   - Context: Anita 12-25: clicking a 4th stop added a 5th and ran the loop twice. javer 12-25: a terminus badge on a station the line runs past. Both come from cutting an exact line's ring of stops in two at the wrong places. Planned in two landings, the click and the ends; after T-7863.
   - Goal: Every exact stop click changes one stop, and a line shows the same ends however its stops were clicked
   - Other: Plan: notes/T-7864-plan.md; two landings, after T-7863
@@ -719,15 +720,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
-- T-7884 [P3] {L:track-rework} The stop list's waypoint button takes what Shift+click takes
-  - Context: From T-7863's build: on Anita's Krakow line, the waypoint button after a stop, then a click on the loop, is refused where only one way runs, while Shift+click there works. Same on the live game.
-  - Goal: The button takes every waypoint that Shift+click takes
-  - Other: likely run_hop_cands in wasm/vias.rs, read, not traced; after T-7863
-- T-7885 [P3] {L:track-rework} Built stations on blueprint track keep their level
+- T-7885 [P3] {L:track-rework} {after:T-7806} {after:T-7546} Built stations on blueprint track keep their level
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7886 [P3] {L:track-rework} One-way loops from 0.4 keep their short way round
+- T-7886 [P3] {L:track-rework} {after:T-7847} One-way loops from 0.4 keep their short way round
   - Context: Polska day 15922 line 24, a one-way loop: opening the 0.4 save sends it 96 km round instead of 55, with 48.7 km between two stops where 0.4 ran 7.4. Live since 0.5. T-7847's detour check skips one-way loops.
   - Goal: Line 24 is back near 54.7 km
   - Other: artifacts/trainworld/scratch/line24; each_detour in wasm/detour.rs skips line_runs_once; why the load drops the 7.4 km single is not known; the only such line in 41 saves
@@ -859,9 +856,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7888 [P3] {L:checks} Repair standing check smoke.mjs
-  - Context: smoke.mjs failed on 2a2f412dd6b6ee2810dc8f383b6b309daa5091a9, last passed 93fede4098aed198ac2ef58da0cdcbd6b64898c9. Log artifacts/trainworld/standing/2026-12-26T06-55-06-539Z/smoke.mjs.retry.log chrome at close: 10 processes, affinity 0xC010 PASS real nyc start SMOKE FAILED: 1 of 32 checks, 611 s
-  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

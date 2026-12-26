@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "id": "a-2026-12-26-1",
+    "title": "Track rule: a stop clicked off and straight back on",
+    "text": "The rules say a clicked station is added where the round trip is quickest. Add this exception? 'A stop clicked off and straight back on puts the line back as it was, even if another route is quicker.'",
+    "since": "2026-12-26",
+    "by": "orchestrator (T-7859)",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-26-3",
+    "title": "Polska line 24's 22 stops count as right",
+    "text": "In a 0.4 Poland save, loop line 24 now opens with the player's own 22 stops. 0.5.1.1 added 19 more. OK to count the 22 as right in our save checks? The checks only accept a changed stop count with your yes.",
+    "since": "2026-12-26",
+    "by": "orchestrator",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-26-4",
+    "title": "Drawing onto track with a planned move",
+    "text": "Track you draw onto a planned move joins it where it will be. OK that (1) constructing that new track by itself also builds the move, even one you switched off, with both in the price, while 'Construct blueprints' skips a switched-off move and the track joined to it; and (2) discarding the move keeps the new track and bends its end back to the old place? If it can't bend back, the discard says: 'Track or stations added to this move don't fit at the old place. Delete them first, or keep the move.'",
+    "since": "2026-12-26",
+    "by": "orchestrator (T-7546)",
+    "role": "main"
+  }
+]
