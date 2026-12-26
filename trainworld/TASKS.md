@@ -494,9 +494,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 8800 at a1fb7c35c, 12-26: the save opens with the red banner 'I5 parted rails, 2 places, worst 2.00 m, line 19 (Katowice - Rydultowy)', again after a reload. Her own diagnostics had it before this build.
   - Goal: The save opens with no gap banner and the line is drawn whole
   - Other: save: artifacts/trainworld/scratch/try0226/krakow.save; T-7295 was a like case, closed 12-20
-- T-7895 [P3] {L:track-drawing} Station hover beside a double agrees with the click
-  - Context: Seen twice on 8800, and in 0.5.1.1: pointer 9 m beside a lone double, the hover says 'Click to start a station here', the click refuses with 'No room to spread out tracks here.' Shots: artifacts/trainworld/scratch/try0226b/01b-hover.png, 01b-hover-click-differ.png.
-  - Goal: Hover and click give the same answer beside a double track
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.

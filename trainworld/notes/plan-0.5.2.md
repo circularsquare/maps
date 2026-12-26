@@ -49,7 +49,9 @@ backups removed after 30 days (T-7596), ferries around land (T-7622, T-5909). Wo
 | T-7863 | Exact stops on a loop take waypoints and add no stop nobody clicked (Anita's Krakow Line 1) | planned and checked, one landing, after T-7764 |
 | T-7864 | An exact line's ends are where its trains turn; a click changes one stop (javer, Anita) | planned and checked, two landings that go out together, after T-7863 |
 | T-7892 | An edit never leaves a crossover no line uses | must go out with T-7864, which makes them possible; plan by the track lead, for T-7864's builder, Opus about 1.5 h |
-| T-7894 | A narrow platform is drawn as narrow as it is | found on 8800 after T-7878; the track lead writes a short plan |
+| T-7894 | A narrow platform is drawn as narrow as it is | in review; 0.5.2 doesn't wait for it |
+| T-7893 | A running train keeps its riders over midnight | in review |
+| T-7899 | A crossover's shown price is the price paid | planned and checked, after T-7892 |
 | T-7865 (P1) | Points stuck on calculating trips (a player's report) | on master e091e9b04 |
 | T-7868 (P1) | Deleting one track of a double keeps the other joined (Lisbon save) | landing 1 on master 00090d6a5; landing 2 (mends saves already cut) being built since 22:17 |
 | T-7871 (P1) | Built track can always be clicked (live since 10-26) | on master 27c8d4608 |
