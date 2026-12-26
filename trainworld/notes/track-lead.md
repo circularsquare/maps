@@ -22,18 +22,19 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | **T-7884, T-7885, T-7886**: three small ones (T-7863 is on 8800) | 12-26: T-7884 folds into T-7782; T-7885 planned, after T-7806 landing 3 and T-7546; T-7886 planned, after T-7847 landing 2; the orchestrator runs the checks | none; T-7885 has one new string for her review |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
-| **T-7434**: track drawn exactly over another is refused (her 12-25: "ok i think this should reject") | plan checked 12-25, handed over: P3, can start | none. + joining a double by itself is not built ("kinda on the plyaer"); don't bring it up again unless players do. Then T-6660, and T-7418 (first read her 12-20 "keep the refusal", a-2026-12-20-21: it may settle it) |
 | Rest of **T-7751**: one answer for crossovers | not designed; after T-7727 landing 2 | design; first what it costs on the Seoul save |
 | **T-7782, T-7781, T-7783, T-7805**: waypoints as stops | T-7782, T-7781 (after T-7727 L2 and T-7864) and T-7805 (after T-7777 L2 and T-7727 L2) planned; the orchestrator runs the checks | with it: her "all hidden from the player", and the waypoint past the last stop (below) |
 | **T-7469**: newer saves list stopped lines too | `notes/T-7570-plan.md` | its wording and two questions go to her, when she has room for them |
 | Normal lines as a ring | "might be nice... idk" | after T-7864: count what reads run 0 and 1 as out and back |
-| **T-7902** (switching to or from exact stops the trains, a reload doesn't mend it; cause and fix in its note 12-26; I asked for it in 0.5.2); **T-7908** (the switch costs trains: ends pinned to one platform; plan 12-26, small, 0.5.2 if ready, no hold); **T-7911** (terminals as players expect: I design it after 0.5.2, her 12-26 "for future updates"); **T-7912** (auto ramp may end on the next level: planned 12-26, one line, not a regression); **T-7855, T-7302** (T-7546: landings 1 and 2 in their last tests, no third) | not started | **T-7900** (islands between tracks at an angle; she found 4 cars works and 3 not, 12-26): plan 12-26, after T-7546; cause: the shared stretch had to be 60 m, a whole 3-car platform. plan in the order below. **T-7878** (platforms down to 4 m, 5 m clear past the bend) on 8800 12-26; its drawn width was missed: **T-7894**, plan 12-26, look at its pictures before she tests. T-7895: no fault, closed. **T-7881** (new quads ABAB, a setting for AABB, off by default): planned, checked, handed over 12-25 |
-| Poland "parted rails", Boston 233 "drawn gap" (red strips tour) | page's drawing only, sim rows agree to 0.5 m | look again on the next 8800; a task only if still there |
+| **T-7902, T-7908, T-7912, T-7894, T-7878** done, for 0.5.2. **T-7906** (one-way track under a two-track station): the update after, her 12-26 "yea"; being built, its plan is on master | orchestrator | none; look at T-7894's and T-7881's pictures before she tests |
+| **T-7911** terminals as players expect (her 12-26: "for future updates"); **T-7900** islands between tracks at an angle, plan 12-26, then **T-7827** (its hover shape) | T-7911 not designed | design T-7911 after 0.5.2, bring her a proposal |
+| Boston 233 "drawn gap" (red strips tour) | page's drawing only, sim rows agree to 0.5 m | look again on the next 8800; a task only if still there |
 | No task until a save shows it: Seoul line 6 "1/1 trains an hour", fanassymic's bypass on a running line, javer's crossover that can't be removed, Boston 126 "routed rows apart" | reports judged 12-25 | none; reopen on a save |
 
-With the orchestrator, nothing for me (file lists read against master 12-26, order sent; her 23:55: don't hold work back for not being in 0.5.2): T-7878 (12-26: loose ends and forks keep 20 m, top of its plan), T-7847 landing 2 (second version 12-26, builder t7847b waits), T-7806 landing 3 and T-7434 can start, T-7727 landing 2 after T-7881 and T-7777. Also T-7860, T-7862, T-7869, and `trackAt` giving -1 on built track.
+With the orchestrator, nothing for me (12-26 evening): T-7727 landing 2, T-7885, T-7757 (built, waits to land), T-7760, T-7917, T-7869, and `trackAt` giving -1 on built track. Done and landed: T-7878, T-7847, T-7806, T-7434, T-7881, T-7546.
 
 ## Settled, don't ask again
+- 12-26 sweep, her "could you check that these are all things that would actually be helpful to do?": 20 of 52 closed (T-7287 and T-7554 too), reasons in `ARCHIVE.md`. A clean-up is filed only with a bug it caused lately or one a player could still meet; a rare fault found by reading gets no task until a player meets it.
 
 - Opening a save never makes a line's way longer: T-7847 gets the fix its cause needs, small or not (141 km for 1.8 km, by our own load). Lines not touched keep their way (R33). Lines with exact stops get the grey text and nothing else.
 - The "Find a shorter route" button is dropped ("a bit clunky and ideally we would jut automatically do it at some pt"): T-7850, Someday.
@@ -141,10 +142,9 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 1. What is building or planned now. T-7767 is covered (12-25, `scratch/livevsnew/twoway.mjs`): with automatic crossovers the stop goes in; without, the click offers them and the hover gives no warning.
 2. One answer for crossovers: design now, build after T-7727 (same files). First step: what it costs on the Seoul save. T-7750 can go first.
-3. T-7434, small, then T-6660 and T-7418.
+3. T-6660 (P4). T-7434 is done, T-7418 closed 12-26.
 4. Waypoints as stops, after 0.5.2: T-7782, T-7781, T-7783.
 5. The old line drawing goes (T-7302 with T-7747), from about 12-27, in any gap.
-6. T-7546, then the page's copies (T-7763, T-7748).
-7. Old saves and premade networks.
-8. Fewer rules (T-6334): 104 rows, target 83.
-9. Wishes and the held station work.
+6. Old saves and premade networks.
+7. Fewer rules (T-6334): 104 rows, target 83.
+8. Wishes and the held station work.

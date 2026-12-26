@@ -2,6 +2,8 @@
 
 Written against master 3d409d020. Nothing was run, and this isn't saved to a file (this session is read-only). Paths are under `trainworld/app/src/` unless they start with `trainworld/`.
 
+**Folded in 12-26 (T-7554, closed):** the card should also name qmdm82q3 L4, partly built. That 0.4 save has no record of which lines ran, so check first whether the rule here can cover it; one save, so no code only for it.
+
 **Read first**
 - **Goals:** no new refusal or rollback, and no goal gets less true. The task has no goal tag.
 - **Older notes are out of date.** T-7455 (f7772cd2b, today) deleted the sim's `running_before_repairs`, `record_stopped` and `load_stopped`. The list is now made in the app by `stoppedOnLoad`, from the save's money record, for v0.4 saves only.

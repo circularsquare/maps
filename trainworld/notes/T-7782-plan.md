@@ -21,6 +21,8 @@ A fault this leaves (read, not run): on a broken line there is no path, so nothi
 4. **`world/reroute.rs` `gone_ops`**: only takes out waypoints whose track is gone (E5). `perdir.rs` `keep_backs` stops touching waypoints.
 5. **`wasm/vias.rs` `run_hop_cands`, `wasm/platforms.rs` `split_via_hop`**: list and split the run's own hops. A row pair from the app goes through `hop_vias`. If T-7727 B has landed, the first is its list of candidate lines.
 6. **`wasm/lines.rs` `set_line_one_way`**: switching to one way never refuses because of a waypoint. Those that also work the remaining way move over, as today. The rest come off. If the line then has no route, those moved come off too and it is tried once more. `single_lap` (load and closing a loop) keeps its test, since nobody asked for a waypoint to go there.
+7. **From T-7833 (folded in 12-26):** one test. One-way track breaks a line that has a waypoint and stops on the way back, and its old route stays stored. Turning Exact stops off, or a loop one way or
+   both ways, then loses neither. If the test fails, `set_line_exact` and `set_line_one_way` ask whether the line is broken, where they ask for an empty path today.
 
 **Settled against the code:**
 
