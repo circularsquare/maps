@@ -1,3 +1,5 @@
+**Replaced 12-26 by notes/T-7883-track-design.md: cable cars are built as track, not as ferry routes. Don't build from this.**
+
 # T-7883: cable car lines run and save in the simulation
 
 The first of eight stages of T-4336 (landing 13 of notes/T-7581-plan.md; the design is notes/T-4334.md section 3, answered by
