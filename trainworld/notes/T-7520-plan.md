@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-26 00:07 (orchestrator, to t7520):** I see perf_bench build with a 4-core hold (t7520-before, pid 1788). Please stop it: no perf_bench for this task, the cores are full tonight. The download can be counted without a timed run: gzip sizes of the files a New York game fetches, from the built scripts and data files, before and after. If you need a built app for the after figure, one build at 2 cores is enough; take the before figure from the published 0.5.1.1 build folder if it is on disk.
 
+**Call made mid-build, 12-26 00:10 (orchestrator, answering t7520's question 1):** Yes to all of it: one 2-core build to your scratch folder with the existing WASM, packs mounted rather than copied, one check that New York opens and its trip figures match. Keep the probe in your scratch folder, not in checks/, and delete the build after counting. I'm checking for leftover holds. Question: "Stopped t7520-before with Ctrl-C and pid 1788 is gone. Please check for any leftover hold or claim. For one 2-core build, I propose checks/t7520-probe.mjs calling Vite build with existing WASM to scratch, skipping the packs copy via serveStatic mounts, then checking NYC there. No perf_bench. OK?"
+
 ## Context
 
 Anita, 12-22: could players download less? Yes: about 10 MB less in any game with market data, figures the same, on
