@@ -16,12 +16,14 @@ from unittest import mock
 
 BOARD = Path(__file__).resolve().parent
 TOOLS = BOARD.parent / "tools"
-for p in (str(BOARD), str(TOOLS)):
+for p in (str(BOARD), str(TOOLS), str(TOOLS / "release")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
 import build  # noqa: E402
+import builds as builds_table  # noqa: E402
 import gemini_agent  # noqa: E402
+import handoff  # noqa: E402
 import reports  # noqa: E402
 import tasks  # noqa: E402
 import testroot  # noqa: E402
@@ -129,19 +131,13 @@ class BoardSelfHealTests(unittest.TestCase):
         kept = build.filter_live_agents(agents, root=self.root, alive_fn=lambda pid: pid == os.getpid())
         self.assertEqual([a["name"] for a in kept], ["live-w", "reused-w", "claude-sub"])
 
-    def test_main_derives_master_head_and_filters_stale_agents(self):
-        self._write_state("gemini", "stale-w", "done")
-        live_path = self.root / "notes" / "board-live.json"
-        live_path.write_text(json.dumps({
-            "builds": {"master": "old0000", "8800": "live8800"},
-            "agents": [
-                {"name": "stale-w", "task": "T-1"},
-                {"name": "sub-1", "task": "T-2"},
-            ],
-            "upnext": [],
-        }), encoding="utf-8")
-        tasks.run_history.record_launch(str(self.root), "sub-1", ["T-2"], None)
-        out_path = self.root / "data.json"
+    def _write_builds(self, content):
+        p = self.root / "tools" / "feedback-inbox" / "builds.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+        return p
+
+    def _run_build_main(self, live_path, out_path):
         argv = [
             "build.py",
             "--tasks", str(self.root / "TASKS.md"),
@@ -160,10 +156,32 @@ class BoardSelfHealTests(unittest.TestCase):
                 mock.patch.object(build, "requests_data", return_value={"groups": []}), \
                 redirect_stdout(io.StringIO()):
             build.main()
-        data = json.loads(out_path.read_text(encoding="utf-8"))
+        return json.loads(out_path.read_text(encoding="utf-8"))
+
+    def test_main_derives_master_head_and_filters_stale_agents(self):
+        self._write_state("gemini", "stale-w", "done")
+        live_path = self.root / "notes" / "board-live.json"
+        live_path.write_text(json.dumps({
+            "builds": {"master": "old0000", "8800": "live8800", "live": "v0.4.7.4"},
+            "agents": [
+                {"name": "stale-w", "task": "T-1"},
+                {"name": "sub-1", "task": "T-2"},
+            ],
+            "upnext": [],
+        }), encoding="utf-8")
+        self._write_builds({"builds": {
+            "mz000002": "v0.6 beta",
+            "my0yp8h3": "v0.5.1",
+            "my1szh8z": "v0.5.1.1",
+            "mxk13p4r": "v0.4.7.4",
+        }})
+        tasks.run_history.record_launch(str(self.root), "sub-1", ["T-2"], None)
+        out_path = self.root / "data.json"
+        data = self._run_build_main(live_path, out_path)
         self.assertEqual(data["head"], "abc1234")
         self.assertEqual(data["live"]["builds"]["master"], "abc1234")
         self.assertEqual(data["live"]["builds"]["8800"], "live8800")
+        self.assertEqual(data["live"]["builds"]["live"], "v0.5.1.1")
         self.assertEqual([a["name"] for a in data["live"]["agents"]], ["sub-1"])
         self.assertEqual((data["tasks"]["T-2"]["runs"], data["tasks"]["T-2"]["hours"]), (1, 0.0))
         self.assertEqual(data["tasks"]["T-2"]["launches"], 1)
@@ -171,6 +189,53 @@ class BoardSelfHealTests(unittest.TestCase):
         self.assertNotIn("runs", data["tasks"]["T-1"])
         self.assertNotIn("launches", data["tasks"]["T-1"])
         self.assertNotIn("first_launch", data["tasks"]["T-1"])
+
+    def test_live_build_missing_unreadable_and_beta_only_omit_live(self):
+        live_path = self.root / "notes" / "board-live.json"
+        live_path.write_text(json.dumps({
+            "builds": {"8800": "live8800", "live": "v0.4.7.4"},
+            "agents": [],
+            "upnext": [],
+        }), encoding="utf-8")
+        out_path = self.root / "data.json"
+
+        # Missing builds.json
+        data = self._run_build_main(live_path, out_path)
+        self.assertNotIn("live", data["live"]["builds"])
+        self.assertEqual(data["live"]["builds"]["8800"], "live8800")
+
+        # Unreadable JSON, wrong shape, beta-only, and malformed entries
+        for content in ("{not json", "[]", {"builds": []}, {"builds": {"mz000001": "v0.6 Beta "}}):
+            p = self._write_builds(content)
+            self.assertIsNone(builds_table.live(p))
+            data = self._run_build_main(live_path, out_path)
+            self.assertNotIn("live", data["live"]["builds"])
+
+        # Valid entry wins over malformed entries and newer beta
+        p = self._write_builds({"builds": {
+            "mz000009": "v0.6 beta",
+            "bad-id": "v9.9",
+            "mz000008": 123,
+            "mz000007": "   ",
+            "my1szh8z": "v0.5.1.1",
+        }})
+        self.assertEqual(builds_table.live(p), "v0.5.1.1")
+
+        # handoff.section_builds uses live_ver and ignores stale board['builds']['live']
+        board = {"builds": {"8800": "live8800", "master": "abc1234", "live": "v0.4.7.4"}}
+        with mock.patch.object(handoff, "git", return_value="0"):
+            out = []
+            handoff.section_builds(board, "live8800", out, live_ver="v0.5.1.1")
+            self.assertEqual(out, ["8800 = live8800 (= master); board says master abc1234, live v0.5.1.1"])
+            out = []
+            handoff.section_builds(board, "live8800", out, live_ver=None)
+            self.assertEqual(out, ["8800 = live8800 (= master); board says master abc1234"])
+            out = []
+            handoff.section_builds({"builds": {"live": "v0.4.7.4"}}, "abc1234", out, live_ver="v0.5.1.1")
+            self.assertEqual(out, ["8800: no build recorded on the board; live v0.5.1.1"])
+            out = []
+            handoff.section_builds({"builds": {"live": "v0.4.7.4"}}, "abc1234", out, live_ver=None)
+            self.assertEqual(out, ["8800: no build recorded on the board"])
 
     def test_track_view_excludes_done_tasks_from_layout(self):
         (self.root / "ARCHIVE.md").write_text(

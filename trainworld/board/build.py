@@ -1,6 +1,6 @@
 """Writes trainworld/board/data.json for the board page (twboard on 8800).
 
-Reads TASKS.md, LINES.md, notes/board-live.json, the core ledger, the rebuild queue (tools/rebuildq.py) and git HEAD. The format and the
+Reads TASKS.md, LINES.md, notes/board-live.json, tools/feedback-inbox/builds.json, the core ledger, the rebuild queue (tools/rebuildq.py) and git HEAD. The format and the
 status rules are in notes/T-3389.md "Format (decided)"; notes/T-3391.md says what is where.
 
     venv\\Scripts\\python.exe trainworld/board/build.py [--tasks F] [--lines F] [--live F] [--out F]
@@ -20,7 +20,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 sys.path.insert(0, str(TW / "tools"))
+sys.path.insert(0, str(TW / "tools" / "release"))
 
+import builds as builds_table  # noqa: E402
 import handoff  # noqa: E402
 import helpers as board_helpers  # noqa: E402
 import reports  # noqa: E402
@@ -743,6 +745,10 @@ def main():
 
     head = git_head()
     builds = dict(live.get("builds") or {})
+    builds.pop("live", None)
+    live_ver = builds_table.live(live_root / "tools" / "feedback-inbox" / "builds.json")
+    if live_ver:
+        builds["live"] = live_ver
     if head:
         builds["master"] = head
     data = {

@@ -5,6 +5,7 @@ nobody edits the file.
     label("mwlo7xyt")  -> "v0.4.1 (mwlo7xyt)"
     label("mxxxxxx")   -> "after v0.4.2 (mxxxxxx)"   newer than every listed build is after the newest release
     label("dev")       -> "dev"
+    live()             -> "v0.5.1.1"                 newest non-beta release, or None
 """
 import json
 import os
@@ -21,6 +22,17 @@ def load(path=FILE):
         return b if isinstance(b, dict) else {}
     except (OSError, ValueError, AttributeError):
         return {}
+
+
+def live(path=FILE):
+    """Newest non-beta release label from builds.json, or None when missing, unreadable, or beta-only."""
+    rows = [
+        (int(bid, 36), rel.strip())
+        for bid, rel in load(path).items()
+        if isinstance(bid, str) and ID.fullmatch(bid)
+        and isinstance(rel, str) and rel.strip() and not rel.strip().lower().endswith("beta")
+    ]
+    return max(rows, key=lambda r: r[0])[1] if rows else None
 
 
 def label(build, builds=None):

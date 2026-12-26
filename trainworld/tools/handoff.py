@@ -32,6 +32,10 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+RELEASE_DIR = os.path.join(HERE, "release")
+if RELEASE_DIR not in sys.path:
+    sys.path.insert(0, RELEASE_DIR)
+import builds as builds_table  # noqa: E402
 import inbox  # noqa: E402
 import run_history  # noqa: E402
 import tasks  # noqa: E402
@@ -217,15 +221,16 @@ def section_git(main, out):
     return head
 
 
-def section_builds(board, head, out):
+def section_builds(board, head, out, live_ver=None):
     b = (board or {}).get("builds") or {}
     live = b.get("8800")
     if not live:
-        out.append("8800: no build recorded on the board")
+        out.append(f"8800: no build recorded on the board{f'; live {live_ver}' if live_ver else ''}")
         return
     n = git(os.path.dirname(HERE), "rev-list", "--count", f"{live}..master") if live != head else "0"
     state = "= master" if live == head else (f"{n} commits behind master" if n not in (None, "") else "not an ancestor of master?")
-    out.append(f"8800 = {live} ({state}); board says master {b.get('master')}, live {b.get('live')}")
+    live_note = f", live {live_ver}" if live_ver else ""
+    out.append(f"8800 = {live} ({state}); board says master {b.get('master')}{live_note}")
 
 
 def _worktrees_mod():
@@ -680,7 +685,7 @@ def main(argv=None):
     t0 = time.time()
     out = [f"handoff status {datetime.now().strftime('%Y-%m-%d %H:%M')} local (orchestrator on the board: {(board or {}).get('orchestrator', '?')})"]
     head = section_git(main_tree, out)
-    section_builds(board, head, out)
+    section_builds(board, head, out, live_ver=builds_table.live(os.path.join(live_root, "tools", "feedback-inbox", "builds.json")))
     out.append(f"8800 http: {http_8800()}")
     section_watch(live_root, out, now=t0, stale_only=a.wake)
     section_backup(out, now=t0, wake=a.wake)
