@@ -73,18 +73,30 @@ In since 15:20: T-7681 L1, T-7829, T-7824, T-7387 L1, T-7821, T-7843, T-6172. In
 
 Not in it: new modes and the long trips switch (trips at home, abroad, holiday places, then Europe's border commutes): 0.6.
 
-## Before publishing
+## Before publishing (live list, 12-26 13:15; tick here, read this before starting any check)
 
-- **Time opening three old saves, live against the release build** (polska, game-day-324, Korea), one at a time with nothing else running. The track lead saw 35 > 51 s, 191 > 307 s and 310 > 505 s on 12-25, but with a development build and other work running, so it proves nothing yet. Slower on the release build too: find out why before asking Anita for the yes.
-- **Live against new, 12-25, final** (`artifacts/trainworld/scratch/livevsnew/`; 41 held saves, 1,962 lines, by the distance trains really run). Longer: polska Tarnow - Kielce's way back (641.4 > 732.7 km) and game-day-324 line 125's way out (161.8 > 162.7 km). Shorter: game-day-324 line 16 (105.0 > 49.7 out, 138.3 > 50.6 back). None broken in one build and running in the other. **Again on the release build:** point real.mjs at it, delete the real-*-new.json files, run realq2.mjs, then longer.mjs.
+Release branch: tree `rel052`, branch `tw/rel052`, cut at 3d8afa804 (sim = c74054a17, --full green). Freeze 20261225-120044. Logs: artifacts/trainworld/scratch/orchestrator/rel052/.
 
-- The privacy page: the wording for reports (T-7649, Anita's OK of 12-24) and the two checks in release-findings.md.
-- New translations for every string since 0.5.1.1; Anita's OK on new player text.
-- World data since the live freeze: newest 20261224-142150. 126 zones moved more than 20% (moved.md in the freeze folder); Afghanistan's trips to
-  other zones are up 20-30%. Say so in the notes to players if the final freeze still shows it.
-- The server deploy (T-7293, T-7296, T-5868, T-7596's server part) waits for her word. With it: the country, region and continent tables (53 ids added 12-24, uncommitted in shonei-server): 33 Canadian regions and Anse a Galets are missing live, so their points probably miss those boards.
-- `release-findings.md`, the loading benchmark against 0.5.1.1, held saves in full.
-- Held saves in full: `trainsworld-game-day-324.save` lines 16, 32, 33, 36, 55, 125 load on other routes since T-7618. Accepted 12-24 (L16 runs its saved 50 km where the old search limit gave 105; the others change by 10 s or less; notes/T-7618.md): approve with `--pin "trainsworld-game-day-324.save:16,32,33,36,55,125"`. Its 4,673 m of lost rail was 4,744 m before that (T-7618.md). Full run of 12-25 on master 23:22: those, and polska day 15922 lines 24, 25 and 54; 25 and 54 are the ones T-7847 shortens on purpose, **line 24 is still to be explained** before the release pins it.
-- Polska line 24, explained 12-26 (artifacts/trainworld/scratch/line24): T-7661 (b43f4e9a3) stopped adding stops to loops on load, so it has the player's own 22 stops, as in 0.4; 0.5.1.1 added 19. Its 96 km way round (55 in 0.4) is older, live since 0.5: T-7886, not for 0.5.2. `--pin` refuses a changed stop count, and `--all` needs Anita's yes: ask her at release prep (asks: a-2026-12-26-3).
+**Done**
+- Full Rust run on the release sim: 1,430 + 1,763, none failed.
+- Release review of the last landings: half b "ship", half a one finding, T-7917 (drawing with a move open), next update.
+- Edit work on the big save against 12-24's master (about 0.5.1.1): 52% fewer instructions over 69 steps, none worse.
+- All in-game strings and changelog lines OK'd by Anita; start-menu line hers. Changelog is on the release branch. New zones picture and moved.md were told to her.
+- Server deploy: went out 12-24 and 12-25. None needed.
+- **Held saves: the ten differences are all explained and accepted, don't look into them again.** game-day-324 lines 16, 32, 33, 36, 55, 125 and its lost rail: T-7618, accepted 12-24. Polska (day 15922) 25 and 54: T-7847 shortens them on purpose. Polska 24: T-7661 gives it the player's own 22 stops, Anita 12-26 ("i think so?", a-2026-12-26-3); it stays listed as one failure, because only `--all` could pin a changed stop count. The other nine get pinned 12-26.
 
-**Before the update is built:** one `edit-work.mjs master --saves big` run against the last release's figures, since builders no longer run the big save (12-24, until T-7775). Allow 10 to 30 minutes.
+**Running or waiting**
+- [ ] T-7914, demand bubbles while a save opens (Anita 12-26), then T-7915, the smoke's time limit on them. Both go on master, then cherry-picked onto tw/rel052 by the orchestrator.
+- [ ] Held saves once more after the pins (held-saves2.log): only Polska 24 may be left.
+- [ ] Live against new, every line's real route (scratch/livevsnew, rel052-longer.txt). Known from 12-25: longer polska Tarnow - Kielce's way back (641 > 733 km) and game-day-324 line 125 (161.8 > 162.7); shorter game-day-324 line 16.
+- [ ] riders_check 20261225-120044; give her the report's path.
+- [ ] Translations (T-7905 round 2) in 15 languages, the independent read, `i18n.mjs --stale`, gates and typecheck in rel052.
+- [ ] Held saves `--detours` review (doesn't block).
+- [ ] Privacy page: wording for reports is OK'd (12-24); set its date to the publish day; check how long the server keeps the Cloudflare backups (page and README say 7 days, the script's default is 14).
+- [ ] After T-7914 is in: `freeze.py build`, `realnet.py resave`, smoke on that build with TW_CORES=4 from the release tree, `perf_bench` both saves with `--leaks`, and `compare` with v0.5.1.1.
+- [ ] First edit on the big save, new and old build at the same moment (publish.md "The full speed test").
+- [ ] Opening three old saves (polska, game-day-324, Korea), live against the release build, one at a time, nothing else running. 12-25 on a development build: 35 > 51 s, 191 > 307 s, 310 > 505 s, which proves nothing. Slower on the release build too: find out why before asking for the yes.
+- [ ] A short agent try of the 8800 build and a look at the history charts (T-7910).
+- [ ] Afghanistan's trips to other zones were up 20-30% in freeze 20261224-142150: if the final freeze still shows it, say so to players.
+- [ ] Her playtest list, then her yes. Then deploy, website push, `--verify`, open-source export, merge tw/rel052 back.
+- [ ] World data gets "commit chosen" when the checks using the main tree's WASM are through, "timings are through" after the three old saves.

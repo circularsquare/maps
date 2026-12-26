@@ -110,6 +110,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7916 [P2] {L:loading} The loading card's time left doesn't jump
   - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her in another session: notes/load-time-left-plan.md. She said plan only: no yes yet to its first step or to building. The bar still stops at half while the time is an estimate (Anita 12-26). Not for 0.5.2.
   - Goal: The time left on the loading card falls steadily and ends near zero
+- T-7918 [P2] {L:loading} Nothing else on the map waits for a loading save
+  - Context: notes/T-7914-loading.md, rows 2 and 4 to 7 (1 and 3 are in T-7914): no early figures for the city in view since T-7305 (memory against time, needs a perf_bench run), neighbouring cities without bubbles, Traffic widths, status tag hiding terrain errors, zone bars. Anita 12-26: the loading card doesn't cover the map.
+  - Goal: While a save loads, the map and tags show what they can as soon as it's known
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
