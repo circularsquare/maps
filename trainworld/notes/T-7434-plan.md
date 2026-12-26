@@ -2,14 +2,19 @@
 
 **Calls made mid-build, 12-26 (track lead, on the straight case still being laid):**
 
-1. **The rule: a second track between the same two ends is on top of the first when it never gets half a track spacing (2 m) away from it.** Measured on the drawn rails, at every eighth of the way (seven points), under `TRACK_PITCH_M / 2`, not `LEAD_M`. All seven under it: refused. One at 2 m or more: laid, as today.
-   - Why 2 m: a single drawn to one track of a double eases up to half a spacing aside, and that is still the same track to a player. Tracks a train can pass on are a whole spacing (4 m) apart.
+1. **The rule (second version, 12-26, after the 2 m run): a second track between the same two ends is on top of the first when, over the whole middle half, it stays under three quarters of a track spacing (3 m) from it.** Measured on the drawn rails at 2, 3, 4, 5 and 6 eighths of the way, under `0.75 * TRACK_PITCH_M`, less than a level apart. All five: refused. Any one at 3 m or more: laid, as today.
+   - Why 3 m: a single down the middle of a double is exactly 2 m from both rails, and it is on top (trains can't pass there). Tracks trains can pass on are 4 m apart. 3 m is a metre clear of both, so rounding can't flip either.
+   - Why only the middle half: near the ends a track eases to its own place in the bundle there. Two tracks that part at the ends and lie on each other between them are on top; other tracks that share only a stretch are refused already.
    - Why not the centre lines: they are the same straight for two singles that go to different tracks of a wide bundle and visibly part. Rails are what the player sees.
-   - A real passing loop, however close, is 4 m out for most of its way, so it is laid. The 40 m loop 2 m out is rightly refused or not, whichever the rule gives: no train could pass there. Drop it from the test, and don't look for a loop under 50 m.
-   - Tests: the straight cases with no track picked are refused, all others stay as the test has them. Add a loop drawn 4 m out over 1,000 m: laid.
-2. **Overlaps already in a save are forgiven**, by what is there: loading doesn't validate, and an edit is only refused for what it adds (`apply_checked_core` drops every issue that was there before, by the pair of pieces). No new code for it. An edit that cuts one of the two pieces makes a new pair, and by reading master refuses that already. It stays so: 14 held saves, one pair each, and the player can delete either track.
-   - Check on one of the Helsinki saves, this tree and master: it opens with the line running; a track drawn that joins next to the pair, a station put on one of the two, and + on one of them give the same answer on both. Then a branch joined onto one of the two: only report what each says. Any other difference is a stop.
-3. **Count again on the held saves with 2 m**, and print the seven distances of each pair not in the 14 already found. A pair among them that reads as two real tracks (a line on each, or a loop) is a stop.
+   - A real passing loop is 4 m out through its middle, however close it lies, so it is laid. No loop under 50 m in the test.
+   - Tests: as they stand (all refused, all loops laid, the 4 m one too), plus a single drawn down the middle of a double between its two ends: refused.
+2. **Overlaps already in a save are forgiven**, by what is there: loading doesn't validate, and an edit is only refused for what it adds (`apply_checked_core` drops every issue that was there before, by the pair of pieces). No new code for it. An edit that cuts one of the two pieces makes a new pair, and by reading master refuses that already. It stays so: few held saves have one, and the player can delete either track.
+   - Check on the Polska pair (day 15922, pieces 1628 and 1630), this tree and master: it opens with the line running; a track drawn that joins next to the pair, a station put on one of the two, and + on one of them give the same answer on both. Then a branch joined onto one of the two: only report what each says. Any other difference is a stop.
+3. **Read the Helsinki pair before the count** (day 121; the other 12 are the same game): print each piece's length and tracks, and rail distance and height at all seven eighths. The 0.5 m rule saw it on top at 2, 4 and 6 eighths, so something at another eighth let it go. Then:
+   - under 3 m at all five middle points: the rule above catches it; expected, go on.
+   - a whole level apart anywhere in the middle half: two tracks, rightly left alone; go on.
+   - 3 m or more at 3 or 5 eighths on the same level: a stop, send the numbers to the lead.
+   Then count the 41 saves once more. Print the distances of any pair besides Polska, Delhi and Helsinki; one that reads as two real tracks (a line on each, or a loop) is a stop.
 
 Written 2026-12-25 by the track lead; her last word is the top one below. One landing, Claude Sonnet, budget row "Trip figures, sim". P3, after T-7868, not for 0.5.2. Plan check 12-25: PASS WITH FIXES (`notes/T-7434-check.md`), all in below.
 
@@ -33,7 +38,7 @@ For two lines that run together, `cross.rs` reports the two ends of the shared s
 
 ## The change
 
-In `find_crossings`, one direct test before the search for hits: when the two pieces have the same two end nodes, compare their **drawn rails** at every eighth of the way (the ends always meet). If at every point a rail of one lies less than half a track spacing (2 m) from a rail of the other and less than a whole level apart in height, push one confirmed `CrossKind::Overlap` at the middle and return. The refusal and its text exist: "The new track would run on top of existing track."
+In `find_crossings`, one direct test before the search for hits: when the two pieces have the same two end nodes, compare their **drawn rails** at every eighth of the middle half (five points). If at every point a rail of one lies less than three quarters of a track spacing (3 m) from a rail of the other and less than a whole level apart in height, push one confirmed `CrossKind::Overlap` at the middle and return. The refusal and its text exist: "The new track would run on top of existing track."
 
 Why not from the hits (the first version of this plan): a straight has hits only at its two ends, a curve of two parts gives three, and `rail_hits` would drop a mark put in the middle. Comparing points has none of that, works on pieces under 50 m, and costs nothing for pairs that don't share both ends. One middle point alone isn't enough: two mirrored S-curves meet there.
 
