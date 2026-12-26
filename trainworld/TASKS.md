@@ -233,7 +233,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: After some edits a click or hover on built track finds nothing, while box select works; live has it too. The pick grid of a zoom level nobody pointed at between two edits is caught up from an array already rewritten. Reproduced 12-25 in a sandbox game.
   - Goal: A click on any built track selects it at every zoom, whatever was edited before
   - Other: Plan: notes/T-7871-plan.md; must be in 0.5.2
-- T-7872 [P2] {L:small-fixes} The curve handle's diamond shows up in dark mode
+- T-7872 [P2] {L:small-fixes} The curve handle's diamond shows up in dark mode (taking, 2026-12-25, agent t7872)
   - Context: Anita, 12-25, from a Discord complaint: the diamond that adjusts a curve is a hollow black outline, hard to see on the dark map. She wants it white inside with a black outline.
   - Goal: The diamond is white with a black outline, like the square handles, in both modes
   - Other: Plan: notes/T-7872-plan.md; must be in 0.5.2
@@ -647,9 +647,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
 - T-7434 [P2] {L:track-rework} Doubling a single joins the new track at both ends
-  - Context: Folds in T-7168 (12-18 report: a main line doubled beside a double platform keeps a single gap). A second track added between two passing loops stays loose at both ends, since an added track never joins one that already has a join. Confirm it first. The rule change goes to Anita as a design with a picture.
-  - Goal: A player who doubles a single, beside loops or a double platform too, gets a track trains can use, or is told what to join
-  - Other: notes/T-7432-plan.md 'Known gap'. Confirm it first. Changes 'an added track never merges', so Anita's word before a build.
+  - Context: 12-18 report: a main line doubled beside a double platform keeps a single gap. Anita chose 12-19 'A definitely.' (notes/T-7168-plan.md, whose build steps are for the rejected B): the new track also joins the fork's leg on its side, nothing placed moves. A track added between two passing loops may be the same case. The track lead writes the plan.
+  - Goal: A player who doubles a single, beside loops or a double platform too, gets a track trains can use
+  - Other: notes/T-7168-plan.md (her answer), notes/T-7432-plan.md 'Known gap'. No question to Anita; the track lead writes the plan for version A first.
 - T-7469 [P2] {L:track-rework} Newer saves also list lines that stopped while loading
   - Context: Folds in T-7570: games converted in the first v0.5 beta keep about 100 stopped lines no card names (notes/T-7570-plan.md). Her 12-22: yes to a card for every save. Today a line that stops while a current save loads goes unnoticed. The wording and two questions go to her.
   - Goal: A line that stops while any save loads, or that the beta's conversion stopped, is named on the card
