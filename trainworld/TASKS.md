@@ -93,10 +93,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md; also one comparison of the big player save's load with 0.4.7.4, which goal P2 still lacks (from T-6596)
-- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less
-  - Context: The app reads the smaller drives layout and the pipeline writes it. Left: market_drives.py build on the live data, the corridor file, then a data release (0.5.1 if it makes it). notes/T-7520.md
-  - Goal: A New York game downloads about 8 MB less, with the same trips
-  - Other: notes/T-7520-plan.md
 - T-7521 [P3] {L:loading} Delete the old market drives layout
   - Context: After T-7520's new file is published, drives.rs, marketRule.ts and pack_integrity.py still read tables that hold every place's detours.
   - Goal: One layout to read, once the published data has market-zones.bin
@@ -548,7 +544,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7750 [P2] {L:track-simplify} Removing a crossover never changes a track's direction
   - Context: From the bug fix review (T-7746): the game stopped making track two-way for turning on 12-04 (R12), but every load still guesses which directions to put back when a crossover goes. Track a player made two-way beside an automatic crossover may turn one-way after a reload; test that first.
   - Goal: The guess at load and the put-back are gone (about 260 lines), and a test shows a removed crossover leaves directions alone
-  - Other: notes/T-7746-crossovers.md family 1
+  - Other: track lead, 12-26: the game sets no such direction today, so reconstruct_turnback_record and TurnbackRecord's contents can go (about 200 lines; wasm/turns.rs, crossovers.rs, saves.rs), see notes/T-7497-read-saves.md; notes/T-7746-crossovers.md family 1
 - T-7751 [P2] {L:track-simplify} One function for a crossover's place, time or refusal
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
@@ -713,7 +709,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7886 [P3] {L:track-rework} One-way loops from 0.4 keep their short way round
+- T-7886 [P3] {L:track-rework} One-way loops from 0.4 keep their short way round (taking, 2026-12-26, agent t7886)
   - Context: Polska day 15922 line 24, a one-way loop: opening the 0.4 save sends it 96 km round instead of 55, with 48.7 km between two stops where 0.4 ran 7.4. Live since 0.5. T-7847's detour check skips one-way loops.
   - Goal: Line 24 is back near 54.7 km
   - Other: artifacts/trainworld/scratch/line24; each_detour in wasm/detour.rs skips line_runs_once; why the load drops the 7.4 km single is not known; the only such line in 41 saves
