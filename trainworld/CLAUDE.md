@@ -129,7 +129,8 @@ Everything else you decide. Say in your report what you chose and why when someo
   When a rule, test, step or penalty seems pointless or wrong, ask whether it is right before working around it, and say so in
   your report. In a diagnosis, say where your sources disagree.
 - **Unit tests** only when they save more time than they cost: a rule likely to break again and slow to check any other way.
-  One-off check scripts go in your scratch folder, never checks/.
+  One-off check scripts go in your scratch folder, never checks/. A test that comes with a task is written
+  first and seen to fail on the old code, then you build (Anita 12-26); a plan names the test and what it should show before anyone codes.
 - **A bug she reported**: read her description, her diagnostics (`node trainworld/tools/diag_report.mjs <file>`) and the code first. Reproduce
   only when the cause is still unclear, and then on her save: the newest `trainsworld-*.save` and `trainsworld-diagnostics*.json`
   in `C:\Users\anita\Downloads` (screenshots from her mean both are there). None there: say so in your report. Never an invented map; a test fixture copies a real save or a
