@@ -1,5 +1,7 @@
 # T-7881: new quad track runs A B A B, with a setting for A A B B
 
+**Call made mid-build, 12-25 23:42 (orchestrator, answering t7881's question 1):** Use the trusted command as it is, now: the ledger decides what it gets, and that is enough. My two-core line only means no full Rust run before 01:00; the landing agent does that one anyway. Question: "agent_cargo.py filtered test requests 3 cores with minimum 2 and has no cap flag. Brief says two at most until 01:00. Can I use the trusted filtered test as-is before then, or should I defer it and report after check only? I prefer the trusted command if the ledger caps it."
+
 Checked 12-25 (`notes/T-7881-check.md`: pass with fixes, taken in). The check read the setting the other way round, before Anita turned it over.
 
 Anita 12-25: "some people requested to be able to set the default track directions, especially for quad. i agree i think the AABB quad track is a bit confusing and the odd one out. i think we could juts add this as a toggle
