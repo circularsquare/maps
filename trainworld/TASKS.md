@@ -20,7 +20,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash
   - Context: Her 12-07 19:45: restart allowing partial progress. Since T-5756 a full rerun takes about 40 min with per-country gap-fill caches. Her 12-07 23:15: leave it; start only if a state rebuild crashes or runs past about 2 h, freeze or not. Estimate 60-90 min.
   - Goal: A rerun after a crash loads every country already finished and starts at the failed one; a test kills a build midway and resumes it.
-- T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
+- T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows (taking, 2026-12-25, agent t5810)
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
 - T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
@@ -93,7 +93,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md; also one comparison of the big player save's load with 0.4.7.4, which goal P2 still lacks (from T-6596)
-- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less
+- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less (taking, 2026-12-25, agent t7520)
   - Context: The app reads the smaller drives layout and the pipeline writes it. Left: market_drives.py build on the live data, the corridor file, then a data release (0.5.1 if it makes it). notes/T-7520.md
   - Goal: A New York game downloads about 8 MB less, with the same trips
   - Other: notes/T-7520-plan.md
@@ -155,11 +155,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second (taking, 2026-12-25, agent t7738)
+- T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second
   - Context: Landing 1 is in: every paid edit is priced from the kept figures instead of a sum over the whole network. The big save's count and the state rows check were run before the merge. Landings 2 (skip retiming unchanged lines) and 3 (answer before the full state) of notes/T-7738-plan.md are left.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/T-7738-plan.md, three landings: 1 every edit priced from kept figures, 2 a line with the same service is not settled again (also does T-7792), 3 the answer goes first; notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
-- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
+- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick (taking, 2026-12-25, agent t7777b)
   - Context: Landing 1 is in: a waypoint hover on the big save's four longest lines costs 3 to 8 G instructions instead of 28 to 406. Landings 2 and 3 of notes/T-7777-plan.md are left. The typical save's edit-work count was never taken for landing 1. Track the line doesn't use is T-7805.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
   - Other: notes/T-7777-plan.md; T-7744 keeps the loops
@@ -179,10 +179,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
-- T-7877 [P2] {L:edit-speed} Taking a stop off costs a line no trains (taking, 2026-12-25, agent t7877)
-  - Context: Split from T-7859: taking a stop off and leaving it off can cost the line trains on full track, since lines waiting for room take what it leaves in the same settle (line 361 of 7dtde7br loses 41%). Prototype: 361 and two others lose none, one still 50%.
-  - Goal: A line that loses a stop keeps the trains and headway it had wherever the track still has room for them
-  - Other: notes/T-7859-plan.md 'Not covered'; needs its own plan with counts
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -249,7 +245,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: New York, same build each time: 1 of 8 runs on the laptop took 187 s for trips, not 122, and 1 of 8 on this PC 150 s, not 96-128. Both times one worker did most of the work: 111 s, the others 18 s; normally 56, 48 and 47. The split between workers is the lead.
   - Goal: Cause known, and an unlucky opening no longer waits about 65 s longer
   - Other: Plan: notes/T-7510-plan.md. Likely fixed by T-7336 (12-21), after the slow builds; confirm in the speed session before 0.5.1: every New York opening has one solve and evenly loaded workers
-- T-7859 [P1] {L:solve-speed} A stop put back costs a line no trains
+- T-7859 [P1] {L:solve-speed} A stop put back costs a line no trains (taking, 2026-12-26, agent t7859)
   - Context: Found 12-25 comparing with live (T-7852): on 3 of 11 saves, 13 lines lose 6 to 100% of their trains in a period when a stop is taken off and put back; live loses none. New since live, from 12-24 between 11:50 and 17:59, likely T-7654. Must be in 0.5.2.
   - Goal: On the 160 cases compared, no line loses trains it keeps on live
   - Other: notes/T-7852.md, last part; scripts in artifacts/trainworld/scratch/t7852
@@ -647,7 +643,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). 12-23: ten lines in the surveyed saves need it, so it is worth another look after 0.5.1.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
-- T-7546 [P2] {L:track-rework} Track can join track that is planned to move (taking, 2026-12-25, agent t7546)
+- T-7546 [P2] {L:track-rework} Track can join track that is planned to move
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
@@ -701,7 +697,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7846 [P3] {L:track-rework} Expand all leaves room for the next station
   - Context: From T-7818's close check, 12-25: Expand all lengthens stations one after the other, each growing toward the side with room. One that could grow either way can take the room the next one needs, and that one is refused though both would fit. No player has reported it; expanding the refused one by hand after moving things works.
   - Goal: Expand all lengthens every station on the line that has room when the others are counted
-- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks
+- T-7847 [P2] {L:track-rework} A turning crossover goes between the line's own tracks (taking, 2026-12-26, agent t7847b)
   - Context: Landings 1 and 3 are in: opening a 0.4 save sends no line a longer way around, and a save from 0.5 on (before level 116) loses stored detours once, on existing track only. Left, landing 2: a turning crossover goes between the line's own tracks (game-day-324 line 76). See notes/T-7847.md.
   - Goal: Opening the held saves gives no line a detour it didn't have
 - T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines (taking, 2026-12-25, agent t7863)
@@ -716,7 +712,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
-- T-7878 [P3] {L:track-rework} Platforms as narrow as 4 m, less room past them
+- T-7878 [P3] {L:track-rework} Platforms as narrow as 4 m, less room past them (taking, 2026-12-26, agent t7878)
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
