@@ -4,6 +4,21 @@ Written 2026-12-25 by the track lead. Takes over T-7863's landing 2. Two landing
 
 Anita, 12-25: "every click in exact mode changes literally just one stop. every other stop is fixed." Zoomed out, a click on a station of the line still takes off all its stops there ("exception: yeah thats fine").
 
+## Answers to landing 1's builder (track lead, 12-26, from reading the tree, nothing run)
+
+**1. A station's click past an end, zoomed out: the exception for a station the trains already pass both ways is not enough. Replace it.** It is there because one stop is always cheaper than a stop each way, so the "as that end" candidates win on price wherever they are offered. That also holds for a station the trains do not pass: M on a track of its own between A and B. `ring_places` offers A > M > B > A with M as an end, it costs less than going by M both ways, and M ends up served one way in the middle of the line. This plan says a new station gets a stop each way, "as now".
+
+- First prove it: a line A - B, exact, with M on a second way between them, built and not passed. Zoomed out, click M. On master M is served both ways. If the tree does that too, I am wrong: keep the code as it is, keep the test, and say so.
+- If M is served one way: **choose the place as today, then store it as one stop.** First price the same places as master, each with the stop as master serves it: between two stops, a stop each way; past an end, the new stop as the end and the old end both ways (its copy on the way back open to any platform; this line is only priced, never stored). If a place between two stops wins, it goes in. If an end wins, price the one-stop lines beside that end (`insertions`, at most two) and store the cheaper. The `passed` test goes. An end whose one-stop lines are all in `left_out` is out of the first round too.
+- A one-way station keeps its one stop anywhere, as written. Platform clicks don't change: they are one stop, wherever it is cheapest.
+- Stop and report if this grows past about 40 lines in `stop_places.rs`, or if `t6017_exact_station_click_pins_and_breaks` changes.
+
+**2. A platform the line stops at twice: one stop goes, the one with the higher number.** The circle already shows both numbers ("3, 9"), and so does the stop list. Taking the later one leaves "3", and no stop before it is renumbered; a second click takes that one too. The hover shows nothing new. Today's code takes the first in run order. Go by the place in the ring, not by run and index: the line's first stop is stored at the end of the way back but is number 1. To take the other one, the player uses its row in the list.
+This is also the everyday case of a station with one platform on single track, where both ways stop at the same circle: one click now leaves one way. That is what her sentence says. Add the case to `t7864_a_click_changes_one_stop`: two clicks, the later stop first.
+`guessPlat` (`stopMarkers.ts`) will show the circle off until the answer is in, then on again. Look at it in landing 2's game run; if it blinks, no guess for a circle with two numbers.
+
+**3. `t5685_click_path_is_the_commit` case 1: yes, the same words as case 6.** T is that exact line's end when B3 is clicked, so afterwards it is served toward B3 only. Only the assert "t is in run 1" changes, to say it is not. All the rest of case 1 stays: the order of the stops, T's side and pin in run 0, no reversals. B1, B2 and S1 are clicked between two stops, so assert that each is in both runs. Anything else that changes there: stop and ask.
+
 ## Causes
 
 Her line, as the ring its trains run: K-sw, L-sw, (turn), L-ne, (loop), back to K-sw. It is stored cut in two at K-sw and L-sw. She clicks D, past L where the trains turn.
