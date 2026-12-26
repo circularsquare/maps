@@ -1,5 +1,5 @@
-// docs/demand-runtime.md "The first drawing" (T-7552). The solving and focus workers here never answer a question: every
-// first drawing must come all the same, from the helper worker alone.
+// docs/demand-runtime.md "The first drawing" (T-7552). First drawings must come from the helper even when
+// the solving and focus workers never answer a question.
 import type { CityId } from "./cities";
 import type { CellModes, DemandQueries as Wired, DemandView } from "./demand";
 import type { PurposeFilter } from "./purposes";
@@ -25,10 +25,12 @@ const { activeCity, CITIES, viewedZone } = await import("./cities");
 const { demandByDay, figuresKept, setDemandQueries } = await import("./demand");
 const { startup, takeGameLoadHold } = await import("./loading");
 const { nearbyZones, zonesLoadForView } = await import("./zones");
-const { display, shownDay } = await import("./ui");
+const { display, shownDay, tool } = await import("./ui");
 const { setInactive } = await import("./inactiveCities");
 const { CityBubbles, LastBubbles, bubblePurposes, cityBubbles } = await import("./cityBubbles");
 const { DemandClientPacks } = await import("../workers/demandClientPacks");
+const { DemandClientPublish } = await import("../workers/demandClientPublish");
+const { ALL_PERIODS } = await import("../workers/demandProtocol");
 const { DemandQueries } = await import("../workers/demandQueries");
 const { CACHE_VERSION } = await import("../workers/demandCache");
 const { ROUNDS } = await import("../workers/demandLoadModel");
@@ -94,12 +96,12 @@ function client(city: CityId, s: State) {
       fpool: s.focus ? { alive: true, n: 1, open: [city], workers: [silent("focus")] } : null, fversions: new Set(s.focus ? [900] : []), fshown: new Map(s.focus ? [[city, focusSolve]] : []),
       fpushed: new Map(), fsent: [], focusSource, shownFocus: focusSource, focusAsked: () => null, focusComing: () => false, wakeFocusAsks() {}, focusSoon() {},
     },
-    pub: { cityVersion: new Map(), pushed: new Map(), legsKey: () => "", unsettledZone: () => false, addBareViews() {}, askTurn() {} },
     memCtrl: { allReady: () => !s.restarting, reopening: () => !!s.restarting, refreshing: !!s.restarting, respawnWaits: [] },
     levels: { levelPosted: new Map(), releveling: new Set(), levelFor: () => 0, openLevel: () => 0 }, checkHold() {},
     cache: { cachedModes: null, cacheShown: () => version === CACHE_VERSION, hashPack() {} },
     start: { loads: [] }, bars: { progress() {}, progressSoon() {} }, solver: { flush() {}, airportVisitors: 0.5 },
   };
+  h.pub = Object.assign(new DemandClientPublish(h), { unsettledZone: () => false, addBareViews() {}, askTurn() {} });
   const packs: any = (h.packs = new DemandClientPacks(h, false)), queries: any = (h.queries = new DemandQueries(h));
   packs.downloadPack = () => Promise.resolve([new TextEncoder().encode("{}"), new Uint8Array(4)]);
   packs.knownReach = () => (s.reachUnknown ? null : new Set(s.reached ? [city] : []));
@@ -116,7 +118,8 @@ function client(city: CityId, s: State) {
         queries.pendingQueries.delete(m.id);
         q.done([m.kind === "cells" ? { kind: "cells", id: m.id, xy: new Float32Array(2 * CELLS).fill(1), h3: new BigUint64Array(CELLS), zone: new Uint32Array(CELLS), zoneXY: new Float32Array(3) }
           : m.kind === "bare" ? { kind: "bare", id: m.id, commute: !packs.bareOpen.has(m.city) ? null : m.purpose < 0 ? ones() : new Float32Array(0), masks: [31], parts: m.purpose === -2 ? [] : [ones()] }
-          : m.kind === "zoneSquares" ? { kind: "zoneSquares", id: m.id, xy: new Float32Array(2), sq: new Uint32Array(CELLS), share: new Float32Array(2 * CELLS) }
+          : m.kind === "cellModes" ? { kind: m.kind, id: m.id, modes: ones() }
+          : m.kind === "zoneSquares" ? { kind: "zoneSquares", id: m.id, xy: new Float32Array(2), sq: new Uint32Array(CELLS), share: Float32Array.of(1, 0, 1, 0) }
           : { kind: m.kind, id: m.id }]);
       });
     },
@@ -125,8 +128,9 @@ function client(city: CityId, s: State) {
   const view = { version, day: shownDay.peek(), round: s.final === false ? 0 : ROUNDS, final: s.final !== false } as DemandView;
   demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: s.noFigures ? null : { ...view } }));
   setDemandQueries({
+    cityCells: () => queries.cityCells(),
     cellModes: (purpose: PurposeFilter | undefined, id: CityId) => queries.purposeModes(purpose ?? "all", id),
-    firstModes: (purpose: PurposeFilter, id: CityId) => queries.firstModes(purpose, id).catch((e: Error) => { unanswered.push(`(the first drawing threw: ${e.stack})`); return null; }), bubblesDone: (id: CityId) => packs.bubbleCopyDone(id), legsKey: () => "",
+    firstModes: (purpose: PurposeFilter, id: CityId) => queries.firstModes(purpose, id).catch((e: Error) => { unanswered.push(`(the first drawing threw: ${e.stack})`); return null; }), bubblesDone: (id: CityId) => packs.bubbleCopyDone(id), legsKey: (id?: CityId) => h.pub.legsKey(id),
   } as unknown as Wired);
   return { h, packs, view, dv: s.noFigures ? null : view, unanswered };
 }
@@ -139,6 +143,98 @@ function map() {
     draw: async (modes, _ask, still) => { if (still()) tell((shown = modes)); return true; },
   };
   return { host, first, shown: () => shown };
+}
+
+for (const clusterFirst of [false, true]) {
+  const { h, packs, view, unanswered } = client(VIEW, STATES["estimates only"]), m = map();
+  const b = new CityBubbles(VIEW, m.host);
+  packs.auxOpen.add(VIEW);
+  if (clusterFirst) {
+    h.pub.cityVersion.set(VIEW, view.version);
+    h.pub.marketVersion = view.version;
+  }
+  for (const round of clusterFirst ? [ROUNDS] : [0, ROUNDS]) h.pub.pushed.set(`${view.version}:${round}:${VIEW}:${view.day}`,
+    [{ mask: ALL_PERIODS, sums: new Float32Array(CELLS).fill(1), everyday: null }]);
+  const key = h.pub.legsKey(VIEW);
+  b.want({ dv: view, purpose: "all" });
+  const estimate = await within(m.first, 1500);
+  if (!estimate?.homeRail[0] || estimate.first || estimate.noShare || unanswered.length) fail("Round 0 should color bubbles from the sums alone");
+  for (let round = 1; round < ROUNDS; round++) {
+    demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: { ...view, round } }));
+    if (h.pub.legsKey(VIEW) !== key) fail("Intermediate rounds must keep the estimated bubble key");
+  }
+  const final = { ...view, round: ROUNDS, final: true };
+  h.pub.daysOf = async () => demandByDay.peek().map((d) => ({ ...d, view: final }));
+  Object.assign(h.asides, { withFocus: (days: unknown) => days, shownCoarse() {}, retireFocus() {} });
+  h.levels.lodShown = h.memCtrl.flushPendingCloses = packs.sweep = () => {};
+  const { effect } = await import("@preact/signals");
+  let published = "";
+  const stop = effect(() => {
+    if (demandByDay.value[view.day].view === final && !published) published = h.pub.legsKey(VIEW);
+  });
+  h.pub.publish({ ...h.cur, got: { results: [] }, barrier: true }, ROUNDS);
+  await h.pub.dayQueue;
+  stop();
+  if (published === key) fail("The final must invalidate local bubble colors");
+  if (published !== `v${view.version}:` || published !== h.pub.legsKey(VIEW)) fail("The final's totals and purposes must use the view's own key from publication");
+  b.want({ dv: final, purpose: "all" });
+  await new Promise((resolve) => realTimeout(resolve, 0));
+  if (!unanswered.some((q) => q.endsWith(" regLegs"))) fail("The final must ask for trips with other places");
+  for (const q of h.queries.pendingQueries.values()) q.done([]);
+  await new Promise((resolve) => realTimeout(resolve, 0));
+  if (m.shown() !== estimate) fail("An empty final answer erased the estimated colors");
+  b.stop();
+}
+
+{
+  // A cluster final and the whole final can have identical version, round, day, city and market.
+  const { h, packs, view } = client(VIEW, STATES["estimates only"]);
+  const show = (final: boolean) => {
+    demandByDay.value = demandByDay.peek().map((d) => ({ ...d, view: { ...view, round: ROUNDS, final } }));
+  };
+  packs.auxOpen.add(VIEW);
+  h.pub.cityVersion.set(VIEW, view.version);
+  h.pub.marketVersion = view.version;
+  h.pub.pushed.set(`${view.version}:${ROUNDS}:${VIEW}:${view.day}`,
+    [{ mask: ALL_PERIODS, sums: new Float32Array(CELLS).fill(1), everyday: null }]);
+  show(false);
+  const ask = h.queries.ask.bind(h.queries);
+  h.queries.ask = async (make: (id: number) => { kind: string }, ...args: unknown[]) => {
+    const { kind } = make(0);
+    if (kind === "purposeModes") return [{ kind, mask: ALL_PERIODS, modes: new Float32Array(8 * CELLS) }];
+    if (kind === "regLegs") return [{ kind, mask: ALL_PERIODS, legs: Float32Array.of(1, 1, 0, 0, 0, 0, 0, 0) }];
+    return ask(make, ...args);
+  };
+  const all = await h.queries.purposeModes("all");
+  const parts = await bubblePurposes(all, h.pub.legsKey(VIEW), VIEW);
+  if (!parts || parts[0].homeRail[0] !== all.homeRail[0]) throw new Error("Expected all local train trips to be for work");
+  const errors: string[] = [];
+  if (parts.slice(1).some((m) => m.homeRail[0])) errors.push("Purpose colors mixed regional trips into local estimates");
+
+  const { askLegs, heldLegs } = await import("../map/cellLegs");
+  const flush = () => new Promise((resolve) => realTimeout(resolve, 0));
+  tool.value = "station";
+  askLegs();
+  await flush();
+  const estimate = heldLegs()?.legs[0];
+  if (!estimate) throw new Error("Missing station estimate");
+  tool.value = "select";
+  show(true);
+  const work = await h.queries.purposeModes("work");
+  if (work?.homeRail[0] !== parts[0].homeRail[0] + 1) errors.push("Work reused the local estimate at the final");
+  tool.value = "trip";
+  askLegs();
+  if (heldLegs()) errors.push("Trip tool exposed the station estimate while waiting for the final");
+  await flush();
+  if ((heldLegs()?.legs[0] ?? 0) <= estimate) errors.push("Trip tool missed the regional trips at the final");
+  const held = heldLegs();
+  h.pub.cityVersion.clear();
+  h.pub.marketVersion = undefined;
+  askLegs();
+  await flush();
+  if (heldLegs() !== held) errors.push("Changing clusters in a final view made the tools ask again");
+  tool.value = "select";
+  if (errors.length) throw new Error(errors.join("\n"));
 }
 
 for (const [name, s] of Object.entries(STATES)) for (const city of [VIEW, BESIDE]) for (const purpose of ["all", "work", "school", "airport"] as PurposeFilter[]) {

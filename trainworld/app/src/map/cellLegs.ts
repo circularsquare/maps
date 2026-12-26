@@ -10,7 +10,7 @@ export type CellLegs = { key: string; xy: Float32Array; legs: Float32Array };
 
 const needsLegs = (t: string) => t === "station" || t === "trip";
 
-let held: CellLegs | null = null;
+let held: (CellLegs & { final: boolean }) | null = null;
 let asked = "";
 let nextSeq = 0;
 let heldSeq = 0;
@@ -19,7 +19,7 @@ let onReady: (() => void) | null = null;
 // Drop held cells when the viewed zone changes (their coordinates are another set).
 effect(() => { activeCity.value; held = null; asked = ""; });
 
-export const heldLegs = (): CellLegs | null => held;
+export const heldLegs = (): CellLegs | null => held?.final || !demandView.peek()?.final ? held : null;
 
 export function onLegsReady(fn: () => void) {
   onReady = fn;
@@ -32,7 +32,7 @@ export function askLegs() {
   const dv = demandView.peek();
   if (!dv || !needsLegs(tool.peek())) return;
   const scope = activeCity.peek();
-  const key = `${dv.version}:${dv.round}:${dv.day}:${scope}`;
+  const key = `${dv.version}:${dv.round}:${dv.day}:${scope}:${dv.final}`;
   if (asked === key) return;
   asked = key;
   const seq = ++nextSeq;
@@ -49,7 +49,7 @@ export function askLegs() {
     const legs = new Float32Array(cells.n);
     for (const a of [m.homeRail, m.homeWalk, m.homeDrive, m.workRail, m.workWalk, m.workDrive, m.homeNone, m.workNone])
       for (let i = 0; i < Math.min(a.length, cells.n); i++) legs[i] += a[i];
-    held = { key, xy: cells.xy, legs };
+    held = { key, xy: cells.xy, legs, final: dv.final };
     heldSeq = seq;
     onReady?.();
   });

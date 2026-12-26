@@ -147,12 +147,17 @@ export class DemandClientPublish {
     if (old >= 0) log.splice(old, 1);
   }
 
+  /** Even a finished market cluster may lack trips from other clusters until the whole view is final. */
+  localBubbles(): boolean {
+    return !demandView.peek()?.final;
+  }
+
   /** T-2508: which solve `cellModes` reads a zone's legs from: the focus pool's (and whether settled), a
    * cluster's final (T-392), or the view's; and whose trips with other places it adds: the market's put in the view
-   * (`marketVersion`), or the view's; none to the focus pool's figures during a load. The bubbles are asked again when it
+   * (`marketVersion`), the view's, or none. The bubbles are asked again when it
    * changes, also while the view keeps its version (a game load's or an edit's figures put into the result shown before). */
   legsKey(zone: CityId = activeCity.peek()): string {
-    const f = this.h.asides.focusSource(zone), view = demandView.peek(), market = f && !view?.final ? "none" : this.marketVersion ?? "";
+    const f = this.h.asides.focusSource(zone), view = demandView.peek(), market = this.localBubbles() ? "none" : this.marketVersion ?? "";
     if (f) return `f${f.s.version}${f.round >= ROUNDS ? "F" : ""}:${market}`;
     const src = this.cityVersion.get(zone);
     return `${src !== undefined ? `c${src}` : `v${view?.version}`}:${market}`;
@@ -272,6 +277,11 @@ export class DemandClientPublish {
       if (!final && !s.showEstimates) return;
       // T-2045: the zones the focus pool has as far on keep its figures until this solve's final
       batch(() => {
+        // Effects asking for the final's totals and their later purpose breakdown need the same legs key.
+        if (final) {
+          this.cityVersion.clear();
+          this.marketVersion = undefined;
+        }
         this.days = this.h.asides.withFocus(days, s, round, final);
         if (final) this.settle(s, res, days);
       });
@@ -287,8 +297,6 @@ export class DemandClientPublish {
         if (!s.barrier && !s.refresh && s === this.h.cur) this.h.memCtrl.editTimed = { ms: s.refinedAt - (s.restartFrom ?? s.sentAt), workers: this.h.computeN };
         this.coverEdits(s);
         this.h.queries.aheadP.clear();
-        this.cityVersion.clear();
-        this.marketVersion = undefined;
         this.h.memCtrl.flushPendingCloses(s.version);
         this.dropSums(s, ROUNDS);
         if (s === this.h.cur) {

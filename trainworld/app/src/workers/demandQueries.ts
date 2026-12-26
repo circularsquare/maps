@@ -262,7 +262,7 @@ export class DemandQueries {
   private flowsPosted: Promise<void> | null = null;
   cellsP: Promise<CityCells | null> | null = null;
   modesP: { version: number; round: number; day: DemandDay; legs: string; bare: boolean; p: Promise<CellModes | null> } | null = null;
-  /** `purposeModes` answers: `version:round:purpose` (and `t` for the terminals' orientation) */
+  /** A cluster and the whole view can finish at the same round. Only the legs key distinguishes their trips. */
   readonly purposeP = new Map<string, Promise<CellModes | null>>();
   /** T-327: view answers asked of the running solve by round, `question|version|round` */
   readonly aheadP = new Map<string, { version: number; round: number; p: Promise<unknown>; late: Late }>();
@@ -516,9 +516,11 @@ export class DemandQueries {
     const src = this.h.pub.cityVersion.get(other ?? activeCity.peek()); // T-392, as in cellModes
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
     const city = other ?? activeCity.peek(), bare = this.h.packs.isBare(city);
-    const key = `${version}:${round}:${day}:${purpose}:${src ?? ''}:${this.h.pub.marketVersion ?? ''}:${bare ? "b" : ""}${terminals ? "t" : ""}`;
+    const source = `${version}:${round}:${this.h.pub.legsKey(other)}:`;
+    const key = `${source}${day}:${purpose}:${bare ? "b" : ""}${terminals ? "t" : ""}`;
     const cached = other === undefined ? this.purposeP.get(key) : undefined;
     if (cached) return cached;
+    const localOnly = this.h.pub.localBubbles();
     const p = purpose === "work" ? this.cellModes(false, other) : this.fromShown(src, version, round, async (at) => {
       const tg = this.liveAt(at, city);
       const cells = await this.cityCells(other);
@@ -545,16 +547,18 @@ export class DemandQueries {
       if (!modes) return null;
       // T-3503: the purpose's trips with other places (airports' at their terminals, by the local legs, which find the
       // terminals in the old orientation: T-4658)
-      const flip = air && !terminals, local = !air ? null : flip ? await gather(true) : modes.slice(), reg = this.regionalAt(city, at.late);
-      const mask = purpose === "longer" ? REG_LONG : kinds.reduce((b, k) => b | (1 << (2 + k)), 0);
-      if (!(await this.regionalInto(modes, city, other, reg, mask, flip))) return null;
-      if (air && !(local && await this.airportAcross(modes, local, cells, city, other, reg, flip))) return null;
+      if (!localOnly) {
+        const flip = air && !terminals, local = !air ? null : flip ? await gather(true) : modes.slice(), reg = this.regionalAt(city, at.late);
+        const mask = purpose === "longer" ? REG_LONG : kinds.reduce((b, k) => b | (1 << (2 + k)), 0);
+        if (!(await this.regionalInto(modes, city, other, reg, mask, flip))) return null;
+        if (air && !(local && await this.airportAcross(modes, local, cells, city, other, reg, flip))) return null;
+      }
       if (!stillShown(other, city, version, day)) return null;
       return { ...cellModesOf(version, day, modes), ...(bare ? this.shareless(city) : {}) };
     });
     if (other !== undefined) return p;
     // one solve's purposes at a time; a failed answer or a first drawing is not kept
-    for (const k of this.purposeP.keys()) if (!k.startsWith(`${version}:${round}:`)) this.purposeP.delete(k);
+    for (const k of this.purposeP.keys()) if (!k.startsWith(source)) this.purposeP.delete(k);
     this.purposeP.set(key, p);
     p.then((v) => { if ((!v || v.first) && this.purposeP.get(key) === p) this.purposeP.delete(key); });
     return p;
@@ -809,9 +813,9 @@ export class DemandQueries {
     if (version === CACHE_VERSION && everydayToo && other === undefined && day === (kept?.day ?? 0) && kept?.city === activeCity.peek()) {
       return Promise.resolve(cellModesOf(version, day, kept.data, true));
     }
-    const run = async (at: Target): Promise<CellModes | null> => {
-      const city = other ?? activeCity.peek(), tg = this.liveAt(at, city);
-      if (bare) return this.bareModes(city, everydayToo, version, round, day, other, at.late);
+    const localOnly = this.h.pub.localBubbles();
+    const solvedLegs = async (at: Target, city: CityId): Promise<Float32Array | null> => {
+      const tg = this.liveAt(at, city);
       let mask = 0;
       let sums: Float32Array | null = null;
       let extra: Float32Array | null = null;
@@ -850,9 +854,16 @@ export class DemandQueries {
       // Old commuter queries count one person; convert before adding everyday travel.
       // (work alone for the purpose filter, T-158: `everydayToo` false)
       for (let k = 0; k < r.modes.length; k++) r.modes[k] = 2 * r.modes[k] + (everydayToo ? extra?.[k] ?? 0 : 0);
-      // (the focus pool's figures of a zone during a load are estimates without these trips, `legsKey`)
-      if (!(f && !demandView.peek()?.final) && !(await this.withRegional(r.modes, city, other, this.regionalAt(city, at.late), everydayToo))) return null;
-      return stillShown(other, city, version, day) ? cellModesOf(version, day, r.modes) : null;
+      return r.modes;
+    };
+    const run = async (at: Target): Promise<CellModes | null> => {
+      const city = other ?? activeCity.peek();
+      const modes = bare ? await this.bareLegs(city, bareKinds(everydayToo ? "all" : "work")) : await solvedLegs(at, city);
+      if (!modes || !stillShown(other, city, version, day) || (bare && demandView.peek()?.round !== round)) return null;
+      if (!localOnly && !(await this.withRegional(modes, city, other, this.regionalAt(city, at.late), everydayToo))) return null;
+      if (!stillShown(other, city, version, day)) return null;
+      const result = cellModesOf(version, day, modes);
+      return bare ? { ...result, ...this.shareless(city) } : result;
     };
     const p = f ? this.tracked((late) => run({ ...shownTarget(f.s.version, f.round, version), late })) : this.fromShown(src, version, round, run);
     if (!everydayToo || other !== undefined) return p; // cached by purposeModes, or a nearby zone's
@@ -861,16 +872,6 @@ export class DemandQueries {
       if ((!v || v.first) && this.modesP?.p === p) this.modesP = null; // as `purposeP`
     });
     return p;
-  }
-
-  /** T-325: `cellModes` of a zone open bare, from the aux worker's no-rail pass: the commuters by
-   * mode (no rail) and each solving worker's periods' everyday legs, added up as `cellModes` adds
-   * the workers' answers for a solved city. */
-  private async bareModes(city: CityId, everydayToo: boolean, version: number, round: number, day: DemandDay, other: CityId | undefined, late: Target["late"]): Promise<CellModes | null> {
-    const m = await this.bareLegs(city, bareKinds(everydayToo ? "all" : "work"));
-    if (!m || !stillShown(other, city, version, day) || demandView.peek()?.round !== round) return null;
-    if (!(await this.withRegional(m, city, other, this.regionalAt(city, late), everydayToo)) || !stillShown(other, city, version, day)) return null;
-    return { ...cellModesOf(version, day, m), ...this.shareless(city) };
   }
 
   /** A zone's trip legs with no train in them (eight blocks a cell, `cellModesOf`), from its bare copy in the aux worker,

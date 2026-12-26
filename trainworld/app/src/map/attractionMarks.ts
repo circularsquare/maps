@@ -156,12 +156,12 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     asked.add(key);
     const [cells, modes] = await Promise.all([cityCells(focus ? undefined : zone), cellModes("attractions", focus ? undefined : zone)]);
     asked.delete(key);
+    if (demandView.peek() !== at) { ensure(); return; }
     if (!cells || !modes || modes.day !== day) return;
     if (!cellsOf.has(zone)) cellsOf.set(zone, placeIn(zone, cells.xy, cells.n));
     const out = new Map<number, Modes>();
     for (const [i, c] of cellsOf.get(zone)!) out.set(i, { train: modes.workRail[c], walk: modes.workWalk[c], drive: modes.workDrive[c], none: modes.workNone[c] });
     modesOf.set(key, { at: new WeakRef(at), modes: out });
-    if (demandView.peek() !== at) ensure();
   };
 
   const minZoom = () => (purposeFilter.peek() === "attractions" ? MIN_ZOOM_FILTERED : MIN_ZOOM);
