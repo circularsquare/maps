@@ -1,4 +1,4 @@
-# T-7581 planning session: where it stands (12-25: design agreed, plan handed over, nothing waits for her)
+# T-7581 planning session: where it stands (12-26: design agreed, landings being planned and built)
 
 For a session picking this up without the chat. Read, in this order: this file; the table "Her calls" at the top of
 notes/T-7581.md (every decision in her words, with dates); notes/T-7581-plan.md (the plan). The rest of
@@ -13,8 +13,8 @@ players, and how a mode is picked. This session owns the design and the plan and
 - She agreed the design on 12-24 (plan, "Decided 12-24" A1 to A8, and "Hers, later on 12-24").
 - The plan passed its check (three reads by a helper and one by the orchestrator: simplest, pass with fixes, all
   fixes folded in) and was handed to "trainworld orchestrator 23" on 12-24, which owns the landings from here.
-- Filed so far: landing 1 = T-7691 (landed 12-24), landing 3 = T-7692, the rules switch (S) = T-7694, landing 2 =
-  T-7595 (waits for the switch). The income floor is T-7690 (the world data session's). The orchestrator files the rest in the plan's
+- Filed so far: landing 1 = T-7691 (landed 12-24), landing 3 = T-7692, the rules switch (S) = T-7694, the rest in the
+  table below. The income floor is T-7690 (the world data session's). The orchestrator files the rest in the plan's
   order.
 - Everything that changes a number is behind a rules switch, hidden until 0.6 (plan, "Hidden until 0.6").
 - 12-25: 0.6 also carries the long trips changes (notes/T-7600-joint.md), and upkeep by use is judged on trips after
@@ -41,15 +41,26 @@ Never finished: her sentence "also how are we gonna" (12-24) broke off; she was 
 - Every new icon and colour in the sheet is a placeholder except maglev's colour (hers: a slightly dark periwinkle).
 - Nothing was run in the game by this session.
 
-## Building before 0.5.2 (12-26)
-Hers, 12-25, through the orchestrator: "as you finish with stuff and space frees up, you shouldn't hold back from starting
-work just because it won't be in 0.5.2. can start on whatever other tasks, including stuff for 0.6."
-Planned and checked beside T-7694 and T-7692: T-7882 (landing 9 run 1, landed 12-26), T-7883 (cable car stage C1, after
-T-7546) and T-7887 (one number for a level's height in the app, from landing 8; can start now). Next to plan: cable car C2 (the rope's prices), once T-7883 is built. Landing 4 waits for T-7692; 2, 5, 7, 14
-and 15 wait for T-7694.
+## Landings planned one by one (12-26, after 0.5.2 went out)
+Anita on 0.6, through the orchestrator: "we can prob start on 0.6 stuff in full then". The orchestrator finishes T-7692 and T-7694 first; this session
+brings each next landing with its plan, its check and its files.
+
+| Task | What | State |
+|---|---|---|
+| T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
+| T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | plan checked, can start now |
+| T-7883 | cable cars in the sim, first stage | plan checked twice; after T-7777 landing 2 (it holds net.rs) |
+| T-7595 | landing 2, a tram's riders | plan checked; after T-7692 and T-7694 |
+| T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan written, being checked; after T-7595 |
+
+Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()`; cable car C2 (the rope's prices) after T-7883; landing 14; landing 9 run 2.
+Dropped: "upkeep worked out in one place". The app already does that.
+
+Anita, 12-26: "we should maybe run simplification passes for new modes plans to make sure we're not introducing big new schemes where we would be better off reusing existing ones."
+Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-None is owed. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+The rows above that are not checked yet. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.
