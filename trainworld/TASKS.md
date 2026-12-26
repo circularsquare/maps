@@ -211,7 +211,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7921 [P2] {L:small-fixes} Line alerts show only once the game is sure
+- T-7921 [P2] {L:small-fixes} Line alerts show only once the game is sure (taking, 2026-12-26, agent t7921)
   - Context: Anita 12-26 on 8800: a new line flashes 'no route' at the top before the game has really looked; often it goes once crossovers are considered or a route is found, and things move around. 'would be nice if we only showed these sorts of alerts once we are sure'. Covers every alert in the line panel.
   - Goal: A new line shows no alert that goes away by itself, and nothing in the panel jumps
 - T-7922 [P1] {L:small-fixes} The station tool always shows its trip count
@@ -399,6 +399,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
   - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
   - Other: Plan: notes/T-7581-landing4-plan.md, part A. T-7927 waits for this one
+- T-7930 [P2] {L:other-modes} {after:T-7692 and T-7694} Boats take their numbers from the train type table
+  - Context: Found by the 12-26 simplification pass over the new modes. Boats keep their speed, stop times and prices in a list of their own, which the 0.6 rules switch can't reach. Anita's faster boat acceleration for 0.6 (small 0.25, medium 0.2, large 0.15) is in no other task.
+  - Goal: Boats are rows of the type table, run by the trains' run calculator, and speed up faster under the 0.6 rules
+  - Other: notes/T-7581-simplify.md, 2 and 4. Plan to be written
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -795,9 +799,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7926 [P3] {L:board} The board's live version follows each publish (taking, 2026-12-26, agent t7926)
-  - Context: The board and handoff.py status still say live v0.4.7.4 with 0.5.2 out: nobody sets that field by hand any more. deploy.py already records every published build in tools/feedback-inbox/builds.json. About 20 minutes, two readers.
-  - Goal: After a publish the board names the new version with nobody typing it
+- T-7931 [P1] {L:landings} Cores are shared by real use, not reserved
+  - Context: Anita 12-26, asked before. T-7551 only drops claims that do almost nothing for 10 minutes. On 12-26 all 14 cores were reserved and 5 to 7 used by those jobs, with others waiting: game checks reserve 3 and use about 1, Rust builds use about 2, each on cores nobody else may use. Being planned.
+  - Goal: Jobs start whenever the 14 job cores really have room, Anita's 2 stay free, and timing runs still get cores to themselves
+  - Other: notes/T-7551.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

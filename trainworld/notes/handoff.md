@@ -24,7 +24,7 @@ Updated: 2026-12-26 15:43
 - **T-7922** (Astra, P1, hers: the station tool's trip count) once T-7919 has landed or been dropped (both may touch cityBubbles.ts): notes/T-7922-plan.md, checked, fixes in.
 - **Held until the New modes session sends its simplification pass (Anita asked it for one, 12-26): T-7883, T-7595, landing 4 (T-7929, T-7927, T-7928; notes/T-7581-landing4-plan.md).** T-7883 (cable cars run and save) also waits for its plan to be rewritten and checked again: Anita changed how cables are drawn (12-26; ends need not be stations); that session says when it can start. It needs t7777c in first (net.rs).
 - **T-7813** (Neon, its own small tree, 45-60 min) once world data's sync is on master, and before the switch makes its last rows; else it waits.
-- T-7920 (bubbles when a second save is opened, planned and checked) after T-7919; T-7921 (line alerts only once sure, hers, no hurry) is planned (notes/T-7921-plan.md, about 45 min), Neon checks the plan.
+- T-7920 (bubbles when a second save is opened, planned and checked) after T-7919; T-7921 (line alerts only once sure, hers) is being built (Astra, tree t7921, since 15:54).
 - New modes (its session, 12-26 15:42): T-7924 (monorail drawn, Astra) first; then T-7883; T-7595 (notes/T-7595-plan.md) once T-7692 and T-7694 are in; landing 4 after T-7595, its plan is being written; cable car prices after T-7883.
 - Track order from the track lead: T-7727 L2, T-7750 before T-7760, then T-7782 (its plan first takes in notes/T-7782-check.md section 6), T-7781 (strings to Anita first), T-7783. In a gap: T-7869, T-7819 (need plans), T-7900, T-7885, T-7805, T-7778, and two quick looks that could close T-6838 (`?patch=check` on na640.save) and T-6187 (a very tight curve on 8800).
 - Later: T-7669, T-7266; T-7696 round 2, then T-7697; T-7718, T-7720, T-7732, T-7734, T-7827, T-7839, T-7855; T-7838 (top of its plan; her rule: a rare faster train must not lower a place's riders). T-7840's sim half is ours, after the switch.
@@ -49,7 +49,7 @@ New modes: landings go to master hidden, on for 8800 at their own address once T
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
 **Server:** leaderboard account uc342fbceb991cf93 hidden 12-19 (lift on her word). Backup sign-in may expire around 12-26 (notes/backup-403-2026-12-20.md).
 **0.4 saves:** notes/old-saves-0.5.md is the one list; update a row whenever its task lands. **Unchecked:** "I5 parted rails, 4 places, Line 1a" on caracas-day-45; Vicar Lane grey wedge z16.4 Leeds.
-**Task ids:** next free T-7930; the track lead, the planning sessions and world data file from the same range, so grep first.
+**Task ids:** next free T-7932; the track lead, the planning sessions and world data file from the same range, so grep first.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
