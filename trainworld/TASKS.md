@@ -20,7 +20,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash
   - Context: Her 12-07 19:45: restart allowing partial progress. Since T-5756 a full rerun takes about 40 min with per-country gap-fill caches. Her 12-07 23:15: leave it; start only if a state rebuild crashes or runs past about 2 h, freeze or not. Estimate 60-90 min.
   - Goal: A rerun after a crash loads every country already finished and starts at the failed one; a test kills a build midway and resumes it.
-- T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows (taking, 2026-12-25, agent t5810)
+- T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
 - T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
@@ -93,7 +93,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Anita 12-22 cares about normal first loads. T-7518: half the sampled saves have 20-100 lines and nobody timed one; ours read files from this PC, while a player downloads about 64 MB for New York.
   - Goal: A middle save's load split into steps, at a normal download speed, and the biggest step has a task
   - Other: notes/T-7518-plan.md; also one comparison of the big player save's load with 0.4.7.4, which goal P2 still lacks (from T-6596)
-- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less (taking, 2026-12-25, agent t7520)
+- T-7520 [P2] {L:loading} {goal:P2} Players download 8 MB less
   - Context: The app reads the smaller drives layout and the pipeline writes it. Left: market_drives.py build on the live data, the corridor file, then a data release (0.5.1 if it makes it). notes/T-7520.md
   - Goal: A New York game downloads about 8 MB less, with the same trips
   - Other: notes/T-7520-plan.md
@@ -156,11 +156,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
 - T-7738 [P1] {L:edit-speed} Small edits on a huge save answer in a second
-  - Context: Landing 1 is in: every paid edit is priced from the kept figures instead of a sum over the whole network. The big save's count and the state rows check were run before the merge. Landings 2 (skip retiming unchanged lines) and 3 (answer before the full state) of notes/T-7738-plan.md are left.
+  - Context: Landings 1 and 2 are in: every paid edit is priced from the kept figures, and a line that comes out the same is not settled or timed again. Name and color cost 71% less work on the big save. Landing 3 (the answer goes first, before the full state) of notes/T-7738-plan.md is left.
   - Goal: Each of these takes under 1 s on the big player save
   - Other: notes/T-7738-plan.md, three landings: 1 every edit priced from kept figures, 2 a line with the same service is not settled again (also does T-7792), 3 the answer goes first; notes/player-bugs-2026-12-24.md, Third look. Cause read 12-25 in notes/T-7738.md: all three go through the whole paid-construction path; the total cost is worked out twice from scratch each time, and a color change resettles its line and the ones sharing track. edit-work.mjs has no step for any of the three
-- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick (taking, 2026-12-25, agent t7777b)
-  - Context: Landing 1 is in: a waypoint hover on the big save's four longest lines costs 3 to 8 G instructions instead of 28 to 406. Landings 2 and 3 of notes/T-7777-plan.md are left. The typical save's edit-work count was never taken for landing 1. Track the line doesn't use is T-7805.
+- T-7777 [P1] {L:edit-speed} Pointing at waypoints on very long lines is quick
+  - Context: Landings 1 and 3 are in: waypoint hovers on the big save's four longest lines cost 3 to 8 G instructions instead of 28 to 406, and a preview the pointer left no longer holds up a click. Landing 2 of notes/T-7777-plan.md is left. Track the line doesn't use is T-7805.
   - Goal: No wait over about 2 seconds when pointing at a stop or waypoint on either player's save, and a hover the player left never holds up a click
   - Other: notes/T-7777-plan.md; T-7744 keeps the loops
 - T-7778 [P2] {L:edit-speed} A platform click for a stop is quick
@@ -392,7 +392,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A 20 km bus takes 22 min without stops and 26 with one (Discord 1586123671695786127). A stop costs 28 s, but road class is chosen per hop, so splitting a hop seems to turn a highway into local street. Worked out by hand, not replayed.
   - Goal: Adding a stop on the way costs about its stand and braking time
   - Other: notes/player-bugs-2026-12-24.md, Sixth look; moves bus riders
-- T-7882 [P2] {L:other-modes} App lists of track and station kinds have one source
+- T-7882 [P2] {L:other-modes} App lists of track and station kinds have one source (taking, 2026-12-26, agent t7882)
   - Context: First run of landing 9 of the new modes plan (T-7581). Names, icons and colors of track types, station kinds and line kinds are written by hand in up to four places, and a new kind like monorail would have to be added in each. Nothing visible changes. The second run has the visible part.
   - Goal: Adding a track type or station kind is one row, and a missing one fails the typecheck
   - Other: Plan: notes/T-7882-plan.md
@@ -639,7 +639,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7222's builder: click the marker or the trunk of a platform that continues over a fork, draw a branch out over the fork, and it is refused. The click doesn't say which arm to follow. The builder suggests the arm on the side the branch is drawn towards; that is a new rule, so its wording goes to Anita.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-7434 [P3] {L:track-rework} Track that lies fully on top of another is refused
+- T-7434 [P3] {L:track-rework} Track that lies fully on top of another is refused (taking, 2026-12-26, agent t7434)
   - Context: A single drawn between two doubles, straight over the single already there, is laid on top of it with no warning. Anita 12-25: 'my issue is just with if they actually like fully overlap. if they have same endpoitns but curve differently thats totally fine.' Every other way to draw track on track is refused already.
   - Goal: Track that runs directly over an identical track is refused, with the text the game already has
   - Other: notes/T-7434-plan.md; after T-7868. Not for 0.5.2.
@@ -651,7 +651,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-22: 'no last station idea for now'. Her idea: put the crossover before the second to last station, or wherever it first fits, and run both ways on one track. Planned: 250-400 lines, and one line in the surveyed 0.4 saves surely needs it (a Madrid tram). 12-23: ten lines in the surveyed saves need it, so it is worth another look after 0.5.1.
   - Goal: Such a line runs, using one of the two tracks both ways up to the first crossover that fits
   - Other: propose.rs build_cands offers a midline crossover only onto a track running its way
-- T-7546 [P2] {L:track-rework} Track can join track that is planned to move
+- T-7546 [P2] {L:track-rework} Track can join track that is planned to move (taking, 2026-12-26, agent t7546)
   - Context: Moving a built station or track leaves a planned move until Construct. Drawing track or placing a station onto it is refused with 'Construct or discard the pending move first.' Anita 12-23: that shouldn't be a refusal.
   - Goal: Drawing onto track with a planned move works, and joins it where it will be
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
@@ -686,7 +686,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7806 [P2] {L:track-rework} Stations at the ends of a level rebuild ramp beyond
+- T-7806 [P2] {L:track-rework} Stations at the ends of a level rebuild ramp beyond (taking, 2026-12-26, agent t7806)
   - Context: Landings 1 and 2 are in. Landing 3 is open: stations at the ends of the pick ramping onto the track beyond, their price, and the map highlight of that track with the plain select tool. Plan: notes/T-7806-plan.md.
   - Goal: Every refused rebuild says why, or goes through because the track beyond ramps
   - Other: notes/T-7799.md
@@ -724,7 +724,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-25: 'ok soudns good. lets do it'. Platforms between tracks go down to 4 m where 6 doesn't fit, tracks 8 m apart stay put, and 5 m stays clear past the bend instead of 20. Planned and checked: notes/T-7878-plan.md. After T-7863, T-7864 and T-7868.
   - Goal: Platforms fit in tighter places without moving existing track
   - Other: notes/T-7878.md
-- T-7881 [P3] {L:track-rework} New quad track runs ABAB, with a setting for AABB (taking, 2026-12-25, agent t7881)
+- T-7881 [P3] {L:track-rework} New quad track runs ABAB, with a setting for AABB
   - Context: Anita 12-25: players asked to set default track directions; she finds AABB quads confusing and the odd one out. Settings, Game gets a check, off by default: 'Quad track default direction AABB'. Existing quads stay as they are.
   - Goal: A new quad runs ABAB unless the player turns the setting on
   - Other: notes/T-7881-plan.md
@@ -732,6 +732,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7863's build: on Anita's Krakow line, the waypoint button after a stop, then a click on the loop, is refused where only one way runs, while Shift+click there works. Same on the live game.
   - Goal: The button takes every waypoint that Shift+click takes
   - Other: likely run_hop_cands in wasm/vias.rs, read, not traced; after T-7863
+- T-7885 [P3] {L:track-rework} Built stations on blueprint track keep their level
+  - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
+  - Goal: A built station stays at its level, and a refusal says why
+  - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
