@@ -342,6 +342,7 @@ export class ClockClient {
   private waiting: [ToClock, Transferable[]][] = [];
   private seq = 0;
   private pending = new Map<number, (a: EditAnswer) => void>();
+  get unansweredEdits() { return this.pending.size; }
   /** T-3313: the edits and reads not answered yet, and when each went (the worker answers them in order) */
   private sent = new Map<number, { what: string; at: number }>();
   /** T-3313: when the last hour of trips came, and the worker's last error, for a feedback report */

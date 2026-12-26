@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { runDo } from './play.mjs';
 import { ARTIFACTS } from './lib.mjs';
 import { actions } from './lib/actions.mjs';
@@ -72,4 +73,62 @@ test('shot adds PNG only when the name lacks a supported suffix', () => {
   for (const ext of ['.png', '.JPG', '.jpeg']) assert.equal(shotPath('map' + ext), resolve(ARTIFACTS, 'map' + ext));
   assert.equal(shotPath('map'), resolve(ARTIFACTS, 'map.png'));
   assert.equal(shotPath(resolve('map.2')), resolve('map.2.png'));
+});
+
+test('do waits before a shot unless now is requested', async () => {
+  const events = [];
+  const { g, run } = probe({ state: async (name, opts) => events.push([name, opts.timeout]) });
+  g.shot = (name, opts) => events.push([name, opts.element]);
+  await run('await shot("after", { timeout: 1000, element: "#panel" }); await shot("during", { now: true })');
+  assert.deepEqual(events, [['settle', 1000], ['after', '#panel'], ['during', undefined]]);
+});
+
+test('edit returns the item result and only accepted edits advance the final wait', async () => {
+  const { g, run, calls } = probe({ state: () => ({ version: 8 }) });
+  g.page = { evaluate: async (_, item) => ({ ok: item.op === 'constructAll' }) };
+  assert.deepEqual(await run('edit({ op: "constructAll" })'), { ok: true });
+  assert.equal(calls.editedAfter, 8);
+  g.driver.state = () => ({ version: 9 });
+  assert.deepEqual(await run('edit({ op: "refused" })'), { ok: false });
+  g.waitDemand = async ({ after }) => assert.equal(after, 8);
+  await run('wait.final()');
+  assert.equal(calls.editedAfter, null);
+});
+
+test('settled requires a fresh draw and two panel frames after a follow-up edit', async () => {
+  let tick, paints = 0, busy = false;
+  const tw = {
+    unsettled: () => busy ? ['a queued edit'] : [],
+    map: { isMoving: () => false, triggerRepaint: () => paints++ },
+    renderer: { net: {} }, overlay: { frames: 0 },
+  };
+  const settle = runInNewContext(`(${STATE.settle})`, {
+    window: { tw }, performance, setTimeout, clearTimeout,
+    requestAnimationFrame: (fn) => { tick = fn; }, cancelAnimationFrame: () => {},
+  });
+  const step = () => { const f = tick; tick = null; f(); };
+  const done = settle();
+  step();
+  tw.overlay.frames++;
+  step();
+  busy = true;
+  step();
+  busy = false;
+  step();
+  assert.equal(paints, 2);
+  tw.overlay.frames++;
+  step();
+  step();
+  step();
+  assert.equal(tick, null);
+  assert.ok((await done).ms >= 0);
+  tw.renderer.net = null;
+  const empty = settle();
+  step();
+  step();
+  await empty;
+  busy = true;
+  await assert.rejects(settle({ timeout: 1 }), /waiting for a queued edit/);
+  delete tw.unsettled;
+  assert.throws(() => settle(), /Restart Vite/);
 });

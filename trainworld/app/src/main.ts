@@ -36,9 +36,9 @@ import { addAllPassedSelected, constructBlueprints, constructPick, newLineKey, t
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
 import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./game/keys";
-import { edit, noticeLog, stationsById, world } from "./game/world";
+import { edit, noticeLog, stationsById, stopsQueued, world } from "./game/world";
 import "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
-import { pendingTaken, pendingVersion } from "./game/pending";
+import { anyPending, pendingTaken, pendingVersion } from "./game/pending";
 import { drawnEdgesOf } from "./map/lineAhead";
 import type { NetworkBuffers } from "./map/networkTypes";
 import { buildMovePlanDraw } from "./map/movePlan";
@@ -1164,6 +1164,15 @@ if (DEBUG) {
     // T-6758: the harness needs the game's live bindings on builds that serve no source modules.
     tool, slotLines, pointAlong, trackAt, SLOP_PX, trackUnder,
     edit, pendingVersion, bpPicked, clearBpPicked,
+    unsettled() {
+      const reasons: string[] = [];
+      if (tools.clickOnWay()) reasons.push("a map click in progress");
+      if (tools.placing) reasons.push("track being placed");
+      if (stopsQueued.peek()) reasons.push("stop edits queued");
+      if (client.unansweredEdits) reasons.push("an edit awaiting a reply");
+      if (anyPending()) reasons.push("an edit not shown yet");
+      return reasons;
+    },
     startup, legacyPromptPending, loadChanges, today, kindIn, lineCountry, lineSeconds,
     invariants: invariantRows,
     failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died

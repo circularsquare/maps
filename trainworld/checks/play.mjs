@@ -35,13 +35,16 @@
 //                        state.trackPoint(), state.snapAt(), state.dragHandles(), state.bonks(), state.movePlan(),
 //                        state.picked(), state.trips(), state.bubbles({ kind }), ...
 //   state(name, arg), see(name, arg) take the raw read argument, e.g. state("edgesFrom", { from: 5 })
-//   wait.final()         the demand final, then state.trips(); after `edits` it waits for a solve newer than them
+//   edit(item)           one item as in `edits` below, e.g. await edit({ across: [-73.93, 40.66] })
+//   wait.settled()       edits shown, camera still, map and panels drawn. Returns { ms }. Trips and line lanes may follow.
+//   wait.final()         the demand final, then state.trips(); after edit or edits it waits for a newer solve
 //   wait.panel(text)     a panel shown (holding `text`);  wait.selection(kind)  a selection (of that kind)
 //   wait.blueprintBar()  the selection bar (.blueprint-bar) shown
 //   wait.bubbles({ kind, n })  demand bubbles drawn (each with its lngLat to press)
 //   wait.lines(n)        n lines or more;  wait.days(n)  the clock n game days on (it must run; ~90 s a day at speed 2)
 //   wait.until(get, ok)  any condition (`get` async, `ok` on its value)
-//   clock({ run, speed }) start/stop the clock, speed step 0-2;  sim(read, arg) as the sim command;  shot(name, opts)
+//   shot(name, opts)     waits for settled first. Use { now: true } for an immediate picture.
+//   clock({ run, speed }) start/stop the clock, speed step 0-2;  sim(read, arg) as the sim command
 //   g, page              the game object and the Playwright page, for anything else
 // A wait gives up after 20 s ({ timeout: ms } for longer), the final and days at the call's --timeout (60 s). The answer:
 // {"ok":true,"ms":..,"result":..}, cut to 3000 characters unless --full; a failure exits 1 with the error, the
@@ -390,18 +393,7 @@ async function serve(conf) {
   async function handle(what, body, deadline) {
     if (what === 'do') return runDo(g, body.code, deadline, calls);
     if (what === 'sim') return sim(body.read, body.arg);
-    if (what === 'edits') {
-      // `after`: the demand version before the edits, for wait.final({ after }) once they are in
-      const after = (await g.state.trips())?.version ?? 0;
-      const out = [];
-      for (const item of body.items) {
-        if (Date.now() > deadline) throw new Error(`timed out after ${out.length} of ${body.items.length} edits`);
-        out.push(await runEdit(g.page, item));
-      }
-      // a plain wait.final() then wants a solve newer than the edits (none comes when every edit was refused)
-      if (out.some((e) => e?.ok !== false)) calls.editedAfter = after;
-      return { after, edits: out };
-    }
+    if (what === 'edits') return runEdits(g, body.items, deadline, calls);
     if (what === 'reload') {
       const target = body.what ?? state.what, savePath = body.what ? body.save : conf.save;
       const nextTask = 'bannerTask' in body ? body.bannerTask : state.bannerTask;
@@ -495,6 +487,19 @@ const EDIT_OP = async (item) => {
   return s.length < 400 ? a : { ok: a?.ok, issues: a?.issues?.slice?.(0, 5), line: a?.line, keys: Object.keys(a) };
 };
 
+async function runEdits(g, items, deadline, calls) {
+  const after = (await g.state.trips())?.version ?? 0;
+  const edits = [];
+  for (const item of items) {
+    if (Date.now() > deadline) throw new Error(`timed out after ${edits.length} of ${items.length} edits`);
+    const result = await runEdit(g.page, item);
+    // No newer solve is owed for a refused edit.
+    if (result?.ok !== false) calls.editedAfter = after;
+    edits.push(result);
+  }
+  return { after, edits };
+}
+
 /** one item of an edits file (`op`, `line`, or `across`) */
 async function runEdit(page, item) {
   if (item.op) return page.evaluate(EDIT_OP, item);
@@ -571,8 +576,10 @@ export async function runDo(g, code, deadline, calls) {
   // a wait ends before the call does, so its own message (what it waited for, the last value) is the answer;
   // all but the final give up after 20 s unless given { timeout } in ms
   const left = (cap = Infinity) => Math.max(500, Math.min(cap, deadline - Date.now() - 2000));
-  const until = (get, ok, o = {}) => g.until(get, ok, { ...o, timeout: left(o.timeout ?? 20000) });
+  const waitTimeout = (o) => left(o.timeout ?? 20000);
+  const until = (get, ok, o = {}) => g.until(get, ok, { ...o, timeout: waitTimeout(o) });
   const wait = {
+    settled: (o = {}) => g.driver.state('settle', { timeout: waitTimeout(o) }),
     async final(o = {}) {
       const opts = { polling: 250, after: calls.editedAfter, ...o, timeout: left(o.timeout) };
       try {
@@ -610,7 +617,12 @@ export async function runDo(g, code, deadline, calls) {
   const scope = {
     g, page: g.page, act: callTable('act', g.act), wait: callTable('wait', wait),
     see: callTable('see', g.see, SEE, g.driver), state: callTable('state', g.state, STATE, g.driver),
-    clock, sim: calls.sim, shot: g.shot,
+    clock, sim: calls.sim,
+    edit: async (item) => (await runEdits(g, [item], deadline, calls)).edits[0],
+    async shot(name, { now = false, ...opts } = {}) {
+      if (!now) await wait.settled(opts);
+      return g.shot(name, opts);
+    },
   };
   const AsyncFunction = (async () => {}).constructor;
   const names = Object.keys(scope);

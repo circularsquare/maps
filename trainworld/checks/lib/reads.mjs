@@ -304,6 +304,42 @@ export const STATE = {
   },
   /** what the map is doing: loaded, moving */
   mapIdle: () => window.tw.map.loaded() && !window.tw.map.isMoving(),
+  settle: ({ timeout = 20000 } = {}) => {
+    const tw = window.tw;
+    if (!tw?.unsettled) throw new Error('This build lacks tw.unsettled(). Restart Vite and reload the game.');
+    const start = performance.now();
+    return new Promise((resolve, reject) => {
+      let frame, before = null, panels = 0, waiting;
+      const timer = setTimeout(() => {
+        cancelAnimationFrame(frame);
+        reject(new Error(`wait.settled timed out waiting for ${waiting}`));
+      }, timeout);
+      function check() {
+        const reasons = tw.unsettled();
+        if (tw.map.isMoving()) reasons.push('the map to stop moving');
+        if (reasons.length) {
+          // A follow-up edit needs its own draw, even if the first one already painted.
+          before = null;
+          panels = 0;
+          waiting = reasons.join(', ');
+        } else {
+          if (before === null) {
+            before = tw.overlay.frames;
+            tw.map.triggerRepaint();
+          }
+          if (tw.renderer.net && tw.overlay.frames <= before) waiting = 'the map overlay to draw';
+          else if (panels++ < 2) waiting = 'the panels to draw';
+          else {
+            clearTimeout(timer);
+            resolve({ ms: Math.round(performance.now() - start) });
+            return;
+          }
+        }
+        frame = requestAnimationFrame(check);
+      }
+      check();
+    });
+  },
   /** how much is in the world */
   counts: () => {
     const w = window.tw.world.value;
