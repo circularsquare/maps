@@ -18,7 +18,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | What | Where it is | My next step |
 |---|---|---|
 | **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | landing 1 building (agent t7868) | landing 2, saves already cut: finish its section in the plan from helper `af6399656af787ec2`, tell the orchestrator |
-| **T-7864**: a click with exact stops changes one stop; ends where trains turn | plan rewritten after a FAIL, second check running (`notes/T-7864-check2.md`) | read it, fix, hand over; build after T-7863 |
+| **T-7864**: a click with exact stops changes one stop; ends where trains turn | plan rewritten after two FAILs, narrow third check running (`notes/T-7864-check3.md`) | read it, fix, hand over; build after T-7863 |
 | **T-7863**: exact stops on a loop | planned and checked, after T-7764 | none |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
@@ -42,7 +42,7 @@ Building or landing with the orchestrator, nothing for me: T-7764, T-7727 landin
 
 ## Waiting on her
 
-One question (12-25 evening): exact stops, zoomed out, a click on a new station adds a stop each way, keep it? T-7864's rules have her yes ("yes new rules ok.", "ok that rule for picking ends is fine."), and so does taking off all of a station's stops when zoomed out ("exception: yeah thats fine").
+Nothing. T-7864's rules have her yes ("yes new rules ok.", "ok that rule for picking ends is fine."), and so does taking off all of a station's stops when zoomed out ("exception: yeah thats fine") and adding one each way on a new station ("yes exception fine").
 
 ## What counts as a detour (Anita, 12-25: "ok yes that definition seems fine.")
 

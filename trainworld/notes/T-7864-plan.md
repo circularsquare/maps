@@ -41,7 +41,7 @@ Deleted: `end_exts`, the shared-end and broken-line pairs, and `run_inserts` for
 - **An end open to any platform** (Any) that is no longer an end keeps its one stop, on the platform trains arrive at.
 - **Waypoints** name a run and hop, and "pick up only / drop off only" (`only`) is kept per direction. `cut` returns where each ring gap and stop went, and both are renumbered from that. T-7782 later makes waypoints follow a stop.
 
-**Zoomed out.** A click on a station works on the station as a whole. On a station of the line it takes off all its stops (hers, 12-19 and 12-25). On a new one it puts a stop in each way (`t6017_exact_station_click_pins_and_breaks`), as now. Whether that stays is asked 12-25; build it as now unless she says otherwise. It goes in through `ring` and `cut` like the rest, so it adds that station's stops and no other.
+**Zoomed out.** A click on a station works on the station as a whole. On a station of the line it takes off all its stops (hers, 12-19 and 12-25). On a new one it puts a stop in each way (`t6017_exact_station_click_pins_and_breaks`), as now. Both stay (Anita 12-25: "yes exception fine"). It goes in through `ring` and `cut` like the rest, so it adds that station's stops and no other.
 
 **Tests.** One helper compares the ring before and after an exact edit and fails unless one stop was added, moved or taken off (for a station: only that station's). It also fails if `share_ends` would still change the runs. It is called where the exact tests' edits go through, so every one of them checks it. New cases, in place of the end-extension tests that go: her line with its four stops (`teardrop` with `loop_tracks: 1`), the same with K clicked last, and taking off a joint.
 
