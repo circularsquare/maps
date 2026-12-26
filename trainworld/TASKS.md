@@ -723,7 +723,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line broken by one-way track suggests changing track direction in Direction view
   - Other: Plan: notes/T-7862.md; must be in 0.5.2
 - T-7863 [P2] {L:track-rework} Exact stops on a loop refuse waypoints and break lines
-  - Need from Anita: a yes to R48's added words (landing 2 only)
   - Context: Anita 12-25, Line 1 in Krakow: a waypoint on the loop is refused, and a line that goes past a one-way station before stopping there breaks. The check after routing takes the stop where the train first passes. Planned and checked, one landing; the extra stop moved to T-7864.
   - Goal: On her save the waypoint goes in, and Dzialkowcow to Lipowa runs round the loop
   - Other: Plan: notes/T-7863-plan.md; one landing, after T-7764 (same files)
