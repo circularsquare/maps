@@ -1093,7 +1093,7 @@ those who got on, less the load carried on.
     track, stations, construction, fares, undo and redo. Edits made while demand settles from earlier
     ones add up: the note is the change since the last settled state.
   - **Settled**: the day shown's demand result is final, demand is not updating, no city is loading,
-    every running line's figures are for its stops as they are, and the final shown was solved for a
+    no line is being calculated, and the final shown was solved for a
     network made at or after the world version the last edit came in [T-2658] (`finalWorld`, ui-inspectors.md
     Lines tab), so a final of an earlier edit's network, shown the moment before the held edit is sent,
     is never taken for the edit's; or, when no network came after the edit (it changed nothing demand
