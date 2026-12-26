@@ -53,12 +53,13 @@ Her words: "when assigning a new line it flashes "no route" at the top before it
   - `Answer.lines` also holds `null` for a line that was broken when asked and came back with no fault. A line that wasn't broken when asked gets no entry, so an old "no fault" can't pass for an answer after it breaks.
   - `brokenLineText` takes the entry and returns nothing while there is none. `null` gives today's text from `issue`.
   - `visibleFault` treats `null` as no mark.
+  - `startRouteFaults` drops the whole answer today when the worker sends no rows (`d.length ? next : empty`). It must keep `next` whenever it has an entry or a refusal: a broken line with no fault comes back as no rows, and its alert would never show.
 - **`ui/inspector/LineInspector.tsx` `RailLineInspector`**
   - The box shows only with a text.
   - While owed: the subtitle without a distance (`brokenSub`, an existing string), no Construct button, and Round trip, Top speed, the profile and the auto schedule controls stay out, as they'd read zero. Trains and Fare stay, so they no longer leave and return.
 - **`ui/LinesTab.tsx` `GroupFigures`**: its fallback calls anything else "broken". Say it only if a line is; otherwise blank, as `statusText` gives for owed.
-- **`ui/TroubleList.tsx` `itemsOf`**: the row stays; its hover is empty until the reason is in.
-- **`game/bridge.ts` `listLines`, `getTimetable`**: give `null` for owed ("no figures yet"), so outside tools see no new word.
+- **`ui/TroubleList.tsx` `itemsOf`**: the row stays; its hover is empty until the reason is in. `faults` there takes `null` entries, and a missing text joins to an empty hover.
+- **`game/bridge.ts` `listLines`, `getTimetable`**: give `null` for owed ("no figures yet"), so outside tools see no new word. Its exported types (`ListLinesOpts`, the line and timetable rows) leave `"owed"` out too.
 
 ## 5. Readers
 
@@ -71,7 +72,8 @@ Her words: "when assigning a new line it flashes "no route" at the top before it
 - ui/inspector/CrowdingPanel.tsx:889, :953 (stays open while owed, right)
 - ui/inspector/LineInspector.tsx:628, :910, :939, :951, :952, :970-973
 - ui/LinesTab.tsx:53, :123, :417; ui/TroubleList.tsx:72
-- game/bridge.ts:477, :491, :660
+- game/bridge.ts:477, :491, :660; types at :79, :100, :210
+- map/busLayer.ts:521 (bus only: owed reads as "broken" did, no change)
 
 `routeFaults`: LineInspector.tsx:911, TroubleList.tsx:157. `answer`: routeFaults.ts only (`visibleFault`, `routeFaults`, the ask).
 `brokenLineText`: LineInspector.tsx:912, TroubleList.tsx:74. `faultText`: also map/routeMarks.ts:66, always with a fault.
@@ -104,7 +106,7 @@ Picking the second stop of a new line no longer flashes "No route between these 
 - trainworld/app/src/ui/inspector/LineInspector.tsx#RailLineInspector
 - trainworld/app/src/ui/LinesTab.tsx#GroupFigures
 - trainworld/app/src/ui/TroubleList.tsx#itemsOf
-- trainworld/app/src/game/bridge.ts#listLines#getTimetable
+- trainworld/app/src/game/bridge.ts#* (`listLines`, `getTimetable` and three types)
 - trainworld/docs/ui-panels.md
 - trainworld/changelog/next.json
 
@@ -113,8 +115,8 @@ Picking the second stop of a new line no longer flashes "No route between these 
 ## 8. Tests and done
 
 - `clockPatchLines.test.ts`: a table of `lineStatus`. Must show: two stops, not ok, not broken is owed; broken is broken whatever ok says; one stop is planned.
-- `routeFaults.test.ts`: no entry gives no text; `null` gives the text from `issue`. The existing `faultText` results don't change.
-- `npm run check --prefix trainworld/app`, then the two tests through `checks/app-tests.mjs`.
+- `routeFaults.test.ts`: no entry gives no text; `null` gives the text from `issue`; an answer with no rows for a broken line keeps its `null` entry (move the step that reads an answer into a small function if the test needs it). The existing `faultText` results don't change.
+- `npm run check --prefix trainworld/app`, then `npm run test:ts --prefix trainworld/app src/workers/clockPatchLines.test.ts` and the same for `src/game/routeFaults.test.ts` (`checks/app-tests.mjs` takes no filter and runs them all).
 - **One game run** (`checks/play.mjs`) that records every status and alert text the page shows, not only the last:
   - a new line over two joined stations on built track: never "broken", no alert, Issues count unchanged throughout. Run the same steps on master first: it should show the flash. **If master doesn't flash, stop and report**, because the cause above is then wrong or incomplete.
   - then a third stop on track joined to nothing: "broken" in the first rows, and the box's first text is its last.
@@ -124,7 +126,7 @@ Picking the second stop of a new line no longer flashes "No route between these 
 ## 9. Unsure
 
 - **Not reproduced.** The code path is clear, but the master half of the game run is the proof.
-- **A settled line that is neither ok nor broken.** By reading, `check_line` and the service build agree, so owed always ends. If one existed it would show no alert where it now says "No route". The game run should also load the big save in `checks/player-saves.json` and list any line still owed once loaded: none expected; any found goes in the report before landing.
+- **A settled line that is neither ok nor broken.** By reading, `check_line` and the service build agree, so owed always ends. If one existed it would show no alert where it now says "No route". The game run should also load the big save in `checks/player-saves.json` and list any line still owed once its first network is on the map, without waiting for trips (`wait.final()` takes minutes there): none expected; any found goes in the report before landing.
 - **The "repeats track" alert** can blink off during the train work after some edits. Left alone: rare, and keeping it up needs the old rows kept somewhere.
 
 ## 10. Order, size, builder
