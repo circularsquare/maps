@@ -1,5 +1,7 @@
 # T-7839: A deleted copy leaves its line group behind
 
+**Call made mid-build, 12-27 08:58 (orchestrator, to t7839):** One review finding, accepted as a plan change; notes/T-7839-plan.md on master is updated (step 1 and its last section), it wins. lone_group_op must test the OUTERMOST group of the deleted line's chain: the last entry of line_group_outer[i], or line_group[i] when that list is empty, with that entry's name and look. The rest stays: exactly one other live line carries that group at any depth, and carries it as its own group, then chain_ops' op that gives it an empty chain. Case: unnamed top-level G holds line X and nested H, H holds line A; delete A: H is gone and X must be in no group; undo brings G, H and A back; a nested group left with one line still stays. Add that case to the same test. Then what your report did not mention: the one game run of the plan (copy a line, delete the copy with the Lines tab open: does the group's row go at once), and the changelog item (changelog.py add, text in the plan). Run agent_cargo.py test (not --full) and gates, and end the report with 'Fate: done'.
+
 Written 2026-12-27 by a planning agent, from the code; nothing was run. One landing, Neon (sim only), about 25 min. P3.
 
 ## What happens
