@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c016",
+      "text": "the track panel says whether a curve or a ramp limits the speed, and its upkeep hover only has what applies to that track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7972",
+      "by": "t7972",
+      "at": "2026-12-27T03:59:21Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c015",
       "text": "selecting one track of a double highlights only that track on the map",
       "edited": null,
