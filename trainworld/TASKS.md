@@ -402,7 +402,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7883 [P2] {L:other-modes} Cable cars run as a kind of track
   - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. A line ends at stations, the cable may run on past them. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
-  - Other: Design: notes/T-7883-track-design.md (notes/T-7883-plan.md is replaced)
+  - Other: Plan: notes/T-7883-plan.md. Design: notes/T-7883-track-design.md
 - T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
@@ -827,7 +827,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8012 [P1] {L:checks} Up next counts only tasks that can start now (taking, 2026-12-27, agent t8012)
   - Context: Anita 12-27: tasks in Up next should start without thinking, so there is no down time. Today it calls a task startable though another tree holds its files: all 4 waited so. And the message files let one text task run at a time. Count by overlap.mjs; text files clash by key.
   - Goal: Every task Up next calls startable starts with one command, and two tasks that add different text run together
-- T-8015 [P3] {L:checks} One read for a line or station, framed pictures
+- T-8015 [P3] {L:checks} One read for a line or station, framed pictures (taking, 2026-12-27, agent t8015)
   - Context: Landing 4 of T-7903. state.line(which), state.station(which) and shot(name, {at, zoom}) in the play tool: 119 of 709 scripts since 12-25 move the camera by hand for a picture, 95 look up one line by hand. Helium, 45 min, checks only.
   - Goal: A week later fewer scripts write these by hand
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
