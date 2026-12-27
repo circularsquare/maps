@@ -284,6 +284,7 @@ meanwhile.
 - Her words: 12-23 12:55: "what do we think about very long detours? at a high level, what are the failures of our models and what might a general catch all solution look like?" 12-24 19:48: "people do often have routes that go on
   long detours and we should try to improve their experience somehow. ... do we understand why some of these people are getting detours, why they expect non detour, and why our system fails to give them the direct eoute?"
 - Causes so far: a missing crossover (T-7751), tracks joined with directions that disagree (T-7736, T-7767), a stand-in platform the line never passes (T-7764). T-7681 makes the line say where the detour is.
+- 12-26, her question which causes are left: a ramp that slid when track was cut (T-7950), an offer that can't be built (T-7951), new track that no line looks at (T-7960), a turnback needed away from a stop (T-7961), room counted too strictly (T-7962). List and untraced lines: `T-7960.md`.
 
 ## One-way warning where no tracks meet
 
