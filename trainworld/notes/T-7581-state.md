@@ -69,21 +69,19 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
-| now | T-7979 monorail in the track bar | nothing | T-7929, T-7927, T-7928, T-7983 |
-| now | T-7981 the gear opens the Modes window | not at the same time as T-7979 (same lines of the bar) | the same |
-| now | T-7983 upkeep by country | nothing, but not during T-7927 (same money files) | T-7929, T-7928, T-7979 to T-7981 |
-| after T-7979 | T-7980 monorail stations | T-7979 | T-7929, T-7928; with T-7927 it shares LineInspector.tsx, other items |
-| after T-7959 | T-7929, then T-7927, then T-7928 (landing 4) | each other, in that order | the app tasks above |
-| after T-7959 | T-7982 shorter ramps | T-7959 | anything; cheapest folded into another simulation landing |
-| after T-7928 | T-7984 the picker in the line panel | T-7928, T-7981 for high speed's box | T-7930, T-7883 |
+| on master 12-27 | T-7979 monorail in the track bar (119959db4), T-7983 upkeep by country (64fe878e3), T-7981 the Modes window (f28573817), and T-7959 stored ramps (56ce171d5), which landing 4 and T-7982 waited for | | |
+| being built | T-7980 monorail stations | | T-7929, T-7928; with T-7927 it shares LineInspector.tsx, other items |
+| T-7929 in review | T-7929, then T-7927, then T-7928 (landing 4) | each other, in that order | the app tasks above |
+| now | T-7982 shorter ramps | nothing | anything; cheapest folded into another simulation landing |
+| after T-7928 | T-7984 the picker in the line panel | T-7928 | T-7930, T-7883 |
 | after T-7928 | T-7930 boats in the type table (notes/T-7930-plan.md) | T-7928 | T-7984 |
 | after T-7928 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md) | T-7928; not at the same time as T-7930, both add rows in params.rs | T-7984 |
 | after those | landing 6 (measuring on two player saves), then 7 (new numbers) | T-7928, then her yes on the figures | the cable stages |
-| after 7 | upkeep: stations by riders, track by trains (landing 14, second and third) | T-7983, landing 7 for the release; no plans yet | the cable stages |
+| after 7 | upkeep: stations by riders, track by trains (landing 14, second and third) | landing 7 for the release; no plans yet | the cable stages |
 | later | rubber-tyred metro (11), maglev (12), cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
 | with 0.6 | T-7985 the offer to turn old lines into Metro | T-7984 | |
 
-So two builders fit from now on: one on the simulation (landing 4), one in the app (T-7979, T-7980, T-7981, with T-7983 before or after T-7927). After landing 4 it is again two: T-7984 in the app and T-7930 then T-7883 in the simulation.
+So two builders fit from now on: one on the simulation (landing 4), one in the app (T-7980). After landing 4 it is again two: T-7984 in the app and T-7930 then T-7883 in the simulation.
 Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()` (T-7979, T-7980), landing 15's first part (T-7981), landing 5 (T-7984), landing 14's first of three (T-7983); cable car stages 2 to 6 after T-7883. Landing 9 run 2 is almost empty: the Build tab already has bus and ferry icons, only an icon a size is left.
 Dropped: "upkeep worked out in one place". The app already does that.
 
@@ -91,7 +89,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-The rows above that are not checked yet. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+Question 2 above, then plans for landing 14's second and third parts. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.
