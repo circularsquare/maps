@@ -1,5 +1,8 @@
 # T-8028 plan: every train makes its next trip on its own waits
 
+**Agreed (orchestrator, 12-27), with the check's fixes (T-8028-check.md, simplest, PASS WITH FIXES); these win over the text below.** 1. `floor` leaves a train to the end-wait search only where that search looks at it: its next departure is in the same period, on the same stretch of track and on the same local day, as `missed_gaps` has it. Every other late train goes to `floor`, on slots with a sized end wait too. A line timed again without its end wait being searched (the second `gap_and_time` in `retime_with`, or more than one hop away) counts as not looked at. 2. The work count runs on `--saves big` as well as typical, since most lines set by train count are there. 3. Only loops can lose a trip among one-way lines. 4. The new test's comment names docs/track-and-service.md, "The floor". Decided: a train that misses its next trip today may no longer be moved as far; a neighbor's line that runs one more train after a move on a headway line stays as it is. If one of the two tests under "Open calls" fails, stop and report the numbers. After T-7653, T-7266 and T-8024.
+
+
 Read 12-27 on master (d5069e635) and the diffs of trees t7653 and t7266. Nothing was run. Paths without a folder are in `trainworld/sim/src/track/`.
 **T-7653 and T-7266 don't fix this.** T-7653 makes it a little rarer (255 timetables per period, not 16, so fewer trains carry another
 train's longer wait). It doesn't touch `floor`. T-7266 moves headway lines' spare time only.
