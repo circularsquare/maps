@@ -601,6 +601,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game drops a crossover when one piece of track, or the space beside a platform, is a little short: 20 m free where it wants 28. Drawn by hand over several pieces it works. Seen on 4 saved lines with long detours.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7960.md; net/propose.rs build_joins, net/xo_room.rs; T-7558's two fixes were never built
+- T-8013 [P3] {L:track-simplify} Drawing onto a double's end uses the shared crossover code
+  - Context: Landing 2 of T-7751: drawn_tail_merge in route.rs is a second copy of the crossover code. Checked, fixes in. Opus, 75 min, after T-7964 (same function). About 130 lines fewer. The slowest track kind wins, which changes only merges onto track of mixed kinds.
+  - Goal: One piece of code lays every crossover and merge, with drawn track as before
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
