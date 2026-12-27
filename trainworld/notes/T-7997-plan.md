@@ -31,6 +31,10 @@ The cut comes after a kind's own factor and before the share for single track.
 
 Derived state: none. Nothing saved. Edit time: none; a train-count edit marks no track as changed, since the train part is never in the kept sums of a piece (wasm/kept.rs).
 
+## What it does to an old game
+
+As in T-7996: nothing at the load, the new rates from the next hour. Double track gets cheaper to keep under 400 trains a day, both ways together, at every level and for trams too; single track under 400 times its share of double track's upkeep. The most a km can save is the cut, and there is no limit to what a busy km can add: at 1,000 trains a day it is $30k more than now. The day's sum on the two player saves, and the lines hit most, are in T-7995's table (its step 5).
+
 ## Strings for Anita's review (next rules only)
 
 - Track panel and price lists: the rates change by themselves; one new line under them: "$50 per km each train runs" ("$25 per km each tram runs" on tram track; in miles where the game shows miles)

@@ -36,6 +36,20 @@ Fares already are, for each line, an amount an hour in each demand period and ki
 
 Derived state: one field on a table that exists, `cs.lineUse`. Nothing new saved. Edit time: a few sums a stop on lines whose figures changed, where the fares are worked out already.
 
+## What it does to an old game
+
+Lines keep running and nothing is charged at the load: a game made before 0.6 takes the new rates from its next hour on. In published play that day is 0.6's. Whether a station gets cheaper goes by its riders on and off a day, everywhere alike, since the country's factor is on both parts:
+
+| Station | Cheaper than now under |
+|---|---|
+| Train, monorail | 4,000 |
+| the same, underground | 16,000 |
+| Port | 800 |
+| Tram stop | 600 |
+| Bus station | 2,000 |
+
+What that adds up to on the typical and the big player save, a day and by line, is T-7995's table (its step 5), worked out before this lands. It holds nothing up: the figures are hers, and what may still change is settled at landing 19.
+
 ## Strings for Anita's review (next rules only; published keeps its own)
 
 - Station panel hover: "Stations cost $10k per day and $10 each time a rider gets on or off. Underground stations cost $40k per day." (tram stop, bus station and port the same way: "Tram stops cost $2k per day and $5 each time a rider gets on or off.")

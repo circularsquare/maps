@@ -34,8 +34,9 @@ The tram stop's new price ($4M) changes no running game, so it isn't measured.
 3. For each save and run: `play.mjs start <save> --port <yours>` (with `--query channel=next`), the clock stopped, `do 'wait.final()'` until it answers, then the probe. The big save's load and trips are long: start it in the background, ask again when a wait times out, at most the cores the ledger gives. Two saves by three runs, one after another.
 4. **Worked out from the JSON, no more runs**, on "next" and "new":
    - running costs at 1.5 and 2 times (riders don't depend on them);
-   - upkeep by use, by the plan's figures under "Upkeep by use": the flat rates cut, $10 a boarding or disembarking ($5 at tram stops, $2 at bus stations), $50 a train-km ($25 a tram), all times the country's factor.
+   - upkeep by use, by the plan's figures under "Upkeep by use": the flat rates cut, $10 a boarding or disembarking ($5 at tram stops, $2 at bus stations), $50 a train-km ($25 a tram), all times the country's factor. Stations by riders (T-7996) and track by trains (T-7997) each on their own, then both.
 5. notes/T-7995.md: one table a save (rides, fares, running, upkeep, profit in the three runs, then profit with each of step 4's changes); the 10 lines whose profit falls most and the 10 that lose most riders from next to new, with type, trains a day and country; the cars short and their price; lines whose trains are newly held at stations (a 60 s stop holds a platform longer); how many lines make a loss in each.
+   And **what upkeep does to an old game on the day of the change** (T-7996 and T-7997 point here): a row each for stations and track with the day's upkeep before and after, by country; the 10 lines that pay most more and the 10 that save most, with riders and trains a day; how many lines go from profit to loss and back; and whether the network's day goes from profit to loss.
 
 Before trusting it: the "today" run's rides and profit against what the save's own Money tab says, and the sum of the lines' fares against the network's.
 
