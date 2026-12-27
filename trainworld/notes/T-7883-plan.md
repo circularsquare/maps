@@ -1,8 +1,18 @@
 # T-7883: cable cars as a kind of track, stage 1 of 6
 
-Written 12-27 by reading master b289283db; nothing was run. Checked 12-27 (notes/T-7883-check.md): the simplest model; its fixes are folded in, and its one reason to fail, the two new rule rows against goal Track 8, waits for Anita. Design: notes/T-7883-track-design.md. Built after landing 4; claims marked **(after T-7928)** name code that landing rewrites: look them up again before the build.
+Written 12-27 by reading master b289283db; nothing was run. Checked 12-27 (notes/T-7883-check.md): the simplest model; its fixes are folded in. **Anita said yes to its two new rule rows on 12-27: "cable cars: ok"** (a-2026-12-27-13; `--rules-ok` with those words). Design: notes/T-7883-track-design.md. Built after landing 4; read again 12-27 on master 11f77b597, with T-7928, T-7930, T-7984, T-7991, T-7760, T-7959 and T-7970 in: see "Read again" below.
 
 **The rule:** a cable is two tracks, one each way, its cabins go round from one to the other at an end station, and they wait for nothing. Everything else is as on train track.
+
+## Read again, 12-27 (this section wins where the text below differs)
+**Order: right after T-7998, before T-7997.** Not beside T-7996, T-7997, T-7998 or T-7999 (params.rs, app_tables.rs). If step 1's trial stops, T-7997 goes ahead without waiting.
+- **What still holds**: every function and all 19 places of step 4 are where this plan says, except `find_crossings` (derive.rs:590, its Flat answer near 647), `build_cands` (propose.rs:251) and the kind's bits (encode.rs:326, decode.rs:513). Every crossover a click lays (T-7970) still comes from `build_cands` or `turn_need`, so the two guards are still enough. T-7984's picker is offered only for types in `TrainType::PICKS`, so a cabin gets none.
+- **Numbers, with T-7998 in**: track kind 7 (the save's last 3-bit value; T-7999 then adds the fourth bit, as its plan says), family 5, join group 4, quote rows 12 and 15 (codes of their own, so the 15 that means tram cars elsewhere in the quote is no clash), fleet 10, `fleetCable` after `fleetRubber`. Where this plan says kind 6, family 4, join group 3, rows 11 and 14, fleet 9, read these. If a number is taken at build time, take the next free one.
+- **`TrainType::Cabin`** goes last in `ALL` and both tables; `of_line` gets `5 => Cabin`. Its row needs T-7930's `brake` and `pull` too: 1.0 and the boats' `[1.0, 1.0, 1.0]`, since the rope gives the same pull at any speed. (My guess.)
+- **`holds_track` and `min_gap_s` are columns of `TrainSpec`**, as T-7930 made boats rows: the three boats and the cabin are false. A bus line has no type and answers false.
+- **The 1,000 vehicles are one shared file now**, app/src/game/maxVehicles.json. It stays; `most_trains` reads it.
+- **App tables that don't compile without a row**, or throw: `strokeLooks` (map/trackStrokes.ts: 0, drawn as train track until stage 2), `LENGTH_ROW` (ui/Blueprint.tsx: `blueprint.lengthLevel`), `MODE_OF_TYPE` (game/trainTypes.ts, T-8001's: `"train"`), `FLEETS`, `TYPE_FLEETS` and `TABLE` (game/fleets.ts: `cableCars`, mode `"train"`), `fleetCostTip` (ui/MoneyTab.tsx: shares the `cars` case). All stand-ins until stage 4 gives the cable its mode and words, since no player can have one: no strings now. `specOf` needs the row in trackSpecs.ts, which is generated. No row in `TRACK_TYPES`, `STATION_KINDS` or `MODES`.
+- **Upkeep**: track upkeep is regular's until stage 4 sets it with the price list. T-7997 comes after and gives the cable `upkeep_cut` 0 and the cabin `wear_train_km` 0. T-7996's station upkeep by riders counts a cable's stations as train stations.
 
 ## Where the design is wrong, or a simpler way exists
 1. **The turn: right in kind, one part false.** The three places it names are the only ones that decide the turn, and what comes after them answers right as it is (table below). But "no crossover is laid or offered" does not follow: the router looks for crossovers on any piece of two tracks (net/propose.rs:225), and a Terminal lays scissors (wasm/turns.rs:1244). Two guards, step 3.
@@ -83,8 +93,8 @@ A to B and back on one cable: out on track 1, round at B, back on track 2, round
 - **Penalties, limits and refusals removed**: none.
 - **Goals**: none further away now, since nobody can draw one. **Before stage 4 Anita must word two**, quoted: "A track you draw is refused only in these cases" (Track 4) has no line for crossing a cable on its level, for a branch off one, or for 1 km of water ("more than 30 km of open water"). Track 8 wants fewer rules; this adds two.
 
-## Track rule rows (Anita's OK, `--rules-ok`; the next free numbers)
-**They go against goal Track 8**, which wants the list 30% shorter than the 118 rules of 12-15: 106 rows today, 83 or so wanted, 108 with these. **Tried first: putting the cable into rows that exist, by its kind's own values, as monorail went into R109.** That works for what a cable joins (R109), its curves (R108) and its levels, and not for these two:
+## Track rule rows (Anita said yes 12-27, "cable cars: ok": `--rules-ok` with those words; the next free numbers)
+**They go against goal Track 8, and she took them all the same**, which wants the list 30% shorter than the 118 rules of 12-15: 106 rows today, 83 or so wanted, 108 with these. **Tried first: putting the cable into rows that exist, by its kind's own values, as monorail went into R109.** That works for what a cable joins (R109), its curves (R108) and its levels, and not for these two:
 - *The turn.* No row's value says which track a train leaves on. Today it is the one it stands on, and a cable's cabin leaves on the other. Two ways round it were looked at. A real loop of track laid at each end would follow the balloon rules, but the game would have to lay a 2 m curve at every end and take it away again when the cable is drawn on. One track in the simulation drawn as two is what Anita turned down on 12-26.
 - *The crossing.* R10 gives every other pair of kinds a flat crossing where trains wait for each other. A cabin waits for nothing, so a flat crossing would have trains and cabins pass through each other, which she asked not to have (12-26).
 One sentence for both would still count as two by the goal's own words, so they stay two plain rows.
@@ -114,10 +124,11 @@ Both new tests are named by the new rows, so the count of unnamed ones doesn't r
 - `trainworld/sim/src/track/gap_pass.rs`, `trainworld/sim/src/track/gap_pass/auto.rs`, `trainworld/sim/src/track/span/gaps.rs#line_pats#shared_hops#groups`
 - `trainworld/sim/src/track/wasm/upgrades.rs#set_station_upgrade`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`, `trainworld/sim/src/track/wasm/edit_table_tests.rs`
-- `trainworld/sim/save-levels/T-7883.level` (new), `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`, `trainworld/app/src/game/fleets.ts`
+- `trainworld/sim/save-levels/T-7883.level` (new), `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`, `trainworld/app/src/game/fleets.ts`, `trainworld/app/src/game/fleets.test.ts`
+- `trainworld/app/src/game/trainTypes.ts#MODE_OF_TYPE`, `trainworld/app/src/map/trackStrokes.ts#strokeLooks`, `trainworld/app/src/ui/Blueprint.tsx#LENGTH_ROW`, `trainworld/app/src/ui/MoneyTab.tsx#fleetCostTip`
 - `trainworld/docs/track-rules.md`, `trainworld/docs/track-and-service.md` ("Track settings", "Trains and lines")
 
 ## Size, and one landing or two
-About 380 lines, 130 of them tests; about 90 minutes (a guess, set beside maglev's 60). **One landing, with step 1 as a hard stop inside it.** Splitting off steps 6 to 10 would leave a kind on master whose rules aren't enforced, for no smaller risk: the risk is all in step 1.
+About 400 lines, 130 of them tests; about 95 minutes, Opus (a guess, set beside maglev's 60). **One landing, with step 1 as a hard stop inside it.** Splitting off steps 6 to 10 would leave a kind on master whose rules aren't enforced, for no smaller risk: the risk is all in step 1.
 
 **Done when** test 1 shows cabins every 12 s going round at both ends in all three shapes with no crossover, test 2 shows each refusal, the full suite passes under both rule sets, and held saves load as on master.

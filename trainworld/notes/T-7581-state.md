@@ -21,12 +21,9 @@ players, and how a mode is picked. This session owns the design and the plan and
   that switch: plan, "Judged on the new long trips", new landing 19. Rewritten 12-27 as T-8004; checked, fixes in.
 
 ## Open questions
-1. (12-27, holds nothing up) With T-7981 the track bar has two gears: Modes, right after the mode icons, and today's
-   Advanced at the bar's end. My pick: Advanced gets a sliders icon. Until she answers both stay gears.
-
-2. (12-27, before T-7883 lands) Her OK for two new track rules, which go against her goal Track 8 (106 rules now, about 83
-   wanted, 108 with these; no existing row can hold them, see the plan): a cable is always two tracks, one each way, and a cabin
-   goes round onto the other at the end station; no other track crosses a cable on its own level or branches off one.
+1. Answered 12-27: with Modes and Advanced both gears in the track bar, hers: "good point. uh. maybe instead of a gear for new modes, lets use a gray plus."
+   Modes becomes a gray plus, Advanced keeps its gear. In T-8002.
+2. Answered 12-27: "cable cars: ok", to both new track rules as asked (a-2026-12-27-13). T-7883 is free to be built.
 3. (before cable stage 4, not now) Goal Track 4, the list of when drawn track is refused, needs a line for each of: crossing
    a cable on its level, a branch off a cable, a cable over more than 1 km of water.
 
@@ -56,7 +53,7 @@ brings each next landing with its plan, its check and its files.
 |---|---|---|
 | T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
 | T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | landed 12-26 (8f1d2e01f), pictures looked at and fine: artifacts/trainworld/review/monorail-beam.png |
-| T-7883 | cable cars as track, stage 1 of 6 | design in notes/T-7883-track-design.md (12-26: double track on real levels, after her question); planned 12-27 in notes/T-7883-plan.md, to be read again once T-7928 lands |
+| T-7883 | cable cars as track, stage 1 of 6 | design in notes/T-7883-track-design.md (12-26: double track on real levels, after her question); planned 12-27 in notes/T-7883-plan.md, read again 12-27, free to build |
 | T-7930 | boats in the type table | on master 12-27 |
 | T-7595 | landing 2, a tram's riders | landed 12-26 (a8bab86f3), under the next rules only |
 | T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan checked twice; T-7929 starts when the orchestrator has a free slot |
@@ -73,10 +70,10 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | nothing: checked, fixes in | T-7995 |
 | 2 | T-8001 monorail as a mode of its own, with its box (landing 15 part 2, first half; notes/T-8001-plan.md) | T-7885 landed (text files); checked, fixes in | T-7995, T-7996 |
 | 3 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | T-7996, T-8001; checked, fixes in | T-7995; not T-7996 or T-7997 (params.rs) |
-| 4 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996 and T-7998, same files | T-7995 |
-| 5 | T-7999 maglev (landing 12; notes/T-7999-plan.md) | T-7997, T-7998; checked, fixes in | T-7995 |
-| 6 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
-| her yes | T-7883 cable cars, stage 1 (notes/T-7883-plan.md), on question 2, asked as a-2026-12-27-13 | her two rule rows | |
+| 4 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md): her yes to both rules 12-27; read again on master 12-27 | T-7998 | T-7985; not T-7996, T-7997, T-7998 or T-7999 (params.rs) |
+| 5 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996, T-7998 and T-7883, same files; goes ahead if T-7883's trial stops | T-7995 |
+| 6 | T-7999 maglev (landing 12; notes/T-7999-plan.md) | T-7997, T-7998; checked, fixes in | T-7995 |
+| 7 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in; the gray plus is in it. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
 | her yes | landing 7, the new numbers | T-7995's figures; goes to her with the rule for old games short of cars (T-8005, notes/T-7581-short-of-cars.md, checked, fixes in; no code before her yes) | |
 | after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"); checked, fixes in | landing 7, T-7996, T-7997 and the trips switch; **its run A comes before that switch**, with T-7995's builder since 12-27 | |
 | later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
