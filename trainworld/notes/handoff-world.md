@@ -43,5 +43,6 @@ Successor: `reports.py register <your session id>` at takeover, else builders' r
 
 ## From trainworld
 
+- 12-27: pipeline/freeze.py build() leaves its tree dirty when the commit is older than a game file the freeze has. It copies the freeze's game files in and puts them back with one `git checkout -- <all of them>`; zone-shown.json (T-8027) isn't in older commits, so git refuses the whole command and nothing goes back. That stopped an 8800 build on 12-27 (.tw-snap, 15:17). Fix: put back only the files HEAD has and delete the ones it doesn't. Small, before the next build of an older commit.
 - 12-21: player reports, one each, not urgent: Shijiazhuang airport is placed far off (g364); Shenyang tram Line 5 should be #353F8D (g366); trips favour city centres more, Shanghai (g365); Kinmen has no demand with bus, rail and ferry. Text: notes/board-reports.jsonl.
 - 12-18: every built dist logs a 404 for pack "nig" (Niigata) at load; its files are there. Look again on a fresh dist.
