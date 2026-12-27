@@ -155,6 +155,8 @@ Guess: run 1 110 minutes, run 2 80. It lands with the switch's other steps and i
 
 ## Production files
 
+(Run 1. Before run 2 the two lists swap places, so that the launcher holds the right files.)
+
 - `trainworld/sim/src/demand/intercity.rs#Rule#LonghaulDefaults#longhaul_defaults#pair_floor#border_factor#ZoneRaw#ZoneIn#Row#WorldIn#Place#PairRates#PairRule#pair_trip_rule#Zone#domestic_factors`
 - `trainworld/sim/src/demand/intercity/borders.rs#*`
 - `trainworld/sim/src/demand/intercity/build.rs#compose#build_for#closed_borders#world_json#world_rows_for`
@@ -174,6 +176,10 @@ Guess: run 1 110 minutes, run 2 80. It lands with the switch's other steps and i
 - `trainworld/app/src/workers/saveFile.ts#savedBorders`
 - `trainworld/app/src/workers/clock.worker.ts#*`
 - `trainworld/app/src/ui/inspector/CountryView.tsx#*`
+- `trainworld/changelog/next.json`
+
+## Run 2's files
+
 - `trainworld/pipeline/longhaul.json`
 - `trainworld/pipeline/market_zones.py#Field#registry_rule#near_open#far_rate#domestic_rates#build#_main`
 - `trainworld/pipeline/holiday_places.py#Holidays`
