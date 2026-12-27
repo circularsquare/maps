@@ -154,7 +154,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-7589's review (r-9a59ccf6), by reading: every edit anywhere on the map rebuilds each line that stops at a one-way platform (Network::back_watch), though the rule says only edits nearby. Not measured.
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7805 [P2] {L:edit-speed} Pointing a waypoint at unused track is quick
+- T-7805 [P2] {L:edit-speed} {after:T-7781} Pointing a waypoint at unused track is quick
   - Context: On the big save, pointing at track the line doesn't use still takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075), on master too. It holds up clicks. T-7777 made track the line uses quick.
   - Goal: Such a hover answers in under about 2 seconds, with the same answer
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -176,9 +176,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
   - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
-- T-7993 [P1] {L:edit-speed} Two stop clicks in Boston take minutes
-  - Context: Taking the end stop off keeps a waypoint of the way back and moves it to another hop, where no route passes it: 142 G a search, and the line stops running though a route exists (Boston, line 94). Whether the waypoint goes with the stop is Anita's call, through the track lead.
-  - Goal: Taking an end stop off answers in about a second and leaves the line running.
+- T-7993 [P1] {L:edit-speed} Taking a stop off leaves every waypoint in its place
+  - Context: Taking the end stop off a normal line moves a waypoint before the new end, where no route passes it: 142 G a search, and the line stops (Boston, line 94). It should stay past the new end, as on lines with exact stops. First landing of notes/T-8011.md.
+  - Goal: Both clicks are quick and the line keeps running past its waypoints
   - Other: notes/T-7993-diagnosis.md. Plan by the track lead
 - T-8003 [P2] {L:edit-speed} The loop buttons' question lets a waiting click go first
   - Context: Counted in T-7977 on the big save: working out what the loop buttons offer (loop_tiers) never pauses and takes up to 273 G, about 34 s, on line 35 (line 227 204 G, line 89 185 G). A click made meanwhile waits behind it. T-7977 gave hovers a pause between places.
@@ -654,18 +654,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a broken line the hover can't tell what's reachable; with Shift, 'Unreachable stop' shows above the one way hint (T-7793). Platform circles warn since landing 1.
   - Goal: An unreachable station says so on a broken line, and with Shift the hover says only what the click does
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7781 [P1] {L:track-rework} {after:T-7864} Stops and waypoints share one hover and click path
+- T-7781 [P1] {L:track-rework} {after:T-8011} Stops and waypoints share one hover and click path
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
-- T-7783 [P2] {L:track-rework} One message adds, drops or moves a stop or waypoint
+- T-7783 [P2] {L:track-rework} {after:T-7781} One message adds, drops or moves a stop or waypoint
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
 - T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
-- T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind
+- T-7839 [P3] {L:track-rework} A deleted copy leaves its line group behind (taking, 2026-12-27, agent t7839)
   - Context: Seen making the detour tour, 12-25 on 8800 bdac198c4: copy a line, then delete the copy. The group the two shared stays, with one line in it.
   - Goal: Deleting a copied line leaves no group with a single line that the player didn't make
 - T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves
@@ -698,6 +698,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8009 [P2] {L:track-rework} The target max speed has no upper limit
   - Context: Anita 12-27: 'random reauest, someone wants curve radius target to be settable no upper limit. we should do this'. Curves are drawn for the target max speed, which stops at 320 km/h. Plan: notes/T-8009-plan.md.
   - Goal: A player can type any target speed above 320 and gets curves as wide as the room allows
+- T-8011 [P1] {L:track-rework} {after:T-7993} A line is one circle of stops and waypoints
+  - Context: Anita 12-27: waypoints should be like stops, and a line shouldn't have ends. Today a waypoint is kept beside the stops and its place guessed after an edit, and a line is a way out and a way back. Design: notes/T-8011.md.
+  - Goal: Stops and waypoints are one stored list, and no edit asks whether a stop is an end
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
