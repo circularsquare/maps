@@ -404,12 +404,12 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7927 [P1] {L:other-modes} {after:T-7929} The app reads a line's train type from the sim
   - Context: Landing 4 of the new modes plan (T-7581), second of three. The app asks about 25 times whether a line is high speed; with four train types it must ask which type. Players see nothing yet.
   - Goal: Every price, speed, icon and rider count in the app comes from the line's train type
-  - Other: Plan: notes/T-7581-landing4-plan.md, part B
+  - Other: Plan: notes/T-7927-plan.md (part B of notes/T-7581-landing4-plan.md)
 - T-7928 [P1] {L:other-modes} {after:T-7927} Stop and turning times come from the train type
   - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
   - Goal: One function answers stop and turning times for every line, and no line stores them
-  - Other: Plan: notes/T-7581-landing4-plan.md, part C
-- T-7929 [P1] {L:other-modes} A line stores the type of train it runs
+  - Other: Plan: notes/T-7928-plan.md (part C of notes/T-7581-landing4-plan.md)
+- T-7929 [P1] {L:other-modes} A line stores the type of train it runs (taking, 2026-12-27, agent t7929)
   - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
   - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
   - Other: Plan: notes/T-7929-plan.md (part A of notes/T-7581-landing4-plan.md). T-7927 waits for this one
@@ -425,7 +425,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Landing 15 of the new modes plan, first half. Anita 12-26: a gear snug with the modes, that opens the modes and lets you turn them on. The machinery is there, switched off. Only under the next rules.
   - Goal: Under the next rules a gear after the mode icons opens a window with a checkbox for each mode, and a mode turned off leaves the build controls.
   - Other: Plan: notes/T-7981-plan.md. Closes T-6597. Edits the same lines as T-7979, so one after the other
-- T-7982 [P2] {L:other-modes} {after:T-7959} Trams, busways and monorail take shorter ramps in 0.6
+- T-7982 [P2] {L:other-modes} Trams, busways and monorail take shorter ramps in 0.6
   - Context: Landing 8 of the new modes plan, the ramp half of its table values (Anita's numbers, 12-24): 75 m a level for trams and busways, 86 for monorail. Only under the next rules.
   - Goal: Under the next rules the shortest ramps are 75 m a level for trams and busways and 86 m for monorail; published play is unchanged.
   - Other: Plan: notes/T-7982-plan.md. About 15 lines: cheapest folded into another simulation landing
@@ -696,10 +696,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
-- T-7959 [P1] {L:track-rework} {goal:T1} Track stores where its ramps are (taking, 2026-12-26, agent t7959)
-  - Context: Anita 12-26: 'yeah maybe we should store where the ramp is? that does seem potentially more honest to me.' Ramps are worked out from corners, so about 1 in 5 cuts near one on a curve moves it. Planned in T-7959-plan.md, two landings; takes in T-7958. Its two rules are OK'd. Waits for its check, T-7950 and T-7935 landing 1.
-  - Goal: No cut or join near a ramp can move it, and the code that puts ramps back is gone
-  - Other: notes/T-7959-plan.md (checked before it starts)
 - T-7960 [P2] {L:track-rework} A line on a detour takes a shortcut you build (taking, 2026-12-26, agent t7960)
   - Context: Build a shortcut, redraw deleted track or turn one-way track back, and a line on a long detour stays on it: it only looks again when track it already runs on changes. Also a crossover drawn to cure the detour. Anita agreed 12-25: where track for a shorter way exists, the game takes it.
   - Goal: After such an edit a line with a detour takes the shorter way, unless the player picked its way; other lines stay put
@@ -708,7 +704,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
-- T-7964 [P2] {L:track-rework} {after:T-7959} Drawn bridges stop adding corners for their ramps
+- T-7964 [P2] {L:track-rework} Drawn bridges stop adding corners for their ramps
   - Context: Once a piece stores its ramps (T-7959), nothing needs the extra corners a drawn bridge adds to hold them, nor the separate code for long routes. About 320 lines go. Some new bridges on curves start nearer the water. The app stops sending a level per corner. About 4 h.
   - Goal: Ten new bridges, before and after pictures seen by the track lead
   - Other: Plan: notes/T-7964-plan.md (checked as landing 2 of T-7959)
