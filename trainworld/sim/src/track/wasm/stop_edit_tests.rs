@@ -354,16 +354,26 @@ fn t7618_a_bound_drops_no_winner() {
     }
 
     // Where trains can't get between a station and the line's stops, no place for it is priced (T-7777).
-    use crate::track::wasm::test_util::{ends, free};
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near};
     // A single-track branch off a double line to a track end, one way (1 away from the line, 2 to it) or both (3), then
     // the same track not joined to the line. With `pair`, the station is one with Q, on a branch of its own the other way:
-    // trains get into P and out of Q, but none does both.
-    for (way, joined, pair, cut_off) in [(1, true, false, true), (2, true, false, true), (3, true, false, false), (3, false, false, true), (1, true, true, true), (3, true, true, false)] {
-        let tag = format!("way {way}, joined {joined}, pair {pair}");
-        let scenes::Straight { mut a, stations } = scenes::straight(2, 8000.0, &[(500.0, "A"), (7500.0, "B")]);
+    // trains get into P and out of Q, but none does both. With `mid`, the line has a stop for one direction between its ends,
+    // so filling a place in would search for a route, and P is on track for both ways past the branch.
+    for (way, joined, pair, mid, cut_off) in [
+        (1, true, false, false, true), (2, true, false, false, true), (3, true, false, false, false), (3, false, false, false, true),
+        (1, true, false, true, true), (1, true, true, false, true), (3, true, true, false, false),
+    ] {
+        let tag = format!("way {way}, joined {joined}, pair {pair}, mid {mid}");
+        let scenes::Straight { mut a, mut stations } = scenes::straight(2, 8000.0, &[(500.0, "A"), (7500.0, "B")]);
         let from = if joined { [2.0, scenes::piece_near(&a, 1500.0, 0.0) as f64, 1500.0, 0.0, 0.0] } else { free(1500.0, 300.0) };
         a.set_route_ways(&[way]);
-        assert_eq!(a.add_route(&ends(from, free(5500.0, 700.0)), &[2600.0, 700.0, 0.0, 0.0], 1, false), 0, "{tag}: {}", a.issues());
+        let to = if mid { 3500.0 } else { 5500.0 };
+        assert_eq!(a.add_route(&ends(from, free(to, 700.0)), &[2600.0, 700.0, 0.0, 0.0], 1, false), 0, "{tag}: {}", a.issues());
+        if mid {
+            a.set_route_ways(&[3]);
+            let on = at_node(&a, node_near(&a, to, 700.0));
+            assert_eq!(a.add_route(&ends(on, free(5500.0, 700.0)), &[], 1, false), 0, "{tag}: {}", a.issues());
+        }
         a.set_route_ways(&[]);
         let e = scenes::piece_near(&a, 4500.0, 700.0);
         assert_eq!(a.add_station(3, e, 4500.0, 700.0, 120, "P".into()), 0, "{tag}: {}", a.issues());
@@ -378,6 +388,11 @@ fn t7618_a_bound_drops_no_winner() {
             let q = scenes::station_named(&a, "Q");
             assert_eq!(a.link_stations(p, q), 0, "{tag}: {}", a.issues());
         }
+        if mid {
+            let m = one_track_station(&mut a, 4000.0, 0.0, true, "M");
+            assert!(a.w.net.way_limited(m) && !a.w.net.way_limited(p), "premise, {tag}");
+            stations.insert(1, m);
+        }
         assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
         let mut s = one_way_line(a, &stations, p);
         let net = &s.a.w.net;
@@ -387,6 +402,19 @@ fn t7618_a_bound_drops_no_winner() {
         let places = stop_places::StopPlaces::new(net, s.line, &d, p, &cx);
         assert_eq!(with_bound(Bound::On, || places.choose(&[], true)).is_none(), cut_off, "{tag}");
         assert_eq!(places.filled.iter().all(|f| f.get().is_none()), cut_off, "{tag}: places priced");
+        if mid {
+            Network::take_search_counts();
+            assert!(with_bound(Bound::On, || places.all()).is_some());
+            let (settled, _, proposals, _) = Network::take_search_counts();
+            assert_eq!((settled, proposals), (0, 0), "{tag}: a route searched");
+            for side in 0..2 {
+                Network::take_search_counts();
+                assert!(with_bound(Bound::On, || s.a.plan_click(s.line, p, side, 255, &[])).is_ok(), "{tag}: side {side}");
+                let (settled, _, proposals, _) = Network::take_search_counts();
+                assert_eq!((settled, proposals), (0, 0), "{tag}: side {side}: a route searched");
+                assert!(with_bound(Bound::Check, || s.a.plan_click(s.line, p, side, 255, &[])).is_ok(), "{tag}: side {side}");
+            }
+        }
         s.a.toggle_stop(s.line, p);
         let runs = !s.a.line_broken(s.line) && s.a.w.net.line_stops(s.line).contains(&p);
         assert_eq!(runs, !cut_off, "{tag}: {}", s.a.issues());
@@ -465,7 +493,8 @@ fn click_out_of_reach(s: &mut OneWayStop, side: u32, want: [&str; 2], tag: &str)
     use crate::track::net::{with_bound, Bound};
     Network::take_search_counts();
     assert!(with_bound(Bound::On, || s.a.plan_click(s.line, s.stop, side as u8, 255, &[])).is_ok(), "{tag}: side {side}");
-    assert_eq!(Network::take_search_counts().0, 0, "{tag}: side {side}: places priced");
+    let (settled, _, proposals, _) = Network::take_search_counts();
+    assert_eq!((settled, proposals), (0, 0), "{tag}: side {side}: a route searched");
     assert_eq!(s.a.platform_stop(s.line, s.stop, side, 255), 0, "{tag}: side {side}: {}", s.a.issues());
     let net = &s.a.w.net;
     let runs = net.line_runs(s.line).each_ref().map(|r| r.iter().map(|x| net.station_name(x.node)).collect::<Vec<_>>().join(" "));
@@ -696,12 +725,11 @@ fn t6972_refused_click_after_hover_reuses_its_answer() {
         assert_eq!(a.issue_kinds(), "OneWayReach");
         assert_eq!(Network::take_search_counts().0, 0, "refused toggle_stop after hover must settle no search states");
 
-        // An edit between them clears the memo so the click searches again.
+        // An edit between them clears the kept answer.
         assert_eq!(a.set_station_props(st_b, 120, "B2".into()), 0, "{}", a.issues());
-        Network::take_search_counts();
+        assert!(a.w.stop_memo.pick.is_none(), "an edit must clear the kept answer");
         assert_ne!(a.toggle_stop(l, st_b), 0);
         assert_eq!(a.issue_kinds(), "OneWayReach");
-        assert!(Network::take_search_counts().0 > 0, "toggle_stop after an edit must search again");
 
         // 2. Moving B to another eastbound platform adds no hop. The old return is blocked,
         // so the click can reuse the failed route search and keep the line broken.

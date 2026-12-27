@@ -35,13 +35,15 @@ pub(super) struct StopPlaces<'a> {
     /// Past each end of an open exact line: the line as it is priced against the places between two stops, the old end
     /// stopped at both ways as they stop at the new station, and the places in `filled` that put one stop there.
     past_ends: Vec<(LineData, Vec<usize>)>,
+    /// Whether `Network::cut_off` has said that no train gets to the station: its places are filled in without a search.
+    pub(super) cut_off: std::cell::Cell<bool>,
 }
 
 impl<'a> StopPlaces<'a> {
     pub(super) fn new(net: &'a Network, id: u32, d: &'a LineData, station: u32, cx: &'a ComplexesOnce) -> Self {
         let new = NewStop { station, ways: new_ways(net, station) };
         if let Some((lines, past_ends)) = ring_places(net, d, station) {
-            return StopPlaces { net, id, d, cx, new, run_of: vec![], orders: vec![], filled: lines.into_iter().map(Into::into).collect(), past_ends };
+            return StopPlaces { net, id, d, cx, new, run_of: vec![], orders: vec![], filled: lines.into_iter().map(Into::into).collect(), past_ends, cut_off: Default::default() };
         }
         let raw_orders = super::route_search::slot_orders(&d.stops, station, d.balloon());
         let one_way_open = !d.exact
@@ -71,7 +73,7 @@ impl<'a> StopPlaces<'a> {
             (raw_orders, vec![None; n])
         };
         let filled = vec![Default::default(); orders.len()];
-        StopPlaces { net, id, d, cx, new, run_of, orders, filled, past_ends: vec![] }
+        StopPlaces { net, id, d, cx, new, run_of, orders, filled, past_ends: vec![], cut_off: Default::default() }
     }
 
     /// The line with the stop in place `i`; None where the hover pauses.
@@ -81,9 +83,24 @@ impl<'a> StopPlaces<'a> {
         }
         let runs = match self.run_of[i] {
             Some(r) => insert_one_way(self.d, &self.orders[i], self.new.station, r),
-            None => filled_in(self.net, self.id, self.d, &self.orders[i], self.cx)?,
+            None => self.fill(&self.orders[i])?,
         };
         Some(self.filled[i].get_or_init(|| with_runs(self.d, runs)))
+    }
+
+    fn fill(&self, order: &[u32]) -> Option<Runs> {
+        let (net, station) = (self.net, self.new.station);
+        // (a stop for one direction is left out of the search (`passable` in `autofill_in`), which may then find a route)
+        if !self.cut_off.get() || net.way_limited(station) || net.leg_stop(station) {
+            return filled_in(net, self.id, self.d, order, self.cx);
+        }
+        let runs = fill_step(net, self.id, self.d, order, self.cx, false)?;
+        #[cfg(test)]
+        if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+            let searched = net.hover.afresh(|| slot_cand(net, self.id, self.d, order, self.cx, true));
+            assert_eq!(runs, searched, "station {station} of line {}: a search fills {order:?} in another way", self.id);
+        }
+        Some(runs)
     }
 
     /// `line` for every place.
@@ -118,7 +135,8 @@ impl<'a> StopPlaces<'a> {
     /// The quickest place whose runs are not in `left_out`; none is priced where trains can't get between the station and
     /// the line's stops (`Network::cut_off`). None too where the hover pauses (`Hover::paused`).
     pub(super) fn choose(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
-        if self.net.cut_off_step(self.d, &RunStop::auto(self.new.station))? {
+        self.cut_off.set(self.net.cut_off_step(self.d, &RunStop::auto(self.new.station))?);
+        if self.cut_off.get() {
             #[cfg(test)]
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
                 self.net.hover.afresh(|| assert!(self.quickest(left_out, auto_xo).is_none(), "station {} of line {} is no cut off", self.new.station, self.id));
@@ -168,18 +186,20 @@ struct FloorsAsk {
 struct FillAsk {
     runs: Runs,
     order: Vec<u32>,
+    search: bool,
 }
 
 /// Candidate runs for placing `station` into every slot of line `id` as `d` (`slot_orders`).
 pub(super) fn slot_cands(net: &Network, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce) -> Vec<Runs> {
-    super::route_search::slot_orders(&d.stops, station, d.balloon()).iter().map(|o| slot_cand(net, id, d, o, cx)).collect()
+    super::route_search::slot_orders(&d.stops, station, d.balloon()).iter().map(|o| slot_cand(net, id, d, o, cx, true)).collect()
 }
 
-/// The runs of line `id` as `d` with its stops in `order`, carrying forward its pinned and one-way stops.
-fn slot_cand(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Runs {
+/// The runs of line `id` as `d` with its stops in `order`, carrying forward its pinned and one-way stops. Without
+/// `search`, `order` is known to have no route.
+fn slot_cand(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce, search: bool) -> Runs {
     let from = net.edit_from(id);
-    let view = from.see_stops(net, &Runs::default(), order, &d.vias);
-    let mut runs = crate::track::runs::autofill_in(net, &d.runs, order, d.one_way, PathHint::Search(view), cx);
+    let hint = if search { PathHint::Search(from.see_stops(net, &Runs::default(), order, &d.vias)) } else { PathHint::NoRoute };
+    let mut runs = crate::track::runs::autofill_in(net, &d.runs, order, d.one_way, hint, cx);
     if d.exact {
         for (run, old) in runs.iter_mut().zip(&d.runs) {
             run.retain(|s| s.serves == s.node || old.contains(s));
@@ -190,7 +210,11 @@ fn slot_cand(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &Complexes
 
 /// `slot_cand` as a step of the hover that asks; None where the hover pauses.
 pub(super) fn filled_in(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Option<Runs> {
-    net.hover.step(|| FillAsk { runs: d.runs.clone(), order: order.to_vec() }, || slot_cand(net, id, d, order, cx))
+    fill_step(net, id, d, order, cx, true)
+}
+
+fn fill_step(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce, search: bool) -> Option<Runs> {
+    net.hover.step(|| FillAsk { runs: d.runs.clone(), order: order.to_vec(), search }, || slot_cand(net, id, d, order, cx, search))
 }
 
 /// Insert `station` as an Auto stop into `d.runs[r]` at the position `order` puts it in.

@@ -627,12 +627,14 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
 
 /// The path `autofill` / `autofill_in` decides one-way stops on: `Run0` goes through run 0's stand-ins (with the
 /// stored way back where it runs, used only to tell when run 1 stands at a one-way stop), `Stops` through `order`,
-/// and with no path yet `Search` finds one on the track its view sees.
+/// and with no path yet `Search` finds one on the track its view sees. `NoRoute`: known to have none, as where a `Search`
+/// fails, so the runs come from the old ones.
 #[derive(Clone, Copy)]
 pub enum PathHint<'a> {
     Run0(&'a [PathEntry], Option<&'a [PathEntry]>),
     Stops(&'a [PathEntry]),
     Search(LineView<'a>),
+    NoRoute,
 }
 
 /// The stops of a loop's lap over `path`, each with the side it arrives by: every pass of a station `listed` names (by
@@ -812,6 +814,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         let (path0, path1_hint, use_run0, own) = match path_hint {
             PathHint::Run0(p, b) => (Some(p), b, true, if old0.is_empty() { order.to_vec() } else { old0.iter().map(|s| s.node).collect() }),
             PathHint::Stops(p) => (Some(p), None, false, order.to_vec()),
+            PathHint::NoRoute => (None, None, false, vec![]),
             PathHint::Search(view) => {
                 let mut keep: [Vec<bool>; 2] = [
                     (0..order.len()).map(|j| !passable[j] || player_one(old0, old1, order[j])).collect(),

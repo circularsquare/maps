@@ -1476,12 +1476,15 @@ impl TrackApi {
                     })
                     .collect()
             };
-            let everywhere = |a: &Self| -> Result<Vec<LineData>, PlatReach> {
+            let everywhere = |a: &Self, station_cut_off: bool| -> Result<Vec<LineData>, PlatReach> {
                 let places = super::stop_places::StopPlaces::new(&a.w.net, id, &d, station, &cx);
+                places.cut_off.set(station_cut_off);
                 Ok(places.all().ok_or(PlatReach::NoRoute)?.iter().flat_map(|line| pinned(&line.runs)).collect())
             };
             if cut_off {
-                return quickest(self, &everywhere(self)?);
+                // (trains may still get to another platform of the station)
+                let station_cut_off = self.w.net.cut_off_step(&d, &RunStop::auto(station)).ok_or(PlatReach::NoRoute)?;
+                return quickest(self, &everywhere(self, station_cut_off)?);
             }
             let net = &self.w.net;
             for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).ok_or(PlatReach::NoRoute)?.into_iter().take(2) {
@@ -1508,7 +1511,7 @@ impl TrackApi {
                     if self.w.net.hover.paused() {
                         return Err(PlatReach::NoRoute);
                     }
-                    everywhere(self)?
+                    everywhere(self, false)?
                 }
                 Err(all) => all.iter().flat_map(|line| pinned(&line.runs)).collect(),
             };
