@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "id": "a-2026-12-26-25",
+    "title": "Rules: ramps stay where they are",
+    "text": "Two track rules for T-7959. R7 old: 'Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset profiles, while joins put profiles end to end.' R7 new: '... and cut offset and height profiles, while joins put profiles end to end.' New rule: 'A ramp stays where it is on the ground until its track's level, kind or target speed is changed, unless reshaped track leaves it no room.' For a player: dragging a point on ramped track no longer slides the ramp; only a lack of room moves or shortens it. OK?",
+    "since": "2026-12-26",
+    "by": "track-lead"
+  }
+]

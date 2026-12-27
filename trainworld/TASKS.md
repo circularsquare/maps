@@ -690,7 +690,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
 - T-7959 [P2] {L:track-rework} {after:T-7950 and T-7935} {goal:T1} Track stores where its ramps are
-  - Context: A ramp's place is worked out from the curve's corners, so cutting track moves it and three places in the code work around that. Anita 12-26: 'maybe we should store where the ramp is? that does seem potentially more honest to me'. Sideways spacing is stored this way already.
+  - Context: Her idea 12-26: 'maybe we should store where the ramp is? that does seem potentially more honest to me.' Ramps are worked out from corners, so about 1 in 5 cuts near one on a curve moves it. Planned in T-7959-plan.md, two landings; takes in T-7958. Waits for its check, her yes on two rules, T-7950 and T-7935 landing 1.
   - Goal: No cut or join near a ramp can move it, and the code that puts ramps back is gone
   - Other: notes/T-7959-plan.md (a design, its section 5 is open)
 - T-7960 [P2] {L:track-rework} A line on a detour takes a shortcut you build
