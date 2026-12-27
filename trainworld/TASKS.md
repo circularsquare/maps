@@ -108,10 +108,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
-- T-7944 [P2] {L:loading} Building while a save loads doesn't restart its trips (taking, 2026-12-26, agent t7944)
-  - Context: By reading (T-7918's planner, 12-26): an edit while the opening save's trips are calculated starts the whole calculation again, so a player who builds during a load puts its end off with each edit; minutes on a big save. Anita 12-26: a save still loading is a game in use.
-  - Goal: Edits during a load don't put its final figures off by more than their own part
-  - Other: Needs a diagnosis first: how much is redone, on both player saves. After T-7920
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -170,11 +166,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
-- T-7969 [P2] {L:edit-speed} A stop click's first crossover laying isn't searched twice (taking, 2026-12-26, agent t7969)
-  - Context: Landing 2 of T-7935: when the second try for a crossover loses, the click searches the first answer again, about 40 G of 139 on Connor's Boston (line 50 at 4991). Keep the first laying instead. Files: wasm/turns.rs, crossovers.rs, detour.rs, tests/reach_tests.rs.
-  - Goal: The same click with the same answer, without the repeated search
-  - Other: notes/T-7935-plan.md, Landing 2 (needs its own short plan file to launch)
-- T-7970 [P2] {L:edit-speed} {after:T-7969} One search lays all the crossovers a stop click needs
+- T-7970 [P2] {L:edit-speed} One search lays all the crossovers a stop click needs (taking, 2026-12-26, agent t7970)
   - Context: Each crossover of a trip gets its own full search, 25 G each on Boston's line 60 at 5515, where the first search already found the whole trip. Landing 1 lays the trip whole. Landing 2 is T-7935's landing 3 (crossovers that can't be laid aren't offered), after a new count.
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
@@ -183,7 +175,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-7977 [P2] {L:edit-speed} A hover the player has left stops working
-  - Context: One pointer read runs to its end, up to a minute on huge saves, and a click made meanwhile waits behind it (line 28 at 573, 57 s; T-7805's waypoints too). Planned in notes/T-7977-plan.md: a hover works half a second at a time, keeps its finished searches, and goes on from there if nothing else waits. After T-7973 part B.
+  - Context: One pointer read runs to its end, up to a minute on huge saves, and a click made meanwhile waits behind it (line 28 at 573, 57 s; T-7805's waypoints too). Planned in notes/T-7977-plan.md: a hover stops between two places every half second, lets what waits go first, and goes on from there. After T-7973 part B.
   - Goal: No click waits more than about 2 seconds for a hover, and hovers left behind stop
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
