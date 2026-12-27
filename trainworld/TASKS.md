@@ -231,7 +231,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7971 [P2] {L:small-fixes} Picking one track highlights only that track
   - Context: Anita 12-26: with one arrow picked in the selection bar (panel says Track 1, Westbound), the map still shows the whole double track as selected, in Traffic at least. Confusing. notes/T-7971-diagnosis.md.
   - Goal: The map highlights exactly the tracks that are selected, in every view
-- T-7972 [P3] {L:small-fixes} Track panel says what the track is, with shorter upkeep
+- T-7972 [P3] {L:small-fixes} Track panel says what the track is, with shorter upkeep (taking, 2026-12-26, agent t7972)
   - Context: Anita 12-26: call normal rail 'train track' in the track panel, as against high speed and tram; 'Slowest limit' is confusing, say curve or ramp speed limit; the upkeep hover is hard to read, reword it and show only the price and multipliers that apply to this track. Draft: notes/T-7972-draft.md.
   - Goal: The panel names the track's kind and the limit's cause, and the hover holds only this track's upkeep
   - Other: Strings to Anita before landing
