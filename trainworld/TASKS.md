@@ -241,6 +241,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
+- T-8041 [P3] {L:small-fixes} A station placed on a Y beside another joins it
+  - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside).
+  - Goal: Both legs join the station beside, and the hover shows it
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -392,7 +395,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
   - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
   - Other: Plan: notes/T-7997-plan.md
-- T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules
+- T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules (taking, 2026-12-27, agent t7998)
   - Context: Anita added it 12-23 as a mode on its own track, like monorail, and settled its ramps, running cost and look 12-24. Its other figures are guesses. Published play doesn't change.
   - Goal: A rubber-tyred metro line can be drawn, constructed, run and saved, and its track is told from regular track at a glance
   - Other: Plan: notes/T-7998-plan.md
@@ -409,7 +412,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
   - Keep: artifacts/trainworld/scratch/t7995/before-switch/ (runs under today's rules; they can't be made again) until this is done
-- T-8014 [P2] {L:other-modes} The new Train and High speed numbers (taking, 2026-12-27, agent t8014)
+- T-8014 [P2] {L:other-modes} The new Train and High speed numbers
   - Context: Landing 7 of the new modes. Anita 12-27 on T-7995's figures: 'yeah just put them in'. Two rows of NEXT_TRAIN_TYPES, under the next rules only. Checked. Sonnet.
   - Goal: Under the next rules Train and High speed run on the agreed numbers
   - Other: Plan: notes/T-8014-plan.md
@@ -577,7 +580,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game drops a crossover when one piece of track, or the space beside a platform, is a little short: 20 m free where it wants 28. Drawn by hand over several pieces it works. Seen on 4 saved lines with long detours.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7960.md; net/propose.rs build_joins, net/xo_room.rs; T-7558's two fixes were never built
-- T-8013 [P3] {L:track-simplify} Drawing onto a double's end uses the shared crossover code (taking, 2026-12-27, agent t8013)
+- T-8013 [P3] {L:track-simplify} Drawing onto a double's end uses the shared crossover code
   - Context: Landing 2 of T-7751: drawn_tail_merge in route.rs is a second copy of the crossover code. Checked, fixes in. Opus, 75 min, after T-7964 (same function). About 130 lines fewer. The slowest track kind wins, which changes only merges onto track of mixed kinds.
   - Goal: One piece of code lays every crossover and merge, with drawn track as before
 - T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops
@@ -630,10 +633,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
 - T-7783 [P2] {L:track-rework} {after:T-7781} One message adds, drops or moves a stop or waypoint
-  - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing.
+  - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover (taking, 2026-12-27, agent t7819)
+- T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect
@@ -792,12 +795,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8029 [P3] {L:code-health} Split LineInspector and break inspector circular imports
   - Context: notes/code-health-2026-12-27-ui.md finding 1: app/src/ui/inspector/LineInspector.tsx (1,014 lines, 7 fix commits in 14 days) mixes five responsibilities and hubs import cycles with BusInspector.tsx, CrowdingPanel.tsx, SchedulePanel.tsx, schedule.tsx, GroupInspector.tsx, and ExactStops.tsx. Extract panelSignals.ts, lineQueries.ts, lineParts.tsx, LineTrains.tsx, and StopRow.
   - Goal: The four inspector circular-import cycles and the decoders, shared widgets, and train controls inside LineInspector.tsx are gone.
-- T-8030 [P3] {L:code-health} Extract and unit-test LinesTab drag and group planner
-  - Context: notes/code-health-2026-12-27-ui.md finding 3: app/src/ui/LinesTab.tsx (852 lines, 5 fix commits in 14 days) traps its 160-line drag and group planner (rowsOf, dropAt, gapOf, plan, marks) inside the LinesTab render closure with no unit tests. Extract it to app/src/ui/linesDrag.ts with Vitest tests and extract GroupRow beside LineRow.
-  - Goal: The inline drag and group planning closures and untested nesting rules are gone from LinesTab(), replaced by tested pure helpers in linesDrag.ts.
 - T-8031 [P2] {L:code-health} Collapse duplicated inspector decoders, stop guards, and schedule cells
   - Context: notes/code-health-2026-12-27-ui.md finding 4: app/src/ui/inspector/LineInspector.tsx, MareyChart.tsx, GroupInspector.tsx, and schedule.tsx duplicate lineMarks decoding (marksFrom/flatsFrom), stop-removal and Shift-end guards (GroupInspector bypasses stopEdits.ts with a local lock), and LevelCells/WeekendCells. Also drop unread period and dead manyOf. Stop-guard share can ride with or after T-8011.
-  - Goal: The duplicate decoder, stop-removal guard, GroupInspector lock, WeekendCells copy, unread period prop, and dead manyOf export are gone.
+  - Goal: The duplicate decoder, the WeekendCells copy, the unread period prop and the dead manyOf export are gone (the stop removal guard goes with T-7783)
 - T-8032 [P3] {L:code-health} Remove dead perfOff switches and LegacyPack builder path
   - Context: notes/code-health-2026-12-27-ui.md finding 8 and notes/code-health-2026-12-27-demand.md finding 7: bays, focus, and keepSlack in app/src/perfFlags.ts (used in map/rendererParts.ts, workers/demandAside.ts, workers/demandClientMemory.ts, docs/demand-runtime.md) have no live check or tool. LegacyPack, single_pack, Built.closed, and Built.legacy_commutes in sim/src/demand/intercity.rs and intercity/build.rs serve only sites fixtures in intercity/tests.rs. Keep fareHold and carryWasm.
   - Goal: The bays, focus and keepSlack switches and `legacy_commutes` are gone, and the old single pack is compiled only for tests.
@@ -807,7 +807,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
   - Context: notes/code-health-2026-12-27-demand.md finding 2 (open since 11-28 #2): one network field crosses app/src/workers/ (demandClientCores.ts, demandProtocol.ts, demandClusters.ts, demandCache.ts, demandWorkerTools.ts; 11 set_* calls) and sim/src/demand/ (api.rs, api/setup.rs, api/service.rs, everyday.rs, intercity/exports.rs, intercity/setup.rs). Add NetIn, set_inputs per population, and a DemandNetwork-to-canonical check; drop stray set_stairs comment.
   - Goal: The 11 ordered set_* calls, duplicated Rust network input copies, unchecked canonical() field list, and orphaned set_stairs comment are gone.
-- T-8035 [P2] {L:code-health} Delete test-only selection copy and dead corridor WASM exports
+- T-8035 [P2] {L:code-health} Delete test-only selection copy and dead corridor WASM exports (taking, 2026-12-27, agent t8035)
   - Context: notes/code-health-2026-12-27-demand.md finding 3: sim/src/demand/intercity/selection.rs (1,716 lines) keeps test-only selection() (234 lines), selection_flows_day(), and station_flows_dense(), plus superseded corridor/commute exports in selection.rs and intercity/exports.rs. Have tests sum selection_all_day and selection_rail_day, drop or cfg(test)-gate the dead WASM exports, and split zone_legs.rs out.
   - Goal: The third selection() copy, test-only selection_flows_day, station_flows_dense, and corridor/commute WASM exports, and inline zone-leg helpers in selection.rs are gone.
 - T-8036 [P2] {L:code-health} Unify three worker runners into shared tools/worker_runner.py
@@ -885,7 +885,7 @@ T-1345's LODES lumps (T-043).
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
 - T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones
-  - Context: Her 12-27: "why is sochi called "the resort town of sochi" lol", also "krasnodar municipality" and "borzinsky district". Unnamed zones and places take the boundary file's official name: Russia's okrugs and formations, "City of ...", "Bristol, City of", "Tomsk municipal region region". docs/zones.md "Names" has the rule for shown names; most of these zones have no hand-set one.
+  - Context: The 36 hand-set names and Sochi's alias go into zone-names.json, one run of zone_aliases.py, a freeze and sync, then the Japanese and Chinese names for the 89 zones (notes/T-8027-plan.md, Order)
   - Goal: A place around one city has the city's everyday name, any other its area's without the kind of authority; no two in a country share a name
   - Other: She sees old -> new for the 20 biggest and anything doubtful. notes/T-1995.md
 - T-8039 [P3] {L:region-redraws} {after:T-8027} Indian zones carry their main town's name
@@ -932,10 +932,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
   - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
   - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
-- T-7840 [P2] {L:world-rebuild} Holiday visitors arrive at the hotels inside a zone
-  - Context: Anita 12-25: 'ok, if u think its easy. if it tunrs out to be hard we dont have to do it urgently.' Hotels choose the 6 km zone, but inside it arrivals follow people and jobs, 1-2 km off around Disney World. Zone files get rooms by square; the sim reads one arriving share per square.
-  - Goal: In Orlando's hotel zones, holiday arrivals follow hotel rooms; ordinary arrivals and all totals are unchanged
-  - Other: notes/T-7600-holidays.md section 2, Follow-up (60 to 80 min, a guess). For 0.6 only if it stays small; else later. Pipeline half world data's, sim half the trainworld orchestrator's
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
