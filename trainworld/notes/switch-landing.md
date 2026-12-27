@@ -14,7 +14,7 @@ Who: the landing agent may commit only through `finish`. Steps marked **(orch)**
 - T-7842 landing 3 finished: `notes/T-7842.md` in the tree still ends "Not yet: `agent_cargo.py test`, the game run, the two screenshots, gates, ruff, pipeline tests, held saves". `finish` refuses while a note or report says not done, or while the builder still runs.
 - **Solve work** (notes/T-7600-plan.md, "Done when" 5: New York, Tokyo, Saudi Arabia, `demand_mem.exe` with `TW_GAME_JSON=$T/trainworld/app/src/game`). No result found. Over 15% more served zone pairs in any set: stop and ask. That note says rows/5-final; use the tree's own files (6-abroad).
 - **The home refit** (notes/T-7600-joint.md step 5, numbers L and W). No record found. The orchestrator says whether it is done or not needed. If it moves L or W, the rows, the border numbers and every expected hash below change.
-- The counts of section 6 "T-7842" are made (they need the new rows in the tree, so before step 5).
+- The counts of section 6 "T-7842" are **dropped** (orchestrator, 12-27): the third weight was counted on the players' build on 12-26 (+0.86 G typical, +56 G big, accepted), and landing 2's old numbers equal the bit in the tree. No "without" build is made.
 
 **Nobody else.** From step 5 to step 10 no other landing and no world-data work. T-7929 is in (362a8556b); T-7970, T-7989, T-7981 and T-7336 land before step 1 or wait until after step 10.
 A merge window (`node trainworld/checks/agent-tree.mjs hold t7790 "the switch" --minutes 120`) holds others back only until this tree lands, and the sync refuses while one is open. So after step 6 only the orchestrator's word holds them.
@@ -26,7 +26,7 @@ World queue empty: `PY trainworld/tools/rebuildq.py status`, then `pause` if a r
 - After step 10 every open tree rebases to get code and rows together.
 
 **The last build before the switch** (any time before step 5; orch). Commit = master just before step 6, freeze = **20261226-170549** (matches master's rows, 4,944 zones, publishable).
-1. `PY -I trainworld/pipeline/freeze.py keep 20261226-170549 "last before the long trips switch"`. It is not marked kept today, and freezes rotate (newest 3 stay).
+1. `PY -I trainworld/pipeline/freeze.py keep 20261226-170549 "last before the long trips switch"`. Done 02:58.
 2. `PY trainworld/tools/ops/snap8800.py <commit> 20261226-170549 --log <scratch>/snap-before.log`: 3 min if that WASM is stored, about 15 if not. This is also what 8800 shows during the landing. Refuses a commit whose sim hasn't passed the full Rust tests.
 3. `PY -I trainworld/pipeline/freeze.py build 20261226-170549 --check --tree C:/Users/anita/projects/maps/.tw-snap --out C:/Users/anita/projects/maps/artifacts/trainworld/riders/20261226-170549-before-switch/dist`: a few min (est.), about 480 MB (packs are hard links; 115 GB free). A check build, can't be published. Keep it until T-7581 landing 19 has compared trips against it.
 
