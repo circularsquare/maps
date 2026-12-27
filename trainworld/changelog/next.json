@@ -3,6 +3,66 @@
   "line": "",
   "items": [
     {
+      "id": "c015",
+      "text": "selecting one track of a double highlights only that track on the map",
+      "edited": null,
+      "hidden": false,
+      "task": null,
+      "by": "agent",
+      "at": "2026-12-27T03:18:40Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
+      "id": "c014",
+      "text": "clicking a platform that trains can't reach no longer takes up to a minute on huge saves",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7778",
+      "by": "agent",
+      "at": "2026-12-27T03:12:21Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
+      "id": "c013",
+      "text": "fixed waypoints sometimes showing in the wrong row with Exact stops on",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7782",
+      "by": "t7782",
+      "at": "2026-12-27T03:12:21Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c012",
+      "text": "nearby cities show their bubbles while a save loads",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7918",
+      "by": "t7918",
+      "at": "2026-12-27T02:56:08Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
+      "id": "c011",
+      "text": "line widths in traffic show sooner when a save opens",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7918",
+      "by": "t7918",
+      "at": "2026-12-27T02:56:08Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
       "id": "c010",
       "text": "clicking a stop is faster on big connected networks when it builds crossovers",
       "edited": null,
