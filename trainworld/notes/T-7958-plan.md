@@ -1,5 +1,8 @@
 # T-7958 plan: the placed-track check also watches height
 
+**Agreed (orchestrator, 12-27), with the check's fixes (T-7958-check.md, simplest, PASS WITH FIXES); these win over the text below.** 1. In the op walk a piece's heights also count as changed on purpose when the op holds an `Op::Node` whose level differs from `net.node_level` at either end of the piece: whole flat pieces raised or lowered send no `Op::Edge`. 2. No new test function: the five ramp cases go into `i3_catches_moved_rails`, plus two rows that must stay quiet, a flat piece raised whole and a dead end lifted to a bridge. 3. If an existing test starts noting an I3, stop and report it with the test's name; no exception, no wider tolerance.
+
+
 Track lead, 2026-12-27, read against master of that afternoon (T-7959 and T-7964 are in). One landing, Sonnet, about 1.5 h. Goal Track 1. No player text, no
 changelog item, no rule row: R3 and R7 already name I3. Nobody but 8800 and dev builds runs the check.
 
