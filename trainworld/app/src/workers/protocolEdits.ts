@@ -249,7 +249,7 @@ export type EditOp =
   | { op: "dropCrossover"; line: number; at: [number, number] }
   /** T-4929, T-4984, T-5175: a shift click on track in the line tool (or "Add waypoint after" on a row): a waypoint on
    * the track in `slot` of piece `edge`, `at` its share of the way along it, optionally pinned to exact `(run, after)` hop
-   * (`TrackApi::add_line_via` / `add_line_via_at`); refused with "ViaRoute" where no route passes it. `dropVia`: the
+   * (`TrackApi::add_line_via` / `add_line_via_at`). An unreachable waypoint leaves the line broken. `dropVia`: the
    * waypoint at `index` among the line's (`line_vias`) taken out; `moveVia`: moved as one edit */
   | { op: "lineVia"; insert?: number; line: number; edge: number; slot: number; at: number; run?: number; after?: number; from?: number; to?: number }
   | { op: "dropVia"; line: number; index: number }

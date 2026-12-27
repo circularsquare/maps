@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {Durak rayının dışına çıkardı.} other {Peron rayının dışına çıkardı.}}",
   "issues.platformStation": "{tram, select, true {Durak başka bir istasyonla çakışıyor.} other {Peron başka bir istasyonla çakışıyor.}}",
   "issues.oneWayReach": "Tek yönlü ray bu istasyonlar arasında ters yöne gidiyor.",
-  "issues.viaRoute": "Bu raydan geçen bir rota yok.",
   "issues.noPlatform": "{line} hattının burada rayında peron yok.",
   "issues.joinFar": "İstasyonlar {distance} içinde birleştirilir.",
   "issues.passageTooLong": "Bir geçit en fazla {distance} uzanır.",

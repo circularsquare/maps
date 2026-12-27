@@ -1755,7 +1755,7 @@ fn t7447_a_load_repair_lays_no_crossover_at_a_dead_end() {
 
 /// The scene above with the long tail, its track joined at `joint`, a station the line never stops at at `beyond`, and
 /// where `second` another crossover on the tail, within the shunt. Trains turn 120 m past the first crossover, which ends
-/// at 2,330 m: a waypoint 1.8 km past it is refused and one 90 m past it is taken.
+/// at 2,330 m: trains need another crossover to reach a waypoint 1.8 km past it.
 fn t7447_a_waypoint_counts_only_where_trains_reach_it() {
     // (a tail jointed past where trains turn is another path than a shunt there, so trains do run on to its end)
     let past_joint = Some(1500.0);
@@ -1814,8 +1814,15 @@ fn t7447_a_waypoint_counts_only_where_trains_reach_it() {
             continue;
         }
         assert!(lines::tail_edges(&a.via_path(0, e, slot, at), 3).is_empty(), "{what}: the hover shows no way");
-        assert_ne!(a.add_line_via(0, e, slot, at), 0, "{what}: no train gets there");
-        assert_eq!(state(&a), before, "{what}: a refused click leaves the line as it was");
+        if beyond.is_some() {
+            assert_eq!(a.add_line_via(0, e, slot, at), 0, "{what}: {}", a.issues());
+            assert!(a.line_broken(0) && a.w.net.line_vias(0).len() == 1);
+            assert_eq!(a.undo(), 0);
+            a.settle_owed();
+        } else {
+            assert_ne!(a.add_line_via(0, e, slot, at), 0, "{what}: no train gets there");
+        }
+        assert_eq!(state(&a), before, "{what}: after undo or refusal");
         // D1: with automatic crossovers the game lays one past it, and trains go there.
         if beyond.is_none() && !second {
             a.set_auto_crossovers(true);

@@ -1400,7 +1400,6 @@
   "issues.tracks": "Questa configurazione dei binari non è valida qui.",
   "issues.tramTrack": "I treni non possono circolare su binari tram.",
   "issues.turnsBackHere": "Nessun percorso trovato che passi da questa stazione in un solo senso.",
-  "issues.viaRoute": "Nessun percorso passa su questo binario.",
   "issues.waterTooLong": "Viadotti e tunnel a cielo aperto non possono attraversare più di {distance} di acqua aperta. Usa un tunnel scavato.",
   "issues.zeroLeg": "Due punti sono nello stesso punto.",
   "junctionInspector.add": "Aggiungi salto di montone",

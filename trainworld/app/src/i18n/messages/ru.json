@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {Остановка окажется вне своего пути.} other {Платформа окажется вне своего пути.}}",
   "issues.platformStation": "{tram, select, true {Остановка наложится на другую станцию.} other {Платформа наложится на другую станцию.}}",
   "issues.oneWayReach": "Односторонний путь между этими станциями ведёт в обратную сторону.",
-  "issues.viaRoute": "Ни один маршрут не проходит по этому пути.",
   "issues.noPlatform": "У {line} здесь нет платформы на её пути.",
   "issues.joinFar": "Станции объединяются в пределах {distance}.",
   "issues.passageTooLong": "Длина перехода не превышает {distance}.",

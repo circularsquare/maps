@@ -1172,7 +1172,11 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
             // Relocate `via` onto whichever live half contains `xy` after crossovers split its original piece.
             let mut relocated = *via;
             let mut best: Option<(f64, u32, f32)> = None;
-            for e in 0..net.edge_count() as u32 {
+            let halves = laid.ops.iter().filter_map(|op| match op {
+                Op::Split { new_edge, .. } => Some(*new_edge),
+                _ => None,
+            });
+            for e in std::iter::once(via.piece).chain(halves) {
                 if !net.edge_ok(e) || net.edge_recs[e as usize].slot_of(via.key).is_none() {
                     continue;
                 }

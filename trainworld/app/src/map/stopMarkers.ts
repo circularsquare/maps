@@ -41,7 +41,7 @@ import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
 import { trackBuilt } from "../game/remove";
 import { stopClick } from "../game/routeFaults";
-import { hasHoverPlatform, hoverPlatform, hoverStop, hoverTier, hoverVia, leavesNoRoute, type PathTarget } from "./lineToolAhead";
+import { currentVia, hasHoverPlatform, hoverPlatform, hoverStop, hoverTier, hoverVia, leavesNoRoute, type PathTarget } from "./lineToolAhead";
 import { pointerRead } from "../workers/oneRead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
@@ -1195,8 +1195,16 @@ export class StopMarkers {
 
   /** What hovering a marker says: a stop's click, then its right click where that does something (T-3109). */
   private words(id: string, side: number | null = null, place = 0): (string | HTMLElement)[] {
-    const lines = this.clickWords(id, side, place);
-    const warning = this.unreachable(id, side, place);
+    return this.withWarning(this.clickWords(id, side, place), this.unreachable(id, side, place));
+  }
+
+  private waypointWords(id: string | null, target: PathTarget | null) {
+    const lines = id === null ? [] : [this.names.get(id) ?? t("stopMarkers.station")];
+    lines.push(t("ferryDraw.addWay"));
+    return this.withWarning(lines, target && this.line && this.canBreak(this.line) ? this.routeWarning(target) : null);
+  }
+
+  private withWarning(lines: string[], warning: string | null) {
     if (!warning) return lines;
     const bad = document.createElement("div");
     bad.className = "bad";
@@ -1205,11 +1213,20 @@ export class StopMarkers {
     return [...lines, bad];
   }
 
+  private canBreak(line: LineInput, id?: string) {
+    const hasStops = id === undefined ? line.stops.length >= 2 : line.stops.some((s) => s !== id);
+    return hasStops && world.peek()?.lineStats[line.id]?.status !== "broken";
+  }
+
+  private routeWarning(target: PathTarget) {
+    return leavesNoRoute(target) ? t(target.what === "viaPath" ? "stopMarkers.breaksLineVia" : "stopMarkers.breaksLine") : null;
+  }
+
   private unreachable(id: string, side: number | null, place: number): string | null {
     const line = this.line;
     if (!line) return null;
     // a line already broken, or with no other station, has no route to lose
-    const running = line.stops.some((s) => s !== id) && world.peek()?.lineStats[line.id]?.status !== "broken";
+    const running = this.canBreak(line, id);
     if (side === null) {
       const hv = hoverTier(line.num, Number(id));
       if (!hv || hv.routed) return null;
@@ -1220,7 +1237,7 @@ export class StopMarkers {
     const p = this.plats.get(id)?.find((q) => q.side === side && q.place === place);
     // only a click that adds or moves a stop: taking one off always works, and "any platform" only widens the choice
     if (!running || !p || p.against || place === ANY_PLACE || (this.platOn(id, p) && !this.platStandsIn(id, p))) return null;
-    return leavesNoRoute(this.platTarget(line.num, id, p)) ? t("stopMarkers.breaksLine") : null;
+    return this.routeWarning(this.platTarget(line.num, id, p));
   }
 
   private clickWords(id: string, side: number | null, place: number): string[] {
@@ -1354,7 +1371,7 @@ export class StopMarkers {
       const overTrack = this.viaTrack(px, py);
       this.map.getCanvas().style.cursor = overTrack ? "pointer" : "crosshair";
       if (this.reasonFor !== null) this.hideTag();
-      if (overTrack) this.showTag(id !== null ? [this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")] : [t("ferryDraw.addWay")], px, py);
+      if (overTrack) this.showTag(this.waypointWords(id, null), px, py);
       else this.hideTag();
       return true;
     }
@@ -1364,23 +1381,23 @@ export class StopMarkers {
     }
     const via = id === null && this.line ? this.viaAt(px, py)?.via ?? null : null;
     const shiftVia = shift && h?.place !== ANY_PLACE && !touchInput.peek() && this.line !== null;
-    const spot = shiftVia && id === null && !via ? this.viaTrack(px, py) : null;
     this.map.getCanvas().style.cursor = via ? "grab" : id ? "pointer" : "crosshair";
     if (id === null) {
       if (this.reasonFor !== null) return true;
       if (via) { this.showTag([t("stopMarkers.removeWaypoint"), t("ferryDraw.dragMove")], px, py); return true; }
-      if (spot && this.line) {
-        this.showTag([t("ferryDraw.addWay")], px, py);
-        return rowAdd ? true : hoverVia(this.line.num, spot);
+    }
+    if (shiftVia && (id === null || this.exact)) {
+      if (this.reasonFor !== null) this.hideTag();
+      const spot = this.viaTrack(px, py);
+      if (spot || id !== null) {
+        if (spot && this.line && !rowAdd) target = hoverVia(this.line.num, spot, () => this.reword());
+        this.showTag(this.waypointWords(id, target), px, py);
+        return target ?? true;
       }
+    }
+    if (id === null) {
       this.hideTag();
       return false;
-    }
-    if (shiftVia && this.exact) {
-      if (this.reasonFor !== null) this.hideTag();
-      this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")], px, py);
-      const viaSpot = this.viaTrack(px, py);
-      return viaSpot && this.line && !rowAdd ? hoverVia(this.line.num, viaSpot) : true;
     }
     if (rowAdd?.kind === "stop" && !NO_CLICK_TIERS.has(this.tierOf(id))) {
       if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
@@ -1411,12 +1428,15 @@ export class StopMarkers {
     return target ?? true;
   }
 
-  /** An answer for the tag up over station `id` is in: its words again. */
-  private reword(id: string) {
+  private reword(id?: string) {
     const p = this.pointer;
     if (!p || this.reasonFor !== null || this.tag.style.display === "none") return;
     const h = this.hit(p.px, p.py);
-    if (h?.id === id) this.showTag(this.words(id, h.side, h.place), p.px, p.py);
+    // The pointer may have moved along the same track while its one read was in flight.
+    const via = currentVia();
+    if (via) {
+      if (via.line === this.line?.num) this.showTag(this.waypointWords(h?.id ?? null, via), p.px, p.py);
+    } else if (h && h.id === id) this.showTag(this.words(id, h.side, h.place), p.px, p.py);
   }
 
   /** A click on the marker of station `id`: the stop added or taken out; with Shift held (T-3711) added as a stop

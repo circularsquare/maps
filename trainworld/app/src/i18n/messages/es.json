@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {La parada quedaría fuera de su vía.} other {El andén quedaría fuera de su vía.}}",
   "issues.platformStation": "{tram, select, true {La parada se superpondría con otra estación.} other {El andén se superpondría con otra estación.}}",
   "issues.oneWayReach": "La vía de sentido único va en dirección contraria entre estas estaciones.",
-  "issues.viaRoute": "Ninguna ruta pasa por esta vía.",
   "issues.noPlatform": "{line} no tiene andén en su vía aquí.",
   "issues.joinFar": "Las estaciones se unen hasta a {distance}.",
   "issues.passageTooLong": "Un pasillo alcanza como máximo {distance}.",

@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {停留場が線路から外れてしまいます。} other {ホームが線路から外れてしまいます。}}",
   "issues.platformStation": "{tram, select, true {停留場が別の駅と重なります。} other {ホームが別の駅と重なります。}}",
   "issues.oneWayReach": "この駅間では一方通行の線路が逆向きになっています。",
-  "issues.viaRoute": "この線路を通る経路がありません。",
   "issues.noPlatform": "{line}が走る線路にホームがありません。",
   "issues.joinFar": "駅同士を統合できるのは{distance}以内です。",
   "issues.passageTooLong": "連絡通路の長さは最大{distance}までです。",

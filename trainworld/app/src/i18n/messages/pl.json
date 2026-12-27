@@ -1402,7 +1402,6 @@
   "issues.tracks": "Taki układ torów jest tu nieprawidłowy.",
   "issues.tramTrack": "Pociągi nie mogą jeździć po torze tramwajowym.",
   "issues.turnsBackHere": "Nie znaleziono trasy, która przejeżdża przez tę stację w jednym kierunku.",
-  "issues.viaRoute": "Żadna trasa nie przechodzi przez ten tor.",
   "issues.waterTooLong": "Wiadukty i tunele odkrywkowe nie mogą przekraczać więcej niż {distance} otwartej wody. Użyj tunelu drążonego.",
   "issues.zeroLeg": "Dwa punkty są w tym samym miejscu.",
   "junctionInspector.add": "Dodaj skrzyżowanie bezkolizyjne",

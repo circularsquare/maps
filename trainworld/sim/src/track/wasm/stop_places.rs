@@ -320,48 +320,64 @@ impl TrackApi {
     /// the stop may be a second one at its platform.
     fn try_place(&mut self, id: u32, line: &LineData, after: bool) -> Result<u32, PlatReach> {
         use crossovers::EditKind::Add;
+        if self.refuse_place() {
+            return Err(PlatReach::NoRoute);
+        }
+        if after { self.commit_order(id, line.clone(), vec![], Add, true, false) } else { self.commit_line(id, line.clone(), vec![], Add, false) }
+    }
+
+    pub(super) fn refuse_place(&mut self) -> bool {
         #[cfg(test)]
         if REFUSE_PLACES.get() > 0 {
             REFUSE_PLACES.set(REFUSE_PLACES.get() - 1);
             if let Some(dry) = self.dry.as_mut() {
                 dry.tried = true;
             }
-            return Err(PlatReach::NoRoute);
+            return true;
         }
-        if after { self.commit_order(id, line.clone(), vec![], Add, true, false) } else { self.commit_line(id, line.clone(), vec![], Add, false) }
+        false
     }
 
     /// Whether a place just tried is the answer: the line runs there, or needs crossovers offered or money.
-    fn place_stands(&self, res: &Result<u32, PlatReach>) -> bool {
-        matches!(res, Ok(0)) || self.crossover_offer.is_some() || self.money_short.is_some()
+    pub(super) fn place_stands(&self, res: &Result<u32, PlatReach>) -> bool {
+        // A deferred detour offer can belong to the preceding edit. Only this trial can ask for crossovers.
+        res.is_ok_and(|r| r == 0 || self.money_short.is_some() || self.issues.iter().any(|i| matches!(i, Issue::NeedCrossovers { .. })))
     }
 
-    /// Puts a stop on line `id`: `first` is the line with it in its quickest place. On a running line, a place that can't
-    /// be built is left out for the `next` quickest, unless `more` is false; where none of `STOP_PLACES_MAX` can, the stop
-    /// goes in at the first without a route, as `finish_line_edit` does for any stop edit.
-    pub(super) fn put_stop(&mut self, id: u32, first: LineData, after: bool, more: bool, next: impl Fn(&mut Self, &[Runs]) -> Option<LineData>) -> u32 {
-        use crossovers::EditKind::Add;
-        let more = more && !self.w.net.line_path(id).is_empty();
-        let res = self.try_place(id, &first, after);
+    /// A failed trial leaves no edits behind. Keep the first answer and its memo if no later place works.
+    pub(super) fn try_places<T, K>(
+        &mut self, first: T, more: bool, key: impl Fn(&T) -> K,
+        attempt: impl Fn(&mut Self, &T) -> Result<u32, PlatReach>,
+        next: impl Fn(&mut Self, &[K]) -> Option<T>,
+    ) -> (T, Result<u32, PlatReach>) {
+        let res = attempt(self, &first);
         if more && !self.place_stands(&res) {
             let (issues, memo) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.w.stop_memo));
-            let mut left_out = vec![first.runs.clone()];
+            let mut left_out = vec![key(&first)];
             while left_out.len() < crate::track::params::STOP_PLACES_MAX {
-                let Some(line) = next(self, &left_out) else { break };
+                let Some(place) = next(self, &left_out) else { break };
                 self.issues.clear();
-                let res = self.try_place(id, &line, after);
+                let res = attempt(self, &place);
                 if self.place_stands(&res) {
-                    return self.finish_line_edit(id, line, after, false, Add, res);
+                    return (place, res);
                 }
-                left_out.push(line.runs);
+                left_out.push(key(&place));
             }
             self.issues = issues;
             self.w.stop_memo = memo;
+        }
+        (first, res)
+    }
+
+    pub(super) fn put_stop(&mut self, id: u32, first: LineData, after: bool, more: bool, next: impl Fn(&mut Self, &[Runs]) -> Option<LineData>) -> u32 {
+        let more = more && !self.w.net.line_path(id).is_empty();
+        let (line, res) = self.try_places(first, more, |d| d.runs.clone(), |a, d| a.try_place(id, d, after), next);
+        if more && !self.place_stands(&res) {
             if let Some((_, Ok(pick))) = &mut self.w.stop_memo.pick {
-                pick.retried |= pick.line == first;
+                pick.retried |= pick.line == line;
             }
         }
-        self.finish_line_edit(id, first, after, false, Add, res)
+        self.finish_line_edit(id, line, after, false, crossovers::EditKind::Add, res)
     }
 
     /// `add_stop`: puts `station` in its quickest place (`best_runs`, `put_stop`).

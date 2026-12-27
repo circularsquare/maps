@@ -1338,11 +1338,12 @@ running line's trains stop at then wins over one they do; then the nearest.
   station drawn under the pointer is still a stop click) the tag says "Add waypoint", and a click puts a waypoint on the one track
   under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping.
   Shift over track (or over a circle or marker in exact mode) previews the same track-by-track band from a dry `add_line_via` (`via_path`), using the first spot hovered
-  on that track of the piece. On touch, the
+  on that track of the piece. If the click would leave a running line without a route, the tag warns in red that
+  the waypoint is unreachable. On touch, the
   **Waypoint** button beside Loop in the editing bar arms the next tap on a track, or holding a finger 500 ms on a track
   places one. It waits its turn among the stop edits. The worker keeps the route through the stops that passes it at least cost;
-  a refusal says "No route passes this track." (no route passes it, or the stretch holds 4 already), or the worker's own
-  reason, in the notice and, red, in the tag at the click for four seconds in place of "Add waypoint" (T-5237; a refused
+  an unreachable waypoint stays on the map and the line shows as broken. The reason for a refusal appears
+  in the notice and, red, in the tag at the click for four seconds in place of "Add waypoint" (T-5237; a refused
   removal or move too). Each waypoint is a dot in the
   line's colour on its track, at its share along the track as drawn (`map/stopMarkers.ts` `placeVias`); over it the tag says
   "Click to remove the waypoint" and "Drag to move". A click or tap takes it out (the dot goes at once, the route is made again

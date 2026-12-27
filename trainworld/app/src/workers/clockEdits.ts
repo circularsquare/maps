@@ -515,13 +515,12 @@ function applyInner(op: EditOp): Applied {
       const r = op.after !== undefined
         ? a.add_line_via_at(op.line, op.edge, op.slot, op.at, op.run ?? 0, op.after, op.from ?? -1, op.to ?? -1, op.insert)
         : a.add_line_via(op.line, op.edge, op.slot, op.at);
-      const k = r === 0 ? "" : a.issue_kinds();
-      return k.includes("NeedCrossovers:") || k.includes("NoRoomForCrossovers:") ? { r } : refusedAs(r, viaWhy);
+      return { r };
     }
     case "dropVia":
-      return refusedAs(a.drop_line_via(op.line, op.index), viaWhy);
+      return { r: a.drop_line_via(op.line, op.index) };
     case "moveVia":
-      return refusedAs(a.move_line_via(op.line, op.index, op.edge, op.slot, op.at), viaWhy);
+      return { r: a.move_line_via(op.line, op.index, op.edge, op.slot, op.at) };
     case "turnEnd":
       return { r: a.turn_end(op.line, op.station) };
     case "openLoop":
@@ -753,13 +752,6 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
 // Reserved by lines.rs so neither result can be mistaken for a placement refusal.
 export const FOLD_SPLIT = 0xffffffff;
 const STOP_NOOP = 0xfffffffe;
-
-/** T-4929: why a lineVia or dropVia was refused: "ViaRoute" where the line has no route through the waypoint, else the track
- * model's own reason (a one-track stop the new route would pass, `OneTrackStop`) */
-function viaWhy(): string[] {
-  const own = issues().filter((i) => !i.startsWith("LinePath"));
-  return own.length ? own : ["ViaRoute"];
-}
 
 export function issues(): string[] {
   return cs.api!.issue_kinds().split("\n").filter(Boolean);

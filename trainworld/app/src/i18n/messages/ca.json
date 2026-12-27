@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {La parada quedaria fora de la seva via.} other {L’andana quedaria fora de la seva via.}}",
   "issues.platformStation": "{tram, select, true {La parada es superposaria amb una altra estació.} other {L’andana es superposaria amb una altra estació.}}",
   "issues.oneWayReach": "La via de sentit únic va en direcció contrària entre aquestes estacions.",
-  "issues.viaRoute": "Cap ruta passa per aquesta via.",
   "issues.noPlatform": "{line} no té andana a la seva via aquí.",
   "issues.joinFar": "Les estacions s’uneixen dins de {distance}.",
   "issues.passageTooLong": "Un passadís arriba com a màxim a {distance}.",

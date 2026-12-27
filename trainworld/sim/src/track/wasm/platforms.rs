@@ -1312,8 +1312,7 @@ impl TrackApi {
     /// Keep the player's order even when neither it nor the automatic order has a route.
     pub(super) fn finish_line_edit(&mut self, id: u32, mut d: LineData, allow_dup: bool, keep_kind: bool, kind: EditKind, res: Result<u32, PlatReach>) -> u32 {
         match res {
-            Ok(0) => 0,
-            Ok(code) if self.crossover_offer.is_some() || self.money_short.is_some() => code,
+            Ok(code) if self.place_stands(&res) => code,
             Ok(code) if self.issues.iter().any(|i| matches!(
                 i,
                 Issue::NoSuchLine { .. }

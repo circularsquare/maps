@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {The stop would be left off its track.} other {The platform would be left off its track.}}",
   "issues.platformStation": "{tram, select, true {The stop would overlap another station.} other {The platform would overlap another station.}}",
   "issues.oneWayReach": "One-way track runs the wrong way between these stations.",
-  "issues.viaRoute": "No route passes this track.",
   "issues.noPlatform": "{line} has no platform on its track here.",
   "issues.joinFar": "Stations join within {distance}.",
   "issues.passageTooLong": "A passage reaches at most {distance}.",

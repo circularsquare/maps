@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {電車站會脫離原本的軌道。} other {月台會脫離原本的軌道。}}",
   "issues.platformStation": "{tram, select, true {停靠站會與另一車站重疊。} other {月台會與另一車站重疊。}}",
   "issues.oneWayReach": "這兩座車站之間的單向軌道方向相反。",
-  "issues.viaRoute": "沒有路徑經過這條軌道。",
   "issues.noPlatform": "{line}在軌道上的這裡沒有月台。",
   "issues.joinFar": "車站需在{distance}以內才能合併。",
   "issues.passageTooLong": "轉乘通道最長為{distance}。",

@@ -71,7 +71,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   LinePath: () => t("issues.linePath"),
   InsertStop: () => t("issues.insertStop"),
   DropStop: () => t("issues.dropStop"),
-  ViaRoute: () => t("issues.viaRoute"),
+  ViaFull: () => t("issues.viaFull"),
   LineSchedule: () => t("issues.lineSchedule"),
   StationCurveTight: () => t("issues.stationCurveTight"),
   PointOnCrossover: () => t("issues.pointOnCrossover"),

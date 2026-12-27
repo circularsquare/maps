@@ -1400,7 +1400,6 @@
   "issues.tracks": "That track layout isn't valid here.",
   "issues.tramTrack": "Trains can't run on tram track.",
   "issues.turnsBackHere": "Can't find a route that passes this station one way.",
-  "issues.viaRoute": "No route passes this track.",
   "issues.waterTooLong": "Viaducts and cut and cover tunnels cannot cross more than {distance} of open water. Use a bored tunnel.",
   "issues.zeroLeg": "Two points are in the same place.",
   "junctionInspector.add": "Add a flyover",

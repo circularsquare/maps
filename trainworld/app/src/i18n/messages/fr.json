@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {L’arrêt ne serait plus sur sa voie.} other {Le quai ne serait plus sur sa voie.}}",
   "issues.platformStation": "{tram, select, true {L’arrêt chevaucherait une autre station.} other {Le quai chevaucherait une autre station.}}",
   "issues.oneWayReach": "La voie à sens unique va dans le mauvais sens entre ces stations.",
-  "issues.viaRoute": "Aucun itinéraire ne passe par cette voie.",
   "issues.noPlatform": "{line} n’a pas de quai sur sa voie ici.",
   "issues.joinFar": "Les stations se joignent jusqu’à {distance}.",
   "issues.passageTooLong": "Un couloir atteint au plus {distance}.",

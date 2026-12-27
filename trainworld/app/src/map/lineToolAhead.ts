@@ -58,11 +58,15 @@ function askPath(target: PathTarget, landed?: (data: Float64Array | null) => voi
 }
 
 export function hoverStop(line: number, station: number, landed?: () => void) {
-  return askPath({ what: "clickPath", line, station }, landed ? () => landed() : undefined);
+  return askPath({ what: "clickPath", line, station }, landed);
 }
 
-export function hoverVia(line: number, spot: { edge: number; slot: number; at: number }) {
-  return askPath({ what: "viaPath", line, ...spot });
+export function hoverVia(line: number, spot: { edge: number; slot: number; at: number }, landed: () => void) {
+  return askPath({ what: "viaPath", line, ...spot }, landed);
+}
+
+export function currentVia() {
+  return current?.what === "viaPath" ? current : null;
 }
 
 export function hoverPlatform(target: PathTarget, landed?: (data: Float64Array | null) => void) {

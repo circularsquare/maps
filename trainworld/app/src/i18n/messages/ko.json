@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {정류장이 선로에서 벗어나게 돼요.} other {승강장이 선로에서 벗어나게 돼요.}}",
   "issues.platformStation": "{tram, select, true {정류장이 다른 역과 겹칩니다.} other {승강장이 다른 역과 겹칩니다.}}",
   "issues.oneWayReach": "이 역들 사이의 일방통행 선로가 반대 방향이에요.",
-  "issues.viaRoute": "이 선로를 지나는 경로가 없어요.",
   "issues.noPlatform": "{line}이(가) 지나는 선로에 여기 승강장이 없어요.",
   "issues.joinFar": "역은 {distance} 이내에서 통합할 수 있어요.",
   "issues.passageTooLong": "통로는 최대 {distance}까지만 연결돼요.",

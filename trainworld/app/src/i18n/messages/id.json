@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {Perhentian akan terlepas dari relnya.} other {Peron akan terlepas dari relnya.}}",
   "issues.platformStation": "{tram, select, true {Perhentian akan tumpang tindih dengan stasiun lain.} other {Peron akan tumpang tindih dengan stasiun lain.}}",
   "issues.oneWayReach": "Rel satu arah mengarah sebaliknya di antara stasiun-stasiun ini.",
-  "issues.viaRoute": "Tidak ada rute yang melewati rel ini.",
   "issues.noPlatform": "{line} tidak memiliki peron di relnya di sini.",
   "issues.joinFar": "Stasiun dapat digabung dalam jarak {distance}.",
   "issues.passageTooLong": "Lorong menjangkau paling jauh {distance}.",

@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {电车站会脱离其轨道。} other {站台会脱离其轨道。}}",
   "issues.platformStation": "{tram, select, true {停靠站会与另一车站重叠。} other {站台会与另一车站重叠。}}",
   "issues.oneWayReach": "这两座车站之间的单向轨道方向相反。",
-  "issues.viaRoute": "没有路线经过这条轨道。",
   "issues.noPlatform": "{line}在其轨道此处没有站台。",
   "issues.joinFar": "车站合并距离需在{distance}以内。",
   "issues.passageTooLong": "换乘通道最长为{distance}。",

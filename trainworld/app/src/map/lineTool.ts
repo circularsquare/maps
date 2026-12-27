@@ -252,7 +252,7 @@ export function moveVia(tk: Tools, index: number, at: { edge: number; slot: numb
  * worker had none), so the tag there no longer offers "Add waypoint"; an offer of crossovers asks instead */
 function viaRefused(tk: Tools, op: EditOp, a: EditAnswer) {
   if (a.crossoverOffer) return;
-  const why = a.issues.length ? refusalText(op, a.issues) : tr("issues.viaRoute");
+  const why = a.issues.length ? refusalText(op, a.issues) : tr("tools.stopFailed");
   if (!a.issues.length) say(why, true);
   tk.stops?.refuseAt(why);
 }

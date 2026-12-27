@@ -3809,7 +3809,6 @@
   "issues.platformOffTrack": "{tram, select, true {A parada ficaria fora da sua via.} other {A plataforma ficaria fora da sua via.}}",
   "issues.platformStation": "{tram, select, true {A parada se sobreporia a outra estação.} other {A plataforma se sobreporia a outra estação.}}",
   "issues.oneWayReach": "A via de sentido único segue na direção errada entre estas estações.",
-  "issues.viaRoute": "Nenhuma rota passa por esta via.",
   "issues.noPlatform": "{line} não tem plataforma em sua via aqui.",
   "issues.joinFar": "Estações se unem até {distance}.",
   "issues.passageTooLong": "Um corredor alcança no máximo {distance}.",

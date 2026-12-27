@@ -39,7 +39,7 @@ fn t6910_via_path_is_the_click() {
     let y = node(&mut a.w, 4000.0, 20000.0, 0);
     let apart = single_edge(&mut a.w, x, y, &[]);
     let before = a.w.net.line_path(l).to_vec();
-    assert_eq!(a.via_path(l, apart, 0, 0.5), [3.0, -1.0, -1.0]);
+    assert!(lines::tail_edges(&a.via_path(l, apart, 0, 0.5), 3).is_empty());
     let hover = a.via_path(l, far, 0, 0.5);
     assert!(lines::tail_edges(&hover, 3).contains(&(far as f64)));
     assert!(a.line_vias(l).is_empty());
@@ -49,7 +49,43 @@ fn t6910_via_path_is_the_click() {
     let edges = lines::drawn_edges(&a.w.net, l, &a.w.net.line_data(l).unwrap());
     assert_eq!(lines::tail_edges(&hover, 3), edges.into_iter().map(f64::from).collect::<Vec<_>>().as_slice());
     assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[l]).as_slice());
-    assert_ne!(a.add_line_via(l, apart, 0, 0.5), 0);
+    assert_eq!(a.add_line_via(l, apart, 0, 0.5), 0, "{}", a.issues());
+    assert!(a.line_broken(l) && a.w.net.line_path(l).is_empty());
+    assert!(a.w.net.line_vias(l).iter().any(|v| v.piece == apart));
+    assert_eq!(a.undo(), 0);
+    assert!(!a.line_broken(l));
+    assert_eq!(a.move_line_via(l, 0, apart, 0, 0.5), 0);
+    assert!(a.line_broken(l));
+    assert_eq!(a.w.net.line_vias(l)[0].piece, apart);
+    assert_eq!(a.move_line_via(l, 0, far, 0, 0.5), 0);
+    assert!(!a.line_broken(l));
+    use test_util::{ends, free, scenes::piece_near};
+    for (kind, y, why) in [(TrackKind::Tram, 22000.0, "TramTrack"), (TrackKind::Busway, 24000.0, "LinePath")] {
+        a.set_route_kind(kind as u8);
+        assert_eq!(a.add_route(&ends(free(0.0, y), free(4000.0, y)), &[], 2, false), 0, "{}", a.issues());
+        let edge = piece_near(&a, 2000.0, y);
+        let before = a.w.net.line_data(l);
+        assert_ne!(a.add_line_via(l, edge, 0, 0.5), 0);
+        assert_eq!(a.issue_kinds(), why);
+        assert_eq!(a.w.net.line_data(l), before);
+    }
+}
+
+#[test]
+fn t7727_a_waypoint_takes_a_place_it_can_build() {
+    for refused in [0, 1, usize::MAX] {
+        let (mut a, l, _, far, _) = single_bypass_line();
+        stop_places::REFUSE_PLACES.set(refused);
+        let hover = a.via_path(l, far, 0, 0.5);
+        assert_eq!(stop_places::REFUSE_PLACES.replace(refused), refused.saturating_sub(2));
+        let code = a.add_line_via(l, far, 0, 0.5);
+        stop_places::REFUSE_PLACES.set(0);
+        assert_eq!(code, 0, "{}", a.issues());
+        a.settle_owed();
+        assert_eq!(a.line_broken(l), refused > 1, "refused {refused}, vias {:?}", a.w.net.line_vias(l));
+        assert_eq!(a.w.net.line_vias(l)[0].run, u8::from(refused == 1));
+        assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[l]));
+    }
 }
 
 fn detour_leg(t: &TrackApi, n: u32, middle: u32) -> u32 {
@@ -361,6 +397,8 @@ fn one_way_bypass_routes_matching_direction_only_and_never_loops() {
     assert_ne!(a.add_line_via_at(l, far, 0, 0.5, 0, 0, -1, -1, None), 0, "wrong-way 1-way bypass refused on run 0");
     assert!(a.w.net.line_vias(l).is_empty());
 
+    assert_eq!(a.issue_kinds(), "OneWayReach");
+
     // Unpinned `add_line_via` searches both forward and return hops and binds to `run = 1`.
     assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_vias(l).len(), 1);
@@ -450,7 +488,7 @@ fn a_waypoint_on_double_track_stores_a_joined_return() {
 }
 
 /// T-6022 Guard C: an unreachable waypoint stays in `line_vias` and leaves the line broken instead of vanishing;
-/// adding a waypoint or stop that cannot honour it is refused; dropping one of two unreachable waypoints on a broken
+/// adding another keeps the line broken. Dropping one of two unreachable waypoints on a broken
 /// line succeeds (R35).
 #[test]
 fn t6022_unreachable_waypoint_breaks_line() {
@@ -495,7 +533,6 @@ fn t6022_unreachable_waypoint_breaks_line() {
     assert!(a.w.net.line_vias(l).is_empty());
     assert!(!a.line_broken(l) && !on(&a, l, far), "line runs direct again");
 
-    // Two unreachable waypoints: adding another on the broken line is refused, and dropping one of two returns 0.
     assert_eq!(a.set_edges_oneway(&detour_edges, &[1, 1, 1]), 0, "{}", a.issues());
     assert_eq!(a.add_line_via(l, far, 0, 0.25), 0, "{}", a.issues());
     assert_eq!(a.add_line_via(l, far, 0, 0.75), 0, "{}", a.issues());
@@ -506,7 +543,11 @@ fn t6022_unreachable_waypoint_breaks_line() {
 
     let vias_before = a.w.net.line_vias(l).to_vec();
     let runs_before = a.w.net.line_runs(l).clone();
-    assert_ne!(a.add_line_via(l, far, 0, 0.5), 0, "adding waypoint on unreachable bypass is refused");
+    assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    assert_eq!(a.w.net.line_vias(l).len(), 3);
+    assert_eq!(a.w.net.line_runs(l), &runs_before);
+    assert_eq!(a.undo(), 0);
     assert_eq!(a.w.net.line_vias(l), vias_before.as_slice());
     assert_eq!(a.w.net.line_runs(l), &runs_before);
 
