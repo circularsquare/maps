@@ -1,6 +1,6 @@
 # T-7883: cable cars as a kind of track, stage 1 of 6
 
-Written 12-27 by reading master b289283db; nothing was run. Design: notes/T-7883-track-design.md. Built after landing 4; claims marked **(after T-7928)** name code that landing rewrites: look them up again before the build.
+Written 12-27 by reading master b289283db; nothing was run. Checked 12-27 (notes/T-7883-check.md): the simplest model; its fixes are folded in, and its one reason to fail, the two new rule rows against goal Track 8, waits for Anita. Design: notes/T-7883-track-design.md. Built after landing 4; claims marked **(after T-7928)** name code that landing rewrites: look them up again before the build.
 
 **The rule:** a cable is two tracks, one each way, its cabins go round from one to the other at an end station, and they wait for nothing. Everything else is as on train track.
 
@@ -12,7 +12,7 @@ Written 12-27 by reading master b289283db; nothing was run. Design: notes/T-7883
 4. **Nothing gives the 12 s floor today**: the only limit is 1,000 vehicles a line (world/settle.rs:222). Step 5 makes both one number.
 5. **A 20 m ramp slows cabins**: a ramp's limit is 0.8 km/h a metre, so 16 km/h. At 27 m a level they keep 21.6. The row says aim 27, shortest 20.
 6. **Already done:** `crush()` reads `car_crush` (service.rs:466), so a 10-rider cabin needs only its row.
-7. TASKS.md:399 says "its ends need not be stations". A line always ends at stations; the cable itself may run on past the last one, bare. That works and stays allowed.
+7. A line always ends at stations; the cable itself may run on past the last one, bare. That works and stays allowed.
 
 ## The turn, place by place
 A to B and back on one cable: out on track 1, round at B, back on track 2, round at A.
@@ -58,8 +58,8 @@ A to B and back on one cable: out on track 1, round at B, back on track 2, round
 8. **Crossings**: `find_crossings` (net/derive.rs:647) calls a hit Flat only where neither piece is a ring, else Bad. `crossing_issue` then answers `FlatCrossing`, whose words fit; `Crossing` talks about ramps. A cable crossing itself or another cable is covered.
    `flat_spans` reads levels, never kinds, so track drawn over a cable ramps over it and a cable over track, as they are.
 9. **Levels**: `lowest_level: Lv::of(1)`; `check_edge` 271 already takes any value. bridges.rs needs nothing: `raise_end` and `bridged` act on ground level only, and `shaped` goes up first from +1. Its second try goes down to 0, which `check_edge` refuses.
-10. **Water**: `WATER_SPAN_MAX` becomes the column `water_span_m`, 30,000 and 1,000. Readers: validate.rs 290, 367, 368, no others. Joined pieces share a kind, so the first piece's value serves the walk.
-11. **Tables**: `trackSpecs.ts` regenerated (`write_track_specs`), `FLEET_ROWS` row 9, `fleetCable` in saveFile.ts `FLEET_FIELDS` (clockPanic.ts:210 compares the two lengths), readers of a line's type in the app **(after T-7928)**.
+10. **Water**: `WATER_SPAN_MAX` becomes the column `water_span_m`, 30,000 and 1,000. The constant stays, as the value of the rail rows: wiki/water.md reads it. Readers in the code: validate.rs 290, 367, 368, no others. Joined pieces share a kind, so the first piece's value serves the walk.
+11. **Tables**: `trackSpecs.ts` regenerated (`write_track_specs`), `FLEET_ROWS` row 9 (`vehicle: 1`, so the blueprint's cost list counts cabins as train cars, as for monorail), `fleetCable` in saveFile.ts `FLEET_FIELDS` (clockPanic.ts:210 compares the two lengths), readers of a line's type in the app **(after T-7928)**.
 
 | Row | Values |
 |---|---|
@@ -84,6 +84,10 @@ A to B and back on one cable: out on track 1, round at B, back on track 2, round
 - **Goals**: none further away now, since nobody can draw one. **Before stage 4 Anita must word two**, quoted: "A track you draw is refused only in these cases" (Track 4) has no line for crossing a cable on its level, for a branch off one, or for 1 km of water ("more than 30 km of open water"). Track 8 wants fewer rules; this adds two.
 
 ## Track rule rows (Anita's OK, `--rules-ok`; the next free numbers)
+**They go against goal Track 8**, which wants the list 30% shorter than the 118 rules of 12-15: 106 rows today, 83 or so wanted, 108 with these. **Tried first: putting the cable into rows that exist, by its kind's own values, as monorail went into R109.** That works for what a cable joins (R109), its curves (R108) and its levels, and not for these two:
+- *The turn.* No row's value says which track a train leaves on. Today it is the one it stands on, and a cable's cabin leaves on the other. Two ways round it were looked at. A real loop of track laid at each end would follow the balloon rules, but the game would have to lay a 2 m curve at every end and take it away again when the cable is drawn on. One track in the simulation drawn as two is what Anita turned down on 12-26.
+- *The crossing.* R10 gives every other pair of kinds a flat crossing where trains wait for each other. A cabin waits for nothing, so a flat crossing would have trains and cabins pass through each other, which she asked not to have (12-26).
+One sentence for both would still count as two by the goal's own words, so they stay two plain rows.
 - "A cable is always two tracks, one each way, and a cabin goes round onto the other track at the station ending its line." (24 words) Test 1.
 - "No other track crosses a cable on its own level, and none branches off one." (15 words) Test 2.
 - R109 already says any other kind joins only its own; its three params.rs tests gain the cable and lose nothing.
@@ -92,7 +96,7 @@ A to B and back on one cable: out on track 1, round at B, back on track 2, round
 1. `t7883_cabins_go_round_at_both_ends` (wasm/tests/fleet_tests.rs). One cable, two stations, a cabin every 12 s. Three shapes in one table: stations inside the piece with cable running past, stations at the piece's ends, and an end station where two pieces meet.
    Each: no issue, no crossover before or after a Terminal is asked for, run 2 is run 1's partner tracks backward, round trip is both runs plus 120 s, cabins are round trip / 12 rounded up, a headway of 5 s runs as 12, no capacity row names the line, and it saves and loads the same.
 2. `t7883_what_a_cable_refuses` (wasm/edit_table_tests.rs, as a table): a third track, one track, a way set, a branch at a point and a planned branch mid-piece, a second line, ground level, 1.2 km of water, and train track across it on its level. Allowed: the same crossing a level up, both ways round.
-3. Extended: `t4483_monorail_starts_at_ground` (each kind's lowest level), `t4484_on_sight_and_ramps_are_row_values`, the type row table at fleet_tests.rs:421 **(after T-7928)**.
+3. Extended: `t4483_monorail_starts_at_ground` (each kind's lowest level), `t4484_on_sight_and_ramps_are_row_values`, the type row table at fleet_tests.rs:421 **(after T-7928)**, `t7691_a_lines_type_follows_its_stops_and_fast` (family 4), and `t7299_owned_fleets_replace_all_counts`, whose lists of 9 become 10 (one more fleet, no other expected number changes).
 
 Both new tests are named by the new rows, so the count of unnamed ones doesn't rise. Run `agent_cargo.py test write_track_specs --ignored`, then `test --full` once plain and once with `--next`; typecheck; `node trainworld/checks/held-saves.mjs --new <the tree's WASM>` (put master's result here at launch); `edit-work.mjs <tree> --saves typical` once, since the router's guard and the edge checks run on every edit. No game run: nothing to see.
 

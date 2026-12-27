@@ -25,7 +25,8 @@ players, and how a mode is picked. This session owns the design and the plan and
 1. (12-27, holds nothing up) With T-7981 the track bar has two gears: Modes, right after the mode icons, and today's
    Advanced at the bar's end. My pick: Advanced gets a sliders icon. Until she answers both stay gears.
 
-2. (12-27, before T-7883 lands) Her OK for two new track rules: a cable is always two tracks, one each way, and a cabin
+2. (12-27, before T-7883 lands) Her OK for two new track rules, which go against her goal Track 8 (106 rules now, about 83
+   wanted, 108 with these; no existing row can hold them, see the plan): a cable is always two tracks, one each way, and a cabin
    goes round onto the other at the end station; no other track crosses a cable on its own level or branches off one.
 3. (before cable stage 4, not now) Goal Track 4, the list of when drawn track is refused, needs a line for each of: crossing
    a cable on its level, a branch off a cable, a cable over more than 1 km of water.
@@ -64,7 +65,7 @@ brings each next landing with its plan, its check and its files.
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Every plan below is written unless marked. Checked 12-27, fixes in: T-7979 to T-7984, T-7930. Not yet: T-7883.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Every plan below is written unless marked. All checked 12-27, fixes in; T-7883 also waits for question 2. T-7984 and T-7930 get a second check against landing 4's code.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
