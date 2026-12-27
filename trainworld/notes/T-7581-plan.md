@@ -255,13 +255,16 @@ Landing 19, T-8004. Checked 12-27 (notes/T-8004-check.md): the simplest way, wit
 
 **The question**: how many of the lines that lose riders to the new trips earn as much as before under the new rules, and which lines and players are worse off?
 
-**Three runs a save**, an ordinary weekday, by T-7995's probe and tables:
+**Four runs a save**, an ordinary weekday, by T-7995's probe and tables:
 
 | Run | Trips | Rules | When |
 |---|---|---|---|
 | A | old | today's | **before the trips switch lands**; with T-7995's builder since 12-27 |
 | B | new | today's | with C, from one build |
 | C | new | next | when the switch, landing 7, T-7996 and T-7997 are on master |
+| D | new | next, with the lines switched that the load question offers | in the same page as C, right after it |
+
+**D, added 12-27.** Hers: "comparisons not very useful until everything (converting track to metro, new running costs, new demand to some extent) is swapepd out". By T-7985's yes if it is in, otherwise by one `lineType` edit a line under its rule; then wait for the final figures and probe again. It shows riders, share of trips by rail and profit when a player takes the offer (notes/T-7581-transit-share.md). D changes nothing in the comparison of B and C below, and the numbers are still turned on C.
 
 **A can't be made afterwards.** The probe reads the game's own modules, which only a dev server serves, so a kept production build of the old game doesn't answer it, and a dev server on the old commit would read today's shared packs. If a landing between A and the switch moves trips (its figure diff says so), A is run again just before the switch.
 
