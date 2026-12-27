@@ -11,7 +11,7 @@ The game is at https://anita.garden/trainsworld/ (the old /trainworld/ redirects
 
 Before launch
 - [ ] Add link preview tags and a 1200x600 `preview.png` to `trainworld/app/index.html` (the source deploy copies). The live page has none today, so a shared link shows only "trainsworld". Section 4.1.
-- [ ] Add a Cloudflare Cache Rule so `anita.garden/trainsworld/assets/*` is cached. The .wasm and .json files skip Cloudflare's cache today and come from GitHub Pages on every visit (about 3 MB each); 100k visitors would be about 300 GB against Pages' 100 GB a month. Section 5.2.
+- [x] (seen working 2026-12-27) Add a Cloudflare Cache Rule so `anita.garden/trainsworld/assets/*` is cached. The .wasm and .json files skip Cloudflare's cache today and come from GitHub Pages on every visit (about 3 MB each); 100k visitors would be about 300 GB against Pages' 100 GB a month. Section 5.2.
 - [ ] Open the game on a real iPhone and a real Android phone. An empty New York game takes 1.4 GB in desktop Chrome and iOS closes tabs that use too much. Decide what a phone visitor sees. Section 4.2.
 - [ ] Time a first visit on a slow connection (Chrome DevTools, Fast 4G, cache off) from opening the link to the first track. The first load is about 22 MB.
 - [ ] Check what Start does on a first visit. If it still lands on the whole world, make New York (or the visitor's city) the default: idea 1 in `research/first-ten-minutes.md`, the one of its top three not done yet.

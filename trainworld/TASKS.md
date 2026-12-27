@@ -104,10 +104,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Players can't open a save over another without a reload; only our own tools do. What a player can hit, rarely: after the game repairs itself from a crash with a line deleted since opening, panels and trains show other lines' riders until new figures come. Mostly removes code.
   - Goal: Figures worked out for another numbering are emptied in one place
   - Other: notes/T-7920-plan.md (the older notes/T-7920.md plans for the wrong case). After T-7922. Opus or Astra, under an hour
-- T-7937 [P3] {L:loading} The game starts on a slow or broken connection
+- T-7937 [P2] {L:loading} The game starts on a slow or broken connection
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
+- T-8042 [P3] {L:loading} Restarted workers fetch their files the same patient way
+  - Context: T-7937 landing 2 (notes/T-7937-plan.md): worker restarts and the clock worker's fixed 60 s limit go through T-7937's one owner for start files; four separate retry loops go. Opus, about 45 min, after T-7827; shares clockClient.ts with T-8006, T-8016 and T-7916.
+  - Goal: Every worker's files are fetched by one owner with one retry rule
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -667,7 +670,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7171 [P3] {L:timetables} Trains vanish when a timetable is set
   - Context: Report 1797626721-14486a66 (12-18, Japanese, picture): unexplained long stops, and trains disappear when the player tries to set a timetable. Reach: few. Ask for a save; may share a cause with T-7125.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says.
-- T-7266 [P3] {L:timetables} Trains stop queueing after a neighbor line goes (taking, 2026-12-27, agent t7266)
+- T-7266 [P3] {L:timetables} Trains stop queueing after a neighbor line goes
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
@@ -795,7 +798,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8029 [P3] {L:code-health} Split LineInspector and break inspector circular imports
   - Context: notes/code-health-2026-12-27-ui.md finding 1: app/src/ui/inspector/LineInspector.tsx (1,014 lines, 7 fix commits in 14 days) mixes five responsibilities and hubs import cycles with BusInspector.tsx, CrowdingPanel.tsx, SchedulePanel.tsx, schedule.tsx, GroupInspector.tsx, and ExactStops.tsx. Extract panelSignals.ts, lineQueries.ts, lineParts.tsx, LineTrains.tsx, and StopRow.
   - Goal: The four inspector circular-import cycles and the decoders, shared widgets, and train controls inside LineInspector.tsx are gone.
-- T-8031 [P2] {L:code-health} Collapse duplicated inspector decoders, stop guards, and schedule cells
+- T-8031 [P2] {L:code-health} Collapse duplicated inspector decoders, stop guards, and schedule cells (taking, 2026-12-27, agent t8031)
   - Context: notes/code-health-2026-12-27-ui.md finding 4: app/src/ui/inspector/LineInspector.tsx, MareyChart.tsx, GroupInspector.tsx, and schedule.tsx duplicate lineMarks decoding (marksFrom/flatsFrom), stop-removal and Shift-end guards (GroupInspector bypasses stopEdits.ts with a local lock), and LevelCells/WeekendCells. Also drop unread period and dead manyOf. Stop-guard share can ride with or after T-8011.
   - Goal: The duplicate decoder, the WeekendCells copy, the unread period prop and the dead manyOf export are gone (the stop removal guard goes with T-7783)
 - T-8032 [P3] {L:code-health} Remove dead perfOff switches and LegacyPack builder path
