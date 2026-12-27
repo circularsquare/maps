@@ -173,8 +173,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Part B waits for T-7970 landing 1 and T-7977: 5515 and 573 still take far longer than the goal.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
-- T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
-  - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
 - T-8003 [P2] {L:edit-speed} The loop buttons' question lets a waiting click go first
   - Context: Counted in T-7977 on the big save: working out what the loop buttons offer (loop_tiers) never pauses and takes up to 273 G, about 34 s, on line 35 (line 227 204 G, line 89 185 G). A click made meanwhile waits behind it. T-7977 gave hovers a pause between places.
   - Goal: A click waits at most about 2 seconds behind the loop buttons' question
@@ -247,6 +245,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it
   - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside). Also on master, without a Y: a click over two of three parallel tracks can give a planned station the name of a built one beside the third. Plan: notes/T-8041-plan.md.
   - Goal: Both legs join the station beside, and the hover shows it
+- T-8047 [P3] {L:small-fixes} The failed load check cuts the WASM file again
+  - Context: checks/loadfail.mjs fails on master: its route pattern also matches a small script that only the development server sends for sim_bg.wasm, so it cuts that and never the WASM file itself. Found by the landing of T-7937 (12-27), where a corrected copy passes. About two lines, in the check only.
+  - Goal: loadfail passes on master, and fails when the workers no longer retry a failed WASM start
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -657,10 +658,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7171 [P3] {L:timetables} Trains vanish when a timetable is set
   - Context: Report 1797626721-14486a66 (12-18, Japanese, picture): unexplained long stops, and trains disappear when the player tries to set a timetable. Reach: few. Ask for a save; may share a cause with T-7125.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says.
-- T-7266 [P3] {L:timetables} Trains stop queueing after a neighbor line goes
-  - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
-  - Goal: A line's spare time is always split by the lines it shares track with now
-  - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -788,18 +785,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8032 [P3] {L:code-health} Remove dead perfOff switches and LegacyPack builder path
-  - Context: notes/code-health-2026-12-27-ui.md finding 8 and notes/code-health-2026-12-27-demand.md finding 7: bays, focus, and keepSlack in app/src/perfFlags.ts (used in map/rendererParts.ts, workers/demandAside.ts, workers/demandClientMemory.ts, docs/demand-runtime.md) have no live check or tool. LegacyPack, single_pack, Built.closed, and Built.legacy_commutes in sim/src/demand/intercity.rs and intercity/build.rs serve only sites fixtures in intercity/tests.rs. Keep fareHold and carryWasm.
-  - Goal: The bays, focus and keepSlack switches and `legacy_commutes` are gone, and the old single pack is compiled only for tests.
 - T-8033 [P3] {L:code-health} {after:T-7916} Tests hold when the city in view is calculated
   - Context: The planned rebuild of the DemandClient modules is dropped: 25 fixes in 14 days read, no common cause (notes/T-8033-plan.md). Five of seven faults about when to calculate landed without a test; T-7305's reached 0.5.0.4. Four cases in demandKept.test.ts, no production lines. Sonnet, about 35 min, before T-7241.
   - Goal: Putting each of the three old conditions back makes a test fail
 - T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
   - Context: notes/code-health-2026-12-27-demand.md finding 2 (open since 11-28 #2): one network field crosses app/src/workers/ (demandClientCores.ts, demandProtocol.ts, demandClusters.ts, demandCache.ts, demandWorkerTools.ts; 11 set_* calls) and sim/src/demand/ (api.rs, api/setup.rs, api/service.rs, everyday.rs, intercity/exports.rs, intercity/setup.rs). Add NetIn, set_inputs per population, and a DemandNetwork-to-canonical check; drop stray set_stairs comment.
   - Goal: The 11 ordered set_* calls, duplicated Rust network input copies, unchecked canonical() field list, and orphaned set_stairs comment are gone.
-- T-8035 [P2] {L:code-health} Delete test-only selection copy and dead corridor WASM exports
-  - Context: notes/code-health-2026-12-27-demand.md finding 3: sim/src/demand/intercity/selection.rs (1,716 lines) keeps test-only selection() (234 lines), selection_flows_day(), and station_flows_dense(), plus superseded corridor/commute exports in selection.rs and intercity/exports.rs. Have tests sum selection_all_day and selection_rail_day, drop or cfg(test)-gate the dead WASM exports, and split zone_legs.rs out.
-  - Goal: The third selection() copy, test-only selection_flows_day, station_flows_dense, and corridor/commute WASM exports, and inline zone-leg helpers in selection.rs are gone.
 - T-8036 [P2] {L:code-health} Unify three worker runners into shared tools/worker_runner.py
   - Context: notes/code-health-2026-12-27-tools.md finding 1: tools/gemini_agent.py (1,260 lines, imported by 17 files), tools/claude_agent.py, and tools/codex_agent.py duplicate 182-250-line run() lifecycles; codex_agent.py:471 already drifted by omitting state and say in runner_report(). Extract tools/worker_runner.py owning lifecycle and reporting, with thin adapters for agy, claude, and codex.
   - Goal: The three duplicated run() lifecycles, the silent codex_agent.py runner_report() drift, and utility imports from gemini_agent.py are gone.
