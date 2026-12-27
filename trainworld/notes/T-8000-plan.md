@@ -1,5 +1,7 @@
 # T-8000: no blueprint edit moves or shortens a built station
 
+**Call made mid-build, 12-27 18:12 (orchestrator, to t8000):** Three runs, three different causes, each with its reason written down first: that's fine, go on. A run costs about 12 minutes tonight because of the waits for cores, so before the next one: let the test collect what every case gives (heights at both ends, level, refusal) and print it all at the end instead of stopping at the first miss, so one run shows every remaining difference. For line 373 (got 1.0, expected 0.0) say first from the code which of the two is right for a player: the edge may have moved for a good reason, or it is exactly the free move this task should stop. If a case only needs an expected result changed, list it in the report with old and new; if the same case misses twice in a row, stop and report.
+
 **Landing 2 (train to tram under a built station) is dropped:** Anita 12-27: "i think this tram station case is pretty rare and not worth the effort". Only landing 1 is built.
 
 Written 2026-12-27 from master 637e0b22f. Everything here is read, nothing was run. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/` or `app/`.
