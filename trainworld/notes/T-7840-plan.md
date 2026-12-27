@@ -132,6 +132,8 @@ Around resorts, circles for holidays and long trips at the destination end sit o
 - trainworld/wiki/between-cities.md
 - trainworld/changelog/next.json
 
+## Docs and changelog
+
 Docs: `regional.md` "5.2 Where a long-distance trip starts and ends" (the rule) and "Seeing them" (a square's share of arrivals), and its line on `hol_sq`, which now has a reader; `demand-market.md` where `selection_flows` weighs squares ("jobs by attraction share"); one sentence in the wiki's "Holiday places".
 Changelog, Demand, a draft for Anita: "holiday visitors now arrive at the hotels inside a resort area, like around Disney World". `next.json` already has two holiday items for 0.6; if it ships in 0.6 too, join it to "holiday places like Orlando, Okinawa and Hawaii get more visitors from the rest of their country".
 
