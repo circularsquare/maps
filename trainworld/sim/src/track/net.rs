@@ -982,6 +982,8 @@ pub enum Issue {
     /// T-3378: a station on a busway (BRT stations go beside one).
     BuswayStation { node: u32 },
     KeepsKind { edge: u32, kind: TrackKind },
+    /// A blueprint level change under a constructed station on piece `edge` (R78).
+    BuiltStationLevel { edge: u32 },
     /// A station on a node where more than two pieces of track meet.
     StationJunction { node: u32 },
     PlatformLength { node: u32 },

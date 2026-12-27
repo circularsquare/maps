@@ -1280,6 +1280,7 @@
   "issues.pointOnCrossover": "Refusal when adding a point to a crossover.",
   "issues.splitPoint": "Refusal of placing a station or junction on track.",
   "issues.splitRamp": "Refusal of drawing track that starts or ends on a ramp of existing track, which would branch off it.",
+  "issues.builtStationLevel": "Refusal, or the reason after 'some pieces could not change', when a blueprint track piece is set to another level while a constructed station stands on it.",
   "issues.nodeInUse": "Refusal of moving constructed track.",
   "issues.noSuchEdge": "Refusal of an edit on track that has since gone.",
   "issues.noSuchNode": "Refusal of an edit on a junction or station that has since gone.",

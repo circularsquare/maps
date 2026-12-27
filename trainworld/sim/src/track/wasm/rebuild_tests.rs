@@ -494,6 +494,78 @@ fn ramps_beyond_a_rebuilt_piece() {
     assert_eq!(live(&a), pieces, "one undo");
     assert!(live(&a).iter().all(|&e| a.w.net.laid_ramps(e).is_empty()), "the ramps gone with the undo");
 
+    // a station standing along a blueprint piece: constructed, its piece keeps its level and the rest of the pick ramps
+    // to it; still a blueprint, it goes along; a rebuild moves it and charges it
+    for built in [0, 1, 2] {
+        let mut a = api();
+        a.set_cash(1e6);
+        let nodes = drawn(&mut a, &[0.0, 6000.0, 8000.0]);
+        let st = stations_at(&mut a, &[3000.0])[0];
+        let [long, next] = [1000.0, 7000.0].map(|x| piece_at(&a, x, 0.0));
+        match built {
+            1 => assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues()),
+            2 => assert_eq!(a.construct_all(), 0, "{}", a.issues()),
+            _ => {}
+        }
+        let cash = a.cash();
+        match built {
+            1 => {
+                let old = a.w.net.edge_data(long).unwrap();
+                assert_eq!(a.set_edges_level(&[long], -2.0), 1);
+                assert_eq!(a.issue_kinds(), "BuiltStationLevel");
+                assert_eq!((a.w.net.edge_data(long).unwrap().ramps, a.w.net.node_level[st as usize], a.cash()), (old.ramps, Lv::of(0), cash));
+                assert_eq!(a.set_edges_level(&[long, next], -2.0), 0, "{}", a.issue_kinds());
+                assert_eq!((a.last_skipped(), a.cash()), (1, cash));
+                let [joint, far] = [nodes[1], nodes[2]].map(|n| a.w.net.node_level[n as usize]);
+                assert_eq!((a.w.net.node_level[st as usize], joint, far), (Lv::of(0), Lv::of(0), Lv::of(-2)));
+                assert!(!a.w.net.laid_ramps(next).is_empty() && a.w.net.laid_ramps(long).is_empty());
+                assert_eq!(a.set_edges_level(&[long], 0.0), 1);
+                assert_eq!(a.issue_kinds(), "");
+            }
+            0 => {
+                assert_eq!(a.set_edges_level(&[long, next], -2.0), 0, "{}", a.issue_kinds());
+                assert_eq!((a.last_skipped(), a.cash()), (0, cash));
+                assert_eq!(a.w.net.node_level[st as usize], Lv::of(-2));
+                flat_at(&a, long, -2);
+            }
+            _ => {
+                let (_, _, charged) = a.rebuild_plan(&[long], &[], -2.0, 0);
+                assert_eq!(charged, [st]);
+                assert_eq!(a.rebuild_pieces(&[long], &[], -2.0, 0), 0, "{}", a.issues());
+                assert_eq!(a.w.net.node_level[st as usize], Lv::of(-2));
+                assert!(a.cash() < cash);
+            }
+        }
+        all_valid(&a);
+    }
+
+    // near an end of its piece too: room for a `ramp_floor` ramp short of a standard one (150 m), and next to none
+    for x in [250.0, 110.0] {
+        let mut a = api();
+        a.set_cash(1e6);
+        drawn(&mut a, &[0.0, 6000.0]);
+        let st = stations_at(&mut a, &[x])[0];
+        let long = piece_at(&a, 1000.0, 0.0);
+        assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_level(&[long], -1.0), 1, "{x}");
+        assert_eq!((a.issue_kinds().as_str(), a.w.net.node_level[st as usize]), ("BuiltStationLevel", Lv::of(0)), "{x}");
+    }
+
+    // a built station at the end node, or one of the next piece reaching over it, has the track ramp beside it
+    for at_node in [true, false] {
+        let mut a = api();
+        a.set_cash(1e6);
+        let joint = drawn(&mut a, &[0.0, 6000.0, 8000.0])[1];
+        let st = if at_node { joint_station(&mut a, joint, "S") } else { stations_at(&mut a, &[6050.0])[0] };
+        let [long, next] = [1000.0, 7000.0].map(|x| piece_at(&a, x, 0.0));
+        assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_level(&[long, next], -1.0), 0, "{}", a.issue_kinds());
+        assert_eq!((a.last_skipped(), a.w.net.node_level[st as usize]), (u32::from(!at_node), Lv::of(0)), "{at_node}");
+        assert!(!a.w.net.laid_ramps(long).is_empty(), "{at_node}");
+        assert_eq!(!a.w.net.laid_ramps(next).is_empty(), at_node);
+        all_valid(&a);
+    }
+
     // no room beyond a station before a junction: S1 stays, and `mid` ramps inside itself past S1's platform
     let mut a = api();
     a.set_cash(1e6);

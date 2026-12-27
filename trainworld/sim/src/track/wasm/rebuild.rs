@@ -633,7 +633,8 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::CrossoverOnPlatform { edge: e }
             | Issue::SplitRamp { edge: e }
             | Issue::AddTrack { edge: e, .. }
-            | Issue::KeepsKind { edge: e, .. } => edge(e, &mut out),
+            | Issue::KeepsKind { edge: e, .. }
+            | Issue::BuiltStationLevel { edge: e } => edge(e, &mut out),
             Issue::NoSuchNode { node }
             | Issue::NodeOneSided { node }
             | Issue::NodeLevel { node }
@@ -809,10 +810,16 @@ impl TrackApi {
         cand.dedup();
         let w = Want { level, kind, stations: &stations, ext: &[] };
         let mut refusals = vec![];
+        // R78: the track can ramp beside a station at its end node or on the next piece, not under one on its own
+        let built_on = |e: u32, l: Lv| net.stops_cut_on(e).any(|st| net.station_built(st) && net.node_level[st as usize] != l);
         cand.retain(|&e| {
-            let fit = level.is_some() || net.edge_data(e).is_some_and(|d| kind_ok(&d, w));
-            if !fit { refusals.push(Refusal { edge: e, why: Issue::KeepsKind { edge: e, kind: net.edge_kind[e as usize] } }); }
-            fit
+            let why = match level {
+                None if !net.edge_data(e).is_some_and(|d| kind_ok(&d, w)) => Issue::KeepsKind { edge: e, kind: net.edge_kind[e as usize] },
+                Some(l) if !built_ok && built_on(e, l) => Issue::BuiltStationLevel { edge: e },
+                _ => return true,
+            };
+            refusals.push(Refusal { edge: e, why });
+            false
         });
         let flat_key = |c: &crate::track::net::Crossing| (c.e1.min(c.e2), c.e1.max(c.e2), c.x.round() as i64, c.y.round() as i64);
         let flat = |net: &Network| -> Vec<(u32, u32, i64, i64)> {

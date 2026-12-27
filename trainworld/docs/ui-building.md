@@ -1113,7 +1113,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   except a blueprint
   station: it goes with the pick and ramps on the blueprint track beyond it (T-3241,
   [track-and-service.md](track-and-service.md) "Rebuilding constructed track"). Pieces that cannot
-  change are left as they are: a piece with no room for its ramps to staying ends, and pieces the track model refuses
+  change are left as they are: a piece with a constructed station on it at another
+  level (construct the track, then rebuild), a piece with no room for its ramps to staying ends, and pieces the track model refuses
   there (a ramp with no room, a crossing between levels)
   or that would make a flat crossing not there before; those are tried group by group (pieces
   joined through moving nodes), then a refused group's pieces one by one with their
