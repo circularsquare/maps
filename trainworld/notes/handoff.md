@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session a0a286b0-606b-4b2c-9471-0eb71b02477d, name trainworld orchestrator 15, account 1 (app), since 2026-12-26 15:43
-Updated: 2026-12-27 13:00
+Updated: 2026-12-27 13:16
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **0.5.2 is live since 12-26 15:35** (commit ef1135a2e, freeze 20261225-120044, kept until the next release's freeze is chosen; a hotfix is built from there). **0.6 = the new modes and the new long trips together**, started in full on Anita's word (12-26 15:28); smaller updates may go out before it, no dates unless she asks. **New modes go first among the sim work** (hers, 12-27 00:06).
@@ -9,10 +9,11 @@ Updated: 2026-12-27 13:00
 **Her words:** artifacts/trainworld/scratch/orchestrator/her-words-orch15-2026-12-26.md; before 12-26 15:43 her-words-orch22-2026-12-24.md. Short plain messages, no question cards. Text list for her: artifacts/trainworld/new-text-2026-12-27.txt (add "Flyover speed").
 
 **1. Running (12-27 13:00)**
-- **Landing agent** a353f07c973646221 (Opus). On master since the last 8800 build: T-7993, T-7242, T-7996, T-6730 G, T-7840, T-8027, T-8038. In full runs, one round: T-7819, T-8013, T-8014. The round after: T-7266, T-7653, T-7987. Then one smoke for everything and a new 8800. Never t7559 before world data says so. World data syncs a freeze with 36 names today (two app json files).
+- **Landing agent** a353f07c973646221 (Opus). On master since the last 8800 build: T-7993, T-7242, T-7996, T-6730 G, T-7840, T-8027, T-8038. In full runs, one round: T-7819, T-8013, T-8014. The round after: T-7266, T-7653, T-7987. Then one smoke for everything and a new 8800. Never t7559 before world data says so. World data's 36 names are in (c9163bc97); the Japanese and Chinese ones wait for Anita's ok on a download, asked by its session.
 - **T-7266** Opus a0fe5ff5e59c654c2: last runs. **T-7653** Opus a31b09ad62426c5cb: one fix from the second look (lost step of a merged group), then last runs; no third review if nothing else changes. **T-7987** Opus aee5006b1d76a9704: its test must fail with the old search on (counts proposals), then last runs; the 9506 saving stays unmeasured (a refused command).
 - **T-7827** Sonnet a5e1835d161e3bfa5 (Y station hover; T-8006, T-8016, T-7916 wait for it): the hover draws an island only inside one station (the click is T-8041); then its review.
 - **T-7998** Sonnet a4b6554a76a449b26 (rubber-tired metro; rebases once T-8014 is in). **T-8031** Sonnet ab63dd4c888412a6c (line panel copies folded; app only). **T-8035** with T-8032 Neon t8035 (dead code; Opus review).
+- **T-7937** Opus t7937 (id in ListAgents; a slow download no longer ends the start; plan checked; landing 2 is T-8042, after T-7827). At its landing run loadfail, t2704-worker-retry and t3734-load-gap.
 - **T-8036**: plan and check done (Astra, 35 min, one landing); waits for Anita's yes (ask a-2026-12-27-25).
 - World data's builder: t7559 (held).
 
