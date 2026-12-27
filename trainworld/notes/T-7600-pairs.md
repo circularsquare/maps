@@ -59,6 +59,7 @@ Tested on 1,622 pairs (`s3/ten/lift.py`, `lift2.py`): every place keeps its numb
 - **B gets nearest on the short pairs** and overshoots New York - Los Angeles by half, San Francisco - Los Angeles by 43%.
 - Also tried: a flatter fall with distance (1.0, 0.7) moves China by 0.02 to 0.04 and puts New York - Los Angeles at 1.6 to 2.0; bigger places drawing more than their size, about the same as density alone.
   Nothing general lifts Madrid - Barcelona or Hanoi - Ho Chi Minh City past 0.85 without putting the US far over.
-- **Recommended: as planned for 0.6.** Cost of A or B: about step 2's size for a builder (45 minutes), domestic only through its own factor or shared with trips abroad (`ta`), then the holiday list's sizes. Cheapest decided before
+- **Accepted as planned for 0.6** (Anita to orchestrator 15, 12-26 ~19:20, passed on by it: "city pairs look fine, and as expected from what i was seeing earlier"). Asked again only if step 3's real rows put a pair clearly further from real than the trial.
+- Recommended before that: as planned for 0.6. Cost of A or B: about step 2's size for a builder (45 minutes), domestic only through its own factor or shared with trips abroad (`ta`), then the holiday list's sizes. Cheapest decided before
   step 3's rows run; after that the rows and sizes are done twice.
 - The trial moves whole places at their centres; the real rule would sum over cells. Good enough to choose by, not final figures.
