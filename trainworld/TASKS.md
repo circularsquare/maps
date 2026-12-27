@@ -182,6 +182,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8006 [P2] {L:edit-speed} One long search under a hover holds up a click
   - Context: Left from T-7977. A hover now stops between places, not inside one place's search or trial build. Boston 5515 28 G (about 8 s), its platform 1:0 87 G (23 s); big save, first two places of line 227's waypoint at 5248 71 G (13 s). notes/T-7977.md.
   - Goal: A click waits at most about 2 seconds behind any hover, because a search can stop on the way or is shorter
+- T-8020 [P2] {L:edit-speed} Departure checks fail after an edit on two Helsinki saves
+  - Context: Found by T-7993: helsinki day-97 and day-99, line 11, stops 317 and 319 off: 'left alone, and its holds moved'; day-99, line 29, stop 687 off: 'late scoped eras differ' (old way only). On master too.
+  - Goal: Known whether a line keeps stale holds after such an edit; fixed if so
+- T-8021 [P3] {L:edit-speed} Stored route price differs from its search
+  - Context: Found by T-7993: on sao-paulo-day-925, taking any of 10 stops off line 17 fails the test build's assert_price, old way and new; one case 1150.53 s against 1151.74 s. See also notes/T-7935.md (a stored route can cost 1-2 s more than the search said).
+  - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -943,7 +949,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Code in, every live zone file has the number (12-26); the new rows equal master's in all 4,944 but for it and the retired dep. They wait beside master until 0.5.2's commit is chosen (Trainworld's word). Left: put them on master, a freeze with H2's (it measures 117 countries again), and market_check.py's pass for a world without it goes.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
   - Other: Plan: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze, after 0.5.2's final freeze
-- T-7840 [P3] {L:world-rebuild} {after:T-6846} Holiday visitors arrive at the hotels inside a zone
+- T-7840 [P2] {L:world-rebuild} Holiday visitors arrive at the hotels inside a zone
   - Context: Anita 12-25: 'ok, if u think its easy. if it tunrs out to be hard we dont have to do it urgently.' Hotels choose the 6 km zone, but inside it arrivals follow people and jobs, 1-2 km off around Disney World. Zone files get rooms by square; the sim reads one arriving share per square.
   - Goal: In Orlando's hotel zones, holiday arrivals follow hotel rooms; ordinary arrivals and all totals are unchanged
   - Other: notes/T-7600-holidays.md section 2, Follow-up (60 to 80 min, a guess). For 0.6 only if it stays small; else later. Pipeline half world data's, sim half the trainworld orchestrator's

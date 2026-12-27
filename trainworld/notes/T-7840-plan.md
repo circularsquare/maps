@@ -1,5 +1,8 @@
 # T-7840 plan, sim half: Holiday visitors arrive at the hotels inside a zone
 
+**From its second check (12-27, T-7840-check2.md; wins over the text below).** 1. `selected_weights` (selection.rs:637) must keep a square whose only weight is `arriving` (w[3] > 0), so a square with rooms and no homes or jobs isn't dropped. 2. market_trip.rs: the loop over longer trips (:381) and `want` (:286) stay gated on w[z] > 0; `e_hits` goes over we[z] > 0, as `c_hits` does for wc; w and we are looked at together only for the early exit at :234.
+
+
 **Easy: yes.** One builder run, about 60 minutes. Nothing extra to download, no extra work in a solve, and a game with no holiday place open behaves as today to the bit. Can start once the checks of the long trips switch are in.
 
 Rewritten 2026-12-27 on master 1996bff4d, after the switch (b9808a32b) and Holidays as their own purpose (T-7842, in it). Nothing built or run. The zone figures are measured from the live zone files and rows (scratch `t7840/x_gap.py`, `x_forms.py`); minutes and line counts are estimates. **What changed from the 12-26 version:** x no longer needs `Rule.rt` or a weighted mean of two parts, since `Zone` now has the holiday part of its nearby draw; the line numbers; three readers that now also carry holidays. The rule, the steps and the test are the same. `T-7840-check.md` and `T-7840-read-readers.md` are about the old version.
