@@ -15,7 +15,7 @@
 :root[data-shade="dark"][data-theme="blue"]  { --bg: #1d232a; --text: #dfe7ef; --accent: #6fa3da; }
 :root[data-shade="dark"][data-theme="green"] { --bg: #22241d; --text: #e3e6d8; --accent: #9dbb68; }
 :root { --bad: #b23a3a; --warn: #c0661c; --yellow: #c9a01c; --good: #3f8a3a; --map-land: #f2f2ef; --map-ink: #2b2b2b; }
-:root[data-shade="dark"] { color-scheme: dark; --bad: #ec7b7b; --warn: #eb9a52; --yellow: #e5c34a; --good: #7cc576; }
+:root[data-shade="dark"] { color-scheme: dark; --dark-ink: 100%; --bad: #ec7b7b; --warn: #eb9a52; --yellow: #e5c34a; --good: #7cc576; }
 /* T-1835, T-1852: every hotkey hint (key letters on buttons, bracketed keys in hovers, the Help panel's keys) is in the theme's accent */
 .key, .key.muted, .tip-key, .help-panel dt { color: var(--accent); }
 /* T-2157: a hint, not a figure: the keys on buttons and in hovers (brackets and all) at 0.7; the Help panel's list keeps full ink */

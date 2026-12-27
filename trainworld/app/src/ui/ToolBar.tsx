@@ -2,7 +2,7 @@
 // the map's bottom edge on a phone), shown only while that tool is on; T-2284: the click mode's
 // colour as an aura round the map.
 
-import { TRACK_TYPES } from "../game/trackKinds";
+import { TRACK_SPECS, TRACK_TYPES } from "../game/trackKinds";
 import { batch, computed, type Signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import type { JSX } from "preact";
@@ -12,7 +12,7 @@ import { STATION_KINDS, stationKindShown, trackTypeShown } from "../game/modes";
 import { nextRules } from "../game/trackBuild";
 import { openModes } from "./ModesSheet";
 import { moneyState } from "../game/money";
-import { CLICK_MODE_COLOURS, inkOn, levelColour, legibleOn, TRACK_TYPE_COLOURS } from "../game/palette";
+import { CLICK_MODE_COLOURS, iconInk, inkOn, levelColour, legibleOn, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode } from "../game/buildMode";
 import { linesByNum, rightHand, wideTrack, world } from "../game/world";
 import { defaultWayFor } from "../game/trackShare";
@@ -35,6 +35,9 @@ import { FareBar } from "./FareZoneParts";
 import { CitiesBar } from "./CitiesBar";
 
 export type ClickMode = keyof typeof CLICK_MODE_COLOURS | "select";
+/** The longest platform of any track, so the station bar's box keeps its width whatever it is over. */
+const MAX_CARS = Math.max(...Object.values(TRACK_SPECS).map((s) => s.platform[1])) / CAR_M;
+
 /** What a click on the map does now: the tool, or picking a passage's other station (T-197). */
 export const clickMode = computed<ClickMode>(() => (linking.value !== null ? "passage" : tool.value));
 
@@ -67,7 +70,7 @@ const speedShown = (v: number) => speed(v, (DESIGN_SPEEDS as readonly number[]).
  * flyover target max speed (T-3169). */
 function SpeedStepper({ sig = designSpeed, max = DESIGN_GUARD, label = t("toolBar.targetSpeedLabel") }: { sig?: Signal<number>; max?: number; label?: string }) {
   const v = sig.value;
-  return <Stepper value={speedShown(v)} wide label={label} onStep={(s) => stepSpeed(sig, s)}
+  return <Stepper value={speedShown(v)} sizes={DESIGN_SPEEDS.map(speedShown)} wide label={label} onStep={(s) => stepSpeed(sig, s)}
     type={{ text: String(Math.round(kmhToShown(v))), set: (n) => { sig.value = clampDesign(kmhFromShown(n), max); } }} />;
 }
 
@@ -81,7 +84,7 @@ function pickTrackCount(n: number) {
 /** T-3968: the track count, 1 to `MAX_TRACKS`: 1 and 2 are Single and Double track, 3 and up More laying that many. */
 function TrackCountStepper() {
   const n = buildMode().count;
-  return <Stepper value={tNumber(n)} count label={t("toolBar.trackCountLabel")} onStep={(s) => {
+  return <Stepper value={tNumber(n)} sizes={Array.from({ length: MAX_TRACKS }, (_, i) => tNumber(i + 1))} count label={t("toolBar.trackCountLabel")} onStep={(s) => {
     const to = Math.max(1, Math.min(MAX_TRACKS, n + s));
     if (to === n) return false;
     pickTrackCount(to);
@@ -92,7 +95,7 @@ function TrackCountStepper() {
 /** T-4865: centre-to-centre spacing between parallel tracks, stepped through `TRACK_SPACINGS` or typed. */
 function SpacingStepper() {
   const v = trackSpacing.value;
-  return <Stepper value={shortLength(v)} wide label={t("toolBar.trackSpacingLabel")} onStep={(s) => {
+  return <Stepper value={shortLength(v)} sizes={TRACK_SPACINGS.map(shortLength)} wide label={t("toolBar.trackSpacingLabel")} onStep={(s) => {
     const to = s > 0 ? TRACK_SPACINGS.find((x) => x > v + 1e-6) : [...TRACK_SPACINGS].reverse().find((x) => x < v - 1e-6);
     if (to === undefined) return false;
     trackSpacing.value = to;
@@ -223,7 +226,7 @@ function TrackBar() {
         <div class="tb-row">
           <div class="tb-wide"><ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={setTrackType} label={t("toolBar.trackType")} cls="tb-types">{modesGear}</ModeIcons></div>
           <button class="btn icon tb-narrow tb-type" aria-label={pickedType.label} data-tip={pickedType.label} aria-expanded={open === "type"}
-            style={{ color: pickedType.colour }} onClick={() => toggle("type")}><pickedType.icon /></button>
+            style={{ color: iconInk(pickedType.colour) }} onClick={() => toggle("type")}><pickedType.icon /></button>
           {!plain && <TrackCountButtons value={n} onPick={pickTrackCount} onMore={() => pickTrackCount(moreTracks.value)} moreCount={moreTracks.value} />}
           <span class="build-toggles">
             {!snaps ? null : tram ? (
@@ -304,11 +307,11 @@ function StationBar() {
       <div class="tb-row">
         {hasKinds && kinds((k) => inClickOrder(() => (stationChoice.value = k)), " tb-wide")}
         {/* on a phone the kind is one button that opens the choices above the bar, as the track type; hidden when only Train is left (T-4481) */}
-        {hasKinds && <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: kindColour }} onClick={() => setOpen(!open)}><KindIcon /></button>}
+        {hasKinds && <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: kindColour && iconInk(kindColour) }} onClick={() => setOpen(!open)}><KindIcon /></button>}
         {/* T-5033, T-5251: under an explicit kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move; Auto keeps them active */}
         <>
           <span class={"tb-wide" + (applies ? "" : " dim")}>{t("toolBar.platformLength")}</span>
-          <Stepper value={carsText(Math.round(len.value / CAR_M))} wide disabled={!applies} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
+          <Stepper value={carsText(Math.round(len.value / CAR_M))} sizes={Array.from({ length: MAX_CARS }, (_, i) => carsText(i + 1))} wide disabled={!applies} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
             const to = stepPlatform(stationTrack.value, len.value, s);
             if (to === len.value) return false;
             len.value = to;
@@ -347,6 +350,7 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
         ))}
       </div>
       {wideTrack.value && <Stepper value={t(outer ? "toolBar.moreTracks" : "toolBar.stationTracks", { count: n })} wide count
+        sizes={(["toolBar.moreTracks", "toolBar.stationTracks"] as const).flatMap((k) => Array.from({ length: MAX_TRACKS - 1 }, (_, i) => t(k, { count: i + 2 })))}
         label={t(outer ? "toolBar.trackCountLabel" : "toolBar.stationTracksLabel")} disabled={disabled || on === "single"}
         tipValue={outer ? undefined : t("toolBar.stationTracksTip")} onStep={(s) => {
           const to = Math.max(min, Math.min(MAX_TRACKS, n + s));

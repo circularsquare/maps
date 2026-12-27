@@ -334,11 +334,11 @@ export function rgbf(hex: string): Float32Array {
 
 /** T-1817: a line colour used as text or outline on the page: a light one a little darker on the
  * light shade, a dark one a little lighter on the dark, mixed toward black or white only as far as
- * the relative luminance needs, so the hue stays. */
-export function legibleOn(hex: string, dark: boolean): string {
+ * the relative luminance `target` needs, so the hue stays. */
+export function legibleOn(hex: string, dark: boolean, target = dark ? 0.14 : 0.45): string {
   const lin = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   const lum = (c: number[]) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-  const c = rgb(hex), to = dark ? 255 : 0, target = dark ? 0.14 : 0.45;
+  const c = rgb(hex), to = dark ? 255 : 0;
   if (dark ? lum(c) >= target : lum(c) <= target) return hex;
   const mix = (t: number) => c.map((v) => Math.round(v + (to - v) * t));
   let lo = 0, hi = 1;
@@ -371,7 +371,7 @@ export const fareZoneColour = (zone: number): string => FARE_ZONE_COLOURS[(Math.
 
 /** T-4205, T-4207: each mode's colour for the tools' own marks: the station tool (the kind choice, the placing tag's icon and
  * its trips-near bar) and the track tool (aura, descriptor square, bar edge, track count icon, by `TRACK_TYPE_COLOURS`).
- * The same in both themes, mid-lightness so it reads on the light and the dark bar. A BRT station is a step more
+ * The same in both themes (an interface icon's ink on the dark shade: `iconInk`). A BRT station is a step more
  * magenta than the bus. */
 export const MODE_ICON_COLOURS = {
   rail: "#3a66ac",
@@ -384,6 +384,10 @@ export const MODE_ICON_COLOURS = {
   brt: "#9158ad",
   ferry: "#1f736d",
 } as const;
+
+/** A mode colour as the ink of an interface icon (the map keeps the colour itself): lifted on the dark shade to
+ * about 4.5:1 on its panels. CSS picks the one shown (style.css `--dark-ink`), so it follows the shade at once. */
+export const iconInk = (hex: string): string => `color-mix(in srgb, ${legibleOn(hex, true, 0.25)} var(--dark-ink, 0%), ${hex})`;
 
 /** T-3693, T-3714: each track type's colour for the track tool's aura and descriptor square and the track count
  * icon in its placing tag (game/buildMode.ts); T-4207: the mode table's, so both tools share one palette. */

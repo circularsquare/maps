@@ -27,7 +27,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   Select bar keeps Tram or High speed while the pick holds that track. Its track type buttons show only with
   more than one to pick.
   The tools' options are on the map while the tool is on ([below](#the-track-and-station-bars)), so
-  the tab holds the tools, the "N disabled" count and the blueprint [T-2282]. There is no terrain
+  the tab holds the tools and the blueprint [T-2282]. There is no terrain
   switch here: Settings > Show > Terrain is the one ([ui-map.md](ui-map.md)) [T-1394, T-2282].
   The tool letters work from any tab and open the Build tab; the key of the tool already on does
   nothing. Each button shows its key. Three more letter keys work from any tab [T-670, `ACTION_KEYS` in
@@ -171,7 +171,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   higher lays the curves of newly drawn track wider and lower
   tighter, [track-and-service.md](track-and-service.md) 6.1 [T-817, T-1127, T-3121]; picking High speed sets it to 320
   (it can still be stepped down) and picking Regular again puts back the speed from before [T-817].
-  Then **Flyover target max speed** (hover "Attempt to build new flyovers with curves wide enough to
+  Then **Flyover speed** (hover "Attempt to build new flyovers with curves wide enough to
   reach this speed. Faster flyovers take more room."), the same stepper stopping at 320, 80 km/h by default
   (`build.fly`): the speed an automatic flyover's crossing leg is laid out for where it has the room,
   never over the target max speed ([track-and-service.md](track-and-service.md) 6.1 "Flyovers") [T-3169].
@@ -1082,9 +1082,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   speed, Regular with the speed before it), so the next track placed is laid the same way [T-2474]; a level
   no picked piece could take leaves the tool as it was. Then Add a point, the speedometer icon for **Speed limit**, and **Copy** ([below](#the-select-tool) "Copy", with `Icon.copyToSave`).
   Bottom row: **Construct** with a wrench and one price for the selected blueprint stations and track, disabled ones included (on built pieces only the tracks added, even when one track is picked). The price is red if short of money. The hover reads "Construct for $77M (C)" and the Build tab drops its C while this button shows [T-7431, T-6172]. Then **Rebuild** with a wrench for built track, **Enable** (when any picked blueprint piece is off) or **Disable** (when none is off; one button matching the E key, T-2338, T-7067), and **Remove** (key Delete or Backspace). Clicking empty map or pressing Esc clears the selection. E acts on the pick with the Select tool only, so
-  while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
-  and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
-  disabled"; hover: the pieces and the exact sum, left out of the total, then "Double click to enable
+  while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. While any blueprint is disabled, whatever the tool,
+  the Build tab shows beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
+  disabled", "$0 disabled" when they cost nothing; hover: the pieces and the exact sum, left out of the total, then "Double click to enable
   them all", which switches every disabled piece on in one undoable edit) [T-1296, T-1420].
   The Construct all quote gives the value left unbuilt after trial construction, so laying a
   crossover again doesn't reduce the disabled price [T-7342].
@@ -1164,7 +1164,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   "Copied selections".
 - Disabled is a state on the piece, saved with the game ([track-and-service.md](track-and-service.md)
   6.4). A selected disabled blueprint track says "Disabled" under "Blueprint" in its inspector
-  (hover: "Will not be constructed unless enabled") [T-821, T-1242]. The Build tab's "N disabled" hovers which pieces will not be constructed. The piece's own Construct button (track and station inspectors) and a line's Construct build
+  (hover: "Will not be constructed unless enabled") [T-821, T-1242]. The piece's own Construct button (track and station inspectors) and a line's Construct build
   it anyway, which clears the state.
 
 ## Reshaping blueprint

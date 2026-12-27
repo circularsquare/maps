@@ -699,7 +699,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   at 120 m / 6.7%) and set the least length:
   each needs the ramp plus 14.5 m level each side of the main and 20 m for the ramp to clear a curve
   (`ramp_room`, 194.5 m at 160 m, 154.5 m at the 120 m floor; 234.5 m at 160 km/h), and the J end also clears `RANK_D + shore`
-  (214.5 m) so `derive_node` ranks the leg on the main's far side. **Flyover target max speed** (the track bar's
+  (214.5 m) so `derive_node` ranks the leg on the main's far side. **Flyover speed** (the track bar's
   Advanced row, 80 km/h by default; T-3169): every curve of the leg, the jog and the S at J3 too, is
   at least the radius for that speed, or for the target max speed where that is lower (the route's
   own curves hold it to that), where the room allows; where it does not, the leg aims 20 km/h

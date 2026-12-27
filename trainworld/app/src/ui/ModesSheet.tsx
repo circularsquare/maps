@@ -2,6 +2,7 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { MODE_GROUPS, modeShown, modesHeld, MODES, setModeChecked, type GearMode, type ModeSpec } from "../game/modes";
+import { iconInk } from "../game/palette";
 import { noteModesHeld } from "../game/modesHeld";
 import { t } from "../i18n";
 import { Modal } from "./Modal";
@@ -16,7 +17,7 @@ export function openModes() {
 
 const name = (m: ModeSpec) => {
   const I = Icon[m.icon];
-  return <><span class="mode-icon" style={{ color: m.colour }}><I /></span><span>{t(m.name)}</span></>;
+  return <><span class="mode-icon" style={{ color: iconInk(m.colour) }}><I /></span><span>{t(m.name)}</span></>;
 };
 
 /** One box over `modes` (those with a box among them). A mode the game has some of stays ticked. */

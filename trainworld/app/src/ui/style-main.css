@@ -448,7 +448,6 @@ button.save-add:hover { color: var(--text); }
 .blueprint-items .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .blueprint-items .val { flex: none; white-space: nowrap; }
 .blueprint-construct { width: 100%; }
-.blueprint-pick { margin-top: 14px; }
 /* T-353: the Select and tool bars inside .map-top-center */
 .blueprint-bar, .tool-bar { position: relative; z-index: 7; display: flex; flex-direction: column; align-items: stretch; --bar-gap-y: 6px; gap: var(--bar-gap-y);
   padding: var(--bar-gap-y) 10px; background: var(--bg); border: 1px solid var(--rule); white-space: nowrap;
@@ -523,7 +522,6 @@ button.save-add:hover { color: var(--text); }
 .tool-bar .price { margin: 0; }
 /* T-2664: text buttons in a group sat about 1 px high (descenders count in the centring); level digits and icons are centred */
 .tool-bar .group .btn:not(.lv):not(.icon) { padding-top: 2px; }
-.tool-bar .stepper.wide .v { min-width: 72px; }
 /* T-5033: a control that does not apply to what the station tool is over stays in place, greyed */
 .tool-bar .dim, .tool-bar .stepper.dim .v { color: var(--rule); }
 .tool-bar .btn.icon svg { width: 19px; height: 19px; }
@@ -559,6 +557,7 @@ button.save-add:hover { color: var(--text); }
 .tool-modes { grid-column: 1 / -1; display: flex; align-items: center; position: relative; margin-top: -1px; }
 .tool-modes > .btn { flex: 1 1 0; min-width: 0; }
 .tool-modes > .btn + .btn { margin-left: -1px; }
+.tool-modes > .btn svg { color: var(--icon); }
 #tool-notes .bus-acts { display: flex; gap: 4px; }
 .pane .price { margin-top: 4px; }
 #tool-notes { max-width: 640px; padding: 6px 10px; background: var(--bg); width: max-content; border: 1px solid var(--rule); }

@@ -109,7 +109,7 @@ export const TOOLS = [
         level: { type: 'integer', minimum: -5, maximum: 5, description: 'Elevation level (track tool).' },
         spacing: { type: 'number', description: 'Track spacing in meters (track tool, opens Advanced).' },
         targetSpeed: { type: 'number', description: 'Target max speed (track tool, opens Advanced).' },
-        flyoverSpeed: { type: 'number', description: 'Flyover target max speed (track tool, opens Advanced).' },
+        flyoverSpeed: { type: 'number', description: 'Flyover speed (track tool, opens Advanced).' },
         advanced: { type: 'boolean', description: 'Open or close Advanced track options.' },
         snap: {
           type: 'object',

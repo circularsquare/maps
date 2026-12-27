@@ -285,7 +285,7 @@ export function actions(d) {
         if (customCount) await stepTo('tracks', customCount, { within: '.track-bar', count: true });
         if (opts.spacing !== undefined) await d.fill({ name: 'Type track spacing', within: '.track-bar', exact: false }, String(opts.spacing));
         if (opts.targetSpeed !== undefined) await d.fill({ name: 'Type target max speed', within: '.track-bar', exact: false }, String(opts.targetSpeed));
-        if (opts.flyoverSpeed !== undefined) await d.fill({ name: 'Type flyover target max speed', within: '.track-bar', exact: false }, String(opts.flyoverSpeed));
+        if (opts.flyoverSpeed !== undefined) await d.fill({ name: 'Type flyover speed', within: '.track-bar', exact: false }, String(opts.flyoverSpeed));
         for (const [label, on] of switches) await setSwitch(label, on);
         if (advanced !== undefined && (await see('toolbar')).advanced !== !!advanced) await toggleAdvanced();
         for (const [k, on] of Object.entries(opts.snap ?? {})) await setSwitch(SNAPS[k] ?? k, on);

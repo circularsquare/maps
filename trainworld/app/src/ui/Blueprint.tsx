@@ -223,21 +223,9 @@ const pieces = (e: number, st: number) => tSeries([e ? t("blueprint.trackPieces"
 
 function OffCost({ cost }: { cost: number }) {
   const off = offTotals.value;
-  if (!(off.edges + off.stations) || !(cost >= 0.5e6)) return null;
+  // the Build tab's one sign that anything is switched off (T-333), so it shows however little that costs
+  if (!(off.edges + off.stations)) return null;
   return <span class="small muted num off-cost" onDblClick={() => void enableAll()} data-tip={t("blueprint.offTip", { pieces: pieces(off.edges, off.stations), cost: moneyCash(cost) })}>{t("blueprint.offCost", { money: money(cost) })}</span>;
-}
-
-/** How many blueprint pieces are switched off (T-333), whatever the tool, since Construct and the
- * total leave them out. Selecting, disabling and enabling are in the map's BlueprintBar (T-353). */
-export function BlueprintPick() {
-  const off = offTotals.value;
-  const offN = off.edges + off.stations;
-  if (!offN) return null;
-  return (
-    <div class="blueprint-pick">
-      <p class="small muted" data-tip={t("blueprint.offPiecesTip", { pieces: pieces(off.edges, off.stations) })}>{t("blueprint.offCount", { count: tNumber(offN) })}</p>
-    </div>
-  );
 }
 
 function ConstructPick({ pick }: { pick: ConstructSelection }) {

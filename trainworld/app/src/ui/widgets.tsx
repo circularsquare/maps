@@ -3,7 +3,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelLabel } from "../game/format";
-import { inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
+import { iconInk, inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
 import { MODES, modeShown } from "../game/modes";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { Icon } from "../map/icons";
@@ -118,8 +118,9 @@ export function shakeEl(el: HTMLElement | null) {
  * `set` with the number typed (anything else is dropped), Escape cancels; `set` returning false is a
  * refusal, shaken and knocked like a step's (T-3152). `text` is what the box
  * starts with, `tip` the value's hover. `onStep` returns false for a step refused (T-1844): the
- * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused. */
-export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
+ * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused.
+ * `sizes`: the values it steps through, the box then as wide as the widest of them. */
+export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
   // T-3742: `steps`: a click's step, with Shift and with Ctrl, and the hover's line saying so
   const by = (e: MouseEvent) => (p.steps ? p.steps.by[e.ctrlKey ? 2 : e.shiftKey ? 1 : 0] : p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
   const jump = mobileDevice() ? undefined : p.steps ? p.steps.tip : p.jump ? (p.jumpUnit ? t("widgets.jumpUnit", { unit: p.jumpUnit }) : t("widgets.jump")) : undefined;
@@ -135,6 +136,7 @@ export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => bo
     if (r === false) { knock(); shake(); }
     else if (r instanceof Promise) void r.then((ok) => { if (ok === false) shake(); });
   };
+  const value = p.sizes ? <span class="v-fit" data-sizes={p.sizes.join("\n")}>{p.value}</span> : p.value;
   return (
     <span ref={box} class={"stepper" + (p.wide ? " wide" : "") + (p.disabled ? " dim" : "")} onAnimationEnd={() => box.current?.classList.remove("shake")}>
       <button class="btn" aria-label={t(p.count ? "widgets.fewer" : "widgets.less", { label: p.label })} data-tip={tip(p.tipDown)} disabled={p.disabled} onClick={(e) => step(-by(e))}>
@@ -144,7 +146,7 @@ export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => bo
         const r = p.type!.set(v);
         if (r === false) { knock(); shake(); }
         else if (r instanceof Promise) void r.then((ok) => { if (ok === false) shake(); });
-      } }}>{p.value}</TypedValue> : <span class="v" data-tip={p.tipValue}>{p.value}</span>}
+      } }}>{value}</TypedValue> : <span class="v" data-tip={p.tipValue}>{value}</span>}
       <button class="btn" aria-label={t("widgets.more", { label: p.label })} data-tip={tip(p.tipUp)} disabled={p.disabled} onClick={(e) => step(by(e))}>
         <Icon.plus />
       </button>
@@ -466,7 +468,7 @@ export function ModeIcons<T>({ options, isOn, onPick, label, cls = "", children 
         const on = isOn(o.value);
         return (
           <button class={"btn icon" + (on ? " on" : "")} aria-label={o.label} aria-pressed={on} data-tip={o.tip ?? o.label}
-            style={o.colour ? { color: o.colour } : undefined} onClick={() => onPick(o.value)}>
+            style={o.colour ? { color: iconInk(o.colour) } : undefined} onClick={() => onPick(o.value)}>
             <o.icon />
           </button>
         );

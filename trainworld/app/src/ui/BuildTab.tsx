@@ -1,12 +1,13 @@
 // The Build tab: the tools and the blueprint quote. The track and station tools' options are on the
 // map while the tool is on (ToolBar.tsx, T-2282).
 
-import { modeShown } from "../game/modes";
+import { MODE_BY_ID, modeShown } from "../game/modes";
+import { iconInk } from "../game/palette";
 import { tool } from "../game/ui";
 import { t } from "../i18n";
 import { tipKeys } from "./tip";
 import { Icon } from "./widgets";
-import { BlueprintControls, BlueprintPick } from "./Blueprint";
+import { BlueprintControls } from "./Blueprint";
 import { BUS_KEY, FERRY_KEY, pickTool, TOOLS } from "./toolKeys";
 import { newBusLine, newFerryLine } from "../game/lineActions";
 import { live } from "../map/live";
@@ -28,7 +29,7 @@ export function BuildTab() {
           <div class="tool-modes">
             {/* T-1514: the bus tool; T-4481: stays while active even if Bus is unticked */}
             {(cur === "bus" || modeShown("bus")) && (
-              <button class={"btn text tool-bus" + (cur === "bus" ? " on" : "")} data-tip={tipKeys(t("buildTab.busTip", { key: BUS_KEY.toUpperCase() }))}
+              <button class={"btn text tool-bus" + (cur === "bus" ? " on" : "")} style={{ "--icon": iconInk(MODE_BY_ID.bus.colour) }} data-tip={tipKeys(t("buildTab.busTip", { key: BUS_KEY.toUpperCase() }))}
                 onClick={() => (cur === "bus" ? live.tools?.exit() : newBusLine())}>
                 <Icon.bus />
                 <span class="tool-label">{t("buildTab.bus")}</span>
@@ -37,7 +38,7 @@ export function BuildTab() {
             )}
             {/* T-2194: the ferry tool beside it, placing ports */}
             {(cur === "ferry" || modeShown("ferry")) && (
-              <button class={"btn text tool-ferry" + (cur === "ferry" ? " on" : "")} data-tip={tipKeys(t("buildTab.ferryTip", { key: FERRY_KEY.toUpperCase() }))}
+              <button class={"btn text tool-ferry" + (cur === "ferry" ? " on" : "")} style={{ "--icon": iconInk(MODE_BY_ID.ferry.colour) }} data-tip={tipKeys(t("buildTab.ferryTip", { key: FERRY_KEY.toUpperCase() }))}
                 onClick={() => (cur === "ferry" ? live.tools?.exit() : newFerryLine())}>
                 <Icon.ferry />
                 <span class="tool-label">{t("buildTab.ferry")}</span>
@@ -46,7 +47,6 @@ export function BuildTab() {
             )}
           </div>
         </div>
-        <BlueprintPick />
       </div>
       <BlueprintControls />
     </>
