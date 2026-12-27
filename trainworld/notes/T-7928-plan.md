@@ -15,7 +15,7 @@ Master at 362a8556b (T-7929 in), 12-27 03:02: "11 saves, 407 running lines, 0 fa
 
 - `trainworld/sim/src/track/capacity.rs#*`
 - `trainworld/sim/src/track/gap_pass.rs#*`
-- `trainworld/sim/src/track/net/cycle.rs#*`
+- `trainworld/sim/src/track/net/cycle.rs#of#without_plats#line#change_ends#append_layers#real_cost_s#trips#stand#plain_cycle#fixture_path#mirror_of#route_lap`
 - `trainworld/sim/src/track/service/build.rs#*`
 - `trainworld/sim/src/track/service.rs#*`
 - `trainworld/sim/src/track/timing.rs#*`
@@ -37,7 +37,7 @@ Master at 362a8556b (T-7929 in), 12-27 03:02: "11 saves, 407 running lines, 0 fa
 - `trainworld/sim/src/bin/realsave.rs#*`
 - `trainworld/app/src/game/newLine.ts#*`
 - `trainworld/app/src/workers/clockEdits.ts#*`
-- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/track-and-service.md#Trains and lines`
 - `trainworld/wiki/stop-times.md`
 - `trainworld/sim/save-levels/T-7928.level` (new)
 
