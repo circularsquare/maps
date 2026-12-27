@@ -74,7 +74,7 @@ A to B and back on one cable: out on track 1, round at B, back on track 2, round
 | Row | Values |
 |---|---|
 | Track | family 4, join group 3, +1 and up, 21.6 km/h, platform 20 m only, ramp aim 27 and shortest 20 m, quote rows 11 and 14, not on sight, ring, water 1,000 m. US$7M a km on any ground (0.0933 at every level, terrain and water 0). Smallest curve 12 m, the busway's: the design gives none; stage 2 settles it with the slow turns |
-| Cabin | 21.6 km/h, acceleration 1.0, 10 riders (scale 10/240), 1 car, 40 s stops, 60 s turning, US$0.30 a train-km and 0 a car-km, fleet 9 at US$0.1M, gap 12 s, holds no track. Same in both rule sets |
+| Cabin | 21.6 km/h, acceleration 1.0, 10 riders (scale 10/240), 1 car, 30 s stops, 60 s turning, US$0.30 a train-km and 0 a car-km, fleet 9 at US$0.1M, gap 12 s, holds no track. Same in both rule sets |
 
 ## 7,200 departures a day each way
 - **Bounded, by the 12 s floor.** Work and memory go with trips times stops: at most 7,200 a run in each account, 14,400 worked through (a warm day first), 600 an hour in the drawn hour. At 10 stops the loads are about 0.3 MB a run and kind of day. A bus line may already be denser: its only floor is the 1,000 vehicles.

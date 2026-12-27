@@ -95,7 +95,7 @@ limits of track already laid (her 12-23).
 | Monorail | its beam, ground and up | 80 | 1.0 | 30 s | 130 / 195 (guess) | 6 | |
 | Rubber-tyred metro (all guess) | its own track | 80 | 1.4 | 25 s | 160 / 240 | 10 | dearer to run than a metro (hers, 12-24; "maybe a bit modest" at $3, 12-27): $4 a train + $3.50 a car, 34% over a 10-car metro |
 | Maglev | its own guideway | 600 | 1.4 (guess) | 90 s | 100 / 150 (guess) | 16 (guess) | track 3x high speed's; curves by the speed rule |
-| Cable car | its own cable | 21.6 | 1.0 | 40 s | 6.7 / 10 a cabin | 1 cabin | the 11-27 design, notes/T-4334.md; station $10M |
+| Cable car | its own cable | 21.6 | 1.0 | 30 s (40 before 12-27) | 6.7 / 10 a cabin | 1 cabin | the 11-27 design, notes/T-4334.md; station $10M |
 
 Turning at the ends stays as today for every type (3 minutes; trams 2).
 

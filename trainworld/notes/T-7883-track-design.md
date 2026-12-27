@@ -27,7 +27,7 @@ Other `is_bus()` readers ask something else (a route with no track, a bus's size
 
 ## The cabin
 
-A row in the type table: 10 riders, 40 s stops, 60 s turning, US$0.1M, US$0.30 a km, a fleet of its own. A floor of 12 s between cabins comes from the row, since nothing else limits it.
+A row in the type table: 10 riders, 30 s stops, 60 s turning, US$0.1M, US$0.30 a km, a fleet of its own. A floor of 12 s between cabins comes from the row, since nothing else limits it.
 Three places take a small vehicle for something else, whichever way cables are built: `crush()` counts one whole car at least (T-7595's `car_crush` cures it), the trip model takes anything under 0.75 of a car for a bus, and the renderer draws anything under a car as a bus.
 
 ## The look (hers, 12-26, two crude mockups)
@@ -58,7 +58,7 @@ The drawing tool, dragging bends, the station tool and its key 2, blueprint and 
 |---|---|---|
 | 1 (T-7883) | The kind, the cabin's row, `holds_track()`, the turn at an end station, crossing, level and water rules, the save bit; the trial above as its test; the departures measured | nothing |
 | 2 | Towers: spacing, the price (US$7M a km, the same on any ground, and US$0.8M a tower, mine, for her to see), slow turns | nothing |
-| 3 | Drawing: the two tracks as two cables when zoomed in, towers, cabins, stations. **Cabins seen slowing down through a station, and going round from one cable to the other at the end stations** (hers, 12-26). Real ones creep through at 0.25 m/s and go round a big wheel. With 40 s in a station and a cabin every 12 s, three or four are inside at once, so they creep one behind another and never stand on the same spot: the drawn place follows from the arrival and departure times, which don't change. Towers keep their place on the ground at every zoom and fade out far away (hers, 12-26; the rule in notes/T-7941-plan.md) | nothing |
+| 3 | Drawing: the two tracks as two cables when zoomed in, towers, cabins, stations. **Cabins seen slowing down through a station, and going round from one cable to the other at the end stations** (hers, 12-26). Real ones creep through at 0.25 to 0.5 m/s and go round a big wheel. With 30 s in a station and a cabin every 12 s, two or three are inside at once, so they creep one behind another and never stand on the same spot: the drawn place follows from the arrival and departure times, which don't change. Towers keep their place on the ground at every zoom and fade out far away (hers, 12-26; the rule in notes/T-7941-plan.md) | nothing |
 | 4 | The Cable car icon in the bar over the map (hers, 12-26), behind `nextRules()`, a tower a click, key 2 snapping to towers, lists, icon, text; stage 1's stand-ins in the app tables get their real mode and words, and trainPicks.test.ts asks for the cabin again | under `?channel=next` |
 | 5 | The trip model: a cabin isn't a bus, no fans, no boarding cost (notes/T-7581-hills.md) | under `?channel=next` |
 | 6 | Docs and wiki | the wiki |
