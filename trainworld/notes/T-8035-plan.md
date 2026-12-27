@@ -1,5 +1,8 @@
 # T-8035 plan: one copy of the selection figures, and no table exports only tests call
 
+**From its check (T-8035-check.md, simplest, PASS WITH FIXES; these win over the text below):** one worker does T-8035, then T-8032, in one tree and one landing, after T-7840. Run `agent_cargo.py check`, `wasm` and `test --full` without `--tree`. Run t1148-market-rule.mjs in the tree only; the orchestrator gives master's result in the brief. Docs: demand-market.md names `table_rows` and `commute_corridors` in two more places (near lines 52 and 83). The new sum over sampled rail pairs holds to f32 precision (about 1e-6 relative), and the old checks at 1e-9 stay at 1e-9. The holiday test keeps its place totals beside the totals per far zone.
+
+
 Read 12-27 on master 6456cf59f and in tree t7840's diff (T-7840, hotels inside a zone). Nothing was built or run. Paths without a folder are in
 `trainworld/sim/src/demand/intercity/`. Line numbers are master's before T-7840, which moves them a little.
 **Starts after T-7840 has landed.** Build it together with T-8032 (one worker, one tree, one landing): both edit `intercity.rs`, `build.rs`,

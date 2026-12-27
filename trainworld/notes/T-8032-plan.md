@@ -1,5 +1,8 @@
 # T-8032 plan: three unused switches go, and the old market pack leaves the game build
 
+**From its check (T-8035-check.md, simplest, PASS WITH FIXES):** built and landed together with T-8035, after it, in the same tree. Run `agent_cargo.py` without `--tree`. The task's Goal has the wording from below.
+
+
 Read 12-27 on master 6456cf59f and in tree t7840's diff. Nothing was built or run. Paths without a folder are in `trainworld/sim/src/demand/intercity/`.
 **Differs from the task's Goal:** `closed` and the old pack's reader stay, as test code. Only its commutes, its parking and its place in the game build go. Why: "Left out" below.
 **Order:** the Rust half after T-7840 and T-8035, best as the second step of T-8035's tree and landing (five shared files). The app half shares no file with
