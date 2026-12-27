@@ -139,7 +139,10 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   and More, named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16; its icon is that
   number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Price and upkeep scale with track count
   (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x, so four tracks cost 1.8x. Single goes with every type, High speed and Tram too [T-3352]
-  (0.6x of the type's price); More can be high speed [T-3126]; picking single clears More. More of tram is off-street tram track, so
+  (0.6x of the type's price); More can be high speed [T-3126];
+  under the next rules **Monorail** stands after Tram, with no real-network snap, and no level below its
+  lowest (ground) is offered for it, here or for a pick holding it in the selection bar, which offers it no
+  retype: picking it raises a lower drawing level, and the next type puts that level back [T-7979]; picking single clears More. More of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
   count picked and More's count (`build.tracks`, `build.more`).
   Then the **snap switch** ("Snap to real world network") [T-727]:

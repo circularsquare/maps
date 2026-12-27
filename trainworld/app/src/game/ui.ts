@@ -582,18 +582,20 @@ export const trackType = signal<TrackType>(savedType);
 export const trackSettings = computed(() => TRACK_TYPES[trackType.value]);
 export const highSpeed = computed(() => trackSettings.value.look === "hsr");
 export const tramTrack = computed(() => trackSettings.value.look === "tram");
-const savedLevel = saved.build?.level;
-export const buildLevel = signal<Level>(initial.look === "tram" ? 0 : typeof savedLevel === "number" && fifths(savedLevel) === savedLevel && Math.abs(savedLevel) <= LEVEL_CAP ? savedLevel : 1);
 const REACH: Record<TrackLevels, number> = { three: BASE_REACH, five: LEVEL_MAX, any: LEVEL_CAP };
 /** T-3691, T-4711: how far up or down the levels offered go, from Settings' Track levels (posted to the sim as its `level_reach`). */
 export const levelReach = computed(() => REACH[display.value.trackLevels]);
 /** T-3691: the level buttons' levels, -3 to +3 or -5 to +5; with Any level the Show levels toggles' -5 to +5
  * (the level buttons are then one level between arrows, ui/widgets.tsx `LevelButtons`). */
 export const pickLevels = computed<readonly Level[]>(() => (display.value.trackLevels === "three" ? BASE_LEVELS : LEVELS));
-/** `l` brought within the levels offered: the nearest of them (T-4754: whole levels, but with Any level any fifth). */
-export const offeredLevel = (l: Level): Level => Math.max(-levelReach.peek(), Math.min(levelReach.peek(), display.peek().trackLevels === "any" ? fifths(l) : Math.round(l)));
-// the drawing level comes back within them when the setting narrows
-effect(() => { levelReach.value; const l = buildLevel.peek(), to = offeredLevel(l); if (to !== l) buildLevel.value = to; });
+/** `l` brought within the levels offered: the nearest of them (T-4754: whole levels, but with Any level any fifth),
+ * and none under `lowest`, the lowest level the kind of track goes to (the track bar's kind unless given). */
+export const offeredLevel = (l: Level, lowest: number = trackSettings.peek().kind.lowestLevel): Level =>
+  Math.max(-levelReach.peek(), lowest, Math.min(levelReach.peek(), display.peek().trackLevels === "any" ? fifths(l) : Math.round(l)));
+const savedLevel = saved.build?.level;
+export const buildLevel = signal<Level>(offeredLevel(initial.look === "tram" ? 0 : typeof savedLevel === "number" && fifths(savedLevel) === savedLevel && Math.abs(savedLevel) <= LEVEL_CAP ? savedLevel : 1));
+// the drawing level comes back within them when the setting narrows or the kind changes
+effect(() => { levelReach.value; trackType.value; const l = buildLevel.peek(), to = offeredLevel(l); if (to !== l) buildLevel.value = to; });
 /** T-1822: this browser has finished the Getting started guide once, so new games start without it. */
 export const guideFinished = signal(saved.guide === true);
 /** T-2263: the tutorial card is up in this game, so a few hovers it leads to give a longer wording
@@ -712,8 +714,9 @@ export function setTrackCount(n: number) {
 }
 /** The regular design speed before High speed or Tram was picked, put back when Regular is picked again. */
 let designBeforeType: DesignSpeed | null = null;
-/** The level before Tram was picked, put back when another type is. */
-let levelBeforeTram: Level | null = null;
+/** The player's level while a type holds it elsewhere (Tram starts on the ground, a type's lowest level raises it),
+ * put back by the next type. */
+let levelBeforeType: Level | null = null;
 /** Keep the player's regular speed and rail level across temporary tool overrides. */
 export function setTrackType(t: TrackType) {
   if (t === trackType.peek()) return;
@@ -726,11 +729,13 @@ export function setTrackType(t: TrackType) {
     }
     if (next.snaps === "tram" && quadTrack.peek()) snapStreets.value = false;
     if (before === TRACK_TYPES[2]) designBeforeType = designSpeed.peek();
-    if (before.look !== "tram" && next.look === "tram") {
-      levelBeforeTram = buildLevel.peek();
-      buildLevel.value = 0;
-    } else if (before.look === "tram" && next.look !== "tram") {
-      buildLevel.value = levelBeforeTram ?? 1;
+    // Tram and Busway share the tram's level
+    if (before.look !== "tram" || next.look !== "tram") {
+      // a browser that opened on Tram has no level of the player's to put back
+      const own = levelBeforeType ?? (before.look === "tram" ? 1 : buildLevel.peek());
+      const to = next.look === "tram" ? 0 : offeredLevel(own, next.kind.lowestLevel);
+      levelBeforeType = next.look === "tram" || to !== own ? own : null;
+      buildLevel.value = to;
     }
     if (designKind(before) !== designKind(next)) {
       designSpeed.value = next === TRACK_TYPES[2] ? designBeforeType ?? next.kind.vCapKmh : designKind(next).vCapKmh;

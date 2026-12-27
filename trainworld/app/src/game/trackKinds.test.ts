@@ -1,0 +1,30 @@
+// T-7979: the track bar's types are rows of TRACK_TYPES (docs/ui-building.md "The track and station bars").
+// Run with: npx vite-node src/game/trackKinds.test.ts
+import "./bubbleTestEnv";
+import "./clock"; // before world: the game modules import each other in a loop
+import { trackTypeShown } from "./modes";
+import { setChannel } from "./trackBuild";
+import { TRACK_SPECS, TRACK_TYPES } from "./trackKinds";
+import { buildLevel, setTrackType } from "./ui";
+
+function same(got: unknown, want: unknown, msg: string) {
+  const a = JSON.stringify(got), b = JSON.stringify(want);
+  if (a !== b) throw new Error(`${msg}: got ${a}, want ${b}`);
+}
+
+const rows = Object.values(TRACK_TYPES);
+same(rows.filter((r) => !Object.values(TRACK_SPECS).includes(r.kind)).map((r) => r.type), [], "rows with no kind in the simulation");
+same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "busway"], "types in published play");
+
+setChannel("next");
+same(rows.map((r) => r.type).filter(trackTypeShown), [2, "hsr", "tram", "monorail", "busway"], "types under the next rules");
+
+// the level a type moves is put back by the next type
+buildLevel.value = -2;
+const levels = [buildLevel.peek()];
+for (const type of ["monorail", "tram", "monorail", 2] as const) {
+  setTrackType(type);
+  levels.push(buildLevel.peek());
+}
+same(levels, [-2, 0, 0, 0, -2], "-2, Monorail, Tram, Monorail, Regular");
+console.log("trackKinds: ok");

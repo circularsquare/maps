@@ -27,7 +27,7 @@ import { stationUpkeepLine, trackUpkeepLines } from "./trackPrice";
 import { withShown } from "../game/pieceAhead";
 import { pickTool, POINT_KEY, SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
-import { atLevel, stationLevelPart, TRACK_SPECS, type TrackSpec } from "../game/trackKinds";
+import { atLevel, joins, stationLevelPart, TRACK_SPECS, TRACK_TYPES, type TrackSpec } from "../game/trackKinds";
 import { BASE_M_PER_KM, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "../game/trackSpecs";
 
 // 6 T-1270's terrain, 7 T-1929's roads crossed at ground level, 8 and 9 T-1281's, 10 and 11 T-1464's
@@ -40,6 +40,11 @@ function quoteSpec(row: number) {
   if (!spec) throw new Error(`Unknown track quote row ${row}`);
   return spec;
 }
+/** a track row's words by its kind of track; train track's name none */
+const LENGTH_ROW: Record<TrackSpec["name"], MessageKey> = {
+  regular: "blueprint.lengthLevel", highSpeed: "blueprint.lengthLevel", tram: "blueprint.lengthLevelTram",
+  streetTram: "blueprint.lengthLevelStreetTram", busway: "blueprint.lengthLevelBusway", monorail: "blueprint.lengthLevelMonorail",
+};
 /** the quote row of tram cars (sim `blueprint_quote`; 14 is a ferry route) */
 const TRAM_CARS = 15;
 /** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count; T-4864: pending built moves */
@@ -65,10 +70,7 @@ function rowName(r: BlueprintItem) {
   if (r.kind === 9) return counted("passage", r.quantity);
   if (r.kind === 7) return counted("roadCrossing", r.quantity);
   if (r.kind === 0) {
-    const spec = quoteSpec(r.tracks);
-    const key = spec === TRACK_SPECS.tram ? "blueprint.lengthLevelTram" : spec === TRACK_SPECS.streetTram ? "blueprint.lengthLevelStreetTram"
-      : spec === TRACK_SPECS.busway ? "blueprint.lengthLevelBusway" : "blueprint.lengthLevel";
-    return t(key, { distance: distance(r.quantity), level: levelWords(r) });
+    return t(LENGTH_ROW[quoteSpec(r.tracks).name], { distance: distance(r.quantity), level: levelWords(r) });
   }
   return t("blueprint.withLevel", { what: counted(NOUN[r.kind] || "item", r.quantity), level: levelWords(r) });
 }
@@ -284,7 +286,8 @@ export function BlueprintBar() {
     : k === "tram" ? trams > 0 && s.hsr + s.regular === 0 : trams === 0 && (k === "hsr" ? s.regular : s.hsr) === 0;
   const pickType = (k: RebuildKind) => { if (s.built) rebuildKind.value = k; else void kindPicked(k); };
   const typeOptions = trackTypeIcons()
-    .filter((o) => o.kind !== "busway" && (o.kind !== "tram" || tramOffered()))
+    // only the types track can be retyped into each other: those that join train track
+    .filter((o) => joins(TRACK_TYPES[o.value].kind, TRACK_SPECS.regular) && (o.kind !== "tram" || tramOffered()))
     .map((o) => ({
       value: o.kind as RebuildKind,
       label: o.label,
@@ -309,7 +312,7 @@ export function BlueprintBar() {
           <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
           {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
           <TrackPicture />
-          {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} tip={levelTip} onPick={pickLevel} /></div>}
+          {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} /></div>}
           {canLevel && (
             <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": levelColour(s.level), "--lk": inkOn(levelColour(s.level)) }}
               data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
@@ -341,7 +344,7 @@ export function BlueprintBar() {
       </div>
       {canLevel && levels && (
         <div class="blueprint-levels touch-levels">
-          <LevelButtons value={chosenLevel} tip={levelTip} onPick={pickLevel} close={() => setLevels(false)} />
+          <LevelButtons value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} close={() => setLevels(false)} />
         </div>
       )}
     </>

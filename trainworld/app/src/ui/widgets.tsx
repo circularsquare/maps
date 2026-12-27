@@ -300,13 +300,13 @@ export function TransitSegs({ train, shares }: { train: number; shares: TransitS
 }
 
 /** The elevation buttons in the level colours, `value` on; `tip` words each hover; `levels`, only those (the
- * levels Settings offers, T-3691). T-4711: with Settings' Any level, `LevelStepper`. `close`: after a button's pick
- * (a pop-up that closes then). */
-export function LevelButtons({ value, onPick, tip, levels, close }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[]; close?: () => void }) {
-  if (!levels && display.value.trackLevels === "any") return <LevelStepper value={value} onPick={onPick} tip={tip} />;
+ * levels Settings offers, T-3691); none under `lowest`. T-4711: with Settings' Any level, `LevelStepper`. `close`:
+ * after a button's pick (a pop-up that closes then). */
+export function LevelButtons({ value, onPick, tip, levels, lowest = -LEVEL_CAP, close }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[]; lowest?: number; close?: () => void }) {
+  if (!levels && display.value.trackLevels === "any") return <LevelStepper value={value} onPick={onPick} tip={tip} lowest={lowest} />;
   return (
     <div class="group levels">
-      {(levels ?? pickLevels.value).map((l) => (
+      {(levels ?? pickLevels.value).filter((l) => l >= lowest).map((l) => (
         <button class={"btn lv" + (l === value ? " on" : "")} style={{ "--lc": levelColour(l), "--lk": inkOn(levelColour(l)) }}
           data-tip={tip(l)} aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={l === value} onClick={() => { onPick(l); close?.(); }}>
           {levelLabel(l)}
@@ -324,10 +324,10 @@ function parseLevel(s: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** T-4711, T-5174: Any level's control: the level in its colour between Down a level and Up a level, to `LEVEL_CAP`
- * either way (a step past it refused as a stepper's is); from 0 while `value` is null (a pick of track at mixed
- * levels). Clicking the level opens a box to type a numeric level directly, clamped to ±LEVEL_CAP and rounded to 0.2. */
-function LevelStepper({ value, onPick, tip }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string }) {
+/** T-4711, T-5174: Any level's control: the level in its colour between Down a level and Up a level, from `lowest` to
+ * `LEVEL_CAP` (a step past either refused as a stepper's is); from 0 while `value` is null (a pick of track at mixed
+ * levels). Clicking the level opens a box to type a numeric level directly, clamped to those and rounded to 0.2. */
+function LevelStepper({ value, onPick, tip, lowest }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; lowest: number }) {
   const box = useRef<HTMLDivElement>(null);
   const latest = useRef(value);
   latest.current = value;
@@ -346,7 +346,7 @@ function LevelStepper({ value, onPick, tip }: { value: Level | null; onPick: (l:
     const n = parseLevel(draft ?? "");
     setDraft(null);
     if (n === null) return;
-    const to = Math.max(-LEVEL_CAP, Math.min(LEVEL_CAP, fifths(n))) || 0;
+    const to = Math.max(lowest, Math.min(LEVEL_CAP, fifths(n))) || 0;
     if (to !== latest.current) {
       latest.current = to;
       onPick(to);
@@ -355,7 +355,7 @@ function LevelStepper({ value, onPick, tip }: { value: Level | null; onPick: (l:
   // T-4754: Shift-click moves 0.2 of a level
   const step = (d: number, e: MouseEvent) => {
     const to = fifths((latest.current ?? 0) + (e.shiftKey ? d / 5 : d));
-    if (Math.abs(to) > LEVEL_CAP) { knock(); shakeEl(box.current); }
+    if (to > LEVEL_CAP || to < lowest) { knock(); shakeEl(box.current); }
     else onPick(to);
   };
   const c = value === null ? null : levelColour(value);

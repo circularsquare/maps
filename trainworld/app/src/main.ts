@@ -836,7 +836,7 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   const ps = barPick.peek();
   if (ps && !ps.built && ps.edges > 0) {
-    const to = offeredLevel(fifths((ps.level ?? 0) + delta));
+    const to = offeredLevel(fifths((ps.level ?? 0) + delta), ps.lowest);
     if (to !== ps.level) void levelPicked(to);
   } else {
     const cur = buildLevel.peek(), to = offeredLevel(fifths(cur + delta));
@@ -891,7 +891,9 @@ window.addEventListener("keydown", (e) => {
     if (e.repeat) return;
     // T-2285: while the selection bar shows a blueprint pick with its level buttons, the keys re-level the pick
     const ps = barPick.peek();
-    if (ps && !ps.built && ps.edges > 0) void levelPicked(lvKey);
+    const picking = !!ps && !ps.built && ps.edges > 0;
+    if (lvKey < (picking ? ps.lowest : trackSettings.peek().kind.lowestLevel)) return;
+    if (picking) void levelPicked(lvKey);
     else buildLevel.value = lvKey;
     return;
   }

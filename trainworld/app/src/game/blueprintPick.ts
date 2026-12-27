@@ -14,7 +14,7 @@ import { confirmRemove, hasBlueprint, isBigDelete, lineEffects, removalEffects, 
 import { editsSentCount, shown } from "./pending";
 import type { Level, TrackEdge, WorldView } from "./types";
 import { checkPatches, edgeOf, sameBuilt, worldDiff } from "./worldDiff";
-import { ask, asksOneTrack, buildLevel, display, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
+import { ask, asksOneTrack, buildLevel, display, offeredLevel, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
 import { edit, refusalText, rightHand, say, stationsByNum, world } from "./world";
 import { clickWorld } from "../map/clickMap";
 import { edgeOff, stationOff } from "../map/visibility";
@@ -441,7 +441,8 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
 }
 
 export type ConstructSelection = Pick<BpPicked, "edges" | "stations">;
-const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0, construct: null as ConstructSelection | null };
+/** `lowest`: the lowest level every picked piece of track can go to */
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0, construct: null as ConstructSelection | null, lowest: TRACK_SPECS.regular.lowestLevel as number };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
@@ -469,6 +470,7 @@ export const pickedState = computed(() => {
   const stations = stationsByNum(w);
   const build: ConstructSelection = { edges: [], stations: [] };
   let off = 0, hsr = 0, regular = 0, tram = 0;
+  let lowest = NOTHING_PICKED.lowest;
   let level: Level | null | undefined;
   for (const id of p.edges) {
     const e = edgeOf(current, id);
@@ -477,6 +479,7 @@ export const pickedState = computed(() => {
     if (e.off) off++;
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
+    lowest = Math.max(lowest, specOf(e).lowestLevel);
     if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
     else if (isTram(e)) tram++;
   }
@@ -486,7 +489,7 @@ export const pickedState = computed(() => {
     if (s?.off) off++;
   }
   const construct = build.edges.length || build.stations.length ? build : null;
-  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM, construct };
+  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM, construct, lowest };
 });
 
 export const barPick = computed(() => tool.value === "blueprint" || tool.value === "select" ? pickedState.value : null);
@@ -549,7 +552,7 @@ export async function levelPicked(level: Level) {
   const n = p.edges.length;
   if (a.ok && (a.skipped ?? 0) < n) noteHeight(row, n);
   // T-2474: the track tool lays new track the way the player just set this
-  if (a.ok) buildLevel.value = level;
+  if (a.ok) buildLevel.value = offeredLevel(level);
   sayPicked(a, op, t("blueprintPick.levelTo", { level: levelLabel(level) }));
 }
 

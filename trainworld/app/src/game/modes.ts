@@ -8,6 +8,7 @@ import type { DiagramMode } from "../diagram/view";
 import type { MessageKey } from "../i18n";
 import type { Icon } from "../map/icons";
 import { MODE_ICON_COLOURS } from "./palette";
+import { nextRules } from "./trackBuild";
 import { TRACK_TYPES } from "./trackKinds";
 import type { TransitMode } from "./transitModes";
 import { autoKind, buildModes, setTrackType, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
@@ -109,14 +110,14 @@ export const STATION_KINDS: Readonly<Record<StationKind, { mode: TransitMode; na
 };
 
 export function trackTypeShown(t: TrackType): boolean {
-  return modeShown(TRACK_TYPES[t].mode);
+  return (!TRACK_TYPES[t].next || nextRules()) && modeShown(TRACK_TYPES[t].mode);
 }
 
 export function stationKindShown(k: StationKind): boolean {
   return modeShown(STATION_KINDS[k].mode);
 }
 
-// When a mode is unticked, a hidden track type falls back to Regular and a hidden station kind to Train, as does Auto
+// When a mode is unticked (or a browser remembers a type these rules don't offer), a hidden track type falls back to Regular and a hidden station kind to Train, as does Auto
 // once Train is the only kind left (its button goes with the kind row).
 effect(() => {
   if (!trackTypeShown(trackType.value)) setTrackType(2);

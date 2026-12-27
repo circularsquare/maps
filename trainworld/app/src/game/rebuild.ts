@@ -107,6 +107,11 @@ let lastPick = new Set<number>();
 effect(() => {
   if (rebuildKind.value === "tram" && !tramOffered()) rebuildKind.value = null;
 });
+// Shift+click can add track that can't go as low as the chosen level
+effect(() => {
+  const l = rebuildLevel.value;
+  if (l !== null && l < pickedState.value.lowest) rebuildLevel.value = null;
+});
 
 effect(() => {
   const p = bpPicked.value;

@@ -1,7 +1,7 @@
 // The track inspector (SPEC 8): what a piece of track is. T-3746: information only; a click on track makes it
 // the pick too, and the selection bar at the top of the map holds every control (ui/Blueprint.tsx).
 
-import { isTram, specOf, TRACK_SPECS } from "../../game/trackKinds";
+import { isTram, specOf, TRACK_SPECS, trackLook } from "../../game/trackKinds";
 import { distance, levelLabel, money, speed } from "../../game/format";
 import { trackUpkeepLines } from "../trackPrice";
 import { selection, tool } from "../../game/ui";
@@ -47,14 +47,16 @@ export function TrackInspector({ edge }: { edge: number }) {
   const cost = whole.reduce((s, x) => s + x.cost, 0);
   const m = moneyState.value;
   const spec = specOf(e);
-  const kind = isTram(e) ? (spec === TRACK_SPECS.streetTram ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks >= 2 ? "double" : "single";
+  // train track is named by its count, every other kind by its look
+  const look = trackLook(e);
+  const kind = isTram(e) ? (spec === TRACK_SPECS.streetTram ? "streetTram" : "tram") : look !== "rail" ? look : e.tracks >= 2 ? "double" : "single";
   const movePlan = whole.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
   const upkeepLines = m ? trackUpkeepLines(whole.filter((x) => edgeUpkeepHere(w, { ...x, built: true }, m) > 0), m) : [];
   const upkeepTip = upkeepLines.length ? [...(e.built ? [] : [t("trackInspector.upkeepOnce")]), ...upkeepLines, t(e.kind === 4 ? "trackInspector.buswayUpkeepShare" : "trackInspector.upkeepShare")].join("\n") : undefined;
   return (
     <>
       <div class="title">
-        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : spec === TRACK_SPECS.busway ? t("trackInspector.nameBusway") : isTram(e) ? t(spec === TRACK_SPECS.streetTram ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
+        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : spec === TRACK_SPECS.busway ? t("trackInspector.nameBusway") : isTram(e) ? t(spec === TRACK_SPECS.streetTram ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind })}</span>
       </div>
       <div class="sub muted">
         {tSeries([distance(e.lengthM), spec === TRACK_SPECS.busway ? t("trackInspector.kindBusway") : four && kind === "double" ? t("trackInspector.kindTrain") : t("trackInspector.kind", { kind }), lv])}
