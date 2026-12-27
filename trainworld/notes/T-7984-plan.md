@@ -79,3 +79,4 @@ About 150 lines plus translations, 50 minutes. Sonnet.
 3. The High speed button's hover needs a line for ordinary track as a string of its own, since today's `fastTip` is one sentence. Take today's words, with the speed from the type table, and list it for Anita.
 4. Places on master moved a few lines: find them by name.
 5. For Anita's review with the strings: in today's game a tram line's speed limit steps up to 75 km/h, where the buttons went to 160 (the trains never ran faster than 75).
+6. If T-7930 (boats as rows of the type table) is in first: the three boat rows have no option in the summary string and no button; the step that expects an option for every key but `train` leaves them out.

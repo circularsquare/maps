@@ -86,6 +86,7 @@ Budget row "Trip figures, sim". No benchmarks, no figure diff, no held-saves run
 - `trainworld/sim/src/track/wasm/ferry.rs#ferry_quote`
 - `trainworld/app/src/game/trackSpecs.ts` (generated)
 - `trainworld/app/src/game/boats.ts#BOATS`
+- `trainworld/app/src/game/fleets.ts#RAIL_FLEETS`
 - `trainworld/app/src/game/boarding.ts#vehicleCarCapacity#BOAT_CARS`
 - `trainworld/app/src/map/renderer.ts` (the one `BOATS` read)
 - `trainworld/app/src/ui/inspector/BusInspector.tsx` (the boat picker)
@@ -96,3 +97,12 @@ Budget row "Trip figures, sim". No benchmarks, no figure diff, no held-saves run
 About 200 lines changed, about 60 fewer in all; 50 minutes. Sonnet can build it: the choices are made above.
 
 **Done when** no `BOAT_A`, `SMALL_TOP`, `BOAT_CRUSH`, `RUN_COST_BOAT_KM`, `ferry::profile` or `Boat::cars` is left in sim, app, docs or wiki; all three boats keep today's times to 1e-6 s and every train's are bit for bit as before; the next rules give 0.25, 0.2 and 0.15; and saves come out byte for byte as before.
+
+## Fixes from the second check (T-7930-check2.md, 12-27, against T-7928's code; they win over the text above)
+
+1. net/edit.rs has no `line_stands`: T-7928 has `stands`, `line_stand_s`, `stands_on` and `stands_of`. `stands` takes a line not stored yet, so `stands_of` can't ask `line_type(id)`: it reads the boat's row, `boat.kind().spec()` (dwell_s, turnaround_s), in place of `boat.dwell_turn()`. `line_type` still gets the ferry check, so `fleet_kind` and `run_costs` lose their ferry branches.
+2. app/src/game/fleets.ts joins the Production files: `RAIL_FLEETS` is keyed by the table's fleets and gets the boats' 3, 5 and 6 (or its key type is narrowed, whichever is smaller). T-7991 rewrites that file later.
+3. boarding.ts: the function is `accountCars`; the comment there loses `BOAT_CARS` too. wasm/money.rs needs no edit: `line_type` and `set_line_type` already refuse boats.
+4. wiki/ferries.md: capacities come from the rows too (`MEDIUM_BOAT.riders_scale`, `LARGE_BOAT.riders_scale`), no 2 and 8 by hand.
+5. Run times of short hops may differ from today's in the last digits (about 1e-12 s): fine, as long as the held saves' boat lines keep their fleets and schedules. Say so in the report.
+6. Starts once T-7928 is on master; it doesn't wait for the long trips switch (no shared files). T-7984 comes after it.
