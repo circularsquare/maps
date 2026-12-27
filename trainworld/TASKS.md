@@ -436,6 +436,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-27 on T-7995's figures: 'yeah just put them in'. On old games short of cars: 'it can just charge them money to be consistent', 'they can go negative?' Today an edit is refused when the cars missing from before cost more than the cash.
   - Goal: Under the next rules trains run on the agreed numbers, and an old game short of cars can be edited on low cash
   - Other: Plan: notes/T-8014-plan.md
+- T-8016 [P3] {L:other-modes} An old game's missing cars never stop an edit
+  - Context: Anita 12-27: 'it can just charge them money to be consistent', 'they can go negative?' Split from T-8014. Its check found three holes: counted per kind of vehicle, or a switch to High speed gets cars on debt; Expand all stops halfway once cash is below zero; joined edits give missing cars free. Plan to come: notes/T-8016-plan.md.
+  - Goal: An edit is refused only for its own price, missing cars are always paid, and nobody gets cars free
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
