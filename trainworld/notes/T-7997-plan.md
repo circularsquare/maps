@@ -1,6 +1,6 @@
 # T-7997: under the next rules track upkeep follows the trains that run on it
 
-New modes, landing 14 (notes/T-7581-plan.md, "Upkeep by use"), last of three, right after T-7996, whose way of charging a line it uses. Written 12-27 by reading master f22d937a1, nothing run, not checked yet; read it again once T-7996 is in.
+New modes, landing 14 (notes/T-7581-plan.md, "Upkeep by use"), last of three, right after T-7996, whose way of charging a line it uses. Written 12-27 by reading master f22d937a1, nothing run. Checked 12-27 (notes/T-7997-check.md): the simplest model; its six fixes are folded in. **After T-7930 and T-7996**; read it again once T-7996 is in.
 
 Hers, 12-24: figures and rule in the plan's "Upkeep by use"; the train part follows a country's prices and is shown as upkeep. Under the next rules only.
 
@@ -22,12 +22,18 @@ The cut comes after a kind's own factor and before the share for single track.
 
 ## The model
 
-1. **The cut is a column**, `TrackSpec::upkeep_cut`, real US$ a km: 0 in today's rows; 200, 200, 100, 100, 0, 200 in the next rules'. It has two readers: the simulation's one function for a piece's upkeep (`edge_upkeep`) and the page's `edgeUpkeepAt` (regionRules.ts:174), both (rate times the kind's factor minus the cut) times the track share. In the simulation the factor and the share come as one number (`share_factor`, cost.rs:676, which also gives the page `upkeepSingle` and `upkeepHsr`), so the factor comes out of it for upkeep. Nothing else multiplies a rate by `spec.upkeep` for an amount; the price lists do (trackPrice.ts, `upkeepLines` in format.ts) and take the cut too. The hover's "High speed rail 1.5x" is no longer true at every level (2.2x at ground), so under the next rules high speed gets its own price.
-2. **The train part is a share of the line's running cost**, which already is trains times km, hour by hour, at each demand level. A column `TrainSpec::wear_train_km` (0 in today's rows; 0.5, a tram 0.25), and one function `wearOf(line)` on the page and in the clock: running cost at world prices times `wear / (run_train_km + cars x run_car_km)`. No new read of the simulation and no train-km counted a second time.
-   It is priced by `upkeepFactorOver` the line's `run` shares (upkeep's factor, not running costs').
+1. **The cut is a column**, `TrackSpec::upkeep_cut`, real US$ a km: 0 in today's rows; 200, 200, 100, 100, 0, 200 in the next rules'. It has two readers: the simulation's one function for a piece's upkeep (`edge_upkeep`) and the page's `edgeUpkeepAt` (regionRules.ts:174), both (rate times the kind's factor minus the cut) times the track share. In the simulation the factor and the share come as one number (`share_factor`, cost.rs:676, which also gives the page `upkeepSingle` and `upkeepHsr`), so the factor comes out of it for upkeep. Nothing else multiplies a rate by `spec.upkeep` for an amount. The price lists do, step 5.
+2. **The train part is a share of the line's running cost**, which already is trains times km, hour by hour, at each demand level. A column `TrainSpec::wear_train_km` (0 in today's rows and for the three boats in both; 0.5, a tram 0.25), and one function `wearOf(line)` on the page and in the clock: running cost at world prices times `wear / (run_train_km + cars x run_car_km)`. No new read of the simulation and no train-km counted a second time.
+   The cars are `LineStats.cars`, what the line runs, never `LineInput.cars`, what was asked (0 where the game picks); the running cost is `l.runCost` now, not `todayService`'s, so both are of one service.
+   It is priced by `upkeepFactorOver` the line's `run` shares (upkeep's factor, not running costs'), **once**: in the clock from `line_run_rates`, before `runFactorOf`; on the page added beside `st.upkeep` times `lineUpkeepFactor`, never inside it.
 3. **The clock**: `regionLines().costs` entries get that share; `settle` adds it to `upkeep` as it adds the running cost to `running`, split by the same `run` shares.
 4. **What the page shows**: `upkeepToday`, `dayProfit`, `dayProfitByRegion` add it as T-7996 adds riders. In the profit view a line's train part lies along its own path by length, as its running cost does; the flat part is shared by trains as now.
-   The estimate while an edit is being solved (`estimateChange`) counts running cost at once, so it counts this too.
+   The estimate while an edit is being solved (`estimateChange`) counts running cost at once, so it counts this too, as a figure of its own: `ProfitEstimate.upkeep`, with its base in `EstimateBase`. The edit note's hover (EditNote.tsx `estimateTip`) gives it its own line, so nothing called running cost is partly upkeep.
+5. **The hovers' prices add up.** Today they give a level's base rate and what a kind multiplies it by ("Ground: $35k per km per day", "High-speed track: 1.5x"). After a cut no kind is a multiple of another at every level.
+   - `trackUpkeepLines` (trackPrice.ts): under the next rules one line for each kind and level present, at its own rate: (rate times the kind's factor minus the cut). The multiple for single track or 4 tracks stays: it comes after the cut and is still true.
+   - `upkeepLines` (format.ts, the Money tab): the viaduct's rate and the levels' multiples after regular track's cut ($30k; 0.5x, 2.7x, 3.7x), and high speed at its own price.
+   - The level buttons' "0.7x upkeep" (`upkeepMult`) reads `edgeUpkeep` and follows by itself.
+   - The track panel's Upkeep is the flat part. Its hover says that lines pay for their trains on top (strings below).
 
 Derived state: none. Nothing saved. Edit time: none; a train-count edit marks no track as changed, since the train part is never in the kept sums of a piece (wasm/kept.rs).
 
@@ -37,27 +43,33 @@ As in T-7996: nothing at the load, the new rates from the next hour. Double trac
 
 ## Strings for Anita's review (next rules only)
 
-- Track panel and price lists: the rates change by themselves; one new line under them: "$50 per km each train runs" ("$25 per km each tram runs" on tram track; in miles where the game shows miles)
-- Money tab, Upkeep hover: the same line, and high speed's own prices in place of "High speed rail 1.5x"
+- Track panel and price lists, regular track (the words of today, new figures): "Ground: $15k per km per day"
+- The same, other kinds (new): "High-speed track, ground: $32.5k per km per day", and so for "Tram track", "Tram track on streets", "Monorail track", "Busway"; the levels are "ground", "viaduct", "cut and cover", "bored tunnel". It takes the place of "High-speed track: 1.5x"
+- Track panel, after "The lines here share it by their trains per day." (new): "Lines also pay $50 per km each train runs." On tram track "Lines also pay $25 per km each tram runs." In miles where the game shows miles
+- Money tab, Upkeep hover: "High speed rail 1.5x" becomes "High speed rail $55k per km of viaduct per day"; and last, "$50 per km each train runs, $25 per km each tram runs"
+- Edit note's hover (new), after "Running cost +$12k per day": "Upkeep {change} {day}"
 
 ## Test and run
 
 - A table test: every kind at every level, double and single, under both rules sets, in the simulation; the page's `edgeUpkeepAt` against the same table.
 - A line of known length and trains: its train part a day is train-km times $50 times the country's factor, and 0 for a bus.
 - Settle over a day: the ledger's upkeep is the flat total plus both parts.
-- Rust suite plain and with `--next`; typecheck; one game run as in T-7996, reading a quiet line and a busy one before and after.
+- `ground_tests.rs` holds today's figures (`upkeep_is_cheaper_for_track_that_stays_on_the_ground`, `upkeep_of_a_ten_km_line_and_its_shares`) and fails with `--next`: both assert both rule sets. No expected result under today's rules changes.
+- **Published play to the cent**, shown twice: a test that every cut and every wear is 0 in today's rows, and one run without `?channel=next` on the typical save beside the same on master: `m.upkeep`, `dayProfit` and a whole day's ledger, equal.
+- Commands: `agent_cargo.py test write_track_specs --ignored`, `test --full`, `test --full --next`, `wasm`; `npm run check` and `npm run test:ts` with `--prefix trainworld/app`. New tests cite docs/track-and-service.md "Blueprint, trains and running costs".
+- One game run under the next rules as in T-7996, reading a quiet line and a busy one before and after.
 - Budget row: App logic, plus Rust tests. No benchmark.
 
 ## Production files
 
 - `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/cost.rs#share_factor#track_factor`, `trainworld/sim/src/track/wasm/money.rs#edge_upkeep#money_params`, `trainworld/sim/src/app_tables.rs#*`
-- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`, `trainworld/sim/src/track/wasm/tests/ground_tests.rs#*`
 - `trainworld/app/src/game/trackSpecs.ts`
 - `trainworld/app/src/workers/clockMoney.ts#regionLines#settle`
 - `trainworld/app/src/game/regionRules.ts#*`, `trainworld/app/src/game/profitEstimate.ts#*`, `trainworld/app/src/game/today.ts#upkeepToday`, `trainworld/app/src/game/stretchMoney.ts#*`
-- `trainworld/app/src/game/format.ts#*`, `trainworld/app/src/ui/trackPrice.ts#*`
+- `trainworld/app/src/game/format.ts#*`, `trainworld/app/src/ui/trackPrice.ts#*`, `trainworld/app/src/ui/EditNote.tsx#estimateTip`, `trainworld/app/src/ui/inspector/TrackInspector.tsx` (the hover)
 - `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
 
-About 160 lines, 60 minutes, Opus.
+About 200 lines, 70 minutes, Opus. A landing of its own, after T-7996's: together they would be about 480 lines in one review.
 
 **Done when** the track panel, the line panel, the profit view and the day's ledger agree under the next rules, and published play charges to the cent what it does on master.

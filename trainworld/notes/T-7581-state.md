@@ -58,23 +58,22 @@ brings each next landing with its plan, its check and its files.
 | T-7882, T-7887 | landing 9 run 1; one number for a level's height in the app | landed |
 | T-7924 | monorail track drawn as a beam on pillars (landing 10, first part) | landed 12-26 (8f1d2e01f), pictures looked at and fine: artifacts/trainworld/review/monorail-beam.png |
 | T-7883 | cable cars as track, stage 1 of 6 | design in notes/T-7883-track-design.md (12-26: double track on real levels, after her question); planned 12-27 in notes/T-7883-plan.md, to be read again once T-7928 lands |
-| T-7930 | boats in the type table | planned 12-27 (notes/T-7930-plan.md), its marked parts to be read again once T-7928 lands |
+| T-7930 | boats in the type table | on master 12-27 |
 | T-7595 | landing 2, a tram's riders | landed 12-26 (a8bab86f3), under the next rules only |
 | T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan checked twice; T-7929 starts when the orchestrator has a free slot |
 
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7996 to T-7998. The rest is checked.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7998. The rest is checked.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
-| on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7991 its cars, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7982 shorter ramps, landing 4 whole (T-7929, T-7927, T-7928), T-7984 the picker in the line panel | | |
-| lands next | T-7930 boats in the type table | nothing | |
-| 1 | T-7995 the new train numbers measured on two player saves (landing 6, notes/T-7995-plan.md) | T-7930 | anything: it changes nothing on master |
-| 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | its check | T-7995 |
+| on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7991 its cars, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7982 shorter ramps, landing 4 whole (T-7929, T-7927, T-7928), T-7984 the picker in the line panel, T-7930 boats in the type table | | |
+| 1 | T-7995 the new train numbers measured on two player saves (landing 6, notes/T-7995-plan.md) | nothing | anything: it changes nothing on master |
+| 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | nothing: checked, fixes in | T-7995 |
 | 3 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996, same files | T-7995 |
-| 4 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md, not checked) | T-7930 | T-7995; not T-7996 or T-7997 (params.rs) |
+| 4 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md, not checked) | its check | T-7995; not T-7996 or T-7997 (params.rs) |
 | her yes | T-7883 cable cars, stage 1 (notes/T-7883-plan.md), on question 2, asked as a-2026-12-27-13 | her two rule rows | |
 | her yes | landing 7, the new numbers | T-7995's figures | |
 | later | maglev (12), cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
