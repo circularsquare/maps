@@ -2797,3 +2797,18 @@ fn t7339_single_track_bypass_is_no_crossover() {
     let drawn = draw_xo(&mut a, 1000.0, -2.0, 1080.0, 2.0);
     assert!(a.w.net.laid_crossover(drawn), "a drawn crossover is one");
 }
+
+#[test]
+fn t7694_next_rules_take_a_15_m_tram_curve() {
+    use crate::track::params::{live_rules_for_test, use_next_rules};
+
+    let _reset = live_rules_for_test();
+    let mut a = api();
+    a.set_route_kind(3);
+    let ends = [free(-15.0, 0.0), free(0.0, 100.0)].concat();
+    let corner = [0.0, 0.0, 0.0, 0.0];
+    assert_ne!(a.add_route(&ends, &corner, 1, false), 0);
+    assert_eq!(a.issue_kinds(), "Geom:RadiusTooSmall");
+    use_next_rules();
+    assert_eq!(a.add_route(&ends, &corner, 1, false), 0, "{}", a.issues());
+}

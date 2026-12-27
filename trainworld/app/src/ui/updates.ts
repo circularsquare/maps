@@ -847,7 +847,7 @@ const SHOW_MS = 2 * 24 * 3600_000;
 const STORE = "trainworld-update-dismissed";
 
 /** The updates this build's channel shows, newest first: every reader of UPDATES goes through this, so a beta entry
- * never reaches the live build. A function, since a worker learns its channel at init (setBetaChannel). */
+ * never reaches the live build. A function, since a worker learns its channel at init (setChannel). */
 export function visibleUpdates(): Update[] {
   return isBetaChannel() ? UPDATES : UPDATES.filter((u) => u.channel !== "beta");
 }

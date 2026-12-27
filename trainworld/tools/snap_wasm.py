@@ -174,7 +174,7 @@ def split_jobs(granted):
 
 
 def claim_cores(want=CLAIM_WANT, low=CLAIM_MIN):
-    """Claim cores via cores.py unless TW_CORES is already set by a caller (snap8800, snaptrack, perf_bench)."""
+    """Claim cores via cores.py unless TW_CORES is already set by a caller (snap8800, perf_bench)."""
     if os.environ.get("TW_CORES"):
         try:
             return max(1, int(os.environ["TW_CORES"])), None

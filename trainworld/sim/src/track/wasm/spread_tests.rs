@@ -3006,7 +3006,7 @@ fn t6570_passing_tracks_uncrossable_joints_and_fallbacks() {
     use crate::track::wasm::test_util::edge_at as piece_at_x;
 
     for tpl in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
-        for dist in [10.0f64, 30.0, 100.0] {
+        for dist in [10.0f64, 29.0, 100.0] {
             let mut a = api();
             a.set_route_kind(TrackKind::Tram as u8);
             let e = route(&mut a, 2);
@@ -3017,7 +3017,7 @@ fn t6570_passing_tracks_uncrossable_joints_and_fallbacks() {
             let st_e = piece_at_x(&a, 2000.0);
             assert_eq!(a.add_station_as(3, st_e, 2000.0, 0.0, 80, "S".into(), tpl, 2, 2000.0, 0.0), 0, "{}", a.issues());
             let st = station(&a);
-            // On tram track the new tracks bend in over 21 m from an island, 33 m from side platforms.
+            // At 29 m the bend fits from an island but falls short from side platforms even with 15 m curves.
             if dist < if tpl == TEMPLATE_SIDE { 33.0 } else { 21.0 } {
                 super::tests::offset_tests::assert_passing_refused(a, st, true);
                 continue;

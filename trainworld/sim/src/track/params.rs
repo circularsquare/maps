@@ -448,121 +448,166 @@ const REGULAR: TrackSpec = TrackSpec {
     quote_rows: (2, 1),
 };
 
+const HIGH_SPEED_TRACK: TrackSpec = TrackSpec {
+    family: 0,
+    join_group: 0,
+    lowest_level: Lv::MIN,
+    v_cap_kmh: 320.0,
+    min_radius: HSR_MIN_RADIUS,
+    level_mult: scaled(LEVEL_MULT, HSR_COST),
+    terrain_mult: HSR_COST,
+    water_mult: HSR_COST,
+    price_scale: HSR_COST,
+    upkeep: HSR_COST,
+    on_sight: false,
+    ramp_floor: RAMP_FLOOR,
+    ramp_aim: RAMP_AIM_FLOOR,
+    section_s: SECTION_BASE_S,
+    conflict_s: CONFLICT_S,
+    platform_margin_s: PLATFORM_MARGIN_S,
+    platform: (PLATFORM_MIN, PLATFORM_MAX),
+    station_flat: None,
+    station_upkeep: None,
+    quote_rows: (HSR_ROW, HSR_ROW + SINGLE_ROW_OFFSET),
+};
+
+const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
+    family: 1,
+    join_group: 0,
+    lowest_level: Lv::MIN,
+    v_cap_kmh: 60.0,
+    min_radius: TRAM_MIN_RADIUS,
+    level_mult: STREET_TRAM_MULT,
+    // T-2928: half the water street tram track pays (Anita, 2026-11-09)
+    terrain_mult: TRAM_TERRAIN,
+    water_mult: 0.5,
+    price_scale: 1.0,
+    upkeep: STREET_TRAM_UPKEEP,
+    on_sight: true,
+    ramp_floor: TRAM_RAMP_FLOOR,
+    ramp_aim: TRAM_RAMP_AIM_FLOOR,
+    section_s: 60.0,
+    conflict_s: 45.0,
+    platform_margin_s: 60.0,
+    platform: (20, 80),
+    station_flat: Some(2.0),
+    station_upkeep: Some(50.0),
+    quote_rows: (STREET_TRAM_ROW, STREET_TRAM_ROW + SINGLE_ROW_OFFSET),
+};
+
+const TRAM_TRACK: TrackSpec = TrackSpec {
+    family: 1,
+    join_group: 0,
+    lowest_level: Lv::MIN,
+    v_cap_kmh: TRAM_V_CAP_KMH,
+    min_radius: TRAM_MIN_RADIUS,
+    level_mult: TRAM_MULT,
+    terrain_mult: TRAM_TERRAIN,
+    water_mult: 1.0,
+    price_scale: 1.0,
+    upkeep: 1.0,
+    on_sight: true,
+    ramp_floor: TRAM_RAMP_FLOOR,
+    ramp_aim: TRAM_RAMP_AIM_FLOOR,
+    section_s: 60.0,
+    conflict_s: 45.0,
+    platform_margin_s: 60.0,
+    platform: (20, 80),
+    station_flat: Some(2.0),
+    station_upkeep: Some(50.0),
+    quote_rows: (TRAM_ROW, TRAM_ROW + SINGLE_ROW_OFFSET),
+};
+
+// T-3378 stage 4: off-road tram track's prices times `BUSWAY_COST`, its terrain and water, its upkeep; no train
+// or tram runs on it and no station stands on it, so the rest is tram's and never read
+const BUSWAY_TRACK: TrackSpec = TrackSpec {
+    family: 2,
+    join_group: 1,
+    lowest_level: Lv::MIN,
+    v_cap_kmh: BUSWAY_KMH,
+    min_radius: BUSWAY_MIN_RADIUS,
+    level_mult: scaled(TRAM_MULT, BUSWAY_COST),
+    terrain_mult: TRAM_TERRAIN,
+    water_mult: 1.0,
+    price_scale: 1.0,
+    upkeep: 1.0,
+    on_sight: true,
+    ramp_floor: TRAM_RAMP_FLOOR,
+    ramp_aim: TRAM_RAMP_AIM_FLOOR,
+    section_s: 60.0,
+    conflict_s: 45.0,
+    platform_margin_s: 60.0,
+    platform: (20, 80),
+    station_flat: Some(2.0),
+    station_upkeep: Some(50.0),
+    quote_rows: (BUSWAY_ROW, BUSWAY_ROW),
+};
+
+const MONORAIL_TRACK: TrackSpec = TrackSpec {
+    family: 3,
+    join_group: 2,
+    lowest_level: Lv::GROUND,
+    v_cap_kmh: MONORAIL_KMH,
+    min_radius: MONORAIL_MIN_RADIUS,
+    level_mult: MONORAIL_MULT,
+    terrain_mult: 0.5,
+    ramp_floor: MONORAIL_RAMP_FLOOR,
+    ramp_aim: MONORAIL_RAMP_AIM_FLOOR,
+    conflict_s: 150.0,
+    platform: (40, 120),
+    quote_rows: (MONORAIL_ROW, MONORAIL_ROW + SINGLE_ROW_OFFSET),
+    ..REGULAR
+};
+
 pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
-    REGULAR,
-    TrackSpec {
-        family: 0,
-        join_group: 0,
-        lowest_level: Lv::MIN,
-        v_cap_kmh: 320.0,
-        min_radius: HSR_MIN_RADIUS,
-        level_mult: scaled(LEVEL_MULT, HSR_COST),
-        terrain_mult: HSR_COST,
-        water_mult: HSR_COST,
-        price_scale: HSR_COST,
-        upkeep: HSR_COST,
-        on_sight: false,
-        ramp_floor: RAMP_FLOOR,
-        ramp_aim: RAMP_AIM_FLOOR,
-        section_s: SECTION_BASE_S,
-        conflict_s: CONFLICT_S,
-        platform_margin_s: PLATFORM_MARGIN_S,
-        platform: (PLATFORM_MIN, PLATFORM_MAX),
-        station_flat: None,
-        station_upkeep: None,
-        quote_rows: (HSR_ROW, HSR_ROW + SINGLE_ROW_OFFSET),
-    },
-    TrackSpec {
-        family: 1,
-        join_group: 0,
-        lowest_level: Lv::MIN,
-        v_cap_kmh: 60.0,
-        min_radius: TRAM_MIN_RADIUS,
-        level_mult: STREET_TRAM_MULT,
-        // T-2928: half the water street tram track pays (Anita, 2026-11-09)
-        terrain_mult: TRAM_TERRAIN,
-        water_mult: 0.5,
-        price_scale: 1.0,
-        upkeep: STREET_TRAM_UPKEEP,
-        on_sight: true,
-        ramp_floor: TRAM_RAMP_FLOOR,
-        ramp_aim: TRAM_RAMP_AIM_FLOOR,
-        section_s: 60.0,
-        conflict_s: 45.0,
-        platform_margin_s: 60.0,
-        platform: (20, 80),
-        station_flat: Some(2.0),
-        station_upkeep: Some(50.0),
-        quote_rows: (STREET_TRAM_ROW, STREET_TRAM_ROW + SINGLE_ROW_OFFSET),
-    },
-    TrackSpec {
-        family: 1,
-        join_group: 0,
-        lowest_level: Lv::MIN,
-        v_cap_kmh: TRAM_V_CAP_KMH,
-        min_radius: TRAM_MIN_RADIUS,
-        level_mult: TRAM_MULT,
-        terrain_mult: TRAM_TERRAIN,
-        water_mult: 1.0,
-        price_scale: 1.0,
-        upkeep: 1.0,
-        on_sight: true,
-        ramp_floor: TRAM_RAMP_FLOOR,
-        ramp_aim: TRAM_RAMP_AIM_FLOOR,
-        section_s: 60.0,
-        conflict_s: 45.0,
-        platform_margin_s: 60.0,
-        platform: (20, 80),
-        station_flat: Some(2.0),
-        station_upkeep: Some(50.0),
-        quote_rows: (TRAM_ROW, TRAM_ROW + SINGLE_ROW_OFFSET),
-    },
-    // T-3378 stage 4: off-road tram track's prices times `BUSWAY_COST`, its terrain and water, its upkeep; no train
-    // or tram runs on it and no station stands on it, so the rest is tram's and never read
-    TrackSpec {
-        family: 2,
-        join_group: 1,
-        lowest_level: Lv::MIN,
-        v_cap_kmh: BUSWAY_KMH,
-        min_radius: BUSWAY_MIN_RADIUS,
-        level_mult: scaled(TRAM_MULT, BUSWAY_COST),
-        terrain_mult: TRAM_TERRAIN,
-        water_mult: 1.0,
-        price_scale: 1.0,
-        upkeep: 1.0,
-        on_sight: true,
-        ramp_floor: TRAM_RAMP_FLOOR,
-        ramp_aim: TRAM_RAMP_AIM_FLOOR,
-        section_s: 60.0,
-        conflict_s: 45.0,
-        platform_margin_s: 60.0,
-        platform: (20, 80),
-        station_flat: Some(2.0),
-        station_upkeep: Some(50.0),
-        quote_rows: (BUSWAY_ROW, BUSWAY_ROW),
-    },
-    TrackSpec {
-        family: 3,
-        join_group: 2,
-        lowest_level: Lv::GROUND,
-        v_cap_kmh: MONORAIL_KMH,
-        min_radius: MONORAIL_MIN_RADIUS,
-        level_mult: MONORAIL_MULT,
-        terrain_mult: 0.5,
-        ramp_floor: MONORAIL_RAMP_FLOOR,
-        ramp_aim: MONORAIL_RAMP_AIM_FLOOR,
-        conflict_s: 150.0,
-        platform: (40, 120),
-        quote_rows: (MONORAIL_ROW, MONORAIL_ROW + SINGLE_ROW_OFFSET),
-        ..REGULAR
-    },
+    REGULAR, HIGH_SPEED_TRACK, STREET_TRAM_TRACK, TRAM_TRACK, BUSWAY_TRACK, MONORAIL_TRACK,
 ];
+
+const NEXT_TRAM_MIN_RADIUS: f64 = 15.0;
+pub static NEXT_TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
+    REGULAR,
+    HIGH_SPEED_TRACK,
+    TrackSpec {
+        min_radius: NEXT_TRAM_MIN_RADIUS,
+        ..STREET_TRAM_TRACK
+    },
+    TrackSpec {
+        min_radius: NEXT_TRAM_MIN_RADIUS,
+        ..TRAM_TRACK
+    },
+    BUSWAY_TRACK,
+    MONORAIL_TRACK,
+];
+
+thread_local! {
+    #[cfg(test)]
+    static NEXT: std::cell::Cell<bool> = std::cell::Cell::new(std::env::var("TW_NEXT_RULES").as_deref() == Ok("1"));
+    #[cfg(not(test))]
+    static NEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn use_next_rules() {
+    NEXT.set(true);
+}
+
+#[cfg(test)]
+pub(crate) fn live_rules_for_test() -> impl Drop {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            NEXT.set(self.0);
+        }
+    }
+    Reset(NEXT.replace(false))
+}
 
 impl TrackKind {
     pub const ALL: [TrackKind; TRACK_KINDS] = [TrackKind::Regular, TrackKind::HighSpeed, TrackKind::StreetTram, TrackKind::Tram, TrackKind::Busway, TrackKind::Monorail];
 
     pub fn spec(self) -> &'static TrackSpec {
-        &TRACK_SPECS[self as usize]
+        let rows = if NEXT.get() { &NEXT_TRACK_SPECS } else { &TRACK_SPECS };
+        &rows[self as usize]
     }
 
     pub fn from_u8(n: u8) -> Option<TrackKind> {
@@ -608,7 +653,7 @@ impl TrackKind {
     /// `(min_radius, design_radius)` in metres for tracing real-network track of this kind.
     pub fn trace_radii(self) -> (f64, f64) {
         match self {
-            TrackKind::Tram | TrackKind::StreetTram => (TRAM_MIN_RADIUS, design_radius(TRAM_V_CAP_KMH)),
+            TrackKind::Tram | TrackKind::StreetTram => (self.spec().min_radius, design_radius(TRAM_V_CAP_KMH)),
             TrackKind::HighSpeed => (TRACE_MIN_RADIUS, design_radius(320.0)),
             _ => (TRACE_MIN_RADIUS, R_CAP),
         }
@@ -726,6 +771,7 @@ const MONORAIL: TrainSpec = TrainSpec {
 
 /// Every type of train, in `TrainType`'s order.
 pub static TRAIN_TYPES: [TrainSpec; 4] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL];
+pub static NEXT_TRAIN_TYPES: [TrainSpec; 4] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL];
 
 impl TrainType {
     pub const ALL: [TrainType; 4] = [TrainType::Train, TrainType::HighSpeed, TrainType::Tram, TrainType::Monorail];
@@ -742,7 +788,8 @@ impl TrainType {
     }
 
     pub fn spec(self) -> &'static TrainSpec {
-        &TRAIN_TYPES[self as usize]
+        let rows = if NEXT.get() { &NEXT_TRAIN_TYPES } else { &TRAIN_TYPES };
+        &rows[self as usize]
     }
 
     /// `(cars, dwell_s, turnaround_s)` of a line of this type, its cars within the longest train.
@@ -1048,7 +1095,8 @@ mod kind_tests {
         assert_eq!(TrackKind::of_real_line(true, false), TrackKind::HighSpeed);
         assert_eq!(TrackKind::of_real_line(false, false), TrackKind::Regular);
 
-        assert_eq!(TrackKind::Tram.trace_radii(), (TRAM_MIN_RADIUS, design_radius(TRAM_V_CAP_KMH)));
+        let min_radius = if NEXT.get() { 15.0 } else { 18.0 };
+        assert_eq!(TrackKind::Tram.trace_radii(), (min_radius, design_radius(TRAM_V_CAP_KMH)));
         assert_eq!(TrackKind::Regular.trace_radii(), (TRACE_MIN_RADIUS, R_CAP));
         assert_eq!(TrackKind::HighSpeed.trace_radii(), (TRACE_MIN_RADIUS, design_radius(320.0)));
 

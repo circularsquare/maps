@@ -32,6 +32,11 @@ export const TRAIN_TYPES = {
     runTrainKm: 4, runCarKm: 2, carPrice: 3 },
 } as const;
 
+export const NEXT_CHANGES = [
+  [TRACK_SPECS.streetTram, { minRadius: 15 }],
+  [TRACK_SPECS.tram, { minRadius: 15 }],
+] as const;
+
 export const BASE_M_PER_KM = 75;
 export const SINGLE_TRACK_COST = 0.6;
 export const STATION_FIXED_M = 50;

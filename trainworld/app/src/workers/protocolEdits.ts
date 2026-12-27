@@ -1,5 +1,6 @@
 // Messages from the main thread to the clock worker: edits, previews, queries, and settings (T-025).
 
+import type { Channel } from "../game/trackBuild";
 import type { EdgeId, Level, NodeId } from "../game/types";
 import type { LineShape } from "../game/lineShape";
 import type { FareArea } from "../game/fareCurve";
@@ -416,8 +417,7 @@ export type ToClock =
       saveRoom?: "big" | "all";
       /** T-2802: the least the WASM memory grows by, bytes (`heapStep` in deviceMemory.ts) */
       heapStep?: number;
-      /** T-5215: true when the page is running the beta channel (BETA_BUILD in trackBuild.ts), which a worker can't read from its own URL */
-      beta?: boolean;
+      channel: Channel;
       published?: boolean;
       places?: boolean;
       /** T-5477: the track model's runtime invariants checked (`INVARIANTS_ON` in game/runtimeInvariants.ts) */

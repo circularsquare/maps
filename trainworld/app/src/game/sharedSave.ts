@@ -53,6 +53,7 @@ const opt = (f: (v: unknown) => boolean) => (v: unknown) => v === undefined || f
 
 /** Each header field's shape; every field of `SaveHeader` must be here (the type says so). */
 const FIELDS: Record<keyof SaveHeader, (v: unknown) => boolean> = {
+  rules: opt((v) => v === "next"),
   game: (v) => v === "anitabuilder", format: (v) => num(v) && Number.isInteger(v), city: str, region: opt(str), cities: opt(arr(str)),
   clock: (v) => num(v) && (v as number) >= 0, cash: num, loan: opt(num), loanPay: opt(num), loanDays: opt(num),
   ...fleetFields(opt(num)),
@@ -107,7 +108,7 @@ async function readChecked(gz: Uint8Array, own = false): Promise<{ header: SaveH
   const limits = withinLimits(parsed, own ? Infinity : MAX_NODES);
   if (limits !== "ok") throw new CopyRefused(limits);
   if (parsed.game !== "anitabuilder") throw new CopyRefused("bad");
-  if (!num(parsed.format) || (parsed.format as number) > SAVE_FORMAT) throw new CopyRefused("version");
+  if (parsed.rules === "next" || !num(parsed.format) || (parsed.format as number) > SAVE_FORMAT) throw new CopyRefused("version");
   // T-4014: a newer build's level; its unknown fields are dropped below, which a copy may do
   if (parsed.level !== undefined && !((parsed.level as number) <= SAVE_LEVEL)) throw new CopyRefused("version");
   const header: Record<string, unknown> = {};

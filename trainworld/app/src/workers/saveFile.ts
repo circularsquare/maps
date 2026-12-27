@@ -12,7 +12,7 @@
 //                          T-1146; a line saved with no trains is given them on load)
 //
 // Nothing in it depends on wall time, so saving the same game twice gives the same bytes.
-// Autosaves live in IndexedDB (database "anitabuilder", the track build's "anitabuilder-track" (T-4126), store "saves", one key per slot; the original game keeps key "autosave";
+// Autosaves live in IndexedDB (database per channel, store "saves", one key per slot; the original game keeps key "autosave";
 // beside each slot its demand cache and backups under keys the saves list does not show).
 
 import { MERC_FRAME_KIND } from "../game/frame";
@@ -23,7 +23,7 @@ import { compressGzip, decompressGzip } from "./gzip";
 import { compressGzipParts, decompressGzip as decompressSync, GZIP_DAMAGED } from "./gzipCore";
 import { editOf, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
-import { isBetaChannel, MAIN_SAVE_DB, MERGED_BETA_DB, otherSaveDbs, saveDb, TRACK_BUILD } from "../game/trackBuild";
+import { isBetaChannel, MAIN_SAVE_DB, MERGED_BETA_DB, otherSaveDbs, saveDb, nextRules } from "../game/trackBuild";
 
 export const SAVE_MAGIC = "TWG1";
 export const SAVE_FORMAT = 1;
@@ -109,6 +109,7 @@ export function fleetFields<T>(value: T): Record<FleetField, T> {
 export interface SaveHeader extends Partial<Record<FleetField, number>> {
   game: "anitabuilder";
   format: number;
+  rules?: "next";
   city: string;
   /** The shared world (registry.json `world`); absent in legacy NYC saves. */
   region?: string;
@@ -367,7 +368,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
-  game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
+  game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
   dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
@@ -642,7 +643,7 @@ function decodeRaw(raw: Uint8Array) {
  * a save passes here (`decodeSave`); the clock worker also refuses network bytes its track model finds left over
  * (`TrackApi.save_unread`). Such a save never opens here, so nothing this build writes can drop what it holds. */
 export function isNewerSave(h: SaveHeader, track: Uint8Array): boolean {
-  return h.format > SAVE_FORMAT || headerUnread(h) || isNewerTrackFormat(track);
+  return (h.rules === "next" && !nextRules()) || h.format > SAVE_FORMAT || headerUnread(h) || isNewerTrackFormat(track);
 }
 
 /** T-3395: what a strict read of a save finds: "intact" (it unpacks to its end with its checksum, its
@@ -953,48 +954,6 @@ async function readApart<T>(key: string, from?: IDBDatabase): Promise<T | undefi
   }
 }
 
-/** T-4126: the track build's first list copies in, once, the games the main build's database holds in the track model
- * (network bytes "TWT7"): those saved on 8800 while it ran the track branch, which the main build does not open. Each
- * gets a new key here; the main database is only read, so its copy stays as it is. The number copied. */
-let trackCopy: Promise<number | void> | null = null;
-const TRACK_COPIED = "track-copied";
-export async function copyTrackGames(): Promise<number> {
-  const copy = async (): Promise<number> => {
-    if (await req((await store("readonly")).get(TRACK_COPIED))) return 0;
-    const main = await new Promise<IDBDatabase | null>((res) => {
-      const r = indexedDB.open(MAIN_SAVE_DB);
-      r.onupgradeneeded = () => r.transaction?.abort(); // no main database: none is made
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => res(null);
-    });
-    const found: StoredSave[] = [];
-    if (main) {
-      try {
-        if (main.objectStoreNames.contains(STORE)) {
-          const s = main.transaction(STORE, "readonly").objectStore(STORE);
-          const keys = (await stringKeys(s)).filter(isSlotKey);
-          const saves = await Promise.all(keys.map((k) => req<StoredSave | undefined>(s.get(k))));
-          for (const v of saves) {
-            if (!v?.bytes) continue;
-            try {
-              const { track } = await decodeSave(v.bytes);
-              if (new TextDecoder().decode(track.subarray(0, 4)) === "TWT7") found.push(v);
-            } catch { /* not one this build reads either */ }
-          }
-        }
-      } finally { main.close(); }
-    }
-    const s = await store("readwrite");
-    const done = committed(s.transaction);
-    for (const v of found) s.put(v, "slot-" + crypto.randomUUID());
-    s.put(Date.now(), TRACK_COPIED);
-    await done;
-    return found.length;
-  };
-  // one copier at a time across this build's tabs and threads, so a game is never copied twice
-  return navigator.locks ? navigator.locks.request(`${saveDb()}-copy`, copy) : copy();
-}
-
 /** Open an IndexedDB only if it already exists (never create an empty DB as a side effect). */
 async function openExistingDb(name: string): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return null;
@@ -1224,7 +1183,6 @@ const untried = ({ error: _, refused: __, ...rec }: SyncRecord): SyncRecord => r
  * StorageReadError when the reads keep failing (T-2705). */
 export async function listSlots(): Promise<SaveSlot[]> {
   await betaSavesMoved();
-  if (TRACK_BUILD) await (trackCopy ??= copyTrackGames().catch((err) => { console.error("T-4126: the track games were not copied:", err); })); // i18n-ignore: console text
   const [keys, saves, syncs] = await retried("the slot list", "list", async () => { // i18n-ignore: console text
     const keys = (await stringKeys(await store("readonly"))).filter(isSlotKey);
     const saves = await Promise.all(keys.map((k) => readApart<StoredSave>(k)));

@@ -2,7 +2,7 @@
 cores claimed in the ledger for the run and released after (not for `check`, below).
 Diagnosis workers may rerun only failing tests by full path (automatic --exact), at most three runs in total.
 
-    python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--demand|--all-features] [--verbose|-v|-q|--quiet]
+    python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--next] [--demand|--all-features] [--verbose|-v|-q|--quiet]
                                                    cargo test --profile agent --lib; also --features demand --lib when
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
@@ -42,7 +42,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
     python trainworld/tools/agent_cargo.py [--tree <name>] checked
                                                    whether sim/ is as on the merge-base with master or as the last passing
                                                    `check` saw it; a worker's runner asks it before taking a report (T-5755)
-    python trainworld/tools/agent_cargo.py [--tree <name>] figures <args>
+    python trainworld/tools/agent_cargo.py [--tree <name>] figures [--next] <args>
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --player typical --rounds 3 --lines FILE (T-5046, T-7590);
                                                    a relative FILE is from where you run it. After building, request just one core.
@@ -1747,8 +1747,10 @@ def _execute(cmd, rest, cleanup):
             print("--force is the orchestrator's; a worker reports the blocker instead", file=sys.stderr)
             sys.exit(2)
         try:
-            opts = [a for a in rest if a not in ("--force", "--full")]
+            next_rules = "--next" in rest
+            opts = [a for a in rest if a not in ("--force", "--full", "--next")]
             force_demand, verbose, cargo_args, harness, test_env = parse_test_opts(opts)
+            test_env["TW_NEXT_RULES"] = "1" if next_rules else "0"
             full = "--full" in rest
             changed = sim_changed_files()
             if full and changed and os.environ.get(twpaths.WORKER_REVIEW):
@@ -1771,7 +1773,7 @@ def _execute(cmd, rest, cleanup):
             if "--exact" not in harness:
                 harness.append("--exact")
         else:
-            if full:
+            if full and not next_rules:
                 tested_on = sim_tree()
                 if tested_on and (stamp_matches(TESTED, tested_on) if twpaths.worker_run() else master_tests.passed(tested_on)):
                     print("the full Rust tests (and the compile check before them) already passed on this sim/: not run again")
@@ -1815,7 +1817,7 @@ def _execute(cmd, rest, cleanup):
         sys.exit(compile_check(rest))
     if cmd == "test" and full and (rc := compile_check()):
         print("compile errors (above): no test was built or run", file=sys.stderr)
-        if still_on(tested_on):
+        if not next_rules and still_on(tested_on):
             master_tests.record(tested_on, ["it does not compile"])
         sys.exit(rc)
     name = f"landing-wasm-{os.getpid()}" if landing else rust_claim(TREE)
@@ -1868,7 +1870,7 @@ def _execute(cmd, rest, cleanup):
                 ahead = note_refusal(entries + [rec], text)
                 if ahead:
                     print("Note: " + ahead.replace("Not run: ", "", 1))
-            if full and run_covers(harness) == [] and still_on(tested_on):   # --ignored and --exact run only some of the suite
+            if full and not next_rules and run_covers(harness) == [] and still_on(tested_on):   # --ignored and --exact run only some of the suite
                 if rc == 0:
                     write_stamp(TESTED, tested_on)
                 master_tests.record(tested_on, (all_failed or ["no test named"]) if rc else [])

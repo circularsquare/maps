@@ -253,7 +253,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `playerAway.ts`: idle/hidden-tab detection
 - `playtime.ts`, `hoursPlayed.ts`: playtime pings and browser play hours
 - `modded.ts`: modded-game latch excluding leaderboards
-- `trackBuild.ts`, `trackStorage.ts`: isolated storage for `?track` build
+- `trackBuild.ts`, `trackStorage.ts`: page and worker channel, storage per channel
 - `diagnostics.ts`: diagnostics bundle download
 - `bridge.ts`: semantic JSON bridge (`window.trainsworld.bridge`)
 
@@ -324,7 +324,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `nudge.ts`, `trainMove.ts`: departure nudge and single-train move helpers
 - `vehicle.ts`, `boats.ts`, `trackKinds.ts`: vehicle and track metadata
 - `fleets.ts`: the kinds of vehicle owned, which one a line draws on, and each one's stock
-- `trackSpecs.ts` comes from the simulation's `TRACK_SPECS` and `TRAIN_TYPES`. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
+- `trackSpecs.ts` comes from the simulation's `TRACK_SPECS`, `TRAIN_TYPES` and their `NEXT_` variants. The tests in `sim/src/app_tables.rs` write it (`write_track_specs`, ignored) and check it (`track_specs_file_is_current`).
 - `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`: single/one-way track, speed limits
 - `blueprintPick.ts`, `rebuild.ts`, `clips.ts`: Select pick, rebuild checks, copy clipboard
 - `remove.ts`, `deleteHint.ts`, `issues.ts`: item removal, hints, refusal text
@@ -508,12 +508,15 @@ Network diagram (docs/ui-diagram.md).
 
 ### URL switches
 
+- On localhost, 127.0.0.1 or a dev server, `?channel=beta` (also `?beta`) previews the beta. `?channel=next` selects the 0.6 rules in the same build. Published pages ignore these switches.
+- The page sends its channel to the clock, cache writer and route workers. Only next applies `NEXT_CHANGES` to the generated rows and calls `use_next_rules` in the track model. Compare with `agent_cargo.py figures --next` or run `agent_cargo.py test --full --next`.
+
 - `?debug=1`: debug panel and `window.tw` / `window.twDemand` / `window.twViews`
 - `?new=1`, `?continue=1`, `?slot=<k>`, `?city=<id>`, `?mode=sandbox`, `?load=file|restore|new&p=<pending id>&trips=off`: skip start menu (`?new=1` never writes a slot)
 - `?paused=1`, `?opened=all`, `?logo=0`, `?rawdem=1`: test modes and visuals
 - `?demandWorkers=N|auto`, `?focusWorkers=N`, `?memFree=MB`, `?lod=<n>`: worker pool and LOD overrides
 - `?patch=check|shiftcheck|0`, `?perfOff=...`, `?exactSum=1`: verification and CPU A/B switches
-- `?acct=local|live|off`, `?share=<id>`, `?lang=<code>|pseudo`, `?track`, `?notrack`: account, sharing, language, channel/pings
+- `?acct=local|live|off`, `?share=<id>`, `?lang=<code>|pseudo`, `?track`, `?notrack`: account, sharing, language, play pings
 - `?backupMs=N`, `?quietMs=N`, `?keepMs=N`, `?awayMs=N`: check timing overrides
 
 ### Build
@@ -584,7 +587,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `ops/graphics_losses.py FOLDER` counts running graphics losses and startup refusals by build and device from `crashes.json` and `playtime.json`.
 - `perf_compare.mjs`: what `perf_bench.mjs compare` must find alike in two builds, the normal ranges and the verdict
 - `ops/laptop_bench.mjs`: the openings of `perf_bench.mjs compare --on laptop` on Anita's laptop over ssh (fit check, files, result, clean-up); `ops/own_job.mjs`: a process and all it starts end together, also when its ssh connection drops
-- `ops/snap8800.py`, `ops/snaptrack.py`, `ops/restart_serve.py`, `ops/serve-8800.cmd`: 8800 main/track rebuilds and WMI server restart
+- `ops/snap8800.py`, `ops/restart_serve.py`, `ops/serve-8800.cmd`: 8800 rebuilds and WMI server restart
 - `ops/next_orchestrator.py`, `ops/next_gemini_orch.py`, `ops/orch_watchdog.py`: orchestrator rollover and watchdog
 - `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches

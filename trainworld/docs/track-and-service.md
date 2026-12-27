@@ -494,13 +494,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   trains use; ordinary trains run on it at 160. The track inspector shows the limit.
 - **Tram track** (T-2921, T-2926; design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
-  Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is one 4-track tram piece, off-street, priced at 1.8 times the double), curves down to 18 m (`TRAM_MIN_RADIUS`, T-2997), 75 km/h cap, priced by level at 0.1x (on streets,
+  Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is one 4-track tram piece, off-street, priced at 1.8 times the double), curves down to 18 m (`TRAM_MIN_RADIUS`, T-2997) or 15 m for both kinds of tram track in the local `?channel=next` preview, 75 km/h cap, priced by level at 0.1x (on streets,
   T-2927), 0.5x (off street) of the 75M a km, viaducts and tunnels 0.4 under rail's, plus a quarter of what hills
   and mountains add (`TRAM_TERRAIN`, T-3004), and it pays no road crossings. The track bar's
   Tram type (`TrackApi::set_route_kind(3)`, also the Build tab's Tram button) lays it at ground level; the ramp
   switch and target speed do not apply. Snapped to the real network (its own switch, T-3069; ui-building.md
   "Snapping to the real network") it follows real tram and light rail and is laid as this off-street kind, curves
-  fitted to the rail at 10 m (25 m where that fails) down to the 18 m radius. Tram track (both kinds) joins regular
+  fitted to the rail at 10 m (25 m where that fails) down to the selected minimum radius. Tram track (both kinds) joins regular
   and high-speed track at nodes as rail joins rail (T-3889, Anita 2026-11-20): plain joints, junctions and switches,
   a junction priced as any (`junction_cost` takes no kind), every track a snap target whichever kind is picked. A
   node where they meet is rail's (`Network::node_kind`): a junction there holds rail's 120 s. No station stands where
@@ -532,10 +532,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   at a chained start), never turning back within 60 m of street (no U-turn across a divided road's median), from and to the 12 nearest streets by each end; carrying on from the street route placed last, it
   leaves its start as a junction turn from the way that route came, so never back along it (T-2997). The street graph
   joins the end of a street's bridge or tunnel to a ground street it meets (T-3000). The street line is
-  fitted as corners (`TrackApi::trace_kind`: curves 18 to 253 m, each passing at most 10 m from its junction) within
+  fitted as corners (`TrackApi::trace_kind`: curves from the track kind's minimum radius to 253 m, each passing at most 10 m from its junction) within
   10 m of the street, else 20, else 40, taking the first whose worst point is within 1.5 times its tolerance or
   45 m, and placed as one `add_route` along with the street line (`set_route_street`). From or to track with a
-  heading, the lead-in is long enough for an 18 m curve onto the street, and up to 3 street corners by that end are
+  heading, the lead-in is long enough for a minimum-radius curve onto the street, and up to 3 street corners by that end are
   dropped where the curve has no room before them, fewest first (`tram_ends`, T-2997). While the pointer moves, the
   last fitted route's ghost and tag stay until the next is ready; the street's line stands in only where none
   shows (T-2996). Once a fit finishes, the search and fit for the pointer's newest spot can run while the
