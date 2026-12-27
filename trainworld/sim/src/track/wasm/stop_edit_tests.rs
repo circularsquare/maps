@@ -778,6 +778,74 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
             assert_eq!(s.a.cash(), twin.a.cash(), "cash after priced replay must match no-hover twin");
         });
     });
+
+    // Where a station goes is worked out once for its hover and all its platforms.
+    use crate::track::net::{with_bound, Bound};
+    use crate::track::wasm::test_util::{ends, free, scenes};
+    // On a line that can't get back from C, no place for P has a route, though trains get to P and on from it.
+    let no_place = || {
+        let scenes::Straight { mut a, stations } = scenes::straight(1, 8000.0, &[(500.0, "A"), (3000.0, "P"), (7500.0, "C")]);
+        // (a branch, so the way set past it doesn't reach P)
+        let e = scenes::piece_near(&a, 5000.0, 0.0);
+        assert_eq!(a.add_route(&ends([2.0, e as f64, 5000.0, 0.0, 0.0], free(5600.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
+        let mut s = one_way_line(a, &[stations[0], stations[2]], stations[1]);
+        let e = scenes::piece_near(&s.a, 6500.0, 0.0);
+        assert_eq!(s.a.set_edges_oneway(&[e], &[1]), 0, "{}", s.a.issues());
+        s.a.settle_owed();
+        assert!(s.a.line_broken(s.line));
+        s
+    };
+    let branch = || {
+        let s = scenes::y_junction();
+        OneWayStop { a: s.a, line: s.main_line, stop: s.branch }
+    };
+    for (tag, mut s, refuse) in [("a place", branch(), 0), ("no place", no_place(), 0), ("its first place can't be built", branch(), 1)] {
+        let (l, st) = (s.line, s.stop);
+        let plan = |a: &mut TrackApi, side: u8| {
+            Network::take_search_counts();
+            let line = with_bound(Bound::On, || a.plan_click(l, st, side, 255, &[])).map(|p| p.0);
+            (line, Network::take_search_counts().0)
+        };
+        let cold = [0, 1].map(|side| {
+            s.a.w.stop_memo = Default::default();
+            plan(&mut s.a, side)
+        });
+        s.a.w.stop_memo = Default::default();
+        let d = s.a.w.net.line_data(l).unwrap();
+        Network::take_search_counts();
+        let own = with_bound(Bound::On, || s.a.stop_pick(l, &d, st, &crate::track::complexes::ComplexesOnce::new(), &[], false));
+        let station = Network::take_search_counts().0;
+        assert_eq!((own.is_err(), station > 0), (tag == "no place", true), "{tag}");
+
+        s.a.w.stop_memo = Default::default();
+        stop_places::REFUSE_PLACES.set(refuse);
+        s.a.click_path(l, st);
+        assert_eq!(stop_places::REFUSE_PLACES.get(), 0);
+        let kept = |a: &TrackApi| a.w.stop_memo.pick.as_ref().map(|(_, p)| p.as_ref().map(|p| (p.line.clone(), p.retried)).map_err(Clone::clone));
+        let hovered = kept(&s.a);
+        assert!(hovered.as_ref().is_some_and(|p| p.as_ref().is_ok_and(|p| p.1) == (refuse > 0)), "{tag}");
+        for (side, (line, states)) in cold.iter().enumerate() {
+            // (a place a click took instead of the quickest is no answer for a platform)
+            let saved = if refuse > 0 { 0 } else { station };
+            assert_eq!(plan(&mut s.a, side as u8), (line.clone(), states - saved), "{tag}, side {side}");
+            assert_eq!(kept(&s.a), hovered, "{tag}, side {side}: the kept place stays");
+            assert_eq!(s.a.can_platform_stop(l, st, side as u8, 255), super::platforms::PlatReach::Ok, "{tag}, side {side}");
+        }
+        if tag == "a place" {
+            stop_places::REFUSE_PLACES.set(1);
+            assert_eq!(s.a.can_platform_stop(l, st, 0, 255), super::platforms::PlatReach::Ok);
+            assert_eq!((stop_places::REFUSE_PLACES.get(), kept(&s.a)), (0, hovered), "kept where the platform took a later place");
+        }
+        let click = |a: &mut TrackApi| {
+            assert_eq!(a.platform_stop(l, st, 1, 255), 0, "{tag}: {}", a.issues());
+            let line = (a.w.net.line_runs(l).clone(), a.w.net.line_path(l).to_vec(), a.w.net.line_back[l as usize].clone());
+            assert_eq!(a.undo(), 0, "{tag}");
+            line
+        };
+        let after_hovers = click(&mut s.a);
+        s.a.w.stop_memo = Default::default();
+        assert_eq!(after_hovers, click(&mut s.a), "{tag}: the click with nothing kept");
+    }
 }
 
 /// T-5685 / T-5875 (R36): `click_path` is a dry run of `toggle_stop`, so its edges and tier agree with the real click

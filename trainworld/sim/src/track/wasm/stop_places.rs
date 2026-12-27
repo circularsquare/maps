@@ -232,9 +232,8 @@ fn new_ways(net: &Network, station: u32) -> Vec<[Option<RunStop>; 2]> {
 }
 
 impl TrackApi {
-    /// The runs that put `station` onto rail line `id` in its quickest place not in `left_out`, priced by `choose_slots` on
-    /// the one router, and `StopPick::retried`; on failure, caches the nearest straight-line candidate so a click after
-    /// hover does not re-search.
+    /// The runs that put `station` onto rail line `id` in its quickest place not in `left_out` (`stop_pick`), and
+    /// `StopPick::retried`; where no place has a route, the nearest one.
     pub(super) fn best_runs(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs]) -> Result<(LineData, bool), Option<LineData>> {
         let net = &self.w.net;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.trackless(station)
@@ -254,6 +253,16 @@ impl TrackApi {
             let runs = crate::track::runs::autofill_in(net, &d.runs, &[station], d.one_way, PathHint::Search(from.see(net, d)), cx);
             return Ok((with_runs(d, runs), false));
         }
+        self.stop_pick(id, d, station, cx, left_out, false).map(|p| (p.line, p.retried)).map_err(|all| self.nearest_runs(id, &all, false))
+    }
+
+    /// The quickest place not in `left_out` for `station` on rail line `id`, `d`, priced by `choose_slots` on the one
+    /// router; where none has a route, the line with the stop in each (filling them in can be a search too). Worked out once
+    /// for the station and all its platforms, by whichever hover or click asks first, and kept until something changes.
+    /// `platform`: asked for one of its platforms, which trains can get to (so `Network::cut_off` isn't asked again), and
+    /// a kept place that a click took because a better one couldn't be built is no answer.
+    pub(super) fn stop_pick(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs], platform: bool) -> Result<StopPick, Vec<LineData>> {
+        let net = &self.w.net;
         let turnbacks = self.turnbacks_enabled();
         let as_stored = &d.runs == net.line_runs(id);
         let mut cut = std::borrow::Cow::Borrowed(d);
@@ -263,33 +272,35 @@ impl TrackApi {
         let d = cut.as_ref();
         let price = || {
             let places = StopPlaces::new(net, id, d, station, cx);
-            match places.choose(left_out, turnbacks) {
-                Some((i, price, _, route)) => Ok(StopPick { line: places.line(i).clone(), price, route, retried: !left_out.is_empty() }),
-                None => Err(self.nearest_runs(id, &(0..places.filled.len()).map(|i| places.line(i).clone()).collect::<Vec<_>>(), false)),
+            match if platform { places.quickest(left_out, turnbacks) } else { places.choose(left_out, turnbacks) } {
+                Some((i, price, routed, route)) => Ok(StopPick { line: places.line(i).clone(), price, routed, route, retried: !left_out.is_empty() }),
+                None => Err((0..places.filled.len()).map(|i| places.line(i).clone()).collect()),
             }
         };
-        let answer = |pick: &Result<StopPick, Option<LineData>>| pick.as_ref().map(|p| (p.line.clone(), p.retried)).map_err(Clone::clone);
         // (a retry follows the first place's trial, already taken back)
         if left_out.is_empty() && (!self.untried() || !as_stored) {
-            return answer(&price());
+            return price();
         }
         let key = (id, station, turnbacks);
         if let Some((_, pick)) = self.w.stop_memo.pick.as_ref().filter(|(k, _)| *k == key && left_out.is_empty()) {
+            let retried = pick.as_ref().is_ok_and(|p| p.retried);
+            if retried && platform {
+                return price();
+            }
             #[cfg(test)]
-            if crate::track::net::bound_mode() == crate::track::net::Bound::Check && !pick.as_ref().is_ok_and(|p| p.retried) {
+            if crate::track::net::bound_mode() == crate::track::net::Bound::Check && !retried {
                 let fresh = price();
                 assert_eq!(
-                    pick.as_ref().map(|p| (&p.line, p.price.cost.key(), p.price.on_track)),
-                    fresh.as_ref().map(|p| (&p.line, p.price.cost.key(), p.price.on_track)),
+                    pick.as_ref().map(|p| (&p.line, p.price.cost.key(), p.price.on_track, &p.routed)),
+                    fresh.as_ref().map(|p| (&p.line, p.price.cost.key(), p.price.on_track, &p.routed)),
                     "stale stop pick {key:?}"
                 );
             }
-            return answer(pick);
+            return pick.clone();
         }
         let pick = price();
-        let out = answer(&pick);
-        self.w.stop_memo.pick = Some((key, pick));
-        out
+        self.w.stop_memo.pick = Some((key, pick.clone()));
+        pick
     }
 
     /// Fallback when `best_runs` found no routing slot for `station`: refuse tram track, delegate `Some(line)` to
@@ -362,7 +373,7 @@ impl TrackApi {
     ) -> (T, Result<u32, PlatReach>) {
         let res = attempt(self, &first);
         if more && !self.place_stands(&res) {
-            let (issues, memo) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.w.stop_memo));
+            let (issues, memo) = (std::mem::take(&mut self.issues), self.w.stop_memo.clone());
             let mut left_out = vec![key(&first)];
             while left_out.len() < crate::track::params::STOP_PLACES_MAX {
                 let Some(place) = next(self, &left_out) else { break };

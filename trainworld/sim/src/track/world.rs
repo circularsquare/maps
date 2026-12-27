@@ -446,9 +446,9 @@ pub struct EditResult {
     pub charge: f64,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct StopMemo {
-    pub(super) pick: Option<((u32, u32, bool), Result<super::wasm::platforms::StopPick, Option<super::net::LineData>>)>,
+    pub(super) pick: Option<((u32, u32, bool), Result<super::wasm::platforms::StopPick, Vec<super::net::LineData>>)>,
     pub(super) via: Option<(super::wasm::vias::ViaAsk, Option<super::wasm::vias::ViaSlot>)>,
     pub(super) outcome: Option<(super::wasm::platforms::CommitKey, super::wasm::platforms::CommitOutcome)>,
 }

@@ -729,6 +729,8 @@ pub(in crate::track) struct RouteMemo {
 pub(in crate::track) struct StopPick {
     pub(super) line: LineData,
     pub(super) price: Price,
+    /// `Choice`'s routed line: `price.on_track` is false too for one on existing track that is a last choice.
+    pub(super) routed: Option<LineData>,
     pub(super) route: RouteMemo,
     /// Picked with a better place left out, or after every place failed: nothing more is tried if it can't be built.
     pub(super) retried: bool,
@@ -1767,7 +1769,6 @@ impl TrackApi {
         // a leg's station is a platform of its own: no pick on the other leg (T-4749)
         let one_side = side < 2 || self.w.net.leg_stop(station);
         if !d.exact && !on_line {
-            let net = &self.w.net;
             let pinned = |base: &Runs| -> Vec<LineData> {
                 (0..2)
                     .filter_map(|r| {
@@ -1785,10 +1786,13 @@ impl TrackApi {
                     })
                     .collect()
             };
-            let places = super::stop_places::StopPlaces::new(net, id, &d, station, &cx);
+            let everywhere = |a: &Self| -> Vec<LineData> {
+                super::stop_places::StopPlaces::new(&a.w.net, id, &d, station, &cx).all().flat_map(pinned).collect()
+            };
             if cut_off {
-                return quickest(self, &places.all().flat_map(pinned).collect::<Vec<_>>());
+                return quickest(self, &everywhere(self));
             }
+            let net = &self.w.net;
             for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).into_iter().take(2) {
                 if let Some(best) = self.pick_best_runs(id, &d, pinned(&p.runs(net, id, &d, station, &cx)), left_out) {
                     return Ok((best, EditKind::Add, true));
@@ -1797,13 +1801,16 @@ impl TrackApi {
             // the cheapest insert served both ways is where the station goes (§2.1 step 5), pinned in the priced stop
             // order (`routed.stops` after `simple_split`); other inserts only where the clicked platform can't be
             // reached there
-            let at = places.quickest(&[], self.turnbacks_enabled()).map(|(i, _, ld, ..)| {
-                ld.map_or_else(|| places.runs(i).clone(), |routed| super::lines::slot_cand(net, id, &d, &routed.stops, &cx))
-            });
-            if let Some(best) = at.and_then(|b| self.pick_best_runs(id, &d, pinned(&b), left_out)) {
-                return Ok((best, EditKind::Add, true));
-            }
-            let cands: Vec<LineData> = places.all().flat_map(pinned).collect();
+            let cands = match self.stop_pick(id, &d, station, &cx, &[], true) {
+                Ok(pick) => {
+                    let at = pick.routed.map_or(pick.line.runs, |routed| super::lines::slot_cand(&self.w.net, id, &d, &routed.stops, &cx));
+                    if let Some(best) = self.pick_best_runs(id, &d, pinned(&at), left_out) {
+                        return Ok((best, EditKind::Add, true));
+                    }
+                    everywhere(self)
+                }
+                Err(all) => all.iter().flat_map(|line| pinned(&line.runs)).collect(),
+            };
             return quickest(self, &cands);
         }
 
