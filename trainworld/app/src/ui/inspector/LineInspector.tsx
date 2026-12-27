@@ -16,6 +16,9 @@ import { peakLoadText, today, useToday } from "../../game/today";
 import { accountCars, capacity, CAR_M, type CrowdedStretch } from "../../game/boarding";
 import { specOf } from "../../game/trackKinds";
 import { pickable } from "../../game/trainTypes";
+import { carsAs, carsCap, picksFor, TRAIN_PICKS, type TrainPick } from "../../game/trainPicks";
+import { fleetKind, trainFleet } from "../../game/fleets";
+import { nextRules } from "../../game/trackBuild";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
 import { MAX_TYPED_VEHICLES, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
@@ -38,7 +41,7 @@ import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
 import { linesStoppingAt } from "../../game/placeLineOrder";
 import { live } from "../../map/live";
 import { setListHot } from "../../map/hovered";
-import { Alert, Chip, Icon, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
+import { Alert, Chip, Icon, ModeIcons, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
 import { PurposeSplit } from "./PurposeSplit";
 import { DotHit, oneWayClass, oneWaySide, oneWayTip, SplitStopDot, stopMarkClass } from "./stopOnly";
 import { RelatedStops, useTightTimes } from "./RelatedStops";
@@ -64,7 +67,7 @@ import { StopChip, StopChipPop } from "./StopChip";
 import { ExactStops, ExactToggle, RowRemoveButton, useRailRows } from "./ExactStops";
 import { displayedStopCount } from "../../game/exactRows";
 import { indexOfRef, refAt, withoutStop } from "./stopEdits";
-import { TRACK_SPECS } from "../../game/trackKinds";
+import { TRACK_SPECS, TRAIN_TYPES } from "../../game/trackSpecs";
 
 const stationsNow = (): ReadonlyMap<number, StationInput> => (world.value ? stationsByNum(world.value) : new Map());
 
@@ -393,18 +396,31 @@ function PlainStops({ looks, colour, loop, ends, onDblClick, children }: { looks
   );
 }
 
-/** Train length (T-733): 1 car up to what the line's shortest platform fits. At the cap the line
- * stores 0, the most that fits, so it follows the platforms as a new line does. */
+/** The stations line `l` stops at. */
+function linePlatforms(l: LineInput): StationInput[] {
+  const stations = world.value ? stationsById(world.value) : new Map<string, StationInput>();
+  return l.stops.map((s) => stations.get(s)).filter((s) => s !== undefined);
+}
+/** The one of them with the shortest platform, and the cars it fits. */
+function shortestPlatform(plats: StationInput[]) {
+  const short = plats.reduce((a, b) => (b.length < a.length ? b : a));
+  return { short, platCap: Math.max(1, Math.floor(short.length / CAR_M)) };
+}
+
+/** Train length (T-733): 1 car up to what the line's shortest platform fits and its type's longest train. At the cap the
+ * line stores 0, the most that fits, so it follows the platforms as a new line does. */
 function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   const [want, setWant] = useState<{ line: string; cars: number } | null>(null);
-  const stations = world.value ? stationsById(world.value) : new Map<string, StationInput>();
-  const plats = l.stops.map((s) => stations.get(s)).filter((s) => s !== undefined);
+  const plats = linePlatforms(l);
   if (!plats.length || !st.cars) return null;
-  const short = plats.reduce((a, b) => (b.length < a.length ? b : a));
-  const cap = Math.max(1, Math.floor(short.length / CAR_M));
-  const maxM = Math.min(...plats.map((s) => specOf(s).platform[1]));
-  const cars = pendingCars.value.get(l.id)?.to ?? Math.min(st.cars, cap);
-  const capText = tr("lineInspector.fits", { length: length(short.length), name: short.name, cars: carsText(cap), vehicle: vehicleOf(st) });
+  const { short, platCap } = shortestPlatform(plats), typeCap = TRAIN_TYPES[st.type!].maxCars;
+  const longest = Math.floor(Math.min(...plats.map((s) => specOf(s).platform[1])) / CAR_M);
+  // the most cars now, and with the platforms as long as their track allows
+  const cap = carsCap(st.type!, platCap), most = carsCap(st.type!, longest);
+  const now = carsAs(st, st.type!, platCap), cars = pendingCars.value.get(l.id)?.to ?? now;
+  const capText = typeCap < longest && platCap >= typeCap
+    ? tr("lineInspector.typeCars", { kind: st.type, cars: carsText(typeCap) })
+    : tr("lineInspector.fits", { length: length(short.length), name: short.name, cars: carsText(platCap), vehicle: vehicleOf(st) });
   // T-1893: the number between the buttons carries the hover; the buttons have none
   const m = moneyState.value;
   // T-2669: a line priced off the world list says by how much
@@ -413,18 +429,19 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(rated), crush: tNumber(crush) }) + (m && st.type ? "\n" + trainCostLine(trainKind(m, st.type)) + rfText : "");
   // T-751: a + at the cap offers to lengthen the platforms that stop it
   const step = (d: number) => {
-    const r = stepLineCars(l.id, Math.min(st.cars, cap), cap, d);
+    const r = stepLineCars(l.id, now, cap, d);
     if (r === true) setWant(null);
-    else if (d > 0 && r === false && cap < maxM / CAR_M) setWant({ line: l.id, cars: cap + 1 });
+    else if (d > 0 && r === false && cap < most) setWant({ line: l.id, cars: cap + 1 });
     return r;
   };
   // T-1894: a typed length past the platforms' cap goes to the cap and offers to expand them for it
   const typed = (v: number) => {
     const to = Math.round(v);
-    void setLineCars(l.id, Math.min(st.cars, cap), cap, to);
-    setWant(to > cap && cap < maxM / CAR_M ? { line: l.id, cars: Math.min(to, Math.floor(maxM / CAR_M)) } : null);
+    void setLineCars(l.id, now, cap, to);
+    setWant(to > cap && cap < most ? { line: l.id, cars: Math.min(to, most) } : null);
   };
-  const offer = want && want.line === l.id && want.cars > cap ? want.cars : 0;
+  // the type can change while the offer is open
+  const asked = want?.line === l.id ? Math.min(want.cars, most) : 0, offer = asked > cap ? asked : 0;
   return (
     <ul class="rows">
       <li>
@@ -524,31 +541,40 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
   );
 }
 
-/** T-817: the line's kind of train, normal or high speed, and its average speed (T-1159). A
- * switch buys the line's cars of the other kind beyond that kind's spares; the cars it leaves
- * stay in the depot. */
+/** What a type of train does, on its button (T-7984). */
+function trainPickTip(type: TrainPick): string {
+  const { topKmh, dwellS } = TRAIN_TYPES[type];
+  return [
+    tr(TRAIN_PICKS[type].name),
+    tr("lineInspector.typeSpeed", { speed: speed(topKmh), dwell: tNumber(dwellS) }),
+    ...(type === "highSpeed" ? [tr("lineInspector.typeNormalTrack", { speed: speed(TRACK_SPECS.regular.vCapKmh) })] : []),
+    tr("lineInspector.typeRiders", { riders: tNumber(capacity(accountCars({ type, cars: 1 })).rated) }),
+  ].join("\n");
+}
+
+/** T-817: the line's type of train and its average speed (T-1159). A switch buys the cars the line needs as
+ * that type, beyond those it has of the same pool and the spare ones; the cars it leaves stay in the depot. */
 function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number }) {
-  const m = moneyState.value;
-  const tip = (type: "train" | "highSpeed") => {
-    const k = m && trainKind(m, type);
-    let t = tr(type === "highSpeed" ? "lineInspector.fastTip" : "lineInspector.normalTip");
-    const need = fleetOf(st) * st.cars;
-    if (k && type !== st.type && ownsVehicles(st) && need > 0) t += "\n" + carsBought(k, need);
-    return t;
+  const m = moneyState.value, now = pendingShown(`line:${l.num}`, "type", st.type);
+  const plats = linePlatforms(l);
+  const buys = (type: TrainPick) => {
+    if (!m || !ownsVehicles(st) || !plats.length) return "";
+    const has = trainFleet(type) === fleetKind(st) ? st.cars : 0;
+    const need = fleetOf(st) * (carsAs(st, type, shortestPlatform(plats).platCap) - has);
+    return need > 0 ? "\n" + carsBought(trainKind(m, type), need) : "";
   };
+  const pick = (type: LineStats["type"]) => { if (type && type !== st.type) void edit({ op: "lineType", line: l.num, type }); };
+  const label = tr("lineInspector.trains", { vehicle: vehicleOf(st) }), picks = picksFor(st.type);
   return (
     <ul class="rows">
       {pickable(st.type) && (
         <li>
-          <span class="grow">{tr("lineInspector.trains", { vehicle: vehicleOf(st) })}</span>
-          <Segmented<LineStats["type"]>
-            options={[
-              ["train", <span data-tip={tip("train")}>{tr("lineInspector.normal")}</span>],
-              ["highSpeed", <span data-tip={tip("highSpeed")}>{tr("lineInspector.highSpeed")}</span>],
-            ]}
-            value={pendingShown(`line:${l.num}`, "type", st.type)}
-            onChange={(type) => { if (type && type !== st.type) void edit({ op: "lineType", line: l.num, type }); }}
-          />
+          <span class="grow">{label}</span>
+          {nextRules()
+            ? <ModeIcons label={label} isOn={(type) => type === now} onPick={pick}
+                options={picks.map((type) => ({ value: type, label: tr(TRAIN_PICKS[type].name), icon: Icon[TRAIN_PICKS[type].icon], colour: TRAIN_PICKS[type].colour, tip: trainPickTip(type) + buys(type) }))} />
+            : <Segmented<LineStats["type"]> value={now} onChange={pick}
+                options={picks.map((type) => { const fast = type === "highSpeed"; return [type, <span data-tip={tr(fast ? "lineInspector.fastTip" : "lineInspector.normalTip") + buys(type)}>{tr(fast ? "lineInspector.highSpeed" : "lineInspector.normal")}</span>]; })} />}
         </li>
       )}
       {l.stops.length >= 2 && <AverageSpeed st={st} lev={lev} />}
@@ -920,7 +946,7 @@ function RailLineInspector({ id }: { id: string }) {
     <>
       <LineTitle l={l} t={title} />
       <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
-        <span class="line-summary">{tr(hasFigures ? "lineInspector.sub" : "lineInspector.brokenSub", { kind: st.tram ? "tram" : st.type === "highSpeed" ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
+        <span class="line-summary">{tr(hasFigures ? "lineInspector.sub" : "lineInspector.brokenSub", { kind: st.type, count:displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
       {!broken && detours?.line === l.num && detours.rows.map(d => (
         <div class="sub muted flush">

@@ -684,14 +684,14 @@ impl TrackApi {
     pub fn set_station(&mut self, node: u32, platform: u16, name: String) -> u32 {
         self.run(Op::Station { node, data: Some(StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }) })
     }
-    /// The most cars `line`'s shortest platform fits, and the station with that platform (T-733).
+    /// The most cars `line`'s trains can have, by its shortest platform and its type, and the station with that platform (T-733).
     pub fn line_cars_cap(&self, line: u32) -> Vec<u32> {
         let net = &self.w.net;
         if !net.line_ok(line) {
             return vec![];
         }
         let Some(&s) = net.line_stops(line).iter().min_by_key(|&&s| net.platform_len(s)) else { return vec![] };
-        vec![((net.platform_len(s) as f64 / CAR_LEN).floor().max(1.0)) as u32, s]
+        vec![net.cars_fit([s]).min(net.line_type(line).spec().max_cars as u32), s]
     }
     /// Per row (high, medium, low): round trip s, trains needed, delay s.
     pub fn line_summary(&self, line: u32) -> Vec<f64> {

@@ -449,6 +449,30 @@ fn t7691_a_lines_type_follows_its_stops_and_pick() {
     for pick in [Metro, Intercity, HighSpeed] {
         assert_eq!([0, 1, 2, 3].map(|family| TrainType::of_line(family, pick)), [pick, Tram, pick, Monorail]);
     }
+
+    // T-7984: the type's longest train caps what a line runs, never what it was asked for
+    let mut a = api();
+    a.set_cash(1e6);
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let nodes = a.nodes_info();
+    let stops = [tool_station(&mut a, nodes[0] as u32, 400, "West"), tool_station(&mut a, nodes[10] as u32, 400, "East")];
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let runs = |a: &mut TrackApi, cap: u32, cars: u32| {
+        assert_eq!((a.line_cars_cap(id)[0], a.w.svc.lines[id as usize].cars), (cap, cars));
+        assert_eq!(a.fleet_needed()[0], 2 * cars);
+    };
+    for (asked, train) in [(16, 16), (0, 20)] {
+        assert_eq!(a.set_line_cars(id, asked), 0, "{}", a.issues());
+        assert_eq!(a.set_train_counts(id, 2, 2, 2), 0, "{}", a.issues());
+        runs(&mut a, 20, train);
+        assert_eq!(a.set_line_type(id, Metro as u8), 0, "{}", a.issues());
+        runs(&mut a, 12, 12);
+        assert_eq!(a.undo(), 0);
+        runs(&mut a, 20, train);
+    }
 }
 
 #[test]

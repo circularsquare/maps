@@ -419,20 +419,24 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   [T-516]; under the table a **Trains** row with a Normal / High speed switch [T-817, T-1784], each
   option's hover giving its top speed ("High speed trains run up to 320 km/h on high speed track
   or 160 km/h on normal track", "Normal trains run up to 160 km/h") and, on a running line, what
-  switching buys ("Buys 270 cars for US$x", or "Uses N cars from the depot"), nothing else; then
+  switching buys ("Buys 270 cars for US$x", or "Uses N cars from the depot"), nothing else. Under the next rules the row has
+  coloured icon buttons instead, Metro, Train, Intercity and High speed (`picksFor` in game/trainPicks.ts; High speed goes while
+  its mode is hidden, unless the line runs it), each hover the name, then from the type's row "Up to 100 km/h, stops for 25 s" and
+  "160 riders per car" (High speed's also "160 km/h on normal track"), then what switching buys where the type draws on other cars.
+  The summary under the line's name says its type ("3 stops, 3.3 km, monorail"), while lists and statistics count all four as trains [T-7984]; then
   **Average speed**, the sum of the distances actually run over the round trip less the turnaround
   time at ends where the train turns back, so stops and
   waiting at busy track count (no hover, T-1893) [T-549, T-1159]; then a **Train length** stepper in cars [T-733], 1 up to what the line's
-  shortest platform fits (platform / 20 m; a click on the number types it, and a typed length past
-  the cap goes to the cap and offers the platforms' expansion below for the length typed, at most 20
-  cars [T-1894]), the buttons with no hover and the
+  shortest platform fits and its train type's longest train (platform / 20 m; 12 cars for Metro; a click on the number types it, and a typed length past
+  the cap goes to the cap and offers the platforms' expansion below for the length typed, at most the type's
+  longest train or 20 cars [T-1894]), the buttons with no hover and the
   number of cars between them hovering "8 cars can carry 1,280 riders, 1,920 at most" (160 a car at
   the rated load, 240 at crush, T-2186) and
   "Running a train costs $4 per km, plus $2 per car" (the line's train kind, shown unit) [T-1893];
   the label's hover gives the cap ("The 160 m platform at East fits
-  8 cars"; the schedule's rows, Trains, Average speed and
+  8 cars", or "Metro trains have up to 12 cars" where the type stops it first; the schedule's rows, Trains, Average speed and
   Train length are one run of rows with no rules between, their controls 4 px apart [T-1159]); stepping up to the cap stores the default (the most
-  that fits, `cars` 0), so the trains follow the platforms again; a + at the cap (under 400 m, 20 cars) refuses (the stepper shakes and the refusal knock plays) and adds a row under
+  that fits, `cars` 0), so the trains follow the platforms again; a + at the platforms' cap (under 400 m and the type's longest train) refuses (the stepper shakes and the refusal knock plays) and adds a row under
   it, "2 stations are too short for 7-car trains." with a button "Expand all for US$15.0M" (`LongerPlatforms`; "Expand it" for one station, no price when they are still blueprint): it lengthens each short stop's platform to the wanted cars x 20 m with
   `stationProps` (final for a built station, so it clears the undo history; blueprint ones are free and each its own undo step), then sets the trains to that length. The hover and cash check use the same price for extra cars. The platform price comes from the worker's `platformCost` query
   (`TrackApi::platform_cost`, one trial per station, which gives its charge or finds no room), asked again after each edit, with no price, names or working button until it answers. While any station has no room there is no button and nothing is bought: the row says
@@ -640,7 +644,7 @@ The round trip splits into running, dwell, turning and waiting,
   **Top speed** [T-2987]: a rail line's panel has, under the round trip block, a
   "Top speed" row with the fastest its trains reach on the route (the most of `line_stretch_speeds`' reached
   figures) and a mini "Limit" toggle beside it. On, a "Speed limit" row appears with a stepper (steps of 10 km/h,
-  from 40 up to the train kind's top speed, 160 or 320), starting at the current top speed rounded down; off, the line
+  from 40 up to the train type's top speed), starting at the current top speed rounded down; off, the line
   has no limit. The limit is saved with the line and copies with a train-to-train schedule paste (with the train
   length and kind). Bus and ferry lines have none.
 - A line's riders count every line actually boarded, transfers included; inter-city trips show

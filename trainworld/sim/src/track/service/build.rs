@@ -504,10 +504,11 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
         // T-3348: the platforms each run stops at
         let run_nodes_used = net.line_runs(l).iter().flatten().filter(|rs| stops.contains(&rs.serves)).map(|rs| rs.node);
         let back_st: &[u32] = if ls.asymmetric { back.as_ref().map_or(&[], |b| &b.0) } else { &[] };
-        let fit = net.cars_fit(stops.iter().copied().chain(run_nodes_used).chain(back_st.iter().copied()));
+        let spec = net.line_type(l).spec();
+        let fit = net.cars_fit(stops.iter().copied().chain(run_nodes_used).chain(back_st.iter().copied())).min(spec.max_cars as u32);
         let want = net.line_cars[l as usize] as u32;
         ls.cars = if want == 0 { fit } else { want.min(fit) };
-        ls.car_crush = crate::track::boarding::CRUSH_PER_CAR * net.line_type(l).spec().riders_scale;
+        ls.car_crush = crate::track::boarding::CRUSH_PER_CAR * spec.riders_scale;
         ls.train_len = ls.cars as f64 * CAR_LEN;
     }
     ls.stand = cycle.turn_s;

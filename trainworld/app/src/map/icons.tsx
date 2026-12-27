@@ -167,6 +167,10 @@ export const Icon = {
   train: () => <svg viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="8.5" rx="2" /><path d="M3 6.8h10M5.8 11l-1.9 2.9M10.2 11l1.9 2.9" /><circle class="solid" cx="5.6" cy="9" r=".7" /><circle class="solid" cx="10.4" cy="9" r=".7" /></svg>,
   // T-3798: a high-speed train's long nose, side on, over the rail
   highSpeed: () => <svg viewBox="0 0 16 16"><path d="M1.5 11.5h9.6c2 0 3.4-.7 3.4-1.7 0-1.4-3-3.9-6.8-4.3H1.5zM9 5.8l1.6 2.6h2.8M1.5 13.8h13" /></svg>,
+  // a train in its tunnel
+  metro: () => <svg viewBox="0 0 16 16"><path d="M1.8 14V7.7a6.2 6.2 0 0 1 12.4 0V14" /><rect x="5" y="6.2" width="6" height="5.3" rx="1.3" /><path d="M5 8.8h6M6.3 11.5l-.8 2.3M9.7 11.5l.8 2.3" /></svg>,
+  // a coach side on, over the rail
+  intercity: () => <svg viewBox="0 0 16 16"><rect x="1.3" y="4.6" width="13.4" height="6.2" rx="1.4" /><path d="M3.3 6.6h1.6v1.5H3.3zM6.1 6.6h1.6v1.5H6.1zM8.9 6.6h1.6v1.5H8.9zM11.7 6.6h1.3v1.5h-1.3zM1.3 13.4h13.4" /><circle class="solid" cx="3.6" cy="11.9" r=".75" /><circle class="solid" cx="5.6" cy="11.9" r=".75" /><circle class="solid" cx="10.4" cy="11.9" r=".75" /><circle class="solid" cx="12.4" cy="11.9" r=".75" /></svg>,
   plane: () => <svg viewBox="0 0 16 16"><path d={PLANE_PATH} /></svg>,
   // an alert's mark, a circled exclamation point, coloured by its severity
   alert: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" /><path d="M8 4.6v3.2" /><circle class="solid" stroke="none" cx="8" cy="11.1" r="1.4" /></svg>,

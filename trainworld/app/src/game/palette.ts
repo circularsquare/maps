@@ -375,6 +375,8 @@ export const fareZoneColour = (zone: number): string => FARE_ZONE_COLOURS[(Math.
  * magenta than the bus. */
 export const MODE_ICON_COLOURS = {
   rail: "#3a66ac",
+  metro: "#5b8fd6",
+  intercity: "#5c62c6",
   hsr: "#44519d",
   tram: "#469bcb",
   monorail: "#2f9a8f",
