@@ -4,21 +4,21 @@ Thousands of trips on the average day, both ways, every way of travelling, nearb
 Until 12-26 evening this table was 3 to 12% too high on eight pairs, right on Shanghai - Wuhan and 3% low on Hanoi - Ho Chi Minh City; why is in the next section. **Never hold a weekday figure against a real one**: every real count is a year divided by 365.
 Live is the old figure times the same correction, not worked out again.
 
-| Pair | Live | New, with China (`rows/4-china`) | New, in the panel | Real | New / real | Real figure from |
+| Pair | Live | New, final (`rows/5-final`) | New, in the panel | Real | New / real | Real figure from |
 |---|---|---|---|---|---|---|
 | Beijing - Shanghai | 33.7 | 22.1 | 19.6 | 23.6 by air alone; about 50 with trains | 0.94 of air, 0.44 of all | air: Hangban Guanjia via 36Kr, 2024; trains: our estimate from three methods |
 | Shanghai - Guangzhou | 35.0 | 17.7 | 15.9 | about 27 (20-33) | 0.66 | estimate: airline seats 2024, trains guessed |
 | Shanghai - Wuhan | 26.9 | 14.8 | 13.5 | about 21 (13-32) | 0.70 | a guess from the trains' usual share, no count found |
-| Hanoi - Ho Chi Minh City | 60.6 | 15.8 | 14.6 | 24.4 by air alone | 0.65 | IATA, 8.9M passengers in 2025 (press) |
-| Madrid - Barcelona | 45.3 | 23.8 | 21.5 | 38.3; 30.7 without cars | 0.62 | CNMC 2025, cars modelled |
-| Tokyo - Osaka | 213.0 | 113.3 | 103.6 | 138.5 | 0.82 | MLIT trunk survey, fiscal 2015 |
-| New York - Chicago | 65.5 | 24.8 | 22.9 | 27.3 | 0.91 | US NextGen survey, 2022 |
-| New York - Los Angeles | 78.1 | 13.8 | 12.7 | 13.8 | 1.00 | US NextGen survey, 2022 |
-| San Francisco - Los Angeles | 41.9 | 44.3 | 40.8 | 40.9 | 1.08 | US NextGen survey, 2022 |
-| Moscow - St Petersburg | 84.6 | 50.7 | 46.7 | 38.2 by train and air | under 1.33: cars and buses not counted | RZD 2024, Rosaviatsia 2025 |
+| Hanoi - Ho Chi Minh City | 60.6 | 15.6 | 14.5 | 24.4 by air alone | 0.64 | IATA, 8.9M passengers in 2025 (press) |
+| Madrid - Barcelona | 45.3 | 23.7 | 21.4 | 38.3; 30.7 without cars | 0.62 | CNMC 2025, cars modelled |
+| Tokyo - Osaka | 213.0 | 112.4 | 102.7 | 138.5 | 0.81 | MLIT trunk survey, fiscal 2015 |
+| New York - Chicago | 65.5 | 25.2 | 23.2 | 27.3 | 0.92 | US NextGen survey, 2022 |
+| New York - Los Angeles | 78.1 | 13.9 | 12.8 | 13.8 | 1.01 | US NextGen survey, 2022 |
+| San Francisco - Los Angeles | 41.9 | 44.4 | 40.9 | 40.9 | 1.09 | US NextGen survey, 2022 |
+| Moscow - St Petersburg | 84.6 | 50.8 | 46.7 | 38.2 by train and air | under 1.33: cars and buses not counted | RZD 2024, Rosaviatsia 2025 |
 
 - **Seven of the ten end below real**: Beijing - Shanghai, Shanghai - Guangzhou, Shanghai - Wuhan, Hanoi - Ho Chi Minh City, Madrid - Barcelona, Tokyo - Osaka, New York - Chicago.
-  New York - Chicago is 9% off, Tokyo - Osaka 18%. Live, only San Francisco - Los Angeles was near real; Beijing - Shanghai was the one under it, the other eight 1.3 to 5.9 times over.
+  New York - Chicago is 8% off, Tokyo - Osaka 19%. Live, only San Francisco - Los Angeles was near real; Beijing - Shanghai was the one under it, the other eight 1.3 to 5.9 times over.
 - **All ten are where the plan put them**, but the plan judged Hanoi - Ho Chi Minh City against a 2008 count (10.1) and called it about real. Airlines alone carry 24.4 now, so it is below.
   `survey_targets.json` still holds the 2008 row (`vn-vitranss2-hanoi-ho-chi-minh-city`), which should get the 2025 air figure beside it. OAG has 11.08M seats in 2025; the two fit (80% full).
 - **Why China and Vietnam fall short**: the rule gives a country its total by how rich it is and how far apart its people live, and shares trips by size, density and distance. China's total is over real
@@ -40,7 +40,7 @@ A Saturday or Sunday has more long trips than a weekday, and more still to and f
 - **The riders are what the game does.** The panel is under them by 7 to 12% on these ten pairs. `DECISIONS.md` (T-5958) left it so on purpose, as "a few %". Its rail share is right, since both halves of it are scaled the same way.
 - **The scripts are off** because a city's visits sit in a few zones while most trips begin and end in the others: Beijing is 0.74 touristy as a place, 0.24 averaged over its people. A place whose visits are spread thin comes out the other way (Hanoi - Ho Chi Minh City).
 - With only one of the two cities open, the closed one counts as not touristy, and the riders are 2 to 6% fewer than in the table.
-- Zone weights: residents' ends by people, arriving ends by the zone's draw; the zones' draws add up to each row's `ta` exactly. Script: `s3/ten/real_avg.py`, output `real_avg.txt`.
+- Zone weights: residents' ends by people, arriving ends by the zone's draw; the zones' draws add up to each row's `ta` exactly. Script: `s3/ten/real_avg.py`, output `real_avg.txt`; on the final rows `s3/final/pairs5.py`.
 - `longtrip_fit.py` should take the touristiness by zone too. Its pass or fail limits were set with the old factor.
 
 ## The holiday places' changelog line, against the live game
@@ -49,6 +49,7 @@ Trips a weekday from the same country, 300 km and up, into the 51 listed places 
 "holiday places like Orlando, Okinawa and Hawaii get more visitors from the rest of their country" is **true**: Orlando 20.8 to 33.1, Okinawa 5.6 to 9.3, Hawaii 4.9 to 7.3 (Honolulu alone 4.3 to 4.2).
 **Eleven go down or stay level against the live game**, because it sends them more ordinary long trips today: Cancun 11.9 to 6.4, Cartagena 10.7 to 6.0, Maceio 6.9 to 4.2, Natal 7.5 to 5.2, Sapporo 21.5 to 15.6,
 Puerto Vallarta 5.6 to 4.4, Los Cabos 5.9 to 4.9, Miami 68.4 to 60.1, Florianopolis 7.5 to 6.7, Honolulu, Antalya (Tampa flat). Cancun, Puerto Vallarta and Los Cabos get most of theirs from abroad, which is the other half of the switch.
+**On the final rows** (`rows/report.md`, Step 5; 250 km and up, live to final): Orlando 31,661 to 69,000 a weekday, Okinawa 6,433 to 14,843, Hawaii 3,446 to 11,952 with Honolulu 3,157 to 5,269, so the line is true with Hawaii in it. Miami falls, 81,509 to 76,378.
 Scripts: `s3/ten/hol2.py`, `hol3.py`.
 
 ## Could a general change lift the short pairs? (12-26, for Anita's choice)
