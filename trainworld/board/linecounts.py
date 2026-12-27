@@ -17,7 +17,6 @@ files (wasm/, public/, notes/, *.min.js) count nowhere.
 """
 import datetime as dt
 import json
-import os
 import re
 import subprocess
 import sys
@@ -26,6 +25,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 REPO = TW.parent
+sys.path.insert(0, str(TW / "pipeline"))
+import shared_lock  # noqa: E402
 ROWS = TW / "notes" / "line-counts.jsonl"
 OUT = HERE / "line-counts.json"
 BRANCH = "master"
@@ -85,14 +86,9 @@ def read_rows():
 
 
 def write_rows(rows):
-    tmp = ROWS.with_name(ROWS.name + ".tmp")
-    with tmp.open("w", encoding="utf-8", newline="\n") as f:
-        f.write("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
-    os.replace(tmp, ROWS)
+    shared_lock.write_atomic(ROWS, "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows).encode("utf-8"))
     out = {"sections": [{"slug": s, "name": n} for s, n in SECTIONS], "milestones": dict((c, n) for c, n in MILESTONES), "rows": rows}
-    tmp = OUT.with_name(OUT.name + ".tmp")
-    tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
-    os.replace(tmp, OUT)
+    shared_lock.write_atomic(OUT, json.dumps(out, separators=(",", ":")))
 
 
 def gross(prev, commit):

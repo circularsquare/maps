@@ -21,6 +21,8 @@ from types import SimpleNamespace
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "pipeline"))
+import shared_lock  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 
@@ -49,11 +51,7 @@ def load_state(r):
 def save_state(r, state):
     for gone in ("settings-matrix", "rules-prune"):
         state.pop(gone, None)
-    tmp = state_path(r) + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(state, f, indent=2)
-        f.write("\n")
-    os.replace(tmp, state_path(r))
+    shared_lock.write_atomic(state_path(r), (json.dumps(state, indent=2) + "\n").encode("utf-8"))
 
 
 def next_id(r):

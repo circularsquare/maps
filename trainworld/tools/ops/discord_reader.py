@@ -25,6 +25,9 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
+import shared_lock  # noqa: E402
+
 API = "https://discord.com/api/v10"
 TOKEN_FILE = Path.home() / "newDesktop" / "discord-reader-token.txt"
 OUT = Path(__file__).resolve().parents[3] / "artifacts" / "trainworld" / "feedback" / "discord"
@@ -321,10 +324,7 @@ def main(argv):
                 ids = [int(r[2]["id"]) for r in rows]
                 if ids:
                     state[g["id"]] = str(max(ids + [int(state.get(g["id"], 0))]))
-            OUT.mkdir(parents=True, exist_ok=True)
-            tmp = STATE.with_suffix(".tmp")
-            tmp.write_text(json.dumps(state))
-            os.replace(tmp, STATE)
+            shared_lock.write_atomic(STATE, json.dumps(state))
     except ApiError as e:
         print(f"Discord said {e}. 401 means the token is wrong or was reset.")
         return 1

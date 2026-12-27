@@ -17,18 +17,19 @@ notes/task-history-ids.json is the id list of the last row; board/history.json i
 """
 import datetime as dt
 import json
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+TW = HERE.parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(TW / "pipeline"))
 import build  # noqa: E402
 import linecounts  # noqa: E402
+import shared_lock  # noqa: E402
 
-TW = HERE.parent
 REPO = TW.parent
 ROWS = TW / "notes" / "task-history.jsonl"
 IDS = TW / "notes" / "task-history-ids.json"
@@ -74,19 +75,14 @@ def read_rows():
 
 
 def write_rows(rows):
-    tmp = ROWS.with_name(ROWS.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
-    os.replace(tmp, ROWS)
+    shared_lock.write_atomic(ROWS, "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows).encode("utf-8"))
 
 
 def write_page(rows):
     cut = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H:%MZ")
     data = {"areas": [{"slug": s, "name": n} for s, n in build.AREAS] + [{"slug": "none", "name": "Not sorted"}],
             "rows": [r for r in rows if r["t"] >= cut]}
-    tmp = OUT.with_name(OUT.name + ".tmp")
-    tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    os.replace(tmp, OUT)
+    shared_lock.write_atomic(OUT, json.dumps(data, separators=(",", ":")))
 
 
 def now_stamp():

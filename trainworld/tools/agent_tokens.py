@@ -25,11 +25,13 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "pipeline"))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 import claude2  # noqa: E402
 import claude_audit  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
+import shared_lock  # noqa: E402
 
 USAGE = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 KIND = re.compile(r"^\s*Kind:\s*([^.\n]+)", re.M)
@@ -154,12 +156,7 @@ def load(root):
 
 def save(root, recs):
     rows = sorted(recs.values(), key=lambda r: r.get("start") or "")
-    os.makedirs(os.path.dirname(file_path(root)), exist_ok=True)
-    tmp = file_path(root) + f".{os.getpid()}.tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        for r in rows:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    os.replace(tmp, file_path(root))
+    shared_lock.write_atomic(file_path(root), "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8"))
 
 
 def upsert(root, rec):
@@ -292,10 +289,7 @@ def backfill(root, dry=False):
         with open(path, encoding="utf-8") as f:
             state = json.load(f)
         state["changed"], state["changed_from"] = got
-        tmp = path + f".{os.getpid()}.tmp"
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(state, f, indent=1, ensure_ascii=False)
-        os.replace(tmp, path)
+        shared_lock.write_atomic(path, json.dumps(state, indent=1, ensure_ascii=False).encode("utf-8"))
     return src, filled, unknown
 
 

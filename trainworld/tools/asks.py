@@ -18,9 +18,11 @@ from datetime import date, datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "pipeline"))
 from filelock import FileLock
 import inbox  # noqa: E402
 import goals  # noqa: E402
+import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
 
 ID =re.compile(r"^a-(\d{4}-\d{2}-\d{2})-(\d+)$")
@@ -46,11 +48,7 @@ class Store:
         return data
 
     def save(self, asks):
-        tmp = self.file + ".tmp"
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(asks, f, indent=2, ensure_ascii=False)
-            f.write("\n")
-        os.replace(tmp, self.file)
+        shared_lock.write_atomic(self.file, (json.dumps(asks, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
 
     def logged(self):
         out = []

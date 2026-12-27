@@ -17,6 +17,8 @@ from pathlib import Path
 HERE = Path(os.path.abspath(__file__)).parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "pipeline"))
+import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
 
 QUESTION = "question.json"
@@ -56,10 +58,7 @@ def main(argv=None):
     prev = _read_json(q_path)
     n = prev["n"] + 1 if isinstance(prev, dict) and isinstance(prev.get("n"), int) else 1
     payload = {"n": n, "at": time.strftime("%Y-%m-%d %H:%M:%S"), "text": text}
-    tmp = q_path.with_name(q_path.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(payload, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, q_path)
+    shared_lock.write_atomic(q_path, json.dumps(payload, indent=1, ensure_ascii=False).encode("utf-8"))
 
     reply_path = q_path.with_name(REPLY)
     deadline = time.time() + (WAIT_MIN + 2) * 60

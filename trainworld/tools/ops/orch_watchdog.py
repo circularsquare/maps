@@ -494,11 +494,7 @@ def _check(a, role_name, role, handoff, state, now, proj_dirs, taken, pending):
         key = pre + ("app_last_line" if a.app else "last_run")
         state[key] = f"{now:%Y-%m-%d %H:%M}Z {label}{msg}"
         if not a.dry_run:
-            os.makedirs(os.path.dirname(a.state), exist_ok=True)
-            tmp = a.state + ".tmp"
-            with open(tmp, "w") as f:
-                json.dump(state, f)
-            os.replace(tmp, a.state)
+            shared_lock.write_atomic(a.state, json.dumps(state))
         return state[key]
 
     hand = handoff.read_text(encoding="utf-8")

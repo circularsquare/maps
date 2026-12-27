@@ -44,6 +44,8 @@ if HERE not in sys.path:
 from filelock import FileLock
 
 ROOT = os.path.dirname(HERE)                       # trainworld/
+sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+import shared_lock  # noqa: E402
 DIR = os.path.join(ROOT, "changelog")
 NEXT = os.path.join(DIR, "next.json")
 UPDATES_TS = os.path.join(ROOT, "app", "src", "ui", "updates.ts")
@@ -87,12 +89,7 @@ def read(path=NEXT):
 
 
 def write_file(data, path=NEXT):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-    os.replace(tmp, path)
+    shared_lock.write_atomic(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 
 def release_version(path):

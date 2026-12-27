@@ -24,6 +24,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
+import shared_lock  # noqa: E402
+
 AGENTS_DIR = Path.home() / ".gemini" / "config" / "agents"
 SAFE = r"[^;&|<>$`(){}\r\n]"   # one argument: no chaining, pipes, redirection, subexpressions or escapes
 # T-4261: ARG is SAFE plus quoted strings, inside which PowerShell treats | ( ) { } ; & < > as plain text: a git grep
@@ -106,11 +109,7 @@ def ensure_agent(name, description, tools, body):
             return path
     except OSError:
         pass
-    AGENTS_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    shared_lock.write_atomic(path, text.encode("utf-8"))
     return path
 
 

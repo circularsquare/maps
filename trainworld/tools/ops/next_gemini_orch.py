@@ -23,6 +23,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 MAPS = Path(os.path.abspath(__file__)).parents[3]
+sys.path.insert(0, str(MAPS / "trainworld" / "pipeline"))
+import shared_lock  # noqa: E402
 DEFAULT_LS_STATE = Path(tempfile.gettempdir()) / "claude-orchestrator" / "agy-ls.json"
 
 
@@ -54,18 +56,15 @@ def save_ls_env(ls_address: str, csrf_token: str, project_id: str, state_path: P
     """Cache the current Antigravity LS endpoint so the out-of-band watchdog can reach CreateConversation."""
     p = state_path or ls_state_path()
     try:
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
-        tmp.write_text(
+        shared_lock.write_atomic(
+            p,
             json.dumps({
                 "ls_address": ls_address,
                 "csrf_token": csrf_token,
                 "project_id": project_id,
                 "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             }),
-            encoding="utf-8",
         )
-        os.replace(tmp, p)
     except OSError:
         pass
 

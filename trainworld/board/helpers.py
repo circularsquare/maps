@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -23,8 +22,10 @@ TW = HERE.parent
 TOOLS = TW / "tools"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(TW / "pipeline"))
 
 from filelock import FileLock  # noqa: E402
+import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
 
 HELPER_STAGES = ("diagnosis", "planning", "helper")
@@ -48,18 +49,8 @@ def _read_raw(path: Path) -> list[dict]:
 
 
 def _write_raw(path: Path, rows: list[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     payload = {"updated": _now_iso(), "helpers": rows}
-    try:
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
-    except Exception:
-        try:
-            tmp.unlink()
-        except OSError:
-            pass
-        raise
+    shared_lock.write_atomic(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
 
 
 def _refresh_board(root) -> None:

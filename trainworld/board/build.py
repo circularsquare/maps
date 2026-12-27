@@ -14,19 +14,20 @@ import os
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 sys.path.insert(0, str(TW / "tools"))
 sys.path.insert(0, str(TW / "tools" / "release"))
+sys.path.insert(0, str(TW / "pipeline"))
 
 import builds as builds_table  # noqa: E402
 import handoff  # noqa: E402
 import helpers as board_helpers  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
+import shared_lock  # noqa: E402
 import tasks as task_tool  # noqa: E402
 import twpaths  # noqa: E402
 
@@ -504,7 +505,7 @@ def _last_reports(root, rows):
         with os.scandir(folder) as entries:
             for e in entries:
                 # thousands are kept: only files young enough to matter are opened
-                if not e.name.startswith("r-") or e.stat().st_mtime < min(since.values()):
+                if not (e.name.startswith("r-") and e.name.endswith(".json")) or e.stat().st_mtime < min(since.values()):
                     continue
                 try:
                     r = json.loads(Path(e.path).read_text(encoding="utf-8"))
@@ -898,19 +899,7 @@ def track_view(task_out, root):
 
 
 def write_json(path, obj):
-    tmp = Path(f"{path}.{os.getpid()}.tmp")   # builds can overlap
-    try:
-        tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        # Windows can deny the swap while serve.py has the previous file open.
-        for delay in (0.1, 0.2, 0.4, 0.8):
-            try:
-                os.replace(tmp, path)
-                return
-            except PermissionError:
-                time.sleep(delay)
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
+    shared_lock.write_atomic(path, json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
 
 
 def jsonl(path):

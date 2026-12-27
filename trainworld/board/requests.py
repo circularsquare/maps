@@ -20,13 +20,14 @@ and is never printed or written here.
 import argparse
 import importlib.util
 import json
-import os
 import re
 import sys
 import time
 from pathlib import Path
 
 TW = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TW / "pipeline"))
+import shared_lock  # noqa: E402
 REPORTS = TW / "notes" / "board-reports.jsonl"
 GROUPS = TW / "notes" / "board-requests.json"
 INBOX = TW / "notes" / "board-inbox.jsonl"
@@ -178,10 +179,7 @@ def dismiss(path, why, ids=(), task=None):
             g.update(state="dismissed", decided_at=now, decided_why=why)
             hit.append(g["id"])
     if hit:
-        tmp = path.with_name(path.name + ".tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
-        os.replace(tmp, path)
+        shared_lock.write_atomic(path, (json.dumps(doc, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
     return hit
 
 

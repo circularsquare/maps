@@ -74,6 +74,27 @@ class SharedLockAtomic(unittest.TestCase):
             self.assertEqual(p.read_text(encoding="utf-8"), '{"ok": true}')
             self.assertEqual(list(Path(d).glob("*.part*")), [])
 
+    def test_write_atomic_succeeds_after_two_refused_replaces(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "data.json"
+            p.write_bytes(b'{"v": 1}\n')
+            real_swap = shared_lock._swap
+            calls = [0]
+
+            def flaky_swap(part, path):
+                calls[0] += 1
+                if calls[0] <= 2:
+                    raise PermissionError(13, "Permission denied", str(path))
+                return real_swap(part, path)
+
+            with mock.patch.object(shared_lock, "_swap", side_effect=flaky_swap), \
+                    mock.patch.object(shared_lock.time, "sleep") as sleep:
+                shared_lock.write_atomic(p, b'{"v": 2}\n')
+            self.assertEqual(calls[0], 3)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertEqual(p.read_bytes(), b'{"v": 2}\n')
+            self.assertEqual(list(Path(d).glob("*.part*")), [])
+
     @unittest.skipUnless(os.name == "nt" and shutil.which("node"), "the Windows swap, against a Node reader")
     def test_swap_past_a_reader_that_holds_the_file(self):
         """T-6185's invariant: a reader holding the file open (as a dev server streaming a pack does) never refuses

@@ -76,10 +76,12 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "pipeline"))
 from filelock import FileLock
 import asks  # noqa: E402
 import run_history  # noqa: E402
 import goals  # noqa: E402
+import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
 
 HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
@@ -140,18 +142,7 @@ def read(path):
 
 
 def write(path, text, eol):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="") as f:
-        f.write(text.replace("\n", eol))
-    # Windows refuses the replace while another process has the file open for a moment (a reader, an editor)
-    for wait in (0.2, 0.5, 1, 2, 0):
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError:
-            if not wait:
-                raise
-            time.sleep(wait)
+    shared_lock.write_atomic(path, text.replace("\n", eol).encode("utf-8"))
 
 
 def title_problem(plain):
@@ -200,11 +191,7 @@ class Root:
 
     def save_board(self, b):
         b["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-        tmp = self.live + ".tmp"
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(b, f, indent=2, ensure_ascii=False)
-            f.write("\n")
-        os.replace(tmp, self.live)
+        shared_lock.write_atomic(self.live, (json.dumps(b, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
 
     def taken_by(self, text):
         """agent name -> task ids marked taking in TASKS text."""
@@ -580,8 +567,6 @@ def overlap_answers(r, items):
     if answers is None:
         return [None] * len(items)
     kept[key] = [now, answers]
-    sys.path.append(os.path.join(HERE, "..", "pipeline"))
-    import shared_lock
     try:
         shared_lock.write_atomic(cache, json.dumps(kept))
     except OSError:

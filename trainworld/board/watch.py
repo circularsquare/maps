@@ -501,10 +501,8 @@ def shared_check():
     except (OSError, ValueError):
         last = None
     new = shared_listing(tw())
-    tmp = path.with_suffix(".tmp")
     try:
-        tmp.write_text(json.dumps({"at": time.strftime("%m-%d %H:%M"), "places": new}), encoding="utf-8")
-        os.replace(tmp, path)
+        shared_lock.write_atomic(path, json.dumps({"at": time.strftime("%m-%d %H:%M"), "places": new}))
     except OSError:
         pass            # the next check diffs against the older listing
     if not last:

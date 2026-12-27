@@ -23,8 +23,8 @@ messages and SendMessages to "main"; a spawned agent (one with a .meta.json) wit
 exits 0. Oversized final text gets a rewrite request. The inbox also checks every delivery, including retries.
 New reports file their own Ask Anita lines on arrival.
 
-Files: notes/agent-reports/<id>.json unread, read/<id>.json once marked; one file per report, written by temp file
-and os.replace, so agents finishing together never clash and a repeat stop writes nothing new. A hook report from a
+Files: notes/agent-reports/<id>.json unread, read/<id>.json once marked; one file per report, written with
+shared_lock.write_atomic, so agents finishing together never clash and a repeat stop writes nothing new. A hook report from a
 spawned agent whose .meta.json agentType is not tw-builder (an Agent-tool helper) is marked read immediately (by="hook")
 and not announced, unless it has an unfiled Ask Anita line (then it stays unread, not announced, until filed and read).
 sweep reads the same transcripts after the fact, for reports a hook missed (handback and SendMessage only).
@@ -38,13 +38,14 @@ import json
 import os
 import re
 import sys
-import time
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import claude2  # noqa: E402 (maps root; the list of Claude config folders)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "pipeline"))
+import shared_lock  # noqa: E402
 TASK = re.compile(r"\bT-\d+\b")
 AGENT_NAME = re.compile(r"You are (?:the )?agent `([\w.-]+)`")
 SESSION_LINE = re.compile(r"^(Orchestrator|Previous):\s*session\s+([0-9a-f-]{8,})", re.M)
@@ -128,10 +129,8 @@ class Box:
         except (OSError, ValueError, SystemExit) as exc:
             # Keep the only copy of a worker's reply. The read guard still requires filing.
             print(f"{rec['id']}: could not file asks: {exc}", file=sys.stderr)
-        tmp = os.path.join(self.dir, f".{rec['id']}.{os.getpid()}.{time.time_ns()}.tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(rec, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, os.path.join(self.dir, rec["id"] + ".json"))
+        shared_lock.write_atomic(os.path.join(self.dir, rec["id"] + ".json"),
+                                 json.dumps(rec, ensure_ascii=False, indent=1).encode("utf-8"))
         return True
 
     def add(self, name, text, task=None, kind="gemini", session="gemini", agent_id=None, model=None, description="", tree=None):
@@ -191,12 +190,9 @@ class Box:
         src = os.path.join(self.dir, rec["id"] + ".json")
         if not os.path.exists(src):
             return False
-        os.makedirs(self.readdir, exist_ok=True)
         rec = dict(rec, read_by=by, read_at=now_iso(), read_note=note)
-        tmp = os.path.join(self.readdir, f".{rec['id']}.{os.getpid()}.tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(rec, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, os.path.join(self.readdir, rec["id"] + ".json"))
+        shared_lock.write_atomic(os.path.join(self.readdir, rec["id"] + ".json"),
+                                 json.dumps(rec, ensure_ascii=False, indent=1).encode("utf-8"))
         try:
             os.remove(src)
         except OSError:
