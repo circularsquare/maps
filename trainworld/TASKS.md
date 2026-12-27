@@ -427,7 +427,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita put maglev in the plan 12-24: 600 km/h, very dear, strict curves, running cost at world prices. Its other figures are guesses. Published play doesn't change. T-2201 is the old task for it.
   - Goal: A maglev line can be drawn, constructed, run at 600 km/h and saved, and its track is told from high speed at a glance
   - Other: Plan: notes/T-7999-plan.md
-- T-8001 [P2] {L:other-modes} Monorail is its own mode, with a box in Modes
+- T-8001 [P2] {L:other-modes} Monorail is its own mode, with a box in Modes (taking, 2026-12-27, agent t8001)
   - Context: Anita, 12-26: a new game starts with today's modes on, the new ones off, each with its own box. Under the next rules monorail still counts as a train. T-7998 and T-7999 come after it and add their mode as a row.
   - Goal: Monorail is off until ticked, and is its own kind in filters, timetables and trip shares
   - Other: Plan: notes/T-8001-plan.md
@@ -669,10 +669,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
-- T-7885 [P3] {L:track-rework} Built stations on blueprint track keep their level (taking, 2026-12-27, agent t7885)
-  - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
-  - Goal: A built station stays at its level, and a refusal says why
-  - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
