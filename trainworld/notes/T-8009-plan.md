@@ -38,7 +38,7 @@ Size: about 40 lines, 45 minutes, Sonnet.
 ## Production files
 - trainworld/app/src/game/ui.ts
 - trainworld/app/src/ui/ToolBar.tsx
-- trainworld/sim/src/track/wasm/stroke.rs
-- trainworld/sim/src/track/wasm/draw.rs
+- trainworld/sim/src/track/wasm/stroke.rs#design_kmh
+- trainworld/sim/src/track/wasm/draw.rs#set_design_speed
 - trainworld/docs/ui-building.md
 - trainworld/docs/track-and-service.md
