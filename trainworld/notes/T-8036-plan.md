@@ -1,5 +1,7 @@
 # T-8036 plan: one worker lifecycle where three are copied
 
+**Not to be built as written (Anita, 12-27 14:25): claude_agent.py stays, "in case we want to use it in the future".**
+
 **Agreed (orchestrator, 12-27), with the check's fixes (T-8036-check.md, simplest, PASS WITH FIXES); these win over the text below.** Not started before Anita's yes on removing the fallback runner, and after T-8038. **Landing 2 is dropped**: about 70 lines against the risk of losing a report. Into landing 1 go its three small parts: `state, say` in codex_agent.py's `runner_report` call, run folders named to the second in gemini_agent.py, and `migrate_count` with the `messages_delivered` fallback gone. Also in landing 1: close_check.py leaves `claude` out of the kinds it resumes (test_close_check.py's claude case goes); handoff.py's heading for agent runs names gemini_agent.py and codex_agent.py. The comparison script also covers `worker_hooks()`, `DISALLOWED_TOOLS`, `SYSTEM_PROMPT` and `worker_allowlist.verdict()`, and keeps its temp root in the worker's scratch folder. The task closes with landing 1.
 
 

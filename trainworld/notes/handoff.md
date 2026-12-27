@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session a0a286b0-606b-4b2c-9471-0eb71b02477d, name trainworld orchestrator 15, account 1 (app), since 2026-12-26 15:43
-Updated: 2026-12-27 14:17
+Updated: 2026-12-27 14:27
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **0.5.2 is live since 12-26 15:35** (commit ef1135a2e, freeze 20261225-120044, kept until the next release's freeze is chosen; a hotfix is built from there). **0.6 = the new modes and the new long trips together**, started in full on Anita's word (12-26 15:28); smaller updates may go out before it, no dates unless she asks. **New modes go first among the sim work** (hers, 12-27 00:06).
@@ -14,7 +14,7 @@ Updated: 2026-12-27 14:17
 - **T-8041** (a click on a Y joins the station beside; Neon, 45 min, plan checked) starts when T-7827 is on master.
 - **T-7998** Sonnet a4b6554a76a449b26 (rubber-tired metro): reviewed, one drawing fix, a game look, last runs; its look stays (New modes decided 12-27, all track looks are judged in one picture with T-7999). Then T-7883 (kind 7, family 5, join group 4, fleet 10).
 - **T-8024** Opus a63d5cddb57e3262a (four timing rules; rebases when T-7266 and T-7653 are in), then T-8028. **T-7916** Opus a389fb032475585e0 (loading card; rebases when T-7827, T-8035 and T-7937 are in; I run player-big once before it lands), then T-8034, T-8043, T-8033 (four tests).
-- **T-8036**: plan and check done (Astra, 35 min, one landing); waits for Anita's yes (ask a-2026-12-27-25).
+- **T-8036**: Anita keeps the old Claude builder program (12-27 14:25, "in case we want to use it in the future"), so its plan falls. Needs a new plan that keeps all three programs, or closes; low.
 - World data's builder: t7559 (held). Its 36 names are in; the Japanese and Chinese ones wait for Anita's ok on a download, asked by its session.
 
 **2. Next**
@@ -23,7 +23,7 @@ Updated: 2026-12-27 14:17
 - **Waypoints** (hers: work like stops; notes/T-8011.md): T-7993 -> T-7987 -> T-8011 (A, Sonnet, 2 h, line-edit files to itself) -> T-8017 (B, Opus; one more look at section 2 and the second own_vias while A is built) -> C -> T-7781 -> T-7783, T-7805 (held until then).
 - **Track, after those:** T-7973 part B (builder ae08b29b3cf8449f5, without its waypoint item), T-7970 landing 2 (after new modes; ask the track lead about net/cycle.rs and wasm/vias.rs), T-7951, T-7992, T-8000, T-7990, T-7920 (P3), T-8019 to T-8021.
 - **World data:** T-7559 (Europe's open borders to 0.10, her yes 12-25) one night, **12-28 to 12-29 confirmed**: at 22:00 it writes, I keep the landing line empty for t7559 (22:30), no full Rust runs from 22:15 until its job has started, no 8800 build, no commute-figure sim landing until it says synced (05:00 to 08:00); t8027 before that or after; the 04:00 backup needs no pause (it copies the newest freeze, docs/world-run.md; the old "nothing writes packs from 03:45" habit is dropped): about 6 hours with no other writes to data/packs, registry or rows and no pipeline landing; it asks me for the night first. T-7723 (hills) goes with a pack run once its sim half is ready.
-- **T-7946, a small update before 0.6** (hers, "absolutely no rush"): notes/plan-0.5.2.1.md, branch from ae2a843f6 on freeze 20261225-120044; offer it in a quiet moment, publishing is a separate yes. T-7989 (files refused on opening a big save, c024) is a candidate.
+- **T-7946, the small update: Anita wants it out today if possible** (12-27 14:25, "so we stop having to juggle versions"). Opus af27de6e16e5d1e76 brings notes/plan-0.5.2.1.md up to date (picks onto ae2a843f6, freeze 20261225-120044); then cut the release tree, checks, a build she can try, and her publish yes. T-8048 (Sonnet, tree t8048: + past 320) and T-7937 are wanted in it. No 0.6 landing waits for it.
 - **T-7931, cores shared by real use:** measure this evening as before (artifacts/trainworld/scratch/t7931/; before: 10.7 of 16 cores on average). **T-7919** left: the smoke's color limit on a first opening.
 - **Mention to Anita when fitting:** other track is always drawn over a busway it crosses; an unnamed group left with one line goes; a station's rider upkeep is paid hour by hour with the fares, one platform's 0.6 counts for the flat part only; with the new train numbers 196 lines set by a train count run over 3% less often and 8 of 2,167 rail lines run a train or more fewer; T-7959's memory run was skipped, memory is measured before 0.6 (first make demand_mem --next use the game's riders a car, end of notes/T-8014.md); India-Pakistan 32,643 a day (closed border). **She is out since 12:25 on 12-27, for most of the day.** Her test: a wide curve with target 1000 on 8800.
 
