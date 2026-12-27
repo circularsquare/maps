@@ -2,7 +2,8 @@
 // T-4774), which the browser keeps between games, so the copy reaches every game opened after it.
 
 import { queryClock } from "../workers/clockClient";
-import { buildPlatform, buildTramPlatform, stationChoice, stationKind, stationTemplate, stationTracks, type StationTemplate } from "./ui";
+import { buildPlatforms, stationChoice, stationKind, stationKindOn, stationTemplate, stationTracks, type StationTemplate } from "./ui";
+import { specOf } from "./trackKinds";
 import type { StationInput } from "./types";
 
 const TEMPLATES: StationTemplate[] = ["side", "island", "single", "outer"];
@@ -12,9 +13,9 @@ export async function copyStationLayout(s: StationInput): Promise<boolean> {
   const d = await queryClock({ what: "stationLayout", node: s.num });
   const template = d && d.length >= 2 ? TEMPLATES[d[0]] : undefined;
   if (!d || !template) return false;
-  const kind = s.tram ? "tram" : "rail";
+  const kind = stationKindOn(specOf(s).family);
   if (stationKind.peek() !== kind) stationChoice.value = kind;
-  (s.tram ? buildTramPlatform : buildPlatform).value = s.length;
+  buildPlatforms[kind].value = s.length;
   stationTemplate.value = template;
   if (template !== "single") stationTracks.value = d[1];
   return true;

@@ -19,7 +19,8 @@ import { LINK_MAX_M } from "../../game/complexes";
 import { cancelLink, joining, linking, linksAmong, startJoin, stationNodes, unlink } from "../../game/links";
 import { shiftAt } from "../../game/localTime";
 import { copyStationLayout } from "../../game/stationLayout";
-import { display, selection, TRAM_PLATFORM } from "../../game/ui";
+import { display, selection } from "../../game/ui";
+import { specOf } from "../../game/trackKinds";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { stationVehicle, vehicleOf } from "../../game/vehicle";
 import { edit, linesAt, linesAtMap, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
@@ -497,7 +498,7 @@ function StationDetails({ s, lines, props, pic }: {
         {!s.port && !s.brt && <li>
           <span class="grow">{tr("stationInspector.platforms")}</span>
           <Stepper value={carsText(Math.round(s.length / CAR_M))} wide label={tr("stationInspector.platformLength")} onStep={(d) => {
-            const to = s.tram ? Math.max(TRAM_PLATFORM.min, Math.min(TRAM_PLATFORM.max, s.length + d * TRAM_PLATFORM.step)) : stepPlatform(s.length, d);
+            const to = stepPlatform(specOf(s), s.length, d);
             if (to === s.length) return false;
             return props(to);
           }} />

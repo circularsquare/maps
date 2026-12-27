@@ -19,7 +19,7 @@ import { defaultWayFor } from "../game/trackShare";
 import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, display, flyoverSpeed, inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, display, flyoverSpeed, inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, stationTrack, TRACK_SPACINGS, trackSpacing, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -286,10 +286,9 @@ function stationOption(k: StationChoice): { value: StationChoice; label: string;
 }
 
 function StationBar() {
-  const tram = stationOnTram.value;
-  const len = tram ? buildTramPlatform : buildPlatform;
+  const len = stationPlatform.value;
   const kind = stationChoice.value;
-  const applies = kind === "auto" || stationKind.value === "rail" || stationKind.value === "tram";
+  const applies = kind === "auto" || STATION_KINDS[stationKind.value!].track !== undefined;
   const [open, setOpen] = useState(false);
   const visible = (Object.keys(STATION_KINDS) as StationKind[]).filter(stationKindShown);
   const hasKinds = visible.length > 1;
@@ -310,7 +309,7 @@ function StationBar() {
         <>
           <span class={"tb-wide" + (applies ? "" : " dim")}>{t("toolBar.platformLength")}</span>
           <Stepper value={carsText(Math.round(len.value / CAR_M))} wide disabled={!applies} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
-            const to = tram ? Math.max(TRAM_PLATFORM.min, Math.min(TRAM_PLATFORM.max, len.value + s * TRAM_PLATFORM.step)) : stepPlatform(len.value, s);
+            const to = stepPlatform(stationTrack.value, len.value, s);
             if (to === len.value) return false;
             len.value = to;
             return undefined;

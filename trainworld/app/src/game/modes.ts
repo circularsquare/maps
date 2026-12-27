@@ -11,7 +11,7 @@ import { MODE_ICON_COLOURS } from "./palette";
 import { nextRules } from "./trackBuild";
 import { TRACK_TYPES } from "./trackKinds";
 import type { TransitMode } from "./transitModes";
-import { autoKind, buildModes, setTrackType, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
+import { autoKind, buildModes, setTrackType, STATION_TRACKS, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
 import type { Vehicle } from "./vehicle";
 
 /** Icon key in `map/icons.tsx` `Icon` for a transit mode. */
@@ -99,19 +99,23 @@ export function modeShown(m: TransitMode): boolean {
 }
 
 /** What the station tool places, in the bar's order (track types are `TRACK_TYPES`, game/trackKinds.ts). */
-export const STATION_KINDS: Readonly<Record<StationKind, { mode: TransitMode; name: MessageKey; icon: keyof typeof Icon; colour: string }>> = {
-  rail: { mode: "train", name: "toolBar.kindRail", icon: "train", colour: MODE_ICON_COLOURS.rail },
-  tram: { mode: "tram", name: "toolBar.kindTram", icon: "tram", colour: MODE_ICON_COLOURS.tram },
-  bus: { mode: "bus", name: "stationInspector.brtStation", icon: "brt", colour: MODE_ICON_COLOURS.brt },
-  port: { mode: "ferry", name: "stationInspector.port", icon: "anchor", colour: MODE_ICON_COLOURS.ferry },
+export const STATION_KINDS: Readonly<Record<StationKind, (typeof STATION_TRACKS)[StationKind] & { mode: TransitMode; name: MessageKey; icon: keyof typeof Icon; colour: string; next?: boolean }>> = {
+  rail: { ...STATION_TRACKS.rail, mode: "train", name: "toolBar.kindRail", icon: "train", colour: MODE_ICON_COLOURS.rail },
+  tram: { ...STATION_TRACKS.tram, mode: "tram", name: "toolBar.kindTram", icon: "tram", colour: MODE_ICON_COLOURS.tram },
+  // a mode of its own later; until then its stations go with trains, as its track does
+  monorail: { ...STATION_TRACKS.monorail, mode: "train", name: "toolBar.monorailStation", icon: "monorail", colour: MODE_ICON_COLOURS.monorail, next: TRACK_TYPES.monorail.next },
+  bus: { ...STATION_TRACKS.bus, mode: "bus", name: "stationInspector.brtStation", icon: "brt", colour: MODE_ICON_COLOURS.brt },
+  port: { ...STATION_TRACKS.port, mode: "ferry", name: "stationInspector.port", icon: "anchor", colour: MODE_ICON_COLOURS.ferry },
 };
 
+const offered = (row: { mode: TransitMode; next?: boolean }) => (!row.next || nextRules()) && modeShown(row.mode);
+
 export function trackTypeShown(t: TrackType): boolean {
-  return (!TRACK_TYPES[t].next || nextRules()) && modeShown(TRACK_TYPES[t].mode);
+  return offered(TRACK_TYPES[t]);
 }
 
 export function stationKindShown(k: StationKind): boolean {
-  return modeShown(STATION_KINDS[k].mode);
+  return offered(STATION_KINDS[k]);
 }
 
 // When a mode is unticked (or a browser remembers a type these rules don't offer), a hidden track type falls back to Regular and a hidden station kind to Train, as does Auto

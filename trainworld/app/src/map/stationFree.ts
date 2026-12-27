@@ -1,8 +1,8 @@
-// T-3999: a train or tram station on open ground (brought back from T-794/T-907, which T-1820 took out): the first
+// T-3999: a station on track, placed on open ground (brought back from T-794/T-907, which T-1820 took out): the first
 // click is one end of the platform, the second sets only its direction, and the station lays its own straight piece
 // of track, the set station length plus FREE_MARGIN_M at each end, at the level and of the track type picked.
 
-import { TRACK_TYPES } from "../game/trackKinds";
+import { TRACK_SPECS } from "../game/trackKinds";
 import { LEVEL_M } from "../game/types";
 import { t as tr } from "../i18n";
 import type { MapMouseEvent } from "maplibre-gl";
@@ -10,7 +10,7 @@ import { EARTH_R } from "../game/frame";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { length, moneyShort } from "../game/format";
-import { buildLevel, buildPlatform, buildTramPlatform, stationOnTram, trackType } from "../game/ui";
+import { buildLevel, stationOnTram, stationPlatform, stationTrack, trackType } from "../game/ui";
 import { buildMode } from "../game/buildMode";
 import { edit, say, world } from "../game/world";
 import type { StationAt } from "../workers/protocol";
@@ -77,9 +77,9 @@ function clearPreview(tk: Tools) {
   tk.overlay.invalidate();
 }
 
-// T-4010: the kind picked decides, not the track tool's type (a tram stop is its own kind)
-const tram = () => stationOnTram.peek();
-const platform = () => (tram() ? buildTramPlatform.peek() : buildPlatform.peek());
+// T-4010: the kind picked decides, not the track tool's type (a tram stop is its own kind); only a train station
+// follows it, between Regular and High speed
+const pieceKind = () => (stationTrack.peek() === TRACK_SPECS.regular && trackType.peek() === "hsr" ? TRACK_SPECS.highSpeed : stationTrack.peek());
 
 /** The heading from the first end towards the pointer. */
 function heading(tk: Tools, a: Free): number {
@@ -92,11 +92,11 @@ function heading(tk: Tools, a: Free): number {
 }
 
 function piece(h: Free, phi: number) {
-  const plat = platform();
+  const plat = stationPlatform.peek().peek();
   const [lng0, lat0] = toLngLat(h.lx, h.ly);
   const cos = Math.cos((lat0 * Math.PI) / 180), deg = 180 / Math.PI;
   // T-5447: a tram stop's piece takes the track bar's count as a station's does
-  const level = buildLevel.peek(), tracks = Math.max(2, buildMode(true).count), z = level * LEVEL_M, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : 2;
+  const kind = pieceKind(), level = Math.max(buildLevel.peek(), kind.lowestLevel), tracks = Math.max(2, buildMode(true).count), z = level * LEVEL_M;
   // ground metres east and north of the first end to lng, lat
   const at = (e: number, n: number): [number, number] => [lng0 + (e / (EARTH_R * cos)) * deg, lat0 + (n / EARTH_R) * deg];
   const ce = Math.cos(phi), sn = Math.sin(phi);
@@ -107,7 +107,7 @@ function piece(h: Free, phi: number) {
   const line = new Float32Array([ax, ay, z, bx, by, z]);
   const ways = [new Float32Array([mx, my, z, bx, by, z]), new Float32Array([mx, my, z, ax, ay, z])];
   const pa = lngLatToPack(...a), pb = lngLatToPack(...b);
-  const stationAt: StationAt = { kind: "free", x0: pa.x, y0: pa.y, x1: pb.x, y1: pb.y, level, tracks, track: TRACK_TYPES[tt].kind.id };
+  const stationAt: StationAt = { kind: "free", x0: pa.x, y0: pa.y, x1: pb.x, y1: pb.y, level, tracks, track: kind.id };
   const key = `${JSON.stringify(stationAt)}:${plat}:${world.peek()?.version}:${anchor().version}`;
   const hit = ans?.key === key ? ans.drawn : undefined;
   // Capture the drawn rails once here so `freeClick` can clear `ans` before calling `p.track(false)`.
@@ -146,7 +146,7 @@ export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLi
     tk.overlay.renderer.setPreview(p.track(true, bad));
     tk.overlay.invalidate();
   }
-  box(p.mid.lx, p.mid.ly, p.ways, p.perM, bad, p.plat, tram(), p.span);
+  box(p.mid.lx, p.mid.ly, p.ways, p.perM, bad, p.plat, stationOnTram.peek(), p.span);
   return { ok: a ? a.ok : staleBad ? false : null, why: a ? a.why : staleBad ? ans!.why : "", text: a?.ok ? tr("tools.freePiece", { track: length(p.lengthM), cost: moneyShort(a.cost * 1e6) }) : "", mid: p.mid };
 }
 
@@ -166,7 +166,7 @@ export async function freeClick(tk: Tools, e: MapMouseEvent, nameLater: (px: num
   lastHeading = phi;
   clearPreview(tk);
   // T-4146: the station and its piece drawn at the click, gone again if refused
-  const shown = ahead(bad ? {} : { stations: [{ lx: p.mid.lx, ly: p.mid.ly, ways: p.ways, perM: p.perM, plat: p.plat, side: 0, tram: tram(), span: p.span }], track: [p.track(false)] });
+  const shown = ahead(bad ? {} : { stations: [{ lx: p.mid.lx, ly: p.mid.ly, ways: p.ways, perM: p.perM, plat: p.plat, side: 0, tram: stationOnTram.peek(), span: p.span }], track: [p.track(false)] });
   tk.place();
   // T-4214: sent at once, its name after it
   const naming = nameLater(...tk.screen(p.mid.lx, p.mid.ly));

@@ -4,7 +4,7 @@
 
 import type { Icon } from "../map/icons";
 import { t } from "../i18n";
-import { batch, computed, effect, signal } from "@preact/signals";
+import { batch, computed, effect, signal, type Signal } from "@preact/signals";
 import { AVERAGE_DAY, AWAY_DAY, awayNear, BACK_DAY, DEMAND_DAY_ON, DEMAND_DAY_PHRASE, OUT_DAY, rushRun, whenAway, whenBack, whenOut, type DemandDay } from "./days";
 import { defaultCurrency, type Currency } from "./currency";
 import { loadNunito } from "./fonts";
@@ -13,7 +13,7 @@ import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, LINE_PALETTE, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
 import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection, type LineVia } from "./types";
-import { TRACK_SPECS, TRACK_TYPES, type TrackType } from "./trackKinds";
+import { TRACK_SPECS, TRACK_TYPES, type TrackSpec, type TrackType } from "./trackKinds";
 export type { TrackType } from "./trackKinds";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { GearMode } from "./modes";
@@ -265,7 +265,7 @@ export interface DockLayout {
  * saved the old default with everything else, so that setting is dropped once and the new default applies; 9 since the ramp's ends are lighter (T-1138); 10 since the track display starts on Line (T-1244); 11 since the station circles start off (T-1585); 12 since lines side by side are on (T-2346); 13 since everyone starts on High map detail (T-2840); 14 since the currency starts from the browser's region (T-2860). */
 const VERSION = 16;
 
-function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
+function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; monorailPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
   try {
     return JSON.parse(localStorage.getItem(STORE) || "{}");
   } catch {
@@ -512,14 +512,28 @@ export const purposeFilter = signal<PurposeFilter>("all");
  * line, on at first (T-1529) and kept while the page is open. Not stored, so there is no old choice
  * to carry over. */
 export const relatedLines = signal(true);
-/** Platform length for new stations on regular and high-speed track, m; tram track has its own
- * (`buildTramPlatform`, T-2926). Each is remembered in the browser (T-3015). */
-export const buildPlatform = signal(savedLength(saved.build?.platform, 60, 400, 20, 200));
-export const TRAM_PLATFORM = { min: 20, max: 80, step: 20, start: 40 } as const;
-export const buildTramPlatform = signal<number>(savedLength(saved.build?.tramPlatform, TRAM_PLATFORM.min, TRAM_PLATFORM.max, TRAM_PLATFORM.step, TRAM_PLATFORM.start));
-function savedLength(v: unknown, min: number, max: number, step: number, fallback: number): number {
-  return typeof v === "number" && v >= min && v <= max && v % step === 0 ? v : fallback;
-}
+/** What the station tool places, in the bar's order. */
+export const STATION_KIND_IDS = ["rail", "tram", "monorail", "bus", "port"] as const;
+export type StationKind = typeof STATION_KIND_IDS[number];
+/** The track each kind of station stands on (a BRT station and a port stand on none) and the platform length a new
+ * browser starts with, m; here so that game/modes.ts `STATION_KINDS`, which imports this file, can spread it. */
+export const STATION_TRACKS = {
+  rail: { track: TRACK_SPECS.regular, start: 200, saved: "platform" },
+  tram: { track: TRACK_SPECS.tram, start: 40, saved: "tramPlatform" },
+  monorail: { track: TRACK_SPECS.monorail, start: 80, saved: "monorailPlatform" },
+  bus: { track: undefined },
+  port: { track: undefined },
+} as const satisfies Record<StationKind, { track: TrackSpec; start: number; saved: string } | { track: undefined }>;
+export type TrackStationKind = { [K in StationKind]: typeof STATION_TRACKS[K]["track"] extends undefined ? never : K }[StationKind];
+export const TRACK_STATION_KINDS: readonly TrackStationKind[] = STATION_KIND_IDS.filter((k): k is TrackStationKind => STATION_TRACKS[k].track !== undefined);
+/** The kind of station that stands on track of family `family`. */
+export const stationKindOn = (family: number): TrackStationKind => TRACK_STATION_KINDS.find((k) => STATION_TRACKS[k].track.family === family) ?? "rail";
+/** Platform length for new stations of each kind on track, m, remembered in the browser (T-3015). */
+export const buildPlatforms = Object.fromEntries(TRACK_STATION_KINDS.map((k) => {
+  const { track, start, saved: field } = STATION_TRACKS[k], v: unknown = saved.build?.[field], [min, max] = track.platform;
+  // every range steps by a car's 20 m, as `PLATFORM_STEP` in sim/src/track/params.rs
+  return [k, signal<number>(typeof v === "number" && v >= min && v <= max && v % 20 === 0 ? v : start)];
+})) as Record<TrackStationKind, Signal<number>>;
 /** T-3332: new stations have their platform on one track (on double track the one nearer the pointer; on
  * single track a stop where trains cannot pass); remembered in the browser. */
 /** T-3963: the station tool's template (03-tools.md "The station tool"): side platforms, an island between two tracks,
@@ -542,8 +556,6 @@ const initialTracks = Number.isInteger(savedTracks) && savedTracks! >= 2 && save
 export const stationTracks = signal<number>(stationTemplate.peek() === "outer" && initialTracks < 3 ? 4 : initialTracks);
 /** T-3999: what the station tool places: a train station or a tram stop (on its own kind of track, or on open ground with its own
  * piece), a BRT station beside a road, or a port with no ferry line yet; remembered in the browser. */
-export const STATION_KIND_IDS = ["rail", "tram", "bus", "port"] as const;
-export type StationKind = typeof STATION_KIND_IDS[number];
 /** T-4105: what the player picked: a kind, or "auto", which takes the kind from what is under the pointer (a browser that never picked starts on "rail"). */
 export type StationChoice = StationKind | "auto";
 export const stationChoice = signal<StationChoice>(STATION_KIND_IDS.find((k) => k === saved.build?.stationKind) ?? (saved.build?.stationKind === "auto" ? "auto" : "rail"));
@@ -570,8 +582,12 @@ export const buildModes = signal<Partial<Record<GearMode, boolean>>>(savedModes(
 export const autoKind = signal<StationKind | null>(null);
 /** the kind the station tool places now: the pick, or under "auto" what the pointer is over (null: nothing, no station) */
 export const stationKind = computed<StationKind | null>(() => (stationChoice.value === "auto" ? autoKind.value : stationChoice.value));
-/** The tram stop kind is picked, so the station bar steps tram stops' length (T-2926, T-4010). */
-export const stationOnTram = computed(() => stationKind.value === "tram");
+/** The track the picked or found kind stands on; regular where it stands on none. */
+export const stationTrack = computed<TrackSpec>(() => STATION_TRACKS[stationKind.value ?? "rail"].track ?? TRACK_SPECS.regular);
+/** A new station is a tram stop, drawn narrower (T-2926, T-4010). */
+export const stationOnTram = computed(() => stationTrack.value === TRACK_SPECS.tram);
+/** The remembered length the station tool places now and its bar steps. */
+export const stationPlatform = computed(() => buildPlatforms[stationKindOn(stationTrack.value.family)]);
 /** T-468: the track bar's settings below are remembered per browser with the rest of the
  * UI state; anything unreadable falls back to the defaults. */
 const choice = saved.build?.type;
@@ -800,7 +816,7 @@ if (typeof window !== "undefined") {
 void loadNunito().then(() => document.dispatchEvent?.(new Event("tw-fontchange")));
 effect(() => {
   if (VIDEO) return; // T-2774
-  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, type: trackType.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, spacing: trackSpacing.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value, deleteMode: deleteMode.value, selectScope: selectScope.value, modes: buildModes.value }, guide: guideFinished.value, palette: linePalette.value, v: VERSION };
+  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, type: trackType.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, spacing: trackSpacing.value, advanced: buildAdvanced.value, ...Object.fromEntries(TRACK_STATION_KINDS.map((k) => [STATION_TRACKS[k].saved, buildPlatforms[k].value])), template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value, deleteMode: deleteMode.value, selectScope: selectScope.value, modes: buildModes.value }, guide: guideFinished.value, palette: linePalette.value, v: VERSION };
   try {
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch {

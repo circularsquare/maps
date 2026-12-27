@@ -8,7 +8,8 @@ import type { LineInput } from "./types";
 import { specOf, TRACK_SPECS, type TrackSpec } from "./trackKinds";
 import type { EditOp } from "../workers/protocol";
 import { edgeOf } from "./worldDiff";
-import { trackSettings, stationOnTram, tool, tramTrack, TRAM_PLATFORM } from "./ui";
+import { trackSettings, stationOnTram, stationTrack, tool, tramTrack } from "./ui";
+import { CAR_M } from "./boarding";
 import { linesByNum, world } from "./world";
 import { parseRoom } from "../map/stationSnap";
 
@@ -32,7 +33,7 @@ export function refusalSpec(op: EditOp): TrackSpec | undefined {
 
 /** T-2926: the track kind the player is working on, for the text of a limit that differs by kind */
 const onTram = (spec?: TrackSpec) => spec ? spec.family === TRACK_SPECS.tram.family : (tool.peek() === "station" ? stationOnTram.peek() : tool.peek() === "track" && tramTrack.peek());
-const currentSpec = (spec?: TrackSpec) => spec ?? (tool.peek() === "track" ? trackSettings.peek().kind : onTram() ? TRACK_SPECS.tram : TRACK_SPECS.regular);
+const currentSpec = (spec?: TrackSpec) => spec ?? (tool.peek() === "track" ? trackSettings.peek().kind : tool.peek() === "station" ? stationTrack.peek() : TRACK_SPECS.regular);
 
 const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   "Geom:ZeroLeg": () => t("issues.zeroLeg"),
@@ -58,7 +59,10 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   "NoRoomToSpread:Split": (spec) => t("issues.noRoomToSpreadSplit", { tram: onTram(spec) }),
   PlatformsThere: () => t("issues.platformsThere"),
   StationJunction: () => t("issues.stationOnJunction"),
-  PlatformLength: (spec) => t("issues.platformLength", onTram(spec) ? { tram: true, min: length(TRAM_PLATFORM.min), max: length(TRAM_PLATFORM.max) } : { tram: false, min: length(60), max: length(400) }),
+  PlatformLength: (spec) => {
+    const [min, max] = currentSpec(spec).platform;
+    return t("issues.platformLength", { tram: onTram(spec), min: length(min), max: length(max) });
+  },
   PlatformOffTrack: (spec) => t("issues.platformOffTrack", { tram: onTram(spec) }),
   PlatformNotLevel: (spec) => t("issues.platformNotLevel", { tram: onTram(spec) }),
   PlatformCrossing: (spec) => t("issues.platformCrossing", { tram: onTram(spec) }),
@@ -114,6 +118,8 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   BrtStop: () => t("issues.brtStop"),
   StationFamily: () => t("issues.stationFamily"),
   "JoinsOwnOnly:Busway": () => t("issues.buswayJoin"), // T-3378
+  "JoinsOwnOnly:Monorail": () => t("issues.monorailJoin"),
+  "KeepsKind:Monorail": () => t("issues.monorailJoin"),
   BuswayStation: () => t("issues.buswayStation"),
   "KeepsKind:Busway": () => t("issues.buswayTrack"),
   NothingToConstruct: () => t("issues.nothingToConstruct"),
@@ -174,9 +180,8 @@ function platformRoom(kind: string, station: boolean, spec?: TrackSpec): string 
   const tram = onTram(spec);
   const what = (MEETS[meets] ?? ((tram: boolean) => t("issues.platformJoint", { tram })))(tram);
   if (!station || !(fits >= 0)) return what;
-  const step = tram ? TRAM_PLATFORM.step : 20; // PLATFORM_STEP in sim/src/track/params.rs
-  const longest = Math.floor(fits / step) * step;
-  const how = longest >= (tram ? TRAM_PLATFORM.min : 60) ? t("issues.platformFit", { tram, length: length(longest) }) : t("issues.platformNoRoom", { tram });
+  const longest = Math.floor(fits / CAR_M) * CAR_M;
+  const how = longest >= currentSpec(spec).platform[0] ? t("issues.platformFit", { tram, length: length(longest) }) : t("issues.platformNoRoom", { tram });
   return `${what} ${how}`;
 }
 

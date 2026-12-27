@@ -13,11 +13,12 @@ import { t as tr, tList, tListRich, tNumber, tRich, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
-import { accountCars, capacity, CAR_M, PLATFORM_MAX_M, type CrowdedStretch } from "../../game/boarding";
+import { accountCars, capacity, CAR_M, type CrowdedStretch } from "../../game/boarding";
+import { specOf } from "../../game/trackKinds";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
 import { MAX_TYPED_VEHICLES, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
-import { display, inClickOrder, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool, TRAM_PLATFORM } from "../../game/ui";
+import { display, inClickOrder, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool } from "../../game/ui";
 import { purposeBeforeTrips } from "../../game/tripText";
 import { dailyRiders } from "../../map/trackHover";
 import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/rendererShaders";
@@ -400,7 +401,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   if (!plats.length || !st.cars) return null;
   const short = plats.reduce((a, b) => (b.length < a.length ? b : a));
   const cap = Math.max(1, Math.floor(short.length / CAR_M));
-  const maxM = st.tram ? TRAM_PLATFORM.max : PLATFORM_MAX_M;
+  const maxM = Math.min(...plats.map((s) => specOf(s).platform[1]));
   const cars = pendingCars.value.get(l.id)?.to ?? Math.min(st.cars, cap);
   const capText = tr("lineInspector.fits", { length: length(short.length), name: short.name, cars: carsText(cap), vehicle: vehicleOf(st) });
   // T-1893: the number between the buttons carries the hover; the buttons have none

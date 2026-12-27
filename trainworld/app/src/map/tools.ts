@@ -28,7 +28,7 @@ import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { reachOn, reachPointer, toggleReach } from "./trackReach";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type RailAddPosition, type Tool } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, trackSettings, type RailAddPosition, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -69,7 +69,7 @@ import { hoverPath } from "./lineToolAhead";
 import { clearXoHover, hasXoHover, xoHover, xoHoverVersion } from "./xoDrop";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
-import { besideFor, joinPoint, pxPerMetre, snap, trackEndPts, tramSpot } from "./trackSnap";
+import { besideFor, joinPoint, pxPerMetre, snap, spotFamily, trackEndPts } from "./trackSnap";
 import { pointClick, pointHover } from "./toolPoint";
 import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, realReq, requestPreview, schedulePaint, segmentClick, showPreview, standIn, straight, streetMove, streetReq, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
 import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggleStop, viaTrack } from "./lineTool";
@@ -220,13 +220,13 @@ export class Tools {
       this.place();
     });
     effect(() => {
-      buildPlatform.value; buildTramPlatform.value; stationKind.value; stationTemplate.value; stationTracks.value;
+      stationPlatform.value.value; stationKind.value; stationTemplate.value; stationTracks.value;
       this.hoverInput = null;
       this.stationKept = null;
       if (tool.value === "station") this.place();
     });
     // T-3999: an open-ground station's first end goes with the tool or the kind; Auto never starts one
-    effect(() => { if (tool.value !== "station" || (stationChoice.value !== "rail" && stationChoice.value !== "tram")) this.cancelFreeStation(); });
+    effect(() => { if (tool.value !== "station" || stationChoice.value === "auto" || !STATION_TRACKS[stationChoice.value].track) this.cancelFreeStation(); });
     // the place lists name stations where the tiles have no streets (T-065); the view's zones' are
     // fetched when the station tool is picked, not at startup (T-400)
     // and the real stations of the view's region, which name a station on one (T-3571)
@@ -443,12 +443,12 @@ export class Tools {
   trackEndPts(n: NonNullable<Tools["pickNet"]>, e: Pick<TrackEdge, "id" | "a" | "lengthM">, node: number): { x: number; y: number; slot: number; idx: number; s: number }[] { return trackEndPts(n, e, node); }
   pxPerMetre(lx: number, ly: number): number { return pxPerMetre(this, lx, ly); }
   doubleIndex: { edges: unknown; ids: Set<number>; byNode: Map<number, number[]>; loose: Map<number, { edge: number; fromA: boolean }>; singles: Set<number> } | null = null;
-  /** T-4105: set while Auto's probe snaps, so the nearest track of either kind answers */
-  autoProbe = false;
+  /** T-4105: set while Auto's probe snaps: the track families it may answer with */
+  autoProbe: ReadonlySet<number> | null = null;
   autoPick(at?: { px: number; py: number; lng: number; lat: number }) { return autoPick(this, at); }
-  tramSpot(s: Snap | null | undefined): boolean { return tramSpot(this, s); }
-  /** the platform length a new station gets at a spot: tram stops have their own (T-2926) */
-  platFor(_s?: Snap | null): number { return stationOnTram.peek() ? buildTramPlatform.peek() : buildPlatform.peek(); }
+  spotFamily(s: Snap): number | undefined { return spotFamily(this, s); }
+  /** the platform length a new station gets at a spot: each kind has its own (T-2926) */
+  platFor(_s?: Snap | null): number { return stationPlatform.peek().peek(); }
 
   /** what the station tool would try at the pointer, in order (T-671) */
   alts: Spot[] = [];
@@ -580,7 +580,7 @@ export class Tools {
       // Let input delivered with the move start its edit before the hover check.
       setTimeout(() => {
         const k = stationKind.peek();
-        if (tool.peek() === "station" && (k === "rail" || k === "tram") && !freeStarted()) checkGhost(this);
+        if (tool.peek() === "station" && k && STATION_TRACKS[k].track && !freeStarted()) checkGhost(this);
       }, 0);
       nameAhead(this, e.point.x, e.point.y);
     }
@@ -640,7 +640,7 @@ export class Tools {
     } else if (t === "station") {
       this.move(e);
       const k = stationKind.peek();
-      if ((k !== "rail" && k !== "tram") || freeStarted() || this.hover?.kind === "free") {
+      if (!k || !STATION_TRACKS[k].track || freeStarted() || this.hover?.kind === "free") {
         this.touchAt = null;
         this.carrying(stationClick(this, e));
         return;
@@ -845,7 +845,7 @@ export class Tools {
   /** the spots the pointer's candidates (`alts`) are tried at, and the world and platform they were tried in */
   altsKey(h: Spot | null = this.hover as Spot | null) {
     const spots=this.alts.length?this.alts:h?[h]:[];
-    return spots.map((h)=>`${h.kind==="node"?`n${h.node}`:`e${h.edge}`}:${h.lx.toFixed(1)}:${h.ly.toFixed(1)}`).join("|")+`:${buildPlatform.peek()}:${buildTramPlatform.peek()}:${this.pickScope()}:${this.pickKey()}:${clickWorld()?.version}:${this.noSnap}`;
+    return spots.map((h)=>`${h.kind==="node"?`n${h.node}`:`e${h.edge}`}:${h.lx.toFixed(1)}:${h.ly.toFixed(1)}`).join("|")+`:${this.platFor()}:${this.pickScope()}:${this.pickKey()}:${clickWorld()?.version}:${this.noSnap}`;
   }
 
   /** the worker's answer for the pointer's candidates, else the layout's guess */

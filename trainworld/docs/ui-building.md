@@ -196,8 +196,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
-  **Train station** (the default), **Tram stop**, **Bus station** and **Port**, remembered per browser (`build.stationKind`);
-  on a phone one button showing the picked kind, which opens the four above the bar. **Station length** (the label left out on a phone) and its stepper, then the four template buttons **Side platforms**,
+  **Train station** (the default), **Tram stop**, **Monorail station** (next rules only), **Bus station** and **Port**, remembered per browser (`build.stationKind`);
+  on a phone one button showing the picked kind, which opens them above the bar. **Station length** (the label left out on a phone) and its stepper, then the four template buttons **Side platforms**,
   **Island platform**, **Single platform** and **Side platforms on outer tracks** (T-3963, T-3979, T-5166, T-6316, track-and-service.md "Station templates"; `build.template`; hovering
   **Island platform** between two tracks, joined in a Y or separate, of the same family and level auto-snaps a tapering
   wedge across both when the clear platform width is 4 m and over, up to 30 m, and the platforms face each other for at
@@ -817,6 +817,9 @@ switch on, the track tool follows the real network the layer draws.
 
 [T-065, T-311, T-312]
 
+- **A station kind is one row of `STATION_KINDS`** (`game/modes.ts`), which names the track it stands on; its platform
+  range is that track's in the simulation, in 20 m steps, and each kind remembers its own length. A monorail station
+  (next rules) goes on monorail track only, or lays its own on open ground, at ground level or higher.
 - **A click draws the station at once** [T-2763, T-4146; `map/stationAhead.ts`, `game/pending.ts`]: the ghost's box
   is drawn as the placed station (bus and open-ground stations too, an open-ground one with its piece of track) until
   the network holding it is drawn, kept while other spots near are tried; a refusal takes it away with the notice.

@@ -4,8 +4,8 @@ import { trackBuilt } from "../game/remove";
 import { railHitPx } from "./strokeWidth";
 import type { NetworkRenderer } from "./renderer";
 import { buildMode } from "../game/buildMode";
-import { besideOn, singleTrack, stationOnTram, trackSettings, tool, trackSpacing } from "../game/ui";
-import { isTram, joins, specOf, TRACK_SPECS } from "../game/trackKinds";
+import { besideOn, singleTrack, stationTrack, trackSettings, tool, trackSpacing } from "../game/ui";
+import { joins, specOf } from "../game/trackKinds";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
@@ -132,12 +132,11 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   // each edge's nearest point within reach, px (width counts across the track, not past its ends)
   const near: { d: number; raw: number; pastEnd: number; hit: Snap }[] = [];
   const byId = edgeById(tk, w);
-  const family = station && !tk.autoProbe ? (stationOnTram.peek() ? TRACK_SPECS.tram.family : TRACK_SPECS.regular.family) : null;
+  const families = tk.autoProbe ?? new Set<number>([stationTrack.peek().family]);
   const acceptsStation = (edge: number) => {
     const e = byId.get(edge);
     if (!e) return false;
-    const f = specOf(e).family;
-    return family === null ? f === TRACK_SPECS.regular.family || f === TRACK_SPECS.tram.family : f === family;
+    return families.has(specOf(e).family);
   };
   const perPx = trackTool || station ? kAtY(fy) / tk.pxPerMetre(fx, fy) : 0;
   const drawTracks = trackTool ? buildMode(true).count : 0;
@@ -505,13 +504,12 @@ export function doubleEnds(tk: Tools, w: NonNullable<ReturnType<typeof world.pee
   return tk.doubleIndex;
 }
 
-/** whether a station spot is on tram track (T-2926) */
-export function tramSpot(tk: Tools, s: Snap | null | undefined): boolean {
+/** the family of the track a station spot is on (none on open ground) */
+export function spotFamily(tk: Tools, s: Snap): number | undefined {
   const { w } = tk.snapMap;
-  if (!s || !w) return false;
-  if (s.kind === "free") return false;
+  if (!w || s.kind === "free") return;
   const piece = s.kind === "node" ? w.nodes.get(s.node) : edgeById(tk, w).get(s.edge);
-  return !!piece && isTram(piece);
+  return piece && specOf(piece).family;
 }
 
 /** T-1685: with Snap beside on, open ground within BESIDE_PX of track: the nearest piece, and the pointer's spot
