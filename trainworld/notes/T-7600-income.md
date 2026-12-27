@@ -24,8 +24,8 @@ People in the richer places of a country make more of its faraway trips, people 
 | `pipeline/test_market_zones.py` | the three tests below |
 | `docs/regional.md` "Sites, pairs and what is solved" (its "Faraway trips at home" item), `docs/demand-market.md` if it repeats the formula | `P = W x s x F x makes`, and where the number comes from |
 | `docs/data-register.md`, `docs/code-map.md`, `tools/opensource/files/NOTICE.md` | the sources below |
-| `wiki/between-cities.md` "Who goes" | one or two sentences: inside a country, people in richer places make more faraway trips and people in poorer ones fewer, and the country's total stays |
-| changelog | one raw item, or C's item reworded if it already covers it; C's says pairs like Beijing and Shanghai get fewer, which is checked on the rows, not by the builder |
+| `wiki/between-cities.md` "Who goes" | one or two sentences: of two places with as many people far away, the richer makes more faraway trips, and the country's total stays (step 3b rewords it so) |
+| changelog | none (12-26: the item this step wrote is false against the live game; step 3b hides it) |
 
 - **A place with no line** (added after the table was made) takes the `makes` of the nearest listed place in its country, and the run prints its name. A country
   with no line at all: 1. No lookup of regions and no new check. Tried on every listed place: half are within 0.1% of their nearest neighbour, one in seven is over

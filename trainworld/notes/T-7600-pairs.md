@@ -1,0 +1,36 @@
+# T-7600: ten city pairs, live, new and real (12-26)
+
+Thousands of trips on the average day, both ways, every way of travelling, nearby and faraway kinds together, before the player's network. The average day is a weekday times
+the game's own factor for the pair (1.22 to 1.44, from `longtrip_fit.py`), because every real count is a year divided by 365. **Never hold a weekday figure against a real one**:
+the rows report's figures are weekday and faraway only, which hides 40 thousand nearby trips on Tokyo - Osaka.
+
+| Pair | Live | Steps 1 and 2 | With holiday places (trial) | Real | New / real | Real figure from |
+|---|---|---|---|---|---|---|
+| Beijing - Shanghai | 36.9 | 15.3 | 16.2 | 23.6 by air alone; about 50 with trains | 0.7 of air, 0.3 of all | air: Hangban Guanjia via 36Kr, 2024; trains: our estimate from three methods |
+| Shanghai - Guangzhou | 36.2 | 12.5 | 12.5 | about 27 (20-33) | 0.5 | estimate: airline seats 2024, trains guessed |
+| Shanghai - Wuhan | 27.0 | 11.6 | 11.6 | about 21 (13-32) | 0.6 | a guess from the trains' usual share, no count found |
+| Hanoi - Ho Chi Minh City | 59.0 | 18.1 | 15.3 | 24.4 by air alone | 0.6 | IATA, 8.9M passengers in 2025 (press) |
+| Madrid - Barcelona | 48.4 | 27.7 | 25.9 | 38.3; 30.7 without cars | 0.7 | CNMC 2025, cars modelled |
+| Tokyo - Osaka | 229.0 | 132.2 | 122.3 | 138.5 | 0.9 | MLIT trunk survey, fiscal 2015 |
+| New York - Chicago | 67.2 | 31.9 | 25.4 | 27.3 | 0.9 | US NextGen survey, 2022 |
+| New York - Los Angeles | 81.9 | 18.3 | 14.5 | 13.8 | 1.05 | US NextGen survey, 2022 |
+| San Francisco - Los Angeles | 43.9 | 54.9 | 46.4 | 40.9 | 1.1 | US NextGen survey, 2022 |
+| Moscow - St Petersburg | 94.4 | 59.6 | 56.6 | 38.2 by train and air | under 1.5: cars and buses not counted | RZD 2024, Rosaviatsia 2025 |
+
+- **Seven of the ten end below real**: Beijing - Shanghai, Shanghai - Guangzhou, Shanghai - Wuhan, Hanoi - Ho Chi Minh City, Madrid - Barcelona, Tokyo - Osaka, New York - Chicago.
+  The last two are within about 12%. Live, only San Francisco - Los Angeles was near real; Beijing - Shanghai was the one under it, the other eight 1.3 to 5.9 times over.
+- **All ten are where the plan put them**, but the plan judged Hanoi - Ho Chi Minh City against a 2008 count (10.1) and called it about real. Airlines alone carry 24.4 now, so it is below.
+  `survey_targets.json` still holds the 2008 row (`vn-vitranss2-hanoi-ho-chi-minh-city`), which should get the 2025 air figure beside it. OAG has 11.08M seats in 2025; the two fit (80% full).
+- **Why China and Vietnam fall short**: the rule gives a country its total by how rich it is and how far apart its people live, and shares trips by size, density and distance. China's total is over real
+  (2.5 faraway trips a year against 1.9), but its biggest pairs get too small a share. Raising a pair alone, or a country's number, is what the model was chosen to avoid (`T-7600-model.md`).
+- **The trial column** is this session's trial of the holiday rule on every place, before the list's sizes are solved again and before real rows; the nearby kind is held as it is. Redo it on step 3's rows.
+  Holiday places take from other pairs in the same country: New York - Chicago and New York - Los Angeles lose about 20%, San Francisco - Los Angeles and Hanoi - Ho Chi Minh City 15%.
+- Script: `artifacts/trainworld/scratch/t7600/s3/ten/ten.py`; live's `longtrip_fit.py --check` log is `s3/h3/longtrip0.log`, the new one `rows/work/longtrip2.log`.
+
+## The holiday places' changelog line, against the live game
+
+Trips a weekday from the same country, 300 km and up, into the 51 listed places with a figure for visitors from their own country, both kinds, on the same trial: 40 go up, 453 to 551 thousand in all.
+"holiday places like Orlando, Okinawa and Hawaii get more visitors from the rest of their country" is **true**: Orlando 20.8 to 33.1, Okinawa 5.6 to 9.3, Hawaii 4.9 to 7.3 (Honolulu alone 4.3 to 4.2).
+**Eleven go down or stay level against the live game**, because it sends them more ordinary long trips today: Cancun 11.9 to 6.4, Cartagena 10.7 to 6.0, Maceio 6.9 to 4.2, Natal 7.5 to 5.2, Sapporo 21.5 to 15.6,
+Puerto Vallarta 5.6 to 4.4, Los Cabos 5.9 to 4.9, Miami 68.4 to 60.1, Florianopolis 7.5 to 6.7, Honolulu, Antalya (Tampa flat). Cancun, Puerto Vallarta and Los Cabos get most of theirs from abroad, which is the other half of the switch.
+Scripts: `s3/ten/hol2.py`, `hol3.py`.

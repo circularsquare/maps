@@ -23,7 +23,7 @@ Domestic long trips change everywhere. This plan moves no trip abroad, commute o
 | Moscow - St Petersburg, the same | 84,700 | 42,700 | 38,100 by rail and air |
 | Beijing - Shanghai, the same | 34,200 | 8,200 | 23,600 by air alone |
 
-- **The longest trips between a big country's biggest cities fall**, mostly to about real: Hanoi - Ho Chi Minh City 61,000 to 15,800 (10,100). China's fall below real: Shanghai - Guangzhou
+- **The longest trips between a big country's biggest cities fall**, mostly to about real: Hanoi - Ho Chi Minh City 61,000 to 15,800 (10,100 in 2008; 24,400 by air alone in 2025, so it ends below real: `T-7600-pairs.md`). China's fall below real: Shanghai - Guangzhou
   35,500 to 7,400. Players will notice this first, on long high-speed lines.
 - **Thinly settled rich countries get more faraway trips**: Australia 1.5 to 2.4 a year, Canada 1.5 to 2.7, Sweden 1.0 to 1.5 (Stockholm - Skane 2,200 to 6,700 a day).
 - **All domestic long trips** (25 km up, per person per year) move by group, since nearby trips go from today's levels to one number: Europe's open area
