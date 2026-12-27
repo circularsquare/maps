@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c028",
+      "text": "changing the level of blueprint track no longer moves a built station on it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7885",
+      "by": "agent",
+      "at": "2026-12-27T13:05:10Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c027",
+      "text": "built busways no longer have darker patches where pieces meet",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7934",
+      "by": "t7934",
+      "at": "2026-12-27T12:48:20Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c026",
       "text": "Tram lines made in older versions now turn around in 2 minutes, not 3",
       "edited": null,

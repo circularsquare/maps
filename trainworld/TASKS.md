@@ -186,6 +186,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8003 [P2] {L:edit-speed} The loop buttons' question lets a waiting click go first
   - Context: Counted in T-7977 on the big save: working out what the loop buttons offer (loop_tiers) never pauses and takes up to 273 G, about 34 s, on line 35 (line 227 204 G, line 89 185 G). A click made meanwhile waits behind it. T-7977 gave hovers a pause between places.
   - Goal: A click waits at most about 2 seconds behind the loop buttons' question
+- T-8006 [P2] {L:edit-speed} One long search under a hover holds up a click
+  - Context: Left from T-7977. A hover now stops between places, not inside one place's search or trial build. Boston 5515 28 G (about 8 s), its platform 1:0 87 G (23 s); big save, first two places of line 227's waypoint at 5248 71 G (13 s). notes/T-7977.md.
+  - Goal: A click waits at most about 2 seconds behind any hover, because a search can stop on the way or is shorter
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
