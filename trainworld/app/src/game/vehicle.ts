@@ -6,8 +6,9 @@ import { accountCars } from "./boarding";
 import { MODE_OF_TYPE } from "./trainTypes";
 import type { LineStats, StationInput } from "./types";
 import type { TransitMode } from "./transitModes";
+import { VEHICLES, VEHICLE_GROUPS } from "./vehicleKinds";
 
-export type Vehicle = "train" | "tram" | "bus" | "boat";
+export type Vehicle = (typeof VEHICLES)[number];
 
 export const vehicleOf = (st: LineStats): Vehicle => (st.bus?.ferry ? "boat" : st.bus ? "bus" : st.tram ? "tram" : "train");
 
@@ -22,7 +23,7 @@ export const ownsVehicles = (st: LineStats): boolean => st.status === "running" 
 export const modeOf = (st: LineStats): TransitMode => (st.bus ? (st.bus.ferry ? "ferry" : "bus") : MODE_OF_TYPE[st.type!]);
 
 /** A tram runs on rails and is sized in cars like a train, so the two share every rule except their noun. */
-export const onRails = (v: Vehicle): boolean => v === "train" || v === "tram";
+export const onRails = (v: Vehicle): boolean => (VEHICLE_GROUPS.rail as readonly Vehicle[]).includes(v);
 
 /** A vehicle's size in train cars, for its seats, rated load and crush (`capacity`). */
 export const vehicleCars = (st: LineStats): number => accountCars(st);

@@ -9,7 +9,7 @@ import { lineSeconds } from "../../game/clock";
 import { count, distance, duration, forecast, length, money, runCostLineFactor, speed, trainCostLine, trainKind } from "../../game/format";
 import { sayConstructed } from "../../game/lineActions";
 import { lineRunFactor } from "../../game/regionMoney";
-import { t as tr, tList, tListRich, tNumber, tRich, tSeries } from "../../i18n";
+import { t as tr, tList, tListRich, tNumber, tRich, tSeries, type MessageKey } from "../../i18n";
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
@@ -236,9 +236,10 @@ export function RoundTrip({ num, st, lev, spots: { spots: busy, behindSpots, beh
   const atEnds = endWaits[0] + endWaits[1];
   const running = Math.max(0, total - dwell - turn - reversing - delay - atEnds);
   // T-2232: each delay row with its own places right under it, the largest three
-  const delayRow = (label: string, v: number, places: Spot[]) => v >= 0.5 && (
+  // the label is worded only for a row that shows: a bus line has none of the rail rows
+  const delayRow = (key: MessageKey, v: number, places: Spot[]) => v >= 0.5 && (
     <>
-      <ul class="rows"><Row label={label}>{duration(v)}</Row></ul>
+      <ul class="rows"><Row label={tr(key, { vehicle: vehicleOf(st) })}>{duration(v)}</Row></ul>
       <ul class="rows sub-rows">
         {places.filter((p) => p.s >= 0.5).sort((a, b) => b.s - a.s).slice(0, 3).map((p) => (
           <Row label={p.text}>
@@ -260,10 +261,10 @@ export function RoundTrip({ num, st, lev, spots: { spots: busy, behindSpots, beh
         {turn > 0 && <Row label={tr(st.loop ? "lineInspector.turnEnd" : "lineInspector.turnEnds")}>{duration(turn)}</Row>}
         {reversing > 0 && <Row label={tr("lineInspector.reversing")}>{duration(reversing)}</Row>}
       </ul>
-      {delayRow(tr(busy.reduce((n, p) => n + (p.single ? p.s : -p.s), 0) > 0 ? "lineInspector.busySingleTrack" : "lineInspector.busyTrack"), waiting, busy)}
-      {delayRow(tr("lineInspector.behindSlower", { vehicle: vehicleOf(st) }), behind, behindSpots)}
-      {delayRow(tr("lineInspector.fasterTrains", { vehicle: vehicleOf(st) }), forFaster, waitSpots)}
-      {delayRow(tr("lineInspector.endWaits", { vehicle: vehicleOf(st) }), atEnds, ends.map((name, i) => ({ text: tr("lineInspector.spotAt", { name }), s: endWaits[i] })))}
+      {delayRow(busy.reduce((n, p) => n + (p.single ? p.s : -p.s), 0) > 0 ? "lineInspector.busySingleTrack" : "lineInspector.busyTrack", waiting, busy)}
+      {delayRow("lineInspector.behindSlower", behind, behindSpots)}
+      {delayRow("lineInspector.fasterTrains", forFaster, waitSpots)}
+      {delayRow("lineInspector.endWaits", atEnds, ends.map((name, i) => ({ text: tr("lineInspector.spotAt", { name }), s: endWaits[i] })))}
     </>
   );
 }

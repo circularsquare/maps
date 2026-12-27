@@ -3,6 +3,7 @@
 //   node trainworld/checks/i18n.mjs --no-scan       messages and glossary only (smoke runs this)
 //   node trainworld/checks/i18n.mjs --list <dir>    also each inline literal under app/src/<dir>, file:line
 //   node trainworld/checks/i18n.mjs --stale         also each stale or unrecorded translation
+//   node trainworld/checks/i18n.mjs --vehicles      also each text worded by vehicle, to read; no scan
 // Exit 1 on a fault in the message files; the worklist and translation progress never fail it.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -20,6 +21,7 @@ const listDir = args.includes("--list") ? args[args.indexOf("--list") + 1] : nul
 const req = createRequire(join(APP, "package.json"));
 const { default: IMF } = await import(pathToFileURL(req.resolve("intl-messageformat")).href);
 const { LANGS } = await import(pathToFileURL(join(I18N, "intl.ts")).href);
+const { VEHICLES, kindsFor, selects } = await import(pathToFileURL(join(SRC, "game", "vehicleKinds.ts")).href);
 
 const faults = [];
 const fault = (s) => faults.push(s);
@@ -121,6 +123,28 @@ for (const k of Object.keys(context)) if (!(k in en)) fault(`context.json ${k}: 
 const UPDATE_LINE_MAX = 80; // the start menu's update row; English only, translations may run longer (Anita, 2026-11-09)
 for (const [k, v] of Object.entries(en)) if (/^updates\.v\d+Line$/.test(k) && v.length > UPDATE_LINE_MAX) fault(`${k}: ${v.length} characters, the update row's limit is ${UPDATE_LINE_MAX}`);
 
+// --- texts worded by vehicle -----------------------------------------------------------------
+
+// shown for a trip over several kinds too, so they name every kind and their `other` is the word "ride"
+const OVER_SEVERAL = new Set(["trip.waitRoom", "tripInspector.firstToCome", "tripInspector.fullWaitTip", "tripInspector.waitForRoom", "tripText.termFirstToCome", "tripText.termWaitingForRoom"]);
+const byVehicle = new Map();   // heading -> the texts under it, for --vehicles
+const worded = (heading, text) => byVehicle.set(heading, (byVehicle.get(heading) ?? new Set()).add(text));
+for (const [k, { ast }] of enAst) {
+  for (const { name, named } of selects(ast)) {
+    if (name !== "vehicle") {
+      // a boat is also a "ferry", the line's mode (game/transitModes.ts)
+      if (named.filter((n) => n === "ferry" || VEHICLES.includes(n)).length > 1) worded("under another name", `${k} {${name}}`);
+      continue;
+    }
+    const kinds = kindsFor(named);
+    worded(`worded for ${kinds.join(", ")}`, k);
+    const strange = named.filter((n) => !VEHICLES.includes(n));
+    const left = kinds.filter((v) => !named.includes(v));
+    if (strange.length) fault(`en ${k}: ${strange.join(", ")}: not a vehicle (game/vehicleKinds.ts)`);
+    else if (left.length !== (OVER_SEVERAL.has(k) ? 0 : 1)) fault(`en ${k}: other stands for ${left.join(", ") || "no vehicle"}: name ${OVER_SEVERAL.has(k) ? "them all" : "all but one"}`);
+  }
+}
+
 // a Turkish capital İ lower-cases to i + U+0307; drop the dot so "İstasyon" meets the glossary's "istasyon"
 const fold = (s) => s.toLowerCase().replace(/̇/g, "");
 
@@ -209,7 +233,9 @@ for (const f of faults) console.log(`  FAULT: ${f}`);
 
 // --- the inline literals still to move -------------------------------------------------------
 
-if (!flag("--no-scan")) scan(await import(pathToFileURL(req.resolve("rolldown/parseAst")).href));
+if (flag("--vehicles")) for (const [heading, texts] of byVehicle) console.log(`${heading} (${texts.size}):\n  ${[...texts].join("\n  ")}`);
+
+if (!flag("--no-scan") && !flag("--vehicles")) scan(await import(pathToFileURL(req.resolve("rolldown/parseAst")).href));
 
 function scan({ parseAst }) {
   // whole files of debug or developer text, never shown to a player
