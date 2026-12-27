@@ -20,10 +20,12 @@ players, and how a mode is picked. This session owns the design and the plan and
 - 12-25: 0.6 also carries the long trips changes (notes/T-7600-joint.md), and upkeep by use is judged on trips after
   that switch: plan, "Judged on the new long trips", new landing 19. **Owed: a plan check of
   that section before 19 is used** (the orchestrator's ask, 12-25; no hurry).
-- Nothing of this session's is running. No helpers, no scripts, no servers.
 
 ## Open questions
-None wait for her. One thing she may still answer, asked 12-24 and not blocking: the tram curve is her 15 m; one
+1. (12-27, holds nothing up) With T-7981 the track bar has two gears: Modes, right after the mode icons, and today's
+   Advanced at the bar's end. My pick: Advanced gets a sliders icon. Until she answers both stay gears.
+
+One more thing she may still answer, asked 12-24 and not blocking: the tram curve is her 15 m; one
 player wanted loops of about 14 m, which 15 does not quite allow (plan, under the ramp table).
 
 Withdrawn by her on 12-24, for later thought: buses as fast as the car (`BUS_SHARE` 0.85 to 1.0). What it would
@@ -54,8 +56,29 @@ brings each next landing with its plan, its check and its files.
 | T-7595 | landing 2, a tram's riders | landed 12-26 (a8bab86f3), under the next rules only |
 | T-7929, T-7927, T-7928 | landing 4 in three parts, in that order: notes/T-7581-landing4-plan.md | plan checked twice; T-7929 starts when the orchestrator has a free slot |
 
-T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) waits for nothing.
-Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()`, and with it landing 15's first part (the gear after the mode icons opens the Modes sheet, plan row 15); cable car stages 2 to 6 after T-7883; landing 14; landing 9 run 2.
+T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
+
+### What waits on what (12-27)
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Every plan below is written unless marked; none of the 12-27 ones is checked yet.
+
+| Order | Task | Waits for | Builder can work beside |
+|---|---|---|---|
+| now | T-7979 monorail in the track bar | nothing | T-7929, T-7927, T-7928, T-7983 |
+| now | T-7981 the gear opens the Modes window | not at the same time as T-7979 (same lines of the bar) | the same |
+| now | T-7983 upkeep by country | nothing, but not during T-7927 (same money files) | T-7929, T-7928, T-7979 to T-7981 |
+| after T-7979 | T-7980 monorail stations | T-7979 | T-7929, T-7928; with T-7927 it shares LineInspector.tsx, other items |
+| after T-7959 | T-7929, then T-7927, then T-7928 (landing 4) | each other, in that order | the app tasks above |
+| after T-7959 | T-7982 shorter ramps | T-7959 | anything; cheapest folded into another simulation landing |
+| after T-7928 | T-7984 the picker in the line panel | T-7928, T-7981 for high speed's box | T-7930, T-7883 |
+| after T-7928 | T-7930 boats in the type table (plan being drafted) | T-7928 | T-7984 |
+| after T-7928 | T-7883 cable cars, stage 1 (plan being drafted) | T-7928; not at the same time as T-7930 if both edit params.rs and save | T-7984 |
+| after those | landing 6 (measuring on two player saves), then 7 (new numbers) | T-7928, then her yes on the figures | the cable stages |
+| after 7 | upkeep: stations by riders, track by trains (landing 14, second and third) | T-7983, landing 7 for the release; no plans yet | the cable stages |
+| later | rubber-tyred metro (11), maglev (12), cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
+| with 0.6 | T-7985 the offer to turn old lines into Metro | T-7984 | |
+
+So two builders fit from now on: one on the simulation (landing 4), one in the app (T-7979, T-7980, T-7981, with T-7983 before or after T-7927). After landing 4 it is again two: T-7984 in the app and T-7930 then T-7883 in the simulation.
+Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()` (T-7979, T-7980), landing 15's first part (T-7981), landing 5 (T-7984), landing 14's first of three (T-7983); cable car stages 2 to 6 after T-7883. Landing 9 run 2 is almost empty: the Build tab already has bus and ferry icons, only an icon a size is left.
 Dropped: "upkeep worked out in one place". The app already does that.
 
 Anita, 12-26: "we should maybe run simplification passes for new modes plans to make sure we're not introducing big new schemes where we would be better off reusing existing ones."
