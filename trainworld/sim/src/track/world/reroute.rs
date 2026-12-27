@@ -590,6 +590,14 @@ impl TrackWorld {
                 }
             }
         }
+        // Asked only as it is laid: a single that gets a crossover's shape from a later edit stays an ordinary one.
+        for &e in laid.runs.iter().flatten() {
+            if net.edge_ok(e) && !net.edge_recs[e as usize].is_crossover() && net.crossover(e).is_some() {
+                if let Some(k) = get(&mut by_edge, e) {
+                    by_edge[k].1.tracks.mark_crossover();
+                }
+            }
+        }
         for (run, way) in laid.added.iter().zip(self.added_ways(laid)) {
             if way == 0 { continue; }
             for &(e, rev, key) in run {

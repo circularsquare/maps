@@ -365,7 +365,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   no-train badge and lines reroute or show broken. **A set way spreads** (T-3957, the T-3662 fix,
   `spread_ways` in wasm/oneway.rs): every piece of the run, out to the nearest branch points (`Network::track_trace`:
   through nodes where just two pieces with as many tracks meet, stations included, and past a
-  crossover's end, never into a crossover; a ring
+  crossover's end or a scissors', never into a crossover; a ring
   with none is set all round), takes it too, turned for a piece walked the other way; pieces asked for in the same
   call keep their own. So a one-way leg never ends up one way part of the way. A line the change keeps on its path
   must still pass its line checks, else the switch is refused naming it (before, a kerbside stop's place among a
@@ -397,9 +397,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `Network::store_old_votes` (`bundle_ways.rs`) once on load to store what their unset 3+ tracks ran and pin any
   single-track group whose Pass-1 way would change; level 15-16 saves may hold `OPEN_BIT..OPEN_BIT + 2` (dropped D5
   openings), which a load promotes to player-set ways via `Tracks::set_slot_way` + `repair` (new saves never set them).
-  From body level 16, bit 10 of a piece's flags marks a crossover.
-  Older saves mark recognizable crossovers once on load (`mark_laid_crossovers`). A host already made single
-  in an older save cannot be distinguished from its crossover.
+  From body level 16, bit 10 of a piece's flags marks a crossover, written when it is laid. Every walk along track
+  asks one question of it (`is_crossover_single`): it carries the mark and isn't a merge (2+ tracks at one end, one at
+  the other), since a merge drawn beside a double is marked too. A single the
+  player draws gets the mark as it is laid if it then has a crossover's shape (`end_ops`), and never from a later edit.
+  Trains can still turn back over a drawn link without it (`stub_crossover`).
+  Older saves mark recognizable crossovers once on load, and older clips when pasted (`mark_laid_crossovers`). A host
+  already made single in an older save cannot be distinguished from its crossover.
   Route searches
   (`route_cycle`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops

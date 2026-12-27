@@ -72,7 +72,7 @@ pub(crate) fn loop_room(net: &Network, e: u32, built: bool) -> (Vec<u32>, bool) 
     (pieces, fits)
 }
 
-/// Piece `e` is a crossover's single: linked at both ends alongside a 2+ track piece to the same two nodes (T-3974 / T-5172).
+/// Piece `e` is a crossover's single (`is_crossover_single`).
 pub(crate) fn crossover(net: &Network, e: u32) -> bool {
     net.is_crossover_single(e)
 }

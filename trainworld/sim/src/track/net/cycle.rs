@@ -1806,7 +1806,7 @@ impl Network {
     pub(in crate::track) fn waits_on(&self, LineView { view, own }: LineView, entry: PathEntry) -> bool {
         view.built_only && !self.entry_built(entry)
             && !own.iter().any(|x| x.contains(&path_edge(entry)))
-            && !(view.planned_crossovers && self.laid_crossover(path_edge(entry)))
+            && !(view.planned_crossovers && self.is_crossover_single(path_edge(entry)))
     }
 
     /// Whether stopping at the end of `entry` waits on an unbuilt station or blueprint platform under `view`.

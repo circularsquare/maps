@@ -17,11 +17,6 @@ use crate::track::shunt::WalkAction;
 use crate::track::throat::BRANCH_CLEAR;
 use crate::track::world::TrackRemap;
 
-/// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
-fn path_crossover(net: &Network, e: u32) -> bool {
-    net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.stub_crossover(e, 0)
-}
-
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
 /// `(edge, end0)`, single, preview and spec.
 #[derive(Default)]
@@ -334,7 +329,7 @@ impl TrackApi {
             let back = net.line_back[l as usize].as_ref();
             for &p in net.line_path(l).iter().chain(back.into_iter().flat_map(|b| &b.path)) {
                 let xo = path_edge(p);
-                if path_crossover(net, xo) {
+                if self.edge_crossover(xo) {
                     record(xo);
                 }
             }
@@ -1259,7 +1254,7 @@ impl TrackApi {
         if way(false, &[]).is_none() {
             let Some(cy) = way(true, &[]) else { return vec![] };
             for xo in cy.runs.iter().flatten().map(|&p| path_edge(p)) {
-                if !net.edge_built[xo as usize] && net.laid_crossover(xo) && !own.contains(&xo) && !out.contains(&xo) {
+                if !net.edge_built[xo as usize] && net.is_crossover_single(xo) && !own.contains(&xo) && !out.contains(&xo) {
                     out.push(xo);
                 }
             }
@@ -1336,7 +1331,8 @@ impl TrackApi {
         let mut out: Vec<u32> = vec![];
         let back = net.back_path(l).unwrap_or_default();
         for e in net.line_path(l).iter().chain(back.iter()).map(|&p| path_edge(p)) {
-            if path_crossover(net, e) && !out.contains(&e) {
+            // (the mark alone: beside a track narrowed past one end it looks like a merge, and the line still needs it)
+            if self.edge_crossover(e) && !out.contains(&e) {
                 out.push(e);
             }
         }

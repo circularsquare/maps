@@ -2806,7 +2806,7 @@ fn t7352_a_one_way_station_is_served_the_way_built_track_does() {
     t7337_assert_runs_on_built_track(&mut a, l);
 }
 
-/// `laid_crossover` says no for a single-track bypass, which `path_crossover` takes for one.
+/// `is_crossover_single` says no for a single-track bypass, which `stub_crossover` takes for one.
 fn t7339_single_track_bypass_is_no_crossover() {
     use crate::track::wasm::test_util::{api_rich, at_node, draw_xo, ends};
     let mut a = api_rich();
@@ -2818,11 +2818,11 @@ fn t7339_single_track_bypass_is_no_crossover() {
     let before = live(&a);
     assert_eq!(a.add_route(&ends(at_node(&a, n600), at_node(&a, n1200)), &[900.0, 140.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
     let bypass: Vec<u32> = live(&a).into_iter().filter(|e| !before.contains(e)).collect();
-    assert!(!bypass.is_empty() && bypass.iter().all(|&e| !a.w.net.laid_crossover(e)));
+    assert!(!bypass.is_empty() && bypass.iter().all(|&e| !a.w.net.is_crossover_single(e)));
 
     let (mut a, _) = t7339_scene(false);
     let drawn = draw_xo(&mut a, 1000.0, -2.0, 1080.0, 2.0);
-    assert!(a.w.net.laid_crossover(drawn), "a drawn crossover is one");
+    assert!(a.w.net.is_crossover_single(drawn), "a drawn crossover is one");
 }
 
 #[test]

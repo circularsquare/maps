@@ -265,7 +265,7 @@ impl Network {
         let mut own: Vec<u32> = self.line_path(l).iter().chain(back).filter(|&&p| !self.entry_built(p)).map(|&p| path_edge(p)).collect();
         own.sort_unstable();
         own.dedup();
-        own.retain(|&e| self.laid_crossover(e));
+        own.retain(|&e| self.is_crossover_single(e));
         EditFrom { running: self.runs_built(l, &own), own }
     }
 

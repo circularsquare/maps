@@ -702,11 +702,22 @@ fn t6972_refused_click_after_hover_reuses_its_answer() {
         assert_eq!(a.add_station_as(3, spur, 3400.0, 0.0, 120, "B".into(), scenes::TEMPLATE_SIDE, 2, 3400.0, 0.0), 0, "{}", a.issues());
         let st_b = scenes::station_named(&a, "B");
         let spur_b = a.w.net.anchor_of(st_b).expect("B anchor").0;
-        assert_eq!(a.set_tracks_way(&[spur_b, spur_b], &[0, 1], &[1, 1]), 0, "{}", a.issues());
-        assert_eq!(a.set_tracks_way(&[spur_b], &[0], &[3]), 0, "{}", a.issues());
+        // The double past East's scissors, all drawn eastward.
+        let net = &a.w.net;
+        let live = || (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e));
+        let x_of = |e: u32, w: u32| net.node_x[net.end_node(e, w) as usize];
+        let scissors = live().filter(|&e| net.is_crossover_single(e)).map(|e| x_of(e, 0).max(x_of(e, 1))).fold(0.0, f64::max);
+        let past: Vec<u32> = live().filter(|&e| net.edge_tracks[e as usize] == 2 && x_of(e, 0) >= scissors).collect();
+        assert!(past.contains(&spur_b), "premise: B's track is past the scissors");
+        let ways = |a: &mut TrackApi, set: &[(u8, u8)]| {
+            let set: Vec<_> = past.iter().flat_map(|&e| set.iter().map(move |&(slot, way)| (e, slot, way))).collect();
+            super::test_util::set_ways_here(a, &set);
+        };
+        ways(&mut a, &[(0, 1), (1, 1)]);
+        ways(&mut a, &[(0, 3)]);
         let l_spur = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l_spur, &[st_c, st_b], 4, 2, 1, 30.0, 180.0, 0, 0, "Spur".into()), 0, "{}", a.issues());
-        assert_eq!(a.set_tracks_way(&[spur_b], &[0], &[1]), 0, "{}", a.issues());
+        ways(&mut a, &[(0, 1)]);
         let b_side = a.w.net.line_runs(l_spur)[0].last().unwrap().side;
         let cur_place = a.w.net.line_runs(l_spur)[0].last().unwrap().place;
         let other_place = a.w.net.side_places(st_b, b_side).into_iter().find(|&p| Some(p) != cur_place).expect("B has second eastbound platform") as u32;

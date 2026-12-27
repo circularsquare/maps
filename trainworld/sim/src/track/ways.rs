@@ -576,8 +576,11 @@ impl Network {
         if n0 == n1 {
             return false;
         }
-        // At an all-single node where `s` is unmarked and another end on its side is marked, the stored mark says `s`
-        // is the through track there, not a crossover; unmarked nodes keep the shape test below.
+        if self.is_crossover_single(s) {
+            return true;
+        }
+        // The rest decides whether a link the player drew is a branch. At an all-single node where `s` has no branch
+        // mark and another end on its side has one, `s` is the through track there; nodes without marks go by shape.
         for (end, n) in [(0usize, n0), (1usize, n1)] {
             if self.edge_recs[s as usize].is_branch_end(end) {
                 continue;

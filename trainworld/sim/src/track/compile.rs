@@ -1122,12 +1122,6 @@ impl Network {
         self.host_run(e).filter(|r| !r.tail)
     }
 
-    /// Whether `e` was laid as a crossover: `crossover`, or by its mark where `host_run` finds no host beside it (one
-    /// laid between two single tracks past a split).
-    pub(crate) fn laid_crossover(&self, e: u32) -> bool {
-        self.host_run(e).map_or_else(|| self.edge_ok(e) && self.edge_recs[e as usize].is_crossover(), |r| !r.tail)
-    }
-
     /// Unsplit 2+ track host running beside an orphaned crossover single `e` whose linked piece at one or both ends was
     /// deleted (both ends still `Join::Link`, same side at `edge_a[e]`, same far node, length and line match).
     pub(crate) fn orphan_host(&self, e: u32) -> Option<u32> {
@@ -1166,16 +1160,24 @@ impl Network {
         })
     }
 
+    /// Marks the crossovers of a network from before the mark was saved, by their shape and the game's list of its own
+    /// (one between two single tracks has no shape to tell it by).
     pub(crate) fn mark_laid_crossovers(&mut self) {
         for e in 0..self.edge_count() as u32 {
-            if self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && (self.is_crossover_single(e) || self.orphan_host(e).is_some()) {
+            if self.edge_ok(e) && self.edge_tracks[e as usize] == 1
+                && (self.crossover(e).is_some() || self.orphan_host(e).is_some() || self.auto_turnbacks.contains(&e))
+            {
                 self.edge_recs[e as usize].mark_crossover();
             }
         }
     }
 
+    /// Whether `e` is a crossover, which every walk along track passes by: it carries the mark and is no merge (one
+    /// drawn beside a double carries the mark too). While an old save loads, its own crossovers have no mark yet.
     pub(crate) fn is_crossover_single(&self, e: u32) -> bool {
-        self.crossover(e).is_some()
+        self.edge_ok(e)
+            && (self.edge_recs[e as usize].is_crossover() && self.merges_tail(e) != Some(true)
+                || self.unmarked_crossovers && self.crossover(e).is_some())
     }
 
     /// Crossovers whose sole host piece is the whole of `h`, as their edge ends at `h`'s `a` end.

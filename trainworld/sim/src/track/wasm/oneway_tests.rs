@@ -192,11 +192,20 @@ fn t5356_oneway_effects_ignores_unrelated_lines() {
 #[test]
 fn t6069_two_way_track_takes_its_neighbours_way() {
     use crate::track::compile::{default_way, WAY_AB, WAY_BA};
-    use crate::track::wasm::test_util::scenes::{double_line, single_off_double};
+    use crate::track::wasm::test_util::{ends, free, scenes::{double_line, single_off_double}};
     let mut s = double_line();
     let def0 = default_way(2, 0, s.a.w.net.right_hand);
     let rev0 = if def0 == WAY_AB { WAY_BA } else { WAY_AB };
-    // Look up the double-track pieces immediately joined at both ends of `main`'s trace (at the terminal scissors).
+    // Look up the double-track pieces immediately joined at both ends of `main`'s trace, where singles branch off its
+    // other track.
+    for x in [800.0, 2200.0] {
+        let host = crate::track::wasm::test_util::edge_at(&s.a, x);
+        s.a.set_route_join(&[x, -2.0, f64::NAN, f64::NAN]);
+        assert_eq!(s.a.add_route(&ends([2.0, host as f64, x, -2.0, 0.0], free(x + 300.0, -200.0)), &[], 1, false), 0, "{}", s.a.issues());
+    }
+    s.a.set_route_join(&[]);
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    s.main = crate::track::wasm::test_util::edge_at(&s.a, 1500.0);
     let trace = s.a.w.net.track_trace(s.main, 0);
     let (e0, s0, f0) = trace[0];
     let (e1, s1, f1) = trace[trace.len() - 1];
@@ -206,7 +215,7 @@ fn t6069_two_way_track_takes_its_neighbours_way() {
             .into_iter()
             .find(|&(oe, _, _)| s.a.w.net.edge_tracks[oe as usize] == 2)
             .map(|(oe, ow, oslot)| (oe, ow, oslot as u8))
-            .expect("premise: main meets a double-track piece at each scissors")
+            .expect("premise: main meets a double-track piece at each branch")
     };
     let (west_p, west_w, west_s) = double_nbr(e0, (!f0) as usize, s0 as usize);
     let (east_p, east_w, east_s) = double_nbr(e1, f1 as usize, s1 as usize);
@@ -552,10 +561,22 @@ fn t7117_set_way_stops_at_a_fork() {
 
 #[test]
 fn t7176_double_track_way_carries_past_a_crossover_to_a_fork() {
-    use crate::track::wasm::test_util::{draw_xo, edge_at, ends, free, mid_of};
+    use crate::track::wasm::test_util::{at_node, draw_xo, edge_at, ends, free, mid_of, node_near};
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
-    let xo = draw_xo(&mut a, 1000.0, 2.0, 1110.0, -2.0);
+    // Both crossovers of a scissors, on the same two nodes.
+    draw_xo(&mut a, 1000.0, 2.0, 1110.0, -2.0);
+    let (west_end, east_end) = (node_near(&a, 1000.0, 0.0), node_near(&a, 1110.0, 0.0));
+    a.set_route_join(&[1000.0, -2.0, 1110.0, 2.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, west_end), at_node(&a, east_end)), &[], 1, false), 0, "{}", a.issues());
+    let xos: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.is_crossover_single(e)).collect();
+    let nodes = |e: u32| {
+        let mut n = [a.w.net.end_node(e, 0), a.w.net.end_node(e, 1)];
+        n.sort_unstable();
+        n
+    };
+    assert!(matches!(xos[..], [x, y] if nodes(x) == nodes(y)), "premise: two crossovers between the same two nodes: {xos:?}");
+    let xo = xos[0];
     let host = edge_at(&a, 2000.0);
     a.set_route_join(&[2000.0, -2.0, f64::NAN, f64::NAN]);
     assert_eq!(
@@ -565,7 +586,6 @@ fn t7176_double_track_way_carries_past_a_crossover_to_a_fork() {
         a.issues()
     );
 
-    assert!(a.w.net.is_crossover_single(xo), "premise: crossover is_crossover_single");
     let doubles: Vec<u32> = (0..a.w.net.edge_count() as u32)
         .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
         .collect();

@@ -116,13 +116,14 @@ fn flip(p: PathEntry) -> PathEntry {
 }
 
 impl Network {
+    /// Whether a train can turn back over link `s`, one the player drew between two tracks included.
     pub(super) fn stub_crossover(&self, s: u32, single: usize) -> bool {
         // Narrowing a host can keep its crossover but remove a straight continuation at one end.
         (0..2).all(|w| {
             let links = self.linked_ends(s << 1 | w, single);
             let &[(c, slot)] = links.as_slice() else { return false };
             self.linked_ends(c, slot).iter().any(|&(end, _)| end >> 1 != s)
-        }) || self.is_crossover_single(s)
+        }) || self.crossover(s).is_some()
     }
 
     /// A stored branch or taper cannot chain two wrong-way walks unless it can start a stub turn itself.

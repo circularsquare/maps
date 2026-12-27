@@ -445,7 +445,7 @@ impl TrackWorld {
         if opened.iter().all(Vec::is_empty) { return vec![]; }
         let places = |opened: &[u32], usable: &dyn Fn(u32) -> bool| {
             let mut at: Vec<u32> = opened.iter().copied().filter(|&e| usable(e)).collect();
-            let hosts: Vec<u32> = at.iter().filter(|&&e| net.laid_crossover(e) || net.host_run(e).is_some())
+            let hosts: Vec<u32> = at.iter().filter(|&&e| net.edge_recs[e as usize].is_crossover() || net.host_run(e).is_some())
                 .flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]])
                 .flat_map(|n| net.ports_at(n).ends().iter().map(|&c| c >> 1).collect::<Vec<_>>())
                 .filter(|&e| usable(e)).collect();

@@ -1681,6 +1681,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
     }
     t7381_beta_split_singles_and_auto_crossovers();
     t7381_paste_beta_split_clip_keeps_directions();
+    t7760_paste_marks_an_old_clips_crossover();
 }
 
 /// T-7381: saves written by 0.5 betas (e.g. level 105) still carry legacy side-join codes and get the same
@@ -2043,6 +2044,23 @@ fn t7381_paste_beta_split_clip_keeps_directions() {
     let s_leaves = (dst.w.net.edge_way(sb) == 1) == (dst.w.net.edge_a[sb as usize] == j0_d);
     let n_leaves = (dst.w.net.edge_way(nb) == 1) == (dst.w.net.edge_a[nb as usize] == j0_d);
     assert!(s_leaves && !n_leaves, "pasted legs run opposite ways at j0");
+}
+
+/// A clip copied before crossovers were marked (body level 15) pastes its crossover marked.
+fn t7760_paste_marks_an_old_clips_crossover() {
+    use crate::track::save;
+    let mut a = api_rich_side(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    super::test_util::draw_xo(&mut a, 1000.0, 2.0, 1110.0, -2.0);
+    let bytes = save::encode_at_level(&a.w.net, 15);
+    assert!(save::is_merc(&bytes), "pasted as it is, not converted");
+    let mut dst = api_rich_side(true);
+    assert_eq!(dst.paste(&bytes, save::LEVEL), 0, "{}", dst.issues());
+    let singles: Vec<u32> = (0..dst.w.net.edge_count() as u32)
+        .filter(|&e| dst.w.net.edge_ok(e) && dst.w.net.edge_tracks[e as usize] == 1)
+        .collect();
+    assert_eq!(singles.len(), 1, "the crossover is pasted");
+    assert!(dst.edge_crossover(singles[0]), "and marked");
 }
 
 #[path = "join_tests.rs"]

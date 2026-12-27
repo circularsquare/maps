@@ -1430,7 +1430,7 @@ impl TrackApi {
             let mut add = |joint: u32, on: Option<(u32, &[u8])>| {
                 for &port in net.ports_at(joint).ends() {
                     let xo = port >> 1;
-                    if net.crossover(xo).is_some()
+                    if net.is_crossover_single(xo)
                         && !(over && net.edge_built[xo as usize])
                         && on.is_none_or(|(p, k)| net.crossover_touches_keys(xo, p, k))
                         && !found.contains(&xo)

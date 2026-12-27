@@ -54,6 +54,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     };
     let spans = body >= 2;
     let picks = body >= 3;
+    net.unmarked_crossovers = (body as u64) < XO_BODY_LEVEL;
+    net.unmarked_branches = (body as u64) < BRANCH_BODY_LEVEL;
     // T-3949: until `LBN1` says otherwise, a save from before bundles
     net.bundles_known = false;
     // T-5170: until `LSS1` says otherwise, a save from before stored station spreads
@@ -303,7 +305,6 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize, corner_levels: &m
         _ => FrameKind::Equirect,
     };
     let mut net = Network::new_in(kind, f(4), f(12), false);
-    net.unmarked_branches = true;
     net.right_hand = r.u()? == 1;
     let n_nodes = r.ux()?;
     let mut at = [0.0; 2];
@@ -409,8 +410,6 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32, corne
     let fifths = level >= FIFTHS_BODY as u64;
     let kind = FrameKind::from_u8(r.u()? as u8).ok_or("bad frame")?;
     let mut net = Network::new_in(kind, f(4), f(12), false);
-    net.unmarked_crossovers = level < XO_BODY_LEVEL;
-    net.unmarked_branches = level < BRANCH_BODY_LEVEL;
     net.right_hand = r.u()? == 1;
     let n_nodes = r.ux()?;
     let mut at = [0.0; 2];

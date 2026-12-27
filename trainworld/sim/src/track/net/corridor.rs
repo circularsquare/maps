@@ -160,8 +160,7 @@ impl Network {
         if all.n <= 2 {
             return all;
         }
-        let line = |c: u32| !self.laid_crossover(c >> 1) || self.merges_tail(c >> 1) == Some(true);
-        let keep: Vec<usize> = (0..all.n as usize).filter(|&j| line(all.end[j])).collect();
+        let keep: Vec<usize> = (0..all.n as usize).filter(|&j| !self.is_crossover_single(all.end[j] >> 1)).collect();
         if keep.len() == all.n as usize {
             return all;
         }

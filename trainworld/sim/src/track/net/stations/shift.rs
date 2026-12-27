@@ -210,7 +210,7 @@ impl Network {
                 let is_xo = stop.meets == Meets::Junction
                     && self.ports_at(at).ends().iter().any(|&c| {
                         let xo = c >> 1;
-                        self.crossover(xo).is_some() && !(walk_over && self.edge_built[xo as usize])
+                        self.is_crossover_single(xo) && !(walk_over && self.edge_built[xo as usize])
                     });
                 let is_loose_end = stop.meets == Meets::End && self.port_count(at) < 2;
                 let hard = 1.0 + PAD;

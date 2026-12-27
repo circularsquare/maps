@@ -1207,6 +1207,7 @@ fn check_passing_obstacle(dist: f64, crossover: bool, template: u8) {
 fn assert_rail_to_rail_crossover(a: &TrackApi, xo: u32) {
     let net = &a.w.net;
     let run = net.crossover(xo).expect("a single drawn between two tracks of a line is a crossover");
+    assert!(a.edge_crossover(xo), "and marked as one");
     let spans = run.spans(net).0;
     for (w, h) in [(0, &spans[0]), (1, spans.last().unwrap())] {
         let (x, y) = net.line_end(xo, w);
@@ -1288,6 +1289,7 @@ fn t7631_a_single_between_two_lines_is_no_crossover() {
         let net = &a.w.net;
         assert_eq!(net.merges_tail(single), Some(false), "joined to a double at each end");
         assert!(net.host_run(single).is_none() && net.orphan_host(single).is_none(), "joined {joined}");
+        assert!(!a.edge_crossover(single), "joined {joined}: no mark");
     }
     // Between two tracks of one line, 800 m apart, bent after it is drawn: drawing one with two corners cuts it between them.
     let cases = [

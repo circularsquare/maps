@@ -669,7 +669,7 @@ fn t6313_a_line_turns_back_past_a_junction() {
 
 /// Every crossover west of `x` in `junction_turn_scene`: whether line 0 runs over it, and whether it is past the fork.
 fn laid_west_of(a: &TrackApi, x: f64) -> Vec<(bool, bool)> {
-    singles(a).into_iter().filter(|&s| a.w.net.laid_crossover(s) && mid_x(a, s) < x)
+    singles(a).into_iter().filter(|&s| a.w.net.is_crossover_single(s) && mid_x(a, s) < x)
         .map(|s| (a.line_crossovers(0).contains(&s), mid_x(a, s) > 356.232))
         .collect()
 }
@@ -964,6 +964,7 @@ fn t6823_an_auto_crossover_across_singles_is_cleaned_up() {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let mut d = a.w.net.edge_data(xo).unwrap();
         d.built = false;
+        d.tracks.mark_crossover();
         a.w.apply(lay_piece(&a.w.net, xo, d)).unwrap();
         a.reset_kept();
         assert!(!a.w.net.edge_built[xo as usize], "drawn crossover starts as blueprint");
@@ -1064,9 +1065,8 @@ fn t6889_turnback_laid_across_split_singles() {
     assert_eq!(between.len(), 1, "exactly one new single between the two legs: {between:?}");
     let xo = between[0];
     assert!(net.stub_crossover(xo, 0), "stub_crossover is true");
-    assert!(!net.is_crossover_single(xo), "is_crossover_single is false");
+    assert!(net.is_crossover_single(xo), "is_crossover_single is true");
     assert!(net.edge_recs[xo as usize].is_crossover(), "carries crossover mark");
-    assert!(net.laid_crossover(xo), "laid as a crossover");
     assert!(a.is_auto_turnback(xo), "registered as automatic turnback");
     assert_eq!(a.line_plan_info(l)[1], 1.0, "Construct counts only the auto crossovers");
 
@@ -1085,6 +1085,38 @@ fn t6889_turnback_laid_across_split_singles() {
     assert_eq!(a.remove_line(l), 0, "{}", a.issues());
     assert!(!a.w.net.edge_ok(xo), "removing the line removes the crossover");
     assert_eq!(leg_counts(&a), before_counts, "each leg is back to its piece count");
+    t7760_longer_platform_moves_a_crossover_across_singles(a, w, es);
+}
+
+/// E32 on `t6889_turnback_laid_across_split_singles`'s scene: a planned station on one leg, lengthened over the end of
+/// the constructed crossover, takes it out at Construct and the line keeps running.
+fn t7760_longer_platform_moves_a_crossover_across_singles(mut a: TrackApi, w: u32, es: u32) {
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let xos: Vec<u32> = singles(&a).into_iter().filter(|&e| net.is_crossover_single(e) && net.crossover(e).is_none()).collect();
+    let &[xo] = xos.as_slice() else { panic!("one crossover with no track of 2+ beside it: {xos:?}") };
+    assert!(net.edge_built[xo as usize], "constructed");
+    let end = (0..2).map(|w| net.end_node(xo, w) as usize).max_by(|&m, &n| net.node_x[m].total_cmp(&net.node_x[n])).unwrap();
+    let (end_x, end_y) = (net.node_x[end], net.node_y[end]);
+    let end0 = net.edge_recs[xo as usize].recs()[0].end[0];
+
+    let x = end_x + 100.0;
+    let leg = scenes::piece_near(&a, x, end_y);
+    let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg), a.w.net.project(leg, x, end_y).0);
+    assert_eq!(a.add_station(3, leg, px, py, 80, "Mid".into()), 0, "{}", a.issues());
+    let mid = a.last_stations()[0];
+    assert!(a.w.net.crossovers_in_way(mid).is_empty(), "clear of the crossover");
+    assert_eq!(a.set_station_props(mid, 240, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(a.w.net.crossovers_in_way(mid), [xo]);
+    assert!(a.w.net.edge_ok(xo) && a.w.svc.lines[l as usize].running, "kept until Construct");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(!net.edge_ok(xo) || net.edge_recs[xo as usize].recs()[0].end[0] != end0, "that crossover is gone");
+    assert!(net.station_built(mid) && a.w.svc.lines[l as usize].running, "the line runs");
 }
 
 #[test]

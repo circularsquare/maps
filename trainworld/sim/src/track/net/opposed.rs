@@ -87,11 +87,11 @@ impl Pass<'_> {
     fn opposed(&self, p: PathEntry) -> Vec<PathEntry> {
         let net = self.net;
         // (at a planned branch a train runs through on its own track)
-        if net.track_of(p).is_none() || net.bp_through_from(p).next().is_some() || net.laid_crossover(path_edge(p)) {
+        if net.track_of(p).is_none() || net.bp_through_from(p).next().is_some() || net.is_crossover_single(path_edge(p)) {
             return vec![];
         }
         let mut on = net.joined_ahead(p);
-        on.retain(|&q| net.track_of(q).is_none() && !self.barred(q) && !net.laid_crossover(path_edge(q)));
+        on.retain(|&q| net.track_of(q).is_none() && !self.barred(q) && !net.is_crossover_single(path_edge(q)));
         on
     }
 

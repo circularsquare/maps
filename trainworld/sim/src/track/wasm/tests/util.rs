@@ -22,6 +22,22 @@ pub(crate) fn legacy_held_single(a: &mut TrackApi, e: u32) {
     a.w.apply(lay_piece(&a.w.net, e, d)).unwrap();
 }
 
+/// Sets ways, as (piece, slot, way), on those pieces alone. `set_tracks_way` carries each on past the crossovers at a
+/// terminal, which leaves no stretch between two terminals to set by itself.
+#[track_caller]
+pub(crate) fn set_ways_here(a: &mut TrackApi, set: &[(u32, u8, u8)]) {
+    let mut pieces: Vec<(u32, EdgeData)> = vec![];
+    for &(e, slot, way) in set {
+        let k = pieces.iter().position(|x| x.0 == e).unwrap_or_else(|| {
+            pieces.push((e, a.w.net.edge_data(e).unwrap()));
+            pieces.len() - 1
+        });
+        pieces[k].1.tracks.set_slot_way(slot as usize, way, a.w.net.right_hand);
+    }
+    let op = Op::Batch(pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect());
+    assert_eq!(a.run_way_plan(Ok(op)), 0, "{}", a.issues());
+}
+
 #[track_caller]
 pub(crate) fn lay_piece(net: &Network, id: u32, data: EdgeData) -> Op {
     let laid = LaidEnds::gained(net, id, &data);

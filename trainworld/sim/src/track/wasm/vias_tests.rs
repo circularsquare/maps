@@ -593,7 +593,7 @@ fn add_bypass_crossovers(t: &mut TrackApi, a_ja: u32, jb_b: u32, ja: u32, jb: u3
             .find(|&e| t.w.net.edge_ok(e) && t.w.net.edge_a[e as usize] == m && t.w.net.edge_b[e as usize] == n && t.w.net.edge_tracks[e as usize] == 2)
             .unwrap();
         let south_s = t.w.net.slot_ways(app).iter().position(|&w| w == crate::track::compile::WAY_AB).unwrap() as u8;
-        assert_eq!(t.set_tracks_way(&[app], &[south_s], &[3]), 0, "{}", t.issues());
+        crate::track::wasm::test_util::set_ways_here(t, &[(app, south_s, 3)]);
     }
 }
 
@@ -956,7 +956,7 @@ fn t6488_both_ways_pair_runs_on_the_clicked_track() {
     let crate::track::wasm::test_util::scenes::DoubleLine { mut a, line: l, main, .. } =
         crate::track::wasm::test_util::scenes::double_line();
     let both = WAY_AB | WAY_BA;
-    assert_eq!(a.set_tracks_way(&[main, main], &[0, 1], &[both, both]), 0, "{}", a.issues());
+    crate::track::wasm::test_util::set_ways_here(&mut a, &[(main, 0, both), (main, 1, both)]);
     let fwd_before = a.w.net.line_path(l).to_vec();
     let back_before = a.w.net.back_path(l).expect("premise: back_path").to_vec();
     let back_key = back_before

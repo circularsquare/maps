@@ -96,7 +96,7 @@ fn t7112_her_day55_turns_without_her_crossover() {
     let back = net.back_path(l).unwrap();
     let path: Vec<_> = net.line_path(l).iter().chain(&back).copied().collect();
     let new_xo: Vec<u32> = (0..net.edge_count() as u32)
-        .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && !before_singles.contains(&e) && net.stub_crossover(e, 0) && !net.is_crossover_single(e))
+        .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && !before_singles.contains(&e) && net.stub_crossover(e, 0) && net.crossover(e).is_none())
         .collect();
     assert!(new_xo.is_empty(), "no new crossover laid between her two-way singles: {new_xo:?}");
     assert!(path.iter().any(|&p| path_edge(p) == 292 && wrong_way(net, p)), "wrong-way leg on double 292");
@@ -127,7 +127,7 @@ fn t7112_her_day56_gets_an_auto_crossover() {
     let back = net.back_path(l).unwrap();
     let path: Vec<_> = net.line_path(l).iter().chain(&back).copied().collect();
     let new_xo: Vec<u32> = (0..net.edge_count() as u32)
-        .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && !before_singles.contains(&e) && net.stub_crossover(e, 0) && !net.is_crossover_single(e))
+        .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && !before_singles.contains(&e) && net.stub_crossover(e, 0) && net.crossover(e).is_none())
         .collect();
     assert_eq!(new_xo.len(), 1, "one new auto crossover joins her two legs: {new_xo:?}");
     let path_edges: Vec<u32> = path.iter().map(|&p| path_edge(p)).collect();
