@@ -67,7 +67,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 |---|---|---|---|
 | on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7991 its cars, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7982 shorter ramps, landing 4 whole (T-7929, T-7927, T-7928), T-7984 the picker in the line panel, T-7930 boats in the type table | | |
 | measured 12-27 | T-7995 the new train numbers on two player saves (landing 6, notes/T-7995.md): against the next rules, typical save riders -2.2%, profit -2.7%; big save riders -3.9%, profit -9.0%, 9.6% over today. Anita, 12-27: "yeah just put them in", no yes needed for each balance number until all of it is in | | |
-| 1 | T-8014 landing 7, the new Train and High speed numbers, and no edit refused for cars missing from before (notes/T-8014-plan.md) | its plan check | T-7996, T-7985; not T-7998, T-7883 or T-7999 (`NEXT_TRAIN_TYPES`) |
+| 1 | T-8014 landing 7, the new Train and High speed numbers, those alone since its check (notes/T-8014-plan.md) | nothing | T-7996, T-7985; not T-7998, T-7883 or T-7999 (`NEXT_TRAIN_TYPES`) |
 | 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | builds since 12-27 09:45 | T-8014 |
 | on master 12-27 | T-8001 monorail as a mode of its own, with its box and the gray plus (landing 15 part 2, first half; notes/T-8001-plan.md) | | |
 | 3 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | T-8014; checked, fixes in | T-7985; no line shared with T-7996, but the overlap tool counts the table of kinds as one part; not T-7997 |
@@ -75,7 +75,8 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | 5 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md), and since 12-27 the tram stop's price: $4M at ground, a fifth of a train station's above and below (that part not checked yet) | T-7996, T-7998 and T-7883, same files; goes ahead if T-7883's trial stops | T-7995 |
 | 6 | T-7999 maglev (landing 12; notes/T-7999-plan.md) | T-7997, T-7998; checked, fixes in | T-7995 |
 | 7 | T-8002 the figures in the Modes window (landing 15 part 2, second half; notes/T-8002-plan.md) | T-8001, T-7997; checked, fixes in. Once built, tell Anita the differences from the sketch with the picture (listed in the plan) | anything but T-7998 and T-7999 (generated file) |
-| dropped 12-27 | T-8005 free cars for old games. Hers: "it can just charge them money to be consistent", "they can go negative?" The cash rule is in T-8014 | | |
+| dropped 12-27 | T-8005 free cars for old games. Hers: "it can just charge them money to be consistent", "they can go negative?" The rule is T-8016 | | |
+| any time before 0.6 | T-8016 a game that opens short of cars buys them then, below zero if it must (notes/T-8016-plan.md, written 12-27) | its plan check | all |
 | after the trips switch | T-8004 the balance for 0.6 (landing 19; the plan's "Judged on the new long trips"); checked, fixes in | T-8014, T-7996, T-7997 and the trips switch; **its run A comes before that switch**, with T-7995's builder since 12-27; the long trips (tree t7790) probably land 12-27, after those runs | |
 | later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
 | 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md) | T-7964 and T-7996, by the overlap tool's count (no line shared); checked, fixes in; seen only with 0.6 | T-8014, T-7998, T-8009 |

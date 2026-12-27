@@ -1,6 +1,6 @@
 # T-8005: old games short of cars, the rule
 
-**Dropped 12-27.** Anita: "doesnt really matter. it can just charge them money to be consistent idk. they can go negative? i think thats what we usuually do in cases like this?" The next edit buys the missing cars and the cash may go below zero: notes/T-8014-plan.md. What follows is kept for its measurements.
+**Dropped 12-27.** Anita: "doesnt really matter. it can just charge them money to be consistent idk. they can go negative? i think thats what we usuually do in cases like this?" The game buys the missing cars as it opens and the cash may go below zero: notes/T-8016-plan.md. What follows is kept for its measurements.
 
 For landing 7 (Train 140 km/h, High speed 60 s stops and slower starts). Drafted 12-27 on the orchestrator's ask, whose rule it is to settle (Anita, 12-24: "thats otuof scope just let main orchknow"). No code before Anita's yes; it goes to her with landing 7's figures, in one message. The orchestrator took the rule as written and filed it as T-8005 (12-27); checked 12-27 (notes/T-8005-check.md): the simplest model, its fixes are folded in.
 

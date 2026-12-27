@@ -37,7 +37,7 @@ Nothing changes without the player's click, and nothing of this runs in publishe
 
 Metro and Train cars are one pool. A Metro's stops take less time where stops are close, so most lines set by a headway need the same trains or fewer. A line with one long stretch can need more, and then the question says how many cars and what they cost, before the click. Running cost goes up: $4 a km and $2.50 a car against $4 and $2, so 17% for 4 cars and 21% for 12. The question says so.
 
-If the cars the switch itself adds cost more than the cash, the edit is refused and says why, as any refused edit does (T-8014: cars missing from before never refuse it). The game is then not marked, so it asks again next time.
+If the cars the switch itself adds cost more than the cash, the edit is refused and says why, as any refused edit does (T-8016: cars missing from before are bought as the game opens, so they never refuse it). The game is then not marked, so it asks again next time.
 
 ## Strings for Anita's review
 
