@@ -65,18 +65,19 @@ brings each next landing with its plan, its check and its files.
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7998. The rest is checked.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7999 (maglev). The rest is checked.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
 | on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7991 its cars, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7982 shorter ramps, landing 4 whole (T-7929, T-7927, T-7928), T-7984 the picker in the line panel, T-7930 boats in the type table | | |
 | 1 | T-7995 the new train numbers measured on two player saves (landing 6, notes/T-7995-plan.md) | nothing | anything: it changes nothing on master |
 | 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | nothing: checked, fixes in | T-7995 |
-| 3 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996, same files | T-7995 |
-| 4 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md, not checked) | its check | T-7995; not T-7996 or T-7997 (params.rs) |
+| 3 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md) | T-7996; checked, fixes in | T-7995; not T-7996 or T-7997 (params.rs) |
+| 4 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996 and T-7998, same files | T-7995 |
+| 5 | T-7999 maglev (landing 12; notes/T-7999-plan.md, not checked) | its check, T-7997, T-7998 | T-7995 |
 | her yes | T-7883 cable cars, stage 1 (notes/T-7883-plan.md), on question 2, asked as a-2026-12-27-13 | her two rule rows | |
 | her yes | landing 7, the new numbers | T-7995's figures | |
-| later | maglev (12), cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
+| later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
 | with 0.6 | T-7985 the offer to turn old lines into Metro | T-7984 | |
 
 One builder at a time fits on the upkeep pair; the measurement runs beside it.
@@ -87,7 +88,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-Maglev's plan (it needs the list of 320 km/h limits). If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+Fold in T-7999's check when it comes; then landing 14's sheet (part 2). If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.
