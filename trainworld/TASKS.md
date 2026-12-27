@@ -240,6 +240,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change
   - Context: move_train.rs#move_range starts from the trip as it ran, so on a train already out the value stays 0min and each click stores the same 1 min again as a new undo step. The move counts from the next such departure. Read by T-7242's builder, not tested.
   - Goal: The arrows count from the stored move and the panel shows it, so clicks add up; no new text if it can be avoided
+- T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds
+  - Context: Four Rust tests fail under the next rules' train numbers and are pinned to today's (T-8014): a nudged timed pair keeps its timetables, a moved local leaves its run's others alone, end gaps survive a reload, lines built together get one headway in either order (480 against 485 s). They should hold at any speed.
+  - Goal: Each holds under the next rules, or the fault is fixed, before 0.6 makes those numbers live; the four guards go
+- T-8025 [P3] {L:small-fixes} The open ground click test sometimes fails
+  - Context: t7237_open_ground_click_does_no_train_work failed once under --next and passed the next run untouched (T-8014, 12-27): a shared count or the order of tests.
+  - Goal: It passes whatever runs beside it, or goes if it proves nothing
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -583,7 +589,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The game drops a crossover when one piece of track, or the space beside a platform, is a little short: 20 m free where it wants 28. Drawn by hand over several pieces it works. Seen on 4 saved lines with long detours.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7960.md; net/propose.rs build_joins, net/xo_room.rs; T-7558's two fixes were never built
-- T-8013 [P3] {L:track-simplify} Drawing onto a double's end uses the shared crossover code
+- T-8013 [P3] {L:track-simplify} Drawing onto a double's end uses the shared crossover code (taking, 2026-12-27, agent t8013)
   - Context: Landing 2 of T-7751: drawn_tail_merge in route.rs is a second copy of the crossover code. Checked, fixes in. Opus, 75 min, after T-7964 (same function). About 130 lines fewer. The slowest track kind wins, which changes only merges onto track of mixed kinds.
   - Goal: One piece of code lays every crossover and merge, with drawn track as before
 - T-8017 [P1] {L:track-simplify} Waypoints stand in the line's own lists of stops
