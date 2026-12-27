@@ -497,7 +497,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code
+- T-7302 [P2] {L:track-drawing} {goal:L3} The old line drawing is gone from the code (taking, 2026-12-27, agent t7302)
   - Context: Folds in T-7747 (the shared_mid column, about 900 lines; first test the new drawing on crossovers between doubles and joints of three and four tracks) and T-7189 (3 small gaps on her saves; check whether they remain). Anita 12-23: no more work on the drawing itself. Starts once 0.5.1 has been out a few days without a drawing problem.
   - Goal: One line drawing in the code, the ?places switch and shared_mid column gone, with nothing changed on the map
   - Other: notes/T-7302-mockup.md, notes/T-7425.md
@@ -775,6 +775,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
   - Context: Second landing of T-8043 (notes/T-8043-plan.md): demand_mem charges 1.50 plus 0.10 a km for all, the game goes by country, city, line and zone. It touches game code, so it lands apart. Opus, about 60 min, after T-8043.
   - Goal: The comparison run and the game charge every trip the same fare
+- T-8056 [P1] {L:checks} The idle nudge lists every task that can start
+  - Context: notes/idle-slots-2026-12-27.md, part A only (Neon's check: idle-slots-check.md): start_now, hold and unhold, stopped agents don't count, no core count. The Stop hook waits until this is tried for two days.
+  - Goal: The nudge names every startable task with its command and none that is held or built
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
