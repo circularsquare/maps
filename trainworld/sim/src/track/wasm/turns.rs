@@ -12,7 +12,7 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{slide_spot, Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, RouteCost, TurnNeed, View};
+use crate::track::net::{slide_spot, Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, RouteCost, StopTurn, TurnNeed, View};
 use crate::track::pair_walk::placement::Walk;
 use crate::track::shunt::{FarTurn, WalkAction, XoStretch};
 use crate::track::throat::BRANCH_CLEAR;
@@ -174,8 +174,7 @@ pub(super) fn crossing_at(net: &Network, all: &[PathEntry], c: Candidate) -> Opt
 /// What a proposal asks for, so that it is known again once laying another crossover has split its piece.
 #[derive(Clone, Copy, PartialEq)]
 enum Asked {
-    /// A turn at a stop: the station, the side trains arrive by, the keys of the candidate's tracks, and whether it is past the stop.
-    Turn(u32, u8, [u8; 2], bool),
+    Turn(StopTurn),
     Other(Candidate),
 }
 
@@ -184,9 +183,13 @@ impl Asked {
         let all: Vec<PathEntry> = cy.cycle.runs.iter().flatten().copied().collect();
         crossing_at(net, &all, c)
             .map(|i| (all[i], all[(i + 1) % all.len()]))
-            .filter(|&(p, q)| reverses(p, q) && net.platform_len(net.path_nodes(p).1) > 0)
-            .and_then(|(p, _)| Some(Self::Turn(net.path_nodes(p).1, net.arrive_side(p)?, [c.a_key, c.b_key], c.past_stop())))
-            .unwrap_or(Self::Other(c))
+            .filter(|&(p, q)| reverses(p, q))
+            .and_then(|(p, _)| c.turn_at(net, p))
+            .map_or(Self::Other(c), Self::Turn)
+    }
+
+    fn turn(self) -> Option<StopTurn> {
+        if let Self::Turn(t) = self { Some(t) } else { None }
     }
 }
 
@@ -768,6 +771,7 @@ impl TrackApi {
         // The seconds `n` more crossovers must save on closed cycle `b` to stay.
         let must_save = |b: RouteCost, n: usize| if mid == MidRun::LastTry { ((LAST_TRY_SAVES.0 * b.secs).min(LAST_TRY_SAVES.1) * n as f64).max(1e-3) } else { 1e-3 };
         for _ in 0..LAY_ROUNDS {
+            cands.laid_for = laid_for.iter().filter_map(|x| x.0.turn()).collect();
             let mut now = read.past_splits(&out.ops[read_at..]);
             let mut existing = self.existing_cycle(&now, out, known);
             let since = out.singles.len() - mark_closed[5];
@@ -829,7 +833,6 @@ impl TrackApi {
             }
             let mark = out.mark();
             out.cuts.clear();
-            let probe = self.probe(c, &p); // PROBE
             match self.lay_candidate(c, &p, &now.runs(), built, out) {
                 // (not found on the cycle's path: searching again would offer it again every round)
                 Ok(_) if out.mark() == mark => cands.disabled.push(c),
@@ -852,7 +855,6 @@ impl TrackApi {
                     }
                 }
                 Err(stops) => {
-                    probe_log(&format!("REFUSED {probe} stops {stops:?}")); // PROBE
                     // Unlay speculative crossovers laid since the last closed cycle when `c` was on a piece predating
                     // them, so a crossover laid for a later-refused candidate is not left behind as an orphan.
                     let since = out.edges[mark_closed[3]..mark[3]].contains(&c.piece);
@@ -1519,32 +1521,3 @@ impl TrackApi {
 #[cfg(test)]
 #[path = "turns_tests.rs"]
 pub(in crate::track::wasm) mod turns_tests;
-
-#[wasm_bindgen] // PROBE
-extern "C" {
-    #[wasm_bindgen(js_namespace = console, js_name = log)]
-    fn js_log(s: &str);
-}
-fn probe_log(s: &str) {
-    if cfg!(target_arch = "wasm32") { js_log(s) } else { eprintln!("{s}") }
-}
-impl TrackApi {
-    fn probe(&self, c: Candidate, cy: &Proposal) -> String {
-        let net = &self.w.net;
-        let all: Vec<PathEntry> = cy.cycle.runs.iter().flatten().copied().collect();
-        let Some(i) = crossing_at(net, &all, c) else { return "not crossed".into() };
-        let (p, q) = (all[i], all[(i + 1) % all.len()]);
-        let st = net.path_nodes(p).1;
-        if c.at_node(net).is_some() { return format!("at a node {st}"); }
-        if !reverses(p, q) { return format!("lane change piece {}", c.piece); }
-        if c.past_stop() { return format!("past the stop {st}"); }
-        let recs = &net.edge_recs[path_edge(p) as usize];
-        let (sp, sq) = (recs.slot_of(path_key(p)).unwrap() as usize, recs.slot_of(path_key(q)).unwrap() as usize);
-        let need = TurnNeed::at(net, st, path_edge(p), path_dir(p), sp, sq);
-        let k = [path_key(p), path_key(q)];
-        let facing = [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
-        let old = net.turn_room(st, need.edge, need.dir_in, [sp, sq]);
-        format!("arrival {st} edge {} dir {} slots {sp},{sq} facing {facing} NEW {} old walk {} mate {} split {}", need.edge, need.dir_in,
-            net.turn_has_spot(&need, facing), old.walk, old.mate[!facing as usize], !facing && !need.is_terminal && old.split)
-    }
-}

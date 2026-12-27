@@ -662,6 +662,8 @@ fn t6934_platform_filled_part_offers_no_through_crossover() {
 
 /// T-6934 / T-7162: a new two-stop line on 2 one-way tracks whose end turnback has no room past the platform
 /// commits unrouted with the line broken and both stops kept (hops A->B and B->A each reach on their own track).
+/// T-7751: so does one whose double parts into two singles where a platform on one leaves no room between them, and the
+/// search offers no turn there.
 #[test]
 fn t6934_unrouted_new_line_no_turnback_room_refuses_no_room() {
     // 260 m piece with two 120 m end stations leaves only 20 m clear between platforms (14 m after reaches < xo_least).
@@ -674,6 +676,25 @@ fn t6934_unrouted_new_line_no_turnback_room_refuses_no_room() {
     assert_eq!(a.add_stop(l, st_b), 0, "{}", a.issues());
     assert!(a.line_broken(l), "new 2-stop line with no turnback room must commit broken");
     assert_eq!(a.line_stops(l), vec![st_a, st_b]);
+
+    use crate::track::wasm::{crossovers::turns::turns_tests::split_singles_scene, stubturn_tests::propose};
+    for platform in [false, true] {
+        let (mut a, w, e) = split_singles_scene([0, 0]);
+        if platform {
+            // 400 m from right past the split: what is left of the throat beyond it is too short for a crossover.
+            let leg = scenes::piece_near(&a, 400.0, -10.0);
+            assert_eq!(a.w.net.edge_tracks[leg as usize], 1);
+            assert_eq!(a.add_station_as(3, leg, 400.0, -10.0, 400, "S".into(), scenes::TEMPLATE_SINGLE, 1, 400.0, -20.0), 0, "{}", a.issues());
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        assert_eq!(propose(&a, &[w, e]).is_none(), platform, "a turn past the split is offered only where it fits");
+        a.set_auto_crossovers(true);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 1, 30.0, 180.0, 0, 0, "Split".into()), 0, "{}", a.issues());
+        assert_eq!([a.add_stop(l, w), a.add_stop(l, e)], [0, 0], "{}", a.issues());
+        assert_eq!(a.line_broken(l), platform);
+        assert_eq!(a.line_stops(l), vec![w, e]);
+    }
 }
 
 #[test]

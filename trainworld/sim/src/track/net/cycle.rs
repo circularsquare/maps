@@ -52,7 +52,7 @@ mod cut_off;
 pub use aims::{HopBounds, NewStop};
 use aims::{distance_to, end_turns, HopAim, Trip, AIM_SLACK};
 pub use opposed::OpposedJoint;
-pub use propose::{Candidate, Candidates, Place, Proposal};
+pub use propose::{Candidate, Candidates, Place, Proposal, StopTurn};
 use propose::{CandStep, MidPieces};
 
 /// Whether line `d` runs once (a closed loop that is one-way, with no run 1).
@@ -823,8 +823,8 @@ struct Pass<'a> {
     room: RefCell<HashMap<u32, f64>>,
     /// Each `(piece, w0_bits, w1_bits, lo_slot, hi_slot)`'s tight crossover room, m (`xo_room`), asked once.
     xo_room: RefCell<HashMap<(u32, u64, u64, usize, usize), f64>>,
-    /// Each `(station, piece, dir, slot_in, slot_out)`'s turnback room bound (`turn_room`), asked once.
-    turn_room: RefCell<HashMap<(u32, u32, u32, usize, usize), xo_room::TurnRoom>>,
+    /// Whether each turn `(station, piece, dir, slot_in, slot_out, facing)` has a spot (`turn_has_spot`), asked once.
+    turn_spot: RefCell<HashMap<(u32, u32, u32, usize, usize, bool), bool>>,
     /// Each `(node, piece end there, slots)`'s room for a crossover ending at the node, m (`join_room`), asked once.
     join_room: RefCell<HashMap<(u32, u32, [usize; 2]), f64>>,
     successors: RefCell<HashMap<PathEntry, Successors>>,
@@ -993,7 +993,7 @@ impl<'a> Pass<'a> {
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
             // The far turn reverses beyond the crossover, clear of the platform.
             out.extend(self.cands(parts, st, true, off).filter_map(|CandStep { q, s, mut cand, time, out_m }| {
-                let time = time?;
+                let time = time.filter(|_| !off.has_laid(self.net, st, &cand))?;
                 if !cand.past_stop() && !self.turn_fits(st, cand, false) {
                     if !self.any_room {
                         return None;

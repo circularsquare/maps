@@ -42,6 +42,13 @@ impl Candidate {
         Some(if low { (n, self.piece << 1, [self.a_key, self.b_key]) } else { (n, self.piece << 1 | 1, [self.b_key, self.a_key]) })
     }
 
+    /// The turn this is where a train arriving on `p` reverses over it; None where it arrives at no stop's track.
+    pub(crate) fn turn_at(&self, net: &Network, p: PathEntry) -> Option<StopTurn> {
+        let station = net.path_nodes(p).1;
+        (net.platform_len(station) > 0).then(|| net.arrive_side(p)).flatten()
+            .map(|side| StopTurn { station, side, keys: [self.a_key, self.b_key], past_stop: self.past_stop() })
+    }
+
     /// Two candidates cannot both be laid: they overlap on one track, unless together they are a scissors (the same two
     /// tracks, diagonals the other way round, the same span).
     pub fn collides(&self, o: &Candidate) -> bool {
@@ -60,6 +67,16 @@ impl Candidate {
         }
         (self.s0_dm >= at).then(|| Self { piece: new_edge, part: self.part - c, s0_dm: self.s0_dm - at, s1_dm: self.s1_dm - at, ..self })
     }
+}
+
+/// A turn at a stop, known again once a laid crossover has split its piece: the station, the side trains arrive by, the keys
+/// of the candidate's tracks, and whether it is past the stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StopTurn {
+    pub station: u32,
+    pub side: u8,
+    pub keys: [u8; 2],
+    pub past_stop: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -91,6 +108,8 @@ impl MidPieces {
 #[derive(Clone, Debug, Default)]
 pub struct Candidates {
     pub disabled: Vec<Candidate>,
+    /// Turns with a crossover laid for them already: another along the throat would serve them no better.
+    pub laid_for: Vec<StopTurn>,
     pub mid: MidPieces,
     /// Keep crossovers whose tightest S exceeds `room`, marked `short`, to diagnose a refusal.
     pub any_room: bool,
@@ -105,6 +124,10 @@ impl Candidates {
 
     pub fn own_track() -> Self {
         Self { mid: MidPieces::Only(Vec::new()), ..Self::default() }
+    }
+
+    pub(super) fn has_laid(&self, net: &Network, p: PathEntry, cand: &Candidate) -> bool {
+        !self.laid_for.is_empty() && cand.turn_at(net, p).is_some_and(|t| self.laid_for.contains(&t))
     }
 }
 
@@ -307,21 +330,17 @@ impl<'a> Pass<'a> {
         out
     }
 
-    /// Whether a non-far reversing candidate `cand` arriving on `p` passes `Network::turn_room` (memoised per pass).
+    /// Whether the placer has a spot for reversing candidate `cand`, on the arrival side of where `p` arrives
+    /// (`Network::turn_has_spot`, memoised per pass).
     pub(super) fn turn_fits(&self, p: PathEntry, cand: Candidate, facing: bool) -> bool {
         let net = self.net;
-        let (e, dir) = (path_edge(p), path_dir(p));
-        let k_in = path_key(p);
+        let (e, k_in) = (path_edge(p), path_key(p));
         let k_out = if cand.a_key == k_in { cand.b_key } else { cand.a_key };
         let recs = &net.edge_recs[e as usize];
         let (Some(s_in), Some(s_out)) = (recs.slot_of(k_in), recs.slot_of(k_out)) else { return false };
-        let station = net.path_nodes(p).1;
-        let key = (station, e, dir, s_in as usize, s_out as usize);
-        let tr = *self.turn_room.borrow_mut().entry(key).or_insert_with(|| {
-            net.turn_room(station, e, dir, [s_in as usize, s_out as usize])
-        });
-        let terminal = net.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
-        tr.fits(facing, terminal)
+        let need = TurnNeed::at(net, net.path_nodes(p).1, e, path_dir(p), s_in as usize, s_out as usize);
+        let key = (need.station, e, need.dir_in, need.slot_in, need.slot_out, facing);
+        *self.turn_spot.borrow_mut().entry(key).or_insert_with(|| net.turn_has_spot(&need, facing))
     }
 
     /// The outward diagonal puts the train on the leaving track before it reverses.
@@ -408,6 +427,9 @@ impl<'a> Pass<'a> {
                 .and_then(|t| crate::track::runs::stand_on(net, stand, node, side, t)).is_some())
             .filter_map(|CandStep { q, s, cand: c, .. }| {
                 let mut cand = Candidate { a_key: c.b_key, b_key: c.a_key, ..c };
+                if off.has_laid(net, st, &cand) {
+                    return None;
+                }
                 if !self.turn_fits(st, cand, true) {
                     if !self.any_room {
                         return None;
@@ -457,7 +479,7 @@ impl<'a> Pass<'a> {
             }
             // (of two that collide, the one whose cycle without it is cheaper goes, each judged by one pass)
             let mut without = |x: Candidate| {
-                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), mid: off.mid.clone(), any_room: off.any_room, not_partway: off.not_partway };
+                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), ..off.clone() };
                 self.with_cands(starts, &o, ub)
             };
             let (fa, fb) = (without(a), without(b));

@@ -55,7 +55,7 @@ impl<'a> Pass<'a> {
             shunt_m,
             room: RefCell::default(),
             xo_room: RefCell::default(),
-            turn_room: RefCell::default(),
+            turn_spot: RefCell::default(),
             join_room: RefCell::default(),
             successors: RefCell::default(),
             cap: 0,

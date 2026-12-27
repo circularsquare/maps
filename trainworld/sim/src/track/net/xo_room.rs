@@ -1,4 +1,4 @@
-//! Placer-shared crossover room checks (`Network::xo_room`, `Network::xo_least`, `Network::turn_room`) and the
+//! Where a crossover fits (`Network::xo_room`, `Network::spot_on_piece`, `Network::turn_has_spot`) and the
 //! platform/span/throat queries both the proposer (`net/propose.rs`) and placer (`wasm/crossovers.rs`, `wasm/turns.rs`)
 //! call.
 
@@ -14,21 +14,6 @@ pub(in crate::track) struct ThroatStep {
     pub entry: PathEntry,
     pub far_node: u32,
     pub slots: [usize; 2],
-}
-
-/// Upper bound on whether `lay_turn` can place a non-far turnback crossover for `(station, edge, dir_in, slots)`.
-#[derive(Clone, Copy, Debug, Default)]
-pub(in crate::track) struct TurnRoom {
-    pub walk: bool,
-    pub mate: [bool; 2],
-    pub split: bool,
-}
-
-impl TurnRoom {
-    /// Whether `lay_turn` can fit a non-far turnback with `facing` at a station whose Terminal upgrade is `terminal`.
-    pub(in crate::track) fn fits(self, facing: bool, terminal: bool) -> bool {
-        self.walk || self.mate[!facing as usize] || (!facing && !terminal && self.split)
-    }
 }
 
 /// How far (m) a split point's projected chainage may stray from where it was asked for and still count as not snapped.
@@ -670,81 +655,6 @@ impl Network {
         let obs = self.anchor_obstacle(step.edge, step.start_s, step.fwd, station, Some(step.slots), fit, View::Planned);
         let window = if step.fwd { (step.start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), step.start_s) };
         (window, obs)
-    }
-
-    fn turn_walk_fits(&self, station: u32, edge: u32, start_s: f64, fwd: bool, slots: [usize; 2], dist: f64, leg: usize, seen: &mut Vec<u32>) -> bool {
-        let len = self.edge_len[edge as usize];
-        if self.edge_tracks[edge as usize] < 2 || !(0.0..=len).contains(&start_s) {
-            return false;
-        }
-        let host = self.is_crossover_host(edge);
-        let step = WalkStep { edge, start_s, fwd, slots, dist, host };
-        let (window, obs) = self.turn_step_window(&step, station, Fit::Tight);
-        if (!host && self.xo_fits(edge, window, slots)) || self.stretch_spot(&step, window, Fit::Tight, None, None).is_some() {
-            return true;
-        }
-        if obs.is_some() {
-            return false;
-        }
-        let next_dist = dist + if fwd { len - start_s } else { start_s };
-        if next_dist > THROAT_MAX_M + 1e-6 || leg + 1 >= WALK_LEGS {
-            return false;
-        }
-        for (oe, ow, nslots) in any_steps(self, edge, fwd as u32, slots) {
-            if seen.contains(&oe) {
-                continue;
-            }
-            seen.push(oe);
-            let nfwd = ow == 0;
-            let nstart_s = if nfwd { 0.0 } else { self.edge_len[oe as usize] };
-            let ok = self.turn_walk_fits(station, oe, nstart_s, nfwd, nslots, next_dist, leg + 1, seen);
-            seen.pop();
-            if ok {
-                return true;
-            }
-        }
-        false
-    }
-
-    /// Placer-shared upper bound on whether `lay_turn` can place a non-far turnback crossover for a train arriving at
-    /// `station` on piece `e` in `dir_in`, switching between `slots[0]` and `slots[1]`.
-    pub(in crate::track) fn turn_room(&self, station: u32, e: u32, dir_in: u32, slots: [usize; 2]) -> TurnRoom {
-        let Some((start_s, fwd)) = self.arrival_side(station, e, dir_in) else {
-            return TurnRoom::default();
-        };
-        let mate_for = |f: bool| {
-            self.throat_walk(station, e, start_s, fwd, slots, None, View::Planned, |branch| {
-                let last = branch.last()?;
-                let (x, mid_e, ..) = self.crossover_at_node_info(
-                    last.far_node,
-                    path_edge(last.entry),
-                    u32::from(path_dir(last.entry) == 0),
-                    last.slots,
-                    Some(f),
-                    View::Planned,
-                )?;
-                self.crossover_stretch(x).is_some_and(|st| st.edge == mid_e).then_some(())
-            })
-            .is_some()
-        };
-        let mate = [mate_for(false), mate_for(true)];
-        let mut seen = vec![e];
-        let walk = self.turn_walk_fits(station, e, start_s, fwd, slots, 0.0, 0, &mut seen);
-        let mut last: Option<WalkStep> = None;
-        self.walk_turnback_side::<()>(e, start_s, fwd, slots, Walk::Throat, |st| {
-            if self.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), Fit::Tight, View::Planned).is_some() {
-                last = None;
-                WalkAction::Stop
-            } else {
-                last = Some(st);
-                WalkAction::Continue
-            }
-        });
-        let split = last.is_some_and(|st| {
-            let walked = st.dist + if st.fwd { self.edge_len[st.edge as usize] - st.start_s } else { st.start_s };
-            THROAT_MAX_M - walked > 0.0 && !split_pairs(self, st.edge, st.fwd as u32, st.slots, None).is_empty()
-        });
-        TurnRoom { walk, mate, split }
     }
 
     /// Validate one split point `s` on piece `e`: `SPLIT_ROOM` from both ends, post-snap chainage within
