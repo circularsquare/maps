@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8015 [P3] {L:checks} One read for a line or station, framed pictures (2026-12-27): closed without code: done. On master (288fb451d): one read for a line or station by number or name, pictures framed on a place; tried in a real game, t3556-play passes..
+- T-7732 [P3] {L:small-fixes} Account panel says Sign in, not Logged in (2026-12-27): Signing in has one wording across the game: the account panel, the saved games hover and the privacy page say signed in, and the two panels share their lines. Close check (Neon): done.
 - T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2) (2026-12-27): closed without code: done. H1 on 12-25, H2 and H3 with the long trips switch (b9808a32b, rows 1996bff4d): places get visitors by one rule from all hotel rooms. Arrivals inside a zone are T-7840..
 - T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow (2026-12-27): closed without code: done with the long trips switch. On master: code b9808a32b, rows 1996bff4d (freeze 20261227-104222). Smoke 35 of 35, 12,226,116 rail trips a day on the real save; market_check, longtrip_fit, t1148, t1177 and held saves clean..
 - T-7955 [P3] {L:demand-ideas} In China, richer places get more long trips (2026-12-27): closed without code: done with the long trips switch. On master: code b9808a32b, rows 1996bff4d (freeze 20261227-104222). Smoke 35 of 35, 12,226,116 rail trips a day on the real save; market_check, longtrip_fit, t1148, t1177 and held saves clean..

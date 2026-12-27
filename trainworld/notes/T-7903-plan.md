@@ -101,7 +101,7 @@ Files: `app/src/workers/clockState.ts#cs` (`edited`, new), `app/src/workers/cloc
 
 ## Landing 4 (part 1, and framing from part 4)
 
-Now T-8015, smaller: notes/T-8015-plan.md. A week after it lands, count again with the script that plan names.
+On master as T-8015 (288fb451d); its plan is notes/T-8015-plan.md.
 
 ## Landing 5: settled includes the lines' lanes. About 40 min, codex or Opus
 Files: `app/src/workers/linePlaces.ts#askPlaces`, `app/src/workers/clock.worker.ts#placesCame`, `app/src/workers/clockMain.ts`,
