@@ -475,16 +475,16 @@ impl TrackApi {
 
     /// T-817: the design speed of routes after this, km/h: their curves are laid out for it, up to
     /// `design_radius(kmh)`, and so are corners a reshape or node drag moves or adds (T-1898).
-    /// Clamped to `DESIGN_MIN_KMH`..320 (T-3121: any speed, below 160 too, curves as tight as it
-    /// allows); 160 is the drawing tool as before.
+    /// Clamped to `DESIGN_MIN_KMH`..`DESIGN_GUARD_KMH` (T-3121: any speed, below 160 too, curves as
+    /// tight as it allows); 160 is the drawing tool as before.
     pub fn set_design_speed(&mut self, kmh: f64) {
         let kmh = design_kmh(kmh);
         self.route_cap = design_radius(kmh);
         self.route_kmh = kmh;
     }
 
-    /// T-3169: the flyover target max speed of routes after this, km/h, clamped as the design
-    /// speed is: a real flyover's crossing leg takes no curve under its radius where it has the
+    /// T-3169: the flyover target max speed of routes after this, km/h, clamped to
+    /// `DESIGN_MIN_KMH`..320:a real flyover's crossing leg takes no curve under its radius where it has the
     /// room, and falls back to a tighter one where it has not (`flyover::lay_flyover`).
     pub fn set_flyover_speed(&mut self, kmh: f64) {
         let kmh = if kmh.is_finite() { kmh.clamp(DESIGN_MIN_KMH, DESIGN_SPEEDS[DESIGN_SPEEDS.len() - 1]) } else { FLYOVER_KMH };

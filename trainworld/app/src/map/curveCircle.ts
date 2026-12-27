@@ -6,9 +6,34 @@ import { kAtY } from "./geo";
 import { placeAt } from "./screenPlace";
 
 /**
- * Where to draw a preview's circle: `arc` is centre x, y (local units), ground radius m, 0 (the
- * stride of `verts`, so the anchor shift treats it alike). Screen centre and radius in px, the
- * radius measured east of the centre. Null without an arc.
+ * The radius in local units of a preview's circle, NaN without one. `arc` is its centre x, y (local units), ground
+ * radius m, 0 (the stride of `verts`, so the anchor shift treats it alike), and the preview's first vertex is on it
+ * (`leaveOf`). Measured between the two: a wide circle's centre lies far north or south of the track, where a ground
+ * metre is another length.
+ */
+function arcRadius(arc: ArrayLike<number> | undefined, verts: ArrayLike<number>): number {
+  return arc && arc.length >= 3 && arc[2] > 0 && verts.length >= 2 ? Math.hypot(verts[0] - arc[0], verts[1] - arc[1]) : NaN;
+}
+
+/** a circle this wide, px, bends under a pixel across a screen */
+const STRAIGHT_PX = 1e6;
+
+/** Where to draw a preview's circle: screen centre and radius in px. Null without one, or where it would look straight. */
+export function arcOnScreen(
+  arc: ArrayLike<number> | undefined,
+  verts: ArrayLike<number>,
+  screen: (lx: number, ly: number) => [number, number],
+): { x: number; y: number; r: number } | null {
+  if (!(arcRadius(arc, verts) > 0)) return null;
+  const [x, y] = screen(arc![0], arc![1]);
+  const [sx, sy] = screen(verts[0], verts[1]);
+  const r = Math.hypot(sx - x, sy - y);
+  return r < STRAIGHT_PX ? { x, y, r } : null;
+}
+
+/**
+ * Where to draw a small circle round a point: `arc` is its x, y (local units), ground radius m. Screen centre and
+ * radius in px, the radius measured east of the centre. Null without a radius.
  */
 export function circleOnScreen(
   arc: ArrayLike<number> | undefined,
@@ -36,8 +61,6 @@ export function endHeading(
   verts: ArrayLike<number>,
   pts: ArrayLike<number>,
   arc: ArrayLike<number> | undefined,
-  toLngLat: (lx: number, ly: number) => [number, number],
-  toLocal: (lng: number, lat: number) => [number, number],
   speeds?: ArrayLike<number>,
 ): { x: number; y: number; ux: number; uy: number } | null {
   if (verts.length < 8 || pts.length < 6) return null;
@@ -61,13 +84,10 @@ export function endHeading(
   const l = Math.hypot(ux, uy);
   if (!(l > 1e-6)) return null;
   ux /= l; uy /= l;
-  if (arc && arc.length >= 3 && arc[2] > 0) {
-    const [lng, lat] = toLngLat(arc[0], arc[1]);
-    const dLng = ((arc[2] / (EARTH_R * Math.cos((lat * Math.PI) / 180))) * 180) / Math.PI;
-    const [ex, ey] = toLocal(lng + dLng, lat);
-    const r = Math.hypot(ex - arc[0], ey - arc[1]);
-    const rx = x - arc[0], ry = y - arc[1], d = Math.hypot(rx, ry);
-    if (r > 0 && Math.abs(d - r) < 0.005 * r) {
+  const r = arcRadius(arc, verts);
+  if (r > 0) {
+    const rx = x - arc![0], ry = y - arc![1], d = Math.hypot(rx, ry);
+    if (Math.abs(d - r) < 0.005 * r) {
       let tx = -ry / d, ty = rx / d;
       if (tx * ux + ty * uy < 0) tx = -tx, ty = -ty;
       ux = tx; uy = ty;

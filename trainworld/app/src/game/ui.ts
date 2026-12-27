@@ -643,18 +643,22 @@ export const snapRoads = signal(saved.build?.roads === true && saved.build?.snap
 // T-3046: the two snaps exclude each other in the bar; a save holding both keeps the real network
 export const snapBeside = signal(saved.build?.beside === true && saved.build?.snap !== true);
 /** T-817: the speed the track tool lays curves out for, km/h (`TrackApi::set_design_speed`): T-3121,
- * any speed from DESIGN_MIN to DESIGN_MAX, typed in or stepped through DESIGN_SPEEDS. */
+ * any speed from DESIGN_MIN up, typed in or stepped through DESIGN_SPEEDS. */
 export const DESIGN_SPEEDS = [20, 40, 60, 80, 100, 120, 140, 160, 200, 250, 320] as const;
-export const DESIGN_MIN = 20, DESIGN_MAX = 320;
+export const DESIGN_MIN = 20;
+// a guard on the numbers, far past any speed a player means (`DESIGN_GUARD_KMH` in the sim)
+export const DESIGN_GUARD = 1_000_000;
+// a flyover's legs grow with its speed
+export const FLYOVER_MAX = 320;
 export type DesignSpeed = number;
-export const clampDesign = (kmh: number): number => (Number.isFinite(kmh) ? Math.round(Math.max(DESIGN_MIN, Math.min(DESIGN_MAX, kmh)) * 1000) / 1000 : TRACK_SPECS.regular.vCapKmh);
+export const clampDesign = (kmh: number, max: number): number => (Number.isFinite(kmh) ? Math.round(Math.max(DESIGN_MIN, Math.min(max, kmh)) * 1000) / 1000 : TRACK_SPECS.regular.vCapKmh);
 const designKind = (row: typeof initial) => row.plain ? TRACK_SPECS.tram : row.kind;
 const defaultDesign = designKind(initial).vCapKmh;
-export const designSpeed = signal<DesignSpeed>(typeof saved.build?.design === "number" ? clampDesign(saved.build.design) : defaultDesign);
+export const designSpeed = signal<DesignSpeed>(typeof saved.build?.design === "number" ? clampDesign(saved.build.design, DESIGN_GUARD) : defaultDesign);
 /** T-3169: the speed real flyovers' crossing legs are laid out for where they have the room, km/h
  * (`TrackApi::set_flyover_speed`; the sim's FLYOVER_KMH before one is set), stepped as the design speed. */
 export const FLYOVER_SPEED = 80;
-export const flyoverSpeed = signal<DesignSpeed>(typeof saved.build?.fly === "number" ? clampDesign(saved.build.fly) : FLYOVER_SPEED);
+export const flyoverSpeed = signal<DesignSpeed>(typeof saved.build?.fly === "number" ? clampDesign(saved.build.fly, FLYOVER_MAX) : FLYOVER_SPEED);
 /** T-4865: centre-to-centre spacing between parallel tracks, m (`TrackApi::set_track_spacing`), 4 to 20 m. */
 export const TRACK_SPACING_DEFAULT = 4;
 export const TRACK_SPACING_MIN = 4, TRACK_SPACING_MAX = 20;

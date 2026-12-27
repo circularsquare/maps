@@ -24,7 +24,7 @@ import { edgesNear } from "./snapIndex";
 import { screenRatio } from "./graphicsInfo";
 import { boxVisibility } from "./strokeLod";
 import { localCamera, viewPlanes } from "./gl";
-import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
+import { arcOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { keepKids, placeAt, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
 import { STATION_KINDS } from "../game/modes";
@@ -37,7 +37,7 @@ import { freeGhost, freeHint, freeStarted } from "./stationFree";
 import type { Tools } from "./tools";
 
 export function curveCircle(tk: Tools, pv: PreviewAnswer | null) {
-  const c = circleOnScreen(pv?.arc, (x, y) => tk.screen(x, y), toLngLat, toLocal);
+  const c = pv ? arcOnScreen(pv.arc, pv.verts, (x, y) => tk.screen(x, y)) : null;
   if (!c) {
     if (tk.circle) tk.circle.style.display = "none";
     return;
@@ -51,7 +51,7 @@ export function curveCircle(tk: Tools, pv: PreviewAnswer | null) {
 
 export function curveTangent(tk: Tools, pv: PreviewAnswer | null) {
   const straightFromFree = tk.start?.end.kind === "free" && !(pv?.arc && pv.arc.length >= 3 && pv.arc[2] > 0);
-  const h = pv && !straightFromFree ? endHeading(pv.verts, pv.pts, pv.arc, toLngLat, toLocal, pv.speeds) : null;
+  const h = pv && !straightFromFree ? endHeading(pv.verts, pv.pts, pv.arc, pv.speeds) : null;
   if (!h) {
     if (tk.tangent) tk.tangent.style.display = "none";
     return;

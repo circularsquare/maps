@@ -214,7 +214,7 @@ function goOn(tk: Tools, from: Placed, end: RouteEnd, s: Snap, rc: RealClick, sc
   const st = placedAt(end, ex, ey, rc?.kind === "route" ? rc.route.last : snapping.peek() ? tk.real.ring(e.point.x, e.point.y) : null);
   st.beside = by?.edge ?? null; // a run beside track carries on beside it
   // T-4210: the heading the ghost from the click took, so nothing jumps as the answer lands
-  const eh = !ow?.dir && p ? endHeading(p.verts, p.pts, p.arc, toLngLat, toLocal, p.speeds) : null;
+  const eh = !ow?.dir && p ? endHeading(p.verts, p.pts, p.arc, p.speeds) : null;
   st.dir = ow?.dir ?? (eh ? [eh.ux, eh.uy] : undefined);
   st.z = ow?.z;
   tk.start = st;
@@ -486,7 +486,7 @@ export function clickAhead(tk: Tools, p: PreviewAnswer | null, s: Snap, chain: b
   tk.bent = null;
   // the heading the next start takes (segmentClick), so the ghost keeps its shape when the answer lands: the laid
   // segment's end (the track model's own), else the answer's or the ghost's as shown
-  const eh = laid ? { ux: laid.end[0], uy: laid.end[1] } : (q ?? shown) ? endHeading((q ?? shown)!.verts, (q ?? shown)!.pts, (q ?? shown)!.arc, toLngLat, toLocal, (q ?? shown)!.speeds) : null;
+  const eh = laid ? { ux: laid.end[0], uy: laid.end[1] } : (q ?? shown) ? endHeading((q ?? shown)!.verts, (q ?? shown)!.pts, (q ?? shown)!.arc, (q ?? shown)!.speeds) : null;
   const { lx, ly } = s, [lng, lat] = toLngLat(lx, ly);
   tk.clicked = { onward: chain ? { lx, ly, lng, lat, dir: eh ? [eh.ux, eh.uy] : undefined, z: heightOf(tk, tk.endOf(s), lx, ly) } : null };
   drawOnward(tk);

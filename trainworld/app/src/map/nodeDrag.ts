@@ -22,7 +22,7 @@ import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import { handleRule, MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
 import { drawTangent, endHeading } from "./curveCircle";
-import { toLngLat, toLocal } from "./geo";
+import { toLocal } from "./geo";
 import { live } from "./live";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
 import { previewStrokes } from "./trackStrokes";
@@ -257,14 +257,14 @@ export class NodeDrag {
     if (d && pv && w) {
       const es = w.edges.filter((e) => e.a === d.node || e.b === d.node);
       if (es.length === 1 && pv.verts.length >= 8 && pv.pts.length >= 6) {
-        if (es[0].b === d.node) h = endHeading(pv.verts, pv.pts, pv.arc, toLngLat, toLocal, pv.speeds);
+        if (es[0].b === d.node) h = endHeading(pv.verts, pv.pts, pv.arc, pv.speeds);
         else {
           // the node is the edge's first end: read the preview from the other way round
           const v: number[] = [], p: number[] = [];
           for (let i = pv.verts.length - 4; i >= 0; i -= 4) v.push(pv.verts[i], pv.verts[i + 1], pv.verts[i + 2], pv.verts[i + 3]);
           for (let i = pv.pts.length - 3; i >= 0; i -= 3) p.push(pv.pts[i], pv.pts[i + 1], pv.pts[i + 2]);
           const sp = pv.speeds ? Array.from(pv.speeds).reverse() : undefined;
-          h = endHeading(v, p, undefined, toLngLat, toLocal, sp);
+          h = endHeading(v, p, undefined, sp);
         }
       }
     }

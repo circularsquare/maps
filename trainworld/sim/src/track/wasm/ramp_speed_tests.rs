@@ -27,20 +27,39 @@ fn slowest_preview(a: &TrackApi) -> f64 {
 
 #[test]
 fn high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed() {
-    let mut a = api();
-    a.set_design_speed(320.0);
-    a.set_route_hsr(true);
-    let e = ends(&a, 0.0, 2000.0, 0, 1);
-    assert_eq!(a.preview_route(&e, &[], 2, false)[0], 1.0, "{}", a.issue_kinds());
-    assert!((slowest_preview(&a) - 320.0).abs() < 0.5, "{}", slowest_preview(&a));
-    assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
-    let (slow, ramps) = built(&a);
-    assert_eq!(ramps, vec![400]);
-    assert!((slow - 320.0).abs() < 1e-6, "{slow}");
-    let e0 = alive(&a)[0];
-    let spans: Vec<(f64, f64, f64)> = geom::ramp_spans(a.w.net.edge_vert(e0)).collect();
-    assert_eq!(spans.len(), 1);
-    assert!((spans[0].1 - spans[0].0 - 400.0).abs() < 1e-6, "{spans:?}");
+    // T-8009: a target over the track's top speed lays the same ramp
+    for kmh in [320.0, 1000.0] {
+        let mut a = api();
+        a.set_design_speed(kmh);
+        a.set_route_hsr(true);
+        let e = ends(&a, 0.0, 2000.0, 0, 1);
+        assert_eq!(a.preview_route(&e, &[], 2, false)[0], 1.0, "{}", a.issue_kinds());
+        assert!((slowest_preview(&a) - 320.0).abs() < 0.5, "{}", slowest_preview(&a));
+        assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+        let (slow, ramps) = built(&a);
+        assert_eq!(ramps, vec![400]);
+        assert!((slow - 320.0).abs() < 1e-6, "{slow}");
+        let e0 = alive(&a)[0];
+        let spans: Vec<(f64, f64, f64)> = geom::ramp_spans(a.w.net.edge_vert(e0)).collect();
+        assert_eq!(spans.len(), 1);
+        assert!((spans[0].1 - spans[0].0 - 400.0).abs() < 1e-6, "{spans:?}");
+    }
+    // the widest curve at one 45-degree corner between two legs of `leg` m
+    let widest = |kmh: f64, leg: f64| {
+        let mut a = api();
+        a.set_design_speed(kmh);
+        a.set_route_hsr(true);
+        let h = std::f64::consts::FRAC_PI_4;
+        let e = ends(&a, 0.0, leg + leg * h.cos(), 0, 0);
+        let e = [e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], leg * h.sin(), e[9]];
+        assert_eq!(a.add_route(&e, &[leg, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issue_kinds());
+        let es = alive(&a);
+        es.iter().flat_map(|&e| a.w.net.edge_pieces(e)).filter(|p| p.k != 0.0).map(|p| p.ground_radius()).fold(0.0, f64::max)
+    };
+    let (long, longer) = (widest(320.0, 20_000.0), widest(1000.0, 20_000.0));
+    assert!(longer > long + 1000.0, "long legs: {long} m at 320, {longer} m at 1000");
+    let (short, same) = (widest(320.0, 1000.0), widest(1000.0, 1000.0));
+    assert!((same - short).abs() < 1e-6, "short legs: {short} m at 320, {same} m at 1000");
 }
 
 #[test]

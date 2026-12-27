@@ -165,14 +165,14 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   and **track reach** there. Closing Advanced leaves the settings in effect. The browser remembers whether it is open
   (`build.advanced`), closed at first. **Target max speed** (hover "Attempt to draw
   track straight enough to reach this speed."), a stepper through 20, 40, 60, 80, 100, 120, 140, 160,
-  200, 250 and 320 km/h whose value can be clicked and typed in the shown unit, any speed from 20 to
-  320 km/h (a step from a typed speed goes to the next step past it; a stepped speed shows to the
+  200, 250 and 320 km/h whose value can be clicked and typed in the shown unit, any speed from 20
+  km/h up (T-8009; a step from a typed speed goes to the next step past it; a stepped speed shows to the
   nearest 5, a typed one as typed) [T-3121], 160 by default, its box fitting "320 km/h";
   higher lays the curves of newly drawn track wider and lower
   tighter, [track-and-service.md](track-and-service.md) 6.1 [T-817, T-1127, T-3121]; picking High speed sets it to 320
   (it can still be stepped down) and picking Regular again puts back the speed from before [T-817].
   Then **Flyover target max speed** (hover "Attempt to build new flyovers with curves wide enough to
-  reach this speed. Faster flyovers take more room."), the same stepper, 80 km/h by default
+  reach this speed. Faster flyovers take more room."), the same stepper stopping at 320, 80 km/h by default
   (`build.fly`): the speed an automatic flyover's crossing leg is laid out for where it has the room,
   never over the target max speed ([track-and-service.md](track-and-service.md) 6.1 "Flyovers") [T-3169].
   The second row of Advanced starts with the **ramp switch** (track humping over a line seen side on; hover
@@ -373,7 +373,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   drawn, the tag says so and a click is refused, so a run left open in one city never lays track to
   the next one the player pans to (real routes, T-727, are not capped) [T-1020]. While
   placing, the circle the segment's curve lies on is drawn faint grey (red when refused)
-  [`map/curveCircle.ts`]; none for a straight segment. A dotted line as faint as the circle runs on 120
+  [`map/curveCircle.ts`]; none for a straight segment, or for a circle so wide it would look straight [T-8009]. A dotted line as faint as the circle runs on 120
   px from the segment's end the way it arrives there, where a straight drawn on from that end would
   go; a straight segment has one too [T-1895], except one from a start on open ground, whose
   line on would only continue it [T-2008]. A click beyond the 1,796 m circle gets that

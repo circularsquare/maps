@@ -19,7 +19,7 @@ import { defaultWayFor } from "../game/trackShare";
 import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, display, flyoverSpeed, inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, stationTrack, TRACK_SPACINGS, trackSpacing, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_GUARD, DESIGN_SPEEDS, designSpeed, display, FLYOVER_MAX, flyoverSpeed,inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, stationTrack, TRACK_SPACINGS, trackSpacing, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -65,10 +65,10 @@ const speedShown = (v: number) => speed(v, (DESIGN_SPEEDS as readonly number[]).
 
 /** A target speed's stepper, its value typed in the shown unit (T-3121): the design speed, or the
  * flyover target max speed (T-3169). */
-function SpeedStepper({ sig = designSpeed, label = t("toolBar.targetSpeedLabel") }: { sig?: Signal<number>; label?: string }) {
+function SpeedStepper({ sig = designSpeed, max = DESIGN_GUARD, label = t("toolBar.targetSpeedLabel") }: { sig?: Signal<number>; max?: number; label?: string }) {
   const v = sig.value;
   return <Stepper value={speedShown(v)} wide label={label} onStep={(s) => stepSpeed(sig, s)}
-    type={{ text: String(Math.round(kmhToShown(v))), set: (n) => { sig.value = clampDesign(kmhFromShown(n)); } }} />;
+    type={{ text: String(Math.round(kmhToShown(v))), set: (n) => { sig.value = clampDesign(kmhFromShown(n), max); } }} />;
 }
 
 /** T-5160: once the player steps the station bar's track count by hand, picking wide track in the track bar stops updating it. */
@@ -160,7 +160,7 @@ function AdvancedSettings({ plain }: { plain: boolean }) {
         <TargetSpeed />
         <span class="tb-speed">
           <span data-tip={t("toolBar.flyoverSpeedTip")}>{t("toolBar.flyoverSpeed")}</span>
-          <SpeedStepper sig={flyoverSpeed} label={t("toolBar.flyoverSpeedLabel")} />
+          <SpeedStepper sig={flyoverSpeed} max={FLYOVER_MAX} label={t("toolBar.flyoverSpeedLabel")} />
         </span>
       </div>}
       <div class="tb-row">

@@ -57,8 +57,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   radius the straight is nil, so the shape grows out of the arc without a jump. **The design
   radius** (T-817) follows the Build tab's target max speed: the smallest whole-metre radius for it at
   a_lat (below), 1,796 m at 160 km/h (the default and the auto cap), 2,806 at 200, 4,385 at 250,
-  7,183 at 320; any speed from 20 to 320 km/h (T-3121), so 253 m at 60 and 29 m at 20, never under
-  the track kind's smallest radius (`design_radius`, `TrackApi::set_design_speed`, `DESIGN_MIN_KMH`).
+  7,183 at 320; any speed from 20 km/h up (T-3121, T-8009; `DESIGN_GUARD_KMH` only guards the
+  numbers), so 253 m at 60 and 29 m at 20, never under the track kind's smallest radius
+  (`design_radius`, `TrackApi::set_design_speed`, `DESIGN_MIN_KMH`), and never wider than the track
+  on both sides of a corner leaves room for.
   It also sizes the lead-in curves of a drawn segment (`lead_in_capped`). Above 160, a corner the
   tool makes or the player clicks whose curve comes out wider than 1,796 m gets that radius set (T-3421), since an auto radius is
   always capped at 1,796 m; under 160, every auto corner of the route, clicked ones too, gets the

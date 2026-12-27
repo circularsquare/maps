@@ -20,7 +20,7 @@ assert.ok(ordinary.flags.every(f=>f===F_BLUEPRINT),'ordinary blueprint preview s
 assert.throws(()=>strokesFromPreview(points,false,new Float32Array([160]),true),/length mismatch/);
 assert.deepEqual(points,original,'previews do not mutate source geometry');
 // T-418: a tangent route's circle, `arc` = centre x, y (local), ground radius m, 0
-const {circleOnScreen}=await loadApp('src/map/curveCircle.ts');
+const {circleOnScreen,arcOnScreen}=await loadApp('src/map/curveCircle.ts');
 // a plain frame: 1 local unit = 1 screen px, lng/lat in metres scaled about lat 0
 const perDeg=6371008.8*Math.PI/180;
 const scr=(x,y)=>[x,y],toLL=(x,y)=>[x/perDeg,y/perDeg],toLoc=(lng,lat)=>[lng*perDeg,lat*perDeg];
@@ -28,4 +28,9 @@ const c=circleOnScreen(new Float64Array([100,50,300,0]),scr,toLL,toLoc);
 assert.ok(c&&c.x===100&&c.y===50&&Math.abs(c.r-300)<0.01,'the circle is centred on the arc centre with its ground radius: '+JSON.stringify(c));
 assert.equal(circleOnScreen(undefined,scr,toLL,toLoc),null,'no arc, no circle');
 assert.equal(circleOnScreen(new Float64Array([1,2,0,0]),scr,toLL,toLoc),null,'a straight has no circle');
+// T-8009: a 70 km radius at 60 degrees north is 140 km of local units; the circle goes through the arc's start,
+// however far north its centre lies, and one too wide to bend on screen is not drawn
+const wide=arcOnScreen(new Float64Array([0,140000,70000,0]),new Float64Array([0,0,0,0]),scr);
+assert.ok(wide&&wide.r===140000&&Math.hypot(0-wide.x,0-wide.y)===wide.r,'the start lies on the circle: '+JSON.stringify(wide));
+assert.equal(arcOnScreen(new Float64Array([0,2e8,7e10,0]),new Float64Array([0,0,0,0]),scr),null,'a circle that looks straight');
 console.log('T-145 preview contract checks passed: exact speed/level alignment, solid-only placement flag, invalid override, blueprint preservation, malformed-array refusal and the T-418 curve circle.');

@@ -794,7 +794,7 @@ pub(super) fn tangent_arc(x: f64, y: f64, level: Lv, level_to: Lv, dir: f64, to:
 
 /// A design speed as the drawing tool takes it, km/h (`set_design_speed`).
 pub(super) fn design_kmh(kmh: f64) -> f64 {
-    if kmh.is_finite() { kmh.clamp(DESIGN_MIN_KMH, DESIGN_SPEEDS[DESIGN_SPEEDS.len() - 1]) } else { DESIGN_SPEEDS[0] }
+    if kmh.is_finite() { kmh.clamp(DESIGN_MIN_KMH, DESIGN_GUARD_KMH) } else { DESIGN_SPEEDS[0] }
 }
 
 /// T-4210: the track tool's ghost of a tangent segment (`route_op_as` with tangent drawing, no corners clicked, a free
