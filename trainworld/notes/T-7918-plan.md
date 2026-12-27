@@ -101,6 +101,8 @@ The `s.loading && city === BESIDE` skip in cityBubbles.test.ts, `BusyTag`'s and 
 **Player text:** none new. Shown in more places, all reused: "Terrain could not load", "Downloading terrain…", "Loading map…", "Trips recalculate when you unpause", "Loading {name}…", "Calculating trips in {name}…", "Updating the network", "Drawing the network", "calculating trips…", the base map note.
 **Changelog**, landing 1, two items: "nearby cities show their bubbles while a save loads", "line widths in traffic show sooner when a save opens". Landing 2: none.
 
+T-7920 also edits demandViews.ts, cityBubbles.test.ts, demand-runtime.md and loading.ts (other functions): one after the other, any order.
+
 ## Production files
 
 Landing 1 (Opus or Astra, about an hour with its run; a wrong condition fails without a sound):
@@ -110,5 +112,3 @@ Landing 1 (Opus or Astra, about an hour with its run; a wrong condition fails wi
 - `trainworld/docs/demand-runtime.md`, `trainworld/docs/ui-demand-views.md`, `trainworld/changelog/next.json`
 
 Landing 2 is its own task, T-7945 (notes/T-7945-plan.md has its files); no file in common, either can go first.
-
-T-7920 also edits demandViews.ts, cityBubbles.test.ts, demand-runtime.md and loading.ts (other functions): one after the other, any order.

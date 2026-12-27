@@ -115,7 +115,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: By reading (T-7918's planner, 12-26): an edit while the opening save's trips are calculated starts the whole calculation again, so a player who builds during a load puts its end off with each edit; minutes on a big save. Anita 12-26: a save still loading is a game in use.
   - Goal: Edits during a load don't put its final figures off by more than their own part
   - Other: Needs a diagnosis first: how much is redone, on both player saves. After T-7920
-- T-7945 [P2] {L:loading} Tags and city bars tell their news during a load
+- T-7945 [P2] {L:loading} Tags and city bars tell their news during a load (taking, 2026-12-26, agent t7945)
   - Context: Landing 2 of T-7918's plan: while a save loads, terrain errors and city bars are hidden, even with the card closed, and a line edited meanwhile says 'calculating trips' for the whole load.
   - Goal: While a save loads, tags show everything but the card's own progress
   - Other: notes/T-7945-plan.md
