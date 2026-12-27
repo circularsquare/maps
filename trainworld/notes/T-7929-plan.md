@@ -9,7 +9,7 @@ Opus, about 50 minutes. T-7959 (ramps stored on the track) landed just before: n
 
 ## Master's held saves
 
-(filled in at the launch)
+56ce171d5, 12-27: "11 saves, 407 running lines, 0 failures" (--landing, save level 18). Yours must read the same.
 
 ## Production files
 
