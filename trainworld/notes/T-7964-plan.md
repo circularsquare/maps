@@ -54,3 +54,13 @@ Changelog: none, unless the pictures show a difference a player would notice.
 - `trainworld/app/src/map/edgeEdit.ts`, `trainworld/app/src/workers/clockEdits.ts#pisArr`, `trainworld/app/src/workers/clock.worker.ts`, `trainworld/app/src/workers/clockClient.ts#previewEdge`, `trainworld/app/src/workers/protocolEdits.ts#PiInput`
 - tests: the seven files named in section 4, under `trainworld/sim/src/track/wasm/`
 - `trainworld/docs/track-and-service.md` (bridges on drawn routes, lines 780 to 802: the 25 m steps and `bridge_long`)
+
+## Fixes from the check against master of 12-27 (T-7964-check.md; they win over the text above)
+
+1. No new `Drawn` type: use `heights::Line` (corners, start level, `LaidRamp`s; `corners()`, `to()`, `flipped`, `net.fit_line`).
+2. `flyover.rs` `ramp_levels` is deleted, not rewritten: `ramp_leg` with the padding covers it once `ramp_over` works by arithmetic.
+3. `rebuild.rs` `ramp_in_at` is on `LaidRamp` already. Leave it, unless its candidate list becomes shorter for free.
+4. A two-corner piece whose both ends would be raised stays refused, as today: keep that condition (`route_op_as`, "which" both true and no corner on the ground). Nothing is built that was refused, apart from curves refused only for lack of corner room.
+5. bridge.rs also loses HALF_SPANS, MIN_CUT, SHIFT_STEP, MAX_SHIFT and `stations`; route.rs reads or clears the three `route_` fields in five more places; `preview_out`'s `drawn` parameter in edits.rs goes; `express_verts` needs no change; `cut_at` takes each cut's distance along the fitted line.
+6. docs/track-and-service.md: lines 783 to 820, with the refusal "a curve that leaves no vertex room" gone.
+7. T-7977 (tree t7977) changes wasm/edits.rs#dry and other lines of clock.worker.ts; whoever lands second keeps both.
