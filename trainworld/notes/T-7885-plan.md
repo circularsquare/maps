@@ -53,3 +53,7 @@ Extend the test that sets a blueprint piece's level with a station at each end (
 Rule rows: none added. R78's code cell gains `wasm/rebuild.rs` `plan_edges`; its check cell stays as it is (it has its five tests). Goals: none less true.
 
 **Stop** if a station at a piece's end is refused by the new test (its ramps must stay as they are), if any existing expected result changes, or if it grows past about 40 lines outside tests and strings.
+
+## Changed after the review, 12-27 (wins over "The change", step 1, and the first stop)
+
+No exception for stations near a piece's end: every built station cut on the piece (`net.stops_cut_on(e)`) whose level is not the one asked for refuses the piece with `BuiltStationLevel`. The exception let a station 120 to 200 m from the end (to 400 m on high speed) move for free, and refused nearer ones with "ramp too short". The stations that a piece can ramp beside are the ones at its end node or cut on the next piece; neither is in that list, so their ramps stay as they were.

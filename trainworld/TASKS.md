@@ -497,7 +497,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A player with 116 lines and Intel UHD 730 graphics says the map lags on pan and zoom while blueprints are placed. No cause found; T-6946 looked at the same lag without blueprints.
   - Goal: Panning is as smooth with blueprints down as without
   - Other: Report 1798128301, notes/player-bugs-2026-12-24.md
-- T-7934 [P3] {L:map-look} Built busways have darker round patches where pieces meet
+- T-7934 [P3] {L:map-look} Built busways have darker round patches where pieces meet (taking, 2026-12-27, agent t7934)
   - Context: The see-through road is drawn twice where two pieces overlap, so any built busway shows it from about zoom 16. Seen while landing T-7924, on master too (artifacts/trainworld/scratch/t7924/cmp/tree_built_16.5.png).
   - Goal: A built busway is one even shade along its length
 
@@ -679,6 +679,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Once a piece stores its ramps (T-7959), nothing needs the extra corners a drawn bridge adds to hold them, nor the separate code for long routes. About 320 lines go. Some new bridges on curves start nearer the water. The app stops sending a level per corner. About 4 h.
   - Goal: Ten new bridges, before and after pictures seen by the track lead
   - Other: Plan: notes/T-7964-plan.md (checked as landing 2 of T-7959)
+- T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station
+  - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
+  - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
+  - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
