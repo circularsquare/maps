@@ -33,7 +33,7 @@ mandatory" in the call below. Changed here: step 0, the first line for Anita, wh
 **Call made mid-build, 12-21 10:05 (orchestrator, to t7347):** One more thing to look for in your Woodside pictures, both sides: a line in loose pieces. Anita saw a blue line with loose ends under the station in the old round G mock-up at zoom 16.3 (left of the Roosevelt Avenue crossing) and doesn't want that at any zoom. Say in the report whether master or your tree shows a line that stops short, has a gap or sticks out anywhere in the sweep, with the zoom. If your change causes one, fix it; if master already has it, just report it.
 
 Planner, 12-21, against master 1e8ab4886 (T-7295, T-7254 and T-7060 are in). Nothing here was run; angles are worked out from the constants. Replaces
-notes/T-7302-plan.md. Basis: notes/T-7302-diagnosis.md, notes/T-7347-check.md. App paths are under `trainworld/app/src/map/`. "Packing" is the drawing on in dev
+notes/T-7302-thin-lines.md. Basis: notes/T-7302-diagnosis.md, notes/T-7347-check.md. App paths are under `trainworld/app/src/map/`. "Packing" is the drawing on in dev
 builds and on 8800, off in every published build (`localExtras()`); this lands there only.
 
 ## For Anita first

@@ -142,12 +142,10 @@ When an exact line's ends move, moved trains and a daily timetable stay with "wa
 - `trainworld/sim/src/track/world/put_back.rs#turns`
 - `trainworld/sim/src/track/wasm/vias.rs#*`
 - `trainworld/sim/src/track/wasm/lines.rs#*`
-- `trainworld/sim/src/track/wasm/platforms.rs#*`
 - `trainworld/sim/src/track/wasm/crossovers.rs#build_pending_line`
 - `trainworld/sim/src/track/wasm/copy.rs#ops_for`
 - `trainworld/sim/src/track/wasm/order_table.rs#quickest_runs`
 - `trainworld/sim/src/track/wasm/onetrack.rs#adjust_lines_for_platform_change`
-- `trainworld/sim/src/track/wasm/stop_places.rs#*`
 - `trainworld/sim/src/track/wasm/route_search.rs#turn_data#turn_offers`
 - `trainworld/sim/src/track/wasm/mend.rs#*`
 - `trainworld/sim/src/track/wasm/detour.rs#check_detour_offer`
@@ -157,3 +155,10 @@ When an exact line's ends move, moved trains and a daily timetable stay with "wa
 - `trainworld/docs/track-and-service.md`
 - `trainworld/docs/track-rules.md`
 - `trainworld/docs/code-map.md`
+
+## Two files beside T-8006, made last
+
+T-8006 (one search under a hover) has other functions of these. Do them last, on its version: rebase once it is on master, or read .tw-trees/t8006.
+
+- `trainworld/sim/src/track/wasm/platforms.rs#*`
+- `trainworld/sim/src/track/wasm/stop_places.rs#*`
