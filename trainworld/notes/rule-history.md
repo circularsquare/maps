@@ -466,3 +466,6 @@ docs/orchestrator-world.md:
   you absolutely need to ensure that that happens without me here"; in the app (12-09): "everything in app".
 - One job per country (12-24, her yes to the wording): replaced "No piecemeal rebuilds" when she called the no-cut rebuild "completely done". The shorter file: "yes can replace world data ruels with shorter".
 - No standbys (12-25): "oh yeah we no longer need standbys since we're just autocompacting." Replaced "Two standbys always" in handover.md and the 500k hand-over in orchestrator-world.md.
+- "A timed speed run holds nothing back": Anita 2026-12-27: "i think "quiet computer" is not really worth holding up work for hours. it's kind of
+  unavoidable. lets please not take this into account when deciding whether to start tasks." That afternoon two agents ran while four finished trees
+  waited for the 0.5.2.1 speed comparison. The same day: "not starting agents is a repeated issue. something needs to change in a persistent way."

@@ -104,14 +104,15 @@ At every report, sweep and free slot, pick in this order:
   code-health finding), the most lines deleted first. It never gives up its slot to a feature or a non-urgent bug. Each day's summary
   gives the net lines of game code added.
 - **A release holds nothing else up.** Before it has its own tree, new work keeps starting and finishing in trees, and a finished tree
-  waiting only for the cut is released from the board. Once it has its tree, landings on master go on too. Only a timed speed run
-  stops other builds, and only while it runs.
+  waiting only for the cut is released from the board. Once it has its tree, landings on master go on too. A timed
+  speed run holds nothing back either: agents start, build and land beside it.
 - **World data holds nothing back for more than about 30 minutes**: when a landing or release step would wait longer on a world run, message
   world data "pause for T-x", wait for its reply, land, then message "landed". No answer in 10 minutes: pause its run yourself
   (orchestrator-world.md "Pausing for a landing") and leave it a line in `notes/handoff-world.md`.
 
-Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), a call that is hers. Cores don't: nobody reserves
-them and an agent can always start; only its heavy jobs wait, until the computer has room. A blocker held back only
+Only these hold a task back: agent count, file overlap with a running agent (`tasks.py launch --files`), a call that is hers. Cores and a
+speed run don't. Nor does a finished tree waiting to land: release it from the board, and start the next task on the files it doesn't hold,
+to rebase once it lands. A blocker held back only
 by a non-blocker that started less than about 15 minutes ago takes its slot: stop that one, and it goes back to Up next.
 
 ## Her standing calls
