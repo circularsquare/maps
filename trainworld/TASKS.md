@@ -440,6 +440,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Four players' games compared before the trips switch, after it, and with the new rules; one proposal to Anita for the final numbers.
   - Other: Plan: notes/T-7581-plan.md, 'Judged on the new long trips'. Run A comes before the trips switch lands.
   - Keep: artifacts/trainworld/scratch/t7995/before-switch/ (runs under today's rules; they can't be made again) until this is done
+- T-8005 [P2] {L:other-modes} A game that opens short of cars gets them free
+  - Context: An update that changes train numbers leaves some old games short of cars, and the player's next edit is charged for them. 10 of 31 normal Community games open short today, 11 with landing 7's numbers. One new line of player text, so Anita sees it with landing 7's figures. Before landing 7. Plan: notes/T-7581-short-of-cars.md.
+  - Goal: A game that opens has the cars its lines need, and no player is charged for cars an update made missing
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
