@@ -1,0 +1,31 @@
+VERDICT: simplest
+
+1. **Simplest model & rule**
+- Keeping the first laying's already-built `Laid` slice inside `lay_used` and re-sketching its `ops` as one `Op::Batch` when the second try loses avoids re-running `lay_input`/`propose_cycle` with no new data structure or parallel model ([turns.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/turns.rs#L944-L966)).
+- `rule: clicking a stop that lays crossovers produces the same crossovers, route, and price, faster; exceptions: none`
+
+2. `edit time ok`
+- Strictly removes a repeated `lay_input`/`propose_cycle` search (~40 G on Connor's Boston line 50 at 4991) in favour of one `Op::Batch` sketch; no whole-world scan, skipped gate, or unmeasured risk added.
+
+3. `derived state: none`
+- The saved first-laying slice lives only on `lay_used`'s stack frame for a single call.
+
+4. `visible: as asked`
+- No UI, strings, track rules, crossovers, routes, or prices change.
+
+5. `limits: ok`
+- No stop rule uses a fixed speed or memory number (`T-7969-plan.md`'s ~40 G is a relative drop from landing 1's 139 G in the same run; [T-7935-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7935-plan.md#L120) compares against master in the same run). No penalty, rule, test limit, or refusal is removed or loosened, and no track rule rows are added or rewritten.
+
+6. `gaps: four fixes needed before build:`
+- **Save and restore `Laid::placed`:** [T-7935-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7935-plan.md#L69) lists "ops, node and piece ids, singles, specs and previews" and omits `laid.placed` ([turns.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/turns.rs#L32), [turns.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/turns.rs#L64)). `lay_plan` ([turns.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/turns.rs#L400)) and `lay_alongside` ([turns.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/turns.rs#L698)) push to `placed`, and [crossovers.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/crossovers.rs#L799) / [crossovers.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/crossovers.rs#L1421) pass it to `note_placed_turnbacks`; dropping it would leave restored crossovers untracked by cleanup and `finalize_line_crossovers`. Save/restore all 7 `Vec`s in `Laid::mark()` besides `sketched`.
+- **Restore `sketch_pending`'s `Op::Line` for `detour.rs`:** `sketch_pending` ([crossovers.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/crossovers.rs#L1350-L1357)) sketches `Op::Line` onto `self.w` without pushing it to `laid.ops` (so `price_laid` at [crossovers.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/crossovers.rs#L1368) prices only crossovers). Unlike `lay_edit` (where `write_cycle_runs` pushes `Op::Line` to `out.ops` at [turns.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/turns.rs#L846)) and `plan_crossovers_for_edit_inner` (which immediately unsketches via `price_laid` at [crossovers.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/crossovers.rs#L1278)), `check_detour_offer` ([detour.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/detour.rs#L275-L280)) reads `self.w.net.line_data(id)` *after* `lay_used` returns. Re-sketching only `first.ops` leaves `self.w` without `sketch_pending`'s relocated vias / `fit_kind` `LineData`. Fix in `lay_used`: when restoring the first laying, also re-sketch the saved first `LineData` (into `laid.sketched` only, not `laid.ops`) if `first.ops` did not already set `Op::Line { id: l, .. }`. (With that, neither `crossovers.rs` — whose caller is now at [crossovers.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/crossovers.rs#L1271) and already guards `res` with `if !again` — nor `detour.rs` needs edits.)
+- **Changelog already added by landing 1:** [next.json](file:///C:/Users/anita/projects/maps/trainworld/changelog/next.json#L5-L17) already contains `c010` for T-7935 ("one item over the three landings", [T-7935-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7935-plan.md#L118)). Note in the brief not to add a duplicate item (only update `c010`'s note if desired, or drop `next.json` from Production files).
+- **New test scene fallback:** extending `t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints` ([reach_tests.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/wasm/tests/reach_tests.rs#L169)) correctly avoids adding an unlisted track test, but [T-7935-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7935-plan.md#L73) names no scene library fixture for "a scene where the second try loses": add the instruction "if it doesn't reproduce in 2 runs, stop and report the shape you need".
+- *(Verified ok: `unsketch` pushes released IDs to `node_free`/`edge_free` at [edit.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/net/edit.rs#L267) and [edit.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/net/edit.rs#L417), while `release_node`/`release_edge` guard with `!ok && !free.contains` at [store.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t7935/trainworld/sim/src/track/net/store.rs#L440-L449) and `claim_node`/`claim_edge` reclaim on re-sketch, so both win and lose paths are ID-safe; Claude workers are allowed to run `node artifacts/trainworld/scratch/t7912lead/lay3.mjs` with relative `trainworld/app/src/wasm/track` under `_node_refusal` at [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L686-L700) — include `lay3.mjs` explicitly in the brief alongside the Edit speed budget row.)*
+
+## Goals
+
+- T-7969 has no goal id in its head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L184)).
+- `goals: none further away` (with the `laid.placed` and `detour.rs`/`sketch_pending` fixes above).
+
+CHECK: PASS WITH FIXES
