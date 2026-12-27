@@ -86,7 +86,7 @@ An extra takes its place's country and the nearest field cell (0.8% of rooms fal
 - A row with a km uses only the rooms inside that circle.
 - Zones get `ta += faraway x s` and `a += nearby x s` **before** anything is added up. `build.rs` makes a place's `a` and `ta` as the sum of its zones, so a place pair stays exactly the sum of its zone pairs.
 - `Field` works on larger cells (H3 res 5), as it does for people.
-- **Inside a zone nothing changes: every arrival, holiday or not, is spread over the zone's 600 m squares by people + 2 x jobs** (`build.rs`, the access lists; hotel jobs count, rooms don't). Measured (`s3/inzone.py`): between zones the extra lands well (Miami Beach's zone has 24% of Miami's rooms and 1.1% of its people and jobs;
+- (Until T-7840, 12-27: now the holiday part arrives by hotel rooms per square.) **Inside a zone nothing changes: every arrival, holiday or not, is spread over the zone's 600 m squares by people + 2 x jobs** (`build.rs`, the access lists; hotel jobs count, rooms don't). Measured (`s3/inzone.py`): between zones the extra lands well (Miami Beach's zone has 24% of Miami's rooms and 1.1% of its people and jobs;
   Waikiki's 69% and 5.9%); inside the big hotel zones the hotels' middle and the people-and-jobs middle are 0.6 to 2.3 km apart (Disney's and International Drive's zones 1.2 to 2.3, the Las Vegas Strip 0.6). Left so for this update. **Follow-up, 60 to 80 builder minutes (a guess):** the zone file gets rooms by square, `build.rs` makes one arriving share per square, and the five places that work it out now (`setup.rs:450`, `selection.rs:388, 606, 1202`, `market_trip.rs:93`) read it. Zone files with hotels are rewritten; no new sums, rows or zone pairs, about 4 bytes a square.
 
 ### 3. What it replaces
