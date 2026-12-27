@@ -1,5 +1,7 @@
 # T-7981: the gear in the track bar opens the Modes sheet, with a checkbox for each mode
 
+**Changed after the review, 12-27 01:31 (orchestrator):** the modes a game has are also counted again after an undo or a redo, since track, stations or lines can come back that way; a locked box looks muted; the Select bar's type buttons only show when there is more than one. This wins over the text below.
+
 Landing 15 of the new modes (notes/T-7581-plan.md), part 1, first half. The sheet's figures are a later task (they need T-7929's and T-7930's rows). Written 12-27 by reading, nothing run; checked 12-27 (notes/T-7981-check.md, pass with fixes), folded in. App only, touches no item of landing 4, waits for nothing; T-6597 (bring back the gear) closes with it.
 
 Hers, 12-26: "i think we can probably have the choose modes panel and the table / modes sheet be the same thing? like so its just a gear, snug with all the other modes, as if it were an additional mode. and u click it and it opens the modes and u can see all the info and enable." On the sketch (artifacts/trainworld/scratch/t7581/mode-picker.png): "yep that looks great. we can have just bus and ferry enabled in new game as current. i think high speed can also be disableable also i think the check box can match normal game checkbox style when we build it".
