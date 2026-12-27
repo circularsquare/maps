@@ -36,7 +36,7 @@ Paths under `sim/src/track/`. Rewritten 12-26 after the first check (`T-7960-che
 
 ## 3. What the player sees
 
-Build a shortcut, or put back track you deleted: a line going the long way round takes it as soon as it is constructed. Hovering shows nothing new; the line moves when the edit is made. Undo puts it back. Other lines don't move. Turning a one-way track back asks "{line} takes another way" first, as it does for other lines (R34). No new text.
+Build a shortcut, or put back track you deleted: a line going the long way round takes it as soon as it is constructed. Hovering shows nothing new; the line moves when the edit is made. A Construct can't be undone in the game; where the edit is one that can (turning a one-way track back), undo puts the line back. Other lines don't move. Turning a one-way track back asks "{line} takes another way" first, as it does for other lines (R34). No new text.
 
 ## 4. Rules and docs
 
@@ -51,7 +51,7 @@ R32 changes (Anita 12-26: "new rule: ok"):
 
 No new `#[test]`. Both go into `t5417_unrelated_frozen`, which R32 already names, with its own small map:
 
-1. A line round a long way, no waypoint. A separate shortcut is drawn: nothing moves. Constructed: the line runs on it, one `Bridged` row, undo gives the old route back exactly. **On the code as it was this must fail; if not, stop.** Then the same shortcut deleted and drawn again; one track turned one way against the line and back; and a crossover drawn on the shorter way where the line used neither track.
+1. A line round a long way, no waypoint. A separate shortcut is drawn: nothing moves. Constructed: the line runs on it, one `Bridged` row (a Construct clears undo, so undo and redo are tested on turning the track back). **On the code as it was this must fail; if not, stop.** Then the same shortcut deleted and drawn again; one track turned one way against the line and back; and a crossover drawn on the shorter way where the line used neither track.
 2. The same line with an edit elsewhere, a shortcut only 1.2 times shorter, and a waypoint on the long hop: no route changes. And a shortcut drawn and constructed that lacks its crossover, on a line with a second, slower-than-needed hop elsewhere: neither hop moves.
 
 On a real save, once: `player-typical.save`, a line whose way between two stops has a longer alternative. Delete a piece between them, construct, see it go round, draw the piece again, construct: it comes back to the route it had.
