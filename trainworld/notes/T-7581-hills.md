@@ -3,6 +3,8 @@
 Anita, 12-27: "since cable cars are so slow, will people ever ride them? do we currently slow down car travel through rugged terrain? that might be a way to help with getting some people to choose cable cars."
 **Left as it is for now** (hers, 12-27: "we can leave it as is for now i think"). Nothing was run in the game: shares are worked out by hand from the mode choice formula (docs/demand-mode.md 4.3).
 
+**Corrected the same day: this was measured already** (notes/T-7723.md, 12-26, which I had missed). Against a route planner, hills show no gap on drives under 30 km of road, and long hill drives are 1.5 to 2.5 times too fast in the Himalaya and the Andes. So the rows below with cars 1.8 to 2.5 times slower are not backed by data for trips as short as a cable car's: count on the rows without them. Hers, on doing it: "at this pt in time im just not keen on adding another parallel system for solving the same sort of problem".
+
 ## What the game does with hills today
 
 - **Local drives**: the road's length is routed on OpenStreetMap, so switchbacks count. Its speed goes by density alone, so a hill road is as fast as a flat one. Read from the packs for real cable car lines, road over straight line: La Paz 1.48, Medellin 1.52 and 1.76, Caracas 1.48, Rio 1.39, flat Ecatepec 1.21.
