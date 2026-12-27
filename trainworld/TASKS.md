@@ -217,7 +217,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
   - Other: notes/T-7650-plan.md; after the next release
-- T-7946 [P1] {L:small-fixes} A small update before 0.6
+- T-7946 [P1] {L:small-fixes} A small update before 0.6 (taking, 2026-12-27, agent r0521-i18n)
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
@@ -242,15 +242,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8040 [P3] {L:small-fixes} The cloud guard mistakes folder names in text for calls
   - Context: Its hook refused three harmless commands on 12-27 because their quoted text named our tool folders. Cases, the change and what must hold: notes/guard-false-alarms.md.
   - Goal: Text that names a tool folder passes, and every real cloud call is judged exactly as before
-- T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it
+- T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it (taking, 2026-12-27, agent t8041)
   - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside). Also on master, without a Y: a click over two of three parallel tracks can give a planned station the name of a built one beside the third. Plan: notes/T-8041-plan.md.
   - Goal: Both legs join the station beside, and the hover shows it
-- T-8047 [P3] {L:small-fixes} The failed load check cuts the WASM file again (taking, 2026-12-27, agent t8047)
-  - Context: checks/loadfail.mjs fails on master: its route pattern also matches a small script that only the development server sends for sim_bg.wasm, so it cuts that and never the WASM file itself. Found by the landing of T-7937 (12-27), where a corrected copy passes. About two lines, in the check only.
-  - Goal: loadfail passes on master, and fails when the workers no longer retry a failed WASM start
-- T-8048 [P1] {L:small-fixes} The target speed's + goes on past 320
-  - Context: Anita 12-27: 'i still cant set target speed >320'. T-8009 took the limit off, but only for a typed number: ToolBar.tsx stepSpeed walks DESIGN_SPEEDS, which ends at 320, so + does nothing there. For the small update (T-7946) as well.
-  - Goal: Pressing + at 320 goes on to 400, 500, 600 and so on, and - comes back the same way; the flyover speed still stops at 320
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -399,7 +393,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita agreed the figures 12-24: track costs less a day and each train pays for the km it runs, at the country's prices. Last of three parts. Published play doesn't change.
   - Goal: Track with under 400 trains a day is cheaper to keep than now, busier track dearer
   - Other: Plan: notes/T-7997-plan.md
-- T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules (taking, 2026-12-27, agent t7998)
+- T-7998 [P2] {L:other-modes} Rubber-tyred metro track, stations and trains under the next rules
   - Context: Anita added it 12-23 as a mode on its own track, like monorail, and settled its ramps, running cost and look 12-24. Its other figures are guesses. Published play doesn't change.
   - Goal: A rubber-tyred metro line can be drawn, constructed, run and saved, and its track is told from regular track at a glance
   - Other: Plan: notes/T-7998-plan.md
@@ -439,10 +433,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful
-  - Context: The table now holds each line's own timetables (landing 1). Left: a line may have more than 16 timetables a period, and the pass that weighs waits ignores the stored one. In one New York save the A stands 60 minutes at Marble Hill in the rush because of the limit.
-  - Goal: No line stands longer at its end than the time it saves is worth
-  - Other: notes/T-7653.md, notes/T-7200-plan.md
 - T-7718 [P3] {L:passing-tracks} Slow train waits aside at a 4-track stop
   - Context: A player's pictures show both lines on the outer tracks at a 4-track stop, so the express waits behind the slow train on the main track. T-7193 covers only two lines that both stop. Needs a repro.
   - Goal: The slow train waits on the side track and the express passes on the main one
@@ -520,9 +510,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
-  - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
-  - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -637,7 +624,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
-- T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height
+- T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height (taking, 2026-12-27, agent t7958)
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
