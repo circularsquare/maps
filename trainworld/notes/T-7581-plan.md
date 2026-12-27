@@ -93,7 +93,7 @@ limits of track already laid (her 12-23).
 | High speed | high-speed track; regular at 160 | 320 | 0.8 | 60 s (a leaning) | 140 / 210 | 20 | today 1.0, 30 s, 160 / 240 |
 | Tram | streets, tram, regular | 75 | 1.0 | 30 s | 120 / 180 | 4 sections | curve 15 m (18 today); stop $4M at ground, $18M elevated, $25M underground (a fifth of a train station's there; hers 12-24) |
 | Monorail | its beam, ground and up | 80 | 1.0 | 30 s | 130 / 195 (guess) | 6 | |
-| Rubber-tyred metro (all guess) | its own track | 80 | 1.4 | 25 s | 160 / 240 | 10 | dearer to run than a metro (hers, 12-24): $4 a train + $3 a car |
+| Rubber-tyred metro (all guess) | its own track | 80 | 1.4 | 25 s | 160 / 240 | 10 | dearer to run than a metro (hers, 12-24; "maybe a bit modest" at $3, 12-27): $4 a train + $3.50 a car, 34% over a 10-car metro |
 | Maglev | its own guideway | 600 | 1.4 (guess) | 90 s | 100 / 150 (guess) | 16 (guess) | track 3x high speed's; curves by the speed rule |
 | Cable car | its own cable | 21.6 | 1.0 | 40 s | 6.7 / 10 a cabin | 1 cabin | the 11-27 design, notes/T-4334.md; station $10M |
 
