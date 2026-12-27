@@ -18,7 +18,7 @@ Every open thing I owe someone is a row here; a row goes when it is done or hand
 | What | Where it is | My next step |
 |---|---|---|
 | **T-7868** (P1, 0.5.2): deleting one track of a double cuts the other; minus button and live too | both landings on master 12-25 | look at its screenshots before she tests |
-| **T-7864**: a click with exact stops changes one stop; ends where trains turn | on 8800 12-26 (0ceb3fcca), an exact click does no more work than before (counts at the end of `notes/T-7864.md`) | done: she tried it 12-26, "it behaves much more as i expect now. wow i liek everything". T-7556: a platform circle doesn't warn that its stop breaks the line; short plan 12-26, P2, waypoints get it with T-7781 |
+| **T-7950, T-7951**: a crossover beside a ramp breaks the whole line (her Edinburgh line 8, 12-26: 137 km detour, Broomhill blamed) | `notes/T-7950-plan.md`; T-7950 can start now, T-7951 after T-7727 L2 and T-7935 L3 | when T-7950 is on 8800: run her two clicks on her save, then ask her to try. T-7950's builder may come with a count of ramps it can't hold. (T-7864 done; T-7556 planned, P2) |
 | **T-7884, T-7885, T-7886**: three small ones (T-7863 is on 8800) | 12-26: T-7884 folds into T-7782; T-7885 planned, after T-7806 landing 3 and T-7546; T-7886 planned, after T-7847 landing 2; the orchestrator runs the checks | none; T-7885 has one new string for her review |
 | **T-7751** landing 1 (a drawing gives a broken line its crossover) | on master 6e1aa9084, not on 8800 when last heard | when the orchestrator says it is on 8800: new step in `artifacts/trainworld/review/detour-tour/gaps.txt`, ask her once |
 | **T-7830, T-6172** | landed | look at the pictures before she tests |
