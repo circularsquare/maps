@@ -716,15 +716,19 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
     // `Network::tram_stop` once the pieces have changed
     let stop_after = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && !net.trackless(n) && tram_after(net, cand, w, n);
     for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || !net.line_path(l).iter().any(|&p| moved(crate::track::net::path_edge(p))) {
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
+            continue;
+        }
+        // a line with no route has stops there alone
+        if !net.line_path(l).iter().any(|&p| moved(crate::track::net::path_edge(p))) && !net.line_stops(l).iter().any(|n| seen.contains(n)) {
             continue;
         }
         let Some(mut d) = net.line_data(l) else { continue };
         let was = net.line_tram(l);
         let tram = d.stops.iter().any(|&n| stop_after(n));
-        let [from, now] = [was, tram].map(|tram| TrainType::of_line(tram as u8, false).spec());
+        let [from, now] = [was, tram].map(|tram| TrainType::of_line(tram as u8, TrainType::Train).spec());
         if tram {
-            d.fast = false;
+            d.pick = TrainType::Train;
         }
         if d.dwell_s == from.dwell_s && d.turnaround_s == from.turnaround_s {
             (d.dwell_s, d.turnaround_s) = (now.dwell_s, now.turnaround_s);

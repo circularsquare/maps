@@ -43,7 +43,7 @@ impl LineData {
     fn built_view(mut self, net: &Network, id: u32, running: bool) -> Option<Self> {
         let Self {
             name: _, symbol: _, colour: _, stops: _, path: _, tph: _, trains: _, auto: _, dwell_s: _, turnaround_s: _,
-            cars: _, fast: _, bus: _, ferry: _, group: _, group_name: _, group_look: _, outer: _, day: _, only: _,
+            cars: _, pick: _, bus: _, ferry: _, group: _, group_name: _, group_look: _, outer: _, day: _, only: _,
             one_way: _, loop_kind: _, limit: _, weekend: _, rows: _, x: _, fare_dist: _, exact: _, runs: _, vias: _,
             xo_drops: _, back: _,
         } = self;
@@ -164,13 +164,12 @@ impl Network {
     }
     /// The type of train line `l` runs. A bus or ferry line has none; ask only for a rail line.
     pub fn line_type(&self, l: u32) -> TrainType {
-        self.run_type([self.line_stops(l), &[]], self.line_fast[l as usize])
+        self.run_type([self.line_stops(l), &[]], self.line_pick[l as usize])
     }
 
     /// Use the listed stops where available. A platform serving one can be on a different kind of track.
-    pub(super) fn run_type(&self, runs: [&[u32]; 2], fast: bool) -> TrainType {
-        let family = if fast { 0 } else { self.stops_family(runs[0]).max(self.stops_family(runs[1])) };
-        TrainType::of_line(family, fast)
+    pub(super) fn run_type(&self, runs: [&[u32]; 2], pick: TrainType) -> TrainType {
+        TrainType::of_line(self.stops_family(runs[0]).max(self.stops_family(runs[1])), pick)
     }
     /// The edge is high-speed track.
     pub fn edge_hsr(&self, e: u32) -> bool {
@@ -456,17 +455,19 @@ impl Network {
     }
 
     /// T-3889: `d`, the new data of line `id`, made fit its kind where a stop edit adds the line's first
-    /// tram stop or takes its last (a tram line or a train line now): high-speed trains go, more cars than
+    /// tram stop or takes its last (a tram line or a train line now): the pick goes back to Train, more cars than
     /// the new type runs become what a new line of it starts with, and the dwell and turnaround follow where
     /// they were the old type's defaults. Not on undo, which puts the old data back as it was.
     pub fn fit_kind(&self, id: u32, d: &mut LineData) {
         let Some(o) = self.line_data(id).filter(|o| o.bus.is_none() && o.ferry.is_none() && d.bus.is_none() && d.ferry.is_none()) else { return };
         let (was, now) = (self.stops_family(&o.stops), self.stops_family(&d.stops));
+        if now != 0 {
+            d.pick = TrainType::Train;
+        }
         if was == now {
             return;
         }
-        let (from, to) = (TrainType::of_line(was, false).spec(), TrainType::of_line(now, false).spec());
-        d.fast &= now == 0;
+        let (from, to) = (TrainType::of_line(was, TrainType::Train).spec(), TrainType::of_line(now, TrainType::Train).spec());
         if let Some(cars) = to.new_cars.filter(|_| d.cars > to.max_cars) {
             d.cars = cars;
         }
@@ -531,9 +532,6 @@ impl Network {
                 if d.tph.iter().chain(&d.x.tph).any(|t| !t.is_finite() || *t < 0.0) || d.dwell_s < 0.0 || d.turnaround_s < 0.0 || (d.rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(d.rows as usize))) {
                     return Err(Issue::LineSchedule { line: id });
                 }
-                if d.fast && self.stops_family(&d.stops) != 0 {
-                    return Err(Issue::LineSchedule { line: id });
-                }
                 let keeps_rates = old.as_ref().is_some_and(|o| o.same_service(&d));
                 self.claim_line(id);
                 let i = id as usize;
@@ -559,7 +557,7 @@ impl Network {
                 self.line_dwell[i] = d.dwell_s;
                 self.line_turn[i] = d.turnaround_s;
                 self.line_cars[i] = d.cars;
-                self.line_fast[i] = d.fast;
+                self.line_pick[i] = d.pick;
                 self.line_exact[i] = is_exact;
                 self.line_runs[i] = if is_rail { d.runs } else { [vec![], vec![]] };
                 self.line_vias[i] = if !is_rail { vec![] } else { d.vias };

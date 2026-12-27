@@ -614,8 +614,9 @@ pub struct LineData {
     pub turnaround_s: f32,
     /// Cars per train; 0 = as many as the shortest platform allows.
     pub cars: u8,
-    /// High-speed trains (T-817): top speed 320 km/h on high-speed track, dearer cars and running.
-    pub fast: bool,
+    /// The type of train the player picked: Train, Metro, Intercity or HighSpeed on a line of train stations alone, Train on
+    /// every other line. What the line runs is `Network::line_type`. Saved in `LHS1` and `LTY1`.
+    pub pick: TrainType,
     /// A bus line (T-1464): its route; its stops and path stay empty (`bus::plan` places the stops).
     pub bus: Option<BusRoute>,
     /// A ferry line (T-2193): its route on water; its stops are its ports, its path stays empty.
@@ -710,7 +711,7 @@ impl LineData {
     /// trains the line's own track can take. (A kept return's change is `Touch::backs`.)
     pub fn same_route(&self, o: &LineData) -> bool {
         self.stops == o.stops && self.path == o.path && self.runs == o.runs && self.vias == o.vias
-            && self.one_way == o.one_way && self.fast == o.fast && self.limit == o.limit
+            && self.one_way == o.one_way && self.pick == o.pick && self.limit == o.limit
             && self.dwell_s == o.dwell_s && self.turnaround_s == o.turnaround_s
     }
 
@@ -1336,7 +1337,7 @@ pub struct Network {
     pub line_dwell: Vec<f32>,
     pub line_turn: Vec<f32>,
     pub line_cars: Vec<u8>,
-    pub line_fast: Vec<bool>,
+    pub line_pick: Vec<TrainType>,
     /// Per line: its bus route (T-1464), None for a rail line.
     pub line_bus: Vec<Option<BusRoute>>,
     /// Per line: its ferry route (T-2193), None for any other line.

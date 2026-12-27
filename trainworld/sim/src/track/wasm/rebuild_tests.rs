@@ -985,7 +985,9 @@ fn run_with_joints() -> (TrackApi, [u32; 2], u32) {
 /// - tram track with a curve too tight for trains, rebuilt as rail: the curve is refused and stays tram track; the
 ///   straight beside it becomes rail, joined to it;
 /// - blueprint track changes between regular, high speed and tram by the rebuild rules, free and undoable: whole
-///   stretches, stations cut to a tram stop and back, the line following.
+///   stretches, stations cut to a tram stop and back, the line following;
+/// - undoing a change to tram puts a planned high-speed line back before its track, while its stops are still tram
+///   stops. A line with one stop there and no route changes with it too.
 #[test]
 fn rebuilds_between_rail_and_tram() {
     let (mut a, st, line) = run();
@@ -1091,6 +1093,27 @@ fn rebuilds_between_rail_and_tram() {
     assert!(kinds(&a, TrackKind::Regular) && !a.line_tram(line));
     a.undo();
     assert!(kinds(&a, TrackKind::Tram) && a.line_tram(line));
+
+    // a high-speed line and a Metro line with one stop
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let st = stations_at(&mut a, &[1000.0, 7000.0]);
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_type(line, TrainType::HighSpeed as u8), 0, "{}", a.issues());
+    let one = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(one, &st[..1], 2, 1, 0, 30.0, 180.0, 0, 0, "One".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_type(one, TrainType::Metro as u8), 0, "{}", a.issues());
+    let edges = live(&a);
+    let now = |a: &TrackApi| (edges.iter().map(|&e| a.w.net.edge_kind[e as usize]).collect::<Vec<_>>(), [line, one].map(|l| a.w.net.line_data(l)));
+    let before = now(&a);
+    assert_eq!(a.set_edges_kind(&edges, 3), 0, "{}", a.issue_kinds());
+    for l in [line, one] {
+        assert_eq!((a.w.net.line_pick[l as usize], a.w.net.line_type(l)), (TrainType::Train, TrainType::Tram));
+    }
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(now(&a), before);
 }
 
 /// T-5603 / T-5773, on the `double_line` scene: a built piece B, high speed beside regular track, under Mid's 240 m

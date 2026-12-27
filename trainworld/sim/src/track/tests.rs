@@ -1185,7 +1185,7 @@ pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[
         p
     };
     let loop_kind = w.net.lap_kind(stops, &path);
-    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: loop_kind == super::net::LoopKind::Balloon, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }
+    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: loop_kind == super::net::LoopKind::Balloon, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }
 }
 
 #[test]
@@ -1898,7 +1898,7 @@ fn hsr_world(hsr: [bool; 2], fast: bool) -> (TrackWorld, u32) {
     station(&mut w, c, 200);
     let l = line(&mut w, &[a, c], [4.0, 2.0, 1.0]);
     let mut d = w.net.line_data(l).unwrap();
-    d.fast = fast;
+    d.pick = if fast { TrainType::HighSpeed } else { TrainType::Train };
     w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     (w, l)
 }
@@ -1973,7 +1973,7 @@ fn curves_cap_high_speed_trains_below_the_track_cap() {
     station(&mut w, c, 200);
     let l = line(&mut w, &[a, c], [4.0, 2.0, 1.0]);
     let mut d = w.net.line_data(l).unwrap();
-    d.fast = true;
+    d.pick = TrainType::HighSpeed;
     w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     let run = &w.svc.lines[l as usize].runs[0];
     let curve = (A_LAT * 3000.0f64).sqrt();

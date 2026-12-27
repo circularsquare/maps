@@ -393,7 +393,7 @@ impl Network {
         let last = order.len() - 1;
         let at_end = [[Some(RunStop::auto(new.station)); 2]];
         let ways = if [order[0], order[last]].contains(&new.station) { &at_end[..] } else { &new.ways };
-        let motion = self.run_type([order, &[]], self.line_fast[line as usize]).spec().motion();
+        let motion = self.run_type([order, &[]], self.line_pick[line as usize]).spec().motion();
         ways.iter().filter_map(|way| {
             let run = |r: usize| -> Vec<RunStop> {
                 order.iter().enumerate().filter_map(|(i, &s)| {

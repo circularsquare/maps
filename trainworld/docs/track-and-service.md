@@ -266,7 +266,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   inside it is part way up (T-1895). Where those legs together are too short it takes all they
   have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
   tram and busway track (10%, 64), 100 m on monorail (8%, 80, its top speed)**
-  (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`). Shorter ramps are refused ("Not enough room to
+  (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`; under the next rules 75 m on tram and busway track and 86 m on
+  monorail, `NEXT_TRACK_SPECS`). Shorter ramps are refused ("Not enough room to
   change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
   that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
   or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
@@ -516,7 +517,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
   track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a bus station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "Trains and trams can't stop at bus stations."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
   edit that adds a line's first tram stop or takes its last changes its kind (`Network::fit_kind`, not on undo):
-  high-speed trains go, over 4 cars become 2, and the dwell and turnaround follow where they were the old kind's
+  the pick goes back to Train, over 4 cars become 2, and the dwell and turnaround follow where they were the old kind's
   defaults. A tram line (its figures are the `TRAM` row of `TRAIN_TYPES`)
   starts with a train's 30 s dwell (T-3921; a saved tram line at the old 15 s and 120 s loads at 30 s, any other
   value stays, `save::bump_tram_dwell`), 120 s turnaround and 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
@@ -1736,10 +1737,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Two train kinds, chosen per line** (T-817; Anita 2026-10-21): **normal** (top speed 160
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
-  these two, tram and monorail (`Network::line_type` gives a line's); a kind of track's row says only what the track
-  does. These two differ by top speed and cost (6.4), never by urban vs intercity; a line's choice is saved with it (`LineData::fast`,
-  old saves ordinary). Each type's row sets its braking rate and a factor on all three acceleration bands.
-  All four types use a factor of 1.0. Trains accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
+  these two, tram, monorail, metro and intercity (`Network::line_type` gives a line's); a kind of track's row says only what the track
+  does. A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
+  needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
+  (`Network::fit_kind`); at tram stops and monorail stations the stops alone give the type. The game offers no way to pick metro or intercity yet.
+  Each type's row sets its braking rate and a factor on all three acceleration bands:
+  1.2 for metro, 0.9 for intercity, 1.0 for the rest. At 1.0 trains accelerate at 1.0 m/s² to 60 km/h, 0.5 m/s² to 200 and 0.3 m/s² above
   (a power-limited EMU, kept as constant rates so motion stays exact; only high-speed trains reach
   the third band: 0 to 320 in 206 s and 11 km) and brake at 0.9 m/s²: a 1 km stop-to-stop run
   takes 67.5 s. The whole train must be under a limit before it may speed up again, so where
@@ -2670,7 +2673,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   stations and lines; a piece refused (a curve too tight for trains, track under a train line, which would then run
   on tram track) stays and the rest is tried again, never one group or piece alone. Stations on track that changes
   family get a platform their new kind allows (a tram stop's 20 to 80 m, a rail station's 60 m and up; a piece that
-  would leave a station where the two meet is refused), and lines on it become tram or train lines by their stops, losing high-speed trains and
+  would leave a station where the two meet is refused), and lines on it become tram or train lines by their stops, a tram line losing its pick and
   taking the new kind's dwell and turnaround where they had the old kind's defaults. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
   stations whose level at the platform middle or track type changed and of every station whose track changed family, and of the track beyond
   the pick as far as it changes (its track and road crossings over that stretch), as if built new at the new

@@ -6,6 +6,7 @@ use super::addtrack::{best_windows, station_joint, station_run, LaidTracks, Wind
 use super::compile::{WAY_AB, WAY_BA};
 use super::loops::snap_window;
 use super::net::{Issue, Network, PlatformAt, StationData, Where, FACE_LEFT, FACE_RIGHT};
+use super::params::TrainType;
 use super::tracks::Tracks;
 use super::upgrades;
 use super::world::{Op, TrackWorld};
@@ -180,7 +181,7 @@ impl TrackWorld {
                 // each line this way: its rank (least is fastest; the first parts are whether it ends here and whether it
                 // stops this way), id and platform
                 let users: Vec<((bool, bool, usize, bool), u32, Option<u8>)> = stopping.chain(passing)
-                    .map(|(stops, l, place)| ((net.ends_at(l, n), stops, net.line_stops(l).len(), !net.line_fast[l as usize]), l, place)).collect();
+                    .map(|(stops, l, place)| ((net.ends_at(l, n), stops, net.line_stops(l).len(), net.line_type(l) != TrainType::HighSpeed), l, place)).collect();
                 let Some(fastest) = users.iter().map(|u| u.0).min() else { continue };
                 let faster_outside = users.iter().any(|u| u.0 == fastest && u.2 == Some(outer));
                 for &(rank, l, place) in &users {

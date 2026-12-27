@@ -167,7 +167,7 @@ fn t6021_exact_loops_keep_no_partway() {
     let d_exact = crate::track::net::LineData {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "EB".into(), colour: 0,
         stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
-        cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], xo_drops: vec![], back: None,
     };
@@ -222,7 +222,7 @@ fn t6021_exact_loops_keep_no_partway() {
     let mut dc = crate::track::net::LineData {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "EC".into(), colour: 0,
         stops: cstops.clone(), path: ring_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
-        cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], xo_drops: vec![], back: None,
     };

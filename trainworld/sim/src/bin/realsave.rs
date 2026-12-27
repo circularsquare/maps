@@ -333,14 +333,14 @@ fn main() {
             }).collect();
             let tph: Vec<f32> = ml["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
             let tram = l["kind"].as_str() == Some("tram");
-            let (cars, dwell_s, turnaround_s) = TrainType::of_line(tram as u8, false).line_params(l["cars"].as_u64().unwrap());
+            let (cars, dwell_s, turnaround_s) = TrainType::of_line(tram as u8, TrainType::Train).line_params(l["cars"].as_u64().unwrap());
             let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
             let id = net.alloc_line();
             let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
             let name = names::tidy_line(&name, "").unwrap_or(name);
             let colour = l["colour"].as_str().and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()).unwrap_or(PALETTE[li % PALETTE.len()]);
             let loop_kind = net.lap_kind(&stops, &path);
-            let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph: [tph[0], tph[1], tph[2]], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }));
+            let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph: [tph[0], tph[1], tph[2]], dwell_s, turnaround_s, cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }));
             if r.is_ok() {
                 n_lines_ok += 1;
             }
@@ -364,7 +364,7 @@ fn main() {
         let hsr = !tram && l["hsr"].as_bool().unwrap_or(false);
         let kind = TrackKind::of_real_line(hsr, tram);
         let (r_min, design) = kind.trace_radii();
-        let (cars, dwell_s, turnaround_s) = TrainType::of_line(tram as u8, hsr).line_params(l["cars"].as_u64().unwrap());
+        let (cars, dwell_s, turnaround_s) = TrainType::of_line(tram as u8, if hsr { TrainType::HighSpeed } else { TrainType::Train }).line_params(l["cars"].as_u64().unwrap());
         let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
         let (pmin, pmax) = kind.spec().platform;
         let platform = ((cars as u16 * CAR_LEN as u16).clamp(pmin, pmax) / PLATFORM_STEP) * PLATFORM_STEP;
@@ -460,7 +460,7 @@ fn main() {
         // the line's real colour ("#rrggbb", `pipeline/realcolour.py`), else the palette
         let colour = l["colour"].as_str().and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()).unwrap_or(PALETTE[li % PALETTE.len()]);
         let loop_kind = net.lap_kind(&nodes, &path);
-        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops: nodes.clone(), path, tph: [tph[0], tph[1], tph[2]], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }));
+        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops: nodes.clone(), path, tph: [tph[0], tph[1], tph[2]], dwell_s, turnaround_s, cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }));
         if r.is_ok() {
             n_lines_ok += 1;
         }
@@ -481,7 +481,7 @@ fn main() {
         }
         if all > 0.0 && hsr > all * 0.5 {
             let mut d = net.line_data(id).unwrap();
-            d.fast = true;
+            d.pick = TrainType::HighSpeed;
             net.set_line(id, Some(d)).unwrap();
             n_fast += 1;
         }
@@ -742,7 +742,7 @@ fn main() {
         let need = *svc.trains.iter().max().unwrap() as u64 * d.cars as u64;
         if w.net.line_tram(id) {
             fleet_tram += need;
-        } else if d.fast {
+        } else if d.pick == TrainType::HighSpeed {
             fleet_fast += need;
         } else {
             fleet += need;

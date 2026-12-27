@@ -1076,6 +1076,7 @@ mod tests {
     /// no limit.
     #[test]
     fn ramps_take_the_room_they_have_and_set_their_speed() {
+        let _live = crate::track::params::live_rules_for_test();
         let p = |x: f64, l: i8| Pi::new(x, 0.0, 0.0, Lv::of(l));
         let kmh = |f: &Fit, old: bool, cap: f64| limits(&f.pieces, &f.vert, old, cap / 3.6).iter().map(|l| l.v * 3.6).fold(f64::INFINITY, f64::min);
         let hsr = Ramps::of(400, TrackKind::HighSpeed);

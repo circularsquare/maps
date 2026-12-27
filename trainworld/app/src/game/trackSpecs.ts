@@ -30,6 +30,10 @@ export const TRAIN_TYPES = {
     runTrainKm: 4, runCarKm: 2, carPrice: 2 },
   monorail: { topKmh: 80, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 6, newCars: null,
     runTrainKm: 4, runCarKm: 2, carPrice: 3 },
+  metro: { topKmh: 100, dwellS: 25, turnaroundS: 180, ridersScale: 1, maxCars: 12, newCars: null,
+    runTrainKm: 4, runCarKm: 2.5, carPrice: 2.5 },
+  intercity: { topKmh: 160, dwellS: 60, turnaroundS: 180, ridersScale: 0.875, maxCars: 20, newCars: null,
+    runTrainKm: 4, runCarKm: 2, carPrice: 2.5 },
 } as const;
 
 export const NEXT_CHANGES = [

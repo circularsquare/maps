@@ -35,7 +35,9 @@ use decode::decode_read_at;
 /// them loads with none. An edge's flags `| 32` marked a crossover's diagonal (T-338; never written now, and read as a plain piece limited to
 /// `OLD_CROSSOVER_KMH`, T-3974), `| 64`
 /// high-speed track (T-817); older saves have none; bits 11-12 give one-way single track (T-3094: 0 not set, 1 a to b, 2 b to a, 3 both ways, T-3137), bits 13-14 and 15-16 the joins of its ends a and b (T-3137, `TrackRec::join`, `Join::code`). A trailing `LHS1` block (T-817) lists the
-/// lines running high-speed trains; without it all are ordinary. A trailing `LBS2` block (T-1465;
+/// lines running high-speed trains; a trailing `LTY1` block (T-7929, last) the lines the player picked Metro or Intercity
+/// for (count, then index and code: 1 Metro, 2 Intercity; any other code is a newer build's). Without either a line's pick
+/// is Train. A trailing `LBS2` block (T-1465;
 /// `LBS1`, T-1464, is the same without a kind per point) gives the bus lines their routes; without
 /// it there are none. A trailing `LRT1` block (T-1787) carries the settled rates of the lines with
 /// trains to the bit, and the lines the settle left circling; without it a load settles in full.
@@ -349,7 +351,7 @@ const fn after(before: fn(&mut blocks::DecodeCtx), block: Block) -> Block {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [Block; 77] = [
+pub const BLOCKS: [Block; 78] = [
     rw(b"LUI1", blocks::early::write_lui1, blocks::early::read_lui1),
     rw(b"LNK1", blocks::early::write_lnk1, blocks::early::read_lnk1),
     rw(b"LAU1", blocks::early::write_lau1, blocks::early::read_lau1),
@@ -427,6 +429,7 @@ pub const BLOCKS: [Block; 77] = [
     rw(b"LEK1", blocks::late::write_lek1, blocks::late::read_lek1),
     rw(b"LES1", blocks::late::write_les1, blocks::late::read_les1),
     ro(b"LWT1", blocks::late::read_lwt1),
+    rw(b"LTY1", blocks::early::write_lty1, blocks::early::read_lty1),
 ];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen

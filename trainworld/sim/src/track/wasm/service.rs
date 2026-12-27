@@ -1182,12 +1182,12 @@ fn line_mode(net: &Network, ls: &crate::track::service::LineSvc, parent: u32) ->
         4
     } else if ls.is_bus() {
         3
-    } else if net.line_tram(parent) {
-        2
-    } else if net.line_fast.get(parent as usize).copied().unwrap_or(false) {
-        1
     } else {
-        0
+        match net.line_type(parent) {
+            TrainType::Tram => 2,
+            TrainType::HighSpeed => 1,
+            _ => 0,
+        }
     }
 }
 

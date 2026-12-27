@@ -569,14 +569,16 @@ pub static NEXT_TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
     HIGH_SPEED_TRACK,
     TrackSpec {
         min_radius: NEXT_TRAM_MIN_RADIUS,
+        ramp_floor: 75.0,
         ..STREET_TRAM_TRACK
     },
     TrackSpec {
         min_radius: NEXT_TRAM_MIN_RADIUS,
+        ramp_floor: 75.0,
         ..TRAM_TRACK
     },
-    BUSWAY_TRACK,
-    MONORAIL_TRACK,
+    TrackSpec { ramp_floor: 75.0, ..BUSWAY_TRACK },
+    TrackSpec { ramp_floor: 86.0, ..MONORAIL_TRACK },
 ];
 
 thread_local! {
@@ -673,12 +675,15 @@ impl TrackKind {
 // ---- train types (T-7691, docs/track-and-service.md "Trains and lines") ----
 
 /// What a line runs. The number is an index into `TRAIN_TYPES` and is never saved.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum TrainType {
+    #[default]
     Train,
     HighSpeed,
     Tram,
     Monorail,
+    Metro,
+    Intercity,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -778,22 +783,49 @@ const MONORAIL: TrainSpec = TrainSpec {
     run_car_km: 2.0,
     fleet: 8,
 };
+const METRO: TrainSpec = TrainSpec {
+    top_kmh: 100.0,
+    accel: 1.2,
+    brake: BRAKE,
+    dwell_s: 25.0,
+    turnaround_s: DEFAULT_TURNAROUND_S,
+    riders_scale: 1.0,
+    max_cars: 12,
+    new_cars: None,
+    run_train_km: 4.0,
+    run_car_km: 2.5,
+    fleet: 0,
+};
+const INTERCITY: TrainSpec = TrainSpec {
+    top_kmh: 160.0,
+    accel: 0.9,
+    brake: BRAKE,
+    dwell_s: 60.0,
+    turnaround_s: DEFAULT_TURNAROUND_S,
+    riders_scale: 0.875,
+    max_cars: 20,
+    new_cars: None,
+    run_train_km: 4.0,
+    run_car_km: 2.0,
+    fleet: 0,
+};
 
 /// Every type of train, in `TrainType`'s order.
-pub static TRAIN_TYPES: [TrainSpec; 4] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL];
-pub static NEXT_TRAIN_TYPES: [TrainSpec; 4] = [TRAIN, HIGH_SPEED, TrainSpec { riders_scale: 0.75, ..TRAM }, MONORAIL];
+pub static TRAIN_TYPES: [TrainSpec; 6] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY];
+pub static NEXT_TRAIN_TYPES: [TrainSpec; 6] = [TRAIN, HIGH_SPEED, TrainSpec { riders_scale: 0.75, ..TRAM }, MONORAIL, METRO, INTERCITY];
 
 impl TrainType {
-    pub const ALL: [TrainType; 4] = [TrainType::Train, TrainType::HighSpeed, TrainType::Tram, TrainType::Monorail];
+    pub const ALL: [TrainType; 6] = [TrainType::Train, TrainType::HighSpeed, TrainType::Tram, TrainType::Monorail, TrainType::Metro, TrainType::Intercity];
+    /// The types a player may pick for a line of train stations (`LineData::pick`).
+    pub const PICKS: [TrainType; 4] = [TrainType::Train, TrainType::Metro, TrainType::Intercity, TrainType::HighSpeed];
 
-    /// The type a line runs, from its stops' family (`TrackSpec::family`) and whether it runs high-speed trains. No
-    /// train line stops on a busway (family 2).
-    pub fn of_line(family: u8, fast: bool) -> TrainType {
+    /// The type a line runs, from its stops' family (`TrackSpec::family`): the player's pick counts at train stations alone.
+    /// No train line stops on a busway (family 2).
+    pub fn of_line(family: u8, pick: TrainType) -> TrainType {
         match family {
-            _ if fast => TrainType::HighSpeed,
             1 => TrainType::Tram,
             3 => TrainType::Monorail,
-            _ => TrainType::Train,
+            _ => pick,
         }
     }
 
@@ -1067,15 +1099,21 @@ mod kind_tests {
 
     #[test]
     fn t4484_on_sight_and_ramps_are_row_values() {
-        for kind in TrackKind::ALL {
-            let s = kind.spec();
-            let expected = match kind {
-                TrackKind::Regular | TrackKind::HighSpeed => (false, 120.0, 160.0),
-                TrackKind::StreetTram | TrackKind::Tram | TrackKind::Busway => (true, 80.0, 100.0),
-                TrackKind::Monorail => (false, 100.0, 135.0),
-            };
-            assert_eq!((s.on_sight, s.ramp_floor, s.ramp_aim), expected, "{kind:?}");
-        }
+        let rows_hold = |tram_floor: f64, monorail_floor: f64| {
+            for kind in TrackKind::ALL {
+                let s = kind.spec();
+                let expected = match kind {
+                    TrackKind::Regular | TrackKind::HighSpeed => (false, 120.0, 160.0),
+                    TrackKind::StreetTram | TrackKind::Tram | TrackKind::Busway => (true, tram_floor, 100.0),
+                    TrackKind::Monorail => (false, monorail_floor, 135.0),
+                };
+                assert_eq!((s.on_sight, s.ramp_floor, s.ramp_aim), expected, "{kind:?}");
+            }
+        };
+        let _live = live_rules_for_test();
+        rows_hold(80.0, 100.0);
+        let _next = next_rules_for_test();
+        rows_hold(75.0, 86.0);
     }
 
     #[test]

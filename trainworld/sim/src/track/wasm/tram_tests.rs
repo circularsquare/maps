@@ -67,7 +67,9 @@ fn tram_between_rail() -> (TrackApi, [u32; 3]) {
 
 /// T-3889: a tram line runs from a tram stop onto rail track to a rail station, at its 75 km/h
 /// there, with tram cars from the tram fleet; a train line between the two rail stations, which only
-/// tram track joins, is refused, saying why, until it stops at the tram stop (a tram line then).
+/// tram track joins, is refused, saying why, until it stops at the tram stop (a tram line then). A line keeps the type
+/// picked for it through a save, a save with neither Metro nor Intercity is as it was before they were picks, and a tram
+/// stop sends a pick back to Train.
 #[test]
 fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     let (mut a, st) = tram_between_rail();
@@ -104,9 +106,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert!(a.w.net.line_path(train).is_empty());
     assert_eq!(a.undo(), 0);
     // a high-speed tram line is refused
-    let mut d = a.w.net.line_data(train).unwrap();
-    d.fast = true;
-    assert!(a.w.net.set_line(train, Some(d)).is_err());
+    assert_ne!(a.set_line_type(train, TrainType::HighSpeed as u8), 0);
 
     // the joined network and its lines load the same
     let bytes = a.save();
@@ -123,6 +123,33 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
         assert_eq!((b.line_tram(l), b.line_stops(l)), (a.line_tram(l), a.line_stops(l)));
         assert_eq!(ran(&b, l), ran(&a, l));
     }
+
+    // four train lines, one of each pick
+    let (mut a, st) = tram_between_rail();
+    assert_eq!(a.add_station(2, edge_at(&a, 1500.0, 0.0), 1500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
+    let ends = [station_at(&a, 1500.0, 0.0), st[2]];
+    let lines = [0, 1, 2, 3].map(|i| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &ends, 1, 1, 1, 30.0, 180.0, 4, i, format!("L{i}")), 0, "{}", a.issues());
+        l
+    });
+    assert_eq!(a.set_line_type(lines[1], TrainType::HighSpeed as u8), 0, "{}", a.issues());
+    let hash = a.save().iter().fold(0xcbf29ce484222325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+    assert_eq!(hash, 16823372660358411448);
+
+    let picks = [TrainType::Train, TrainType::HighSpeed, TrainType::Metro, TrainType::Intercity];
+    for (l, pick) in lines.into_iter().zip(picks).skip(2) {
+        assert_eq!(a.set_line_type(l, pick as u8), 0, "{}", a.issues());
+    }
+    let bytes = a.save();
+    let mut b = api();
+    assert!(b.load(&bytes));
+    assert_eq!(lines.map(|l| b.line_type(l)), picks.map(|t| t as u8));
+    assert_eq!(b.save(), bytes);
+
+    let metro = lines[2];
+    assert_eq!(a.add_stop(metro, st[1]), 0, "{}", a.issues());
+    assert_eq!((a.w.net.line_pick[metro as usize], a.w.net.line_type(metro)), (TrainType::Train, TrainType::Tram));
 }
 
 /// A tram line across a train line at a flat crossing, built (the tram line's id, the train line's).

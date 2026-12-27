@@ -305,17 +305,30 @@ impl TrackApi {
         let ops = self.construct_ops(&edges, &stops, &buses);
         self.construct_quote(ops, None).map_or_else(|| vec![0.0; 2], |(r, buy)| vec![r.charge, fleet_price(buy)])
     }
+    /// The type of train a line runs, its place in `TRAIN_TYPES`; 255 for a bus or ferry line, or no line.
+    pub fn line_type(&self, line: u32) -> u8 {
+        let net = &self.w.net;
+        if net.line_ok(line) && !net.is_bus(line) && !net.is_ferry(line) { net.line_type(line) as u8 } else { u8::MAX }
+    }
+    /// Pick the type of train a line runs (`TrainType::PICKS`), by its place in `TRAIN_TYPES`: any but Train needs stops that
+    /// are all train stations. It buys the cars the line needs beyond the spare ones of that type's fleet; the ones it ran
+    /// stay as spares.
+    pub fn set_line_type(&mut self, id: u32, code: u8) -> u32 {
+        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let pick = TrainType::PICKS.into_iter().find(|&t| t as u8 == code);
+        let Some(pick) = pick.filter(|&t| d.bus.is_none() && d.ferry.is_none() && (t == TrainType::Train || self.w.net.stops_family(&d.stops) == 0)) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
+        d.pick = pick;
+        self.run(Op::Line { id, data: Some(d) })
+    }
     /// Whether a line runs high-speed trains (T-817).
     pub fn line_fast(&self, line: u32) -> bool {
-        self.w.net.line_fast.get(line as usize).copied().unwrap_or(false)
+        self.line_type(line) == TrainType::HighSpeed as u8
     }
-    /// A line's trains: high-speed (true) or ordinary (T-817). Choosing high-speed buys the cars
-    /// the line needs beyond the spare high-speed ones; its ordinary cars stay as spares, and the
-    /// other way round.
+    /// `set_line_type` with high-speed (true) or ordinary trains.
     pub fn set_line_fast(&mut self, id: u32, fast: bool) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        d.fast = fast;
-        self.run(Op::Line { id, data: Some(d) })
+        self.set_line_type(id, if fast { TrainType::HighSpeed } else { TrainType::Train } as u8)
     }
     /// Per stretch between stops of run 0 (T-817): the highest speed the trains reach there, the
     /// highest the limits allow, km/h, and what sets that limit: 0 the trains' top speed, 1 the

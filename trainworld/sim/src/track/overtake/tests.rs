@@ -27,7 +27,7 @@ pub(crate) fn shinkansen() -> (TrackWorld, Vec<u32>, u32, u32) {
     crate::track::tests::terminals_at_dead_ends(&mut w);
     let fast =|w: &mut TrackWorld, l: u32| {
         let mut d = w.net.line_data(l).unwrap();
-        d.fast = true;
+        d.pick = crate::track::params::TrainType::HighSpeed;
         w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     };
     let local = headway_line(&mut w, &n, [6.0, 2.0, 0.0]);
@@ -423,7 +423,7 @@ fn passing_tracks_where_express_never_catches_local_change_nothing() {
         if fast {
             for l in [local, express] {
                 let mut d = w.net.line_data(l).unwrap();
-                d.fast = true;
+                d.pick = crate::track::params::TrainType::HighSpeed;
                 w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
             }
         }
@@ -717,7 +717,7 @@ fn t4858_rush_hour_overtakes_pass_at_tight_headways() {
         if fast {
             for l in [local, express] {
                 let mut d = w.net.line_data(l).unwrap();
-                d.fast = true;
+                d.pick = crate::track::params::TrainType::HighSpeed;
                 w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
             }
         }
@@ -967,7 +967,7 @@ fn t7658_a_line_turning_back_beyond_its_last_station_passes_nothing_there() {
         let stops: Vec<u32> = stops.iter().map(|&k| n[k]).collect();
         assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
         let mut data = a.w.net.line_data(l).unwrap();
-        data.fast = true;
+        data.pick = crate::track::params::TrainType::HighSpeed;
         a.w.apply(Op::Line { id: l, data: Some(data) }).unwrap();
         a.settle_owed();
 

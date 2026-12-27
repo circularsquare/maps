@@ -4,7 +4,7 @@ use super::super::super::bus::{self, BusRoute, HandAt, HandStop};
 use super::super::super::ferry::{self, FerryRoute};
 use super::super::super::net::{GroupLook, Network, StationData, Weekend, DAY_UNKNOWN};
 use super::super::super::params::*;
-use super::super::{one_way_default, saved_stops, OLD_BUS_ROWS, R, W};
+use super::super::{one_way_default, saved_stops, NEWER_FORMAT, OLD_BUS_ROWS, R, W};
 use super::{picked, DecodeCtx, EncodeCtx};
 
 // --- LUI1 ---
@@ -63,15 +63,40 @@ pub(crate) fn read_lau1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
 // --- LHS1 ---
 
 pub(crate) fn write_lhs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    w.marked(tag, c.lines, |l| c.net.line_fast[l as usize]);
+    w.marked(tag, c.lines, |l| c.net.line_pick[l as usize] == TrainType::HighSpeed);
 }
 
 pub(crate) fn read_lhs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     r.each_index(|i| {
         if i < c.n_lines {
-            c.net.line_fast[i] = true;
+            c.net.line_pick[i] = TrainType::HighSpeed;
         }
     })
+}
+
+// --- LTY1 ---
+
+pub(crate) fn write_lty1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    w.numbers(tag, c.lines, |l| match c.net.line_pick[l as usize] {
+        TrainType::Metro => Some(1),
+        TrainType::Intercity => Some(2),
+        _ => None,
+    });
+}
+
+pub(crate) fn read_lty1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
+    for _ in 0..r.u()? {
+        let i = r.ux()?;
+        let pick = match r.u()? {
+            1 => TrainType::Metro,
+            2 => TrainType::Intercity,
+            _ => return Err(NEWER_FORMAT.into()),
+        };
+        if i < c.n_lines {
+            c.net.line_pick[i] = pick;
+        }
+    }
+    Ok(())
 }
 
 // --- LBS1 / LBS2 ---

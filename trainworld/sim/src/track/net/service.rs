@@ -266,7 +266,7 @@ impl Network {
             // `RunSnap::line_ok` compares it; it isn't exchanged, so the reading sees which lines exist now
             line_alive: _,
             // the old trains have these in `line_phase`, `line_mix`, `Service::moves` and their `LineSvc`
-            line_offset: _, hours_default: _, line_moves: _, line_stops: _, line_path: _, line_cars: _, line_fast: _,
+            line_offset: _, hours_default: _, line_moves: _, line_stops: _, line_path: _, line_cars: _, line_pick: _,
             line_bus: _, line_ferry: _, line_runs: _, line_back: _, line_one_way: _, line_kind: _, line_limit: _,
             line_day: _, line_exact: _, line_vias: _, line_xo_drops: _, line_ones: _, line_beside: _, line_plats: _,
             load_table: _, line_only: _, line_fare_dist: _, line_autospace: _, line_name: _, line_symbol: _,

@@ -45,6 +45,7 @@ fn high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed() {
 
 #[test]
 fn t4484_monorail_ramps_aim_for_135_m_down_to_100() {
+    let _live = crate::track::params::live_rules_for_test();
     for room in [600.0, 100.0] {
         let mut a = api();
         a.set_route_kind(5);
@@ -65,6 +66,7 @@ fn t4484_monorail_ramps_aim_for_135_m_down_to_100() {
 
 #[test]
 fn a_short_ramp_is_steeper_and_slower_down_to_the_floor() {
+    let _live = crate::track::params::live_rules_for_test();
     // 250 m of room on high-speed track at 320: the ramp takes all of it, 200 km/h
     let mut a = api();
     a.set_design_speed(320.0);

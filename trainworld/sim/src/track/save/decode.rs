@@ -134,7 +134,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 dwell_s,
                 turnaround_s,
                 cars,
-                fast: false,
+                pick: Default::default(),
                 bus: None,
                 ferry: None,
                 group: 0,

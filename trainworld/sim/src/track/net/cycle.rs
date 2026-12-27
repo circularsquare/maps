@@ -205,7 +205,7 @@ impl CycleInput {
             no_partway,
             is_exact: d.exact,
             tram,
-            motion: net.run_type([&d.stops, &[]], d.fast).spec().motion(),
+            motion: net.run_type([&d.stops, &[]], d.pick).spec().motion(),
             line: id,
             turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
             runs,
@@ -1518,7 +1518,7 @@ impl Network {
             TurnCosts { terminus_s: crate::track::params::DEFAULT_TURNAROUND_S as f64, dwell_s: crate::track::params::DEFAULT_DWELL_S as f64 },
             |l| TurnCosts::line(self, l),
         );
-        let motion = self.run_type(runs, line.is_some_and(|l| self.line_fast[l as usize])).spec().motion();
+        let motion = self.run_type(runs, line.map_or(TrainType::Train, |l| self.line_pick[l as usize])).spec().motion();
         let prefer_circle = closed && line.is_some_and(|l| !stops_closed(self.line_stops(l)) || self.line_kind[l as usize] == LoopKind::Circle);
         let try_lap = |lap: LapMode| {
             let cr = CycleRuns {
@@ -1545,7 +1545,7 @@ impl Network {
         let tram = self.stops_tram(stops);
         let turn_s = TurnCosts { terminus_s: DEFAULT_TURNAROUND_S as f64, dwell_s: DEFAULT_DWELL_S as f64 };
         let cr = CycleRuns {
-            runs, vias: [&[], &[]], one_way, tram, motion: self.run_type(runs, false).spec().motion(), line: None, turn_s,
+            runs, vias: [&[], &[]], one_way, tram, motion: self.run_type(runs, TrainType::Train).spec().motion(), line: None, turn_s,
             exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
         };
         self.route_cycle(&cr).map(|cy| { let [p, _] = cy.runs; p }).filter(|p| !p.is_empty())

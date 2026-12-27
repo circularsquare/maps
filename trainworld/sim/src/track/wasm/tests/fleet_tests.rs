@@ -346,7 +346,7 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert!(b.load(&bytes));
     assert!(b.line_fast(0));
     assert_eq!(b.stop_times(0, 0, 0), a.stop_times(id, 0, 0));
-    assert!(save::decode(&bytes[..at]).map(|n| !n.line_fast[0]).unwrap());
+    assert!(save::decode(&bytes[..at]).map(|n| n.line_pick[0] == TrainType::Train).unwrap());
     assert_eq!(a.set_line_fast(id, false), 0);
     assert!(!a.save().windows(4).any(|w| w == b"LHS1"));
 }
@@ -415,33 +415,40 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
 fn t7691_type_rows_hold_todays_values() {
     let _live = crate::track::params::live_rules_for_test();
     let rows = [
-        (TrainType::Train, 160.0, 30.0, 180.0, 1.0, 20, None, 4.0, 2.0, 0, 2.5, TrackKind::Regular),
-        (TrainType::HighSpeed, 320.0, 30.0, 180.0, 1.0, 20, None, 5.0, 3.0, 1, 3.75, TrackKind::HighSpeed),
-        (TrainType::Tram, 75.0, 30.0, 120.0, 1.0, 4, Some(2), 4.0, 2.0, 4, 2.0, TrackKind::Tram),
-        (TrainType::Monorail, 80.0, 30.0, 180.0, 1.0, 6, None, 4.0, 2.0, 8, 3.0, TrackKind::Monorail),
+        (TrainType::Train, 160.0, 1.0, 30.0, 180.0, 1.0, 20, None, 4.0, 2.0, 0, 2.5, Some(TrackKind::Regular)),
+        (TrainType::HighSpeed, 320.0, 1.0, 30.0, 180.0, 1.0, 20, None, 5.0, 3.0, 1, 3.75, Some(TrackKind::HighSpeed)),
+        (TrainType::Tram, 75.0, 1.0, 30.0, 120.0, 1.0, 4, Some(2), 4.0, 2.0, 4, 2.0, Some(TrackKind::Tram)),
+        (TrainType::Monorail, 80.0, 1.0, 30.0, 180.0, 1.0, 6, None, 4.0, 2.0, 8, 3.0, Some(TrackKind::Monorail)),
+        // they run on train track with a top speed and longest train of their own
+        (TrainType::Metro, 100.0, 1.2, 25.0, 180.0, 1.0, 12, None, 4.0, 2.5, 0, 2.5, None),
+        (TrainType::Intercity, 160.0, 0.9, 60.0, 180.0, 0.875, 20, None, 4.0, 2.0, 0, 2.5, None),
     ];
     assert_eq!(rows.map(|r| r.0), TrainType::ALL);
-    for (t, top_kmh, dwell_s, turnaround_s, riders_scale, max_cars, new_cars, run_train_km, run_car_km, fleet, car_price, track) in rows {
+    for (t, top_kmh, accel, dwell_s, turnaround_s, riders_scale, max_cars, new_cars, run_train_km, run_car_km, fleet, car_price, track) in rows {
         let s = t.spec();
-        assert_eq!((s.accel, s.brake), (1.0, 0.9), "{t:?}");
+        assert_eq!((s.accel, s.brake), (accel, 0.9), "{t:?}");
         assert_eq!((s.top_kmh, s.dwell_s, s.turnaround_s, s.riders_scale), (top_kmh, dwell_s, turnaround_s, riders_scale), "{t:?}");
         assert_eq!((s.max_cars, s.new_cars), (max_cars, new_cars), "{t:?}");
         assert_eq!((s.run_train_km, s.run_car_km), (run_train_km, run_car_km), "{t:?}");
         assert_eq!((s.fleet, FLEET_ROWS[s.fleet].price), (fleet, car_price), "{t:?}");
-        assert_eq!(s.top_kmh, track.spec().v_cap_kmh, "{t:?} against its track's cap");
-        assert_eq!(s.max_cars as u16 * CAR_LEN as u16, track.spec().platform.1, "{t:?} against its track's longest platform");
+        if let Some(track) = track {
+            assert_eq!(s.top_kmh, track.spec().v_cap_kmh, "{t:?} against its track's cap");
+            assert_eq!(s.max_cars as u16 * CAR_LEN as u16, track.spec().platform.1, "{t:?} against its track's longest platform");
+        }
     }
     let _next = crate::track::params::next_rules_for_test();
     #[cfg(feature = "demand")]
     assert_eq!(TrainType::Tram.spec().riders_scale as f32, crate::demand::network::TRAM_CARS);
 }
 
-/// T-7691, docs/track-and-service.md "Trains and lines": a line's stops give its type, and high-speed trains come first.
+/// T-7691, docs/track-and-service.md "Trains and lines": a line's stops give its type, and a pick counts at train stations alone.
 #[test]
-fn t7691_a_lines_type_follows_its_stops_and_fast() {
-    use TrainType::{HighSpeed, Monorail, Train, Tram};
-    assert_eq!([0, 1, 2, 3].map(|family| TrainType::of_line(family, false)), [Train, Tram, Train, Monorail]);
-    assert_eq!([0, 1, 2, 3].map(|family| TrainType::of_line(family, true)), [HighSpeed; 4]);
+fn t7691_a_lines_type_follows_its_stops_and_pick() {
+    use TrainType::{HighSpeed, Intercity, Metro, Monorail, Train, Tram};
+    assert_eq!([0, 1, 2, 3].map(|family| TrainType::of_line(family, Train)), [Train, Tram, Train, Monorail]);
+    for pick in [Metro, Intercity, HighSpeed] {
+        assert_eq!([0, 1, 2, 3].map(|family| TrainType::of_line(family, pick)), [pick, Tram, pick, Monorail]);
+    }
 }
 
 #[test]

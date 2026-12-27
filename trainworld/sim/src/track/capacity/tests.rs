@@ -1067,7 +1067,7 @@ fn high_speed_behind_ordinary_trains() {
     let slow = line(&mut w, &[a, b], [8.0, 0.0, 0.0]);
     let fast = line(&mut w, &[a, b], [4.0, 0.0, 0.0]);
     let mut d = w.net.line_data(fast).unwrap();
-    d.fast = true;
+    d.pick = crate::track::params::TrainType::HighSpeed;
     w.apply(Op::Line { id: fast, data: Some(d) }).unwrap();
     same_as_global(&w, "high speed");
     let run = &w.svc.lines[fast as usize].runs[0];

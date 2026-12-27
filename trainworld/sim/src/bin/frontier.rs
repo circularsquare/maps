@@ -180,7 +180,7 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
         if a.construct_all() != 0 {
             return Err(format!("construct: {}", a.issue_kinds()));
         }
-        let spec = TrainType::of_line(tram as u8, false).spec();
+        let spec = TrainType::of_line(tram as u8, TrainType::Train).spec();
         // a run may set its own dwell (a what-if, as a player can per line)
         let dwell = run["dwell_s"].as_f64().map_or(spec.dwell_s, |v| v as f32);
         let cars = num(run, "cars") as u8;
