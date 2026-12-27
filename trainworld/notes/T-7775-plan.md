@@ -2,6 +2,8 @@
 
 Written 2026-12-26 against master fcb38e6b0. Nothing was built, run or changed. This follows `build-waits-2026-12-24.md`; its fixes A, B, D, E and F are in. Nothing here changes the shipped game or any player text.
 
+**This task builds landing A only.** Landing B, the build folders, is T-7947: notes/T-7947-plan.md. Sonnet, about 35 min. Its check: notes/T-7775-check.md (Neon, 12-26: PASS WITH FIXES, all taken in or answered).
+
 ## What was measured
 12-23 18:00 to 12-26 18:50 (3.03 days), from the timestamps in the Claude and Astra agents' own transcripts (1,613 Rust commands in 127 trees) and 263 `finish-*.log`. Gemini agents are missing: their logs keep no output. Waits are read from progress lines, so up to half a minute off per run. Scripts: `artifacts/trainworld/scratch/t7775/` (`collect.py`, then `an.py`, `an7.py`; `fin.py` for landings).
 
@@ -32,7 +34,7 @@ rustc puts the folder it was started in into the key of its saved work (`working
 
 Two folders already keep one path from task to task, and their work is reused although every build brings another task's change: the main tree's WASM after a landing takes a median 2.3 min for both modules, and `round-bench` 1.2 min a module. A new tree takes 3.7 min a module.
 
-## The rule
+## The rule, for landing B
 **rustc sees the same few folders forever; trees come and go behind them.**
 
 ## Changes, by minutes saved per day
@@ -42,7 +44,7 @@ Two folders already keep one path from task to task, and their work is reused al
 | 2. One suite per test run: the demand one when demand is needed, never both | **about 130 min**: 74 of agents' waiting, 56 of landings' full runs (22% of those) | Sonnet, about 20 min |
 | 3. `wasm` ends at once when the tree's WASM is already this sim/ | **about 24 min**, about half of it once 1 is in | Sonnet, about 15 min, with 2 |
 
-Land 2 and 3 together first: small, and nothing depends on 1. Then 1 alone.
+2 and 3 are landing A: small, and nothing depends on 1. 1 is landing B, alone, after it.
 
 After all three the first run in a tree should be like a later one, so about 2.9 min on an evening, near half of them within 3. That meets the goal at the median, barely. What is left is the front half of the compiler on one 265,000-line crate.
 
@@ -51,42 +53,13 @@ After all three the first run in a tree should be like a later one, so about 2.9
    - The demand build holds every track test. In t7757's full run tonight the plain suite listed 1,472 tests, the demand one 1,816, and all 1,472 names are among them. In `src/`, every `not(feature = "demand")` is for WASM only, so natively it is the same code.
    - The plain build must still compile: `--full` runs `check` first, whose first entry is the plain feature set with its tests, and a landing runs the same check before the merge.
    - One test in `test_agent_cargo.py`: no `cfg` under `sim/src` has `not(feature = "demand")` without `target_arch = "wasm32"`, `src/heap.rs` aside (itself WASM only). That is what keeps the claim true.
-2. **`agent_cargo.py wasm`** without `--demand`/`--all`: when `.sim-tree` equals `sim_tree()`, both modules exist, and none of the three files outside sim/ that `snap_wasm.py#INPUTS` names is newer than them, print "already built from this sim/" and exit 0. Import that list, don't copy it.
+2. **`agent_cargo.py wasm`** without `--demand`/`--all`: when `.sim-tree` equals `sim_tree()`, both modules exist, and none of the three files outside sim/ that `snap_wasm.py#INPUTS` names is newer than them, print "already built from this sim/" and exit 0. Take the list from `snap_wasm.py`, imported inside this check: `snap_wasm.py` imports `agent_cargo` at its top, so an import at the top here would be circular.
 3. **`agent-tree.mjs new`** copies the game json before the WASM, and writes `.sim-tree` when `mainWasmFresh()` and the tree starts at master. Today it copies fresh bindings without the stamp. 11 builders' first WASM builds (73 min) came before any logged edit, script or rebase, in trees whose copy was fresh.
 
 **Prove it:** `venv/Scripts/python.exe -m unittest trainworld/tools/test_agent_cargo.py`; in the new tree `agent_cargo.py wasm` ends in seconds, and after a one-character change in sim/ it doesn't. The next landing's log has one `test result:` line, with demand's count (1,816 or more, ignored included).
 
-## Landing B (change 1)
-**First, a probe, about a minute, before any other code:** a 10-line crate in the scratch folder, copied to two folders with different text. Build both with `incremental = true` through one junction and one `CARGO_TARGET_DIR`, touching `lib.rs` between, with a `RUSTC_WRAPPER` that prints its folder. It must print the junction's path (not the real one), and the second build must keep saved units. The same once through `npm run` and `wasm-pack`. If cargo gives the real path, stop: this landing falls. If only `wasm-pack` does, WASM still gets the build folder but no reuse, and that costs 24 of the 275.
-
-1. **Build folders** `.tw-trees/_build/1` to `6`, each with `target/` (kept), `tree` (a junction to the tree using it), `last` (that tree's name) and `lock`.
-2. **`build_folder()` in `agent_cargo.py`**, a context manager around everything that runs cargo for a tree under `.tw-trees/`: check, test, wasm, figures, `cargo`. The main tree keeps its own target: its path never changes.
-   - Takes a free folder: the one this tree used last, else the one unused longest. All taken: waits, with a progress line. The lock is the system's (`cores.os_lock`), so a killed run frees it.
-   - Taken after the core claim, so nobody holds a folder while waiting for cores. Held until the tests end, since the test program sits in it and finds its files through `tree`.
-   - When `last` is another tree: writes `last`, then `touch_crate_roots`. Cargo compares only file times and would otherwise run the other tree's program (why T-4672 refused a shared folder). rustc itself compares contents.
-   - **Guard:** after such a switch the first cargo call must print `Compiling` or `Checking trainworld-sim`. If not, the run fails with "this build folder still holds <tree>'s build".
-   - cargo and npm start in `<folder>/tree/...` with `CARGO_TARGET_DIR=<folder>/target`. The junction goes with `os.rmdir`, never a recursive delete.
-3. Logs, stamps, `agent-cargo-runs.jsonl` and `master-game-json` stay in the tree's own `sim/target`.
-4. **`twpaths.py#writable`**: `_build/` replaces the seed's lock and readers. `disk.py#rust` prunes `_build/*/target` as it does the seed's.
-
-**What it could break**
-- **A tree tested with another tree's program.** The worst case, because it would be silent. The touch prevents it and the guard catches it.
-- A build killed halfway leaves its folder to the next tree. The clear-and-retry in `run_cargo_captured` covers that, as today.
-- A long test or figure run keeps a folder for up to 50 min. More than six Rust commands ran at once 2% of the time, so six is enough. It is one constant.
-- Disk: 5-6 GB a tree today plus 15 GB for the seed; after, about 8-10 GB a folder, so 50-60 GB in all whatever the number of trees. An estimate.
-
-**Prove it**
-- Unit tests: two trees never share a folder; a killed holder frees it; a switch touches the roots, a repeat doesn't; no `Compiling` line after a switch fails the run.
-- Two trees with one test whose expected number differs, run in turn in the same folder: each gets its own answer.
-- A count, not a time: in the second tree's new session folder, the `.o` files with more than one hard link, against all of them. Today 0. Must be over 80% (a one-task edit kept 704 of 728).
-- Two days later `collect.py` and `an7.py` again (a few minutes, one core): cold and warm medians within a minute of each other.
-
-**Switching over:** trees made before it keep their own copy of `agent_cargo.py` and go on as now; without a seed they compile three small dependencies more. After the landing the orchestrator deletes `.tw-trees/_seed` (15 GB), and `sim/target/agent` and `sim/target/wasm32-unknown-unknown` in trees that have rebased.
-
 ## What is deleted
-- A: the second suite, its loop, and "runs both" in the script's header and tests.
-- B, about 500 lines: `seed_paths`, `read_seed_stamp`, `master_sim_info`, `_register_reader`, `_unregister_reader`, `_live_readers`, `_cleanup_old_dirs`, `SEED_*`, `seed_file_action`, `_link_seed_files`, `seed_parts`, `seed_target`, `warm_seed` and its command; in `agent-tree.mjs` everything from `seedRoot` to `maybeWarmSeed`, and `warm-seed`; `disk.py#_seed_available`; their tests. `_acquire_lock` stays for the full run's lock.
-- Later, when no old tree is left: parking of build folders in `park.mjs`, which then has only small files to delete.
+The second suite, its loop, and "runs both" in the script's header and tests.
 
 ## Left out, and why
 - **Taking a builder's full pass as the landing's.** 19 of 47 landings of one tree reran the suite within 4 hours of a builder's pass: at most 80 min a day. A worker's pass covers only the track tests when demand is untouched, and no builder waits for this run.
@@ -97,22 +70,6 @@ After all three the first run in a tree should be like a later one, so about 2.9
 - **Waiting for cores (10%):** T-7931 changed that today; measure it again first.
 
 ## Production files
-Landing A:
 - `trainworld/tools/agent_cargo.py#test_suites#_execute`
 - `trainworld/tools/test_agent_cargo.py`
 - `trainworld/checks/agent-tree.mjs#main`
-
-Landing B:
-- `trainworld/tools/agent_cargo.py#*`
-- `trainworld/tools/test_agent_cargo.py`
-- `trainworld/checks/agent-tree.mjs#keepSeed#maybeWarmSeed#seedFresh#removeTree#finishRound#main`
-- `trainworld/checks/park.mjs#parkVerdict`
-- `trainworld/checks/park.test.mjs`
-- `trainworld/tools/twpaths.py#writable`
-- `trainworld/tools/worker_allowlist.py#AGENT_CARGO_REFUSED`
-- `trainworld/tools/test_worker_allowlist.py`
-- `trainworld/tools/ops/disk.py#rust#_seed_available`
-- `trainworld/tools/ops/test_disk.py`
-- `trainworld/tools/ops/worktrees.py#ALWAYS_SKIP`
-- `trainworld/board/build.py`
-- `trainworld/docs/ops-checks.md`
