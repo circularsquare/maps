@@ -58,7 +58,8 @@ Strings for her review: "Monorail" (the button's hover), "monorail track" (where
 - `trainworld/app/src/ui/TrackInspector.tsx#*`
 - `trainworld/app/src/ui/widgets.tsx#LevelButtons#LevelStepper#trackTypeIcons`
 - `trainworld/app/src/main.ts` (the level keys)
-- `trainworld/app/src/i18n/*`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
 - `trainworld/checks/lib/actions.mjs#TRACK_TYPES`
 
 About 130 lines plus translations, 50 minutes. Sonnet can build it: every choice is made above.
