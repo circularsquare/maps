@@ -797,9 +797,36 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8026 [P3] {L:code-health} Fortnightly code health review
-  - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
-  - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
+- T-8029 [P3] {L:code-health} Split LineInspector and break inspector circular imports
+  - Context: notes/code-health-2026-12-27-ui.md finding 1: app/src/ui/inspector/LineInspector.tsx (1,014 lines, 7 fix commits in 14 days) mixes five responsibilities and hubs import cycles with BusInspector.tsx, CrowdingPanel.tsx, SchedulePanel.tsx, schedule.tsx, GroupInspector.tsx, and ExactStops.tsx. Extract panelSignals.ts, lineQueries.ts, lineParts.tsx, LineTrains.tsx, and StopRow.
+  - Goal: The four inspector circular-import cycles and the decoders, shared widgets, and train controls inside LineInspector.tsx are gone.
+- T-8030 [P3] {L:code-health} Extract and unit-test LinesTab drag and group planner
+  - Context: notes/code-health-2026-12-27-ui.md finding 3: app/src/ui/LinesTab.tsx (852 lines, 5 fix commits in 14 days) traps its 160-line drag and group planner (rowsOf, dropAt, gapOf, plan, marks) inside the LinesTab render closure with no unit tests. Extract it to app/src/ui/linesDrag.ts with Vitest tests and extract GroupRow beside LineRow.
+  - Goal: The inline drag and group planning closures and untested nesting rules are gone from LinesTab(), replaced by tested pure helpers in linesDrag.ts.
+- T-8031 [P2] {L:code-health} Collapse duplicated inspector decoders, stop guards, and schedule cells
+  - Context: notes/code-health-2026-12-27-ui.md finding 4: app/src/ui/inspector/LineInspector.tsx, MareyChart.tsx, GroupInspector.tsx, and schedule.tsx duplicate lineMarks decoding (marksFrom/flatsFrom), stop-removal and Shift-end guards (GroupInspector bypasses stopEdits.ts with a local lock), and LevelCells/WeekendCells. Also drop unread period and dead manyOf. Stop-guard share can ride with or after T-8011.
+  - Goal: The duplicate decoder, stop-removal guard, GroupInspector lock, WeekendCells copy, unread period prop, and dead manyOf export are gone.
+- T-8032 [P3] {L:code-health} Remove dead perfOff switches and LegacyPack builder path
+  - Context: notes/code-health-2026-12-27-ui.md finding 8 and notes/code-health-2026-12-27-demand.md finding 7: bays, focus, and keepSlack in app/src/perfFlags.ts (used in map/rendererParts.ts, workers/demandAside.ts, workers/demandClientMemory.ts, docs/demand-runtime.md) have no live check or tool. LegacyPack, single_pack, Built.closed, and Built.legacy_commutes in sim/src/demand/intercity.rs and intercity/build.rs serve only sites fixtures in intercity/tests.rs. Keep fareHold and carryWasm.
+  - Goal: The bays, focus, and keepSlack perfOff switches and the LegacyPack, single_pack, closed, and legacy_commutes builder branches are gone.
+- T-8033 [P3] {L:code-health} Break DemandClient shared state bag and test scheduling rules
+  - Context: notes/code-health-2026-12-27-demand.md finding 1: split DemandClient modules in app/src/workers/ (demandClientSolve.ts, demandClientPublish.ts, demandClientMemory.ts, demandClientPacks.ts, demandQueries.ts, demandAside.ts, demandClientCache.ts, demandProgress.ts, demandLodState.ts) share 750 this.h. reaches, driving 18 fixes in Publish and Solve alone. Extract pure scheduling rules with Node tests, split 309-line receive(), and narrow sibling interfaces.
+  - Goal: Direct cross-module writes to sibling DemandClient fields, the monolithic receive() handler, and bag-mocked scheduling tests in demandKept.test.ts are gone.
+- T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
+  - Context: notes/code-health-2026-12-27-demand.md finding 2 (open since 11-28 #2): one network field crosses app/src/workers/ (demandClientCores.ts, demandProtocol.ts, demandClusters.ts, demandCache.ts, demandWorkerTools.ts; 11 set_* calls) and sim/src/demand/ (api.rs, api/setup.rs, api/service.rs, everyday.rs, intercity/exports.rs, intercity/setup.rs). Add NetIn, set_inputs per population, and a DemandNetwork-to-canonical check; drop stray set_stairs comment.
+  - Goal: The 11 ordered set_* calls, duplicated Rust network input copies, unchecked canonical() field list, and orphaned set_stairs comment are gone.
+- T-8035 [P2] {L:code-health} Delete test-only selection copy and dead corridor WASM exports
+  - Context: notes/code-health-2026-12-27-demand.md finding 3: sim/src/demand/intercity/selection.rs (1,716 lines) keeps test-only selection() (234 lines), selection_flows_day(), and station_flows_dense(), plus superseded corridor/commute exports in selection.rs and intercity/exports.rs. Have tests sum selection_all_day and selection_rail_day, drop or cfg(test)-gate the dead WASM exports, and split zone_legs.rs out.
+  - Goal: The third selection() copy, test-only selection_flows_day, station_flows_dense, and corridor/commute WASM exports, and inline zone-leg helpers in selection.rs are gone.
+- T-8036 [P2] {L:code-health} Unify three worker runners into shared tools/worker_runner.py
+  - Context: notes/code-health-2026-12-27-tools.md finding 1: tools/gemini_agent.py (1,260 lines, imported by 17 files), tools/claude_agent.py, and tools/codex_agent.py duplicate 182-250-line run() lifecycles; codex_agent.py:471 already drifted by omitting state and say in runner_report(). Extract tools/worker_runner.py owning lifecycle and reporting, with thin adapters for agy, claude, and codex.
+  - Goal: The three duplicated run() lifecycles, the silent codex_agent.py runner_report() drift, and utility imports from gemini_agent.py are gone.
+- T-8037 [P3] {L:code-health} Split tools/agent_cargo.py into pool, gates, tests, and handlers
+  - Context: notes/code-health-2026-12-27-tools.md finding 2: tools/agent_cargo.py (1,589 lines, 30 commits and 6 fixes in 14 days; test_agent_cargo.py 1,263 lines) bundles pool locking, test filtering, rerun gates, and a 172-line _execute checking cmd == test five times. Split into agent_cargo_pool.py, agent_cargo_gates.py, agent_cargo_tests.py, and per-subcommand handlers.
+  - Goal: The four-subsystem monolith and interleaved 172-line _execute dispatch in tools/agent_cargo.py are gone.
+- T-8038 [P2] {L:code-health} Replace bare os.replace writes with retrying write_atomic
+  - Context: notes/code-health-2026-12-27-tools.md finding 4 (open since 11-28 #3): about 35 bare os.replace writes remain without Windows retry in tools/ (tasks.py save_board, reports.py, asks.py, changelog.py, agent_tokens.py, agy_session.py, question.py, recurring.py, ops/orch_watchdog.py, ops/discord_reader.py, ops/next_gemini_orch.py, aws/, country/) and board/ (build.py, history.py, linecounts.py, requests.py, helpers.py, watch.py). Route through shared_lock.write_atomic or tools/fileio.py.
+  - Goal: The hand-written non-retrying os.replace writes across tools/ and board/, including tasks.py save_board for board-live.json, are gone.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
