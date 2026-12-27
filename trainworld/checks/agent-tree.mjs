@@ -411,15 +411,138 @@ function cwdInside(dir) {
   const here = norm(process.cwd()), mine = norm(dir);
   return here === mine || here.startsWith(mine + '\\') ? `this shell's current directory is ${process.cwd()} (cd out of the tree first)` : null;
 }
+const STOP_EXE_NAMES = new Set(['node.exe', 'cargo.exe', 'rustc.exe']);
+const normWinPath = (p) => p.toLowerCase().replace(/\//g, '\\');
+const cleanExePath = (p) => {
+  const s = normWinPath(p);
+  return /^[a-z]:\\|^\\\\/.test(s) ? path.win32.normalize(s) : s;
+};
+const exeOf = (proc) => {
+  if (proc.ExecutablePath) return proc.ExecutablePath;
+  const cmd = (proc.CommandLine ?? '').trimStart();
+  if (!cmd) return '';
+  if (cmd[0] === '"' || cmd[0] === "'") {
+    const end = cmd.indexOf(cmd[0], 1);
+    return end > 1 ? cmd.slice(1, end) : cmd.slice(1);
+  }
+  return cmd.split(/\s/, 1)[0];
+};
+export function treeProcessRule(dir) {
+  const mine = path.resolve(dir).toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '');
+  const esc = mine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return {
+    mine,
+    reSource: `(?:^|[\\s"'=;,(:])${esc}(?:\\\\|[\\s"';,)]|$)`,
+    targetPrefix: `${mine}\\trainworld\\sim\\target\\`,
+  };
+}
+function ancestorPids(list, selfPid = process.pid, ppid = process.ppid) {
+  const byPid = new Map(list.map((p) => [Number(p.ProcessId), Number(p.ParentProcessId)]));
+  const skip = new Set([selfPid, ppid].filter((n) => n > 0));
+  let cur = ppid;
+  while (cur > 0 && byPid.has(cur)) {
+    const parent = byPid.get(cur);
+    if (!parent || skip.has(parent)) break;
+    skip.add(parent);
+    cur = parent;
+  }
+  return skip;
+}
+export function shouldStopTreeProcess(proc, dir, skipPids = new Set([process.pid, process.ppid])) {
+  if (!proc || skipPids.has(Number(proc.ProcessId))) return false;
+  const cmd = proc.CommandLine ?? '';
+  if (/Get-CimInstance Win32_Process/.test(cmd)) return false;
+  const rule = treeProcessRule(dir);
+  const name = (proc.Name ?? '').toLowerCase();
+  if (STOP_EXE_NAMES.has(name) && cmd && new RegExp(rule.reSource).test(normWinPath(cmd))) return true;
+  const exe = cleanExePath(exeOf(proc));
+  return Boolean(exe && exe.startsWith(rule.targetPrefix) && exe.endsWith('.exe'));
+}
+const STOP_TREE_PS = `
+$re = $env:TW_STOP_TREE_RE
+$target = $env:TW_STOP_TARGET
+$names = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($n in ($env:TW_STOP_NAMES -split ',')) { if ($n) { [void]$names.Add($n) } }
+$all = @(Get-CimInstance Win32_Process)
+$byPid = @{}
+foreach ($p in $all) { $byPid[[int]$p.ProcessId] = [int]$p.ParentProcessId }
+$skip = New-Object 'System.Collections.Generic.HashSet[int]'
+[void]$skip.Add([int]$env:TW_STOP_SELF)
+$cur = [int]$env:TW_STOP_PPID
+while ($cur -gt 0 -and -not $skip.Contains($cur)) {
+  [void]$skip.Add($cur)
+  if ($byPid.ContainsKey($cur)) { $cur = $byPid[$cur] } else { break }
+}
+$stopped = @()
+foreach ($p in $all) {
+  $id = [int]$p.ProcessId
+  if ($skip.Contains($id)) { continue }
+  $cmd = if ($p.CommandLine) { [string]$p.CommandLine } else { '' }
+  if ($cmd -match 'Get-CimInstance Win32_Process') { continue }
+  $name = if ($p.Name) { ([string]$p.Name).ToLowerInvariant() } else { '' }
+  $cmdNorm = $cmd.ToLowerInvariant().Replace('/', '\\')
+  $hit = $names.Contains($name) -and $cmdNorm -and ($cmdNorm -match $re)
+  if (-not $hit) {
+    $exe = ''
+    if ($p.ExecutablePath) { $exe = [string]$p.ExecutablePath }
+    elseif ($cmd) {
+      $t = $cmd.TrimStart()
+      if ($t.StartsWith('"') -or $t.StartsWith("'")) {
+        $i = $t.IndexOf($t[0], 1)
+        $exe = if ($i -gt 1) { $t.Substring(1, $i - 1) } else { $t.Substring(1) }
+      } else { $exe = ($t -split '\\s', 2)[0] }
+    }
+    if ($exe) {
+      $exe = $exe.ToLowerInvariant().Replace('/', '\\')
+      if ($exe -match '^[a-z]:\\\\|^\\\\\\\\') {
+        try { $exe = [System.IO.Path]::GetFullPath($exe) } catch {}
+      }
+      $hit = $exe.StartsWith($target) -and $exe.EndsWith('.exe')
+    }
+  }
+  if ($hit) {
+    $r = Invoke-CimMethod -InputObject $p -MethodName Terminate -ErrorAction SilentlyContinue
+    if ($r -and $r.ReturnValue -eq 0) {
+      $stopped += [pscustomobject]@{ ProcessId = $id; Name = $p.Name; CommandLine = $cmd }
+    }
+  }
+}
+if ($stopped.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject @($stopped) -Compress }`;
+export function stopTreeProcesses(dir) {
+  if (process.platform !== 'win32') return [];
+  const rule = treeProcessRule(dir);
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', STOP_TREE_PS], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    windowsHide: true,
+    env: {
+      ...process.env,
+      TW_STOP_TREE_RE: rule.reSource,
+      TW_STOP_TARGET: rule.targetPrefix,
+      TW_STOP_NAMES: [...STOP_EXE_NAMES].join(','),
+      TW_STOP_SELF: String(process.pid),
+      TW_STOP_PPID: String(process.ppid),
+    },
+  });
+  if (r.status !== 0) {
+    warn(`stopping processes for ${dir} failed: ${(r.error?.message || r.stderr || `exit ${r.status}`).trim()}`);
+    return [];
+  }
+  let stopped;
+  try { stopped = (r.stdout || '').trim() ? [JSON.parse(r.stdout.trim())].flat() : []; }
+  catch (e) { warn(`stopping processes for ${dir} returned invalid output: ${e.message}`); return []; }
+  for (const p of stopped) say(`stopped pid ${p.ProcessId} ${p.Name}: ${(p.CommandLine || '').slice(0, 160)}`);
+  return stopped;
+}
 function windowsProcesses() {
   const r = spawnSync('powershell', ['-NoProfile', '-Command',
-    'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
+    'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
   if (r.status !== 0) throw new Error(r.error?.message || r.stderr || `exit ${r.status}`);
   return [JSON.parse(r.stdout)].flat();
 }
 export function holders(dir, hint = true, listProcesses = process.platform === 'win32' && windowsProcesses) {
-  const norm = (p) => path.resolve(p).toLowerCase().replace(/\//g, '\\');
-  const mine = norm(dir);
+  const rule = treeProcessRule(dir);
+  const re = new RegExp(rule.reSource);
   const found = [];
   const c = cwdInside(dir);
   if (c) found.push(c);
@@ -428,10 +551,14 @@ export function holders(dir, hint = true, listProcesses = process.platform === '
     try { list = listProcesses(); }
     catch (e) { return [...found, `process listing failed: ${e.message}`]; }
     if (!list.length) found.push('process listing failed: empty list');
+    const skip = ancestorPids(list);
     for (const p of list) {
-      if (p.ProcessId === process.pid || p.ProcessId === process.ppid || !p.CommandLine) continue;
-      if (/Get-CimInstance Win32_Process/.test(p.CommandLine)) continue;
-      if (norm(p.CommandLine.replace(/\//g, '\\')).includes(mine)) found.push(`pid ${p.ProcessId} ${p.Name}: ${p.CommandLine.slice(0, 160)}`);
+      if (skip.has(Number(p.ProcessId))) continue;
+      const cmd = p.CommandLine ?? '';
+      if (/Get-CimInstance Win32_Process/.test(cmd)) continue;
+      const exe = cleanExePath(exeOf(p));
+      const hitTarget = exe && exe.startsWith(rule.targetPrefix) && exe.endsWith('.exe');
+      if ((cmd && re.test(normWinPath(cmd))) || hitTarget) found.push(`pid ${p.ProcessId} ${p.Name}: ${(cmd || exe).slice(0, 160)}`);
     }
     if (hint) found.push('(a shell sitting in the tree has no command line to find: look at your open shells too)');
   }
@@ -486,6 +613,7 @@ function removeTree(dir, branch, { force = false } = {}) {
     const busy = busyRefusal(path.basename(dir), liveTreeNames(STARTED));
     if (busy) throw new Error(`${dir} was not removed: ${busy}`);
   }
+  stopTreeProcesses(dir);
   if (fs.existsSync(dir) && !fs.existsSync(path.join(dir, '.git'))) {
     // left by an earlier failed removal
     try { fs.rmdirSync(dir); say(`cleaned up the leftover folder ${dir}`); } catch {

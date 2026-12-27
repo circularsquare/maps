@@ -12,7 +12,7 @@
     "dev": "vite",
     "build": "npm run wasm && tsc --noEmit && vite build",
     "check": "tsc --noEmit",
-    "test:ts": "vite-node"
+    "test:ts": "node ../checks/ts-test.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

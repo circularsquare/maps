@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { busyRefusal, copyGameJson, removeRefusal, restoreFiles } from './agent-tree.mjs';
+import { busyRefusal, copyGameJson, holders, removeRefusal, restoreFiles, shouldStopTreeProcess } from './agent-tree.mjs';
 import { copiedFile, treeFiles } from './overlap.mjs';
 import { deleteAdded } from './lib/tree-files.mjs';
 
@@ -111,4 +111,40 @@ test('an untracked file, a tracked edit, a staged file and a branch commit are e
   git(tree, 'commit', '-q', '-m', 'work', '--', NOTE);
   assert.deepEqual(git(tree, 'status', '--porcelain', '--', NOTE), '');
   assert.match(refusal(), /T-1\.md/);
+});
+
+test('tree process matching stops only exact-tree node/cargo/rustc and target binaries', () => {
+  const dir = 'C:\\Users\\anita\\projects\\maps\\.tw-trees\\t79';
+  const targetExe = `${dir}\\trainworld\\sim\\target\\agent\\deps\\trainworld_sim-1a2b.exe`;
+  const otherExe = `${dir}81\\trainworld\\sim\\target\\agent\\deps\\trainworld_sim-1a2b.exe`;
+  const cases = [
+    [{ ProcessId: 10, Name: 'node.exe', CommandLine: `node.exe "${dir}\\trainworld\\app\\src\\game\\modes.test.ts"` }, true],
+    [{ ProcessId: 11, Name: 'NODE.EXE', CommandLine: `node.exe ${dir.replaceAll('\\', '/')}/trainworld/checks/ts-test.mjs` }, true],
+    [{ ProcessId: 12, Name: 'cargo.exe', CommandLine: `cargo.exe test --manifest-path=${dir}\\trainworld\\sim\\Cargo.toml` }, true],
+    [{ ProcessId: 13, Name: 'rustc.exe', CommandLine: `rustc.exe --out-dir "${dir}\\trainworld\\sim\\target\\agent"` }, true],
+    [{ ProcessId: 14, Name: 'trainworld_sim-1a2b.exe', ExecutablePath: targetExe, CommandLine: `"${targetExe}" --nocapture` }, true],
+    [{ ProcessId: 15, Name: 'trainworld_sim-1a2b.exe', CommandLine: `"${targetExe}"` }, true],
+    [{ ProcessId: 16, Name: 'node.exe', CommandLine: `node.exe "${dir}81\\trainworld\\app\\src\\game\\modes.test.ts"` }, false],
+    [{ ProcessId: 17, Name: 'node.exe', CommandLine: `node.exe "${dir}-fix\\trainworld\\checks\\ts-test.mjs"` }, false],
+    [{ ProcessId: 18, Name: 'node.exe', CommandLine: `node.exe "${dir}_old\\trainworld\\checks\\ts-test.mjs"` }, false],
+    [{ ProcessId: 19, Name: 'node.exe', CommandLine: `node.exe "${dir}.bak\\trainworld\\checks\\ts-test.mjs"` }, false],
+    [{ ProcessId: 20, Name: 'trainworld_sim-1a2b.exe', ExecutablePath: otherExe, CommandLine: `"${otherExe}"` }, false],
+    [{ ProcessId: 21, Name: 'trainworld_sim-1a2b.exe', ExecutablePath: 'C:\\other\\trainworld_sim-1a2b.exe', CommandLine: `other.exe "${targetExe}"` }, false],
+    [{ ProcessId: 22, Name: 'python.exe', CommandLine: `python.exe "${dir}\\trainworld\\pipeline\\build.py"` }, false],
+    [{ ProcessId: 23, Name: 'git.exe', CommandLine: `git.exe -C "${dir}" status` }, false],
+    [{ ProcessId: 24, Name: 'node.exe', CommandLine: 'node.exe C:\\unrelated\\script.mjs' }, false],
+    [{ ProcessId: 25, Name: 'node.exe', CommandLine: `node.exe "${dir}81\\a.mjs" "${dir}\\b.mjs"` }, true],
+    [{ ProcessId: 26, Name: 'node.exe', CommandLine: `node.exe "${dir}\\a.mjs"` }, false],
+    [{ ProcessId: 27, Name: 'trainworld_sim-1a2b.exe', ExecutablePath: `${dir}\\trainworld\\sim\\target\\..\\..\\..\\t7981\\x.exe`, CommandLine: '' }, false],
+  ];
+  const skip = new Set([26, process.pid, process.ppid]);
+  for (const [proc, want] of cases) {
+    assert.equal(shouldStopTreeProcess(proc, dir, skip), want, `${proc.ProcessId} ${proc.Name}: ${proc.CommandLine}`);
+  }
+  const listed = holders(dir, false, () => [
+    { ProcessId: 16, Name: 'node.exe', CommandLine: `node.exe "${dir}81\\a.mjs"` },
+    { ProcessId: 22, Name: 'python.exe', CommandLine: `python.exe "${dir}\\trainworld\\pipeline\\build.py"` },
+  ]);
+  assert.equal(listed.length, 1);
+  assert.match(listed[0], /pid 22 python\.exe/);
 });
