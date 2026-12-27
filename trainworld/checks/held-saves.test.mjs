@@ -156,8 +156,8 @@ test('finish needs every affected save approved and cannot approve a load or sto
   const review = (approved, extra = []) => approveFailures(structuredClone(saves), [...failures, ...extra], approved, args);
   assert.throws(() => review([]), /finish t6544 'Anita''s change' --no-task --pin 'Korea.save:93' --why .*--pin 'B.save:1'/);
   assert.throws(() => review(pins.slice(0, 1)), /--pin 'B.save:1'/);
-  assert.throws(() => review(pins, [{ save: 'C.save' }]), /unchanged stop counts/);
-  assert.throws(() => review(pins, [{ save, id: '94' }]), /unchanged stop counts/);
+  assert.throws(() => review(pins, [{ save: 'C.save' }]), /Only rail losses/);
+  assert.throws(() => review(pins, [{ save, id: '94' }]), /Only rail losses/);
   approveFailures(saves, failures, pins, args);
   assert.equal(saves[save].lines[93].length, 700);
   assert.equal(saves['B.save'].lines[1].length, 700);
@@ -174,7 +174,7 @@ test('only an explicit stopped approval removes the named lines from the running
   assert.throws(() => review([parseLines(save + ':125', '--stopped')]), /--stopped 'korea-1737:151,152'/);
   assert.throws(() => review([parseLines(save + ':125')]), /No matching failure/);
   assert.throws(() => review([stopped, stopped]), /No matching failure/);
-  assert.throws(() => review([stopped], [{ save, id: '125', reasons: ['stopped', 'other'] }]), /unchanged stop counts/);
+  assert.throws(() => review([stopped], [{ save, id: '125', reasons: ['stopped', 'other'] }]), /Only rail losses/);
   const moved = { save, id: '93', route: { stops: 3, length: 700, runs: [[], []] } };
   assert.throws(() => review([parseLines(save + ':93', '--stopped')], [moved]), /No matching failure/);
   const mixed = structuredClone(saves);
@@ -182,6 +182,19 @@ test('only an explicit stopped approval removes the named lines from the running
   assert.deepEqual(mixed[save].lines, { 93: moved.route });
   approveFailures(saves, failures, [stopped]);
   assert.deepEqual(saves[save].lines, { 93: { stops: 3 } });
+});
+
+test('a changed stop count is accepted only for the one line named as one', () => {
+  const save = 'Polska.save', line = { name: 'A', stops: 19, length: 500, runs: [[], []] };
+  const saves = { [save]: { lines: { 1: line, 24: line } } };
+  const failures = ['1', '24'].flatMap(id => compare({ lines: { [id]: line } }, { [id]: { ...line, stops: 22 } })
+    .map(f => ({ save, ...f })));
+  const count = id => parseApproval('--stop-count', save + ':' + id, '--why', 'approved');
+  assert.throws(() => parseLines(save + ':1,24', '--stop-count'), /one line/);
+  assert.throws(() => approveFailures(structuredClone(saves), failures, [count(24)], ['t']), /--stop-count 'Polska.save:1' --why/);
+  assert.throws(() => approveFailures(structuredClone(saves), failures, [parseLines(save + ':24')], ['t']), /No matching failure/);
+  approveFailures(saves, failures.slice(1), [count(24)]);
+  assert.deepEqual(saves[save].lines, { 1: line, 24: { ...line, stops: 22 } });
 });
 
 test('a route approval keeps the other lines and cannot approve changed stops or stopped lines', () => {

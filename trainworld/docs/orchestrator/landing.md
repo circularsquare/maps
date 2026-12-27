@@ -77,7 +77,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   that gained edits is kept and named: look before removing it.
 - Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing`; release prep checks all 40. A refusal lists the losses,
   the lines and the verdict file, and prints the command to approve specific routes (`--pin`, `--stopped`, `--rail-loss`, each with
-  `--why "<decision and reason>"`; one save per flag). Compare with `--new <main tree's app/src/wasm/track>` to see whether master already
+  `--why "<decision and reason>"`; one save per flag) or one line's changed stop count (`--stop-count`, one line per flag). Compare with `--new <main tree's app/src/wasm/track>` to see whether master already
   fails. Approve only what Anita or a decision covers; `--all` only when she approves replacing the whole reference. Every flag: the
   script's top.
 - Quote the final changelog ids it prints; check each change has its item, with an area. A moved item that repeats or contradicts an

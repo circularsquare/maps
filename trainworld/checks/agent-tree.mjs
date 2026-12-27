@@ -7,6 +7,7 @@
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--fixes-master] [--dry-run] [--log <file>] [--no-close-check "<why>" | --goal-ok <ask id>]
 //        [--rules-ok "<Anita's words>"|<answered ask id>]   needed when the tree adds, rewords or drops a docs/track-rules.md row
 //        [--pin|--stopped "<held.save>:<id,id,...>" --why "<decision and reason>"] (repeat per save)
+//        [--stop-count "<held.save>:<id>" --why "<decision and reason>"] (repeat per line)
 //        [--rail-loss "<held.save>" --why "<decision and reason>"] (repeat per save)
 //        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 //        gates.mjs's gates (a --task's notes/T-<id>.md with a ## Deletes block is the --deletes file when none is given);
@@ -1318,7 +1319,7 @@ function parseFinish(args) {
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--keep-tree') o.keep = true;
-    else if (a === '--pin' || a === '--stopped' || a === '--rail-loss') {
+    else if (a === '--pin' || a === '--stopped' || a === '--stop-count' || a === '--rail-loss') {
       try { o.pins.push(parseApproval(a, rest[i + 1], rest[i + 2], rest[i + 3])); }
       catch (e) { bad(a + ': ' + e.message); }
       i += 3;
