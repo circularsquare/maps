@@ -34,11 +34,12 @@ Three places take a small vehicle for something else, whichever way cables are b
 
 `artifacts/trainworld/scratch/t7581/cable-mockup-1.png`, `cable-mockup-2.png` (the later one) and `cable-photo.png` (La Paz, the tower she means).
 
-- **Cables**: two thin grey lines. **Station**: a white squircle over both, black rim. **Cabins**: small squircles with the same rim, one direction on each cable.
-- **Tower** ("the towers can look kinda like little bar shapes? idk"): a grey bar across both cables at right angles to them, a small block where it meets each cable, a small white pole in the middle. At a bend the bar halves the angle.
+- **Cables**: two thin grey lines. **Station**: a white squircle over both, black rim. **Cabins**: small squircles in the line's colour, as trains are (hers, 12-26), one direction on each cable.
+- **Tower** ("the towers can look kinda like little bar shapes? idk"): a grey bar across both cables at right angles to them, each cable slightly thicker where the bar meets it (hers, 12-26: "maybe not a block per say but like a slight thickening of the cables"), a small white pole in the middle. At a bend the bar halves the angle.
 - **Riders**: grey filling stations and cabins, "like they do in normal train stations when waiting at platform". The figures are the ones platforms and trains already show (docs/ui-map.md "Platform crowds" and "How full").
   Both mockups fill from the bottom of the shape, like a cup. Today a platform fills from its middle outwards and a train from its back in its line's colour.
-- **To settle on a picture at stage 3, not before**: cabins white with grey riders as she drew them, or in the line's colour as trains are; and whether a station shows its two directions' riders as one fill.
+  A cabin's riders are the dark shade of its line's colour, as a train's are; a station's are grey.
+- **To settle on a picture at stage 3, not before**: whether a station shows its two directions' riders as one fill.
 
 ## What comes with being track
 
