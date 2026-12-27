@@ -200,3 +200,9 @@ Guess: run 1 110 minutes, run 2 80. It lands with the switch's other steps and i
 - `trainworld/wiki/between-cities.md`
 - `trainworld/wiki/read/between-cities.md`
 - `trainworld/changelog/next.json`
+
+## Fixes from the check (T-7796-check.md, 12-26; they win over the text above)
+
+1. **A missing number stops a build (run 2):** `trainworld/tools/pack_integrity.py`, the gate before every build and freeze, also refuses a row whose `fx`, `tx` or `near_open` is missing or not over 0 where its country has a border number, and a registry whose market rule has no `border_table`. Otherwise the game would load such rows and quietly make no trips abroad. If some places rightly have 0, say which and why.
+2. **Run 1 also leaves `pipeline_longhaul_and_borders_json_zero_drift_and_fi_ru_closed` (tests.rs) failing**, since `longhaul.json` gets `near_abroad` in run 2. From run 2 on that test adds an empty `border_table` itself. `corridor_file()` takes `BorderIn::default()` once `closed` is gone.
+3. **A sandbox value of 0 on a named pair (run 1):** the pair's number is now the final multiplier, so `borders.rs` accepts 0 (it drops `f > 0.`). Changed expected result, approved: `t4632.rs`, `{"p0|p1": 0}`, from `base.0 * 20.` to 0.

@@ -95,7 +95,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: The cause of the growth is known, and it is gone or worth what it costs
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-7916 [P2] {L:loading} The loading card's time left doesn't jump
-  - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her in another session: notes/load-time-left-plan.md. Go-ahead 12-26 evening, passed on by that session: 'please ping that this can go ahead whenever'. Step A first; if the starting number isn't within 2x, back to her before anything is built. The bar still stops at half while the time is an estimate (Anita 12-26). Not for 0.5.2.
+  - Context: Anita 12-26: it swings between 20 s and several minutes. Plan agreed with her: notes/load-time-left-plan.md, may go ahead whenever (hers, 12-26 evening). Step A first; if the starting number isn't within 2x, back to her before anything is built. The bar still stops at half while the time is an estimate.
   - Goal: The time left on the loading card falls steadily and ends near zero
 - T-7918 [P2] {L:loading} Nothing else on the map waits for a loading save (taking, 2026-12-26, agent t7918)
   - Context: notes/T-7914-loading.md, rows 2 and 4 to 7 (1 and 3 are in T-7914): no early figures for the city in view since T-7305 (memory against time, needs a perf_bench run), neighbouring cities without bubbles, Traffic widths, status tag hiding terrain errors, zone bars. Anita 12-26: the loading card doesn't cover the map.
