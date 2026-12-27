@@ -428,6 +428,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita, 12-26: a new game starts with today's modes on, the new ones off, each with its own box. Under the next rules monorail still counts as a train. T-7998 and T-7999 come after it and add their mode as a row.
   - Goal: Monorail is off until ticked, and is its own kind in filters, timetables and trip shares
   - Other: Plan: notes/T-8001-plan.md
+- T-8002 [P2] {L:other-modes} {after:T-8001,T-7997} The Modes window shows every mode's figures
+  - Context: Anita agreed the sheet 12-26: the window with the boxes is also the table of speeds, room, costs and track limits. Today it lists names and boxes only. Next rules only.
+  - Goal: A player compares every mode's figures in the Modes window, each read from the game's own tables
+  - Other: Plan: notes/T-8002-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
