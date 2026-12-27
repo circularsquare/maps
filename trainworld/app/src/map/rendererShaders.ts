@@ -23,7 +23,7 @@ import { REACH_PLACE_GLSL, REACH_RAMP } from "./reachColour";
 export const TEX_W = 2048;
 export const LINES_W = 1024;
 /** T-5748: how much nearer the rest of a piece picked in part a point may be than its picked track and still be drawn
- * picked (local units): float error, where a centre line lies as near both tracks of a double piece */
+ * picked (local units): float error, where a stroke for one track lies as near another (tracks closed to one place) */
 const PICK_TIE_M = 0.25;
 /** Double track's tracks are each this share of the 4 m between their centres (T-658). */
 export const LANE_SHARE = 0.6;
@@ -263,7 +263,7 @@ flat out float v_dash;      // T-1284: the red band's dash period (px), 0 for ev
 out float v_along;          // T-2184: px along the stroke's run, so dashes keep one length round curves
 out vec4 v_inner;           // T-2184: a band's red edges over its neighbours: its colour's half width, the red's and the rim's px, strength; 0 none
 out float v_aa;             // T-2183: a band's colour's half width (px), its sides smoothed so the gap between bands keeps its width; 0 none
-out float v_unpicked;       // T-5748: on a piece picked in part, above 0 where it is not picked (local units)
+out float v_unpicked;       // T-5748: on a piece picked in part, above 0 where it is not picked, faded out over one unit around 0
 flat out int v_profit;      // T-6169: edge id for per-fragment Profit colour on a piece of several stretches, -1 otherwise
 out float v_profit_at;      // and local units along its piece from its end a
 ${SEL_GLSL}
@@ -578,15 +578,30 @@ void main() {
   if (late) v_inner = vec4(0.5 * cwe, 0.5 * (u_full_px + ${FULL_WIDTH_SHARE} * cwe), 0.5 * u_full_out, fs);
   else if (shared && !casing && !full && lm == 0) v_aa = 0.5 * cwe;
   float localLen = length(a_seg.zw - a_seg.xy);
-  // T-5748: measured at both ends of the segment as drawn (a parted track's shift taken back from px to local units, whose
-  // y runs south) and carried along it, so the pick ends exactly where it does along the segment
+  // T-5748: a track's shift is taken back from px to local units, whose y runs south
   v_unpicked = -1.0;
   if (partSel) {
+    int shapes = int(selE) - 2;
     float toLocal = trackLen > 1e-6 ? localLen / trackLen : 0.0;
-    float shift = lm > 1 ? -(lm == 2 ? 1.0 : -1.0) * lane_off * toLocal : 0.0;
-    vec2 shift0 = axis0 * vec2(shift, -shift), shift1 = axis1 * vec2(shift, -shift);
-    float u0 = unpickedAt(int(selE) - 2, a_seg.xy + shift0 * lane0), u1 = unpickedAt(int(selE) - 2, a_seg.zw + shift1 * lane1);
-    v_unpicked = mix(u0, u1, fraction);
+    if (lm < 2 && lfm > 0.0) {
+      // one stroke for two tracks keeps the half of each picked one: asked where the tracks are furthest apart, not
+      // carried between the ends, which would put the cut off the middle where the rest of the piece is uneven
+      bool atB = lane1 > lane0;
+      vec2 mid = atB ? a_seg.zw : a_seg.xy;
+      vec2 half_apart = (atB ? axis1 * lane1 : axis0 * lane0) * vec2(1.0, -1.0) * 0.5 * G * toLocal;
+      bool leftOn = unpickedAt(shapes, mid + half_apart) <= ${PICK_TIE_M.toFixed(2)};
+      bool rightOn = unpickedAt(shapes, mid - half_apart) <= ${PICK_TIE_M.toFixed(2)};
+      if (!leftOn && !rightOn) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      // px from the middle. The casing ends a px inside the picked half, or both passes, half there at the middle, leave a seam
+      if (leftOn != rightOn) v_unpicked = (leftOn ? -v_cap.z : v_cap.z) + (casing ? 1.0 : 0.0);
+    } else {
+      // measured at both ends of the segment as drawn and carried along it, so the pick ends exactly where it does
+      float shift = lm > 1 ? -(lm == 2 ? 1.0 : -1.0) * lane_off * toLocal : 0.0;
+      vec2 shift0 = axis0 * vec2(shift, -shift), shift1 = axis1 * vec2(shift, -shift);
+      float u0 = unpickedAt(shapes, a_seg.xy + shift0 * lane0), u1 = unpickedAt(shapes, a_seg.zw + shift1 * lane1);
+      // (the fade below starts past the tie, so a tie is drawn whole)
+      v_unpicked = mix(u0, u1, fraction) - ${(PICK_TIE_M + 0.5).toFixed(2)};
+    }
   }
   v_along = a_full.y * trackLen / max(localLen, 1e-9) + v_cap.x;
   // Blueprint is solid but lighter (T-311): the colour mixed towards white, opaque, because
@@ -809,8 +824,9 @@ vec3 reachRgb() {
   return mix(c, u_track, rim * pale);
 }
 void main() {
-  // (a centre line as near both tracks of a double piece, one picked, is drawn picked: the two are drawn as one)
-  if (v_unpicked > ${PICK_TIE_M.toFixed(2)}) discard;
+  // smoothed over a px, or a cut down a stroke's middle is jagged on diagonals
+  float picked = clamp(0.5 - v_unpicked, 0.0, 1.0);
+  if (picked <= 0.0) discard;
   float past = -min(v_cap.x, v_cap.y);
   // Only Reach enables depth testing. Reading gl_FragCoord for the ignored depth costs a ninth varying vector.
   gl_FragDepth = 0.0;
@@ -930,7 +946,7 @@ void main() {
     // Zoomed out, fade the kerbs before they cover the bus line.
     a *= strokeFlag(KERBS) ? k * smoothstep(kerb, 2.0 * kerb, v_cap.w) : max(max(0.3, k), wire);
   }
-  o = vec4(c * a, a);
+  o = vec4(c * a, a) * picked;
 }`;
 
 // Stations (T-144, T-189, T-217): a platform is a band along its track at its true length, bent as

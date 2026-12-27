@@ -7,7 +7,7 @@
 
 import { EARTH_R } from "../game/frame";
 import type { DiagramGraph } from "./graph";
-import { simplifyLine } from "./graph";
+import { simplifyLine } from "../map/geo";
 import { hyp } from "./fmath";
 
 /** a zone's water mask as its pack has it: row runs (pairs start, end) of water pixels, row 0 south, in the pack's

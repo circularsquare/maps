@@ -67,6 +67,30 @@ export function writeLocal(d: Float32Array, offset: number, w: ArrayLike<number>
   }
 }
 
+/** a polyline (x, y pairs) with the points within `tol` of the way between their kept neighbours dropped (Douglas and
+ * Peucker), its ends kept */
+export function simplifyLine(p: number[], tol: number): number[] {
+  const m = p.length / 2;
+  if (m <= 2) return p;
+  const keep = new Uint8Array(m);
+  (keep[0] = 1), (keep[m - 1] = 1);
+  const stack = [0, m - 1];
+  while (stack.length) {
+    const b = stack.pop()!, a = stack.pop()!;
+    const ax = p[a * 2], ay = p[a * 2 + 1], dx = p[b * 2] - ax, dy = p[b * 2 + 1] - ay, l2 = dx * dx + dy * dy;
+    let worst = -1, wi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[i * 2] - ax) * dx + (p[i * 2 + 1] - ay) * dy) / l2)) : 0;
+      const ex = p[i * 2] - ax - dx * t, ey = p[i * 2 + 1] - ay - dy * t, dd = ex * ex + ey * ey;
+      if (dd > worst) (worst = dd), (wi = i);
+    }
+    if (worst > tol * tol) (keep[wi] = 1), stack.push(a, wi, wi, b);
+  }
+  const out: number[] = [];
+  for (let i = 0; i < m; i++) if (keep[i]) out.push(p[i * 2], p[i * 2 + 1]);
+  return out;
+}
+
 export function worldToLocal(w: Float64Array, at = anchor(), stride = 3): Float32Array {
   const d = new Float32Array(w.length);
   writeLocal(d, 0, w, stride, at);

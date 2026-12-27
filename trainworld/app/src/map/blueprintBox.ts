@@ -27,7 +27,7 @@ import { touchInput } from "./touch";
 import { edit, say, stationsByNum, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import { effect } from "@preact/signals";
-import { toLocal } from "./geo";
+import { kAtY, simplifyLine, toLocal } from "./geo";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
 import { drawnEach, midOf, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
 import { edgeOf } from "../game/worldDiff";
@@ -55,16 +55,16 @@ function spanOf(pts: Float32Array, s0: number, s1: number, len: number): Float32
 }
 
 /** T-5748: the stroke shader measures every point of a piece picked in part against these lines (`PickShape`), so
- * each is kept to at most this many points, its ends kept */
+ * each is kept to at most this many points. Thinned by shape: tracks are 4 m apart, so points dropped from a curve
+ * would swap which track is nearer. z, which the shader doesn't read, is left 0. */
 const SHAPE_POINTS = 64;
 function sparse(l: Float32Array): Float32Array {
-  const n = l.length / 3;
-  if (n <= SHAPE_POINTS) return l;
-  const out = new Float32Array(SHAPE_POINTS * 3);
-  for (let k = 0; k < SHAPE_POINTS; k++) {
-    const i = Math.round((k * (n - 1)) / (SHAPE_POINTS - 1)) * 3;
-    out.set(l.subarray(i, i + 3), k * 3);
-  }
+  const xy: number[] = [];
+  for (let i = 0; i < l.length; i += 3) xy.push(l[i], l[i + 1]);
+  let tol = 0.5 * kAtY(l[1]), kept = simplifyLine(xy, tol);
+  while (kept.length > 2 * SHAPE_POINTS) kept = simplifyLine(xy, (tol *= 2));
+  const out = new Float32Array((kept.length / 2) * 3);
+  for (let i = 0; i < kept.length; i += 2) out.set([kept[i], kept[i + 1]], (i / 2) * 3);
   return out;
 }
 

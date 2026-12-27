@@ -523,7 +523,7 @@ packing and S-curves (`lineBands.ts`, `ribbonSlots.ts`, `trafficBands.ts`) runs 
   tool, blueprint or built (T-5735, T-5748: not plain selecting's pick, the selected track, which has no mark: exactly
   the picked track is drawn selected with its lines, `selEdges`, a narrowed pick lighting only its own track
   (the stroke shader keeps a point picked where it is nearer the picked track than the rest of its piece,
-  renderer `setPickShapes`), and everything else muted as for a selected line, blueprint rails and every station not
+  and a stroke drawn for two tracks lights the half on the picked track's side, renderer `setPickShapes`), and everything else muted as for a selected line, blueprint rails and every station not
   selected too, mixed 50% towards the casing): a selected station's look along the
   track, a 2 px map-ink outline 3 px out from the track (or its lines, whichever is wider) with the
   casing's colour between, drawn under the track; it reads apart from a selected line's wider

@@ -5,7 +5,8 @@
 // in the layout worker. Pure: no DOM.
 
 import { fitOcti, rounded } from "./borders";
-import { simplifyLine, type DiagramGraph } from "./graph";
+import { simplifyLine } from "../map/geo";
+import type { DiagramGraph } from "./graph";
 import type { CarryMap } from "./sheetThin";
 import type { DiagramLayout } from "./layout";
 import { carryMap, hopPts, type Carry, type SheetLines } from "./sheetLines";

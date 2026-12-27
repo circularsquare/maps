@@ -4,7 +4,7 @@
 // and the stations whose platforms lie beside its track (within NEAR_M and parallel), found from
 // corridors.ts' beside table, so an express on its own tracks shares the local's edges.
 
-import { anchor, kAtY, type Anchor } from "../map/geo";
+import { anchor, kAtY, simplifyLine, type Anchor } from "../map/geo";
 import { SAMPLE_M, type EdgeSamples, type RawBeside } from "../map/corridors";
 import { runWindowsOf } from "../map/lineRows";
 import type { RunRows } from "../map/runRows";
@@ -499,28 +499,4 @@ function hopTracks(ek: number[], n: number, dl: DiagramLine[], out: { path: numb
   const hop = new Float32Array(hopAt[ek.length] * 2);
   per.forEach((p, e) => p && hop.set(p, hopAt[e] * 2));
   return { hop, hopAt };
-}
-
-/** a polyline (x, y pairs) with the points within `tol` of the way between their kept neighbours dropped (Douglas and
- * Peucker), its ends kept */
-export function simplifyLine(p: number[], tol: number): number[] {
-  const m = p.length / 2;
-  if (m <= 2) return p;
-  const keep = new Uint8Array(m);
-  (keep[0] = 1), (keep[m - 1] = 1);
-  const stack = [0, m - 1];
-  while (stack.length) {
-    const b = stack.pop()!, a = stack.pop()!;
-    const ax = p[a * 2], ay = p[a * 2 + 1], dx = p[b * 2] - ax, dy = p[b * 2 + 1] - ay, l2 = dx * dx + dy * dy;
-    let worst = -1, wi = -1;
-    for (let i = a + 1; i < b; i++) {
-      const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[i * 2] - ax) * dx + (p[i * 2 + 1] - ay) * dy) / l2)) : 0;
-      const ex = p[i * 2] - ax - dx * t, ey = p[i * 2 + 1] - ay - dy * t, dd = ex * ex + ey * ey;
-      if (dd > worst) (worst = dd), (wi = i);
-    }
-    if (worst > tol * tol) (keep[wi] = 1), stack.push(a, wi, wi, b);
-  }
-  const out: number[] = [];
-  for (let i = 0; i < m; i++) if (keep[i]) out.push(p[i * 2], p[i * 2 + 1]);
-  return out;
 }

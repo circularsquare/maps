@@ -3,8 +3,8 @@
 // lay them out, so here they make a graph of their own and are laid out as rail lines are, drawn thin. Its nodes are
 // their stops (a station's stops one node per complex), each line its stops in order.
 
-import { kAtY, makeAnchor, toLocal, type Anchor } from "../map/geo";
-import { cutOf, simplifyLine, type DiagramGraph, type DiagramLine } from "./graph";
+import { kAtY, makeAnchor, simplifyLine, toLocal, type Anchor } from "../map/geo";
+import { cutOf, type DiagramGraph, type DiagramLine } from "./graph";
 
 /** a bus or ferry stop within this many degrees of a rail region's stations' box goes with that region (thin.ts) */
 export const THIN_BOX_PAD = 0.05;
