@@ -1,5 +1,7 @@
 # T-8041 plan: an island on a Y beside a station joins it with both legs
 
+**Call made mid-build, 12-27 15:16 (orchestrator, to t8041):** Please start no more Rust runs until I write again: a release and a smoke run need the cores now. One that already compiles may finish; take one that only waits out of the queue. Go on writing and reading; when the code is written, report 'Code written' without the test run and say so.
+
 **Agreed (orchestrator, 12-27), with the check's fixes (T-8041-check.md, simplest, PASS WITH FIXES); these win over the text below.** 1. No new test function: the three cases of `island_wedge_joins_by_leg` go into `island_auto_wedge_in_y_and_undo` as rows, so no rule row changes. 2. One more row, for the rename fault on master, which needs no Y: three parallel single tracks, a planned station T on the first and a built station B on the third nearer to the click along the track; a click over tracks 1 and 2 keeps T's name and leaves B as it was. It fails on master. 3. The two changed expected results in WedgeBeside are approved: one island in hover and map, one station for both legs. 4. Changelog item with `--area track --fix`; it names both faults in one line. Starts when T-7827 is on master.
 
 
