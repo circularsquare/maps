@@ -1,5 +1,7 @@
 # T-7973, landing 2: a no is asked once, a trip is searched once
 
+**Call made mid-build, 12-27 00:49 (orchestrator), part A:** as planned, 9506 on line 52 came out "maybe": `cut_off` let any stop that can't turn a train lend its turnaround, where the router lets only a run's first and last stop (`Lends::new`, `Lends::stretch` in net/validate.rs). So only these lend: the new stop with its complex, and the first and last stop with their complexes of every run the line has, worked out on the runs without a stop that is being moved. No limit on count or stretch. Counted without lending: 9506 "no" at 0.01 G, 5515 2.1 to 2.8 G (as planned 9.6 to 10.5). It wins over the text below.
+
 Track lead, 12-26, from the table in `notes/T-7973.md` and the code in tree t7973. Rewritten the same night after `T-7973-check-L2-first.md`: in part A trains turn at every stop of the line and it is one walk; part B was written a third time after `T-7973-check.md`: the trip found is handed on with the place picked, and no memory sits in the search. Two parts that don't need each other. **Part A** can start when landing 1 is on master (the same builder has the context; Claude Opus, about 90 min). **Part B** starts when T-7970's landing 1 and T-7977 are on master (about 60 min). No rule row changes, no new text, same answers everywhere.
 
 ## 1. What the table says
