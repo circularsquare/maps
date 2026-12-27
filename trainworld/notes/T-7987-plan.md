@@ -1,5 +1,8 @@
 # T-7987 plan: a stop no train can reach answers at once
 
+**From its check (12-27; wins over the text below).** 1. The second `cut_off_step`, for the whole station, is asked only under `if cut_off` in `plan_click` and passed as a bool to `everywhere`; the call after `stop_pick` returned a pick passes false. 2. `t7618_a_bound_drops_no_winner` never reaches `PathHint::NoRoute` today: extend one of its cut-off cases (no new test) with a `way_limited` stop in the middle of the line, so that `needs_split` is true and `NoRoute` with `Bound::Check` really runs, for a station and a platform click.
+
+
 Written 12-27 from notes/T-7987.md by reading master (5b739c4fd); nothing was run. T-7973 part A and T-7970 landing 1 are on master.
 
 **Rule:** once `Network::cut_off` has said that no train can reach a station, no route is searched to fill in the line's places with it.
