@@ -14,7 +14,7 @@ Updated: 2026-12-27 12:23
 - **T-7819** Neon t7819: rebased, last runs; I look over its last diff; lands with --rules-ok (a-2026-12-25-6).
 - **T-8013** Opus a69a01800ad9d117b (drawn merges through the crossover code): review PASS, last runs.
 - **T-7827** Sonnet a5e1835d161e3bfa5 (Y station hover). **T-7987** Opus aee5006b1d76a9704 (a stop no train can reach answers at once). **T-7559**, **T-8027** Sonnet (world data's; t8027, place names, must land before the evening of 12-28, world data sends it once reviewed; its last 36 names come with the next freeze after Anita's yes).
-- **T-8036** (planner a5ba96e7e243d8de5; plan written, Neon's check to notes/T-8036-check.md): landing 1 deletes claude_agent.py's runner; **waits for Anita's yes** (ask of 12-27, her fallback of 12-09), and for T-8038. Landing 2 only if the check finds it worth it, as its own task.
+- **T-8036** (planner a5ba96e7e243d8de5; plan and check done; Astra, 35 min): landing 1 deletes claude_agent.py's runner; **waits for Anita's yes** (ask of 12-27, her fallback of 12-09), and for T-8038. Landing 2 is dropped (top of the plan).
 
 **2. Next**
 - T-8006 with T-8003 (Opus, 110 min) after T-7827. After T-8014: T-7998 (plan has $3.50 a car-km), T-8016 (also after T-7827), T-8024 (also after T-7653, T-7266). T-7916 (loading card, Opus, 105 min) after T-7840 and T-7827; launch command orch15/launch7916.sh; I run player-big once before it lands. T-7966 after T-8006. T-8035 with T-8032 (one Neon worker, one tree, one landing, 85 min; plans checked) after T-7840: run t1148-market-rule on that master first and give the result in the brief. T-8028 (a moved train's neighbor skips a trip) needs a plan. T-7997 can be queued now (plan and check done, Opus, 80 min; after T-7883).
