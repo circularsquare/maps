@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7797 [P3] {L:world-rebuild} Zone files carry the nearby share of trips abroad (2026-12-27): done (code landed earlier). The fill, rows, corridor file and freeze its last report left are made: every zone file and row has near_open, on master with the long trips switch (rows 1996bff4d, freeze 20261227-104222), and market_check.py refuses a zone without it.
 - T-8026 [P3] {L:code-health} Fortnightly code health review (2026-12-27): closed without code: done. Areas ui (first time), tools and demand; notes/code-health-2026-12-27.md with ten findings filed as T-8029 to T-8038. Next time: track after the waypoint work, checks and pipeline; add a circular import count and unused WASM exports to code_health.py..
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it (2026-12-27): In the Speed view each track of a bundle has the color of the trains that run on it, so an express's track looks fast beside a local's. Close check (Neon): done.
 - T-7674 [P3] {L:small-fixes} A new kind of vehicle lists every text it needs (2026-12-27): The message check faults any text about a vehicle that misses a kind, so adding a kind gives the list of texts to word. Close check (Neon): done.
