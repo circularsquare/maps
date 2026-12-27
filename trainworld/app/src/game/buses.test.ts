@@ -15,11 +15,11 @@ for (const [i, w] of want.entries()) {
   assert(Math.round(c.crush) === w.crush, `size ${i}: ${c.crush} at crush, want ${w.crush}`);
   assert(Math.round(c.rated) === w.rated, `size ${i}: ${c.rated} at the rated load, want ${w.rated}`);
 }
-const tram = { cars: 2, tram: true, fast: false };
+const tram = { cars: 2, type: "tram" } as const;
 for (const channel of ["live", "next"] as const) {
   setChannel(channel);
   assert(accountCars(tram) === (channel === "live" ? 2 : 1.5), channel + " tram");
-  const line = { cars: 1, tram: false, fast: false };
+  const line = { cars: 1, type: undefined };
   assert(accountCars({ ...line, bus: { size: 1 } }) === 0.5, channel + " articulated bus");
   assert(accountCars({ ...line, bus: { ferry: { boat: 2 } } }) === 8, channel + " large boat");
 }

@@ -1,6 +1,7 @@
 // Messages from the main thread to the clock worker: edits, previews, queries, and settings (T-025).
 
 import type { Channel } from "../game/trackBuild";
+import type { TrainType } from "../game/trainTypes";
 import type { EdgeId, Level, NodeId } from "../game/types";
 import type { LineShape } from "../game/lineShape";
 import type { FareArea } from "../game/fareCurve";
@@ -312,7 +313,7 @@ export type EditOp =
   | { op: "removeLine"; line: number }
   /** a line's train length in cars, 0 for the most its shortest platform fits (T-733) */
   | { op: "lineCars"; line: number; cars: number }
-  | { op: "lineFast"; line: number; fast: boolean }
+  | { op: "lineType"; line: number; type: TrainType }
   | { op: "lineOneWay"; line: number; oneWay: boolean }
   /** T-2987: a rail line's speed limit in km/h, 0 for none */
   | { op: "lineLimit"; line: number; kmh: number }

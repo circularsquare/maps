@@ -1,10 +1,14 @@
 // Number and time formatting for the UI. "−" (U+2212) for negatives, as in the mock.
 
 import { CURRENCY, isCurrency, roundTo, type CurrencySpec } from "./currency";
+import { fleetStock, trainFleet } from "./fleets";
+import { TRAIN_TYPES } from "./trackSpecs";
+import type { TrainType } from "./trainTypes";
 import { fifths, type Level } from "./types";
 import { display } from "./ui";
 import { upkeepScale } from "./income";
 import { language, t, tCompact, tCountry, tDuration, tDurationMin, tList, tMyriad, tNumber } from "../i18n";
+import type { MoneyState } from "../workers/protocol";
 
 // one formatter each: `toLocaleString` makes a new one per call, 5-10 µs, which a panel of a few
 // thousand rows felt (T-1165)
@@ -315,14 +319,10 @@ export const factorText = (f: number) => tNumber(f, { minimumFractionDigits: 2, 
 export const runCostHere = (name: string, f: number) => t("format.runCostHere", { name, factor: factorText(f) });
 /** T-2669: a line's running costs over the world list, "Running costs on this line: 0.39x". */
 export const runCostLineFactor = (f: number) => t("format.runCostLineFactor", { factor: factorText(f) });
-type Fleets = { carPrice: number; runCostTrainKm: number; runCostCarKm: number; hsCarPrice: number; hsRunCostTrainKm: number; hsRunCostCarKm: number; fleet: number; carsNeeded: number; fleetFast: number; carsNeededFast: number; fleetTram: number; tramsNeeded: number; tramPrice: number };
-/** One kind of train's car price, running costs and spare cars (T-817: high-speed or ordinary). */
-export function trainKind(m: Fleets, fast: boolean, tram = false): { carPrice: number; runCostTrainKm: number; runCostCarKm: number; spare: number } {
-  // T-2926: a tram car's own price and fleet, the running costs of an ordinary train
-  if (tram) return { carPrice: m.tramPrice, runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm, spare: Math.max(0, m.fleetTram - m.tramsNeeded) };
-  return fast
-    ? { carPrice: m.hsCarPrice, runCostTrainKm: m.hsRunCostTrainKm, runCostCarKm: m.hsRunCostCarKm, spare: Math.max(0, m.fleetFast - m.carsNeededFast) }
-    : { carPrice: m.carPrice, runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm, spare: Math.max(0, m.fleet - m.carsNeeded) };
+/** One type of train's car price, running costs and spare cars. */
+export function trainKind(m: MoneyState, type: TrainType): { carPrice: number; runCostTrainKm: number; runCostCarKm: number; spare: number } {
+  const { carPrice, runTrainKm, runCarKm } = TRAIN_TYPES[type], { owned, needed } = fleetStock(m, trainFleet(type));
+  return { carPrice, runCostTrainKm: runTrainKm, runCostCarKm: runCarKm, spare: Math.max(0, owned - needed) };
 }
 
 export const busesText = (n: number) => t("format.buses", { n });

@@ -645,9 +645,8 @@ export interface LineEntry {
   backKeys: readonly number[];
   stops: number[];
   running: boolean;
-  /** high-speed trains: only such a line is drawn in the high-speed look (T-1494) */
-  fast: boolean;
-  tram: boolean;
+  /** only a high-speed line is drawn in the high-speed look (T-1494), and only a tram line in the tram's */
+  type: ClockLine["type"];
   /** T-6077: its strokes' slots (`ribbonSlots`; the same object while they are), null where it is alone all along */
   slots: LineSlots | null;
   strokes: LineStrokes;
@@ -949,7 +948,7 @@ export function buildLines(
   for (const l of allLines) {
     const railCars = Math.max(1, l.cars);
     lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.tram ? railCars + TRAM_MARK : railCars;
-    lineCapacity[l.id] = accountCars({ bus: l.bus, cars: railCars, tram: l.tram, fast: l.fast });
+    lineCapacity[l.id] = accountCars({ bus: l.bus, cars: railCars, type: l.type });
   }
   const tailRows = r.lineTable.length / 4;
   const wayLines = backBaseOf(r.lineTable, r.meta) || tailRows;
@@ -1056,7 +1055,7 @@ export function buildLines(
    * piece's kinds */
   const strokeFlags = (l: LineRow, e: number, faded: boolean, blueprint: boolean) =>
     (faded ? F_FADED | (blueprint ? F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0) : 0) : 0)
-    | (l.fast && hsrEdge.has(e) ? F_HSR : 0)
+    | (l.type === "highSpeed" && hsrEdge.has(e) ? F_HSR : 0)
     | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
     | (splitEdge.has(e) ? F_SPLIT : 0);
   /** one stroke of line `id` along `dr` on piece `e`, through `linePoints`: its slots `prof` (`ribbonSlots`, its first
@@ -1272,13 +1271,13 @@ export function buildLines(
     const runPath = lr ? runPathOf(l) : l.path, backPath = backPathOf(l.runRows);
     const previous = cache.edgeRows.get(l.id)?.row, sameRow = previous === l;
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, in the same slots, is as it was)
-    if (!c || c.colour !== drawId || c.rails !== lr || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram ||
+    if (!c || c.colour !== drawId || c.rails !== lr || (!sameRow && (c.running !== l.running || c.type !== l.type ||
         !sameNumbers(c.path, l.path) || !sameNumbers(c.runPath, runPath) || !sameNumbers(c.backPath, backPath) || !sameNumbers(c.stops, l.stops) ||
         !sameDrawing(previous?.runRows?.drawing, l.runRows?.drawing))) ||
         (!loopSame && !lineKept(l) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : l.path.every((p) => keptEdge(p >> 1)))) || c.slots !== slots) {
       netWork.lines++;
       const plan = plans.get(l.id)!, made = lr ? rowStrokes(l, lr, runPath, backPath, plan, slots) : pieceStrokes(l, plan, slots);
-      c = { ...made, path: l.path.slice(), runPath, backPath, rails: lr, stops: l.stops.slice(), running: l.running, fast: l.fast, tram: l.tram, slots, colour: drawId };
+      c = { ...made, path: l.path.slice(), runPath, backPath, rails: lr, stops: l.stops.slice(), running: l.running, type: l.type, slots, colour: drawId };
     }
     linesSeen.set(l.id, c);
     lineParts.push(c);

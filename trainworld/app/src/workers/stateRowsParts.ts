@@ -6,6 +6,7 @@ import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { DailyTrains, OuterGroup } from "../game/types";
 import { hexOf } from "../game/palette";
 import { nameSource } from "../game/complexLead";
+import { trainTypeOf } from "../game/trainTypes";
 import { runRowsOf, type RunRows } from "../map/runRows";
 import type { Taken } from "./regions";
 import { sameNumbers } from "../same";
@@ -211,8 +212,7 @@ export interface LineRead {
   fresh: boolean;
   heavy: Heavy;
   auto: Float64Array;
-  fast: boolean;
-  tram: boolean;
+  type: ClockLine["type"];
   loopKind: number;
   runsOn: [number, number] | undefined;
   oneWay: boolean;
@@ -271,7 +271,7 @@ export function upgradesOf(a: TrackApi): Map<number, number> {
 export const NO_TABLE = new Float32Array(0);
 
 /** a deep line's own calls before they are made (`StateRows.lines` makes them for every deep line after its first pass) */
-export const NO_OWN: Omit<LineOwn, "busRow"> = { auto: new Float64Array(0), fast: false, tram: false, loopKind: 0, runsOn: undefined, oneWay: false, limit: 0, fareDist: false, weekend: [], restTph: [], shift: 0,
+export const NO_OWN: Omit<LineOwn, "busRow"> = { auto: new Float64Array(0), type: undefined, loopKind: 0, runsOn: undefined, oneWay: false, limit: 0, fareDist: false, weekend: [], restTph: [], shift: 0,
   tphP: [], runRates: [], periods: 0, periodsOwn: 0, hours: [], hoursOwn: false, rows: { figs: [], weekend: [] } };
 
 /** a deep line's own calls, `w` its `weekendsOf` entry */
@@ -279,7 +279,7 @@ export function lineOwnOf(a: TrackApi, id: number, w: [Float64Array, Float64Arra
   const ro = a.line_runs_on(id);
   const runsOn: [number, number] | undefined = ro.length >= 2 && (ro[0] >= 0 || ro[1] >= 0) ? [ro[0], ro[1]] : undefined;
   return {
-    auto: a.line_auto(id), fast: a.line_fast(id), tram: a.line_tram(id), loopKind: a.line_loop(id), runsOn, oneWay: a.line_one_way(id), limit: a.line_limit(id), fareDist: a.line_fare_dist(id), weekend: weekendOf(w[0]), restTph: [...a.line_tph_rest(id)], shift: a.line_shift(id), runRates: Array.from(a.line_run_rates(id)),
+    auto: a.line_auto(id), type: trainTypeOf(a.line_type(id)), loopKind: a.line_loop(id), runsOn, oneWay: a.line_one_way(id), limit: a.line_limit(id), fareDist: a.line_fare_dist(id), weekend: weekendOf(w[0]), restTph: [...a.line_tph_rest(id)], shift: a.line_shift(id), runRates: Array.from(a.line_run_rates(id)),
     ...periodsOf(a, id, w[1]),
   };
 }
@@ -291,7 +291,7 @@ export function lineIssue(a: TrackApi, li: ArrayLike<number>, i: number): string
 
 /** a line's row from its `lines_info` entry at `i` and what was read of it (the state read's, and a patch's line new to the page) */
 export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i" | "bus" | "prev" | "fresh">, issue: string | undefined): ClockLine {
-  const { id, ok, running, heavy, upkeep, auto, fast, tram, loopKind, runsOn, oneWay, limit, fareDist, weekend, restTph, shift, tphP, runRates, periods, periodsOwn, hours, hoursOwn, daily, rows, busRow } = r;
+  const { id, ok, running, heavy, upkeep, auto, type, loopKind, runsOn, oneWay, limit, fareDist, weekend, restTph, shift, tphP, runRates, periods, periodsOwn, hours, hoursOwn, daily, rows, busRow } = r;
   const broken = li[i + LINE_COL.broken] === 1;
   const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
   return {
@@ -306,8 +306,8 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
     fromStart: heavy.fromStart,
     stopS: heavy.stopS,
     ...(heavy.backRun && { backRun: heavy.backRun }),
-    fast,
-    tram,
+    type,
+    tram: type === "tram",
     stretchSpeeds: heavy.stretchSpeeds,
     waterM: heavy.waterM,
     shift,

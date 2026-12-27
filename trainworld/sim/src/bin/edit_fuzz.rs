@@ -39,6 +39,7 @@ fn watchdog() {
         }
     });
 }
+use trainworld_sim::track::params::TrainType;
 use trainworld_sim::track::wasm::{TrackApi, EDGE_INFO_STRIDE, LINE_INFO_STRIDE};
 
 thread_local! {
@@ -469,7 +470,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.set_line_one_way(u(0), v[1] > 0.0);
         }
         "fast" => {
-            a.set_line_fast(u(0), v[1] > 0.0);
+            a.set_line_type(u(0), if v[1] > 0.0 { TrainType::HighSpeed } else { TrainType::Train } as u8);
         }
         "trains" => {
             a.set_train_counts(u(0), u(1), u(2), u(3));
@@ -527,7 +528,7 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
 }
 
 fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
-    let _ = (a.line_shift(l), a.line_cars_cap(l), a.line_summary(l), a.line_dwell_split(l), a.line_tram(l), a.line_run_rates(l), a.line_train_cost(l), a.line_fast(l));
+    let _ = (a.line_shift(l), a.line_cars_cap(l), a.line_summary(l), a.line_dwell_split(l), a.line_tram(l), a.line_run_rates(l), a.line_train_cost(l), a.line_type(l));
     let _ = a.line_stretch_speeds(l);
     let _ = a.passed_stations(l);
     // stop_tiers is left out: tens of seconds a line on Vienna's longest lines natively (T-4116 notes), which

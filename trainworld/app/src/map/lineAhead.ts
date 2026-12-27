@@ -14,14 +14,15 @@ import { tableOf } from "./strokePost";
 import { fractionAlong } from "./stationSnap";
 import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
+import type { TrainType } from "../game/trainTypes";
 
 /** T-6075: draw a rail line's changed path ahead of the calculated network (`aheadStrokes`, T-4114); off because
  * bands, track choices and turnbacks make the uncalculated stand-in look wrong until the network replaces it. Line
  * deletion (`edges: null`) still hides the line at the click. */
 export const LINE_PATH_AHEAD = false;
 
-/** what a line's strokes show of it: whether its trains run, high speed or tram trains */
-export interface AheadLook { running: boolean; fast: boolean; tram: boolean }
+/** what a line's strokes show of it: whether its trains run, and their type */
+export interface AheadLook { running: boolean; type: TrainType | undefined }
 /** `edges`: the edges its strokes draw now, null when the line is gone; `armed`: the worker sent them, so the next
  * network set holds the edit (a guess is kept through networks until then); `at`: when, for a guess never answered */
 export interface Ahead { edges: Set<number> | null; look: AheadLook }
@@ -93,7 +94,7 @@ export function aheadStrokes(n: NetworkBuffers, ahead: ReadonlyMap<number, Ahead
     out.edge[k] = T.edge[j];
     out.level[k] = T.level[j];
     // as network.ts flags a line's own segment there
-    out.flags[k] = (look.running && !unbuilt ? 0 : F_FADED | (unbuilt ? F_BLUEPRINT | (f & F_OFF) : 0)) | (look.fast ? f & F_HSR : 0) | (look.tram ? f & F_TRAM : 0) | (f & F_SPLIT);
+    out.flags[k] = (look.running && !unbuilt ? 0 : F_FADED | (unbuilt ? F_BLUEPRINT | (f & F_OFF) : 0)) | (look.type === "highSpeed" ? f & F_HSR : 0) | (look.type === "tram" ? f & F_TRAM : 0) | (f & F_SPLIT);
     if (T.lane) lane.set(T.lane.subarray(2 * j, 2 * j + 2), 2 * k);
     k++;
   }

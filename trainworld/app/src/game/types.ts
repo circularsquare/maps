@@ -324,8 +324,8 @@ export interface LineStats {
   /** cars per train it runs, and the length the player set (T-733: 0 for the most its shortest platform fits) */
   cars: number;
   carsSet: number;
-  /** high-speed trains (T-817) */
-  fast: boolean;
+  /** the type of train it runs (`TrackApi.line_type`), none for a bus or boat */
+  type: import("./trainTypes").TrainType | undefined;
   /** a line on tram track (T-2926) */
   tram: boolean;
   /** its share of the upkeep of the track and stations it uses, US$ a game day (T-867), its shares' with it */

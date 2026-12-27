@@ -66,7 +66,7 @@ fn an_express_added_over_constructed_track_runs() {
     let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 400, &format!("S{i}"))).collect();
     let all = a.new_line_id();
     assert_eq!(a.set_line_with_trains(all, &st, 4, 3, 1, 30.0, 180.0, 0, 0, "All".into()), 0, "{}", a.issues());
-    assert_eq!(a.set_line_fast(all, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_type(all, TrainType::HighSpeed as u8), 0, "{}", a.issues());
     assert_eq!(a.set_line_cars(all, 10), 0, "{}", a.issues());
     assert_eq!(a.set_auto_headway(all, 900, 1200, 3600), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -75,7 +75,7 @@ fn an_express_added_over_constructed_track_runs() {
     // as the app adds a line: no trains, then straight to headways (the edit API's setHeadway)
     assert_eq!(a.set_line_with_trains(ex, &[st[0], st[2], st[4]], 0, 0, 0, 30.0, 180.0, 0, 0, "Ex".into()), 0, "{}", a.issues());
     assert!(a.w.svc.lines[ex as usize].running, "over constructed track the line runs at once");
-    assert_eq!(a.set_line_fast(ex, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_type(ex, TrainType::HighSpeed as u8), 0, "{}", a.issues());
     assert_eq!(a.set_line_cars(ex, 10), 0, "{}", a.issues());
     // (it turns where the all-stops line does, so takes its time, T-1965: a medium headway well
     // clear of a whole number of trains)

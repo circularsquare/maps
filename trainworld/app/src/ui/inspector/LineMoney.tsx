@@ -5,11 +5,10 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { dateName, shortDate } from "../../game/days";
-import { FARE_MAX, LINE_FARE_MAX, lineFareMul, ownLineFare, passesLimit, tidyLineFare } from "../../game/fareCurve";
+import { FARE_MAX, LINE_FARE_MAX, ownLineFare, passesLimit, tidyLineFare } from "../../game/fareCurve";
 import { cityFareScales } from "../../game/fareDefault";
 import { money, moneyWhole } from "../../game/format";
-import { liveMoney, moneyState, stationFareCity } from "../../game/money";
-import { boatOf } from "../../game/boats";
+import { fareMulOf, liveMoney, moneyState, stationFareCity } from "../../game/money";
 import { busStopsById, edit, setLineFare, stationsById, world } from "../../game/world";
 import { shown as pendingShown } from "../../game/pending";
 import type { LineInput } from "../../game/types";
@@ -61,7 +60,7 @@ export function LineFare({ l }: { l: LineInput }) {
   const st = w?.lineStats[l.id];
   const dist = !!pendingShown(`line:${l.num}`, "fareDist", st?.fareDist);
   // the kind's multiple from the fares, read by the same function the fare uses; the line's own is the stepper
-  const kindMul = st ? lineFareMul({ id: l.id, fast: st.fast, ferry: !!st.bus?.ferry, boat: boatOf(st.bus), bus: !!st.bus && !st.bus.ferry, brt: !!st.bus?.brt }, { ...m.fares, lines: undefined }) : 1;
+  const kindMul = st ? fareMulOf(l.id, st, { ...m.fares, lines: undefined }) : 1;
   const kind = st?.bus?.ferry ? "ferry" : st?.bus?.brt ? "brt" : st?.bus ? "bus" : "hsr";
   return (
     <ul class="rows">

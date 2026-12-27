@@ -23,17 +23,17 @@ export const TRACK_SPECS = {
 
 export const TRAIN_TYPES = {
   train: { topKmh: 160, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 20, newCars: null,
-    runTrainKm: 4, runCarKm: 2, carPrice: 2.5 },
+    runTrainKm: 4, runCarKm: 2, carPrice: 2.5, fleet: 0, pick: true },
   highSpeed: { topKmh: 320, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 20, newCars: null,
-    runTrainKm: 5, runCarKm: 3, carPrice: 3.75 },
+    runTrainKm: 5, runCarKm: 3, carPrice: 3.75, fleet: 1, pick: true },
   tram: { topKmh: 75, dwellS: 30, turnaroundS: 120, ridersScale: 1, maxCars: 4, newCars: 2,
-    runTrainKm: 4, runCarKm: 2, carPrice: 2 },
+    runTrainKm: 4, runCarKm: 2, carPrice: 2, fleet: 4, pick: false },
   monorail: { topKmh: 80, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 6, newCars: null,
-    runTrainKm: 4, runCarKm: 2, carPrice: 3 },
+    runTrainKm: 4, runCarKm: 2, carPrice: 3, fleet: 8, pick: false },
   metro: { topKmh: 100, dwellS: 25, turnaroundS: 180, ridersScale: 1, maxCars: 12, newCars: null,
-    runTrainKm: 4, runCarKm: 2.5, carPrice: 2.5 },
+    runTrainKm: 4, runCarKm: 2.5, carPrice: 2.5, fleet: 0, pick: true },
   intercity: { topKmh: 160, dwellS: 60, turnaroundS: 180, ridersScale: 0.875, maxCars: 20, newCars: null,
-    runTrainKm: 4, runCarKm: 2, carPrice: 2.5 },
+    runTrainKm: 4, runCarKm: 2, carPrice: 2.5, fleet: 0, pick: true },
 } as const;
 
 export const NEXT_CHANGES = [

@@ -493,7 +493,7 @@ effect(() => { tool.value; lineDraft.value.line; loopTap.value = false; viaTap.v
 /** T-1899: the line whose first stops are being picked, from New line until its stop editing ends,
  * and the train type the stops last gave it: its clicks pick high-speed or ordinary trains by the
  * track and prefer stations no trains stop at. Null once the player sets the type by hand. */
-export const newLine = signal<{ line: number; fast: boolean } | null>(null);
+export const newLine = signal<{ line: number; type: import("./trainTypes").TrainType } | null>(null);
 /** A newly created line opens its inspector with the default name selected for replacement. */
 export const renameLinePrompt = signal<string | null>(null);
 /** How the Lines and Stations lists are sorted: the column clicked and its direction (T-310). Kept

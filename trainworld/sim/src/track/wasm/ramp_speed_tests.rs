@@ -190,7 +190,7 @@ fn ramp_ends_laid_by_bridges_and_crossings_hold_no_train() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
-    assert_eq!(a.set_line_fast(line, true), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_type(line, TrainType::HighSpeed as u8), 0, "{}", a.issue_kinds());
     let lims = &a.w.svc.lines[line as usize].runs[0].limits;
     // Exclude terminus turnback crossover switches at either end; the bridge ramps in the middle keep 320 km/h.
     assert!(lims.iter().filter(|l| l[0] > 500.0 && l[0] < 5500.0).all(|l| l[1] * 3.6 > 319.0), "{lims:?}");

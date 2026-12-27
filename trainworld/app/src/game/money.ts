@@ -25,7 +25,7 @@ import type { MoneyState, RegionNow } from "../workers/protocol";
 import type { DayLedger, HourLedger } from "../workers/saveFile";
 
 export type { MoneyState };
-export { baseTrips, busUpkeepDay, keptFor, lineBaseScale, lineGeo, scalesOf, SNAP_CHECK, stationCity, stationCountry, stationFareCity, stopFareScales, stopScales } from "./moneyRules";
+export { baseTrips, busUpkeepDay, fareMulOf, keptFor, lineBaseScale, lineGeo, scalesOf, SNAP_CHECK, stationCity, stationCountry, stationFareCity, stopFareScales, stopScales } from "./moneyRules";
 export type { Income, LineGeo, LineMoney, MoneyTerms } from "./moneyRules";
 
 export const moneyState = signal<MoneyState | null>(null);
@@ -88,8 +88,8 @@ function sameShape(a: WorldView, b: WorldView): boolean {
     if (x.id !== y.id || x.num !== y.num || !sameList(x.stops, y.stops)) return false;
     const p = a.lineStats[x.id], q = b.lineStats[y.id];
     if (!p || !q) { if (p !== q) return false; continue; }
-    // T-1626: high-speed trains change the line's fares
-    if (p.status !== q.status || p.fast !== q.fast || !sameList(p.backRun, q.backRun) || !sameList(p.stopS[0], q.stopS[0]) || !sameList(p.stopS[1], q.stopS[1])) return false;
+    // T-1626: the type of train sets the line's fares
+    if (p.status !== q.status || p.type !== q.type || !sameList(p.backRun, q.backRun) || !sameList(p.stopS[0], q.stopS[0]) || !sameList(p.stopS[1], q.stopS[1])) return false;
     if (p.bus !== q.bus && !sameBus(p.bus, q.bus)) return false;
   }
   return true;

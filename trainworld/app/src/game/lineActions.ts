@@ -13,6 +13,7 @@ import { viewedZone, type CityId } from "./cities";
 import { stationZone } from "./listScope";
 import { nodesOfStations } from "./links";
 import type { ConstructSelection } from "./blueprintPick";
+import { pickOf } from "./trainTypes";
 import { refreshBlueprintQuote } from "./quotes";
 import { pickColour } from "./colourPick";
 import { rememberPicked, settleNewLineColour } from "./lineColour";
@@ -117,7 +118,7 @@ export async function createLine(on?: Pick<TrackEdge, "a" | "b">) {
     renameLinePrompt.value = String(line);
     selection.value = { kind: "line", line: String(line) };
     tool.value = "line";
-    newLine.value = { line, fast: !!world.peek()?.lineStats[String(line)]?.fast };
+    newLine.value = { line, type: pickOf(world.peek()?.lineStats[String(line)]?.type) ?? "train" };
     rememberPicked(line, colour);
     void settleNewLineColour(line);
   });

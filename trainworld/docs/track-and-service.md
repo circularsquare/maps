@@ -1737,7 +1737,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Two train kinds, chosen per line** (T-817; Anita 2026-10-21): **normal** (top speed 160
   km/h) and **high speed** (320, on high-speed track only; 160 elsewhere). How a type of train runs (top speed,
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
-  these two, tram, monorail, metro and intercity (`Network::line_type` gives a line's); a kind of track's row says only what the track
+  these two, tram, monorail, metro and intercity (`Network::line_type` gives a line's, which the app reads as `LineStats.type`); a kind of track's row says only what the track
   does. A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
   needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
   (`Network::fit_kind`); at tram stops and monorail stations the stops alone give the type. The game offers no way to pick metro or intercity yet.

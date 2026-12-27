@@ -300,12 +300,12 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Line 1".into()), 0, "{}", a.issues());
-    assert!(!a.line_fast(id));
+    assert_eq!(a.line_type(id), TrainType::Train as u8);
     // a planned line's train quote follows its kind
     let ordinary_quote = a.line_train_cost(id);
-    assert_eq!(a.set_line_fast(id, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_type(id, TrainType::HighSpeed as u8), 0, "{}", a.issues());
     assert!((a.line_train_cost(id) - ordinary_quote * 1.5).abs() < 1e-9);
-    assert_eq!(a.set_line_fast(id, false), 0);
+    assert_eq!(a.set_line_type(id, TrainType::Train as u8), 0);
     assert_eq!(a.construct_line(id), 0, "{}", a.issues());
     let need = cars_needed(&a.w)[0];
     assert!(need > 0);
@@ -315,8 +315,8 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert!((speeds[0] - 160.0).abs() < 1e-6 && (speeds[1] - 160.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
     // choosing high-speed trains buys the cars at 3.75 each; the ordinary ones stay as spares
     let cash = a.cash();
-    assert_eq!(a.set_line_fast(id, true), 0, "{}", a.issues());
-    assert!(a.line_fast(id));
+    assert_eq!(a.set_line_type(id, TrainType::HighSpeed as u8), 0, "{}", a.issues());
+    assert_eq!(a.line_type(id), TrainType::HighSpeed as u8);
     let hs = cars_needed(&a.w)[1];
     assert_eq!((cars_needed(&a.w)[0], a.fleet(), a.fleets()[1]), (0, need, hs));
     assert!((cash - a.cash() - hs as f64 * HS_CAR_PRICE).abs() < 1e-6, "paid {}", cash - a.cash());
@@ -330,7 +330,7 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert!((run_hour(&a, 0) - (5.0 * tk + 3.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // back to ordinary trains and forward again: both kinds are owned, nothing is paid
     let cash = a.cash();
-    assert_eq!(a.set_line_fast(id, false), 0);
+    assert_eq!(a.set_line_type(id, TrainType::Train as u8), 0);
     assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, hs, cash));
     let tk = a.lines_info()[5] * 2.0 * len_km;
     assert!((run_hour(&a, 0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
@@ -338,16 +338,16 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert_eq!(a.set_train_counts(id, 6, 4, 2), 0, "{}", a.issues());
     assert!((cash - a.cash() - (cars_needed(&a.w)[0] - need) as f64 * CAR_PRICE).abs() < 1e-6);
     assert_eq!(a.fleets()[1], hs);
-    assert_eq!(a.set_line_fast(id, true), 0);
+    assert_eq!(a.set_line_type(id, TrainType::HighSpeed as u8), 0);
     // saves keep the kind; a save without the block loads as ordinary
     let bytes = a.save();
     let at = bytes.windows(4).rposition(|w| w == b"LHS1").expect("LHS1 written");
     let mut b = api();
     assert!(b.load(&bytes));
-    assert!(b.line_fast(0));
+    assert_eq!(b.line_type(0), TrainType::HighSpeed as u8);
     assert_eq!(b.stop_times(0, 0, 0), a.stop_times(id, 0, 0));
     assert!(save::decode(&bytes[..at]).map(|n| n.line_pick[0] == TrainType::Train).unwrap());
-    assert_eq!(a.set_line_fast(id, false), 0);
+    assert_eq!(a.set_line_type(id, TrainType::Train as u8), 0);
     assert!(!a.save().windows(4).any(|w| w == b"LHS1"));
 }
 
@@ -365,7 +365,7 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     let s1 = tool_station(&mut a, n1, 120, "East");
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Monorail 1".into()), 0, "{}", a.issues());
-    assert!(!a.line_fast(id));
+    assert_eq!(a.line_type(id), TrainType::Monorail as u8);
     // before construction: quote has kind-5 row of monorail cars at 3.0 and track rows with code 10 (none 1 or 2)
     let quote = a.blueprint_cost_items();
     let rows: Vec<&[f64]> = quote.chunks_exact(7).collect();
@@ -394,8 +394,8 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     let tk = tph * 2.0 * len_km;
     assert!((run_hour(&a, 0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // high-speed option is refused and the line stays ordinary
-    assert_ne!(a.set_line_fast(id, true), 0);
-    assert!(!a.line_fast(id));
+    assert_ne!(a.set_line_type(id, TrainType::HighSpeed as u8), 0);
+    assert_eq!(a.line_type(id), TrainType::Monorail as u8);
     // line speed limit clamps to 80
     assert_eq!(a.set_line_limit(id, 120), 0, "{}", a.issues());
     assert_eq!(a.line_limit(id), 80);

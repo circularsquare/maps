@@ -2,6 +2,7 @@
 
 import { specOf, TRACK_SPECS } from "../game/trackKinds";
 import { TRAIN_TYPES } from "../game/trackSpecs";
+import { headwayKind, trainTypeCode, trainTypeOf, type HeadwayKind } from "../game/trainTypes";
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { isCity } from "../game/cities";
 import { headwaysFor, NEW_LINE } from "../game/newLine";
@@ -115,9 +116,9 @@ function withAutoFast(a: TrackApi, line: number, edit: () => number): Applied {
   const r = edit();
   if (r !== 0 || !a.line_path(line).length) return { r };
   const fast = hsrShare(a, line) > 0.5;
-  if (fast === a.line_fast(line)) return { r };
+  if (fast === (trainTypeOf(a.line_type(line)) === "highSpeed")) return { r };
   back();
-  if (a.set_line_fast(line, fast) !== 0) return { r: edit() };
+  if (a.set_line_type(line, trainTypeCode(fast ? "highSpeed" : "train")) !== 0) return { r: edit() };
   const charge = a.last_charge(), trainCharge = a.last_train_charge();
   a.join_edit(true); // T-4185: the stops edit takes back with the type, one undo
   if (edit() !== 0) {
@@ -188,10 +189,9 @@ export function copyLineShape(from: number, copy: number) {
   send({ kind: "lineShapes", shapes: Object.fromEntries(cs.lineShapes) });
 }
 
-type RailKind = "rail" | "fast" | "tram";
-function railKind(a: TrackApi, id: number): RailKind | null {
+function railKind(a: TrackApi, id: number): HeadwayKind | null {
   if (a.line_period_count(id) === 0 || a.is_bus(id) || a.is_ferry(id)) return null;
-  return a.line_tram(id) ? "tram" : a.line_fast(id) ? "fast" : "rail";
+  return headwayKind(trainTypeOf(a.line_type(id)));
 }
 
 /** T-4104: an edit that changes a rail line's kind (high-speed, tram) moves its headways to the new kind's
@@ -414,15 +414,13 @@ function applyInner(op: EditOp): Applied {
       if (r !== 0) return { r, line: id };
       // T-1899: a line started on high-speed track (a track's New line) runs high-speed trains
       let charge = a.last_charge(), trainCharge = a.last_train_charge();
-      let fast = false;
-      if (op.autoFast && hsrShare(a, id) > 0.5 && a.set_line_fast(id, true) === 0) {
-        fast = true;
+      if (op.autoFast && hsrShare(a, id) > 0.5 && a.set_line_type(id, trainTypeCode("highSpeed")) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }
       // T-3543, T-3588: the headways the player made the default for this kind of line; a refused edit (cash) leaves it on its counts
       // T-3767: one for each of the line's rows
-      const wanted = headwaysFor(tram ? "tram" : fast ? "fast" : "rail", cs.newLineHeadway, a.line_period_count(id));
+      const wanted = headwaysFor(headwayKind(trainTypeOf(a.line_type(id))), cs.newLineHeadway, a.line_period_count(id));
       if (wanted && a.set_line_row_headways(id, Uint32Array.from(wanted)) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
@@ -590,8 +588,8 @@ function applyInner(op: EditOp): Applied {
       if (r === 0 && !tram) cs.newLineCars = cars;
       return { r };
     }
-    case "lineFast":
-      return { r: a.set_line_fast(op.line, op.fast) };
+    case "lineType":
+      return { r: a.set_line_type(op.line, trainTypeCode(op.type)) };
     case "lineOneWay":
       return { r: a.set_line_one_way(op.line, op.oneWay) };
     case "lineLimit":

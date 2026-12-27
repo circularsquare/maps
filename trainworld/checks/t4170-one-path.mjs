@@ -84,7 +84,7 @@ try {
       .sort((a, b) => touches(b) - touches(a) || a.lengthM - b.lengthM)[0];
     if (!edge) throw new Error('no built rail piece with room for the station');
     const at = window.tw.toLngLat(...window.tw.pointAlong(window.tw.renderer.net.edgePts.get(edge.id), 0.5));
-    return { line: line.num, fast: !!w.lineStats[line.id]?.fast, del: mid[Math.floor(mid.length / 2)]?.num, plat: mid[1]?.num, platLen: mid[1] ? nd(mid[1]).platform : 0, name: mid[1]?.name, edge: edge.id, at };
+    return { line: line.num, type: w.lineStats[line.id]?.type, del: mid[Math.floor(mid.length / 2)]?.num, plat: mid[1]?.num, platLen: mid[1] ? nd(mid[1]).platform : 0, name: mid[1]?.name, edge: edge.id, at };
   });
   console.log('site', JSON.stringify(site));
   /** `at` a quarter of the way in from the left, clear of the panels and the loading card */
@@ -155,13 +155,13 @@ try {
     const ps = [
       wm.edit({ op: 'copyLine', line: site.line }),
       wm.edit({ op: 'construct', edges: [], stations: st }),
-      wm.edit({ op: 'lineFast', line: site.line, fast: !site.fast }),
+      wm.edit({ op: 'lineType', line: site.line, type: site.type === 'highSpeed' ? 'train' : 'highSpeed' }),
       site.plat !== undefined ? wm.edit({ op: 'stationProps', node: site.plat, platform: site.platLen + 20, name: site.name }) : null,
       site.plat !== undefined ? wm.edit({ op: 'stationProps', node: site.plat, platform: site.platLen + 20, name: site.name + ' X' }) : null,
-      wm.edit({ op: 'lineFast', line: 987654, fast: true }),
+      wm.edit({ op: 'lineType', line: 987654, type: 'highSpeed' }),
       wm.edit({ op: 'removeStation', node: 98765432 }),
       // T-4148's old hook under a caller's own: the outer handle is never keyed
-      self ? pm.ahead({ cost: 0.001 }).send(() => pm.ahead({ fields: new Map([['line:1', { t4170: 1 }]]) }).send(() => wm.edit({ op: 'lineFast', line: site.line, fast: site.fast }))) : null,
+      self ? pm.ahead({ cost: 0.001 }).send(() => pm.ahead({ fields: new Map([['line:1', { t4170: 1 }]]) }).send(() => wm.edit({ op: 'lineType', line: site.line, type: site.type }))) : null,
     ];
     const at = pm.pendingNow().entries.length;
     const as = await Promise.all(ps);
@@ -178,10 +178,10 @@ try {
     let bad = 0;
     const stop = wm.notice.subscribe((n) => { if (n?.bad) bad++; });
     bad = 0;
-    const p = wm.edit({ op: 'lineFast', line: 987654, fast: true });
-    const shownAtClick = pm.shown('line:987654', 'fast', 'none');
+    const p = wm.edit({ op: 'lineType', line: 987654, type: 'highSpeed' });
+    const shownAtClick = pm.shown('line:987654', 'type', 'none');
     const a = await p;
-    const shownAfter = pm.shown('line:987654', 'fast', 'none'), notices = bad;
+    const shownAfter = pm.shown('line:987654', 'type', 'none'), notices = bad;
     bad = 0;
     const q = wm.edit({ op: 'removeStation', node: 98765432 });
     const hiddenAtClick = R.ahead.hideStations.has(98765432);
@@ -191,7 +191,7 @@ try {
     return { ok: a.ok, shownAtClick, shownAfter, notices, mapOk: b.ok, hiddenAtClick, hiddenAfter, notices2 };
   });
   console.log('refused', JSON.stringify(refused));
-  if (refused.ok !== false || refused.shownAtClick !== true || refused.shownAfter !== 'none' || refused.notices !== 1) fail('a refused panel edit shown ahead: ' + JSON.stringify(refused));
+  if (refused.ok !== false || refused.shownAtClick !== 'highSpeed' || refused.shownAfter !== 'none' || refused.notices !== 1) fail('a refused panel edit shown ahead: ' + JSON.stringify(refused));
   if (refused.mapOk !== false || !refused.hiddenAtClick || refused.hiddenAfter || refused.notices2 > 1) fail('a refused map edit shown ahead: ' + JSON.stringify(refused));
 
   // 4. a station deleted mid-line; once its network is in, an undo drawn at its click; then undo and redo at once

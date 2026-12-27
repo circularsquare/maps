@@ -276,7 +276,7 @@ function lineKind(st: LineStats | undefined): LineKind {
   if (st.bus?.ferry) return "ferry";
   if (st.bus) return "bus";
   if (st.tram) return "tram";
-  if (st.fast) return "hsr";
+  if (st.type === "highSpeed") return "hsr";
   return "rail";
 }
 

@@ -8,6 +8,7 @@
 import { signal } from "@preact/signals";
 import type { NewHeadways, Headways } from "../workers/saveFile";
 import { headwaysFor, headwaysOfRows } from "./newLine";
+import { headwayKind } from "./trainTypes";
 import { world, rowCount, rowHeadwayShown, rowHeadwaysOfTrains, setRowAuto, setRowHeadways } from "./world";
 
 export type { Headways, NewHeadways };
@@ -29,7 +30,7 @@ export function lineKind(id: string): LineKind | null {
   const st = world.value?.lineStats[id];
   if (!st) return null;
   if (st.bus) return st.bus.ferry ? "ferry" : "bus";
-  return st.tram ? "tram" : st.fast ? "fast" : "rail";
+  return headwayKind(st.type);
 }
 
 /** Make line `id`'s headways the default for new lines of its kind. A line on counts is switched to

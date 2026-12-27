@@ -5,7 +5,7 @@
 
 import { figuresFit, runsFit } from "./lineRuns";
 import type { DemandView, LineDemand } from "./demand";
-import { baseTrips, busUpkeepDay, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
+import { baseTrips, busUpkeepDay, fareMulOf, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
 import { blendLevels, specOf, TRAM_STOP_UPKEEP } from "./trackKinds";
 import { builtShare } from "./trackShare";
 import type { MoneyState } from "../workers/protocol";
@@ -14,8 +14,6 @@ import { runFactorOf, upkeepScale } from "./income";
 import { inactiveAt, isInactive } from "./inactiveCities";
 import { placeAt, stationZone, zonesIn } from "./zonePlace";
 import { groundDist } from "./coords";
-import { lineFareMul } from "./fareCurve";
-import { boatOf } from "./boats";
 import { lineFares } from "./fareInEffect";
 import { busStopsById, stopsById } from "./stops";
 import type { LineInput, LineStats, StationInput, WorldView } from "./types";
@@ -121,7 +119,7 @@ function shareParts(l: LineInput, st: LineStats, g: LineGeo, dm: LineDemand | un
     // a bent curve's extra goes with the per-km part, as it is counted on the km ridden (T-1516)
     const fx = dm.fareX?.reduce((a, b) => a + b, 0) ?? 0;
     // T-1626, T-2195: a high-speed or ferry line's rate times its multiplier, T-3567 its own (its extra came so from demand)
-    const mul = lineFareMul({ id: l.id, fast: st.fast, ferry: !!st.bus?.ferry, boat: boatOf(st.bus), bus: !!st.bus && !st.bus.ferry, brt: !!st.bus?.brt }, lf);
+    const mul = fareMulOf(l.id, st, lf);
     return { run, ride, byPaid, pkm: norm(pkm), perKm: Math.max(0, mul * lf.perKm * pkmAll + fx), lfBase: lf.base };
   }
   return { run, ride, byPaid: null, pkm: [], perKm: 0, lfBase: 0 };

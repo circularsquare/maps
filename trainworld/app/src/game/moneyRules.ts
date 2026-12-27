@@ -20,7 +20,7 @@ import { stationZone, zonesIn } from "./zonePlace";
 import { PERIOD_HOURS, PERIODS } from "./periods";
 import { stopsById } from "./stops";
 import type { DemandView, LineDemand } from "./demand";
-import type { LineInput, StationInput, WorldView } from "./types";
+import type { LineInput, LineStats, StationInput, WorldView } from "./types";
 import { freshNow, perLineOf, PerRecord, worldDiff, type PerLine } from "./worldDiff";
 import { timed } from "./stepTimes";
 import type { MoneyState } from "../workers/protocol";
@@ -109,6 +109,9 @@ export function incomeFor(w: WorldView | null, m: MoneyTerms | null, dv: DemandV
   kept.end();
   return { perHour: perPeriod.map((v, p) => v / PERIOD_HOURS[p] / 1e6), lines };
 }
+/** `lineFareMul` of a line from its figures: high speed's own fare goes by the type of train. */
+export const fareMulOf = (id: string, st: LineStats, f: Parameters<typeof lineFareMul>[1]): number =>
+  lineFareMul({ id, fast: st.type === "highSpeed", ferry: !!st.bus?.ferry, boat: boatOf(st.bus), bus: !!st.bus && !st.bus.ferry, brt: !!st.bus?.brt }, f);
 /** A line's income terms on one kind of day (its money still to be made at its part of the base fares: `ownMoney`). */
 function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyTerms, prev: Income | undefined): IncomeLine | null {
   const st = w.lineStats[l.id];
@@ -142,7 +145,7 @@ function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyT
   for (const v of pkm) total += v;
   // T-1626, T-2195: a high-speed or ferry line's rides pay its multiplier on the rate, T-3567 times the line's own;
   // demand's extra has it already
-  const mul = lineFareMul({ id: l.id, fast: st.fast, ferry: !!st.bus?.ferry, boat: boatOf(st.bus), bus: !!st.bus && !st.bus.ferry, brt: !!st.bus?.brt }, lf);
+  const mul = fareMulOf(l.id, st, lf);
   return ownMoney({ fares, share: pkm.map((pk) => (total > 0 ? pk / total : 0)), pkmPaid, mul, fareX: dm.fareX, riders: dm.ridersPerDay }, NaN, NaN, NaN);
 }
 /** A running line's income terms from its own figures, its part of the network's base fares (`baseTrips`, which any line's

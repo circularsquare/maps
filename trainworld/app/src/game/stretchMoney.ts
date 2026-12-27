@@ -23,11 +23,10 @@
 import { run0Stop, runsFit, stretchIndex } from "./lineRuns";
 import { computed } from "@preact/signals";
 import { demandView, lineFiguresIn, lineLoadsFor, type DemandView } from "./demand";
-import { faresOf, lineFareMul, type Fares } from "./fareCurve";
+import { faresOf, type Fares } from "./fareCurve";
 import { lineFares } from "./fareInEffect";
-import { boatOf } from "./boats";
 import { lineRunningADay } from "./profitEstimate";
-import { baseTrips, lineGeo, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
+import { baseTrips, fareMulOf, lineGeo, moneyTerms, moneyWorld, scalesOf, type MoneyTerms } from "./money";
 import { trainsADay } from "./periods";
 import { busUpkeepHere, edgeUpkeepHere, lineRunFactor, nodeUpkeepHere } from "./regionMoney";
 import { zonesLoaded } from "./zones";
@@ -177,7 +176,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     if (st.backRun) for (const v of pkBack) pkAll += v;
     if (!(pkAll > 0)) continue;
     const fx = dm.fareX?.reduce((a, b) => a + b, 0) ?? 0;
-    const mul = lineFareMul({ id: l.id, fast: st.fast, ferry: !!st.bus?.ferry, boat: boatOf(st.bus), bus: !!st.bus && !st.bus.ferry, brt: !!st.bus?.brt }, lf);
+    const mul = fareMulOf(l.id, st, lf);
     const base = E * f.base * (based.get(l.id) ?? 0);
     const fareOf = (riders: number) => E * (mul * f.perKm * riders + fx * riders / pkAll) + base * riders / pkAll;
     const place = (rows: Span[][], paid: number[]) => {

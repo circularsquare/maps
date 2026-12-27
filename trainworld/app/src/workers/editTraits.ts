@@ -167,7 +167,7 @@ export const TRAITS: Record<OpName, Traits> = {
   lineLook: { ...NAME, demand: "neutral" },
   removeLine: { demand: "wide" },
   lineCars: { ...LINE_ROWS, ...TRAINS },
-  lineFast: LINE_ROWS,
+  lineType: LINE_ROWS,
   lineOneWay: { ...LINE_ROWS, lineStops: true },
   lineLimit: LINE_ROWS,
   lineFareDist: { ...LINE_ROWS, snapshot: true, demand: "wide" },

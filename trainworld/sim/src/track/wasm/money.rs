@@ -322,14 +322,6 @@ impl TrackApi {
         d.pick = pick;
         self.run(Op::Line { id, data: Some(d) })
     }
-    /// Whether a line runs high-speed trains (T-817).
-    pub fn line_fast(&self, line: u32) -> bool {
-        self.line_type(line) == TrainType::HighSpeed as u8
-    }
-    /// `set_line_type` with high-speed (true) or ordinary trains.
-    pub fn set_line_fast(&mut self, id: u32, fast: bool) -> u32 {
-        self.set_line_type(id, if fast { TrainType::HighSpeed } else { TrainType::Train } as u8)
-    }
     /// Per stretch between stops of run 0 (T-817): the highest speed the trains reach there, the
     /// highest the limits allow, km/h, and what sets that limit: 0 the trains' top speed, 1 the
     /// track (ordinary track's 160), 2 curves, 3 a crossover, 4 a piece's own speed limit (T-3405), 5 a ramp

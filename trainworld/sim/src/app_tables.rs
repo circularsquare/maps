@@ -53,7 +53,8 @@ fn render_ts() -> String {
             format!("ridersScale: {}", s.riders_scale), format!("maxCars: {}", s.max_cars),
             format!("newCars: {}", s.new_cars.map_or("null".into(), |n| n.to_string())),
             format!("runTrainKm: {}", s.run_train_km), format!("runCarKm: {}", s.run_car_km),
-            format!("carPrice: {}", crate::track::wasm::FLEET_ROWS[s.fleet].price),
+            format!("carPrice: {}", crate::track::wasm::FLEET_ROWS[s.fleet].price), format!("fleet: {}", s.fleet),
+            format!("pick: {}", TrainType::PICKS.contains(&kind)),
         ];
         let i = kind as usize;
         row(&mut out, &mut changes, "TRAIN_TYPES", &name, fields(&TRAIN_TYPES[i]), fields(&NEXT_TRAIN_TYPES[i]), &[6]);

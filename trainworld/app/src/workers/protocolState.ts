@@ -6,6 +6,7 @@ import type { LineShape } from "../game/lineShape";
 import type { Loan } from "../game/loan";
 import type { FareArea } from "../game/fareCurve";
 import type { Vehicle } from "../game/vehicle";
+import type { TrainType } from "../game/trainTypes";
 import type { Achieved, DayLedger, GameMode, GuideSave, HourLedger, NewHeadways, SaveSlot, SlotBackup } from "./saveFile";
 import type { DrawnEdge, NetworkBuffers } from "../map/networkTypes";
 import type { PlatformSpan } from "../map/stationGeometry";
@@ -358,8 +359,8 @@ export interface ClockLine {
   /** run 0, per demand level: arrival at each stop from the start, s */
   fromStart: number[][];
   stopS: [number[], number[]];
-  /** high-speed trains (T-817) */
-  fast: boolean;
+  /** the type of train it runs (`TrackApi.line_type`), none for a bus or boat */
+  type: TrainType | undefined;
   /** a line on tram track (T-2926) */
   tram: boolean;
   /** its share of the upkeep of the track and stations it uses, US$M a game day (T-867), its shares' with it */

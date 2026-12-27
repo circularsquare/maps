@@ -4,19 +4,25 @@
 import type { MoneyState } from "../workers/protocol";
 import { boatOf, boatStock, type Boat } from "./boats";
 import { busSizeOf, busStock } from "./buses";
+import { TRAIN_TYPES } from "./trackSpecs";
 import type { TransitMode } from "./transitModes";
+import type { TrainType } from "./trainTypes";
 import type { LineStats } from "./types";
 
 /** In the order the Money tab lists them. */
 export const FLEETS = ["cars", "fastCars", "tramCars", "buses", "artBuses", "smallBoats", "mediumBoats", "largeBoats"] as const;
 export type Fleet = (typeof FLEETS)[number];
 const BOAT_FLEETS: Record<Boat, Fleet> = { 0: "smallBoats", 1: "mediumBoats", 2: "largeBoats" };
+/** The pools of rail cars by the sim's fleet number. The money state doesn't carry the monorail's (8) yet, so it reads the
+ * ordinary cars'. */
+const RAIL_FLEETS: Record<(typeof TRAIN_TYPES)[TrainType]["fleet"], Fleet> = { 0: "cars", 1: "fastCars", 4: "tramCars", 8: "cars" };
+export const trainFleet = (type: TrainType): Fleet => RAIL_FLEETS[TRAIN_TYPES[type].fleet];
 
 /** The pool a line's vehicles come from. */
 export function fleetKind(st: LineStats): Fleet {
+  if (st.type) return trainFleet(st.type);
   if (st.bus?.ferry) return BOAT_FLEETS[boatOf(st.bus)];
-  if (st.bus) return busSizeOf(st.bus) === 1 ? "artBuses" : "buses";
-  return st.tram ? "tramCars" : st.fast ? "fastCars" : "cars";
+  return busSizeOf(st.bus) === 1 ? "artBuses" : "buses";
 }
 
 /** Owned, needed by the built lines at their busiest, and the price of one, US$M. */

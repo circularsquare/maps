@@ -8,6 +8,7 @@ import { anchor, kAtY, simplifyLine, type Anchor } from "../map/geo";
 import { SAMPLE_M, type EdgeSamples, type RawBeside } from "../map/corridors";
 import { runWindowsOf } from "../map/lineRows";
 import type { RunRows } from "../map/runRows";
+import type { TrainType } from "../game/trainTypes";
 
 /** a platform this close to a line's track (m), and parallel to it, is passed by the line */
 export const NEAR_M = 35;
@@ -36,7 +37,7 @@ function below(c: Float64Array, v: number): number {
 
 /** `runRows` / `windows`: per entry of `path`, the stretch of its piece the line runs; `stopS`:
  * run 0's metres along `path` to each stop (protocol.ts `ClockLine`) */
-export interface GraphLine { id: number; ok: boolean; bus?: unknown; path: number[]; stops: number[]; colour: string; fast?: boolean; tram?: boolean; oneWay?: boolean; loopKind?: number; from?: number; cutA?: [number, number]; cutB?: [number, number]; runRows?: RunRows; windows?: number[]; stopS?: [number[], number[]] }
+export interface GraphLine { id: number; ok: boolean; bus?: unknown; path: number[]; stops: number[]; colour: string; type: TrainType | undefined; tram?: boolean; oneWay?: boolean; loopKind?: number; from?: number; cutA?: [number, number]; cutB?: [number, number]; runRows?: RunRows; windows?: number[]; stopS?: [number[], number[]] }
 export interface GraphEdge { id: number; a: number; b: number; lengthM?: number }
 
 export interface DiagramGraph {
@@ -370,7 +371,7 @@ export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphE
     let i0 = stop.indexOf(1), i1 = stop.lastIndexOf(1);
     if (i0 < 0) continue;
     const cut = <T>(v: T[]) => v.slice(i0, i1 + 1);
-    out.push({ id: l.id, colour: l.colour.toLowerCase(), fast: !!l.fast, tram: !!l.tram, oneWay: !!l.oneWay && l.loopKind === 1, path: l.path, chain: cut(chain), stop: cut(stop), lo: cut(lo), hi: cut(hi), at: cut(at), cut: cutOf(l) });
+    out.push({ id: l.id, colour: l.colour.toLowerCase(), fast: l.type === "highSpeed", tram: !!l.tram, oneWay: !!l.oneWay && l.loopKind === 1, path: l.path, chain: cut(chain), stop: cut(stop), lo: cut(lo), hi: cut(hi), at: cut(at), cut: cutOf(l) });
   }
 
   // nodes on some kept chain only, numbered again in order of their keys

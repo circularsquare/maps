@@ -15,6 +15,7 @@ import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
 import { accountCars, capacity, CAR_M, type CrowdedStretch } from "../../game/boarding";
 import { specOf } from "../../game/trackKinds";
+import { pickable } from "../../game/trainTypes";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
 import { MAX_TYPED_VEHICLES, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
@@ -409,7 +410,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   // T-2669: a line priced off the world list says by how much
   const rf = lineRunFactor(l.num), rfText = Math.abs(rf - 1) >= 0.005 ? "\n" + runCostLineFactor(rf) : "";
   const { rated, crush } = capacity(accountCars({ ...st, cars }));
-  const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(rated), crush: tNumber(crush) }) + (m ? "\n" + trainCostLine(trainKind(m, st.fast, st.tram)) + rfText : "");
+  const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(rated), crush: tNumber(crush) }) + (m && st.type ? "\n" + trainCostLine(trainKind(m, st.type)) + rfText : "");
   // T-751: a + at the cap offers to lengthen the platforms that stop it
   const step = (d: number) => {
     const r = stepLineCars(l.id, Math.min(st.cars, cap), cap, d);
@@ -528,25 +529,25 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
  * stay in the depot. */
 function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number }) {
   const m = moneyState.value;
-  const tip = (fast: boolean) => {
-    const k = m && trainKind(m, fast);
-    let t = tr(fast ? "lineInspector.fastTip" : "lineInspector.normalTip");
+  const tip = (type: "train" | "highSpeed") => {
+    const k = m && trainKind(m, type);
+    let t = tr(type === "highSpeed" ? "lineInspector.fastTip" : "lineInspector.normalTip");
     const need = fleetOf(st) * st.cars;
-    if (k && fast !== st.fast && ownsVehicles(st) && need > 0) t += "\n" + carsBought(k, need);
+    if (k && type !== st.type && ownsVehicles(st) && need > 0) t += "\n" + carsBought(k, need);
     return t;
   };
   return (
     <ul class="rows">
-      {!st.tram && (
+      {pickable(st.type) && (
         <li>
           <span class="grow">{tr("lineInspector.trains", { vehicle: vehicleOf(st) })}</span>
-          <Segmented<boolean>
+          <Segmented<LineStats["type"]>
             options={[
-              [false, <span data-tip={tip(false)}>{tr("lineInspector.normal")}</span>],
-              [true, <span data-tip={tip(true)}>{tr("lineInspector.highSpeed")}</span>],
+              ["train", <span data-tip={tip("train")}>{tr("lineInspector.normal")}</span>],
+              ["highSpeed", <span data-tip={tip("highSpeed")}>{tr("lineInspector.highSpeed")}</span>],
             ]}
-            value={pendingShown(`line:${l.num}`, "fast", st.fast)}
-            onChange={(fast) => { if (fast !== st.fast) void edit({ op: "lineFast", line: l.num, fast }); }}
+            value={pendingShown(`line:${l.num}`, "type", st.type)}
+            onChange={(type) => { if (type && type !== st.type) void edit({ op: "lineType", line: l.num, type }); }}
           />
         </li>
       )}
@@ -919,7 +920,7 @@ function RailLineInspector({ id }: { id: string }) {
     <>
       <LineTitle l={l} t={title} />
       <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
-        <span class="line-summary">{tr(hasFigures ? "lineInspector.sub" : "lineInspector.brokenSub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
+        <span class="line-summary">{tr(hasFigures ? "lineInspector.sub" : "lineInspector.brokenSub", { kind: st.tram ? "tram" : st.type === "highSpeed" ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
       {!broken && detours?.line === l.num && detours.rows.map(d => (
         <div class="sub muted flush">

@@ -15,7 +15,7 @@ export function LineTopSpeed({ l, st }: { l: LineInput; st: LineStats }) {
   // the limit as asked, until the world shows it (an edit takes a moment, and clicks come faster)
   const [asked, setAsked] = useState<number | null>(null);
   useEffect(() => { if (asked !== null && asked === st.limit) setAsked(null); }, [st.limit, asked]);
-  const kindTop = st.fast ? 320 : 160;
+  const kindTop = st.type === "highSpeed" ? 320 : 160;
   const limit = Math.min(asked ?? st.limit, kindTop);
   const reached = Math.max(0, ...st.stretches.map((s) => s.reached));
   if (!(reached > 0)) return null;

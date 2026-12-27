@@ -187,7 +187,7 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
         if a.set_line_with_trains(line, &stations, 0, 0, 0, dwell, spec.turnaround_s, cars, 0x0a7d3b, "Line".into()) != 0 {
             return Err(format!("line: {}", a.issue_kinds()));
         }
-        if run["fast"].as_bool().unwrap_or(false) && a.set_line_fast(line, true) != 0 {
+        if run["fast"].as_bool().unwrap_or(false) && a.set_line_type(line, TrainType::HighSpeed as u8) != 0 {
             return Err(format!("fast: {}", a.issue_kinds()));
         }
     }
@@ -282,7 +282,7 @@ fn snapshot(a: &TrackApi, city: &City, id: u32) -> Snap {
     let li = a.lines_info();
     let row = li.chunks_exact(LINE_INFO_STRIDE).find(|r| r[0] as u32 == id).unwrap();
     let tram = !bus && a.line_tram(id);
-    let fast = !bus && a.line_fast(id);
+    let fast = a.line_type(id) == TrainType::HighSpeed as u8;
     let grade = stops.iter().map(|&s| (level[s as usize] == 0.0) as u8).collect();
     let cars = if bus { BUS_SIZE_CARS[a.bus_size(id) as usize] } else { row[21] as f32 };
     if catch_n.len() != n && bus {

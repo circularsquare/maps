@@ -243,7 +243,7 @@ function makeModel(seed) {
     removeLine: (m) => api.remove_line(pick(m.lines).id),
     trains: (m) => { const l = pick(m.lines); return api.set_train_counts(l.id, 1 + Math.floor(rnd() * 12), 1 + Math.floor(rnd() * 8), 1 + Math.floor(rnd() * 4)); },
     headway: (m) => { const l = pick(m.lines); return rnd() < 0.6 ? api.set_auto_headway(l.id, 300 + Math.floor(rnd() * 600), 600, 900) : api.clear_auto_headway(l.id); },
-    lineFast: (m) => api.set_line_fast(pick(m.lines).id, rnd() < 0.5),
+    lineType: (m) => api.set_line_type(pick(m.lines).id, rnd() < 0.5 ? 1 : 0),
     lineCars: (m) => api.set_line_cars(pick(m.lines).id, Math.floor(rnd() * 12)),
     lineLook: (m) => { const l = pick(m.lines); return rnd() < 0.5 ? api.set_line_look(l.id, 'Look ' + Math.floor(rnd() * 99), Math.floor(rnd() * 0xffffff)) : api.set_line_badge(l.id, 'Badge ' + Math.floor(rnd() * 9), Math.floor(rnd() * 0xffffff), 'K'); },
     construct: (m) => { const es = m.edges.filter((e) => !e.built); const st = m.stations.filter((s) => !s.built); const e = es.slice(0, 1 + Math.floor(rnd() * 4)), s = st.slice(0, Math.floor(rnd() * 3)); return api.construct(Uint32Array.from(e.map((x) => x.id)), Uint32Array.from(s.map((x) => x.id))); },
@@ -278,7 +278,7 @@ function makeModel(seed) {
   return { api, model, water, terrain, edit: (kind) => ops[kind](model()) };
 }
 
-const kinds = ['routeFree', 'routeFromNode', 'stationAtNode', 'stationOnEdge', 'removeStation', 'rename', 'setStops', 'addLine', 'copyLine', 'removeLine', 'trains', 'headway', 'lineFast', 'lineCars', 'lineLook', 'construct', 'constructLine', 'constructAll', 'blueprintOff', 'addTrack', 'deleteEdge', 'flying', 'moveNode', 'link', 'upgrade', 'undo', 'redo', 'preview', 'busLine', 'busRoute', 'fleet', 'oneWay', 'edgeKind', 'breakLine'];
+const kinds = ['routeFree', 'routeFromNode', 'stationAtNode', 'stationOnEdge', 'removeStation', 'rename', 'setStops', 'addLine', 'copyLine', 'removeLine', 'trains', 'headway', 'lineType', 'lineCars', 'lineLook', 'construct', 'constructLine', 'constructAll', 'blueprintOff', 'addTrack', 'deleteEdge', 'flying', 'moveNode', 'link', 'upgrade', 'undo', 'redo', 'preview', 'busLine', 'busRoute', 'fleet', 'oneWay', 'edgeKind', 'breakLine'];
 const weights = { breakLine: 2, oneWay: 2, edgeKind: 2, busLine: 2, busRoute: 2, undo: 3, redo: 2, trains: 3, headway: 2, rename: 3, setStops: 3, routeFree: 2, routeFromNode: 2, stationAtNode: 3, removeStation: 2, construct: 3 };
 const kindPool = kinds.flatMap((k) => Array(weights[k] ?? 1).fill(k));
 

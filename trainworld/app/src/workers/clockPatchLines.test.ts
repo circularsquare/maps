@@ -66,7 +66,7 @@ function makeLineRow(id: number, overrides: Partial<ClockLine> = {}): ClockLine 
     path: [10, 12],
     fromStart: [[0, 300], [0, 300], [0, 300]],
     stopS: [[0, 1000], [0, 1000]],
-    fast: false,
+    type: "train",
     tram: false,
     stretchSpeeds: [],
     waterM: 0,

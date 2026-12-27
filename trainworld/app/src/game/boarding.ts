@@ -230,18 +230,16 @@ export const BOAT_CARS = 2;
 /** A car's length, m. */
 export const CAR_M = 20;
 
-type VehicleSize = { bus?: { ferry?: { boat?: Boat }; size?: BusSize }; cars: number };
+type VehicleSize = Pick<LineStats, "type"> & { bus?: { ferry?: { boat?: Boat }; size?: BusSize }; cars: number };
 
-/** Demand applies its own tram scale in the sim, so it needs whole rail cars. */
-export function vehicleCarCapacity(line: VehicleSize): number {
-  return line.bus?.ferry ? BOATS[boatOf(line.bus)].cars : line.bus ? BUSES[busSizeOf(line.bus)].cars : line.cars;
+/** A vehicle in ordinary train cars, by the riders it holds. */
+export function accountCars(line: VehicleSize): number {
+  if (line.type) return line.cars * TRAIN_TYPES[line.type].ridersScale;
+  return line.bus?.ferry ? BOATS[boatOf(line.bus)].cars : BUSES[busSizeOf(line.bus)].cars;
 }
 
-export function accountCars(line: VehicleSize & Pick<LineStats, "tram" | "fast">): number {
-  if (line.bus) return vehicleCarCapacity(line);
-  const type = line.fast ? TRAIN_TYPES.highSpeed : line.tram ? TRAIN_TYPES.tram : TRAIN_TYPES.train;
-  return line.cars * type.ridersScale;
-}
+/** `accountCars` as the trip model takes it: the sim applies a tram's share itself (`TRAM_CARS`). */
+export const demandCars = (line: VehicleSize): number => (line.type === "tram" ? line.cars : accountCars(line));
 
 /** Seats, riders at the rated load and at crush of a train of `cars` cars, or of a bus (T-2919: its size's share of a
  * car, game/buses.ts `BUSES`, so its crowding reads as a train's) or boat (`BOAT_CARS`). */

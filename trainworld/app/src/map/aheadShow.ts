@@ -12,7 +12,7 @@ import { live } from "./live";
 
 function lookOf(line: number): AheadLook {
   const st = world.peek()?.lineStats[String(line)];
-  return { running: st?.status === "running", fast: !!st?.fast, tram: !!st?.tram };
+  return { running: st?.status === "running", type: st?.type };
 }
 
 let last: { hidden: Set<number>; pieces: number[]; stations: number } | null = null;

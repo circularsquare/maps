@@ -225,7 +225,7 @@ export function fareKindsInUse(w: NonNullable<typeof world.value>) {
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id];
     if (!st) continue;
-    if (st.fast) fast = true;
+    if (st.type === "highSpeed") fast = true;
     if (st.bus?.ferry) boats.add(boatOf(st.bus));
     else if (st.bus) (st.bus.brt ? (brt = true) : (bus = true));
   }

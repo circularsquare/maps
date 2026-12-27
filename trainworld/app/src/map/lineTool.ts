@@ -7,6 +7,7 @@ import { settleNewLineColour } from "../game/lineColour";
 import { exactRows, lastRowAt } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { stopClick } from "../game/routeFaults";
+import { pickOf } from "../game/trainTypes";
 import { type RailAddPosition, stopRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear } from "./snapIndex";
@@ -412,8 +413,8 @@ async function toggle(tk: Tools, station: number, id: number, game: number, refu
 export function autoFast(id: number): boolean {
   const n = newLine.peek();
   if (n?.line !== id) return false;
-  const fast = clickWorld()?.lineStats[String(id)]?.fast;
-  if (fast !== undefined && fast !== n.fast) {
+  const type = pickOf(clickWorld()?.lineStats[String(id)]?.type);
+  if (type && type !== n.type) {
     newLine.value = null;
     return false;
   }
@@ -422,6 +423,6 @@ export function autoFast(id: number): boolean {
 
 /** T-1899: the type the new line's stops gave it, to tell a later change by hand. */
 export function noteFast(id: number) {
-  const fast = clickWorld()?.lineStats[String(id)]?.fast;
-  if (newLine.peek()?.line === id && fast !== undefined) newLine.value = { line: id, fast };
+  const type = pickOf(clickWorld()?.lineStats[String(id)]?.type);
+  if (newLine.peek()?.line === id && type) newLine.value = { line: id, type };
 }
