@@ -108,10 +108,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
-- T-7989 [P1] {L:loading} Opening a big save doesn't exhaust the browser's connections (taking, 2026-12-27, agent t7989)
-  - Context: On master and in 0.5.2, a save with hundreds of cities asks for all its city and market files at once, plus a slice of market-zones.bin per zone; the browser refuses some, and refused ones all retry together every 10 s without end. Seen 12-27 on Anita's Edinburgh save: notes/market-zones-loads-2026-12-27.md.
-  - Goal: Every pack download goes through one queue, a refused one backs off, and that save opens without a refused request.
-  - Other: Plan: notes/T-7989-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -170,8 +166,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
-- T-7970 [P2] {L:edit-speed} One search lays all the crossovers a stop click needs (taking, 2026-12-26, agent t7970)
-  - Context: Each crossover of a trip gets its own full search, 25 G each on Boston's line 60 at 5515, where the first search already found the whole trip. Landing 1 lays the trip whole. Landing 2 is T-7935's landing 3 (crossovers that can't be laid aren't offered), after a new count.
+- T-7970 [P2] {L:edit-speed} One search lays all the crossovers a stop click needs
+  - Context: Landing 1 is in: a trip's crossovers are laid whole from one search and judged one by one (Boston's line 60 at 5515 from 333 to 249 G a click). Landing 2, crossovers that can't be laid aren't offered: notes/T-7970-plan.md section 4, after the new modes and a new count.
   - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
@@ -424,6 +420,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
+- T-7991 [P2] {L:other-modes} {after:T-7927} Monorail cars get their own count and price
+  - Context: Next rules only. The simulation keeps monorail cars apart, at 3 M each, but the page isn't told: a monorail line's schedule hover uses the ordinary cars' spare count and price, and the Money tab has no row for them.
+  - Goal: The hover names the price that is charged, and the Money tab counts monorail cars
+  - Other: Plan: notes/T-7991-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -568,7 +568,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
   - Other: notes/T-7746-crossovers.md family 2; compare with T-7727 landings B and C first; a direction change lays no crossover (Anita 12-26, T-7497 closed)
-- T-7760 [P2] {L:track-simplify} One mark says what is a crossover
+- T-7760 [P2] {L:track-simplify} One mark says what is a crossover (taking, 2026-12-27, agent t7760)
   - Context: Folds in T-7388 (a double click on track stops at the first crossover; her 12-21: 'yes but doesnt matter that much'). The game decides whether a short link is a crossover in five ways, though it stores a mark when it lays one. First count on the players' saves how often the answers differ.
   - Goal: The mark is written when track is laid or an old save loads, everything reads it, and a double click carries on past a crossover
   - Other: notes/T-7746-stations.md family 1; makes T-7388 small
