@@ -183,6 +183,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Taking the end stop off keeps a waypoint of the way back and moves it to another hop, where no route passes it: 142 G a search, and the line stops running though a route exists (Boston, line 94). Whether the waypoint goes with the stop is Anita's call, through the track lead.
   - Goal: Taking an end stop off answers in about a second and leaves the line running.
   - Other: notes/T-7993-diagnosis.md. Plan by the track lead
+- T-8003 [P2] {L:edit-speed} The loop buttons' question lets a waiting click go first
+  - Context: Counted in T-7977 on the big save: working out what the loop buttons offer (loop_tiers) never pauses and takes up to 273 G, about 34 s, on line 35 (line 227 204 G, line 89 185 G). A click made meanwhile waits behind it. T-7977 gave hovers a pause between places.
+  - Goal: A click waits at most about 2 seconds behind the loop buttons' question
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
