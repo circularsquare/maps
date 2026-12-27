@@ -232,11 +232,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-27, with a screenshot: the boxes for flyover speed, track spacing and track count are wider than their numbers need. All share one 72 px minimum in style-main.css. She also wants 'Flyover target max speed' shortened to 'Flyover speed'.
   - Goal: Each box is as wide as its widest ordinary value and doesn't jump while stepping; the label reads Flyover speed, in every language. Also hers, 12-27: the "31 disabled" line in the Build tab goes (its hover moves to the disabled cost), and the Bus and Ferry buttons' icons are purple and teal. In dark mode all mode icons are a bit brighter.
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
-  - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
+  - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
 - T-8022 [P3] {L:small-fixes} No function assumes train when the vehicle is left out
   - Context: About 12 vehicle functions (capacityKind, spotName, fullTitle, fullParts, describeIssue, crowdLevel, capacityTip and others) read a missing vehicle as train. The text check of T-7674 can't see that. List: notes/T-7674.md.
   - Goal: Callers must pass the vehicle, so a cable car line can't show train wording in capacity, issues or crowding
+- T-8023 [P3] {L:small-fixes} Moving a train that already left shows no change
+  - Context: move_train.rs#move_range starts from the trip as it ran, so on a train already out the value stays 0min and each click stores the same 1 min again as a new undo step. The move counts from the next such departure. Read by T-7242's builder, not tested.
+  - Goal: The arrows count from the stored move and the panel shows it, so clicks add up; no new text if it can be avoided
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -640,7 +643,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second part of T-7818 (its plan, landing 2). With automatic crossovers on, lengthening a station removes the crossovers it reaches and lays them again, even when the other side is free.
   - Goal: A crossover is moved only when the longer platform fits nowhere else
 - T-7869 [P3] {L:track-rework} Stations passed leaves out ones the way back serves
-  - Context: ttcm, Boston 12-25: Coolidge Corner's staggered platforms are both stops already, yet the stop list offers it as 1 station passed, and adding it makes two one-way stops. passed_stations in wasm/lines.rs checks only the way out's stops. Read in code, not replayed.
+  - Context: The fix is in, with two test cases in an_auto_stop_stands_at_the_complex_station_serving_its_way. Left: the newest filed report still says the fault wasn't reproduced, from before those cases; the orchestrator confirms that is settled and closes it.
   - Goal: A station either way already stops at is not offered as passed
   - Other: after T-7764 (same file)
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect
@@ -655,17 +658,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
-- T-7964 [P2] {L:track-rework} Drawn bridges stop adding corners for their ramps
-  - Context: Once a piece stores its ramps (T-7959), nothing needs the extra corners a drawn bridge adds to hold them, nor the separate code for long routes. About 320 lines go. Some new bridges on curves start nearer the water. The app stops sending a level per corner. About 4 h.
-  - Goal: Ten new bridges, before and after pictures seen by the track lead
-  - Other: Plan: notes/T-7964-plan.md (checked as landing 2 of T-7959)
 - T-8000 [P3] {L:track-rework} No blueprint edit moves or shortens a built station
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8009 [P2] {L:track-rework} The target max speed has no upper limit
-  - Context: Anita 12-27: 'random reauest, someone wants curve radius target to be settable no upper limit. we should do this'. Curves are drawn for the target max speed, which stops at 320 km/h. Plan: notes/T-8009-plan.md.
-  - Goal: A player can type any target speed above 320 and gets curves as wide as the room allows
 - T-8011 [P1] {L:track-rework} {after:T-7993} A line is one circle of stops and waypoints
   - Context: Anita 12-27: waypoints should be like stops, and a line shouldn't have ends. Today a waypoint is kept beside the stops and its place guessed after an edit, and a line is a way out and a way back. Design: notes/T-8011.md.
   - Goal: Stops and waypoints are one stored list, and no edit asks whether a stop is an end
@@ -678,10 +674,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7171 [P3] {L:timetables} Trains vanish when a timetable is set
   - Context: Report 1797626721-14486a66 (12-18, Japanese, picture): unexplained long stops, and trains disappear when the player tries to set a timetable. Reach: few. Ask for a save; may share a cause with T-7125.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says.
-- T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further (taking, 2026-12-27, agent t7242)
+- T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further
   - Context: Her 12-20 yes to idea 1 of a-2026-12-20-5: when a manual train move has no room left one way, the arrow's hover says why before the click (e.g. 'Its train has to leave X again at 08:12'), instead of only after the click knocks. From the T-7211 plan. Astra, about 40 min; needs a plan.
   - Goal: The move arrow's hover names what stops a train moving further
-- T-7266 [P3] {L:timetables} Trains stop queueing after a neighbor line goes
+- T-7266 [P3] {L:timetables} Trains stop queueing after a neighbor line goes (taking, 2026-12-27, agent t7266)
   - Context: A line set by headway splits its spare time between its two ends by the lines it shares track with. When such a neighbor is deleted, rerouted or put back in blueprint, the old split stays, so trains can queue outside the last stop for a minute or more until the next edit nearby. No player has reported it.
   - Goal: A line's spare time is always split by the lines it shares track with now
   - Other: notes/T-7266-plan.md. Found by T-7106. After T-7505 (both change history.rs)
