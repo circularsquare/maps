@@ -323,6 +323,10 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Step 3c of the switch, in tree t7790, after T-7940's rows are made and copied. Anita 12-26: 'yeah i think we can just do A.' Big city pairs in China end far below real, because being rich makes trips but doesn't draw them. One new number a row, th, beside fh. Every place makes as many trips as before. Anita, 12-26: China only ("could we just do it for china? i dont really want it to affect other places").
   - Goal: Beijing - Shanghai gets about 24 thousand trips on the average day in place of 16, and no place makes more or fewer trips
   - Other: Plan: notes/T-7600-draws.md
+- T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea
+  - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
+  - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
+  - Other: notes/T-7600-list.md (its end); docs/demand-worldwide.md 'Islands no road reaches' (T-2214). Not before 0.6; after the switch's rows are settled.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
