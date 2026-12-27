@@ -291,33 +291,33 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7790 [P3] {L:demand-ideas} {after:T-6846} Domestic long trips switch to the two new rules (taking, 2026-12-26, agent t7790)
+- T-7790 [P3] {L:demand-ideas} {after:T-6846} Domestic long trips switch to the two new rules
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Domestic long trips (T-7600), landing C. It changes trips everywhere, and she wants domestic trips, trips abroad and holiday places released at once. It is step 1 of the switch days, never landed alone.
   - Goal: Domestic long trips come from the two rules, in one update with trips abroad and holiday places
   - Other: notes/T-7600-plan.md landing C; notes/T-7600-joint.md section 4
-- T-7796 [P3] {L:demand-ideas} Sandbox trips abroad can be set above 1 (taking, 2026-12-26, agent t7790)
+- T-7796 [P3] {L:demand-ideas} Sandbox trips abroad can be set above 1
   - Context: Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Landing D of trips abroad (T-6730). A sandbox border value above 1 is dropped on load and breaks undo. Built and landed with the switch (T-6730 F), in its tree after F's run 1, never before: earlier it changes trips in saves with a border at 1.
   - Goal: 5 typed in a sandbox holds, comes back after saving and loading, and undo and redo return to it
   - Other: notes/T-6730-plan.md section D
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
-- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow (taking, 2026-12-27, agent t7790)
+- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
   - Context: Landing 1 is in: one walk loads all weighted copies, 0.6% less work per solve on the players' build, every figure equal to the bit on both saves. Left, for 0.6: landing 2, the holiday share as a third weight. It is accepted at +0.85 G on the typical save; the patch is artifacts/trainworld/scratch/t7842/lane3.patch, the figures are in notes/T-7842.md.
   - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
-- T-7933 [P3] {L:demand-ideas} {after:T-7790} Domestic faraway trips follow each region's income (taking, 2026-12-26, agent t7790)
+- T-7933 [P3] {L:demand-ideas} {after:T-7790} Domestic faraway trips follow each region's income
   - Context: Hers, 12-24: 'ok with 0.7 and 0.75', trips abroad too: 'yes i think so, consistent'. Step 2 of the switch days, on top of T-7790 in its tree (t7790), uncommitted there, never landed alone.
   - Goal: People in a country's richer regions make more of its faraway trips and people in poorer ones fewer, and the country's total stays
   - Other: Plan: notes/T-7600-income.md; notes/T-7600-joint.md section 4
-- T-7939 [P3] {L:demand-ideas} {after:T-7933} The game sends more domestic trips to holiday places (taking, 2026-12-26, agent t7790)
+- T-7939 [P3] {L:demand-ideas} {after:T-7933} The game sends more domestic trips to holiday places
   - Context: Step 3a of the switch, in tree t7790. The zone files already hold each holiday place's extra visitors, unread. The sim reads them, and the old resort rules leave the sim and the app. The rows of T-7790 and T-7933 must be made and copied before this starts, because it changes the row builder.
   - Goal: The sim's tests pass with extra visitors in the zone files, and no old resort rule is left in the sim or the app
   - Other: Plan: notes/T-7600-h3a.md
-- T-7940 [P3] {L:demand-ideas} {after:T-7939} Data, docs and wiki for domestic trips to holiday places (taking, 2026-12-26, agent t7790)
+- T-7940 [P3] {L:demand-ideas} {after:T-7939} Data, docs and wiki for domestic trips to holiday places
   - Context: Step 3b of the switch, right after T-7939 in the same tree, by the same kind of builder. Python, docs, wiki and deletions. It needs no turn in the world queue; one rows run by the orchestrator follows it.
   - Goal: New York - Orlando and Tokyo - Okinawa get about twice the trips they have after T-7933, and no country makes more trips because of its holiday places
   - Other: Plan: notes/T-7600-h3b.md
-- T-7955 [P3] {L:demand-ideas} {after:T-7940} In China, richer places get more long trips (taking, 2026-12-26, agent t7790)
+- T-7955 [P3] {L:demand-ideas} {after:T-7940} In China, richer places get more long trips
   - Context: Step 3c of the switch, in tree t7790, after T-7940's rows are made and copied. Anita 12-26: 'yeah i think we can just do A.' Big city pairs in China end far below real, because being rich makes trips but doesn't draw them. One new number a row, th, beside fh. Every place makes as many trips as before. Anita, 12-26: China only ("could we just do it for china? i dont really want it to affect other places").
   - Goal: Beijing - Shanghai gets about 24 thousand trips on the average day in place of 16, and no place makes more or fewer trips
   - Other: Plan: notes/T-7600-draws.md
