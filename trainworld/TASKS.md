@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Players can't open a save over another without a reload; only our own tools do. What a player can hit, rarely: after the game repairs itself from a crash with a line deleted since opening, panels and trains show other lines' riders until new figures come. Mostly removes code.
   - Goal: Figures worked out for another numbering are emptied in one place
   - Other: notes/T-7920-plan.md (the older notes/T-7920.md plans for the wrong case). After T-7922. Opus or Astra, under an hour
-- T-7937 [P2] {L:loading} The game starts on a slow or broken connection
+- T-7937 [P2] {L:loading} The game starts on a slow or broken connection (taking, 2026-12-27, agent t7937)
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
@@ -327,7 +327,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: The script gives a whole city one touristiness, but visits sit in a few zones (Beijing 0.74 as a place, 0.24 over its people), so its average days come out 3-12% too high on eight of ten pairs. Its limits were set with the old factor.
   - Goal: The script's average day matches the game's riders, and its limits are set again on that
   - Other: notes/T-7600-pairs.md (end). Tooling only, no trips change.
-- T-7990 [P3] {L:demand-ideas} Trip explorer says when long trips include holidays
+- T-7990 [P3] {L:demand-ideas} Trip explorer says when long trips include holidays (taking, 2026-12-27, agent t7990)
   - Context: Since T-7842 the trip explorer under All purposes says '133k long trips' for Tokyo to Nagoya, holidays included, and '94k long trips' with the Long trips filter. The same words mean two things. Seen in the switch tree, 12-27.
   - Goal: Under All purposes it reads '133k holidays and long trips' (string for Anita's review), and the parts add up to it.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
@@ -442,7 +442,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful (taking, 2026-12-27, agent t7653)
+- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful
   - Context: The table now holds each line's own timetables (landing 1). Left: a line may have more than 16 timetables a period, and the pass that weighs waits ignores the stored one. In one New York save the A stands 60 minutes at Marble Hill in the rush because of the limit.
   - Goal: No line stands longer at its end than the time it saves is worth
   - Other: notes/T-7653.md, notes/T-7200-plan.md
@@ -798,9 +798,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8029 [P3] {L:code-health} Split LineInspector and break inspector circular imports
   - Context: notes/code-health-2026-12-27-ui.md finding 1: app/src/ui/inspector/LineInspector.tsx (1,014 lines, 7 fix commits in 14 days) mixes five responsibilities and hubs import cycles with BusInspector.tsx, CrowdingPanel.tsx, SchedulePanel.tsx, schedule.tsx, GroupInspector.tsx, and ExactStops.tsx. Extract panelSignals.ts, lineQueries.ts, lineParts.tsx, LineTrains.tsx, and StopRow.
   - Goal: The four inspector circular-import cycles and the decoders, shared widgets, and train controls inside LineInspector.tsx are gone.
-- T-8031 [P2] {L:code-health} Collapse duplicated inspector decoders, stop guards, and schedule cells (taking, 2026-12-27, agent t8031)
-  - Context: notes/code-health-2026-12-27-ui.md finding 4: app/src/ui/inspector/LineInspector.tsx, MareyChart.tsx, GroupInspector.tsx, and schedule.tsx duplicate lineMarks decoding (marksFrom/flatsFrom), stop-removal and Shift-end guards (GroupInspector bypasses stopEdits.ts with a local lock), and LevelCells/WeekendCells. Also drop unread period and dead manyOf. Stop-guard share can ride with or after T-8011.
-  - Goal: The duplicate decoder, the WeekendCells copy, the unread period prop and the dead manyOf export are gone (the stop removal guard goes with T-7783)
 - T-8032 [P3] {L:code-health} Remove dead perfOff switches and LegacyPack builder path
   - Context: notes/code-health-2026-12-27-ui.md finding 8 and notes/code-health-2026-12-27-demand.md finding 7: bays, focus, and keepSlack in app/src/perfFlags.ts (used in map/rendererParts.ts, workers/demandAside.ts, workers/demandClientMemory.ts, docs/demand-runtime.md) have no live check or tool. LegacyPack, single_pack, Built.closed, and Built.legacy_commutes in sim/src/demand/intercity.rs and intercity/build.rs serve only sites fixtures in intercity/tests.rs. Keep fareHold and carryWasm.
   - Goal: The bays, focus and keepSlack switches and `legacy_commutes` are gone, and the old single pack is compiled only for tests.
