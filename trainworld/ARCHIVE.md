@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8012 [P1] {L:checks} Up next counts only tasks that can start now (2026-12-27): closed without code: done. On master (5b739c4fd): Up next counts only tasks that can start now, message files clash by key, ids come from tasks.py add next..
 - T-6939 [P3] {L:edit-speed} Terrain tint redraw stalls when the camera stops (2026-12-27): closed without code: its condition did not come true. It was only if still felt after T-6936; Anita on 12-17: 'pan speed feels great'. The tint code was not changed for it..
 - T-7625 [P3] {L:checks} Release builds stop filling the disk (2026-12-27): closed without code: done by disk.py --prune. The daily cleanup removes old publish builds and keeps the live one, the beta's, the release before and recent ones; the folder is 7.6 GB with one build..
 - T-7510 [P2] {L:solve-speed} Find why some openings calculate trips 50% slower (2026-12-27): closed without code: cause fixed by T-7336 and T-7252. Four later recorded New York openings each show one solve with the workers close (51/51/46). New York only: one t7507 run and the big save show two solves; the plan's six confirming runs were not made..

@@ -1,6 +1,6 @@
 # T-7674 plan: a new kind of vehicle gives one list of the texts to word
 
-Written 12-27 from master (5b739c4fd) by reading and counting; nothing was built. Anita, 12-24: "if we add future mode like cable cars its a
+Written 12-27 from master (5b739c4fd) by reading and counting; nothing was built. Checked, fixes folded in (T-7674-check.md). Anita, 12-24: "if we add future mode like cable cars its a
 quick switch rather than having to find and ask about every single case".
 
 **Rule:** in a text worded by vehicle, `other` stands for exactly one kind of vehicle, so a kind nobody worded is a fault in the check and never
@@ -17,11 +17,11 @@ All English texts fit the rule today (run as a script over en.json: 125 selects,
 
 ## The change (about 60 lines in, 5 out)
 1. New `app/src/game/vehicleKinds.ts`, no imports, so the check can load it as it loads `i18n/intl.ts`:
-   `VEHICLES = ["train", "tram", "bus", "boat"] as const`; `VEHICLE_GROUPS = { rail: ["train", "tram"], road: ["bus", "boat"] }`, the sets a
-   text may be written for besides all of them; `kindsFor(named)`: the first group holding every named kind, else `VEHICLES`.
-   `road` is only for the bus and ferry panel, where a line is one or the other: name it `busPanel` if that reads better.
+   `VEHICLES = ["train", "tram", "bus", "boat"] as const`; `VEHICLE_GROUPS = { rail: ["train", "tram"], busPanel: ["bus", "boat"] }`, the sets
+   a text may be written for besides all of them; `kindsFor(named)`: the first group holding every named kind, else `VEHICLES`.
 2. `vehicle.ts`: `Vehicle` is `(typeof VEHICLES)[number]`, still exported from there; `onRails` reads the rail group.
-3. `checks/i18n.mjs`, on the English: for each select on `vehicle`, `kindsFor(its options without other)` minus those options. Not exactly
+3. `checks/i18n.mjs`, on the English: for each select on `vehicle`, one by one on the parsed message (`placeholders` joins the options
+   of several selects in one text, as in `troubleList.leftBehind`), `kindsFor(its options without other)` minus those options. Not exactly
    one left: `en <key>: other stands for tram, bus: name all but one`. The six trip keys sit in a short list there (`trip.waitRoom`,
    `tripInspector.firstToCome`, `.fullWaitTip`, `.waitForRoom`, `tripText.termFirstToCome`, `.termWaitingForRoom`) and must leave none. An
    option that is no vehicle: a fault too. The English options already have
@@ -30,7 +30,8 @@ All English texts fit the rule today (run as a script over en.json: 125 selects,
    more kinds under another name (`kind`, `bus`, `mode`, `noun`), for a person to read. Never a fault.
 5. `i18n/index.ts#render`, in dev only: when `values.vehicle` is given and the English text selects on it, a kind of `VEHICLES` must be in
    `kindsFor` of that text's options ("ride" is let through), else `console.error` once per key ("shown for a bus, worded for train, tram"). This catches a rail text given a bus.
-   Read the options with one regular expression, kept per key; `import.meta.env.DEV` drops it from the published game.
+   Read the options from the compiled English message: the select nodes named `vehicle` in `compile("en", key, en[key]).getAst()`, nested
+   ones too (5 texts hold another select inside; a regular expression misreads them). `import.meta.env.DEV` drops it from the published game.
 6. docs/localization.md, "The check": the rule, and the steps to add a kind: add it to `VEHICLES`, and to the rail group if it runs on track;
    the check then lists every text that needs words, and the typecheck lists the tables.
 

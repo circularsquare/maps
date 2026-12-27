@@ -18,12 +18,13 @@ Exception, there today and kept: a period where the player nudged the line or mo
 
 ## The change (about 60 lines in, 25 out, test apart)
 1. `spacing.rs`, new `beside(net, svc, lines)`: the running rail lines sharing a resource with `lines`, without them. It is the `near` and
-   `others` code moved out of `place`, which takes the list as an argument instead.
+   `others` code moved out of `place`, which takes the list as an argument instead. `place` still drops from it whatever is in `mine`, sorts
+   it and removes doubles, so no caller can pass a line twice.
 2. `services_settle`: the weekday list is `beside(&direct)` plus `b.was_sharing`, minus `direct`, built **before** `t.weekend` joins `direct`.
    For `place_weekend` it is then extended with `beside(&t.weekend)`. `was_sharing` can name deleted lines and buses: keep running rail only.
 3. `load.rs`: `place_departures(lines, beside)` and `place_weekend(lines, nudged, beside)` pass it on. `place_weekend` also starts when only a
    line in `beside` has weekend rates of its own, and gives its inner `place_departures` those lines only. In `rebuild_service` the two calls
-   for every line pass an empty list; the calls for moved lines there and in `retime_with` pass `beside(&moved)`.
+   for every line pass an empty list; the call for moved lines there passes `beside(&moved)`, the one in `retime_with` `beside(&w_moved)`.
 4. `other_lines_on_end` takes the period and skips lines with no trains in it; `end_room` drops its own copy of that test. `seed_share` and
    `has_seed` are read per period.
 5. `place_pass`: in a period where the line meets nobody, has no seed and has 1 s of spare or more, the split is 0.5 clamped to `share_range`.

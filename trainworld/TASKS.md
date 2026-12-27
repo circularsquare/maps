@@ -158,7 +158,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Pointing at a new stop on the big save's line 28 (a loop) still takes 50.6 of 69.6 G after T-7744, about 6 s. 92% of it is a lap search run for each of about 100 places to see whether the loop opens.
   - Goal: That hover takes under a third of 50.6 G with the same answer
   - Other: notes/T-7744.md: the idea, and why its first proof fails for a loop that runs both ways (its floor is two laps, the open line one round trip). Waypoints on loops get the same with T-7727 B
-- T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick
+- T-7966 [P2] {L:edit-speed} Undoing a stop click on a huge save is quick (taking, 2026-12-27, agent t7966)
   - Context: Undoing a stop click on a running line first works out the click's trains, then every line's again: 41-42 G on the big save, 3.6-5.9 G on Connor's Boston. The click itself is answered at once and its trains follow. The plan gives undo and redo that same path, and cancels a click whose train work hasn't begun.
   - Goal: An undo costs no more than the edit it takes back, on both big saves
   - Other: Plan: notes/T-7966-plan.md; counts: notes/T-7778.md (many.mjs)
@@ -450,7 +450,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: From T-7404: the stored list of lines on a piece of track holds only the way out. At a station a line uses only on its return (split one-way legs), it isn't counted, so a new line may pick a platform it already uses or passes. The list gains returns, about 20 readers to check; its own landing.
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md, the gap under Cases
-- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful
+- T-7653 [P2] {L:passing-tracks} Trains wait at a line's end only while it's useful (taking, 2026-12-27, agent t7653)
   - Context: The table now holds each line's own timetables (landing 1). Left: a line may have more than 16 timetables a period, and the pass that weighs waits ignores the stored one. In one New York save the A stands 60 minutes at Marble Hill in the rush because of the limit.
   - Goal: No line stands longer at its end than the time it saves is worth
   - Other: notes/T-7653.md, notes/T-7200-plan.md
@@ -677,7 +677,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8009 [P2] {L:track-rework} The target max speed has no upper limit (taking, 2026-12-27, agent t8009)
+- T-8009 [P2] {L:track-rework} The target max speed has no upper limit
   - Context: Anita 12-27: 'random reauest, someone wants curve radius target to be settable no upper limit. we should do this'. Curves are drawn for the target max speed, which stops at 320 km/h. Plan: notes/T-8009-plan.md.
   - Goal: A player can type any target speed above 320 and gets curves as wide as the room allows
 - T-8011 [P1] {L:track-rework} {after:T-7993} A line is one circle of stops and waypoints
@@ -816,10 +816,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-8012 [P1] {L:checks} Up next counts only tasks that can start now
-  - Context: The code is in. Left: the before and after comparison on the live trees and its timing, which the builder couldn't run; the orchestrator checks it with tasks.py upnext list.
-  - Goal: Every task Up next calls startable starts with one command, and two tasks that add different text run together
-- T-8015 [P3] {L:checks} One read for a line or station, framed pictures (taking, 2026-12-27, agent t8015)
+- T-8015 [P3] {L:checks} One read for a line or station, framed pictures
   - Context: Landing 4 of T-7903. state.line(which), state.station(which) and shot(name, {at, zoom}) in the play tool: 119 of 709 scripts since 12-25 move the camera by hand for a picture, 95 look up one line by hand. Helium, 45 min, checks only.
   - Goal: A week later fewer scripts write these by hand
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
