@@ -399,15 +399,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. Its ends need not be stations. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Design: notes/T-7883-track-design.md (notes/T-7883-plan.md is replaced)
-- T-7927 [P2] {L:other-modes} {after:T-7929} The app reads a line's train type from the sim
+- T-7927 [P1] {L:other-modes} {after:T-7929} The app reads a line's train type from the sim
   - Context: Landing 4 of the new modes plan (T-7581), second of three. The app asks about 25 times whether a line is high speed; with four train types it must ask which type. Players see nothing yet.
   - Goal: Every price, speed, icon and rider count in the app comes from the line's train type
   - Other: Plan: notes/T-7581-landing4-plan.md, part B
-- T-7928 [P2] {L:other-modes} {after:T-7927} Stop and turning times come from the train type
+- T-7928 [P1] {L:other-modes} {after:T-7927} Stop and turning times come from the train type
   - Context: Landing 4 of the new modes plan (T-7581), third of three. Each line stores its own stop and turning times, though no player can set them. Most tram lines made in older versions still turn in 3 minutes, where new ones take 2.
   - Goal: One function answers stop and turning times for every line, and no line stores them
   - Other: Plan: notes/T-7581-landing4-plan.md, part C
-- T-7929 [P2] {L:other-modes} A line stores the type of train it runs
+- T-7929 [P1] {L:other-modes} A line stores the type of train it runs
   - Context: Landing 4 of the new modes plan (T-7581), first of three. A line stores only whether it is high speed. Metro and Intercity need a pick of their own, saved without changing today's saves. Players see nothing yet.
   - Goal: The sim stores, saves and answers each line's train type, with Metro and Intercity rows in the table
   - Other: Plan: notes/T-7581-landing4-plan.md, part A. T-7927 waits for this one
@@ -655,9 +655,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7806: construct only a station midway along a long blueprint piece, then change the piece's level. The built station moves with it, free. Seen in T-7806's tree; master has the same code by reading.
   - Goal: A built station stays at its level, and a refusal says why
   - Other: wasm/rebuild.rs, R78; after T-7806 landing 3
-- T-7900 [P3] {L:track-rework} Island platforms between tracks at an angle, 3 cars too (taking, 2026-12-26, agent t7900)
-  - Context: Anita 12-26: two single tracks at a small angle refuse an island with 3 cars and take it with 4. The part both platforms share must be 60 m, a whole 3-car platform, so any angle over 0.4 degrees refuses. Also refused with the pointer on a track's outer side. Plan: notes/T-7900-plan.md, after T-7546.
-  - Goal: One click with Island places a tapering island between tracks at an angle, at every platform length
 - T-7911 [P3] {L:track-rework} Terminals work the way players expect
   - Context: Anita, 12-26: a big part of the remaining track complaints, not urgent, for a later update. A line's end uses at most two platforms even where A says any platform, and one where trains turn past the station. 0.5.2 only explains it. Players' words and what the code does: notes/T-7911.md.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
@@ -831,7 +828,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The across and line edits of checks/play.mjs construct a line, but the game adds blueprint crossovers after the harness's constructAll, so the line stays planned and wait.final times out. Found in T-7944's game run. Agents measure edits with these.
   - Goal: across and line edits end with a running line, and wait.final ends
   - Other: checks/lib/play.mjs; construct again once the crossovers are placed
-- T-7978 [P2] {L:checks} The board's In progress lists only what someone works on
+- T-7978 [P2] {L:checks} The board's In progress lists only what someone works on (taking, 2026-12-27, agent t7978)
   - Context: Anita 12-27: she dislikes so many tasks under In progress marked Paused, and asks what the point of pausing is. Nothing was paused: the board says Paused when a builder has stopped and its work isn't on master. Six of 13 were the trips switch, written and held to land together.
   - Goal: In progress has only tasks with something running; written work waiting has its own group, and nothing says Paused
   - Other: board/build.py stages, board.js groups, board/test_running_now.py; a task with a helper or review running counts as running
