@@ -88,3 +88,11 @@ Stopping inside a trial build or a search isn't in this task. If those are still
   - In `plan_click` ([platforms.rs]): also check `paused` after `pick_best_runs` in `unpassed_one_way_places` (line 1793), after `pick_best_runs` (line 1803), and during `places.all().flat_map(pinned)` (line 1806) so a paused `StopPlaces::line` fill doesn't call `quickest` on a truncated `cands`. (Plan 3.4 names `stop_pick`; the function is `best_runs` at [stop_places.rs].)
 - **Fix 2 — pre-trial pause on `platform_reach_at`:** Plan 3.5 assumes the pick is in `stop_memo.pick`, but `plan_click` never writes `stop_memo.pick` ([stop_places.rs]). Keep the hover memory open when pausing *before* a trial build (close it only when the trial build actually enters) so `platform_reach_at` replays `plan_click` from memory on the next stretch.
 - **Fix 3 — `pointerMoved` handling in worker and `OneRead`:** Short-circuit `pointerMoved` in `enqueue`'s `.then` before `dispatch` ([clock.worker.ts], [clock.worker.ts]) so pointer moves don't flush `followUp` or bump `todayState.todayGen`, and pass the `pointerMoved` hook only to `pointerRead` (not `trackReach.ts`'s `OneRead` at [trackReach.ts]).
+
+## Accepted by the orchestrator, 12-27 08:18
+
+- A paused hover keeps its shared search tables (`HopBounds`, `net/aims.rs`, `hover.rs`; 42 MB at 573) between its stretches, until the next stop or track
+  is pointed at, the hover is done, or an edit. Without them the pauses cost 15-25% more work, over section 6's 10%; with them at most 0.8%.
+- Code moved from `platforms.rs` to `wasm/slot_price.rs` for the line limit; `order_table.rs`, `kept.rs`, `store.rs`, `service.rs`, `load.rs`,
+  `lineToolAhead.ts`, `stopMarkers.ts`, `clockFollowUpOrder.ts` and `checks/lib/edit-steps.mjs` are touched too.
+- Clicks still over 2 s (5515 and its platforms, the first two places of 227:5248) are searches inside one place: T-8006.
