@@ -2,6 +2,32 @@
 
 Track lead, 12-26, from the code in tree t7969 and counts on its WASM. Rewritten the same night after `T-7970-check1.md`: the trip is carried over each cut and laid by today's own code, no search is skipped at the end, and it is for clicks only. **Start when T-7969 is on master.** Two landings, one builder (Claude Opus): landing 1 about 100 min, landing 2 (landing 3 of `T-7935-plan.md`) after a new count. No rule row changes, no new text. `platforms.rs` and `stop_places.rs` belong to T-7973, which may be building: don't touch them.
 
+## Answer to the stop of 12-27 (track lead; it wins over everything below)
+
+You found it: the plan's "the whole trip was cheaper than stopping halfway" is wrong, and D1 and the three tests are right as they stand. Keep all three expected results. The rule you propose is a good first test but not enough for a trip of three or more: with the first laid, the third still needed and the second no longer, a route on the track there is doesn't close, or is far slower than the trip, so the second goes in, then the third, and nothing takes the second off. The same where the third is refused after the second went in.
+
+**The rule: a trip is laid whole and then judged. It stays only if every crossover after its first still earns its 20 s with the others there. Otherwise all but the first comes off, and the game searches as master does.** The first needs no judging: it was laid straight after a search on the track as it was, which is master's own step. So a trip that goes gives master's answer, and a needed crossover can't be lost.
+
+**How, in `lay_input`, for `MidRun::Lay`.** The trip no longer runs over the outer rounds: after the first is laid (`Ok(())`, `laid_for` pushed), one function follows it to its end inside the same round. `trip` and `rounds -= 1` go from the loop.
+
+1. Remember `first = out.mark()` and the length of `laid_for`. Lay the rest one by one with `lay_next` and `after_first`, as now. `after_first` must tell "nothing left" from "can't be followed".
+2. Any that isn't laid, for whatever reason: take off all but the first (step 5).
+3. All laid: `existing_cycle` on the track there is, ranked with `laid_rank`: `all`. No round trip: step 5.
+4. For each crossover after the first, by its own singles (from its index in `laid_for` to the next one's), and, where there are two or more, once more for all of them together: sketch `Op::DeleteEdge` for those singles only (a planned node goes with them, real cuts stay, nothing is joined up again), route on what is left, rank with `laid_rank`, and unsketch. With `n` hidden crossovers, `all` has to beat that route by more than `n * XO_TIE_S` (`RouteCost::better_than`; no route counts as beaten). If not: step 5. Nothing from these routes goes into `known`.
+5. `unlay_to(first)`, `laid_for` cut back to its length, nothing disabled, `refused` not set. The next round routes and searches as today.
+
+- **Bound those routes**: only one no slower than `all.secs + n * XO_TIE_S` matters, so use `route_cycle_under` with `search_ub` of that limit and `.next_up()`, as `CycleInput` does in `net/cycle.rs` (`search_ub` may become `pub(crate)`). No bound where `all.past`.
+- Both sides are real routes ranked the same way. Your version compares one with the search's estimate, which has leans and guessed spots in it.
+- Loops, balloons and stops that differ per direction need nothing of their own: `route_cycle_under` and `laid_rank` take the same `CycleInput`.
+- This also replaces section 3's step 2 point 3 and "at worst one laying in vain": more can come off now, at about 1 G each. A following search finds what is left of the trip and follows it again, and each search still lays at least one for good, so it ends.
+- Left open on purpose: with four or more, two in the middle that are needless only as a pair. Not worth more routes.
+
+**Not letting a search turn both ends at one crossover still to lay.** That would be the truer fix, but the search would have to run trains on past each stop to every crossover it might lay, in the search that already costs 25 G, and every caller's prices would move. Section 4 says don't change the search.
+
+**Cost, my estimate**: at 60:5515:1:0 four routes of at most about 4 G each on top of 71.9, so about 88 (yours: 92). Count the five clicks again. **Stop if 1:0's laying is over 110 G, or if any of the five costs more than on master.**
+
+**Tests.** The three failing ones pass with their expected results unchanged, and so does your addition to t6315 with its counts of searches. New, in `t6124_shared_crossover_only_while_quicker`'s scene (A at 700 m, B at 1,450 m): a line that also needs a third crossover, for a lane change to a waypoint or a stop on the other track, so that the trip has three and only two are worth it. Expected: what a search after each one lays (print it once by never following a trip). If no such scene shows up within 20 minutes, leave the test out and say so in the report. Then the 30 clicks against master again: 52:12481's numbering stays the one accepted difference; any other is a stop.
+
 ## 1. Four questions, one trip
 
 Boston, line 60 at 5515, platform 1:0, trial build (`artifacts/trainworld/scratch/shorelead/t7973/rounds.mjs`, output `rounds.txt`; billions of WASM instructions). One call of `lay_input`, 166 G:
@@ -52,7 +78,7 @@ What this keeps, against the check's points:
 - **Loops:** the search after the trip still runs, so a second lap sees the first lap's crossovers as real.
 - **Loads and repairs** (`UntilClosed`, `OwnTrack`, `LastTry`, `Never`) are as today: they offer other crossovers once a cycle closes, so a round in between matters there.
 
-`mark_closed` is set by the first round that routes again. **One case to look at:** today a cycle that closes halfway through a trip is remembered, and with nothing better found later, what came after it is taken off. With the trip laid whole that middle is never priced. Each crossover was charged 20 s in the search, so the whole trip was cheaper than stopping halfway. If step 0 shows a trip that master cut short like that, send it to me.
+`mark_closed` is set by the first round that routes again. **One case to look at:** today a cycle that closes halfway through a trip is remembered, and with nothing better found later, what came after it is taken off. With the trip laid whole that middle is never priced. (Wrong here until 12-27: "the whole trip was cheaper than stopping halfway". See the answer at the top.) If step 0 shows a trip that master cut short like that, send it to me.
 
 Expected: 1:0's trial build 173 to about 77 G, 0:3's 68 to about 32. Pointing at 1:0: 298 to about 200, and to about 160 with T-7973's landing 1.
 
@@ -83,6 +109,7 @@ The goal is 2 s, about 10 G. After both landings and T-7973's first, 1:0 is stil
 Landing 1:
 - `trainworld/sim/src/track/wasm/turns.rs#lay_input#Laid`
 - `trainworld/sim/src/track/net/propose.rs#Proposal`
+- `trainworld/sim/src/track/net/cycle.rs#search_ub`
 - `trainworld/sim/src/track/world/remap.rs#TrackRemap`
 - `trainworld/sim/src/track/world/history.rs#sketch`
 - `trainworld/sim/src/track/wasm/tests/reach_tests.rs`
