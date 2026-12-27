@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8044 [P3] {L:small-fixes} A station's Everyday trips hover names the right section (2026-12-27): closed without code: done. Done by T-7990 (a555bbad5)..
+- T-7990 [P3] {L:demand-ideas} Trip explorer says when long trips include holidays (2026-12-27): The trip explorer names both and lists each part where a count holds holidays and long trips, and the Everyday trips hover says what it counts (T-8044 too). Close check (Neon): done.
 - T-8029 [P3] {L:code-health} Split LineInspector and break inspector circular imports (2026-12-27): closed without code: declined. Not worth it (notes/T-8029-plan.md): one import loop of 8 files that never caused a fault; none of the 7 counted 'fixes' was one; a split adds 30-50 lines. The smaller version is in the plan if the loop ever bites..
 - T-8013 [P3] {L:track-simplify} Drawing onto a double's end uses the shared crossover code (2026-12-27): Drawn merges use the crossover code for cutting and joining track; about 170 lines fewer, and the same work in all 93 editing steps on both saves. Close check (Neon): done.
 - T-7819 [P3] {L:track-rework} Longer platforms take the free side before moving a crossover (2026-12-27): A longer platform first takes a free place that keeps today's platform covered; only one that fits nowhere else removes the crossovers it reaches. Rule E32 says so in Anita's approved words. Close check (Astra): done.

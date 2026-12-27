@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Players can't open a save over another without a reload; only our own tools do. What a player can hit, rarely: after the game repairs itself from a crash with a line deleted since opening, panels and trains show other lines' riders until new figures come. Mostly removes code.
   - Goal: Figures worked out for another numbering are emptied in one place
   - Other: notes/T-7920-plan.md (the older notes/T-7920.md plans for the wrong case). After T-7922. Opus or Astra, under an hour
-- T-7937 [P2] {L:loading} The game starts on a slow or broken connection (taking, 2026-12-27, agent t7937)
+- T-7937 [P2] {L:loading} The game starts on a slow or broken connection
   - Context: Crash counts, computers: 'clock worker start timed out' went from about 10 rows on 12-24 to 25 on 12-25 and 21 by 17:05 on 12-26, nearly all 0.5.1.1. The reasons are downloads: no data for N s, fetch aborted, network error, for the clock's and the trips' script and WebAssembly. First find out how often a second try works.
   - Goal: A download that stalls is tried again, and the player is told what is happening
   - Other: counts: artifacts/trainworld/scratch/orchestrator/crash7628/2026-12-26-evening
@@ -173,7 +173,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 and part A of landing 2 are in: a station's place is worked out once for all its platforms, and a station trains can't make a round trip through is refused with less searching (9506 36-67% less). Part B waits for T-7970 landing 1 and T-7977: 5515 and 573 still take far longer than the goal.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
-- T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once (taking, 2026-12-27, agent t7987)
+- T-7987 [P2] {L:edit-speed} A stop no train can reach answers at once
   - Context: After T-7973 part A a stop that can't be reached still costs about 31 G working out runs nothing reads (9506 in Boston). Skip that search, 15-25 lines, same answers: notes/T-7987.md. After T-7973 and T-7970 landing 1.
 - T-8003 [P2] {L:edit-speed} The loop buttons' question lets a waiting click go first
   - Context: Counted in T-7977 on the big save: working out what the loop buttons offer (loop_tiers) never pauses and takes up to 273 G, about 34 s, on line 35 (line 227 204 G, line 89 185 G). A click made meanwhile waits behind it. T-7977 gave hovers a pause between places.
@@ -247,9 +247,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8041 [P3] {L:small-fixes} A station placed on a Y beside another joins it
   - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside).
   - Goal: Both legs join the station beside, and the hover shows it
-- T-8044 [P3] {L:small-fixes} A station's Everyday trips hover names the right section
-  - Context: Seen in T-7990: the hover on Everyday trips in the trip explorer ends 'Long trips are above.', but that section is below it.
-  - Goal: The hover points the right way or says nothing
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -330,9 +327,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: The script gives a whole city one touristiness, but visits sit in a few zones (Beijing 0.74 as a place, 0.24 over its people), so its average days come out 3-12% too high on eight of ten pairs. Its limits were set with the old factor.
   - Goal: The script's average day matches the game's riders, and its limits are set again on that
   - Other: notes/T-7600-pairs.md (end). Tooling only, no trips change.
-- T-7990 [P3] {L:demand-ideas} Trip explorer says when long trips include holidays (taking, 2026-12-27, agent t7990)
-  - Context: Since T-7842 the trip explorer under All purposes says '133k long trips' for Tokyo to Nagoya, holidays included, and '94k long trips' with the Long trips filter. The same words mean two things. Seen in the switch tree, 12-27.
-  - Goal: Under All purposes it reads '133k holidays and long trips' (string for Anita's review), and the parts add up to it.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -651,7 +645,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7885's review, by reading: dragging a corner or an end of blueprint track moves a built station that stands along it, for free, and changing the track's type (rail to tram) shortens its platform. Built stations at a piece's own end are safe.
   - Goal: A blueprint edit leaves a built station as it is, or refuses and says why; one rule for level, shape and type
   - Other: artifacts/trainworld/review/t7885-T-7885-code-written-20261227071721698714-neon.md, point 4 and 5; the track lead plans it, after T-7885
-- T-8011 [P1] {L:track-rework} A line is one circle of stops and waypoints
+- T-8011 [P1] {L:track-rework} A line is one circle of stops and waypoints (taking, 2026-12-27, agent t8011)
   - Context: Anita 12-27: waypoints should be like stops, and a line shouldn't have ends. Today a waypoint is kept beside the stops and its place guessed after an edit, and a line is a way out and a way back. Design: notes/T-8011.md.
   - Goal: Stops and waypoints are one stored list, and no edit asks whether a stop is an end
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
@@ -787,7 +781,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8043 [P2] {L:checks} The figure comparison sees trams, stairs and carry-on runs
   - Context: Found planning T-8034 (notes/T-8034-plan.md): demand_mem passes the solver only bus stretches and gaps, so the landing's figure diff misses changes to tram stops, stairs, passages, spans, islands and carry-on runs. Its --next run also uses today's riders a car for Train and High speed (notes/T-8014.md, end).
   - Goal: demand_mem gives the solver every network input the game does, under today's and the next rules
-- T-8045 [P3] {L:checks} The code health review counts only real fixes
+- T-8045 [P3] {L:checks} The code health review counts only real fixes (taking, 2026-12-27, agent t8045)
   - Context: Found planning T-8029: FIX_WORDS in tools/code_health.py matches words such as 'broken' and 'no longer' in commit subjects, so feature work counts as fixes and files rank too high. T-8033 and T-8037 were ranked by those counts.
   - Goal: A file's fix count holds only commits that mend a fault, shown on the 12-27 numbers
 - T-8046 [P3] {L:checks} The figure comparison uses the save's own fares
@@ -806,7 +800,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8034 [P3] {L:code-health} Replace 11 ordered network setters with one NetIn struct
   - Context: notes/code-health-2026-12-27-demand.md finding 2 (open since 11-28 #2): one network field crosses app/src/workers/ (demandClientCores.ts, demandProtocol.ts, demandClusters.ts, demandCache.ts, demandWorkerTools.ts; 11 set_* calls) and sim/src/demand/ (api.rs, api/setup.rs, api/service.rs, everyday.rs, intercity/exports.rs, intercity/setup.rs). Add NetIn, set_inputs per population, and a DemandNetwork-to-canonical check; drop stray set_stairs comment.
   - Goal: The 11 ordered set_* calls, duplicated Rust network input copies, unchecked canonical() field list, and orphaned set_stairs comment are gone.
-- T-8035 [P2] {L:code-health} Delete test-only selection copy and dead corridor WASM exports (taking, 2026-12-27, agent t8035)
+- T-8035 [P2] {L:code-health} Delete test-only selection copy and dead corridor WASM exports
   - Context: notes/code-health-2026-12-27-demand.md finding 3: sim/src/demand/intercity/selection.rs (1,716 lines) keeps test-only selection() (234 lines), selection_flows_day(), and station_flows_dense(), plus superseded corridor/commute exports in selection.rs and intercity/exports.rs. Have tests sum selection_all_day and selection_rail_day, drop or cfg(test)-gate the dead WASM exports, and split zone_legs.rs out.
   - Goal: The third selection() copy, test-only selection_flows_day, station_flows_dense, and corridor/commute WASM exports, and inline zone-leg helpers in selection.rs are gone.
 - T-8036 [P2] {L:code-health} Unify three worker runners into shared tools/worker_runner.py
