@@ -169,7 +169,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-7589's review (r-9a59ccf6), by reading: every edit anywhere on the map rebuilds each line that stops at a one-way platform (Network::back_watch), though the rule says only edits nearby. Not measured.
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-7805 [P2] {L:edit-speed} {after:T-7727} Pointing a waypoint at unused track is quick
+- T-7805 [P2] {L:edit-speed} Pointing a waypoint at unused track is quick
   - Context: On the big save, pointing at track the line doesn't use still takes about 57 s on line 227 (piece 5248), and gave no answer in an hour on line 35 (piece 4075), on master too. It holds up clicks. T-7777 made track the line uses quick.
   - Goal: Such a hover answers in under about 2 seconds, with the same answer
   - Other: notes/T-7777.md; first trace which pass takes the time: by reading, the second one, which prices every place with no floor or limit
@@ -637,11 +637,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On a broken line the hover can't tell what's reachable; with Shift, 'Unreachable stop' shows above the one way hint (T-7793). Platform circles warn since landing 1.
   - Goal: An unreachable station says so on a broken line, and with Shift the hover says only what the click does
   - Other: stopMarkers.ts station hover, its default case; click_path (T-5875). Built with T-7548 (en.json)
-- T-7727 [P1] {L:track-rework} Crossovers for line edits, landing 2 (taking, 2026-12-26, agent t7727)
-  - Context: Landing 1 is in. Landing 2 of notes/T-7727-plan.md is open. As on master, with Auto-build off: a clicked platform can take a crossover where existing track would do (plan_click was over the orchestrator's 10% limit), and a slower stop order on existing track isn't found when the clicked one needs a crossover.
-  - Goal: Every edit of a line follows rule D1 in the middle of a line too and the hover shows what the click builds
-  - Other: After T-7726 (same files). MidRun in wasm/turns.rs
-- T-7781 [P1] {L:track-rework} {after:T-7727} {after:T-7864} Stops and waypoints share one hover and click path
+- T-7781 [P1] {L:track-rework} {after:T-7864} Stops and waypoints share one hover and click path
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
@@ -681,11 +677,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-26, Edinburgh line 8: an offered crossover is refused with 'The platform would be on a ramp', so trains keep a 137 km detour between stops 1.6 km apart. A cut within about 50 m of a ramp's foot on a curve slides the ramp onto the platform. Also refuses hand-drawn branches there.
   - Goal: A ramp stays where it was built when track beside it is cut; her line 8 runs to Lorne and to Broomhill
   - Other: notes/T-7950-plan.md
-- T-7951 [P2] {L:track-rework} {after:T-7727 and T-7935} An offered crossover can always be built
+- T-7951 [P2] {L:track-rework} {after:T-7935} An offered crossover can always be built
   - Context: The game offers and lays crossovers without checking that the build accepts them. One refused crossover drops the others too, so the line gets no route and the message names the wrong station (Anita 12-26, Broomhill). T-7950 fixes the ramp case; other refusals stay possible.
   - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
   - Other: notes/T-7950-plan.md
-- T-7956 [P2] {L:track-rework} {after:T-7727} {goal:T6} One-way loops drop waypoints that only work backwards
+- T-7956 [P2] {L:track-rework} {goal:T6} One-way loops drop waypoints that only work backwards
   - Context: Setting a loop to one way is refused when a waypoint only works the other way round. Anita 12-24: 'yes ok to take off waypoints that work in other direction'. Split off from T-7782.
   - Goal: The switch goes in, waypoints that still work stay, the others come off, and one undo brings both back
   - Other: notes/T-7956-plan.md; not at the same time as T-7782 (same test files)
@@ -697,7 +693,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A ramp's place is worked out from the curve's corners, so cutting track moves it and three places in the code work around that. Anita 12-26: 'maybe we should store where the ramp is? that does seem potentially more honest to me'. Sideways spacing is stored this way already.
   - Goal: No cut or join near a ramp can move it, and the code that puts ramps back is gone
   - Other: notes/T-7959-plan.md (a design, its section 5 is open)
-- T-7960 [P2] {L:track-rework} {after:T-7727} A line on a detour takes a shortcut you build
+- T-7960 [P2] {L:track-rework} A line on a detour takes a shortcut you build
   - Context: Build a shortcut, redraw deleted track or turn one-way track back, and a line on a long detour stays on it: it only looks again when track it already runs on changes. Also a crossover drawn to cure the detour. Anita agreed 12-25: where track for a shorter way exists, the game takes it.
   - Goal: After such an edit a line with a detour takes the shorter way, unless the player picked its way; other lines stay put
   - Other: notes/T-7960.md; world/impact.rs affected_lines; compare R32
