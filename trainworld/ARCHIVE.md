@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8038 [P2] {L:code-health} Replace bare os.replace writes with retrying write_atomic (2026-12-27): closed without code: done. The 17 listed tools and board files write through shared_lock.write_atomic (ef2ed81fa); the cloud timing, country, deploy and pack scripts keep their own writes on purpose..
 - T-8030 [P3] {L:code-health} Extract and unit-test LinesTab drag and group planner (2026-12-27): closed without code: declined. Not worth it (notes/T-8030-plan.md): about 10 lines fewer in the app, 70 more in tests; the review's fix count was one fix and its copy..
 - T-7840 [P2] {L:world-rebuild} Holiday visitors arrive at the hotels inside a zone (2026-12-27): In a zone with holiday extra and hotels, that part of its arriving long trips goes by hotel rooms per 600 m square, so in Las Vegas they arrive along the Strip. Zone totals stay the same. Close check (Neon): done.
 - T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries (2026-12-27): The switch is on master (b9808a32b); trips abroad are 13.81M a day, was 19.44M; Bangladesh to China 2,754 a day, was 107,206 (586 real), Egypt to Japan 142, was 14,110. Close check (Neon): done.

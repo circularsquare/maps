@@ -816,9 +816,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8037 [P3] {L:code-health} Split tools/agent_cargo.py into pool, gates, tests, and handlers
   - Context: notes/code-health-2026-12-27-tools.md finding 2: tools/agent_cargo.py (1,589 lines, 30 commits and 6 fixes in 14 days; test_agent_cargo.py 1,263 lines) bundles pool locking, test filtering, rerun gates, and a 172-line _execute checking cmd == test five times. Split into agent_cargo_pool.py, agent_cargo_gates.py, agent_cargo_tests.py, and per-subcommand handlers.
   - Goal: The four-subsystem monolith and interleaved 172-line _execute dispatch in tools/agent_cargo.py are gone.
-- T-8038 [P2] {L:code-health} Replace bare os.replace writes with retrying write_atomic
-  - Context: notes/code-health-2026-12-27-tools.md finding 4 (open since 11-28 #3): about 35 bare os.replace writes remain without Windows retry in tools/ (tasks.py save_board, reports.py, asks.py, changelog.py, agent_tokens.py, agy_session.py, question.py, recurring.py, ops/orch_watchdog.py, ops/discord_reader.py, ops/next_gemini_orch.py, aws/, country/) and board/ (build.py, history.py, linecounts.py, requests.py, helpers.py, watch.py). Route through shared_lock.write_atomic or tools/fileio.py.
-  - Goal: The hand-written non-retrying os.replace writes across tools/ and board/, including tasks.py save_board for board-live.json, are gone.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
