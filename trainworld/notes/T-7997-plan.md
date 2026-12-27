@@ -28,7 +28,7 @@ The cut comes after a kind's own factor and before the share for single track.
    It is priced by `upkeepFactorOver` the line's `run` shares (upkeep's factor, not running costs'), **once**: in the clock from `line_run_rates`, before `runFactorOf`; on the page added beside `st.upkeep` times `lineUpkeepFactor`, never inside it.
 3. **The clock**: `regionLines().costs` entries get that share; `settle` adds it to `upkeep` as it adds the running cost to `running`, split by the same `run` shares.
 4. **What the page shows**: `upkeepToday`, `dayProfit`, `dayProfitByRegion` add it as T-7996 adds riders. In the profit view a line's train part lies along its own path by length, as its running cost does; the flat part is shared by trains as now.
-   The estimate while an edit is being solved (`estimateChange`) counts running cost at once, so it counts this too, as a figure of its own: `ProfitEstimate.upkeep`, with its base in `EstimateBase`. The edit note's hover (EditNote.tsx `estimateTip`) gives it its own line, so nothing called running cost is partly upkeep.
+   The estimate while an edit is being solved (`estimateChange`) counts running cost at once, so it counts this too, in `ProfitEstimate.upkeep`, which T-7996 adds for the riders' part, with the trains' part a day then in `EstimateBase`. The edit note's hover has a line for it since T-7996, so nothing called running cost is partly upkeep.
 5. **The hovers' prices add up.** Today they give a level's base rate and what a kind multiplies it by ("Ground: $35k per km per day", "High-speed track: 1.5x"). After a cut no kind is a multiple of another at every level.
    - `trackUpkeepLines` (trackPrice.ts): under the next rules one line for each kind and level present, at its own rate: (rate times the kind's factor minus the cut). The multiple for single track or 4 tracks stays: it comes after the cut and is still true.
    - `upkeepLines` (format.ts, the Money tab): the viaduct's rate and the levels' multiples after regular track's cut ($30k; 0.5x, 2.7x, 3.7x), and high speed at its own price.
@@ -47,7 +47,7 @@ As in T-7996: nothing at the load, the new rates from the next hour. Double trac
 - The same, other kinds (new): "High-speed track, ground: $32.5k per km per day", and so for "Tram track", "Tram track on streets", "Monorail track", "Busway"; the levels are "ground", "viaduct", "cut and cover", "bored tunnel". It takes the place of "High-speed track: 1.5x"
 - Track panel, after "The lines here share it by their trains per day." (new): "Lines also pay $50 per km each train runs." On tram track "Lines also pay $25 per km each tram runs." In miles where the game shows miles
 - Money tab, Upkeep hover: "High speed rail 1.5x" becomes "High speed rail $55k per km of viaduct per day"; and last, "$50 per km each train runs, $25 per km each tram runs"
-- Edit note's hover (new), after "Running cost +$12k per day": "Upkeep {change} {day}"
+- Edit note's hover (reused, T-7996's): "Upkeep about {change} {day}"
 
 ## Test and run
 
@@ -67,7 +67,7 @@ As in T-7996: nothing at the load, the new rates from the next hour. Double trac
 - `trainworld/app/src/game/trackSpecs.ts`
 - `trainworld/app/src/workers/clockMoney.ts#regionLines#settle`
 - `trainworld/app/src/game/regionRules.ts#*`, `trainworld/app/src/game/profitEstimate.ts#*`, `trainworld/app/src/game/today.ts#upkeepToday`, `trainworld/app/src/game/stretchMoney.ts#*`
-- `trainworld/app/src/game/format.ts#*`, `trainworld/app/src/ui/trackPrice.ts#*`, `trainworld/app/src/ui/EditNote.tsx#estimateTip`, `trainworld/app/src/ui/inspector/TrackInspector.tsx` (the hover)
+- `trainworld/app/src/game/format.ts#*`, `trainworld/app/src/ui/trackPrice.ts#*`, `trainworld/app/src/ui/inspector/TrackInspector.tsx` (the hover)
 - `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
 
 About 200 lines, 70 minutes, Opus. A landing of its own, after T-7996's: together they would be about 480 lines in one review.

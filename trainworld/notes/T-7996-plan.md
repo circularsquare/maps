@@ -34,7 +34,12 @@ Fares already are, for each line, an amount an hour in each demand period and ki
    - `dayProfit` and `dayProfitByRegion` (profitEstimate.ts): minus `Income.use`; by region each line's by its `ride` shares, as `settle` splits it, or the rest at the end puts it all outside every region. The leaderboard's profit is this figure.
    - The profit view (stretchMoney.ts, "each built station between the running lines"): the flat part is shared as now; a line's rider part at a stop goes to that line whole. The loop skips bus lines (stretchMoney.ts:243), which now pay at bus stations: they join `busFigs` there.
    - The station panel (StationInspector.tsx:510): the flat amount plus what the lines' riders pay there, on the shown day's kind (an average day reads the weekday, as editNote.ts:159 does), 0 in an inactive city.
-   - Not the quick guess shown while an edit is being solved (`estimateChange`): it counts fares by minutes saved, and this is at most a few percent of them.
+   - **The quick guess while an edit is being solved** ("Estimated +$X profit/day", after a trains, headway or cars edit) counts it too. Changed 12-27: this plan left it out as a few percent of fares, and T-7995 measured 7.5% on the typical save and 12.1% on the big one. The riders are there already: `estimateChange` works out each line's change in boardings from the last settled ones, for the fares. So:
+     - `estimateBase` keeps one more number a line: its `use` a day over its boardings a day (US$ a boarding, 0 with no boardings), from the same `inc` and `board` it reads now.
+     - `estimateChange` multiplies each line's change in boardings by it, into a new field `ProfitEstimate.upkeep`. Per line, not a network mean as fares have: a line's own stations and countries set it.
+     - The guess is fares minus running costs minus upkeep (editNote.ts `estimate`), and it compares `upkeep` too when it asks whether the guess changed. The hover gets a line of its own for it.
+     - No new calculation and nothing asked of the simulation. T-7997 adds the trains' part to the same field.
+     What still jumps when the trips are final is what jumps today: the guess knows only the edited lines' waiting times, not riders who change lines or crowding. The rider part follows that same guess of riders, so it adds no jump of its own beyond its share of theirs. Left out, every guess that gains riders would have been too high by about 7.5% to 12% of the fares it adds. Under today's rules `use` is 0, so the guess is what it was.
 
 Derived state: one field on a table that exists, `cs.lineUse`. Nothing new saved. Edit time: a few sums a stop on lines whose figures changed, where the fares are worked out already.
 
@@ -58,6 +63,7 @@ New keys beside the old ones, chosen by whether the rider rate is above 0: the o
 
 - Station panel hover: "Stations cost $10k per day and $10 each time a rider gets on or off. Underground stations cost $40k per day." (tram stop, bus station and port the same way: "Tram stops cost $2k per day and $5 each time a rider gets on or off.")
 - Price lists while building (`trackInspector.upkeepStation`, `upkeepStationUnder`): "Station: $10k per day, $10 per rider on or off", "Underground station: $40k per day, $10 per rider on or off"
+- Edit note's hover while estimating (new), after "Fares about +$12k per weekday": "Upkeep about {change} {day}"; left out under $500, as the other two are
 - Money tab, Upkeep hover (`format.upkeepLines`): the station line reads the same.
 
 Changelog: none, it is 0.6's text. The wiki's upkeep page changes with 0.6, when the switch goes.
@@ -69,6 +75,7 @@ Changelog: none, it is 0.6's text. The wiki's upkeep page changes with 0.6, when
 - Both new tests' comments cite docs/track-and-service.md "Blueprint, trains and running costs".
 - Rust: today's and the next row through `upkeep()`; suite plain and with `--next`; typecheck. Four tests hold today's figures and fail with `--next`: ground_tests.rs:293 and :325, inactive_tests.rs:289, bus_tests.rs:1075. They assert both rows; no expected result under today's rules changes.
 - One game run on `?channel=next` with the typical save: the station panel, the line panel and the profit view add up to the same; the day's ledger against `dayProfit`. Then published play on the same save: every figure as on master. One screenshot of a station panel's hover.
+- In that game, one more headway edit on a busy line: the guess's three parts in the hover add up to it, and the report gives the guess and the settled figure side by side.
 - Budget row: App logic, plus Rust tests. No benchmark.
 
 ## Production files
@@ -83,10 +90,10 @@ Changelog: none, it is 0.6's text. The wiki's upkeep page changes with 0.6, when
 - `trainworld/app/src/workers/protocolState.ts#*`, `trainworld/app/src/workers/clockState.ts#*`
 - `trainworld/app/src/workers/clockWorked.ts#pay`, `trainworld/app/src/workers/clockMoney.ts#settle#unsettleAfter#regionLines`, `trainworld/app/src/workers/clockQueries.ts` (the `today` answer), `trainworld/app/src/workers/clockMoney.test.ts` (new)
 - `trainworld/app/src/game/moneyRules.ts#*`, `trainworld/app/src/game/regionRules.ts#*`
-- `trainworld/app/src/game/profitEstimate.ts#*`, `trainworld/app/src/game/today.ts#*`, `trainworld/app/src/game/stretchMoney.ts#*`, `trainworld/app/src/game/editNote.ts#figuresOf`, `trainworld/app/src/game/achievements.ts`, `trainworld/app/src/ui/stationLines.ts`, `trainworld/app/src/ui/LinesTab.tsx`, `trainworld/app/src/ui/inspector/schedule.tsx`
+- `trainworld/app/src/game/profitEstimate.ts#*`, `trainworld/app/src/game/today.ts#*`, `trainworld/app/src/game/stretchMoney.ts#*`, `trainworld/app/src/game/editNote.ts#*`, `trainworld/app/src/ui/EditNote.tsx#estimateTip`, `trainworld/app/src/game/achievements.ts`, `trainworld/app/src/ui/stationLines.ts`, `trainworld/app/src/ui/LinesTab.tsx`, `trainworld/app/src/ui/inspector/schedule.tsx`
 - `trainworld/app/src/ui/inspector/StationInspector.tsx#*`, `trainworld/app/src/ui/trackPrice.ts#stationUpkeepLine`, `trainworld/app/src/game/format.ts#*`
-- `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
+- `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`, `trainworld/docs/ui-map.md` ("Estimating")
 
-About 280 lines, 90 minutes, Opus (money that is charged and shown in seven places). Not beside T-7997.
+About 300 lines, 95 minutes, Opus (money that is charged and shown in eight places). Not beside T-7997.
 
 **Done when** under the next rules what is charged for a day equals what the panels say, a quiet station costs $10k and a busy one more, and published play charges to the cent what it does on master, a load whose clock is behind its ledger included.
