@@ -115,6 +115,13 @@ Her start-menu line is hers, on the board.
 No save level is added: the same 60 files as 0.5.2, saveFile.ts unchanged, no pick touches how saves are written. By reading: 0.5.2 opens a save made in 0.5.2.1, and 0.5.2.1 opens every 0.5.2 save.
 A curve drawn for 1,000 km/h is a wide radius in the same field, so it opens in 0.5.2 too. The target speed itself is a browser setting; 0.5.2 would read 1,000 as 320.
 
+## The world data must be 0.5.2's (Anita, 12-27: "make sure we dont send out 0.5.2.1 with the wrong world data")
+
+- Checked 12-27 16:20: all nine game json files on the branch equal freeze 20261225-120044's, and no game json differs from the live commit ef1135a2e.
+- Every file under packs/ is compared with 0.5.2's own build (`artifacts/trainworld/publish/20261225-120044-r2`): `scratch/r0521/packs_same.py <0.5.2 dist> <new dist>`. Run it again on the final build.
+- If all are the same: publish with `--data-prefix v0.5.2 --skip-data`, as 0.5.0.3 did (release-timings.md): the page reads the files players use now, and nothing is uploaded. If only packs/real differs (the start networks, saved again by each build), weigh it: the live copies must open in the new build as fast as before, else a full upload.
+- After the publish: the live page's `tw-data` address and one city's figures against 0.5.2's.
+
 ## Checks and who does them
 
 Minutes come from notes/release-timings.md, publish.md and past checks; those marked * are guesses.
