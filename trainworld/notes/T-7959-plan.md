@@ -1,47 +1,95 @@
 # T-7959: track stores where its ramps are
 
-Track lead, 12-26. **A design, not ready to build**: section 5 has to be answered first. Anita, 12-26: "maybe we should store where the ramp is? that does seem potentially more honest to me."
+Track lead, 12-26. Anita: "maybe we should store where the ramp is? that does seem potentially more honest to me." The code was read by a helper and me; nothing is built. Function names are as on master a93eff1c5, paths under `sim/src/track/`.
 
 ## 1. The fault
 
-A piece of track stores its corners, each with a level. Where a ramp lies is worked out from them each time (`geom.rs` `vertical`: centred between two corners of different levels). So whatever adds, drops or moves a corner moves the ramp, and three places work around that:
+A piece of track stores its corners, each with a level. Where a ramp lies is worked out from them on every fit (`geom.rs` `vertical`: centred between two corners of different levels). So whatever adds, drops or moves a corner moves the ramp. Counted by T-7950's scan: cuts near ramps on curves move the ramp over 1 m in 473 of 1,989 cases (typical save) and 7,295 of 34,659 (big). Patching the corners leaves 461 and 6,263. Joins refuse instead (`world/join.rs` `heights_kept`), and drawn bridges cut curves into arcs only to have corners in the right places (`bridge.rs` `build`, `slice`).
 
-- **Cuts put it back.** `net/paths.rs` `cut_vertices` compares heights before and after, and `bridge::hold_ramps` looks for corners that lay the ramp where it was. It often finds none on a curve (T-7950: up to 32 m of slide on her Edinburgh line).
-- **Joins give up.** `world/join.rs` `heights_kept` refuses to join pieces whose ramp would shift, and leaves the piece shorter. So a station or crossover there can lack room the player can see.
-- **Bridges add corners.** `bridge.rs` `build` and `slice` cut a curve into arcs only to have corners where a ramp should start and end. Those extra corners are what later cuts trip over.
-
-Sideways spacing had the same trouble and got the honest version: each track stores its profile, a split cuts it, a join puts the halves end to end (R4, R7). Heights are the odd one out.
+Sideways spacing had the same fault and got the honest version (R4, R7): stored per track, cut by a split, put end to end by a join. This does the same for heights.
 
 ## 2. The model
 
-**A piece stores its shape (corners: x, y, radius) and, apart from it, its heights (the ramps: where each starts and ends along the piece, and the level after it).** Its ends' levels are its nodes', as now. Corners have no level.
+- **`EdgeData.pis` holds corners without a level** (x, y, radius), and **`EdgeData.ramps` holds the ramps**: start and end in metres from the a end, on `lateral.rs`' fixed grid (0.1 mm, `q64`), and the level after. The first ramp starts from node a's level; the last one's level is node b's.
+- **`Pi` with a level stays the drawing's own type.** Strokes, routes and bridges work in it as now. The compiler then names every place that reads a level off laid track, which is why the type changes rather than a field being added beside it. One truth from the first landing on.
+- **Three operations make a laid piece's ramps**, all in one new file, `heights.rs`:
+  - `decide`: today's rule in `vertical`, once, when track is drawn or its level, kind or target speed is changed. New track looks as it does now.
+  - `slice`, `flip`, `concat`, for cuts and joins, exact.
+  - `keep_on_ground`, for a reshape: each ramp's middle goes to the nearest point of the new line and it keeps its length; it slides or shortens only where the flat track either side is too short; under the kind's floor it is `RampTooShort`, as today.
+- `edge_vert` keeps its form and its readers. `derive_with` builds it from the stored ramps instead of the fit. `fit` works out no heights for laid track.
+- `edge_ramp` (metres per level) stays: it is the aim for the next `decide`, and 0 still means old track without a ramp speed limit.
 
-- Heights are decided once, when the player draws or edits that track, by today's rule in `vertical`, so new track looks as it does now. After that nothing works them out again.
-- A cut takes `profile_between` for each half. A join puts them end to end. Both functions exist and are exact.
-- `edge_vert`, which nearly every reader uses, keeps its form. It comes from the stored ramps where it came from the fit.
+**An invariant joins I3's check** (`invariants.rs`): ramps in order, inside the piece, starting at node a's level and ending at node b's. An op that changes a node's level writes its pieces' ramps in the same batch.
 
-Not chosen: storing the ramps and keeping levels on corners too. Two answers to one question, to be kept in step at every edit.
+## 3. Every writer, and what it does
 
-## 3. What goes
+| Where | Does |
+|---|---|
+| `wasm/draw#push_pieces`, `wasm/route#route_op_as`, `wasm#set_edge`, `Op::lay` in `wasm/flyover` | decide |
+| `Op::Split`, `net/paths#split_plan_in`, `#cut_vertices`, `net/move_plan#cut_moving` | slice |
+| `net/paths#stretch_plan` | slice; returns ramps with the corners |
+| `wasm/draw#end_station_cut` | slice, then concat with a flat stretch |
+| `world/join#join_within`, `legacy#station_merge_within` | flip, concat; metres mapped to the offset line by `beside_s`, as `heights_kept` does now |
+| `wasm/route#drawn_tail_merge`, `wasm/manual_crossover#lay_along`, `wasm/move_plan#crossover_on_host` | slice, flip, concat; `ramp` from the first segment, as now |
+| `wasm/edits#reshaped_inner`, `#moved_by_inner` (reshaped part), `wasm/move_plan#add_point_move_plan` | keep_on_ground |
+| `wasm/edits#moved_by_inner` (moved whole), `save/frame#convert_frame` | ramps scaled by new length / old length |
+| `wasm/edits#set_edge_level`, `wasm/rebuild#edge_ops` (level, kind, speed), `#ramp_in_at`, `#try_ramps`, `wasm/bridges#raise_end` | decide |
+| kind only (`edge_ops`) | decide about each ramp's own middle, since the new kind may need a longer one |
+| `wasm/move_draw#laid_ops`, `#bent_back` | copy where the end levels match the host's, else decide |
+| `net/move_plan#move_plan_ops`, `wasm/move_plan#merge_op_into_plan` | `MovePlan.edges` holds ramps beside the corners |
+| tracks added beside, loops, links, limits, directions, copy and paste, `wasm/draw#cut_at` | copy with the piece's data |
 
-`hold_ramps` with T-7950's joining, the ramp step in `cut_vertices`, `heights_kept`, `slice` and the corner search in `build` and `one_ramp`. Bridge tools then only pick where a ramp goes. Not counted yet; `bridge.rs` is 642 lines, much of it this.
+`wasm/rebuild#ramp_in` recognises a ramp an earlier station change laid by laying it again and comparing: it compares ramps, within 1 mm, where it compared corners.
 
-T-7950 still lands first: it fixes her line now, and its test, its scan and `scratch/t7950/line8.mjs` become this task's tests. T-7951 and T-7958 are needed either way.
+**Comparisons that look at `pis` alone** must look at `ramps` too, or a height-only change is lost: `world/ends#gained`, `wasm/move_draw` (two), `wasm/move_plan`, `net/move_plan#same_place`, `wasm/rebuild` (`pis` and `ramp`), `wasm/edits` (the no-op test in `reshaped_inner`).
 
-## 4. What the player sees
+**Readers of shapes not derived yet** take the projected ramps: `net/move_plan#planned_fit`, `#planned_at`, `wasm/edits#anchors_slid`, `#preview_moved`, `wasm/rebuild#rebuild_plan`, `legacy` (price before a merge). `RampTooShort` in `net/validate#check_edge` and `world/join#can_be_laid` becomes a test on the stored ramps' lengths.
 
-- No edit near a ramp moves the ramp: branch, crossover, station, join, on straight or curve, any number of cuts.
-- Some places near ramps that refuse a station or crossover for lack of room take it, since the pieces can join.
-- New track and new bridges look as today. Old saves open with every ramp exactly where it is; ones that slid earlier stay where they slid.
+## 4. Saves
 
-## 5. To settle before it is a plan
+A new body level: corners without a level, then the ramps. A save from before runs `decide` once per piece and per planned move with that piece's own `edge_ramp`, which gives the heights that build showed, to the grid. Extra corners in old saves stay; they no longer do anything. `BODY_LEVEL`'s next number, one file in `sim/save-levels/`, the `LMP1` block for planned moves.
 
-1. **Dragging a point on track with a ramp.** Today the ramp follows its two corners. Proposal: it stays the same distance from the end of the piece that is nearer, and shortens, down to the floor, where there is no room. She sees this one: put it to her in plain words with a picture.
-2. **Drawing.** Preview strokes carry levels on corners (`wasm/stroke.rs`, `beside.rs`, `route.rs`). They may keep them as the drawing's own input, turned into ramps when the piece is laid. Check that nothing reads them back from a laid piece: `wasm/edits.rs` `edge_pis` and `set_edge_level`, `wasm/rebuild.rs` (ten uses: change of kind and speed relays ramps).
-3. **Saves.** A new save level: load works out each piece's ramps once with today's rule, then stores them. Count the added size and load time on the big save. The place along the piece goes on the millimetre grid.
-4. **Copy and paste, undo, flipping a piece**: heights go with the piece's data; list each reader.
-5. **How much T-7950's scan leaves.** It doesn't decide whether to do this, only how soon.
+## 5. Two landings
 
-Likely three landings: store and load the ramps with corners still read; move cuts, joins and edits onto them; take levels off corners and delete section 3's code. Probably Opus, and after T-7935, T-7951 and T-7782, since it touches the same cuts.
+**Landing 1 (Opus, about 5 h): everything above.** Goes with it: `bridge.rs` `hold_ramps` (and T-7950's joining, if that landed), the ramp steps in `cut_vertices` and `ramp_spans`, `heights_kept` with `RAMP_KEPT_M`, joint corners kept for their level. The app reads no corner levels off laid track except to hand them back unchanged (`map/edgeEdit.ts`, with `edges#edge_pis` and `set_edge_pis`): that column goes too.
 
-Rules: keeps R3, R7, R11. R7's wording ("Splits ... cut offset profiles, while joins put profiles end to end") would cover heights too with one word changed; the wording goes to her with the plan.
+**Landing 2 (Opus, about 2 h): drawn bridges stop adding corners.** `bridge.rs` `lay` hands over ramps; `build`, `slice`, `one_ramp`, `settle`, `ramp_in_place` go (about 240 of its 642 lines), and the corner searches in `wasm/rebuild#ramp_in_at` and `wasm/flyover#ramp_levels`. Some new bridges on curves will start nearer the water than today, because a ramp no longer steps along 25 m at a time looking for corners. Pictures of ten before and after come to me before it lands.
+
+T-7958 (the edit check also watches heights) folds into landing 1.
+
+## 6. What the player sees
+
+- Adding a station, crossover, branch or point never moves a ramp, on a straight or a curve, however often it is done.
+- Some places near ramps that refuse a station or crossover for lack of room take it, since the pieces there can join.
+- **Reshaping track leaves the ramp where it is on the ground.** Today it moves to the middle between its two corners: drag the end of a straight 1 km piece out by 500 m and its ramp slides 250 m.
+- New track looks as today. Old saves open with every ramp exactly where it is; one that slid earlier stays where it slid.
+
+## 7. Rules, for Anita before landing 1
+
+- **R7**, old: "Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset profiles, while joins put profiles end to end." New: "Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset and height profiles, while joins put profiles end to end."
+- **New row**: "A ramp stays where it is on the ground until its track's level, kind or target speed is changed, unless reshaped track leaves it no room."
+
+`docs/track-and-service.md`: "a ramp is centred between two vertices of different levels" becomes true only of drawing (two places). `docs/architecture.md`: the body level. Wiki `levels-and-tunnels.md`: one sentence.
+
+## 8. Tests and done
+
+1. **T-7950's scan, 0 moved** over 1 cm on both saves, every cut (`scratch/t7950/bridge-with-scan.rs`, `t4112_tests-with-scan.rs`), run once, not kept. Its named test, `t6145_a_point_on_a_ramped_curve_moves_no_rail`, is kept with every cut in it, 600 m included.
+2. **Her save**: `scratch/t7950/line8.mjs` says PASS 3 of 3.
+3. **Loading changes nothing**: on every held save each piece's `edge_vert` is within 1 mm and its price and time the same as on master. `held-saves.mjs --landing`, plus a one-off comparison in scratch.
+4. Cut and join are inverses, both ways round and flipped: into `lateral.rs`' `t5418_split_flip_concat_keep_the_profile`, whose shape fits. `keep_on_ground`: one scene in a test R7 or the new row names, with a drag that leaves room, one that shortens the ramp, one refused.
+5. Save, load, save: the same bytes.
+6. `agent_cargo.py test --full`; `edit-work.mjs` on both saves, no step over 5% more (derive does less, so less is expected); one `perf_bench` for memory.
+
+Tests that count corners after a cut or on a new bridge will change. List each with old and new; any other changed result: stop and report.
+
+**Order:** after T-7950 is decided and T-7935 landing 1 is in (`derive_with`). Before T-7951, T-7760 and T-7783, which cut and join track and would otherwise be written twice. It shares no function listed with T-7782 or T-7778.
+
+## Production files
+
+- `trainworld/sim/src/track/heights.rs` (new), `trainworld/sim/src/track/geom.rs#vertical#fit_capped#Pi`, `trainworld/sim/src/track/bridge.rs#hold_ramps`
+- `trainworld/sim/src/track/net.rs#EdgeData`, `trainworld/sim/src/track/net/store.rs#edge_vertices#fit_edge`, `trainworld/sim/src/track/net/derive.rs#derive_with`, `trainworld/sim/src/track/net/paths.rs`, `trainworld/sim/src/track/net/validate.rs#check_edge`, `trainworld/sim/src/track/net/move_plan.rs`, `trainworld/sim/src/track/net/edit.rs`
+- `trainworld/sim/src/track/world/join.rs`, `trainworld/sim/src/track/world/ends.rs#gained`, `trainworld/sim/src/track/world/ops.rs`, `trainworld/sim/src/track/invariants.rs`, `trainworld/sim/src/track/legacy.rs`
+- `trainworld/sim/src/track/save.rs`, `trainworld/sim/src/track/save/`, `trainworld/sim/save-levels/T-7959.level`
+- `trainworld/sim/src/track/wasm/`: `draw.rs`, `route.rs`, `edits.rs`, `rebuild.rs`, `bridges.rs`, `flyover.rs`, `move_plan.rs`, `move_draw.rs`, `manual_crossover.rs`
+- `trainworld/app/src/map/edgeEdit.ts`
+- `trainworld/docs/track-rules.md`, `trainworld/docs/track-and-service.md`, `trainworld/docs/architecture.md`, `trainworld/wiki/levels-and-tunnels.md`, `trainworld/changelog/next.json`
