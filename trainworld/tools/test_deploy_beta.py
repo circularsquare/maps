@@ -89,10 +89,11 @@ class DeployBeta(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()):
                 return not deploy.verify("v9", True, "beta")
 
-    def publish(self, *checks, flags=("--smoked",)):
+    def publish(self, *checks, flags=("--smoked",), frozen=None):
         """main() with the uploads and website steps faked and the data check answering `checks` in turn (none: the real
-        check, with nothing to fetch): (exit code, output, website steps run, checks made)."""
-        info = {"commit": "c", "repo": "r", "app": "a", "zones": 1, "site": [], "data": [], "frozen": None}
+        check, with nothing to fetch): (exit code, output, website steps run, checks made). `self.staged`: what is left of
+        the upload's copies under the prefixes v8 and v9. With `frozen`, recording the upload fails."""
+        info = {"commit": "c", "repo": "r", "app": "a", "zones": 1, "site": [], "data": [], "frozen": frozen}
         website = ("copy_site", "write_redirects", "record_release")
         fakes = {"preflight": ([], [], info), "summary": None, "remote_versions": [], "r2_terrain_count": 0,
                  "stage_bins": "bin", "stage_gz": "gz", "run": 0, **dict.fromkeys(website)}
@@ -102,11 +103,17 @@ class DeployBeta(unittest.TestCase):
                 mock.patch.object(deploy.shutil, "which", return_value="rclone"), mock.patch.object(deploy.time, "sleep"), \
                 mock.patch.object(deploy, "fetch", side_effect=OSError("not there")), \
                 mock.patch.object(deploy, "verify", side_effect=checks or deploy.verify) as verify, \
+                mock.patch.object(deploy, "MAPS", d), mock.patch.object(deploy, "STAGE", os.path.join(d, "publish")), \
+                mock.patch.object(deploy.freeze, "mark_uploaded", side_effect=OSError("busy")), \
                 mock.patch.object(sys, "argv", ["deploy.py", "--version", "v9", "--dist", d, "--channel", "live", *flags]):
+            for half in ("v8/bin", "v8/gz", "v9/bin", "v9/gz"):
+                Path(d, "publish", half).mkdir(parents=True)
+                Path(d, "publish", half, "nyc").write_text("x", encoding="utf-8")
             try:
                 deploy.main()
             except SystemExit as e:
                 code = e.code
+            self.staged = sorted(p.parent.relative_to(Path(d, "publish")).as_posix() for p in Path(d, "publish").rglob("nyc"))
             steps = [k for k in website if getattr(deploy, k).called]
         return code, out.getvalue(), steps, verify.call_count
 
@@ -123,6 +130,21 @@ class DeployBeta(unittest.TestCase):
             code, out, steps, tries = self.publish(*checks)
             self.assertEqual((code, len(steps), tries), (0, 3, len(checks)))
             self.assertIn("git -C ../website push", out)
+
+    def test_a_good_upload_removes_its_copy(self):
+        """docs/orchestrator/publish.md "Publishing the game"."""
+        everything = ["v8/bin", "v8/gz", "v9/bin", "v9/gz"]
+        self.publish([])
+        self.assertEqual(self.staged, everything[:2])
+        self.publish([], flags=("--smoked", "--data-prefix", "v8"))
+        self.assertEqual(self.staged, everything[2:], "the data's prefix, not the version")
+        for why, checks, kw in (("the data check failed", (["a.bin"], ["a.bin"]), {}),
+                                ("the freeze was not recorded", ([],), {"frozen": {"freeze": "x", "stamp": "s"}}),
+                                ("nothing was uploaded", ([],), {"flags": ("--smoked", "--skip-data")}),
+                                ("dry run", (), {"flags": ("--dry-run",)})):
+            with self.subTest(why):
+                self.publish(*checks, **kw)
+                self.assertEqual(self.staged, everything)
 
     def test_a_dry_run_checks_nothing(self):
         code, out, _, tries = self.publish(flags=("--dry-run",))

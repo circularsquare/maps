@@ -137,7 +137,9 @@ changelog (T-3424):
 4. Translate the new `updates.vXYZ*` keys, and every key `node trainworld/checks/i18n.mjs --stale` lists as missing
    or stale in any language (docs/localization.md "Translating"); otherwise new interface text ships in English
    (T-4354 found 117 keys a language).
-5. deploy.py. Its rclone can saturate her Wi-Fi upload and slow her game.
+5. deploy.py. Its rclone can saturate her Wi-Fi upload and slow her game. A good upload (the freeze recorded, the data read back from R2) removes
+   its packed copy from `artifacts/trainworld/publish/<version>`; a failed one keeps it. The build itself holds its packs as links to the
+   freeze's, and goes later by itself ([traps](traps.md) "What goes from the drive by itself").
 6. **When a beta series goes live**, once `--verify` passes: check on the website that a save made in the beta is in the main game's list, then
    `tools/deploy.py --retire-beta` and push the website, on her word as any push. `trackBuild.ts` must name the released series in
    `MERGED_BETA` and the next one in `BETA_CHANNEL`; deploy.py refuses a beta from code that names another series, so a

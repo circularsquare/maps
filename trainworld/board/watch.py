@@ -30,7 +30,7 @@ Looks and cadences:
 - park: `checks/agent-tree.mjs park` hourly, messaging on parking, removal or repeated failure.
 - trees: unowned `.tw-trees/` folders untouched over 12 hours (tools/ops/worktrees.py, skipping `Keep trees:` / `Trees kept:` in notes/handoff.md), checked hourly, alerting at most every 12 hours; never removes a tree.
 - standing: hourly look for the nightly master checks, which send their own filing summary.
-- prune: old CLI transcripts, session scratch, Rust incremental builds and Git objects daily, messaging only after removals.
+- prune: the daily cleanup (tools/ops/disk.py; what goes: docs/orchestrator/traps.md), messaging only after removals.
 """
 import argparse
 import fnmatch

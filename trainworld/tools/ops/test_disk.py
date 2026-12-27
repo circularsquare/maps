@@ -1,5 +1,7 @@
-"""Daily disk cleanup in isolated home, temp and checkout folders."""
+"""Daily disk cleanup in isolated home, temp and checkout folders: docs/orchestrator/traps.md "What goes from the drive
+by itself"."""
 import io
+import json
 import os
 import subprocess
 import sys
@@ -36,6 +38,178 @@ class PruneTest(unittest.TestCase):
     def prune(self, **kwargs):
         return disk.prune_all(home=self.home, temp=self.temp, maps_root=self.maps, now=self.now, **kwargs)
 
+    def sources(self, tasks="- T-123 [P2] Open", **files):
+        """What the scratch rule reads, with nothing named: {path under maps: text} on top."""
+        texts = {"trainworld/TASKS.md": tasks, "trainworld/DECISIONS.md": "none", "trainworld/docs/a.md": "none",
+                 "trainworld/tools/a.py": "none", "trainworld/checks/a.mjs": "none", "trainworld/notes/handoff.md": "none",
+                 "trainworld/notes/handoff-world.md": "none", "served.json": "[]", **files}
+        for path, text in texts.items():
+            self.file(self.maps / path).write_text(text, encoding="utf-8")
+
+    def profile(self, folder, days):
+        self.file(folder / "Local State", days)
+        return self.file(folder / "Default/IndexedDB/a", days)
+
+    def test_recordings_go_early_unless_the_folder_is_in_use(self):
+        scratch = self.maps / "artifacts/trainworld/scratch"
+        self.sources(**{"trainworld/docs/a.md": "scratch/in-doc", "trainworld/notes/T-123.md": "scratch/in-note",
+                        "trainworld/notes/handoff.md": "keep scratch/in-handoff/x",
+                        "trainworld/notes/handoff-world.md": r"don't delete artifacts\trainworld\scratch\in-world.",
+                        "served.json": json.dumps([{"name": "a", "folder": "artifacts/trainworld/scratch/on-8800/page"}])})
+        self.file(self.maps / ".tw-trees/has-tree/file")
+        gone, kept = [], []
+        for name in ("closed", "in-doc", "t124"):
+            gone += [self.profile(scratch / name / "a/chrome", 3), self.file(scratch / name / "b/x.heapsnapshot", 3),
+                     self.file(scratch / name / "firefox/prefs.js", 3)]
+            self.file(scratch / name / "firefox/times.json", 3)
+            kept += [self.profile(scratch / name / "live", 1), self.file(scratch / name / "b/log", 3),
+                     self.file(scratch / name / "b/y.cpuprofile", 1)]
+        gone.append(self.file(scratch / "loose.heapprofile", 3))
+        for name in ("in-note", "in-handoff", "in-world", "on-8800", "has-tree", "t123b"):
+            kept += [self.profile(scratch / name / "chrome", 30), self.file(scratch / name / "x.heapsnapshot", 30)]
+        link = self.profile(scratch / "closed/linked", 30)
+        kept.append(link)
+        inspect = disk._inspect
+
+        def inspect_entry(path):
+            if path == link:
+                raise OSError("reparse point")
+            return inspect(path)
+
+        with mock.patch.object(disk, "_inspect", inspect_entry):
+            with redirect_stdout(io.StringIO()):
+                preview = self.prune(dry_run=True)
+            self.assertTrue(all(path.exists() for path in gone + kept))
+            self.assertEqual(self.prune(), preview)
+        self.assertEqual([path for path in gone if path.exists()], [])
+        self.assertEqual([path for path in kept if not path.exists()], [])
+        log = (self.maps / "artifacts/trainworld/disk-prune.log").read_text(encoding="utf-8")
+        self.assertIn(str(scratch / "closed/a/chrome"), log)
+        self.assertEqual(len(log.splitlines()), preview[0])
+
+    def test_nothing_in_scratch_goes_while_a_source_is_unreadable(self):
+        scratch = self.maps / "artifacts/trainworld/scratch"
+        self.sources()
+        old, profile = self.file(scratch / "unused/file", 30), self.profile(scratch / "other/chrome", 30)
+        for rel, broken in (("trainworld/notes/handoff.md", None), ("trainworld/notes/handoff-world.md", None),
+                            ("trainworld/notes/handoff.md", ""), ("served.json", None), ("served.json", "[{"),
+                            ("served.json", '[{"name": "a"}]')):
+            path = self.maps / rel
+            good = path.read_text(encoding="utf-8")
+            path.unlink() if broken is None else path.write_text(broken, encoding="utf-8")
+            with self.subTest(rel, broken=broken):
+                self.prune()
+                self.assertTrue(old.exists() and profile.exists())
+            path.write_text(good, encoding="utf-8")
+        self.prune()
+        self.assertFalse(old.exists() or profile.exists())
+
+    def test_saves_and_notes_stay_in_scratch_only(self):
+        scratch = self.maps / "artifacts/trainworld/scratch"
+        self.sources()
+        kept = [self.file(scratch / "closed/a/b/nyc.save", 30), self.file(scratch / "closed/c/words.MD", 30)]
+        gone = [self.file(scratch / "closed/a/log", 30), self.file(scratch / "closed/d/log", 30),
+                self.file(self.cli / "brain/old/plan.md", 30)]
+        with redirect_stdout(io.StringIO()):
+            preview = self.prune(dry_run=True)
+        self.assertEqual(self.prune(), preview)
+        self.assertTrue(all(path.exists() for path in kept))
+        self.assertFalse(any(path.exists() for path in gone) or gone[1].parent.exists())
+        self.assertEqual(self.prune()[0], 0)
+
+    def build_id(self, days):
+        n, out = int((self.now - days * 86400) * 1000), ""
+        while n:
+            n, digit = divmod(n, 36)
+            out = "0123456789abcdefghijklmnopqrstuvwxyz"[digit] + out
+        return out
+
+    def publish_builds(self):
+        """Builds by age in days, the live one 10 days old, and what says so: ({name: folder}, {website file: json})."""
+        folder = self.maps / "artifacts/trainworld/publish"
+        ages = {"live": 10, "before": 20, "beta": 25, "older": 30, "unlisted": 12, "candidate": 5, "today": 1,
+                "served-dist": 40, "served-parent": 41}
+        ids = {name: self.build_id(days) for name, days in ages.items()}
+        for name, build in ids.items():
+            self.file(folder / name / "dist/build.json").write_text(json.dumps({"build": build}), encoding="utf-8")
+            self.file(folder / name / "dist/packs/real/nyc.save")
+            self.file(folder / name / "starts/nyc.save")
+        labels = {ids["live"]: "v0.5.2", ids["before"]: "v0.5.1", ids["beta"]: "v0.5 beta", ids["older"]: "v0.5.1",
+                  self.build_id(15): "v0.5 beta"}
+        self.sources(**{"trainworld/tools/feedback-inbox/builds.json": json.dumps({"builds": labels}),
+                        "served.json": json.dumps([
+                            {"name": "a", "folder": "artifacts/trainworld/publish/served-dist/dist"},
+                            {"name": "b", "folder": "artifacts/trainworld/publish/served-parent"}])})
+        site = {"trainsworld/builds.json": {"builds": [ids["live"], ids["before"]]},
+                "trainsworld/beta/beta.json": {"active": True},
+                "trainsworld/beta/builds.json": {"builds": [], "unranked": [ids["beta"], ids["older"]]}}
+        return {name: folder / name for name in ids}, site
+
+    def on_site(self, site):
+        return mock.patch.object(disk.freeze, "git_json", lambda repo, rev, rel: site.get(rel))
+
+    def left(self, folders):
+        return {name for name, folder in folders.items() if folder.exists()}
+
+    def test_old_publish_builds_go(self):
+        folders, site = self.publish_builds()
+        source = self.file(self.maps / "trainworld/data/packs/nyc.bin", 0)
+        os.link(source, folders["older"] / "dist/packs/nyc.bin")
+        extra = self.file(folders["unlisted"] / "report.txt")
+        upload = [self.file(folders["live"].parent / name / half / "a", days) for name, days in (("v1", 8), ("v2", 6))
+                  for half in ("bin", "gz")]
+        with self.on_site(site):
+            with redirect_stdout(io.StringIO()):
+                preview = self.prune(dry_run=True)
+            self.assertEqual(self.left(folders), set(folders))
+            self.assertEqual(self.prune(), preview)
+            self.assertEqual(self.left(folders), set(folders) - {"older"})
+            self.assertEqual([p.name for p in folders["unlisted"].iterdir()], [extra.name])
+            self.assertEqual(source.read_bytes(), b"abc")
+            self.assertEqual([path.exists() for path in upload], [False, False, True, True])
+            site["trainsworld/beta/beta.json"] = {"active": False}
+            self.prune()
+            self.assertNotIn("beta", self.left(folders))
+
+    def test_every_publish_build_stays_while_a_source_is_unreadable(self):
+        folders, site = self.publish_builds()
+        for rel in site:
+            for broken in (None, {}, {"builds": [], "unranked": [], "active": None}):
+                with self.subTest(rel, broken=broken), self.on_site({**site, rel: broken}):
+                    self.prune()
+                    self.assertEqual(self.left(folders), set(folders))
+        for rel in ("served.json", "trainworld/tools/feedback-inbox/builds.json"):
+            path = self.maps / rel
+            good = path.read_text(encoding="utf-8")
+            path.write_text("{", encoding="utf-8")
+            with self.subTest(rel), self.on_site(site):
+                self.prune()
+                self.assertEqual(self.left(folders), set(folders))
+            path.write_text(good, encoding="utf-8")
+        (folders["live"] / "dist/build.json").unlink()
+        with self.on_site(site):
+            self.prune()
+        self.assertEqual(self.left(folders), set(folders), "the live build is not here")
+
+    def test_bench_builds_go_by_folder_time_and_newest_file(self):
+        dist = self.maps / "artifacts/trainworld/perfbench/dist"
+        for name, used, newest in (("old", 4, 4), ("used", 1, 4), ("built", 4, 1)):
+            self.file(dist / name / "assets/a.js", 9)
+            self.file(dist / name / "index.html", newest)
+            stamp = self.now - used * 86400
+            os.utime(dist / name, (stamp, stamp))
+        self.prune()
+        self.assertEqual({path.name for path in dist.iterdir()}, {"used", "built"})
+
+    def test_undo_copies_are_listed_and_stay(self):
+        kept = self.file(self.maps / "trainworld/data/work/pre-T1/packs/a", 90)
+        self.file(self.maps / "trainworld/data/work/other/a", 90)
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(self.prune()[0], 0)
+        self.assertIn(f"undo copy {kept.parents[1]}: 0.0 GB", output.getvalue())
+        self.assertNotIn("other", output.getvalue())
+        self.assertTrue(kept.exists())
+
     def test_scratch_reads_current_references_and_trees_each_pass(self):
         tw = self.maps / "trainworld"
         scratch = self.maps / "artifacts/trainworld/scratch"
@@ -46,12 +220,16 @@ class PruneTest(unittest.TestCase):
                 "checks/example.mjs": "scratch/from-check/a",
                 "notes/T-123-plan.md": "scratch/from-note/a",
                 "notes/T-1234.md": "scratch/closed/a",
-                "notes/T-124.md": "scratch/someday/a"}
+                "notes/T-124.md": "scratch/someday/a",
+                "notes/handoff.md": "scratch/from-handoff/a",
+                "notes/handoff-world.md": "scratch/from-world/a"}
+        self.file(self.maps / "served.json").write_text("[]", encoding="utf-8")
         for path, text in refs.items():
             self.file(tw / path).write_text(text, encoding="utf-8")
         self.file(self.maps / ".tw-trees/active/file")
         kept = [self.file(scratch / name / "sub/file") for name in
-                ("active", "from-doc", "from-note", "from-task", "from-tool", "from-check", "from-decision")]
+                ("active", "from-doc", "from-note", "from-task", "from-tool", "from-check", "from-decision", "from-handoff",
+                 "from-world")]
         kept.append(self.file(scratch / "young/file", 7))
         gone = [self.file(scratch / name / "file") for name in ("closed", "someday", "unused")]
         with redirect_stdout(io.StringIO()) as output:
@@ -314,3 +492,7 @@ class PruneTest(unittest.TestCase):
             self.assertFalse(any(path.exists() for path in other))
         self.assertTrue(file.exists())
         self.assertFalse(lock.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

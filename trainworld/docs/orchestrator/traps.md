@@ -7,6 +7,23 @@ mistakes no tool refuses belong here: one a command already refuses with a messa
 `venv\Scripts\python.exe trainworld/tools/ops/disk.py --prune --dry-run`. Run `venv\Scripts\python.exe diskmap/scan.py`
 (about 2 minutes for C:), read `diskmap/data.js` or open it on 8800, and file the growing store for a lasting fix.
 
+## What goes from the drive by itself
+
+What a command can make again, or nothing can use, goes once a day (`tools/ops/disk.py`, on the watch's tick). What only a person can judge is
+listed, never deleted. A source the rule can't read keeps everything it would have judged, and a group with a folder link in it stays.
+Each path removed is in `artifacts/trainworld/disk-prune.log`.
+
+- **Scratch** (`artifacts/trainworld/scratch/<name>`): all of it stays while TASKS.md, either handoff file or an open task's note names it, its
+  name holds an open task's number, `served.json` lists something in it, or a tree has that name. To keep a folder, name it in a handoff as `scratch/<name>`.
+  Otherwise a browser profile or a heap or CPU recording goes 2 days after its newest file, even where docs, tools, checks or DECISIONS.md name
+  the folder; the rest goes after 7 days, unless one of those names it. `.save` and `.md` files always stay, except inside a browser's own storage.
+- **Publish builds** (`artifacts/trainworld/publish/<stamp>`): what stays is the live build, an active beta's, the newest of the release before,
+  any newer than the live one, any under 2 days old by its build id, and any in `served.json`. An older release can then no longer be
+  timed against, as it can't be made again exactly. An upload's `bin` and `gz` alone go after 7 days (`deploy.py` removes them itself after a good upload).
+- **Speed-test builds** (`perfbench/dist/<label>`): 3 days after the last use.
+- **Undo copies** (`data/work/pre-*`): listed with size and age by the dry run. World data deletes one once a later state is checked clean.
+- Also: old session transcripts and temp folders, Rust incremental builds, world-run logs (not their reports) and loose Git objects.
+
 ## Git and landings
 
 - Master won't fast-forward over the main tree's uncommitted edits or untracked files at paths the landing touches, so finish refuses up

@@ -9,10 +9,14 @@ C: ran out on 2026-11-23 and builds failed. Levels: "low" under 30 GB free, "urg
 serve.py runs board/watch.py tick every minute; it checks free space every 5 minutes and sends a [watch, automatic]
 "disk:" message once per level crossing, chiming for Anita (tools/ping.py) with a notification naming the free space.
 What takes the space and what can go: notes/T-4088.md.
+
+The daily cleanup (watch.py runs it too): what goes and what stays is in docs/orchestrator/traps.md "What goes from the
+drive by itself". What it removed is in artifacts/trainworld/disk-prune.log.
 """
 import argparse
 from collections import defaultdict
 from contextlib import ExitStack
+import json
 import os
 import re
 import shutil
@@ -24,8 +28,11 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).absolute().parents[1]))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "release"))
 sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "pipeline"))
 import agent_cargo  # noqa: E402
+import builds as builds_table  # noqa: E402
+import freeze  # noqa: E402
 import progress  # noqa: E402
 import run_report  # noqa: E402
 import twpaths  # noqa: E402
@@ -36,6 +43,16 @@ SCRATCH_DAYS = 7
 RUN_DAYS = 7
 TEMP_DAYS = 2
 INC_DAYS = 3
+RECORDING_DAYS = 2
+PUBLISH_DAYS = 2
+STAGED_DAYS = 7
+BENCH_DAYS = 3
+ANY_AGE = float("inf")   # a cutoff for what is judged by something other than its files' times
+KEPT_SUFFIXES = (".save", ".md")
+RECORDINGS = (".heapsnapshot", ".heapprofile", ".cpuprofile")
+STAGED = ("bin", "gz")   # deploy.py's packed copy of an upload
+PUBLISH_PARTS = ("dist", "starts", *STAGED)
+UNREADABLE = (OSError, ValueError, LookupError, TypeError, AttributeError)   # a source that is missing or not as expected
 ROOT = Path(os.path.abspath(__file__)).parents[3]          # the maps root
 WARN_GB, URGENT_GB = 30, 10
 GB = 1 << 30
@@ -124,22 +141,67 @@ def _check_empty(info, cutoff):
         raise OSError("recent empty directory")
 
 
-def _walk(path, cutoff):
-    """Only yield a complete deletion order if every descendant is safe and old."""
+def _walk(path, cutoff, keep_suffixes=()):
+    """Only yield a complete deletion order if every descendant is safe and old. Files with a kept suffix, and the
+    folders above them, are left out of it. Returns whether there was a file, and whether one is kept."""
     path = _long_path(path)
     info = _inspect(path)
-    has_file = not stat.S_ISDIR(info.st_mode)
+    has_file, kept = not stat.S_ISDIR(info.st_mode), False
     if not has_file:
         if path.name.casefold() == "memory":
             raise OSError("protected memory folder")
         for child in path.iterdir():
-            has_file |= (yield from _walk(child, cutoff))
+            child_file, child_kept = yield from _walk(child, cutoff, keep_suffixes)
+            has_file |= child_file
+            kept |= child_kept
         if not has_file:
             _check_empty(info, cutoff)
     elif info.st_mtime >= cutoff:
         raise OSError("recent file in group")
-    yield path, info
-    return has_file
+    else:
+        kept = path.suffix.casefold() in keep_suffixes
+    if not kept:
+        yield path, info
+    return has_file, kept
+
+
+def _folders(top):
+    """(folder, its folders, its files as (path, info)) from `top` down, never through a link. A caller clears the
+    folders to go no deeper."""
+    stack = [top]
+    while stack:
+        folder, dirs, files = _long_path(stack.pop()), [], []
+        try:
+            entries = list(folder.iterdir())
+        except OSError:
+            continue
+        for path in entries:
+            path = _long_path(path)
+            try:
+                info = _inspect(path)
+            except OSError:
+                continue
+            if stat.S_ISDIR(info.st_mode):
+                dirs.append(path)
+            else:
+                files.append((path, info))
+        yield folder, dirs, files
+        stack.extend(dirs)
+
+
+def _recordings(entry, info):
+    """The browser profiles and the heap and CPU recordings in a scratch entry, itself included."""
+    if not stat.S_ISDIR(info.st_mode):
+        if entry.suffix.casefold() in RECORDINGS:
+            yield entry
+        return
+    for folder, dirs, files in _folders(entry):
+        names = {path.name for path, _ in files}
+        if "Local State" in names or {"prefs.js", "times.json"} <= names:   # Chrome, Firefox
+            dirs.clear()
+            yield folder
+        else:
+            yield from (path for path, _ in files if path.suffix.casefold() in RECORDINGS)
 
 
 def _remove(path, info):
@@ -171,12 +233,13 @@ def _seed_available(lock, readers, dry_run, stack):
 
 
 def _scratch_references(tw):
+    """({name: source} from open work, {name: source} from code and docs, the task headings)."""
     import tasks
 
-    names = {}
+    in_use, named = {}, {}
     pattern = re.compile(r"\bscratch[/\\]+([\w.-]+)", re.I)
 
-    def read(path):
+    def read(path, names):
         text = path.read_text(encoding="utf-8", errors="replace")
         for match in pattern.finditer(text):
             names.setdefault(match[1].rstrip(".").casefold(), path.relative_to(tw))
@@ -189,25 +252,93 @@ def _scratch_references(tw):
             if stat.S_ISDIR(_inspect(path).st_mode):
                 scan(path)
             else:
-                read(path)
+                read(path, named)
 
-    heads = tasks.heads_of(read(tw / "TASKS.md"))
+    heads = tasks.heads_of(read(tw / "TASKS.md", in_use))
     if not heads:
         raise OSError("no task headings found")
-    read(tw / "DECISIONS.md")
+    for name in ("handoff.md", "handoff-world.md"):   # where "don't delete" is written
+        if not read(tw / "notes" / name, in_use).strip():
+            raise OSError(f"{name} is empty")
+    read(tw / "DECISIONS.md", named)
     for folder in ("docs", "tools", "checks"):
         scan(tw / folder)
     for path in (tw / "notes").iterdir():
         match = re.fullmatch(r"(T-\d+).*\.md", path.name)
         if match and match[1] in heads and not heads[match[1]].startswith("P4 "):
-            read(path)
-    return names
+            read(path, in_use)
+    return in_use, named, heads
+
+
+def _served(root):
+    # serve.py's load() reads a broken file as no maps at all, which here would mean nothing is in use.
+    rows = json.loads((root / "served.json").read_text(encoding="utf-8"))
+    return [Path(os.path.abspath(root / row["folder"])) for row in rows]
+
+
+def _is_served(folders, path):
+    path = Path(os.path.abspath(path))
+    return any(path == f or path in f.parents or f in path.parents for f in folders)
+
+
+def _scratch_in_use(root, name, in_use, heads, served):
+    """Why all of scratch/<name> stays, or None."""
+    source = in_use.get(name.casefold())
+    if source:
+        return f"named in {source}"
+    task = next((n for n in re.findall(r"(?<!\d)\d{3,5}(?!\d)", name) if f"T-{n}" in heads), None)
+    if task:
+        return f"T-{task} is open"
+    if _is_served(served, root / "artifacts/trainworld/scratch" / name):
+        return "in served.json"
+    try:
+        (root / ".tw-trees" / name).lstat()
+    except FileNotFoundError:
+        return None
+    return "matching tree"
+
+
+def _published(root):
+    """(the live build's id, the ids to keep: it, an active beta's, the newest of the release before)."""
+    def site(rel):
+        got = freeze.git_json(root.parent / freeze.WEBSITE.name, "HEAD", rel)
+        if got is None:
+            raise OSError(f"{rel} cannot be read at the website's HEAD")
+        return got
+
+    live = site(f"{freeze.SITE_DIR}/builds.json")["builds"][0]
+    keep = {live}
+    beta = freeze.CHANNELS["beta"]
+    active = site(f"{beta}/beta.json")["active"]
+    if not isinstance(active, bool):
+        raise ValueError("beta.json does not say whether the beta is active")
+    if active:
+        keep.add(site(f"{beta}/builds.json")["unranked"][0])
+    labels = json.loads((root / "trainworld/tools/feedback-inbox/builds.json").read_text(encoding="utf-8"))["builds"]
+    keep.add(builds_table.before(live, labels))
+    return live, keep
 
 
 class _Prune:
-    def __init__(self, dry_run):
+    def __init__(self, dry_run, root):
         self.dry_run = dry_run
+        self.log = root / "artifacts/trainworld/disk-prune.log"
         self.removed = self.freed = self.skipped = 0
+
+    def write(self, text):
+        try:
+            self.log.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.log, "a", encoding="utf-8", errors="backslashreplace") as f:
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M')} {text}\n")
+        except OSError as exc:
+            print(f"{self.log}: {exc}; {text}")
+
+    def gone(self, path, note=""):
+        self.removed += 1
+        if self.dry_run:
+            print(f"delete {path}{note}")
+        else:
+            self.write(f"{path}{note}")
 
     def skip(self, path, reason):
         self.skipped += 1
@@ -228,24 +359,24 @@ class _Prune:
             self.skip(path, exc)
         return []
 
-    def group(self, paths, cutoff, keep=()):
+    def group(self, paths, cutoff, keep=(), keep_suffixes=()):
         try:
             # Finish the whole scan before unlinking even the first sibling.
-            entries = [list(_walk(path, cutoff)) for path in paths]
+            entries = [list(_walk(path, cutoff, keep_suffixes)) for path in paths]
         except OSError as exc:
             for path in paths:
                 self.skip(path, exc)
             return False
         links = defaultdict(int)
         for index, (path, order) in enumerate(zip(paths, entries)):
-            if path.name.casefold() in keep:
+            if path.name.casefold() in keep or not order:
                 continue
-            if self.dry_run:
-                print(f"delete {path}")
+            started = False
             try:
                 for item, info in order:
                     if not self.dry_run:
                         _remove(item, info)
+                        started = True
                     if stat.S_ISREG(info.st_mode):
                         # Seed copies share files. Count only the last link.
                         if info.st_nlink > 1:
@@ -254,8 +385,11 @@ class _Prune:
                             if links[key] < info.st_nlink:
                                 continue
                         self.freed += info.st_size
-                self.removed += 1
+                whole = order[-1][0] == _long_path(path)
+                self.gone(path, "" if whole else f" (all but its {' and '.join(keep_suffixes)} files)")
             except OSError as exc:
+                if started:
+                    self.write(f"{path} (in part: {exc})")
                 for remaining in paths[index:]:
                     self.skip(remaining, exc)
                 return False
@@ -275,11 +409,9 @@ class _Prune:
                 if stat.S_ISDIR(info.st_mode):
                     if not entries:
                         _check_empty(info, cutoff)
-                    if self.dry_run:
-                        print(f"delete {folder} (empty)")
-                    else:
+                    if not self.dry_run:
                         folder.rmdir()
-                    self.removed += 1
+                    self.gone(folder, " (empty)")
             except OSError as exc:
                 self.skip(folder, exc)
 
@@ -305,30 +437,99 @@ class _Prune:
                   or re.fullmatch(r"[a-fA-F0-9]+", entry.name) and entry.is_dir()):
                 self.group([entry], scratch_cutoff)
 
-    def scratch(self, root, cutoff):
+    def scratch(self, root, cutoff, recording_cutoff):
         folder = root / "artifacts/trainworld/scratch"
         entries = self.children(folder)
         if not entries:
             return
         try:
-            names = _scratch_references(root / "trainworld")
-        except OSError as exc:
-            self.skip(folder, exc)
+            in_use, named, heads = _scratch_references(root / "trainworld")
+            served = _served(root)
+        except UNREADABLE as exc:
+            self.skip(folder, repr(exc))
             return
+        for entry in entries:
+            try:
+                info = _inspect(entry)
+                why = _scratch_in_use(root, entry.name, in_use, heads, served)
+                if why:
+                    self.skip(entry, why)
+                    continue
+                if stat.S_ISDIR(info.st_mode):
+                    source = named.get(entry.name.casefold())
+                    if source:
+                        self.skip(entry, f"named in {source}")
+                    elif self.group([entry], cutoff, keep_suffixes=KEPT_SUFFIXES):
+                        continue
+                for path in _recordings(entry, info):
+                    self.group([path], recording_cutoff, keep_suffixes=KEPT_SUFFIXES)
+            except OSError as exc:
+                self.skip(entry, exc)
+
+    def own(self, folder, names):
+        """The children of `folder` called `names`, or the folder itself when it holds nothing else."""
+        children = self.children(folder)
+        mine = [path for path in children if path.name in names]
+        return [folder] if mine and len(mine) == len(children) else mine
+
+    def publish(self, root, now):
+        folder = root / "artifacts/trainworld/publish"
+        entries = self.children(folder)
+        if not entries:
+            return
+        try:
+            served = _served(root)
+        except UNREADABLE as exc:
+            self.skip(folder, repr(exc))
+            return
+        builds = {}
         for entry in entries:
             try:
                 if not stat.S_ISDIR(_inspect(entry).st_mode):
                     continue
-                source = names.get(entry.name.casefold())
-                if source:
-                    self.skip(entry, f"named in {source}")
+                names = {path.name for path in entry.iterdir()}
+                if "dist" in names:
+                    build = json.loads((entry / "dist/build.json").read_text(encoding="utf-8"))["build"]
+                    builds[entry] = build, builds_table.stamp_time(build) or ANY_AGE
+                elif names and names <= set(STAGED):
+                    if _is_served(served, entry):
+                        self.skip(entry, "in served.json")
+                    else:
+                        self.group([entry], now - STAGED_DAYS * 86400)
+            except UNREADABLE as exc:
+                self.skip(entry, repr(exc))
+        if not builds:
+            return
+        try:
+            live, keep = _published(root)
+            live_made = next(made for build, made in builds.values() if build == live)
+        except StopIteration:
+            self.skip(folder, "the live build is not here")
+            return
+        except UNREADABLE as exc:
+            self.skip(folder, repr(exc))
+            return
+        for entry, (build, made) in builds.items():
+            if build in keep:
+                self.skip(entry, "live, the beta's or the release before")
+            elif made >= min(live_made, now - PUBLISH_DAYS * 86400):
+                self.skip(entry, "newer than the live build, or recent")
+            elif _is_served(served, entry):
+                self.skip(entry, "in served.json")
+            else:
+                # Linked packs carry the data's dates, so the build id alone tells its age.
+                self.group(self.own(entry, PUBLISH_PARTS), ANY_AGE)
+
+    def bench_builds(self, root, cutoff):
+        for entry in self.children(root / "artifacts/trainworld/perfbench/dist"):
+            try:
+                info = _inspect(entry)
+                if not stat.S_ISDIR(info.st_mode):
                     continue
-                try:
-                    (root / ".tw-trees" / entry.name).lstat()
-                except FileNotFoundError:
-                    self.group([entry], cutoff)
+                if info.st_mtime >= cutoff:   # perf_bench.mjs touches the folder on each use
+                    self.skip(entry, "used lately")
                 else:
-                    self.skip(entry, "matching tree")
+                    self.group([entry], cutoff)
             except OSError as exc:
                 self.skip(entry, exc)
 
@@ -414,13 +615,34 @@ class _Prune:
                 self.group(group, cutoff)
 
 
+def list_undo_copies(root, run, now):
+    """Never deleted here: world data drops one once a later state is checked clean, whatever its age."""
+    for entry in run.children(root / "trainworld/data/work"):
+        if entry.name.startswith("pre-"):
+            try:
+                info = _inspect(entry)
+            except OSError as exc:
+                run.skip(entry, exc)
+                continue
+            size = (sum(i.st_size for _, _, files in _folders(entry) for _, i in files)
+                    if stat.S_ISDIR(info.st_mode) else info.st_size)
+            print(f"undo copy {entry}: {size / GB:.1f} GB, {(now - info.st_mtime) / 86400:.0f} days old")
+
+
+def remove_own(folder, names, root):
+    """The children of `folder` called `names`, whatever their age, logged under the maps `root`: (all gone, bytes freed)."""
+    run = _Prune(False, Path(root))
+    paths = run.own(Path(folder), names)
+    return bool(paths) and run.group(paths, ANY_AGE), run.freed
+
+
 def prune_all(*, home=None, temp=None, maps_root=None, transcript_days=TRANSCRIPT_DAYS,
               inc_days=INC_DAYS, dry_run=False, now=None):
     now = time.time() if now is None else now
-    run = _Prune(dry_run)
     root = Path(maps_root or twpaths.maps())
+    run = _Prune(dry_run, root)
     temp = Path(temp or tempfile.gettempdir())
-    with progress.Progress("prune", total=6) as status:
+    with progress.Progress("prune", total=9) as status:
         run.transcripts(Path(home or Path.home()), temp,
                         now - transcript_days * 86400, now - CLAUDE_TEMP_DAYS * 86400)
         status.count = 1
@@ -428,11 +650,17 @@ def prune_all(*, home=None, temp=None, maps_root=None, transcript_days=TRANSCRIP
         status.count = 2
         run.git(root)
         status.count = 3
-        run.scratch(root, now - SCRATCH_DAYS * 86400)
+        run.scratch(root, now - SCRATCH_DAYS * 86400, now - RECORDING_DAYS * 86400)
         status.count = 4
         run.world_runs(root, now - RUN_DAYS * 86400)
         status.count = 5
         run.temp(temp, now - TEMP_DAYS * 86400)
+        status.count = 6
+        run.publish(root, now)
+        status.count = 7
+        run.bench_builds(root, now - BENCH_DAYS * 86400)
+        status.count = 8
+        list_undo_copies(root, run, now)
     return run.removed, run.freed, run.skipped
 
 
@@ -453,8 +681,7 @@ def main():
     if a.prune:
         if min(a.days, a.inc_days) < 1:
             ap.error("retention must be at least one day")
-        if a.dry_run:
-            sys.stdout.reconfigure(errors="backslashreplace")
+        sys.stdout.reconfigure(errors="backslashreplace")
         result = prune_all(transcript_days=a.days, inc_days=a.inc_days, dry_run=a.dry_run)
         print(("dry run: " if a.dry_run else "") + prune_summary(*result))
         return 0

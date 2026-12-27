@@ -856,9 +856,8 @@ def build(path, tree, out, *, for_check=False):
     bad = check(path)
     if bad:
         sys.exit(f"freeze {path.name} is not as frozen: {'; '.join(bad[:5])}")
-    env = dict(os.environ, TW_PACKS=str(path / "packs"))
+    env = dict(os.environ, TW_PACKS=str(path / "packs"), TW_LINK_PACKS="1")
     if for_check:
-        env["TW_LINK_PACKS"] = "1"
         env["TW_CHECK_BUILD"] = str(out)  # vite.config.ts lets an older freeze's map-only gaps through
     else:
         why = publishable_at(path)

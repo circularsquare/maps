@@ -494,7 +494,8 @@ class Publishable(Scratch):
         self.assertNotIn("vite-early-line", msg)
         self.assertEqual(json.loads((out / "frozen.json").read_text(encoding="utf-8")), {"check": True})
 
-    def test_only_a_check_build_tells_vite_so(self):
+    def test_every_build_links_its_packs_and_only_a_check_build_tells_vite_so(self):
+        """docs/orchestrator/publish.md "Publishing the game"."""
         path = self.frozen()
         tree = self._build_stubs(
             "import fs from 'node:fs';\n"
@@ -503,6 +504,7 @@ class Publishable(Scratch):
             "const out = process.argv[process.argv.indexOf('--outDir') + 1];\n"
             "const set = process.env.TW_CHECK_BUILD;\n"
             "console.error('check build: ' + (set === undefined ? 'no' : set === out ? 'yes' : set));\n"
+            "console.error('links: ' + process.env.TW_LINK_PACKS);\n"
             "process.exit(1);\n",
         )
         (tree / "trainworld/app/src/game").mkdir(parents=True, exist_ok=True)
@@ -510,8 +512,10 @@ class Publishable(Scratch):
             with mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()), \
                     self.assertRaises(SystemExit) as x:
                 os.environ.pop("TW_CHECK_BUILD", None)
+                os.environ.pop("TW_LINK_PACKS", None)
                 freeze.build(path, tree, self.r.p / "env-check/dist", for_check=for_check)
             self.assertIn(said, str(x.exception.code))
+            self.assertIn("links: 1", str(x.exception.code))
 
     def test_deploy_refuses_a_freeze_not_publishable(self):
         path = self.frozen(carried={"ang": {"name": "Angeles", "country": "PH", "status": "parked"}})

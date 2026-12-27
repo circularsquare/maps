@@ -78,6 +78,7 @@ import master_tests  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "release"))
 import builds as builds_table  # noqa: E402  T-3770: build id -> release
 sys.path.insert(0, os.path.join(HERE, "ops"))
+import disk  # noqa: E402
 import pack_integrity  # noqa: E402  T-5435: the zones against their packs, shared with snap8800.py and check_resources.py
 import freeze  # noqa: E402  on the path pack_integrity puts pipeline/ on
 
@@ -394,15 +395,6 @@ def build_stamp(dist):
     return b if isinstance(b, str) and re.fullmatch(r"[a-z0-9]{1,32}", b) else None
 
 
-def stamp_time(b):
-    """The time a build stamp was made (vite.config.ts: Date.now() in base 36), or None for a stamp that isn't one."""
-    try:
-        t = int(b, 36) / 1000
-    except ValueError:
-        return None
-    return t if 1.5e9 < t < 4e9 else None
-
-
 def published_builds(dest, stamp, now=None, key="builds"):
     """T-3707: the site's list of published builds with `stamp` first: the account server takes a score only from a
     build on it (shonei-server trainworld_builds.go). T-4570: the builds before it stay while they are under
@@ -416,7 +408,7 @@ def published_builds(dest, stamp, now=None, key="builds"):
     for b in old:
         if not isinstance(b, str) or b in out:
             continue
-        t = stamp_time(b)
+        t = builds_table.stamp_time(b)
         if len(out) < BUILDS_MIN or (t is not None and now - t < BUILDS_DAYS * 86400):
             out.append(b)
     return out[:BUILDS_MAX]
@@ -466,14 +458,24 @@ def record_release(dist, app, dry, channel):
 
 
 def record_upload(frozen, prefix):
+    """False only when the build has a freeze and it could not be recorded."""
     if not frozen:
         print(f"no freeze recorded for {prefix}: the next freezes compare with the previous publish")
-        return
+        return True
     try:
         freeze.mark_uploaded(frozen["freeze"], prefix)
     except (OSError, ValueError) as e:
         print(f"warning: uploaded {prefix} but could not record its freeze ({e}). Retry with "
               f"python -I trainworld/pipeline/freeze.py uploaded {frozen['stamp']} {prefix}")
+        return False
+    return True
+
+
+def drop_staged(prefix):
+    """The packed copy of an upload R2 has answered for (`--resume` packs it again)."""
+    folder = os.path.join(STAGE, prefix)
+    removed, freed = disk.remove_own(folder, disk.STAGED, MAPS)
+    print(f"   {folder}: " + (f"the upload's copy removed, {freed / 1e9:.1f} GB" if removed else "the upload's copy could not be removed"))
 
 
 def site_files(dist):
@@ -876,6 +878,7 @@ def main():
 
     packs = os.path.join(a.dist, "packs")
     dest = f"{REMOTE}/{data_v}"
+    recorded = False
     if not a.skip_data:
         print(f"\ndata -> {dest}")
         # T-2486: the top-level .bin go up packed, with no Content-Encoding (the game inflates them itself)
@@ -902,10 +905,12 @@ def main():
         if rc:
             sys.exit(f"rclone exited {rc}")
         if not a.dry_run:
-            record_upload(info["frozen"], data_v)
+            recorded = record_upload(info["frozen"], data_v)
 
     if not a.dry_run:
         require_data(data_v, a.channel)
+        if recorded:
+            drop_staged(data_v)
     print("\nwebsite")
     copy_site(a.dist, os.path.join(freeze.WEBSITE, *site_rel.split("/")), f"{PUBLIC}/{data_v}/", a.dry_run, a.channel)
     if a.channel == CHANNEL_LIVE:

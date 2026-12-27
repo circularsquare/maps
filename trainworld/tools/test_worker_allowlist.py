@@ -91,7 +91,7 @@ DENIED = [venv(c) for c in [
     "python trainworld/tools/country/cambodia_census.py",   # curl -o into data/raw
     "python -m pip list", "python -m trainworld.pipeline.world_run", "python -m trainworld.tools.deploy",
     "python -m ruff format trainworld/tools", "python -m ruff check -o trainworld/data/x trainworld/tools",
-    "node trainworld/tools/perf_bench.mjs prune --days 0", "node trainworld/tools/edit_bench.mjs --baseline",
+    "node trainworld/tools/edit_bench.mjs --baseline",
     "node trainworld/tools/fps_bench.mjs", "node trainworld/tools/convert_legacy_saves.mjs",
     "cargo test",
     # the T-5576 review: case, quotes, scripts that write packs or act outside the tree, 8800 spelled apart

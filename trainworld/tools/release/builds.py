@@ -6,6 +6,7 @@ nobody edits the file.
     label("mxxxxxx")   -> "after v0.4.2 (mxxxxxx)"   newer than every listed build is after the newest release
     label("dev")       -> "dev"
     live()             -> "v0.5.1.1"                 newest non-beta release, or None
+    before(id, table)  -> "my1szh8z"                 newest build of the non-beta release before the one id is in
 """
 import json
 import os
@@ -24,15 +25,34 @@ def load(path=FILE):
         return {}
 
 
-def live(path=FILE):
-    """Newest non-beta release label from builds.json, or None when missing, unreadable, or beta-only."""
-    rows = [
-        (int(bid, 36), rel.strip())
-        for bid, rel in load(path).items()
+def stamp_time(build):
+    """The time a build stamp was made (vite.config.ts: Date.now() in base 36), or None for a stamp that isn't one."""
+    try:
+        t = int(build, 36) / 1000
+    except ValueError:
+        return None
+    return t if 1.5e9 < t < 4e9 else None
+
+
+def _full_releases(builds):
+    """[(age order, id, release)] of the builds that are not betas."""
+    return [
+        (int(bid, 36), bid, rel.strip())
+        for bid, rel in builds.items()
         if isinstance(bid, str) and ID.fullmatch(bid)
         and isinstance(rel, str) and rel.strip() and not rel.strip().lower().endswith("beta")
     ]
-    return max(rows, key=lambda r: r[0])[1] if rows else None
+
+
+def live(path=FILE):
+    """Newest non-beta release label from builds.json, or None when missing, unreadable, or beta-only."""
+    return max(_full_releases(load(path)), default=(None, None, None))[2]
+
+
+def before(build, builds):
+    """KeyError or ValueError when `build` is not listed or no release came before its own."""
+    release = builds[build].strip()
+    return max(r for r in _full_releases(builds) if r[0] < int(build, 36) and r[2] != release)[1]
 
 
 def label(build, builds=None):

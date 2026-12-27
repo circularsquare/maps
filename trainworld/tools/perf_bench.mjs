@@ -27,7 +27,6 @@
 //   For run and compare, --saves also takes names in perfbench/saves/<name>.save or key=path items
 //   (unique keys of lowercase letters, digits and hyphens, excluding bench names). Full run records include riders
 //   by line id before the fixed edit. The ledger keeps only the summary.
-//   node trainworld/tools/perf_bench.mjs prune [--days 3]                           remove dists not used for that long (a build does it too; a new dist shares its unchanged files with the others by hard link)
 //   node trainworld/tools/perf_bench.mjs check-keys <key> ...                      validate custom save keys before building
 //   node trainworld/tools/perf_bench.mjs check [--label L]                          flags of the ledger's lines for L (default the last)
 //   node trainworld/tools/perf_bench.mjs published <label> <vX.Y.Z>                 after a publish: its lines become the reference
@@ -153,9 +152,7 @@ function withWasmLock(label, fn) {
 
 /** T-4425: a dist is its packs (hard links to data/, free) plus about 60 MB of built files. A new dist shares each file
  * it has in common with another dist (same path, same bytes: hashed asset names, fonts, flags, the sim WASM when the sim
- * did not change) as one hard link, and a dist not used for DIST_KEEP_DAYS is removed, which also releases the old pack
- * versions it held after a data rebuild replaced them. A run or compare touches its dist, so one in use is never old. */
-const DIST_KEEP_DAYS = 3;
+ * did not change) as one hard link. A run or compare touches its dist, so the daily cleanup (ops/disk.py) sees it in use. */
 const DISTS = join(HOME, 'dist');
 const sameFile = (a, b) => { const x = statSync(a), y = statSync(b); return x.ino === y.ino && x.dev === y.dev; };
 function distFiles(root, rel = '') {
@@ -189,20 +186,10 @@ function touchDist(dist) {
   const now = new Date();
   try { utimesSync(d, now, now); } catch { /* best effort */ }
 }
-function pruneDists(days = DIST_KEEP_DAYS) {
-  if (!existsSync(DISTS)) return;
-  for (const d of ls(DISTS)) {
-    const p = join(DISTS, d);
-    if (Date.now() - statSync(p).mtimeMs < days * 86400000) continue;
-    rmSync(p, { recursive: true, force: true });
-    console.log('removed ' + d + ', not used for ' + days + ' days');
-  }
-}
 
 /** A production build (shipped WASM profile, Vite) of a commit or of a tree's working copy, into HOME/dist/<label>. */
 function build(src, label) {
   const out = join(HOME, 'dist', label);
-  pruneDists();
   const sh = (c, a, o = {}) => { const r = spawnSync(c, a, { stdio: 'inherit', windowsHide: true, shell: process.platform === 'win32', ...o }); if (r.status !== 0) throw new Error(c + ' ' + a.join(' ') + ' failed (' + r.status + ')'); };
   let tree, temp = null, commit, wasm;
   if (existsSync(src) && statSync(src).isDirectory()) {
@@ -1048,7 +1035,6 @@ async function main() {
   if (cmd === 'check-keys') { args.slice(1).forEach(checkSaveKey); return; }
   refuseReferenceInTree((opt('baseline', false) && '--baseline') || ((cmd === 'published' || opt('published', false)) && 'published'));
   if (cmd === 'trend' || args.includes('--trend')) { trend(); return; }
-  if (cmd === 'prune') { pruneDists(Number(opt('days', DIST_KEEP_DAYS))); return; }
   if (cmd === 'build') {
     if (!pos[0]) throw new Error('build <commit | tree folder> [--label L]');
     build(pos[0], opt('label', basename(resolve(pos[0])).replace(/[^\w.-]/g, '').slice(0, 20) || 'build'));
