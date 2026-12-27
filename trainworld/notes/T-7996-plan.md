@@ -1,5 +1,8 @@
 # T-7996: under the next rules a station's upkeep follows its riders
 
+**Agreed while building (orchestrator, 12-27).** The rider part of a stop without a stretch of its own (a bus's way back, a stop just removed) is spread over the whole line in the profit view, as its fares are. The words are "boards or disembarks" and "boarding or disembarking" (docs/text-style.md), not "gets on or off"; the blueprint hover's second line starts "Underground:" if it then fits on one line. The doc part has its own heading, "Station upkeep by riders". The guess after an edit expects too few new riders, as on master: not part of this task.
+
+
 New modes, landing 14 (notes/T-7581-plan.md, "Upkeep by use"), second of three, after T-7983 (upkeep by country, on master). Written 12-27 by reading master f22d937a1, nothing run. Checked 12-27 (notes/T-7996-check.md): the simplest model; its fixes are folded in. After T-7930, on master.
 
 Hers, 12-24: station upkeep by riders is in ("ok sure"); its figures "seem ok"; the rider part follows a country's prices. Under the next rules only; published play charges and shows what it does today.
