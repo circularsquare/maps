@@ -108,7 +108,7 @@ Changelog: none now; it belongs to 0.6's item about train types.
 
 ## Size and order
 
-About 190 lines plus text, 80 min, Sonnet. After T-8001, which holds the text files. Beside T-8014, T-7998 and T-8009. With T-7964 it shares `applyInner`, `EditOp`, `ToClock` and `ClockClient`, and with T-7996 `cs`, at other lines (read in their trees 12-27): no real clash, but the overlap tool counts by item and refuses the start until those have landed.
+About 190 lines plus text, 80 min, Sonnet. After T-8001, which holds the text files. Beside T-8014, T-7998 and T-8009, not beside T-8016 (`restart`, `FromClock`, `ClockClient`, `ToolNotes`). With T-7964 it shares `applyInner`, `EditOp`, `ToClock` and `ClockClient`, and with T-7996 `cs`, at other lines (read in their trees 12-27): no real clash, but the overlap tool counts by item and refuses the start until those have landed.
 
 ## Test and run
 
