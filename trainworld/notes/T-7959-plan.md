@@ -94,7 +94,7 @@ Tests that count corners after a cut will change. List each with old and new; an
 
 - `trainworld/sim/src/track/heights.rs` (new)
 - `trainworld/sim/src/track/geom.rs#vertical#fit_capped#Pi`
-- `trainworld/sim/src/track/bridge.rs#hold_ramps#place_ramps#join_arcs#end_in_legs`
+- `trainworld/sim/src/track/bridge.rs#hold_ramps`
 - `trainworld/sim/src/track/lateral.rs#t5418_split_flip_concat_keep_the_profile`
 - `trainworld/sim/src/track/net.rs#EdgeData`
 - `trainworld/sim/src/track/net/store.rs#edge_vertices#fit_edge`
