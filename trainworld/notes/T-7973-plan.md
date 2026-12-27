@@ -1,5 +1,7 @@
 # T-7973: pointing at a platform is quick
 
+Calls made mid-build, 2026-12-26 (orchestrator): "goes nowhere" is kept as the line with the stop in each place, since filling the places in was about 30 G of 9506's 104. `stop_pick` takes `platform`, and a platform skips the station's `cut_off`, which its own already answers. `try_places` copies the hover's memory for waypoints too. The changelog line says "another platform of the same station", because the first pointing is as slow as before. Landing 1 leaves the goal open: landing 2 is notes/T-7973-plan-L2.md.
+
 Track lead, 12-26, from the code in tree t7778 (T-7778 in) and counts on its WASM. **Landing 1** below can be built as soon as T-7778 is on master: Claude Opus, about 90 min, half of it the reading in section 4. Landing 2 gets its plan from that reading. Nothing here touches T-7959's files.
 
 ## 1. What the counts say
