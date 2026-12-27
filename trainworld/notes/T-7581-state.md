@@ -65,7 +65,7 @@ brings each next landing with its plan, its check and its files.
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7995 to T-7998. The rest is checked.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7996 to T-7998. The rest is checked.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
