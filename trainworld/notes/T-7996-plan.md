@@ -75,7 +75,10 @@ Changelog: none, it is 0.6's text. The wiki's upkeep page changes with 0.6, when
 
 - `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/cost.rs#station_upkeep`, `trainworld/sim/src/app_tables.rs#*`
 - `trainworld/sim/src/track/wasm/money.rs#money_params#station_upkeep#port_upkeep`
-- `trainworld/sim/src/track/wasm/tests/`: `fleet_tests.rs`, `ground_tests.rs`, `inactive_tests.rs`, `bus_tests.rs`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`
+- `trainworld/sim/src/track/wasm/tests/ground_tests.rs`
+- `trainworld/sim/src/track/service/inactive_tests.rs`
+- `trainworld/sim/src/track/wasm/bus_tests.rs`
 - `trainworld/app/src/game/trackSpecs.ts`, `trainworld/app/src/game/trackKinds.ts`
 - `trainworld/app/src/workers/protocolState.ts#*`, `trainworld/app/src/workers/clockState.ts#*`
 - `trainworld/app/src/workers/clockWorked.ts#pay`, `trainworld/app/src/workers/clockMoney.ts#settle#unsettleAfter#regionLines`, `trainworld/app/src/workers/clockQueries.ts` (the `today` answer), `trainworld/app/src/workers/clockMoney.test.ts` (new)

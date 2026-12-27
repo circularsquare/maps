@@ -81,3 +81,12 @@ Rust tests and typecheck. One row more in the fleet table test, and one test tha
 **Done when** a rubber-tyred line can be drawn, constructed, run, saved and loaded under the next rules, its track can be told from regular track at a glance, and a page without them has the same buttons, prices and figures as master.
 
 Whether it is ever worth building beside a metro is landing 18's measurement. Real rubber-tyred lines in the real starts are landing 16's question.
+
+## Fixes from the check (T-7998-check.md, 12-27; they win over the text above)
+
+1. A fifth text falls back silently: `moneyTab.fleetName` shows "Boats" for `rubberCars` in a language that misses it. There are 16 message files, not 17.
+2. No new test function: extend `t4483_only_train_tram_and_high_speed_track_join_other_kinds` (params.rs) and `t7691_a_lines_type_follows_its_stops_and_pick` (fleet_tests.rs).
+3. fleets.ts uses `TYPE_FLEETS`; the return type of `load()` in ui.ts needs `rubberPlatform`.
+4. The shader's cap rule may cut the middle out of a loose track end: one picture of a loose end close up, and one of a planned piece zoomed out, where the dark middle may be hidden.
+5. The guessed numbers are marked as guesses in one comment in params.rs. Budget: app logic plus Rust tests.
+6. It starts after T-7996 has landed (params.rs, app_tables.rs, money.rs, fleet_tests.rs, trackSpecs.ts, the text files) and before T-7997.
