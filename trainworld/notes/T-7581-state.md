@@ -65,22 +65,22 @@ brings each next landing with its plan, its check and its files.
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Every plan below is written unless marked. All checked 12-27, fixes in; T-7883 also waits for question 2. T-7984 and T-7930 get a second check against landing 4's code.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7995, T-7996, T-7997. The rest is checked.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
-| on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7929 (landing 4 A) with T-7982 shorter ramps | | |
-| landing now | T-7927, then T-7928 (landing 4 B and C) | each other, in that order | the app tasks |
-| after T-7927 | T-7991 monorail cars counted as their own (notes/T-7991-plan.md, not checked yet) | T-7927 | T-7928, T-7930 |
-| after T-7928 | T-7984 the picker in the line panel | T-7928 | T-7930, T-7883 |
-| after T-7928 | T-7930 boats in the type table (notes/T-7930-plan.md) | T-7928 | T-7984 |
-| after T-7928 | T-7883 cable cars, stage 1 (notes/T-7883-plan.md) | T-7928; not at the same time as T-7930, both add rows in params.rs | T-7984 |
-| after those | landing 6 (measuring on two player saves), then 7 (new numbers) | T-7928, then her yes on the figures | the cable stages |
-| after 7 | upkeep: stations by riders, track by trains (landing 14, second and third) | landing 7 for the release; no plans yet | the cable stages |
-| later | rubber-tyred metro (11), maglev (12), cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
+| on master 12-27 | T-7979 monorail in the track bar, T-7980 its stations, T-7991 its cars, T-7983 upkeep by country, T-7981 the Modes window, T-7959 stored ramps, T-7982 shorter ramps, landing 4 whole (T-7929, T-7927, T-7928), T-7984 the picker in the line panel | | |
+| lands next | T-7930 boats in the type table | nothing | |
+| 1 | T-7995 the new train numbers measured on two player saves (landing 6, notes/T-7995-plan.md) | T-7930 | anything: it changes nothing on master |
+| 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | its check | T-7995 |
+| 3 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996, same files | T-7995 |
+| 4 | T-7998 rubber-tyred metro (landing 11): no plan yet, to be read against master with T-7930 in | T-7930 | T-7996 in the app, not in params.rs |
+| her yes | T-7883 cable cars, stage 1 (notes/T-7883-plan.md), on question 2, asked as a-2026-12-27-13 | her two rule rows | |
+| her yes | landing 7, the new numbers | T-7995's figures | |
+| later | maglev (12), cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
 | with 0.6 | T-7985 the offer to turn old lines into Metro | T-7984 | |
 
-So two builders fit from now on: one on the simulation (landing 4), one in the app (T-7991). After landing 4 it is again two: T-7984 in the app and T-7930 then T-7883 in the simulation.
+One builder at a time fits on the upkeep pair; the measurement runs beside it.
 Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()` (T-7979, T-7980), landing 15's first part (T-7981), landing 5 (T-7984), landing 14's first of three (T-7983); cable car stages 2 to 6 after T-7883. Landing 9 run 2 is almost empty: the Build tab already has bus and ferry icons, only an icon a size is left.
 Dropped: "upkeep worked out in one place". The app already does that.
 
@@ -88,7 +88,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-Question 2 above, then plans for landing 14's second and third parts. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+T-7998's plan once T-7930 is in, then maglev's. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.
