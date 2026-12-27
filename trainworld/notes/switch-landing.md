@@ -11,7 +11,7 @@ Who: the landing agent may commit only through `finish`. Steps marked **(orch)**
 ## 1. Before
 
 **The tree.** All of these, else don't start:
-- T-7842 landing 3 finished: `notes/T-7842.md` in the tree still ends "Not yet: `agent_cargo.py test`, the game run, the two screenshots, gates, ruff, pipeline tests, held saves". `finish` refuses while a note or report says not done, or while the builder still runs.
+- T-7842 landing 3 is finished (12-27 03:00: review PASS, full run 1,765, 501 pipeline tests, held saves 0 failures; its note says so). A copy of the tree's state: artifacts/trainworld/scratch/t7842/landing3.
 - **Solve work** (notes/T-7600-plan.md, "Done when" 5: New York, Tokyo, Saudi Arabia, `demand_mem.exe` with `TW_GAME_JSON=$T/trainworld/app/src/game`). No result found. Over 15% more served zone pairs in any set: stop and ask. That note says rows/5-final; use the tree's own files (6-abroad).
 - **The home refit** (notes/T-7600-joint.md step 5, numbers L and W). No record found. The orchestrator says whether it is done or not needed. If it moves L or W, the rows, the border numbers and every expected hash below change.
 - The counts of section 6 "T-7842" are **dropped** (orchestrator, 12-27): the third weight was counted on the players' build on 12-26 (+0.86 G typical, +56 G big, accepted), and landing 2's old numbers equal the bit in the tree. No "without" build is made.
@@ -105,3 +105,14 @@ Close: T-7790, T-7933, T-7939, T-7940, T-7955, T-7796, T-7842. Items from the tr
 - T-7955 has none.
 
 Later: **T-7840** (holiday visitors arrive at the hotels inside a zone; its plan uses `Rule.rt`, which the switch removed, so the plan needs a fix first), **T-6730 landing G** (tools follow the new rule, about 20 min), T-7581 landing 19 (compares against the kept build), T-7920 (was waiting for this tree). T-6730, T-7600, T-6846 and T-7797 stay open for what is left of them.
+
+## 8. Corrections from the landing agent's reading (12-27 03:10; they win over the text above)
+1. **Players' figures.** "Before": `agent_cargo.py figures --player typical --rounds 3 --lines <csv>` on master, any time before step 6; "after": the same with `--tree t7790` once step 4 is done and before step 5, while the tree still has the new rows. Then `big`, if its time allows: a "before" for it is made first and timed.
+2. **Step 6 starts only when step 3 has ended.** It writes fit.json at the very end and reads master's files while it runs; stopped early, all of it is lost.
+3. **Step 5's dry run gets step 6's two variables too** (TW_REGISTRY and TW_ROWS, full paths). It is the real test of the tree with the old rows.
+4. The dry run and the finish each ask Neon about all seven tasks. A refusal the second time comes before the merge: master is untouched, stop and report.
+5. The smoke runs with `TW_CORES_WANT=4`, not `TW_CORES=4`, which skips the core ledger.
+6. Step 3's core claim needs a running job's pid: start the job, then claim at once.
+7. Step 4 takes 8 to 11 minutes more on a busy computer.
+8. The landing agent opens the merge window just before step 5, for 120 minutes. The world queue is empty with its runner off (world data, 02:48): only look, nothing to pause.
+9. Variables don't carry over between commands: write full paths.
