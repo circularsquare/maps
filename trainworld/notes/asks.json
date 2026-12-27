@@ -5,5 +5,21 @@
     "text": "Test: on 8800, open the North America save, Line 8, Edit stops. Take Broomhill off and add it back: the line should run. Then with only The Shore, add Lorne: about 1.6 km, no detour (with Auto-build off it offers 2 crossovers, and Build crossovers should build them).",
     "since": "2026-12-27",
     "by": "track-lead"
+  },
+  {
+    "id": "a-2026-12-27-23",
+    "title": "Ireland's \"Border\" (Donegal to Monaghan) and \"Mid-East\" (Louth,",
+    "text": "Ask Anita: Ireland's \"Border\" (Donegal to Monaghan) and \"Mid-East\" (Louth, Meath, Kildare, Wicklow) have no main city. Are their biggest towns, Letterkenny and Drogheda, fine as names, or would you rather have \"Donegal\" and keep \"Mid-East\"? I'd use the towns. (from r-7a9654c8 T-8027, report)",
+    "since": "2026-12-27",
+    "by": "Plan T-8027 everyday place names",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-27-25",
+    "title": "Remove the old program that starts Claude builders?",
+    "text": "We have an older program that starts Claude builders by itself, outside a session. You kept it on December 9 as a fallback when builders moved into the sessions. It ran 10 times since December 13, last on December 22, against about 390 builders started the new way. Removing it takes out about 780 lines. What we lose: a Claude builder that keeps going after its session closes, and your Neon orchestrator in Antigravity couldn't start Claude builders. The builders' permission rules stay as they are. I'd remove it. OK?",
+    "since": "2026-12-27",
+    "by": "orch15",
+    "role": "main"
   }
 ]
