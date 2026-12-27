@@ -109,10 +109,6 @@ Landing 1 (Opus or Astra, about an hour with its run; a wrong condition fails wi
 - `trainworld/app/src/game/cityBubbles.test.ts#*`, `trainworld/app/src/map/demandLayers.test.ts#*`
 - `trainworld/docs/demand-runtime.md`, `trainworld/docs/ui-demand-views.md`, `trainworld/changelog/next.json`
 
-Landing 2 (Sonnet, about 40 minutes; no file in common with landing 1, either can go first):
-- `trainworld/app/src/ui/StatusTag.tsx#StatusTag`, `trainworld/app/src/ui/BusyTag.tsx#BusyTag`, `trainworld/app/src/ui/BasemapNote.tsx#basemapNoteShown`
-- `trainworld/app/src/ui/LoadingScreen.tsx#loadingCardShown`, `trainworld/app/src/game/loading.ts#loadingHeld` (the function moves beside it)
-- `trainworld/app/src/map/zoneLoading.ts#startZoneLoading`, `trainworld/app/src/game/lineFigures.ts#startLineFigures`
-- `trainworld/docs/ui-panels.md`
+Landing 2 is its own task, T-7945 (notes/T-7945-plan.md has its files); no file in common, either can go first.
 
 T-7920 also edits demandViews.ts, cityBubbles.test.ts, demand-runtime.md and loading.ts (other functions): one after the other, any order.
