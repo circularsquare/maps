@@ -241,9 +241,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8041 [P2] {L:small-fixes} A station placed on a Y beside another joins it
   - Context: On a Y next to an existing station, a click makes two stations: one leg joins the station beside, the other gets a new one. join_target (across.rs, station ops) counts only Place::Join, not Place::Beside. docs/track-and-service.md says the new platforms join that station. Found by T-7827 (its notes, WedgeBeside). Also on master, without a Y: a click over two of three parallel tracks can give a planned station the name of a built one beside the third. Plan: notes/T-8041-plan.md.
   - Goal: Both legs join the station beside, and the hover shows it
-- T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so
+- T-8049 [P2] {L:small-fixes} A page whose own scripts don't load says so (taking, 2026-12-27, agent t8049)
   - Context: Found by T-7937 (12-27): if the connection drops while the page's scripts load, main.ts never runs and the page stays blank for good. Needs a small separate script that reloads once, then shows a message with a reload button (new player string, drafted for Anita).
   - Goal: A start whose scripts fail to load reloads once by itself, and says what happened if that fails too
+- T-8051 [P2] {L:small-fixes} A line 0.5.2 sent round takes its short way
+  - Context: T-7906 keeps lines on course when a track goes one way, but a save where 0.5.2 already sent a line round (5.1 km for 1.7) opens with the detour, and setting the track both ways doesn't mend it; re-adding the stop does. Saves: artifacts/trainworld/scratch/r0521/oneway-052.save, oneway2-052.save. First: should a load mend it, or an edit there?
+  - Goal: A line on such a detour takes the short way after an edit there, or the decision not to is written down
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
