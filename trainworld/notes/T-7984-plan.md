@@ -72,7 +72,7 @@ About 150 lines plus translations, 50 minutes. Sonnet.
 
 **Done when** each of the four can be picked and undone on a line under the next rules, a metro never has more than 12 cars, and published play shows Normal and High speed as before.
 
-## Fixes from the second check (T-7984-check2.md, 12-27; they win over the text above)
+## Fixes from the second check (T-7984-check.md, 12-27; they win over the text above)
 
 1. The 15 other languages get the new options `monorail`, `metro` and `intercity` in `lineInspector.sub` and `lineInspector.brokenSub` too, beside the renamed `highSpeed`; checks/i18n.mjs refuses a language that lacks one. Run it.
 2. "Metro trains have up to 12 cars" shows only where the type is the limit and the track kind would allow more: `typeCap < Math.floor(maxM / CAR_M) && platCap >= typeCap`. Else today's "The 400 m platform at X fits 20 cars" would go from ordinary lines. The offer of longer platforms stops at the smaller of the two.
