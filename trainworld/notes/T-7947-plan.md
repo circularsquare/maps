@@ -65,6 +65,8 @@ Trees made before it keep their own copy of `agent_cargo.py` and go on as now; w
 - `agent-tree.mjs`: everything from `seedRoot` to `maybeWarmSeed`, and `warm-seed`. `disk.py#_seed_available`. `_seed` in `park.mjs`, `worktrees.py` and `board/build.py`. `warm-seed` in `AGENT_CARGO_REFUSED`. The tests of all of these.
 - Parking in `park.mjs` stays for step 4's builds and old trees.
 
+**Left for after t7790 lands** (orchestrator, 12-26: that tree holds both files): `warm-seed` leaves `AGENT_CARGO_REFUSED` in worker_allowlist.py, with its test. Until then the word refuses a command that no longer exists, which harms nothing. Don't edit those two files.
+
 ## Production files
 - `trainworld/tools/agent_cargo.py#*`
 - `trainworld/tools/test_agent_cargo.py`
@@ -73,8 +75,6 @@ Trees made before it keep their own copy of `agent_cargo.py` and go on as now; w
 - `trainworld/checks/park.mjs#parkVerdict`
 - `trainworld/checks/park.test.mjs`
 - `trainworld/tools/twpaths.py#writable`
-- `trainworld/tools/worker_allowlist.py#AGENT_CARGO_REFUSED`
-- `trainworld/tools/test_worker_allowlist.py`
 - `trainworld/tools/test_codex_agent.py`
 - `trainworld/tools/ops/disk.py#rust#_seed_available`
 - `trainworld/tools/ops/test_disk.py`
