@@ -57,10 +57,10 @@ impl TrackApi {
         }
         let mut prefer = None;
         if let Some(k) = replace {
-            if k as usize >= d.vias.len() {
+            if k as usize >= d.circuit.vias().len() {
                 return self.refuse(Issue::LinePath { line: id });
             }
-            let old = d.vias.remove(k as usize);
+            let old = d.circuit.update_vias(|vias| vias.remove(k as usize));
             prefer = Some((old.run, old.hop_idx));
         }
         // The save's decimetre grid keeps the waypoint in place across a load.
@@ -91,7 +91,7 @@ impl TrackApi {
             Some(ViaSlot::Full) => return self.refuse(Issue::ViaFull { line: id }),
             Some(ViaSlot::WrongWay) => return self.refuse(Issue::OneWayReach { line: id }),
             Some(ViaSlot::Unrouted((pos, v))) => {
-                d.vias.insert(pos, v);
+                d.circuit.update_vias(|vias| vias.insert(pos, v));
                 return self.commit_unrouted(id, &d, vec![], Add);
             }
             Some(ViaSlot::Trip(pick)) => pick,
@@ -120,7 +120,7 @@ impl TrackApi {
         if let Some(runs) = &pick.runs {
             d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, runs.clone());
             // Moving the ends can change the waypoint's run and hop.
-            if let Some(v) = d.vias.iter().find(|v| (v.piece, v.key, v.s) == (via.piece, via.key, via.s)) {
+            if let Some(v) = d.circuit.vias().iter().find(|v| (v.piece, v.key, v.s) == (via.piece, via.key, via.s)) {
                 via = *v;
             }
             let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d.clone(), vec![], false, crossovers::EditKind::Add, None));
@@ -136,11 +136,11 @@ impl TrackApi {
     /// stops and the waypoints left (where that finds no route its path stays). One undoable edit.
     pub fn drop_line_via(&mut self, id: u32, k: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if k as usize >= d.vias.len() {
+        if k as usize >= d.circuit.vias().len() {
             return self.refuse(Issue::LinePath { line: id });
         }
         if self.row_back(id, crate::track::world::LineClick::ViaOut(k as usize)) { return 0; }
-        d.vias.remove(k as usize);
+        d.circuit.update_vias(|vias| vias.remove(k as usize));
         let from = self.w.net.edit_from(id);
         if let Some(cy) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))
             .filter(|cy|!cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_none())))
@@ -157,9 +157,9 @@ impl TrackApi {
     pub fn line_vias(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
         let own = net.line_run_stops(id);
-        let d = net.line_data(id).filter(|d| !d.vias.is_empty());
+        let d = net.line_data(id).filter(|d| !d.circuit.vias().is_empty());
         d.iter()
-            .flat_map(|d| d.vias.iter().map(move |v| (d, v)))
+            .flat_map(|d| d.circuit.vias().iter().map(move |v| (d, v)))
             .enumerate()
             .filter_map(|(k, (d, v))| {
                 let slot = net.edge_ok(v.piece).then(|| net.edge_recs[v.piece as usize].slot_of(v.key)).flatten()?;
@@ -191,7 +191,7 @@ fn asked_hop(net: &Network, d: &LineData, own: &[u32], v: Via, (run, at, pair): 
     let Some(pair) = pair else {
         return if d.exact { (k < hops).then_some((at, Some(at))) } else { row(k).and_then(|hop| row_hop(k, hop)) };
     };
-    let serves = |i: usize| d.runs[usize::from(run)].get(i).map(|s| s.serves);
+    let serves = |i: usize| d.circuit.runs()[usize::from(run)].get(i).map(|s| s.serves);
     let named = |i: usize| (own[i], own[i + 1]) == pair || (serves(i), serves(i + 1)) == (Some(pair.0), Some(pair.1));
     let own_hop = || (0..hops).filter(|&i| named(i)).min_by_key(|&i| i.abs_diff(k)).map(|i| (i as u32, d.exact.then_some(i as u32)));
     let listed = || (0..rows.len()).filter(|&i| row(i) == Some(pair)).min_by_key(|&i| i.abs_diff(k)).and_then(|k| row_hop(k, pair));
@@ -267,7 +267,7 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(u8, u32)>
     // (a row's waypoints can be only some of its hop's)
     let insert = match (insert, after, asked) {
         (Some(j), Some((run, ..)), Some((hop, gap))) => {
-            let held = d.vias.iter().filter(|x| x.run == run && x.hop_idx == hop);
+            let held = d.circuit.vias().iter().filter(|x| x.run == run && x.hop_idx == hop);
             let shown: Vec<usize> = held.enumerate().filter(|x| gap.is_some() && net.via_gap(d, x.1) == gap).map(|x| x.0).collect();
             let Some(&at) = shown.get((j as usize).saturating_sub(1)) else { return None };
             Some(at as u32 + j.min(1))
@@ -306,7 +306,7 @@ fn via_places(
     let mut full = false;
     let mut places = vec![];
     for (run, hop_idx, hop) in hops {
-        let held: Vec<usize> = d.vias.iter().enumerate().filter(|x| x.1.run == run && x.1.hop_idx == hop_idx).map(|x| x.0).collect();
+        let held: Vec<usize> = d.circuit.vias().iter().enumerate().filter(|x| x.1.run == run && x.1.hop_idx == hop_idx).map(|x| x.0).collect();
         if insert.is_some_and(|j| held.is_empty() || j as usize > held.len()) {
             continue;
         }
@@ -315,7 +315,7 @@ fn via_places(
             continue;
         }
         for j in (0..=held.len()).filter(|&j| insert.is_none_or(|slot| slot as usize == j)) {
-            let pos = held.get(j).copied().unwrap_or_else(|| held.last().map_or(d.vias.len(), |&h| h + 1));
+            let pos = held.get(j).copied().unwrap_or_else(|| held.last().map_or(d.circuit.vias().len(), |&h| h + 1));
             let place = (pos, Via { hop, hop_idx, run, ..v });
             if !left_out.contains(&place) {
                 places.push(place);
@@ -327,7 +327,7 @@ fn via_places(
 
 fn with_via(d: &LineData, (pos, placed): (usize, Via)) -> LineData {
     let mut cand = d.clone();
-    cand.vias.insert(pos, placed);
+    cand.circuit.update_vias(|vias| vias.insert(pos, placed));
     cand
 }
 

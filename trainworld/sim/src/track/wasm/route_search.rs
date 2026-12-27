@@ -113,15 +113,16 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
     let mut d = net.line_data(line)?;
     let closing = !closed(&d.stops);
     // Both of the open line's runs supply platform choices for the first lap.
-    let old = std::mem::take(&mut d.runs);
-    d.runs = crate::track::runs::autofill(net, &old, &t.stops, true, crate::track::runs::PathHint::Stops(&t.lap));
+    let old = d.circuit.runs().clone();
+    d.circuit.set_runs(crate::track::runs::autofill(net, &old, &t.stops, true, crate::track::runs::PathHint::Stops(&t.lap)));
     if !d.one_way {
-        d.runs[1] = crate::track::runs::return_lap(net, &d.runs[0], &old.concat(), &t.lap);
+        let lap = crate::track::runs::return_lap(net, &d.circuit.runs()[0], &old.concat(), &t.lap);
+        d.circuit.update_runs(|runs| runs[1] = lap);
     }
     d.path = t.lap.clone();
     d.loop_kind = kind;
     d.back = None;
-    if !d.one_way && d.runs[1].is_empty() && !super::lines::single_lap(net, &mut d) {
+    if !d.one_way && d.circuit.runs()[1].is_empty() && !super::lines::single_lap(net, &mut d) {
         return None;
     }
     if closing {
@@ -175,7 +176,7 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         if !cur.balloon() {
             return vec![];
         }
-        let fwd = crate::track::runs::run_nodes(&cur.runs, stops, 0);
+        let fwd = crate::track::runs::run_nodes(cur.circuit.runs(), stops, 0);
         let n = fwd.len();
         let sn = net.stop_nodes_for(path, &own[0]);
         let Some((at, _)) = net.match_rows(&sn.nodes, &fwd, &net.line_stands(line), &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr) else {
@@ -217,9 +218,9 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         accept(new, lap, end_stops[branch])
     };
 
-    let fwd_nodes = crate::track::runs::run_nodes(&cur.runs, stops, 0);
+    let fwd_nodes = crate::track::runs::run_nodes(cur.circuit.runs(), stops, 0);
     let real_back = stored_back(&cur);
-    let r1_in_order = if real_back.is_some() { crate::track::runs::run_nodes(&cur.runs, stops, 1) } else { fwd_nodes.clone() };
+    let r1_in_order = if real_back.is_some() { crate::track::runs::run_nodes(cur.circuit.runs(), stops, 1) } else { fwd_nodes.clone() };
     let back_stops: Vec<u32> = real_back.map_or_else(|| fwd_nodes.iter().rev().copied().collect(), |b| b.stops.clone());
     let back_path = net.return_path(stops, path, real_back.map(|b| b.path.as_slice()));
     let fwd_rev: Vec<u32> = fwd_nodes.iter().rev().copied().collect();
@@ -337,8 +338,8 @@ pub(super) fn stop_spread(net: &Network, d: &LineData, rules: StopRules) -> f64 
         return 0.0;
     }
     let sn = net.stop_nodes_for(path, &crate::track::net::run_stop_nodes(d)[0]);
-    let rows = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
-    let Some((at, _)) = net.match_rows(&sn.nodes, &rows, &crate::track::runs::both_stands(&d.runs, d.one_way), &net.stop_turns(&sn, path), rules, &sn.arr) else { return f64::INFINITY };
+    let rows = crate::track::runs::run_nodes(d.circuit.runs(), &d.stops, 0);
+    let Some((at, _)) = net.match_rows(&sn.nodes, &rows, &crate::track::runs::both_stands(d.circuit.runs(), d.one_way), &net.stop_turns(&sn, path), rules, &sn.arr) else { return f64::INFINITY };
     let n = at.len() as f64;
     at.iter().enumerate().map(|(i, &k)| sn.off[k] * (2.0 * i as f64 - n + 1.0)).sum()
 }

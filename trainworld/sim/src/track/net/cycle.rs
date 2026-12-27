@@ -57,20 +57,20 @@ use propose::{CandStep, MidPieces};
 
 /// Whether line `d` runs once (a closed loop that is one-way, with no run 1).
 pub fn line_runs_once(d: &LineData) -> bool {
-    exact_closed(&d.runs[0]) && d.one_way
+    exact_closed(&d.circuit.runs()[0]) && d.one_way
 }
 
 /// The stops line `d` makes (the one answer to "which stops does this line make"):
 /// run 0, and run 1 unless `line_runs_once(d)`.
 pub fn made(d: &LineData) -> [&[RunStop]; 2] {
-    [&d.runs[0], if line_runs_once(d) { &[] } else { &d.runs[1] }]
+    [&d.circuit.runs()[0], if line_runs_once(d) { &[] } else { &d.circuit.runs()[1] }]
 }
 
 /// The nodes each run itself stops at, in its order, which its reversals are found with (R27), by the router and every
 /// reader of its path. The line's rows (`run_nodes`, `RoutedBack::stops`) also list stops only the other run makes.
 /// Run 1 is empty when a loop runs once (`line_runs_once`) and run 0 reversed on a loop with no run 1.
 pub fn run_stop_nodes(d: &LineData) -> [Vec<u32>; 2] {
-    stop_nodes_of(&d.runs, d.one_way)
+    stop_nodes_of(d.circuit.runs(), d.one_way)
 }
 
 pub(in crate::track) fn stop_nodes_of(runs: &Runs, one_way: bool) -> [Vec<u32>; 2] {
@@ -123,7 +123,7 @@ impl EditFrom {
     /// The track the line edited into `d` is routed on: built track first while it was running, unless the player set
     /// something not built yet, which leaves no built way to look for.
     pub fn see(&self, net: &Network, d: &LineData) -> LineView<'_> {
-        self.see_stops(net, &d.runs, &d.stops, &d.vias)
+        self.see_stops(net, d.circuit.runs(), &d.stops, d.circuit.vias())
     }
 
     /// `see` for the parts of a line the player sets; `stops` counts where `runs` names none yet.
@@ -159,10 +159,10 @@ impl CycleInput {
     /// Line `id` running `d`: each run's stops as its runs name them. Bus and ferry lines have no cycle.
     pub fn of<'v>(net: &Network, id: u32, d: &LineData, view: impl Into<LineView<'v>>) -> Option<CycleInput> {
         let LineView { view, own } = view.into();
-        if d.bus.is_some() || d.ferry.is_some() || d.runs[0].len() < 2 {
+        if d.bus.is_some() || d.ferry.is_some() || d.circuit.runs()[0].len() < 2 {
             return None;
         }
-        let is_loop = exact_closed(&d.runs[0]);
+        let is_loop = exact_closed(&d.circuit.runs()[0]);
         let mode = match if is_loop { d.loop_kind } else { LoopKind::None } {
             LoopKind::Balloon => LapMode::Balloon,
             LoopKind::Circle => LapMode::Circle,
@@ -182,7 +182,7 @@ impl CycleInput {
         } else {
             false
         };
-        let ex1 = if one_way || (is_loop && d.runs[1].is_empty()) {
+        let ex1 = if one_way || (is_loop && d.circuit.runs()[1].is_empty()) {
             vec![]
         } else if r1.len() < 2 {
             return None;
@@ -190,12 +190,12 @@ impl CycleInput {
             if !is_loop && (r0.last() != r1.first() || r0.first() != r1.last()) {
                 return None;
             }
-            d.runs[1].clone()
+            d.circuit.runs()[1].clone()
         };
         let runs = [r0, r1];
-        let vias = [0, 1].map(|r| net.cycle_vias(&runs[r], &d.vias, r));
+        let vias = [0, 1].map(|r| net.cycle_vias(&runs[r], d.circuit.vias(), r));
         let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
-        let mut exact = [d.runs[0].clone(), ex1];
+        let mut exact = [d.circuit.runs()[0].clone(), ex1];
         crate::track::runs::share_ends(&mut exact, if is_loop { d.loop_kind } else { LoopKind::None });
         // (an edit not laid yet can still list in `d.stops` those it had before)
         let stops = d.stations(net, &exact);
@@ -218,12 +218,12 @@ impl CycleInput {
 
     /// `of`, with runs filled from `d.stops` where `d` names none yet (an edit sent as stops alone).
     pub fn filled<'v>(net: &Network, id: u32, d: &LineData, view: impl Into<LineView<'v>>) -> Option<CycleInput> {
-        if !d.runs[0].is_empty() || d.stops.len() < 2 {
+        if !d.circuit.runs()[0].is_empty() || d.stops.len() < 2 {
             return Self::of(net, id, d, view);
         }
         let view = view.into();
         let mut d = d.clone();
-        d.runs = crate::track::runs::autofill(net, &d.runs, &d.stops, d.one_way, crate::track::runs::PathHint::Search(view));
+        d.circuit.set_runs(crate::track::runs::autofill(net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view)));
         Self::of(net, id, &d, view)
     }
 
@@ -260,41 +260,41 @@ impl CycleInput {
     /// Auto stops, `d.path` and views) and build the stored return when run 1 is non-empty and the runs join
     /// (`runs_gap` None). The ends stay as searched: a trial's price is the search's, with its wait at each end.
     pub(crate) fn settle_runs(net: &Network, l: u32, d: &mut LineData, mut runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
-        let is_loop = exact_closed(&d.runs[0]);
+        let is_loop = exact_closed(&d.circuit.runs()[0]);
         if is_loop && d.loop_kind == LoopKind::None && !runs[0].is_empty() && net.cycle_gap(&[&runs[0]]).is_none() {
             d.path = runs[0].clone();
             d.back = Some(RoutedBack { stops: vec![], path: runs[1].clone() });
             d.sync_stops(net);
             if let Some((stops, path)) = net.branch_end(d) {
-                if d.runs[0].len() == stops.len() && d.runs[0].len() >= 3 {
-                    if let Some(i) = d.runs[0][..d.runs[0].len() - 1].iter().position(|s| s.serves == stops[0]) {
-                        let n = d.runs[0].len();
-                        let mut rot: Vec<RunStop> = d.runs[0][i..n - 1].iter().chain(&d.runs[0][..i]).copied().collect();
-                        rot.push(d.runs[0][i]);
-                        d.runs[0] = rot;
+                if d.circuit.runs()[0].len() == stops.len() && d.circuit.runs()[0].len() >= 3 {
+                    if let Some(i) = d.circuit.runs()[0][..d.circuit.runs()[0].len() - 1].iter().position(|s| s.serves == stops[0]) {
+                        let n = d.circuit.runs()[0].len();
+                        let mut rot: Vec<RunStop> = d.circuit.runs()[0][i..n - 1].iter().chain(&d.circuit.runs()[0][..i]).copied().collect();
+                        rot.push(d.circuit.runs()[0][i]);
+                        d.circuit.update_runs(|runs| runs[0] = rot);
                     }
                 }
                 runs[0] = path;
                 d.loop_kind = LoopKind::Balloon;
             } else {
-                let nodes: Vec<u32> = d.runs[0].iter().map(|s| s.node).collect();
+                let nodes: Vec<u32> = d.circuit.runs()[0].iter().map(|s| s.node).collect();
                 d.loop_kind = net.lap_kind(&nodes, &runs[0]);
             }
         }
         let balloon = is_loop && d.balloon();
         if is_loop {
-            let ins = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]], balloon);
+            let ins = crate::track::runs::run_ins(d.circuit.runs(), [&runs[0], &runs[1]], balloon);
             for (r, path) in runs.iter().enumerate().filter(|(_, path)| !path.is_empty()) {
                 // A circle's first copy comes from where its lap leaves, not a player pick.
                 if !balloon {
-                    if let Some(f) = d.runs[r].first_mut() {
+                    if let Some(f) = d.circuit.run_mut(r).first_mut() {
                         (f.side, f.place) = (crate::track::net::EXACT_ONLY, None);
                     }
                 }
-                net.fill_first_exact_stop(&mut d.runs[r], ins[r].map(|(_, p)| p), path);
+                net.fill_first_exact_stop(d.circuit.run_mut(r), ins[r].map(|(_, p)| p), path);
             }
         }
-        crate::track::runs::settle_auto(net, &mut d.runs, &runs, balloon, d.exact, &d.vias);
+        d.circuit.settle_auto(net, &runs, balloon, d.exact);
         let [r0, r1] = runs;
         // Both runs' paths are on the line before its order is worked out, so the waypoints of both move with it.
         d.path = r0;
@@ -375,7 +375,7 @@ impl CycleInput {
 
     /// `on_track` with its cycle found (`route`).
     pub(crate) fn put_on(net: &Network, l: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> bool {
-        let is_loop = exact_closed(&d.runs[0]);
+        let is_loop = exact_closed(&d.circuit.runs()[0]);
         if runs[0].is_empty() || !is_loop && (runs[1].is_empty() || net.runs_gap(false, [&runs[0], &runs[1]]).is_some()) {
             return false;
         }

@@ -450,7 +450,7 @@ impl TrackWorld {
             }
             let Some(mut d) = net.line_data(l) else { continue };
             if vias_gone {
-                d.vias.retain(|v| net.via_live(v));
+                d.circuit.update_vias(|vias| vias.retain(|v| net.via_live(v)));
             }
             if clear {
                 d.path.clear();

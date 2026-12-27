@@ -44,7 +44,7 @@ impl LineData {
         let Self {
             name: _, symbol: _, colour: _, stops: _, path: _, tph: _, trains: _, auto: _,
             cars: _, pick: _, bus: _, ferry: _, group: _, group_name: _, group_look: _, outer: _, day: _, only: _,
-            one_way: _, loop_kind: _, limit: _, weekend: _, rows: _, x: _, fare_dist: _, exact: _, runs: _, vias: _,
+            one_way: _, loop_kind: _, limit: _, weekend: _, rows: _, x: _, fare_dist: _, exact: _, circuit: _,
             xo_drops: _, back: _,
         } = self;
         self.day = 0;
@@ -552,22 +552,22 @@ impl Network {
                 // Populate `runs` via `autofill` if a legacy test/builder sets `stops` without touching `runs`.
                 let hint = crate::track::runs::PathHint::Search(super::View::Planned.into());
                 if old.is_none() && !d.stops.is_empty() {
-                    let empty = d.runs[0].is_empty() && d.runs[1].is_empty();
+                    let empty = d.circuit.runs()[0].is_empty() && d.circuit.runs()[1].is_empty();
                     let stale_clone = !d.exact
-                        && !crate::track::runs::any_pinned(&d.runs)
-                        && d.runs[0].iter().map(|s| s.serves).ne(d.stops.iter().copied());
+                        && !crate::track::runs::any_pinned(d.circuit.runs())
+                        && d.circuit.runs()[0].iter().map(|s| s.serves).ne(d.stops.iter().copied());
                     if empty || stale_clone {
-                        d.runs = crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, hint);
+                        d.circuit.set_runs(crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, hint));
                     }
                 } else if let Some(o) = &old {
-                    if d.runs == o.runs && d.stops != o.stops {
-                        d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way, hint);
+                    if d.circuit.runs() == o.circuit.runs() && d.stops != o.stops {
+                        d.circuit.set_runs(crate::track::runs::autofill(self, d.circuit.runs(), &d.stops, d.one_way, hint));
                     }
                 }
                 d.sync_stops(self);
                 let balloon = d.balloon();
-                if d.exact && crate::track::runs::fill_exact_blanks(self, &mut d.runs, balloon) {
-                    crate::track::runs::share_ends(&mut d.runs, d.loop_kind);
+                if d.exact && d.circuit.update_runs(|runs| crate::track::runs::fill_exact_blanks(self, runs, balloon)) {
+                        d.circuit.update_runs(|runs| crate::track::runs::share_ends(runs, d.loop_kind));
                 }
                 self.place_vias(d);
             }
@@ -591,7 +591,7 @@ impl Network {
                 let is_rail = d.bus.is_none() && d.ferry.is_none();
                 let kind = if is_rail && stops_closed(&d.stops) { d.loop_kind } else { LoopKind::None };
                 if is_rail && super::line_runs_once(&d) {
-                    d.runs[1].clear();
+                    d.circuit.update_runs(|runs| runs[1].clear());
                     d.back = None;
                 }
                 if d.tph.iter().chain(&d.x.tph).any(|t| !t.is_finite() || *t < 0.0) || (d.rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(d.rows as usize))) {
@@ -612,7 +612,7 @@ impl Network {
                 self.line_symbol[i] = d.symbol;
                 self.line_colour[i] = d.colour;
                 let is_exact = d.exact && is_rail;
-                let all: Vec<u32> = if is_rail { crate::track::runs::all_nodes(&d.runs) } else { d.stops.clone() };
+                let all: Vec<u32> = if is_rail { crate::track::runs::all_nodes(d.circuit.runs()) } else { d.stops.clone() };
                 self.line_stops[i] = self.stops.replace(self.line_stops[i], &d.stops);
                 self.line_path[i] = self.paths.replace(self.line_path[i], &d.path);
                 self.line_trains[i] = d.trains;
@@ -622,8 +622,7 @@ impl Network {
                 self.line_cars[i] = d.cars;
                 self.line_pick[i] = d.pick;
                 self.line_exact[i] = is_exact;
-                self.line_runs[i] = if is_rail { d.runs } else { [vec![], vec![]] };
-                self.line_vias[i] = if !is_rail { vec![] } else { d.vias };
+                self.line_circuit[i] = if is_rail { d.circuit } else { Default::default() };
                 self.line_xo_drops[i] = if !is_rail { vec![] } else { d.xo_drops };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]
@@ -670,8 +669,7 @@ impl Network {
                 self.line_alive[i] = false;
                 self.line_day[i] = 0;
                 self.line_exact[i] = false;
-                self.line_runs[i] = [vec![], vec![]];
-                self.line_vias[i].clear();
+                self.line_circuit[i] = Default::default();
                 self.line_xo_drops[i].clear();
                 self.line_ones[i].clear();
                 self.line_plats[i].clear();

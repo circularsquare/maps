@@ -340,7 +340,7 @@ impl Network {
                     }
                     if single && self.line_balloon(l) {
                         self.line_one_way[i] = true;
-                        self.line_runs[i][1].clear();
+                        self.update_line_runs(i as u32, |runs| runs[1].clear());
                         self.line_back[i] = None;
                     }
                 }

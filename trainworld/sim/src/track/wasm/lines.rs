@@ -38,7 +38,7 @@ fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[
 /// When closing a loop on existing track that only goes around one way, set `one_way = true` so the player isn't
 /// blocked without a direction toggle. Both ways is tried first.
 pub(super) fn close_way(net: &Network, id: u32, d: &mut LineData) {
-    if d.one_way || d.bus.is_some() || d.ferry.is_some() || !crate::track::runs::exact_closed(&d.runs[0]) {
+    if d.one_way || d.bus.is_some() || d.ferry.is_some() || !crate::track::runs::exact_closed(&d.circuit.runs()[0]) {
         return;
     }
     if crate::track::net::CycleInput::route(net, id, d, crate::track::net::View::Planned).is_some() {
@@ -52,7 +52,7 @@ pub(super) fn close_way(net: &Network, id: u32, d: &mut LineData) {
 
 pub(super) fn single_lap(net: &Network, d: &mut LineData) -> bool {
     d.one_way = true;
-    d.runs[1].clear();
+    d.circuit.update_runs(|runs| runs[1].clear());
     d.back = None;
     net.set_via_runs(d)
 }
@@ -62,13 +62,13 @@ pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<Li
     let mut d = net.line_data(id)?;
     let was_open = !closed(&d.stops);
     let from = net.edit_from(id);
-    let view = from.see_stops(net, &Runs::default(), stops, &d.vias);
+    let view = from.see_stops(net, &Runs::default(), stops, d.circuit.vias());
     let order = edited_stops(net, stops, Some(id), None, view).unwrap_or_else(|| distinct_stops(stops));
     let closing = was_open && closed(&order);
     if closing {
         d.loop_kind = LoopKind::Circle;
     }
-    d.runs = crate::track::runs::autofill(net, &d.runs, &order, d.one_way, PathHint::Search(view));
+    d.circuit.set_runs(crate::track::runs::autofill(net, d.circuit.runs(), &order, d.one_way, PathHint::Search(view)));
     if closing {
         close_way(net, id, &mut d);
     }
@@ -100,7 +100,8 @@ impl TrackApi {
         let view = from.see_stops(&self.w.net, &Runs::default(), stops, &[]);
         let order = edited_stops(&self.w.net, stops, None, None, view).unwrap_or_else(|| distinct_stops(stops));
         let runs = crate::track::runs::autofill(&self.w.net, &[vec![], vec![]], &order, false, PathHint::Search(view));
-        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs, vias: vec![], xo_drops: vec![], back: None };
+        // (a new line has no waypoints)
+        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs, vec![]), xo_drops: vec![], back: None };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
         if closed(&d.stops) { close_way(&self.w.net, id, &mut d); }
@@ -143,28 +144,26 @@ impl TrackApi {
             return 1;
         }
         d.exact = on;
-        let set = d.runs.each_ref().map(|run| run.last().is_some_and(|s| s.is_pinned()));
+        let set = d.circuit.runs().each_ref().map(|run| run.last().is_some_and(|s| s.is_pinned()));
         // pinned where the runs stop now: an Auto stop's place may predate a reroute
         if on && !d.path.is_empty() {
             let back_p = self.w.net.back_run(id).map_or_else(Vec::new, |(_, p)| p);
             let balloon = d.balloon();
-            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], balloon, on, &d.vias);
+            d.circuit.settle_auto(&self.w.net, &[d.path.clone(), back_p], balloon, on);
         }
-        for run in &mut d.runs {
-            for s in run {
-                s.pin = if on && s.side < 2 {
-                    crate::track::runs::Pin::Pinned
-                } else {
-                    crate::track::runs::Pin::Auto
-                };
-            }
-        }
+        d.circuit.each_stop(|s| {
+            s.pin = if on && s.side < 2 {
+                crate::track::runs::Pin::Pinned
+            } else {
+                crate::track::runs::Pin::Auto
+            };
+        });
         if d.path.is_empty() {
             return self.commit_unrouted(id, &d, vec![], crossovers::EditKind::Priced);
         }
         // an end the player set no platform at stays open to any: one platform turns fewer trains
         for r in (0..2).filter(|_| on) {
-            let Some(stop) = d.runs[r].last().copied() else { continue };
+            let Some(stop) = d.circuit.runs()[r].last().copied() else { continue };
             let (_, end) = super::platforms::open_end(&self.w.net, &d, stop.node, stop.side);
             if let Some(end) = end.filter(|e| e.visits().all(|(r, _)| !set[r])) { end.open(&mut d); }
         }
@@ -189,7 +188,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().position(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([0.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(&d.runs, 0, k) as u8 as f64]);
+            out.extend([0.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(d.circuit.runs(), 0, k) as u8 as f64]);
         }
         for (k, rs) in r1.iter().enumerate() {
             let place = if crate::track::runs::exact_closed(r0) && d.stops.first() == Some(&rs.serves) {
@@ -201,7 +200,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(&d.runs, 1, k) as u8 as f64]);
+            out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(d.circuit.runs(), 1, k) as u8 as f64]);
         }
         out
     }
@@ -225,8 +224,8 @@ impl TrackApi {
         let from_start = !(i < n - 1 - i);
         let (kept, dropped) = if from_start { (d.stops[..=i].to_vec(), &d.stops[i + 1..]) } else { (d.stops[i..].to_vec(), &d.stops[..i]) };
         let keep = [
-            keep_cut_run(&d.runs[0], &kept, dropped, from_start, from_start),
-            keep_cut_run(&d.runs[1], &kept, dropped, !from_start, from_start),
+            keep_cut_run(&d.circuit.runs()[0], &kept, dropped, from_start, from_start),
+            keep_cut_run(&d.circuit.runs()[1], &kept, dropped, !from_start, from_start),
         ];
         if let Some(ring) = d.ring() {
             let Some(d) = d.ended_at(&self.w.net, &ring, keep, d.stops[i], from_start) else { return self.refuse(Issue::LinePath { line: id }) };
@@ -234,7 +233,10 @@ impl TrackApi {
         }
         let simple = super::platforms::routes_simply(&d) && !self.w.net.exact_asymmetric(id);
         d.drop_stops(&self.w.net, |r, idx, _| keep[r][idx]);
-        if simple { d.runs = refill(&self.w.net, id, &d, &kept, &ComplexesOnce::new()); }
+        if simple {
+            let runs = refill(&self.w.net, id, &d, &kept, &ComplexesOnce::new());
+            d.circuit.set_runs(runs);
+        }
         self.commit_order(id, d, vec![], crossovers::EditKind::Removal, true, false).unwrap_or(0)
     }
     /// T-1791 / T-5416: make a station the line passes a stop, mutating `runs` cleanly (preserving asymmetric return runs).
@@ -250,8 +252,8 @@ impl TrackApi {
             d.put_in(&self.w.net, (r, pos), RunStop::auto(station));
         } else {
             let from = self.w.net.edit_from(id);
-            let view = from.see_stops(&self.w.net, &Runs::default(), &stops, &d.vias);
-            d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &stops, d.one_way, PathHint::Search(view));
+            let view = from.see_stops(&self.w.net, &Runs::default(), &stops, d.circuit.vias());
+            d.circuit.set_runs(crate::track::runs::autofill(&self.w.net, d.circuit.runs(), &stops, d.one_way, PathHint::Search(view)));
         }
         self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
     }
@@ -385,7 +387,7 @@ impl TrackApi {
         let cx = ComplexesOnce::new();
         let mut kind = crossovers::EditKind::Removal;
         for station in flips {
-            d = if let Some(stop) = tapped_stop(&self.w.net, d.runs.iter().flatten(), station) {
+            d = if let Some(stop) = tapped_stop(&self.w.net, d.circuit.runs().iter().flatten(), station) {
                 without_station(&self.w.net, id, &d, stop, &cx)
             } else {
                 kind = crossovers::EditKind::Add;
@@ -621,7 +623,7 @@ impl TrackApi {
         if stops.len() < 2 || path.is_empty() {
             return vec![];
         }
-        let fwd = crate::track::runs::run_nodes(&d.runs, stops, 0);
+        let fwd = crate::track::runs::run_nodes(d.circuit.runs(), stops, 0);
         let sn = net.stop_nodes_for(path, &net.line_run_stops(line)[0]);
         let must = net.stop_turns(&sn, path);
         let stands = net.line_stands(line);
@@ -642,9 +644,9 @@ impl TrackApi {
             }
         }
         // Return path too, for one-way stations on the return track (G / tier 1, T-7764).
-        if !d.runs[1].is_empty() {
+        if !d.circuit.runs()[1].is_empty() {
             if let Some(bp) = net.back_path(line).filter(|p| !p.is_empty()) {
-                let mut bwd = crate::track::runs::run_nodes(&d.runs, stops, 1);
+                let mut bwd = crate::track::runs::run_nodes(d.circuit.runs(), stops, 1);
                 bwd.reverse();
                 let bsn = net.stop_nodes_for(&bp, &net.line_run_stops(line)[1]);
                 let bmust = net.stop_turns(&bsn, &bp);
@@ -780,7 +782,7 @@ impl TrackApi {
                 }
             }
             if !closed(stops) {
-                let fwd_stops = crate::track::runs::run_nodes(&line_d.runs, stops, 0);
+                let fwd_stops = crate::track::runs::run_nodes(line_d.circuit.runs(), stops, 0);
                 // After an end turn past the first stop (end_back), start the back walk where run 0 last leaves it.
                 let stop1 = fwd_stops.get(1).and_then(|&s1| old.iter().position(|&p| net.path_nodes(p).1 == s1).map(|i| i + 1)).unwrap_or(old.len());
                 let start_p = fwd_stops.first().and_then(|&s0| old[..stop1].iter().rev().copied().find(|&p| net.path_nodes(p).0 == s0)).unwrap_or(old[0]);
@@ -862,18 +864,18 @@ impl TrackApi {
     /// coming back (a circle's closing stop off, a turned line's way back).
     pub fn open_loop(&mut self, id: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if !closed(&d.stops) || d.runs[0].is_empty() {
+        if !closed(&d.stops) || d.circuit.runs()[0].is_empty() {
             return self.refuse(Issue::LinePath { line: id });
         }
-        let serves: Vec<u32> = d.runs[0].iter().map(|s| s.serves).collect();
+        let serves: Vec<u32> = d.circuit.runs()[0].iter().map(|s| s.serves).collect();
         let p = open_prefix(&serves);
         let open = d.stops[..=open_prefix(&d.stops)].to_vec();
-        let old = crate::track::runs::opened(&d.runs, p, d.loop_kind);
+        let old = crate::track::runs::opened(d.circuit.runs(), p, d.loop_kind);
         let from = self.w.net.edit_from(id);
-        let view = from.see_stops(&self.w.net, &old, &open, &d.vias);
-        d.runs = crate::track::runs::autofill(&self.w.net, &old, &open, false, PathHint::Search(view));
+        let view = from.see_stops(&self.w.net, &old, &open, d.circuit.vias());
+        d.circuit.set_runs(crate::track::runs::autofill(&self.w.net, &old, &open, false, PathHint::Search(view)));
         d.one_way = false;
-        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
+        self.commit_runs(id, d.circuit.runs().clone(), vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
     /// T-2981: whether a line is a loop that runs one way, round in the direction it was drawn.
     pub fn line_one_way(&self, line: u32) -> bool {
@@ -883,20 +885,21 @@ impl TrackApi {
     pub fn set_line_one_way(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         d.one_way = on;
-        if d.bus.is_none() && d.ferry.is_none() && crate::track::runs::exact_closed(&d.runs[0]) {
+        if d.bus.is_none() && d.ferry.is_none() && crate::track::runs::exact_closed(&d.circuit.runs()[0]) {
             d.back = None;
             // the line as it is without any waypoint from the way back, for when those that moved leave it no route
             let mut unmoved = None;
             if on {
-                d.runs[1].clear();
+                d.circuit.update_runs(|runs| runs[1].clear());
                 let mut rest = d.clone();
-                rest.vias.retain(|v| v.run == 0 || !self.w.net.via_live(v));
+                rest.circuit.update_vias(|vias| vias.retain(|v| v.run == 0 || !self.w.net.via_live(v)));
                 self.w.net.set_via_runs(&mut d);
-                d.vias.retain(|v| v.run == 0 || !self.w.net.via_live(v));
-                unmoved = (rest.vias != d.vias).then_some(rest);
-            } else if d.runs[1].is_empty() {
-                d.runs[1] = crate::track::runs::return_lap(&self.w.net, &d.runs[0], &[], &d.path);
-                if d.runs[1].is_empty() {
+                d.circuit.update_vias(|vias| vias.retain(|v| v.run == 0 || !self.w.net.via_live(v)));
+                unmoved = (rest.circuit.vias() != d.circuit.vias()).then_some(rest);
+            } else if d.circuit.runs()[1].is_empty() {
+                let lap = crate::track::runs::return_lap(&self.w.net, &d.circuit.runs()[0], &[], &d.path);
+                d.circuit.update_runs(|runs| runs[1] = lap);
+                if d.circuit.runs()[1].is_empty() {
                     return self.refuse(Issue::NoLapBack { line: id });
                 }
             }
@@ -1092,8 +1095,8 @@ impl TrackApi {
         let snap = self.click_snapshot(id);
         let r = self.exact_edit(id, Some(station), f);
         self.record_click_tier(id, r, snap, |before, ld| {
-            !crate::track::runs::stops_at(&before.runs, station)
-                && (crate::track::runs::stops_at(&ld.runs, station) || ld.stops.len() > before.stops.len())
+            !crate::track::runs::stops_at(before.circuit.runs(), station)
+                && (crate::track::runs::stops_at(ld.circuit.runs(), station) || ld.stops.len() > before.stops.len())
         });
         r
     }
@@ -1104,7 +1107,7 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let cx = ComplexesOnce::new();
-        if !d.exact && tapped_stop(&self.w.net, d.runs.iter().flatten(), station).is_none() {
+        if !d.exact && tapped_stop(&self.w.net, d.circuit.runs().iter().flatten(), station).is_none() {
             if self.row_back(id, LineClick::Stops { off: &[], on: &[station] }) { return 0; }
             let mut visits = Vec::new();
             for &side in super::platforms::platform_sides(&self.w.net, station) {
@@ -1121,7 +1124,7 @@ impl TrackApi {
                 let balloon = d.balloon();
                 let mut next = d;
                 for (at, side) in visits {
-                    super::platforms::move_visit(&mut next.runs, at, station, side, None, balloon);
+                    next.circuit.update_runs(|runs| super::platforms::move_visit(runs, at, station, side, None, balloon));
                 }
                 return self.commit_line_edit(id, next, crossovers::EditKind::Add, false);
             }
@@ -1138,40 +1141,40 @@ impl TrackApi {
         if let Some(node) = self.no_track_stop(&d, &[station]) {
             return self.refuse(Issue::NoTrackStop { line: id, node });
         }
-        let is_loop = crate::track::runs::exact_closed(&d.runs[0]);
-        let ends = [d.runs[0].first(), d.runs[0].last()];
+        let is_loop = crate::track::runs::exact_closed(&d.circuit.runs()[0]);
+        let ends = [d.circuit.runs()[0].first(), d.circuit.runs()[0].last()];
         if !is_loop && ends.into_iter().flatten().any(|s| s.serves == station) {
             return if d.exact { 0 } else { self.one_way_end(id, d, station) };
         }
-        let in0 = d.runs[0].iter().position(|s| s.serves == station || s.node == station);
-        let in1 = d.runs[1].iter().position(|s| s.serves == station || s.node == station);
+        let in0 = d.circuit.runs()[0].iter().position(|s| s.serves == station || s.node == station);
+        let in1 = d.circuit.runs()[1].iter().position(|s| s.serves == station || s.node == station);
         // standing in for another station in one run only, it becomes its own stop there, served that way alone
-        if (in0.is_some() != in1.is_some()) && d.runs.iter().flatten().any(|s| s.node == station && s.serves != station) {
-            if let Some(mut next) = crate::track::runs::stand_in_to_stop(&d.runs, station) {
+        if (in0.is_some() != in1.is_some()) && d.circuit.runs().iter().flatten().any(|s| s.node == station && s.serves != station) {
+            if let Some(mut next) = crate::track::runs::stand_in_to_stop(d.circuit.runs(), station) {
                 let one = !is_loop && net.can_one_stop(station);
                 for s in next.iter_mut().flatten() {
                     if s.node == station {
                         s.one = one;
                     }
                 }
-                d.runs = next;
+                d.circuit.set_runs(next);
                 return self.commit_line_edit(id, d, crossovers::EditKind::Add, false);
             }
         }
         match (in0, in1) {
             (Some(i0), Some(i1)) => {
                 // (the end of the line, standing in for another station)
-                if !is_loop && (i0 == 0 || i0 + 1 == d.runs[0].len()) {
+                if !is_loop && (i0 == 0 || i0 + 1 == d.circuit.runs()[0].len()) {
                     return 0;
                 }
                 // a run served by a stand-in on the other leg drops it, so the station's own leg's run serves it one way
-                let stand_in = [d.runs[0][i0].node != station, d.runs[1][i1].node != station];
+                let stand_in = [d.circuit.runs()[0][i0].node != station, d.circuit.runs()[1][i1].node != station];
                 if stand_in[0] != stand_in[1] {
                     let (r, i, kr, ki) = if stand_in[0] { (0, i0, 1, i1) } else { (1, i1, 0, i0) };
                     if !d.drop_ring_stop(net, (r, i)) {
-                        d.runs[r].remove(i);
+                        d.circuit.update_runs(|runs| runs[r].remove(i));
                     }
-                    d.runs[kr][ki].one = !is_loop && net.can_one_stop(station);
+                    d.circuit.run_mut(kr)[ki].one = !is_loop && net.can_one_stop(station);
                     return self.commit_line(id, d, vec![], crossovers::EditKind::Removal, true).unwrap_or(0);
                 }
                 let one = net.can_one_stop(station);
@@ -1180,21 +1183,21 @@ impl TrackApi {
                     let mut k = d.clone();
                     let (at, drop) = if keep == 0 { (i0, i1) } else { (i1, i0) };
                     if k.drop_ring_stop(net, (1 - keep, drop)) {
-                        k.runs[keep][at].one = one;
+                        k.circuit.run_mut(keep)[at].one = one;
                         return k;
                     }
-                    k.runs[1 - keep].remove(drop);
-                    k.runs[keep][at].one = one;
+                    k.circuit.update_runs(|runs| runs[1 - keep].remove(drop));
+                    k.circuit.run_mut(keep)[at].one = one;
                     k.sync_stops(net);
                     let view = from.see(net, &k);
                     if let Some(order) = edited_stops(net, &k.stops, Some(id), None, view) {
-                        k.runs = crate::track::runs::autofill(net, &k.runs, &order, k.one_way, PathHint::Search(view));
+                        k.circuit.set_runs(crate::track::runs::autofill(net, k.circuit.runs(), &order, k.one_way, PathHint::Search(view)));
                     }
-                    super::platforms::with_runs(&d, k.runs)
+                    super::platforms::with_runs(&d, k.circuit.runs().clone())
                 };
                 // Equally quick both ways, it goes the way of the stop next to it that is one way already, else out.
                 let beside_one = |r: usize, i: usize| {
-                    [i.wrapping_sub(1), i + 1].iter().filter_map(|&j| d.runs[r].get(j)).any(|s| d.runs[1 - r].iter().all(|x| x.serves != s.serves))
+                    [i.wrapping_sub(1), i + 1].iter().filter_map(|&j| d.circuit.runs()[r].get(j)).any(|s| d.circuit.runs()[1 - r].iter().all(|x| x.serves != s.serves))
                 };
                 let way = usize::from(!beside_one(0, i0) && beside_one(1, i1));
                 let auto_xo = self.turnbacks_enabled();
@@ -1211,12 +1214,12 @@ impl TrackApi {
                 let kept_r = usize::from(in0.is_none());
                 if kept_r == 0 && is_loop { return 0; }
                 let other_r = 1 - kept_r;
-                let pos = d.runs[other_r].len().saturating_sub(i).min(d.runs[other_r].len());
-                let kept = d.runs[kept_r][i];
+                let pos = d.circuit.runs()[other_r].len().saturating_sub(i).min(d.circuit.runs()[other_r].len());
+                let kept = d.circuit.runs()[kept_r][i];
                 let Some(added) = served_both_ways(net, &d, station, kept) else {
                     return self.refuse(Issue::OneTrackStop { line: id, node: station });
                 };
-                d.runs[kept_r][i].one = false;
+                d.circuit.run_mut(kept_r)[i].one = false;
                 d.put_in(net, (other_r, pos), added);
                 self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
             }
@@ -1276,9 +1279,9 @@ impl TrackApi {
     pub(super) fn added_hop_refusal(&self, id: u32, d: &LineData) -> Option<Issue> {
         let net = &self.w.net;
         let old = net.line_ok(id).then(|| net.line_runs(id));
-        let tram = d.runs.iter().flatten().any(|s| net.tram_stop(s.node));
+        let tram = d.circuit.runs().iter().flatten().any(|s| net.tram_stop(s.node));
         let pair = |w: &[RunStop]| (w[0].node, w[1].node);
-        for (r, run) in d.runs.iter().enumerate() {
+        for (r, run) in d.circuit.runs().iter().enumerate() {
             let mut added: std::collections::HashSet<_> = run.windows(2).map(pair).collect();
             if let Some(old) = old {
                 for hop in old[r].windows(2) {
@@ -1542,13 +1545,13 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, left: Option
     let vias = if let Some(vias) = settled {
         vias
     } else if let Some((l, mut d)) = line.and_then(|l| left.cloned().or_else(|| net.line_data(l)).map(|d| (l, d))) {
-        if !d.vias.is_empty() {
-            d.runs = crate::track::runs::autofill_in(net, &d.runs, &stops, d.one_way, PathHint::Search(view), cx);
+        if !d.circuit.vias().is_empty() {
+            d.circuit.set_runs(crate::track::runs::autofill_in(net, d.circuit.runs(), &stops, d.one_way, PathHint::Search(view), cx));
             if !super::platforms::settle_edit(net, l, &mut d, false) {
                 return None;
             }
         }
-        prepared = d.vias;
+        prepared = d.circuit.vias().to_vec();
         prepared.as_slice()
     } else {
         &[]
@@ -1573,7 +1576,7 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
     }
     let node = match net.unserved_heading(kept) {
         Some(th) if !net.serves_heading(station, th) => {
-            let taken: Vec<u32> = d.stops.iter().copied().chain(d.runs.iter().flatten().map(|s| s.node)).collect();
+            let taken: Vec<u32> = d.stops.iter().copied().chain(d.circuit.runs().iter().flatten().map(|s| s.node)).collect();
             net.sister_serving(station, th, &taken)?
         }
         _ => station,
@@ -1627,9 +1630,10 @@ fn line_without_in(net: &Network, l: u32, d: &LineData, keep: impl Fn(&RunStop) 
     let mut left = d.clone();
     left.drop_stops(net, |_, _, s| keep(s));
     // A loop that still closes without the stop keeps what its two laps stop at.
-    let laps_left = left.runs.iter().all(|r| crate::track::runs::exact_closed(r));
+    let laps_left = left.circuit.runs().iter().all(|r| crate::track::runs::exact_closed(r));
     if simple && !laps_left {
-        left.runs = refill(net, l, &left, &without_stops(&d.stops, |st| keep(&RunStop::auto(st))), cx);
+            let runs = refill(net, l, &left, &without_stops(&d.stops, |st| keep(&RunStop::auto(st))), cx);
+            left.circuit.set_runs(runs);
     }
     left
 }
@@ -1667,9 +1671,9 @@ fn keep_cut_run(
 /// Simple line `d`'s runs, some stops taken off, filled for the stations `order` it has left, in the order they had.
 fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Runs {
     let from = net.edit_from(l);
-    let view = from.see_stops(net, &Runs::default(), order, &d.vias);
+    let view = from.see_stops(net, &Runs::default(), order, d.circuit.vias());
     let edited = edited_stops_in(net, order, Some(l), Some(d), None, view, cx);
-    crate::track::runs::autofill_in(net, &d.runs, edited.as_deref().unwrap_or(order), d.one_way, PathHint::Search(view), cx)
+    crate::track::runs::autofill_in(net, d.circuit.runs(), edited.as_deref().unwrap_or(order), d.one_way, PathHint::Search(view), cx)
 }
 
 /// Positions in `nodes` where `path` already passes `station` without stopping, and where
@@ -1727,8 +1731,8 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
     if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) {
         return None;
     }
-    let stands = crate::track::runs::both_stands(&d.runs, d.one_way);
-    let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
+    let stands = crate::track::runs::both_stands(d.circuit.runs(), d.one_way);
+    let fwd = crate::track::runs::run_nodes(d.circuit.runs(), &d.stops, 0);
     let at_pos = |pos: usize| {
         if pos == 0 || pos >= d.stops.len() || d.stops[pos - 1] == station || d.stops[pos] == station {
             return None;
@@ -1740,9 +1744,9 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
     if let Some(stops) = passed_slots(net, id, 0, &d.path, &fwd, &stands, station).into_iter().find_map(at_pos) {
         return Some(stops);
     }
-    if net.one_way_station(station) && !d.runs[1].is_empty() {
+    if net.one_way_station(station) && !d.circuit.runs()[1].is_empty() {
         if let Some(bp) = net.back_path(id).filter(|p| !p.is_empty()) {
-            let mut bwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 1);
+            let mut bwd = crate::track::runs::run_nodes(d.circuit.runs(), &d.stops, 1);
             bwd.reverse();
             return passed_slots(net, id, 1, &bp, &bwd, &stands, station)
                 .into_iter()
@@ -1755,12 +1759,12 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
 
 /// The run and index a stop at `station` goes in at where exact line `d`'s trains pass it (`stopped_at`).
 fn passed_gap(net: &Network, id: u32, d: &LineData, station: u32) -> Option<(usize, usize)> {
-    let stands = crate::track::runs::both_stands(&d.runs, d.one_way);
+    let stands = crate::track::runs::both_stands(d.circuit.runs(), d.one_way);
     let own = crate::track::net::run_stop_nodes(d);
     let gap = |r: usize, path: &[PathEntry]| {
         pass_slots(net, id, r, path, &own[r], &stands, RunStop::auto(station).stand()).first().map(|&(pos, _)| (r, pos))
     };
-    gap(0, &d.path).or_else(|| (net.one_way_station(station) && !d.runs[1].is_empty()).then(|| net.back_path(id)).flatten().and_then(|p| gap(1, &p)))
+    gap(0, &d.path).or_else(|| (net.one_way_station(station) && !d.circuit.runs()[1].is_empty()).then(|| net.back_path(id)).flatten().and_then(|p| gap(1, &p)))
 }
 
 fn tier_row(net: &Network, n: u32, tier: f64) -> [f64; 3] {

@@ -24,7 +24,7 @@ fn t7165_chosen_exact_stop_stays_and_click_adds_beside() {
         || (after[0].last() == Some(&old) && after[1][0].same_plat(&old) && after[1][1] == new), "{after:?}");
     assert!(runs(&a, l) || a.line_broken(l));
     assert_eq!(a.undo(), 0);
-    a.w.net.line_runs[l as usize][0].last_mut().unwrap().pin = Pin::Auto;
+    a.w.net.update_line_runs(l, |runs| runs[0].last_mut().unwrap().pin = Pin::Auto);
     assert_eq!(moves(&mut a), 1.0);
     assert_eq!(a.platform_stop(l, t, old.side as u32, to as u32), 0, "{}", a.issues());
     let moved = a.w.net.line_runs(l);
@@ -81,7 +81,7 @@ fn broken_line_adds_beside_interior_pick() {
     assert_eq!(a.set_line_exact(l, true), 0);
     auto_off(&mut a);
     let d = a.w.net.line_data(l).unwrap();
-    let old = d.runs[0][1];
+    let old = d.circuit.runs()[0][1];
     let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
     assert_eq!(a.commit_unrouted(l, &d, vec![], super::crossovers::EditKind::Add), 0);
     assert!(a.line_broken(l));
@@ -99,11 +99,11 @@ fn ring_compares_against_arrival() {
     assert_eq!(a.set_line_exact(l, true), 0);
     auto_off(&mut a);
     let mut d = a.w.net.line_data(l).unwrap();
-    let old = d.runs[0][1];
+    let old = d.circuit.runs()[0][1];
     let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
     let new = RunStop::pinned(t, old.side, Some(to));
-    d.runs = [vec![old, d.runs[1][1]], vec![]];
-    reclose_exact_loop(&mut d.runs[0], true);
+    d.circuit.set_runs([vec![old, d.circuit.runs()[1][1]], vec![]]);
+    d.circuit.update_runs(|runs| reclose_exact_loop(&mut runs[0], true));
     d.loop_kind = crate::track::net::LoopKind::Circle;
     assert!(super::platforms::slot_fits(&d, 0, 1, &new));
     assert!(!super::platforms::slot_fits(&d, 0, 1, &old));
@@ -122,22 +122,22 @@ fn real_auto_beats_departing_copy() {
     let l = line(&mut a, &[t, w]);
     assert_eq!(a.set_line_exact(l, true), 0);
     let mut d = a.w.net.line_data(l).unwrap();
-    let old = d.runs[1][1];
+    let old = d.circuit.runs()[1][1];
     assert_eq!(old.node, t);
     let others: Vec<_> = a.w.net.side_places(t, old.side).into_iter().filter(|&p| Some(p) != old.place).collect();
-    d.runs[1].insert(1, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old });
+    d.circuit.update_runs(|runs| runs[1].insert(1, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
     let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[1] as u32);
     assert_eq!(at, Some((1, 1)));
-    super::platforms::move_visit(&mut d.runs, at.unwrap(), t, old.side, Some(others[1]), false);
-    assert_eq!(d.runs[1][2], old);
-    assert_eq!(d.runs[1][1], RunStop::pinned(t, old.side, Some(others[1])));
+    d.circuit.update_runs(|runs| super::platforms::move_visit(runs, at.unwrap(), t, old.side, Some(others[1]), false));
+    assert_eq!(d.circuit.runs()[1][2], old);
+    assert_eq!(d.circuit.runs()[1][1], RunStop::pinned(t, old.side, Some(others[1])));
 
-    let chosen = d.runs[1][1];
-    d.runs[1].insert(2, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old });
+    let chosen = d.circuit.runs()[1][1];
+    d.circuit.update_runs(|runs| runs[1].insert(2, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old }));
     let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[2] as u32);
     assert_eq!(at, Some((1, 2)));
-    super::platforms::move_visit(&mut d.runs, at.unwrap(), t, old.side, Some(others[2]), false);
-    assert_eq!(d.runs[1][1..], [chosen, RunStop::pinned(t, old.side, Some(others[2])), old]);
+    d.circuit.update_runs(|runs| super::platforms::move_visit(runs, at.unwrap(), t, old.side, Some(others[2]), false));
+    assert_eq!(d.circuit.runs()[1][1..], [chosen, RunStop::pinned(t, old.side, Some(others[2])), old]);
 }
 
 fn any_button(a: &TrackApi, l: u32, n: u32) -> Option<(u32, bool)> {
@@ -718,8 +718,8 @@ fn t6144_her_quad_loop_adds_a_stop_per_passed_platform() {
     let d = a.w.net.line_data(l).expect("T6144: line_data");
     eprintln!("T6144: line {l} name={:?} exact={} one_way={} path_len={} back_len={:?}", a.w.net.line_name[l as usize], d.exact, d.one_way, d.path.len(), a.w.net.back_path(l).map(|b| b.len()));
     for r in 0..2 {
-        eprintln!("  run[{r}] ({} stops):", d.runs[r].len());
-        for (i, s) in d.runs[r].iter().enumerate() {
+        eprintln!("  run[{r}] ({} stops):", d.circuit.runs()[r].len());
+        for (i, s) in d.circuit.runs()[r].iter().enumerate() {
             eprintln!("    [{i}] node={} ({:?}) side={} place={:?} pin={:?}", s.node, a.w.net.station_name(s.node), s.side, s.place, s.pin);
         }
     }
@@ -748,9 +748,9 @@ fn t6144_her_quad_loop_adds_a_stop_per_passed_platform() {
     };
 
     // Interior stations Line 51 stops at (excluding line ends, where opposite-side clicks move the terminus).
-    let line_ends = [d.runs[0][0].node, d.runs[0].last().unwrap().node];
+    let line_ends = [d.circuit.runs()[0][0].node, d.circuit.runs()[0].last().unwrap().node];
     let mut interior: Vec<u32> = vec![];
-    for s in d.runs.iter().flatten() {
+    for s in d.circuit.runs().iter().flatten() {
         if !line_ends.contains(&s.node) && !interior.contains(&s.node) {
             interior.push(s.node);
         }
@@ -855,8 +855,8 @@ fn t6205_reopened_one_way_loop_pairs_second_stop_both_ways() {
     }
     let d = a.w.net.line_data(l).expect("line_data");
     assert!(d.one_way, "premise: one_way flag carries over opening");
-    assert_eq!(d.runs[0].len(), 1, "premise: 1 stop in run 0");
-    assert!(d.runs[1].is_empty(), "premise: run 1 empty");
+    assert_eq!(d.circuit.runs()[0].len(), 1, "premise: 1 stop in run 0");
+    assert!(d.circuit.runs()[1].is_empty(), "premise: run 1 empty");
 
     // Click a platform at `b`: must pair both runs `[a0, b]` and `[b, a0]` despite leftover `one_way`.
     let (side, place) = a
@@ -867,8 +867,8 @@ fn t6205_reopened_one_way_loop_pairs_second_stop_both_ways() {
         .expect("platform row at B");
     assert_eq!(a.platform_stop(l, b, side, place), 0, "click B: {}", a.issues());
     let d2 = a.w.net.line_data(l).expect("line_data after click");
-    let r0: Vec<u32> = d2.runs[0].iter().map(|s| s.node).collect();
-    let r1: Vec<u32> = d2.runs[1].iter().map(|s| s.node).collect();
+    let r0: Vec<u32> = d2.circuit.runs()[0].iter().map(|s| s.node).collect();
+    let r1: Vec<u32> = d2.circuit.runs()[1].iter().map(|s| s.node).collect();
     assert!(
         (r0 == vec![a0, b] && r1 == vec![b, a0]) || (r0 == vec![b, a0] && r1 == vec![a0, b]),
         "expected paired runs [a0, b]/[b, a0], got r0={r0:?} r1={r1:?}"
@@ -892,7 +892,7 @@ fn t6205_her_reopened_one_way_loop_lists_way_back_stops() {
     let l = 39u32;
     let d = a.w.net.line_data(l).expect("T6205: line 39 missing");
     assert!(d.one_way, "premise: line 39 carries leftover one_way flag");
-    assert!(!crate::track::runs::exact_closed(&d.runs[0]), "premise: line 39 is open");
+    assert!(!crate::track::runs::exact_closed(&d.circuit.runs()[0]), "premise: line 39 is open");
     assert!(!a.line_broken(l), "line 39 must not be broken after load");
     assert!(a.w.net.line_back[l as usize].is_some(), "line 39 must keep its stored return after load");
     let mut synced = d.clone();
@@ -925,7 +925,7 @@ fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
         for l in a.rail_lines() {
             let Some(d) = a.w.net.line_data(l).filter(|d| d.exact) else { continue };
             checked += 1;
-            if exact_closed(&d.runs[0]) && !crate::track::net::line_runs_once(&d) && d.runs[1].is_empty() {
+            if exact_closed(&d.circuit.runs()[0]) && !crate::track::net::line_runs_once(&d) && d.circuit.runs()[1].is_empty() {
                 path_e.push(l);
             }
             let [m0, m1] = crate::track::net::made(&d);
@@ -1036,7 +1036,7 @@ fn t7152_exact_unrouted_add_after_side2_fills_one_platform() {
     let l = s.a.new_line_id();
     let mut d = s.a.w.net.line_data(s.line).expect("base line");
     d.stops.clear();
-    d.runs = [vec![], vec![]];
+    d.circuit.set_runs([vec![], vec![]]);
     d.path.clear();
     d.back = None;
     d.exact = true;
@@ -1085,12 +1085,12 @@ fn t7152_tashkent_load_fills_blank_exact_stop() {
         checked += 1;
         let balloon = d.balloon();
         for r in 0..2 {
-            for i in 0..d.runs[r].len() {
-                if exact_stop_blank(&d.runs, r, i, balloon) {
+            for i in 0..d.circuit.runs()[r].len() {
+                if exact_stop_blank(d.circuit.runs(), r, i, balloon) {
                     assert!(
-                        a.w.net.facing_stand(d.runs[r][i].node, i.checked_sub(1).map(|k| d.runs[r][k].node), (i + 1 < d.runs[r].len()).then(|| d.runs[r][i + 1].node)).is_none(),
+                        a.w.net.facing_stand(d.circuit.runs()[r][i].node, i.checked_sub(1).map(|k| d.circuit.runs()[r][k].node), (i + 1 < d.circuit.runs()[r].len()).then(|| d.circuit.runs()[r][i + 1].node)).is_none(),
                         "line {l} run {r}[{i}] still blank despite competing side: {:?}",
-                        d.runs[r][i]
+                        d.circuit.runs()[r][i]
                     );
                 }
             }

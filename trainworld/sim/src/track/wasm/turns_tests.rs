@@ -580,9 +580,9 @@ fn check_saved_detours(mut a: TrackApi) {
     for l in [0, 1] {
         assert!((0..2).any(|slot| a.add_line_via(l, around, slot, 0.5) == 0), "{}", a.issues());
         let mut d = a.w.net.line_data(l).unwrap();
-        d.vias.clear();
+        d.circuit.update_vias(|vias| vias.clear());
         if l == 1 {
-            d.runs[0][1].pin = crate::track::runs::Pin::Pinned;
+            d.circuit.run_mut(0)[1].pin = crate::track::runs::Pin::Pinned;
         }
         a.w.net.set_line(l, Some(d)).unwrap();
     }
@@ -622,7 +622,7 @@ fn check_saved_loop_detour() {
     let around = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).max_by(|&x, &y| net.edge_len[x as usize].total_cmp(&net.edge_len[y as usize])).unwrap();
     assert!((0..2).any(|slot| a.add_line_via(0, around, slot, 0.5) == 0), "{}", a.issues());
     let mut d = a.w.net.line_data(0).unwrap();
-    d.vias.clear();
+    d.circuit.update_vias(|vias| vias.clear());
     a.w.net.set_line(0, Some(d)).unwrap();
     a.w.derive_pending();
     let long = trip(&a);
@@ -1558,7 +1558,7 @@ fn t7359_shunt_before_an_unbuilt_station() {
     let paths = [&cy.runs[0][..], &back[..]];
     assert!(net.paths_past([&r0, &r0], paths, crate::track::net::View::Planned), "a stop of run 1's own at U is no shunt");
     assert!(!net.cycle_past(&planned([&r0, &r1], LapMode::Either), &cy.runs), "run 0's stop does not end run 1's shunt");
-    a.w.net.line_runs[0][0].insert(1, crate::track::net::RunStop::auto(u));
+    a.w.net.update_line_runs(0, |runs| runs[0].insert(1, crate::track::net::RunStop::auto(u)));
     assert_eq!(a.w.net.line_run_stops(0), [r0.to_vec(), r1.to_vec()]);
     assert!(!a.rests_on_unbuilt(0) && a.waited_ends(0, None).unwrap_or_default().is_empty());
     // An edit's snapshot reads planned lines alone.
@@ -1588,7 +1588,7 @@ fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
     for (l, runs, rows) in [(0, [&calls[..], &skips], [w, m, s, b]), (1, [&skips[..], &calls], [b, s, m, w])] {
         add_line(&mut a, l, runs[0][0], runs[1][0]);
         let mut d = a.w.net.line_data(l).unwrap();
-        d.runs = runs.map(|run| run.iter().map(|&n| crate::track::net::RunStop::auto(n)).collect());
+        d.circuit.set_runs(runs.map(|run| run.iter().map(|&n| crate::track::net::RunStop::auto(n)).collect()));
         assert!(CycleInput::on_track(&a.w.net, l, &mut d, View::Planned), "line {l} routes");
         assert_eq!(d.stops, rows, "line {l} lists M in either case");
         assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "line {l}: {}", a.issues());
@@ -1778,7 +1778,7 @@ fn t7447_a_load_repair_lays_no_crossover_at_a_dead_end() {
     let (mut a, stops) = dead_end_line(&[4000.0, 1900.0], None);
     let (piece, key, m) = dead_end_spot(&a, 1990.0);
     let mut d = a.w.net.line_data(0).unwrap();
-    d.vias = vec![crate::track::vias::Via { piece, key, s: m as f32, hop: (stops[0], stops[1]), hop_idx: 0, run: 0 }];
+    d.circuit.set_vias(vec![crate::track::vias::Via { piece, key, s: m as f32, hop: (stops[0], stops[1]), hop_idx: 0, run: 0 }]);
     assert_eq!(a.commit_unrouted(0, &d, vec![], crate::track::wasm::crossovers::EditKind::Add), 0, "{}", a.issues());
     assert!(a.line_broken(0) && a.w.net.line_vias(0).len() == 1);
     let mut old = api();

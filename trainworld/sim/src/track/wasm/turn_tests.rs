@@ -295,14 +295,14 @@ fn t7661_a_turn_keeps_a_stop_only_the_other_lap_can_make() {
         let pick = crate::track::runs::RunStop { side: at, pin: crate::track::runs::Pin::Pinned, ..crate::track::runs::RunStop::auto(side) };
         let open = net.line_data(id).unwrap();
         let mut d = open.clone();
-        d.runs[1].insert(1, pick);
+        d.circuit.update_runs(|runs| runs[1].insert(1, pick));
         a.allow_invariant_breaks();
         a.w.net.set_line(id, Some(d)).unwrap();
         let d = turn_data(&a.w.net, id, &t).unwrap();
         a.w.net.set_line(id, Some(open)).unwrap();
-        assert!(!d.one_way && d.runs[0].iter().all(|s| s.node != side), "exact {exact}: {:?}", d.runs);
-        let kept: Vec<_> = d.runs[1].iter().filter(|s| s.node == side).collect();
-        assert_eq!((kept.len(), kept[0].side, kept[0].is_pinned()), (1, at, true), "exact {exact}: {:?}", d.runs);
+        assert!(!d.one_way && d.circuit.runs()[0].iter().all(|s| s.node != side), "exact {exact}: {:?}", d.circuit.runs());
+        let kept: Vec<_> = d.circuit.runs()[1].iter().filter(|s| s.node == side).collect();
+        assert_eq!((kept.len(), kept[0].side, kept[0].is_pinned()), (1, at, true), "exact {exact}: {:?}", d.circuit.runs());
         assert_eq!(a.commit_line_edit(id, d, crossovers::EditKind::Add, true), 0, "{}", a.issues());
         assert!(a.w.svc.lines[id as usize].running, "exact {exact}: {} left to build, {}", a.blueprint_cost(), a.line_issue(id));
         assert_eq!(a.w.net.line_run_stops(id).map(|r| r.contains(&side)), [false, true], "exact {exact}");

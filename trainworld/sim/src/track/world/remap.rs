@@ -375,13 +375,11 @@ impl TrackRemap {
                     changed = true;
                 }
             }
-            for v in &mut d.vias {
+            d.circuit.update_vias(|vias| for v in vias {
                 changed |= self.via(v);
-            }
+            });
         }
-        for s in d.runs.iter_mut().flatten() {
-            changed |= self.stop(s);
-        }
+        d.circuit.each_stop(|s| changed |= self.stop(s));
         changed
     }
 
@@ -514,11 +512,11 @@ pub(crate) fn home_saved(net: &mut Network) {
                 continue;
             }
             let mut line_changed = false;
-            for s in net.line_runs[l].iter_mut().flatten() {
+            net.each_line_stop(l as u32, |s| {
                 if let Some(i) = of(s.node) {
                     line_changed |= homes[i].stop(s);
                 }
-            }
+            });
             if let Some(row) = net.load_table.lines.get_mut(l) {
                 for x in row.ones.iter_mut() {
                     if let Some((ns, _)) = of(x.0).and_then(|i| homes[i].stop_place(x.0, x.1, None)) {

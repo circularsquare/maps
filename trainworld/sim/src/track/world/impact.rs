@@ -8,7 +8,7 @@ use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_key, with_part, CycleInput, CycleRuns, RouteCost, RunStop, View};
 use crate::track::tracks::{Join, Tracks};
 use crate::track::complexes::ComplexesOnce;
-use crate::track::runs::{autofill_in, exact_closed, resplit, resplit_routed, seed_empty_lap1, settle_auto, stops_moved, PathHint, Runs};
+use crate::track::runs::{autofill_in, exact_closed, resplit, resplit_routed, seed_empty_lap1, stops_moved, PathHint, Runs};
 
 /// Wire discriminant returned by `TrackApi::edit_impact` (`to_triples`).
 #[repr(u8)]
@@ -293,7 +293,7 @@ fn follows(net: &Network, l: u32, d: &LineData, pieces: &[u32], at: &[u32]) -> b
     let kept = |p: &[PathEntry]| { let mut v: Vec<PathEntry> = p.iter().filter(|&&p| !pieces.contains(&path_edge(p))).map(|&p| with_part(p, 0)).collect(); v.dedup(); v };
     let bare = |x: &LineData| {
         let mut b = LineData { path: vec![], back: None, ..x.clone() };
-        b.runs.iter_mut().flatten().filter(|s| at.contains(&s.node)).for_each(|s| (s.side, s.place) = (0, None));
+        b.circuit.each_stop(|s| if at.contains(&s.node) { (s.side, s.place) = (0, None) });
         b
     };
     kept(&now.path) == kept(&d.path) && bare(&now) == bare(d)
@@ -505,10 +505,10 @@ impl TrackWorld {
             );
             let Some(mut d) = net.line_data(l) else { continue };
             // Both laps are routed for the stops they get, so a missing one gets its stops first.
-            if exact_closed(&d.runs[0]) && !d.one_way && d.runs[1].is_empty() {
+            if exact_closed(&d.circuit.runs()[0]) && !d.one_way && d.circuit.runs()[1].is_empty() {
                 let path = if net.gone_entry([&d.path, &[]]).is_none() { d.path.clone() } else { vec![] };
                 seed_empty_lap1(net, &mut d, &path);
-                if d.runs[1].is_empty() { continue; }
+                if d.circuit.runs()[1].is_empty() { continue; }
             }
             // (the return it ran: kept, else its partner run back)
             let old_back = was.backs.get(l as usize).cloned().flatten().unwrap_or_else(|| net.back_path(l).unwrap_or_default());
@@ -538,7 +538,7 @@ impl TrackWorld {
                 let bp = net.back_path(l).unwrap_or_default();
                 if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), view, cx, route_once) {
                     let path_changed = runs[0] != d.path || runs[1] != old_back;
-                    d.runs = cand;
+                    d.circuit.set_runs(cand);
                     d.back = CycleInput::apply_runs(net, l, &mut d, runs);
                     ops.push(Op::Line { id: l, data: Some(d) });
                     if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) {
@@ -548,38 +548,38 @@ impl TrackWorld {
                 }
             }
             if matches!(why, Why::Edited | Why::Kept | Why::Settle) {
-                let old_runs = d.runs.clone();
+                let old_runs = d.circuit.runs().clone();
                 let bp = net.back_path(l).unwrap_or_default();
                 let balloon = d.balloon();
-                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon, d.exact, &d.vias);
+                d.circuit.settle_auto(net, &[d.path.clone(), bp.clone()], balloon, d.exact);
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
-                let off = *why == Why::Kept && (reroutes_off_path(net, l, &d.runs, [&d.path, &bp]) || net.line_issue_in(l, fresh).is_some());
-                if d.runs != old_runs {
+                let off = *why == Why::Kept && (reroutes_off_path(net, l, d.circuit.runs(), [&d.path, &bp]) || net.line_issue_in(l, fresh).is_some());
+                if *d.circuit.runs() != old_runs {
                     d.sync_stops(net);
                     ops.push(Op::Line { id: l, data: Some(d.clone()) });
                 }
                 if *why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !off { continue; }
             }
-            crate::track::runs::move_unserved_one_way(net, &mut d.runs, &d.stops, d.exact, None);
+            d.circuit.update_runs(|runs| crate::track::runs::move_unserved_one_way(net, runs, &d.stops, d.exact, None));
             let Some((mut runs, ())) = route_once(&d) else {
                 if *why == Why::Bridged {
-                    let old_runs = d.runs.clone();
+                    let old_runs = d.circuit.runs().clone();
                     let bp = net.back_path(l).unwrap_or_default();
                     let balloon = d.balloon();
-                    settle_auto(net, &mut d.runs, &[d.path.clone(), bp], balloon, d.exact, &d.vias);
-                    if d.runs != old_runs {
+                    d.circuit.settle_auto(net, &[d.path.clone(), bp], balloon, d.exact);
+                    if *d.circuit.runs() != old_runs {
                         d.sync_stops(net);
                         ops.push(Op::Line { id: l, data: Some(d) });
                     }
                 }
                 continue;
             };
-            if !d.exact && d.runs[0].is_empty() {
-                d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, PathHint::Run0(&runs[0], (!runs[1].is_empty()).then_some(&runs[1])), cx);
+            if !d.exact && d.circuit.runs()[0].is_empty() {
+                d.circuit.set_runs(autofill_in(net, d.circuit.runs(), &d.stops, d.one_way, PathHint::Run0(&runs[0], (!runs[1].is_empty()).then_some(&runs[1])), cx));
             } else if let Some((cand, runs2, ())) = resplit_routed(net, l, &d, Some([&runs[0], &runs[1]]), view, cx, route_once) {
-                d.runs = cand;
+                d.circuit.set_runs(cand);
                 runs = runs2;
             }
             let path_changed = runs[0] != d.path || runs[1] != old_back;

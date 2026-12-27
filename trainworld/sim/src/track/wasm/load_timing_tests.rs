@@ -36,7 +36,7 @@ fn load_timed(path: &str) -> Loaded {
         use std::hash::{Hash, Hasher};
         let d = a.w.net.line_data(l).unwrap();
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        format!("{:?}", (d.path, d.back, d.runs)).hash(&mut h);
+        format!("{:?}", (d.path, d.back, d.circuit.runs())).hash(&mut h);
         eprintln!("digest {l} {:016x}", h.finish());
     }
     Loaded { secs, old_passing: old.len(), took, broken, breaks, steps }

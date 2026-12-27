@@ -109,14 +109,14 @@ fn t7180_asymmetric_return_only_stop_obeys_edge() {
     // Make L an asymmetric exact line: run 0 runs West -> East (skipping Mid), run 1 runs East -> Mid -> West.
     assert_eq!(a.set_line_exact(line, true), 0, "{}", a.issue_text());
     let mut d = a.w.net.line_data(line).unwrap();
-    d.runs[0] = [west, east].into_iter().map(RunStop::auto).collect();
-    d.runs[1] = [east, mid, west].into_iter().map(RunStop::auto).collect();
+    d.circuit.update_runs(|runs| runs[0] = [west, east].into_iter().map(RunStop::auto).collect());
+    d.circuit.update_runs(|runs| runs[1] = [east, mid, west].into_iter().map(RunStop::auto).collect());
     assert!(CycleInput::on_track(&a.w.net, line, &mut d, crate::track::net::View::Planned), "asymmetric cycle routes");
-    for run in &mut d.runs {
+    d.circuit.update_runs(|runs| for run in runs {
         for rs in run {
             rs.pin = Pin::Pinned;
         }
-    }
+    });
     a.w.apply(Op::Line { id: line, data: Some(d) }).expect("apply asymmetric line");
 
     let ls = &a.w.svc.lines[l];

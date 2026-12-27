@@ -25,7 +25,7 @@ pub(super) type LineWas = (LineData, bool);
 
 /// The stops of `d` the player pinned, as pinned.
 fn pins(d: &LineData) -> Vec<RunStop> {
-    d.runs.iter().flatten().filter(|s| s.is_pinned()).cloned().collect()
+    d.circuit.runs().iter().flatten().filter(|s| s.is_pinned()).cloned().collect()
 }
 
 impl TrackApi {
@@ -90,17 +90,18 @@ impl TrackApi {
             let view = View::of_built(self.w.was_built(l));
             let mut d = saved.clone();
             // The load leaves a loop it can't route without stops on its second lap.
-            if d.runs[1].is_empty() {
-                d.runs[1] = crate::track::runs::return_lap(net, &d.runs[0], &[], &d.path);
+            if d.circuit.runs()[1].is_empty() {
+                let lap = crate::track::runs::return_lap(net, &d.circuit.runs()[0], &[], &d.path);
+                d.circuit.update_runs(|runs| runs[1] = lap);
             }
-            if d.runs[1].is_empty() || !CycleInput::on_track(net, l, &mut d, view) {
+            if d.circuit.runs()[1].is_empty() || !CycleInput::on_track(net, l, &mut d, view) {
                 d = saved;
                 if !super::lines::single_lap(net, &mut d) {
                     continue;
                 }
                 let saved_lap_runs = {
                     let rr = d.run_rules(net);
-                    net.check_route_with(l, &d.stops, &d.path, true, None, d.rules(&rr, l), &d.runs).is_ok()
+                    net.check_route_with(l, &d.stops, &d.path, true, None, d.rules(&rr, l), d.circuit.runs()).is_ok()
                 };
                 if !saved_lap_runs && !CycleInput::on_track(net, l, &mut d, view) {
                     continue;
@@ -215,7 +216,7 @@ impl TrackApi {
     /// Whether line `l` runs on built track by a route the player chose no part of but its stops.
     fn routed_by_game(&self, l: u32) -> bool {
         !self.line_broken(l) && self.w.was_built(l) && self.w.net.line_data(l).is_some_and(|d| {
-            !d.exact && d.vias.is_empty() && d.xo_drops.is_empty() && !d.runs.iter().flatten().any(|s| s.is_pinned() || s.one)
+            !d.exact && d.circuit.vias().is_empty() && d.xo_drops.is_empty() && !d.circuit.runs().iter().flatten().any(|s| s.is_pinned() || s.one)
         })
     }
 
@@ -363,10 +364,10 @@ impl TrackApi {
 /// op, so one undo.
 #[cfg(any(test, not(target_arch = "wasm32")))]
 pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
-    if !d.exact && !d.stops.is_empty() && (d.runs[0].is_empty() || d.runs[0].len() != d.stops.len() || d.runs[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
+    if !d.exact && !d.stops.is_empty() && (d.circuit.runs()[0].is_empty() || d.circuit.runs()[0].len() != d.stops.len() || d.circuit.runs()[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
         use crate::track::runs::PathHint;
         let hint = if d.path.is_empty() { PathHint::Search(crate::track::net::View::Planned.into()) } else { PathHint::Run0(&d.path, None) };
-        d.runs = crate::track::runs::autofill(&w.net, &d.runs, &d.stops, d.one_way, hint);
+        d.circuit.set_runs(crate::track::runs::autofill(&w.net, d.circuit.runs(), &d.stops, d.one_way, hint));
         d.back = None;
     }
     if !d.one_way && d.back.as_ref().is_none_or(|b| b.path.is_empty()) {

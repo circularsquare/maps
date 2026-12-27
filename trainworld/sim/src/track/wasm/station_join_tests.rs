@@ -417,9 +417,9 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     use crate::track::net::{CycleInput, View};
     let net = &mut a.w.net;
     let mut d = net.line_data(lt).unwrap();
-    for run in &mut d.runs {
+    d.circuit.update_runs(|runs| for run in runs {
         run[1].serves = tram_mid;
-    }
+    });
     d.sync_stops(net);
     let input = CycleInput::of(net, lt, &d, View::AsBuilt).unwrap();
     let cycle = net.route_cycle(&input.runs()).unwrap();
@@ -427,7 +427,7 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     net.set_line(lt, Some(d)).unwrap();
     let stored = net.line_data(lt).unwrap();
     assert_eq!(stored.stops, [ta, tram_mid, tb]);
-    assert!(stored.runs.iter().all(|run| run[1].node == train_mid));
+    assert!(stored.circuit.runs().iter().all(|run| run[1].node == train_mid));
     assert_eq!(net.line_type(lt), TrainType::Tram);
     let motion = net.line_type(lt).spec().motion();
     assert_eq!(input.runs().motion, motion);

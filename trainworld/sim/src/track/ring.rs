@@ -1,7 +1,7 @@
 //! The ring of an open line's stops (R48, R110): what an edit changes, and the two stops the line is cut at.
 
 use super::net::{CycleInput, LineData, Network, PathEntry, RoutedBack};
-use super::runs::{drop_stops_where, exact_closed, remove_at, serve_walk, settle_auto, stand_list, Pin, RunStop, Runs};
+use super::runs::{drop_stops_where, exact_closed, remove_at, serve_walk, stand_list, Pin, RunStop, Runs};
 use super::vias::Via;
 
 /// An open line's stops in running order, out and back, each end once: its trains run them round and round, and the
@@ -202,7 +202,7 @@ impl RingEdit {
 impl LineData {
     /// Its stops as a ring, where it is an open exact line: any other open line has one only for taking stops off.
     pub(crate) fn ring(&self) -> Option<Ring> {
-        self.exact.then(|| ring(&self.runs)).flatten()
+        self.exact.then(|| ring(self.circuit.runs())).flatten()
     }
 
     /// The line with the stops of its `ring` as `edit` has them. Its waypoints and its pick up and drop off only stops
@@ -210,15 +210,15 @@ impl LineData {
     /// `split`, each goes on the side it lies nearer to.
     pub(crate) fn recut(&self, net: &Network, ring: &Ring, edit: &RingEdit, split: Option<u32>) -> LineData {
         let (runs, left) = cut(&edit.stops, edit.ends);
-        let mut d = LineData { runs, ..self.clone() };
+        let mut d = LineData { circuit: self.circuit.with_runs(runs), ..self.clone() };
         d.only = self.only.iter().map(|&(st, kinds)| (st, only_after(st, kinds, ring, edit))).filter(|x| x.1 != 0).collect();
         let (n, m) = (ring.stops.len(), edit.stops.len());
-        if d.vias.is_empty() || m < 2 {
+        if d.circuit.vias().is_empty() || m < 2 {
             return d;
         }
         let own = super::net::run_stop_nodes(self);
         let mut held = 0;
-        let mut vias: Vec<((usize, usize, usize), Via)> = self.vias.iter().map(|v| {
+        let mut vias: Vec<((usize, usize, usize), Via)> = self.circuit.vias().iter().map(|v| {
             let gone = ((2, 0, 0), *v);
             let Some(was) = net.hop_vias(&own[usize::from(v.run == 1)], std::slice::from_ref(v), v.run).pop() else { return gone };
             let gap = ring.places[usize::from(v.run == 1)][was.hop_idx as usize];
@@ -241,17 +241,17 @@ impl LineData {
                 }
             }
             let (run, hop) = left[i];
-            let Some(b) = d.runs[run].get(hop + 1) else { return gone };
-            ((run, hop, back), Via { hop: (d.runs[run][hop].node, b.node), hop_idx: hop as u32, run: run as u8, ..*v })
+            let Some(b) = d.circuit.runs()[run].get(hop + 1) else { return gone };
+            ((run, hop, back), Via { hop: (d.circuit.runs()[run][hop].node, b.node), hop_idx: hop as u32, run: run as u8, ..*v })
         }).collect();
         vias.sort_by_key(|x| x.0);
-        d.vias = vias.into_iter().map(|x| x.1).collect();
+        d.circuit.set_vias(vias.into_iter().map(|x| x.1).collect());
         d
     }
 
     /// Take off every stop `keep(run, index, stop)` refuses, an end asked for by its arriving copy. Returns whether any went.
     pub(crate) fn drop_stops(&mut self, net: &Network, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
-        let Some(ring) = ring(&self.runs) else { return drop_stops_where(&mut self.runs, self.exact, keep) };
+        let Some(ring) = ring(self.circuit.runs()) else { return self.circuit.update_runs(|runs| drop_stops_where(runs, self.exact, keep)) };
         let edit = ring.without(self.exact, |i| keep(ring.at[i].0, ring.at[i].1, &ring.stops[i]));
         *self = self.recut(net, &ring, &edit, None);
         edit.stops.len() < ring.stops.len()
@@ -265,24 +265,24 @@ impl LineData {
     /// Take the stops `at`, each a `(run, index)` and either copy of an end, off the line in one go. False where there are
     /// none.
     pub(crate) fn drop_visits(&mut self, net: &Network, at: &[(usize, usize)]) -> bool {
-        if let Some(ring) = ring(&self.runs) {
+        if let Some(ring) = ring(self.circuit.runs()) {
             let gone: Vec<usize> = at.iter().filter_map(|&(r, i)| ring.places[r].get(i).copied()).collect();
             *self = self.recut(net, &ring, &ring.without(self.exact, |k| !gone.contains(&k)), None);
             return !gone.is_empty();
         }
         // (a lap's first and last stop are one)
-        let first = |(r, i): (usize, usize)| if exact_closed(&self.runs[r]) && i + 1 == self.runs[r].len() { (r, 0) } else { (r, i) };
+        let first = |(r, i): (usize, usize)| if exact_closed(&self.circuit.runs()[r]) && i + 1 == self.circuit.runs()[r].len() { (r, 0) } else { (r, i) };
         let mut at: Vec<(usize, usize)> = at.iter().copied().map(first).collect();
         at.sort_unstable();
         at.dedup();
-        at.into_iter().rev().fold(false, |any, (r, i)| remove_at(&mut self.runs, r, i) || any)
+        self.circuit.update_runs(|runs| at.into_iter().rev().fold(false, |any, (r, i)| remove_at(runs, r, i) || any))
     }
 
     /// Put `stop` in run `r` before index `pos`, through the ring where the line has one: never past an end there, which
     /// goes only by a click past it.
     pub(crate) fn put_in(&mut self, net: &Network, (r, pos): (usize, usize), stop: RunStop) {
-        let Some(ring) = self.ring() else { return self.runs[r].insert(pos, stop) };
-        let before = pos.clamp(1, self.runs[r].len() - 1) - 1;
+        let Some(ring) = self.ring() else { return self.circuit.update_runs(|runs| runs[r].insert(pos, stop)) };
+        let before = pos.clamp(1, self.circuit.runs()[r].len() - 1) - 1;
         *self = self.recut(net, &ring, &ring.insert(&[ring.places[r][before]], stop, None), None);
     }
 
@@ -290,7 +290,7 @@ impl LineData {
     /// are on this side of it. The new end is one stop, where trains arrive at it. None where no stop there is kept.
     pub(crate) fn ended_at(&self, net: &Network, ring: &Ring, mut keep: [Vec<bool>; 2], end: u32, last: bool) -> Option<LineData> {
         let [came, went] = if last { [0, 1] } else { [1, 0] };
-        let at = |r: usize| (0..keep[r].len()).filter(|&k| keep[r][k] && self.runs[r][k].serves == end).collect::<Vec<_>>();
+        let at = |r: usize| (0..keep[r].len()).filter(|&k| keep[r][k] && self.circuit.runs()[r][k].serves == end).collect::<Vec<_>>();
         let (arrives, leaves) = (at(came).last().copied(), at(went).first().copied());
         if let (Some(_), Some(k)) = (arrives, leaves) {
             keep[went][k] = false;
@@ -366,7 +366,7 @@ impl LineData {
         let own = super::net::run_stop_nodes(self);
         let shunt_m = net.shunt_m(&own);
         let m = paths[0].len() + paths[1].len();
-        let visits = [0, 1].map(|r| serve_walk(net, &stand_list(&own[r], &self.runs[r]), &net.cycle_vias(&own[r], &self.vias, r), shunt_m, &paths[r]));
+        let visits = [0, 1].map(|r| serve_walk(net, &stand_list(&own[r], &self.circuit.runs()[r]), &net.cycle_vias(&own[r], self.circuit.vias(), r), shunt_m, &paths[r]));
         let stops_at: Vec<usize> = ring.at.iter()
             .map(|&(r, i)| visits[r].served[i].then(|| (visits[r].at[i] as usize + r * paths[0].len()) % m))
             .collect::<Option<_>>()?;
@@ -398,13 +398,13 @@ impl LineData {
         let way = |from: usize, to: usize| (0..(to + m - from) % m).map(|k| round[(from + k) % m]).collect::<Vec<_>>();
         let [p, q] = ends.map(|i| stops_at[i]);
         *paths = [way(p, q), way(q, p)];
-        settle_auto(net, &mut self.runs, paths, false, true, &self.vias);
+        self.circuit.settle_auto(net, paths, false, true);
         Some(ends[0])
     }
 
     /// `cut_at_turns` on the line as it runs, for an edit to start from.
     pub(crate) fn end_at_turns(&mut self, net: &Network) -> Option<usize> {
-        if !self.exact || exact_closed(&self.runs[0]) || self.path.is_empty() {
+        if !self.exact || exact_closed(&self.circuit.runs()[0]) || self.path.is_empty() {
             return None;
         }
         let back = self.back.as_ref().filter(|b| !b.path.is_empty() && net.runs_gap(false, [&self.path, &b.path]).is_none())?;

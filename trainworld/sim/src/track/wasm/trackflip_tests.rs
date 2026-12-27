@@ -22,10 +22,10 @@ fn check_ways(a: &mut TrackApi, edges: &[u32], slots: &[u8], ways: &[u8], expect
         }
     }
     actual.sort_unstable();
-    assert_eq!(named, actual, "{before:?} -> {:?}", a.w.net.line_runs);
+    assert_eq!(named, actual, "{before:?} -> {:?}", a.w.net.line_circuit);
     let mut wanted = expected.to_vec();
     wanted.sort_unstable();
-    assert_eq!(named, wanted, "slots {slots:?} ways {ways:?}: {before:?} -> {:?}", a.w.net.line_runs);
+    assert_eq!(named, wanted, "slots {slots:?} ways {ways:?}: {before:?} -> {:?}", a.w.net.line_circuit);
     rows
 }
 

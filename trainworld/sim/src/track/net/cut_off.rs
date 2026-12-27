@@ -223,7 +223,7 @@ struct CutOffAsk {
 impl Network {
     /// `cut_off` over existing track and any crossovers, as a step of the hover that asks; None where the hover pauses.
     pub(in crate::track) fn cut_off_step(&self, d: &LineData, stop: &RunStop) -> Option<bool> {
-        self.hover.step(|| CutOffAsk { runs: d.runs.clone(), stop: *stop }, || self.cut_off(d, stop, Some(&Candidates::default())))
+        self.hover.step(|| CutOffAsk { runs: d.circuit.runs().clone(), stop: *stop }, || self.cut_off(d, stop, Some(&Candidates::default())))
     }
 
     /// Proof that line `d` has no round trip with the new stop `stop`, wherever in its order it goes: no train that stops
@@ -240,7 +240,7 @@ impl Network {
         };
         let stands = |stops: &[u32]| complexes(stops).into_iter().map(|n| RunStop::auto(n).stand()).collect::<Vec<_>>();
         let here = if stop.is_pinned() { vec![stop.stand()] } else { stands(&[stop.node]) };
-        let there = stands(&d.stops.iter().copied().chain(d.runs.iter().flatten().flat_map(|s| [s.node, s.serves])).collect::<Vec<_>>());
+        let there = stands(&d.stops.iter().copied().chain(d.circuit.runs().iter().flatten().flat_map(|s| [s.node, s.serves])).collect::<Vec<_>>());
         let [own, others] = [&here, &there].map(|x| x.iter().map(|s| s.node).collect::<Vec<u32>>());
         let c = CycleRuns {
             // (none named, so a shunt may pass any station)
@@ -261,7 +261,7 @@ impl Network {
         let pass = Pass::bare(self, &c, self.shunt_m(&[&own, &others]));
         // Only a run's end lends (`Lends`): with the new stop in, that is the new stop or an end the line has now, and each
         // run has its own. `d` is without any stop the same edit takes out, so its ends are the ones that stay.
-        let run_ends = d.runs.iter().flat_map(|r| [r.first(), r.last()]).flatten().flat_map(|s| [s.node, s.serves]);
+        let run_ends = d.circuit.runs().iter().flat_map(|r| [r.first(), r.last()]).flatten().flat_map(|s| [s.node, s.serves]);
         let ends: Vec<u32> = run_ends.chain([d.stops.first(), d.stops.last()].into_iter().flatten().copied()).chain([stop.node]).collect();
         let lends = complexes(&ends).into_iter().any(|n| self.turnless(n));
         !pass.comes_round(&Asked { here: &here, there: &there, lends, with })

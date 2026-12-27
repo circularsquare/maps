@@ -340,9 +340,11 @@ fn t7496_shift_clicks_split_two_double_branches() {
         // A click on the station an end stands in at is no click on the end's own.
         let l = new_line(&mut a, &[w1, w2, e]);
         let stand = |a: &mut TrackApi, node: u32| {
-            let [out, back] = &mut a.w.net.line_runs[l as usize];
-            (out.last_mut().unwrap().node, back[0].node) = (node, node);
-            [out.clone(), back.clone()]
+            a.w.net.update_line_runs(l, |runs| {
+                let [out, back] = &mut *runs;
+                (out.last_mut().unwrap().node, back[0].node) = (node, node);
+                runs.clone()
+            })
         };
         let before = stand(&mut a, s2);
         assert_eq!((a.one_way_stop(l, s2), a.w.net.line_runs(l)), (0, &before), "{}", a.issues());
@@ -448,7 +450,7 @@ fn way_back_loads(planned_stop: bool) {
     a.allow_invariant_breaks();
     if !planned_stop {
         // (kept otherwise: the load would make the stop one way)
-        a.w.net.line_runs[l as usize] = Default::default();
+        a.w.net.set_line_runs(l, Default::default());
     }
     a.w.net.line_back[l as usize] = None;
     let bytes = a.save();

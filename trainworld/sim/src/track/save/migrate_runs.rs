@@ -195,11 +195,11 @@ impl Network {
         for &st in middle.iter().filter(|&s| s != first && s != last && self.leg_stop(*s)) {
             let own = usize::from(!self.path_serves(&d.path, st, &[]));
             let mut kept = false;
-            for x in d.runs[own].iter_mut().filter(|x| x.node == st && x.serves == st) {
+            for x in d.circuit.run_mut(own).iter_mut().filter(|x| x.node == st && x.serves == st) {
                 (x.one, kept) = (true, true);
             }
             if kept {
-                d.runs[1 - own].retain(|x| x.serves != st);
+                d.circuit.update_runs(|runs| runs[1 - own].retain(|x| x.serves != st));
             }
         }
     }
@@ -214,19 +214,19 @@ impl Network {
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_stops(l).is_empty() { continue; }
-            let stored = !self.line_runs[i][0].is_empty() || !self.line_runs[i][1].is_empty();
+            let stored = !self.line_circuit[i].runs()[0].is_empty() || !self.line_circuit[i].runs()[1].is_empty();
             if stored && !(self.cycle_lenient && self.line_exact[i] && self.stops_off_path(l)) { continue; }
             let pin = if self.line_exact[i] { Pin::Pinned } else { Pin::Auto };
             let own;
             let saved = if stored {
-                own = SavedStops { ones: vec![], picks: crate::track::runs::picks_of(&self.line_runs[i]), plats: self.line_plats[i].clone() };
+                own = SavedStops { ones: vec![], picks: crate::track::runs::picks_of(self.line_circuit[i].runs()), plats: self.line_plats[i].clone() };
                 &own
             } else {
                 table.lines.get(i).unwrap_or(&empty)
             };
             let (mut runs, offered) = self.derive_legacy_runs(l, pin, saved);
             crate::track::runs::share_ends(&mut runs, self.line_kind[i]);
-            self.line_runs[i] = runs;
+            self.set_line_runs(i as u32, runs);
             if offered.is_some() { self.line_back[i] = offered; }
             migrated.push((l, saved.clone()));
         }

@@ -35,9 +35,9 @@ pub(crate) fn read_ltw2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             && !c.ltw_parent.iter().any(|s| *s == Some((p as u32, k as u8)));
         if ok {
             c.ltw_parent[i] = Some((p as u32, k as u8));
-            if c.net.line_exact[i] || !c.net.line_vias[i].is_empty() {
+            if c.net.line_exact[i] || !c.net.line_vias(i as u32).is_empty() {
                 c.net.line_exact[i] = false;
-                c.net.line_vias[i].clear();
+                c.net.set_line_vias(i as u32, vec![]);
                 c.unknown += 1;
             }
             if c.net.daily_of(i).is_some() {
@@ -169,7 +169,7 @@ pub(crate) fn read_lxs2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
         }
         if rail && (!runs[0].is_empty() || !runs[1].is_empty()) {
             c.net.line_exact[i] = true;
-            c.net.line_runs[i] = runs;
+            c.net.set_line_runs(i as u32, runs);
         }
     }
     Ok(())
@@ -299,7 +299,7 @@ pub(crate) fn read_lrs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             if c.level < ONES_LEVEL {
                 crate::track::runs::ones_from_old_pins(c.net, &mut runs, c.net.line_exact[i]);
             }
-            c.net.line_runs[i] = runs;
+            c.net.set_line_runs(i as u32, runs);
         }
     }
     Ok(())
@@ -390,7 +390,7 @@ pub(crate) fn share_run_ends(c: &mut DecodeCtx) {
     for i in 0..c.n_lines {
         if c.live_rail(i) {
             let kind = c.net.line_kind[i];
-            crate::track::runs::share_ends(&mut c.net.line_runs[i], kind);
+            c.net.update_line_runs(i as u32, |runs| crate::track::runs::share_ends(runs, kind));
         }
     }
 }

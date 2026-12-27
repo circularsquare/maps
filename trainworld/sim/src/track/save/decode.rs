@@ -150,15 +150,14 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 only: vec![],
                 fare_dist: false,
                 exact: false,
-                runs: [vec![], vec![]],
-                vias: vec![],
+                circuit: Default::default(),
                 xo_drops: vec![],
                 back,
             }),
         )
         .map_err(|e| format!("{e:?}"))?;
         // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load.
-        net.line_runs[id as usize] = [vec![], vec![]];
+        net.line_circuit[id as usize] = Default::default();
     }
     net.next_line_number = n_lines as u32 + 1;
     let mut ctx = DecodeCtx {

@@ -207,21 +207,22 @@ impl Network {
     /// Set every waypoint's place among its run's own stops (`hop_vias`), in running order. Those on a run of
     /// under two stops or whose track is gone stay as they are, behind their run's others.
     pub(crate) fn place_vias(&self, d: &mut LineData) {
-        if d.vias.is_empty() {
+        if d.circuit.vias().is_empty() {
             return;
         }
         let own = run_stop_nodes(d);
-        d.vias = [0u8, 1].into_iter().flat_map(|run| {
+        let vias = [0u8, 1].into_iter().flat_map(|run| {
             let own = &own[usize::from(run)];
-            let mut placed = self.hop_vias(own, &d.vias, run);
-            placed.extend(d.vias.iter().filter(|v| v.run == run && (own.len() < 2 || !self.via_live(v))));
+            let mut placed = self.hop_vias(own, d.circuit.vias(), run);
+            placed.extend(d.circuit.vias().iter().filter(|v| v.run == run && (own.len() < 2 || !self.via_live(v))));
             placed
         }).collect();
+        d.circuit.set_vias(vias);
     }
 
     /// The rows the service has for run `run` of `d`: each row's stop, and which of the run's own stops are in it.
     fn service_table(&self, d: &LineData, run: u8) -> (Vec<u32>, Vec<Range<usize>>) {
-        if run == 0 { service_rows(&d.runs[0], &d.stops, false) } else { d.return_rows(self) }
+        if run == 0 { service_rows(&d.circuit.runs()[0], &d.stops, false) } else { d.return_rows(self) }
     }
 
     /// The hop of its run's own stops that waypoint `v` of `d` is in, `v` counted in the line's rows (`listed_stops`).
@@ -274,7 +275,7 @@ impl Network {
                 continue;
             }
             let Some(d) = self.line_data(l) else { continue };
-            self.line_vias[l as usize] = d.vias.iter().map(|v| self.own_hop(&d, v).unwrap_or(*v)).collect();
+            self.set_line_vias(l, d.circuit.vias().iter().map(|v| self.own_hop(&d, v).unwrap_or(*v)).collect());
         }
     }
 
@@ -286,13 +287,13 @@ impl Network {
     /// Returns `false` if a runs-once line still has a live `run == 1` waypoint that could not move onto run 0, or if
     /// a one-way waypoint's stops are reversed on its run and not forward on the other run.
     pub fn set_via_runs(&self, d: &mut LineData) -> bool {
-        if d.vias.is_empty() {
+        if d.circuit.vias().is_empty() {
             return true;
         }
         let runs = run_stop_nodes(d);
         let runs_once = super::net::line_runs_once(d);
         let mut ok = true;
-        for v in &mut d.vias {
+        d.circuit.update_vias(|vias| for v in vias {
             if !self.via_live(v) {
                 continue;
             }
@@ -312,13 +313,13 @@ impl Network {
             } else if runs_once && r == 1 {
                 v.run = 0;
             }
-        }
-        ok && !(runs_once && d.vias.iter().any(|v| v.run == 1 && self.via_live(v)))
+        });
+        ok && !(runs_once && d.circuit.vias().iter().any(|v| v.run == 1 && self.via_live(v)))
     }
 
     /// Line `l`'s waypoints (`LineData::vias`).
     pub fn line_vias(&self, l: u32) -> &[Via] {
-        self.line_vias.get(l as usize).map_or(&[], |v| &v[..])
+        self.line_circuit.get(l as usize).map_or(&[], |c| c.vias())
     }
 
     /// Where a run's stored path `p`, at its own stops `st` at path indices `at`, passes waypoint `v` on its own track, the
@@ -447,7 +448,7 @@ impl Network {
             if moved {
                 out.sort_by_key(|x| (x.0, x.1));
                 if let Some(mut d) = self.line_data(l) {
-                    d.vias = out.into_iter().map(|x| x.2).collect();
+                    d.circuit.set_vias(out.into_iter().map(|x| x.2).collect());
                     changed |= self.set_line(l, Some(d)).is_ok();
                 }
             }

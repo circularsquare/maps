@@ -621,7 +621,7 @@ pub(crate) fn write_lrw<const RUN: u8>(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) 
             let slot = c.net.edge_recs[v.piece as usize].slot_of(v.key)?;
             Some([e, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, c.net.via_row(&d, v)? as u64])
         };
-        d.vias.iter().filter(|v| v.run == RUN).filter_map(via).collect()
+        d.circuit.vias().iter().filter(|v| v.run == RUN).filter_map(via).collect()
     };
     w.lists(tag, c.lines, vias, |w, via| w.all(via));
 }
@@ -638,7 +638,7 @@ pub(crate) fn read_lrw<const RUN: u8>(r: &mut R, c: &mut DecodeCtx) -> Result<()
             let e = u32::try_from(e).ok().filter(|&e| c.net.edge_ok(e));
             let key = e.and_then(|e| c.net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
             match (hop, e.zip(key)) {
-                (Some(hop), Some((piece, key))) => c.net.line_vias[i].push(Via { piece, key, s: dm as f32 / 10.0, hop, hop_idx: k as u32, run: RUN }),
+                (Some(hop), Some((piece, key))) => c.net.line_circuit[i].update_vias(|vias| vias.push(Via { piece, key, s: dm as f32 / 10.0, hop, hop_idx: k as u32, run: RUN })),
                 _ => c.unknown += 1,
             }
         }

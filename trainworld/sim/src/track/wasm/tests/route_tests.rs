@@ -25,7 +25,7 @@ fn t6283_click_order_does_not_change_the_round_trip() {
             let net = &a.w.net;
             let d = net.line_data(id).unwrap();
             let seconds = route_search::line_cycle_cost(net, id, &d).unwrap();
-            eprintln!("through={through} {clicks:?}: {:?} {seconds}s {:?} {:?} {:?}", d.stops, d.runs, d.path, d.back);
+            eprintln!("through={through} {clicks:?}: {:?} {seconds}s {:?} {:?} {:?}", d.stops, d.circuit.runs(), d.path, d.back);
             assert_eq!(d.stops.len(), stations.len());
             assert!(stations.iter().all(|s| d.stops.contains(s)));
             assert!(city_lap(net, &d, junction));

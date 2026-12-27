@@ -20,9 +20,9 @@ fn pipeline_readsave_supports_the_written_body_level() {
 fn t6392_a_saved_stop_in_neither_run_loads_in_run_1() {
     let mut s = crate::track::wasm::test_util::scenes::double_line();
     let i = s.line as usize;
-    for run in &mut s.a.w.net.line_runs[i] {
+    s.a.w.net.update_line_runs(s.line, |runs| for run in runs {
         run.retain(|stop| stop.serves != s.mid);
-    }
+    });
     let saved = decode(&encode(&s.a.w.net)).unwrap();
     let w = crate::track::world::TrackWorld::loaded(saved, false);
     let runs = w.net.line_runs(s.line);
@@ -45,7 +45,7 @@ fn sample() -> Vec<u8> {
     net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
     let l = net.alloc_line();
     let path = vec![net.entry_for(e, 0)];
-    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], cars: 4, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None })).unwrap();
+    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], cars: 4, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: Default::default(), xo_drops: vec![], back: None })).unwrap();
     encode(&net)
 }
 

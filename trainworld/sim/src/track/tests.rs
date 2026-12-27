@@ -139,10 +139,10 @@ pub fn unhome(w: &mut TrackWorld, n: u32) {
     set_old_station(w, n, StationData { at: PlatformsAt::default(), ..d });
     let (_, _, flip, _) = w.net.home_pick(n).unwrap();
     for l in 0..w.net.line_count() {
-        for s in w.net.line_runs[l].iter_mut().flatten().filter(|s| s.node == n && s.side < 2) {
+        w.net.each_line_stop(l as u32, |s| if s.node == n && s.side < 2 {
             s.side ^= flip as u8;
             s.place = None;
-        }
+        });
     }
     w.reload();
 }
@@ -1185,7 +1185,7 @@ pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[
         p
     };
     let loop_kind = w.net.lap_kind(stops, &path);
-    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: loop_kind == super::net::LoopKind::Balloon, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None }
+    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: loop_kind == super::net::LoopKind::Balloon, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: Default::default(), xo_drops: vec![], back: None }
 }
 
 #[test]

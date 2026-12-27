@@ -327,11 +327,11 @@ fn t7618_a_bound_drops_no_winner() {
         // Copy 2 (older-save shape): P2 stored as stand-in for P at both ends of run 0, passed to the floor checks.
         let (mut s, first, beside, st_b, st_d) = build();
         let mut d = s.a.w.net.line_data(s.line).unwrap();
-        let side = d.runs[0].last().unwrap().side;
+        let side = d.circuit.runs()[0].last().unwrap().side;
         let end_stop = crate::track::runs::RunStop { serves: first, ..crate::track::runs::RunStop::pinned(beside, side, None) };
-        let last = d.runs[0].len() - 1;
-        d.runs[0][0] = end_stop;
-        d.runs[0][last] = end_stop;
+        let last = d.circuit.runs()[0].len() - 1;
+        d.circuit.run_mut(0)[0] = end_stop;
+        d.circuit.run_mut(0)[last] = end_stop;
         assert!(crate::track::net::CycleInput::on_track(&s.a.w.net, s.line, &mut d, crate::track::net::View::Planned), "route moved_ring stand-in");
         s.a.w.apply(crate::track::world::Op::Line { id: s.line, data: Some(d) }).unwrap();
         s.a.settle_owed();
@@ -442,10 +442,10 @@ fn t7618_a_bound_drops_no_winner() {
     let cx = crate::track::complexes::ComplexesOnce::new();
     for apart in [false, true] {
         if apart {
-            let end = d.runs[1][0];
-            d.runs[1][0] = crate::track::runs::RunStop { serves: end.serves, ..crate::track::runs::RunStop::auto(if end.node == n { other } else { n }) };
+            let end = d.circuit.runs()[1][0];
+            d.circuit.run_mut(1)[0] = crate::track::runs::RunStop { serves: end.serves, ..crate::track::runs::RunStop::auto(if end.node == n { other } else { n }) };
         }
-        assert_eq!(d.runs[0].last().unwrap().node != d.runs[1][0].node, apart, "premise");
+        assert_eq!(d.circuit.runs()[0].last().unwrap().node != d.circuit.runs()[1][0].node, apart, "premise");
         let places = stop_places::StopPlaces::new(net, s.line, &d, q, &cx);
         assert!(with_bound(Bound::Check, || places.choose(&[], true)).is_some(), "an end put back, ends apart {apart}");
     }

@@ -84,7 +84,7 @@ fn t7553_a_04_loop_on_one_way_track_loads_one_way() {
     // A join stored late in the load gave the loop its second lap: it still has neither the lap nor stops on it.
     let mut c = two_way;
     let both = c.w.net.line_runs(l).clone();
-    c.w.net.line_runs[l as usize][1].clear();
+    c.w.net.update_line_runs(l, |runs| runs[1].clear());
     c.w.net.line_back[l as usize] = None;
     assert_eq!(c.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
     c.one_way_old_loops();

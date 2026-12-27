@@ -350,7 +350,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
         let inp = crate::track::net::CycleInput::line(net, 0, crate::track::net::View::Planned).unwrap();
         net.route_cycle(&inp.runs()).unwrap().cost_s
     };
-    a.w.net.line_runs[0][0].last_mut().unwrap().pin = crate::track::runs::Pin::Pinned;
+    a.w.net.update_line_runs(0, |runs| runs[0].last_mut().unwrap().pin = crate::track::runs::Pin::Pinned);
     let pinned = pins(&a.w.net.line_data(0).unwrap());
     assert!(!pinned.is_empty());
     let far = cost(&a.w.net);

@@ -703,8 +703,8 @@ impl TrackApi {
         let mut d = d.clone();
         let from = self.w.net.edit_from(id);
         let view = from.see(&self.w.net, &d);
-        if d.runs[0].is_empty() {
-            d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &d.stops, d.one_way, crate::track::runs::PathHint::Search(view));
+        if d.circuit.runs()[0].is_empty() {
+            d.circuit.set_runs(crate::track::runs::autofill(&self.w.net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view)));
         }
         if CycleInput::on_track(&self.w.net, id, &mut d, view) {
             Op::Line { id, data: Some(d) }
@@ -1188,11 +1188,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
             if let Some((_, e, s)) = best {
                 relocated.piece = e;
                 relocated.s = s;
-                for v in &mut d.vias {
-                    if *v == *via {
-                        *v = relocated;
-                    }
-                }
+                d.circuit.update_vias(|vias| vias.iter_mut().filter(|v| **v == *via).for_each(|v| *v = relocated));
             }
             // (a search leaves out a waypoint whose piece is gone)
             if !net.via_live(&relocated) {
@@ -1207,7 +1203,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
         }
         PendingLineEdit::Detour { id, data, via_xys } => {
             let mut d = data.clone();
-            for (v, xy_opt) in d.vias.iter_mut().zip(via_xys.iter()) {
+            d.circuit.update_vias(|vias| for (v, xy_opt) in vias.iter_mut().zip(via_xys.iter()) {
                 let Some((x, y)) = *xy_opt else { continue };
                 if net.edge_ok(v.piece) && net.edge_recs[v.piece as usize].slot_of(v.key).is_some() {
                     let (s, dist) = net.project(v.piece, x, y);
@@ -1230,7 +1226,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
                     v.piece = e;
                     v.s = s;
                 }
-            }
+            });
             let runs = CycleInput::route(net, *id, &d, laid.see(net, &d))?;
             d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
             Some((*id, d))

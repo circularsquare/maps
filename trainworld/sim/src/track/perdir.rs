@@ -711,7 +711,7 @@ impl Network {
             }
             // Saves up to 0.5.1 list only the stops a loop's way back makes, and later ones may hold a line switched to or
             // from exact stops with the list it had before.
-            if !self.line_runs[i][1].is_empty() && self.line_back[i].is_some() {
+            if !self.line_circuit[i].runs()[1].is_empty() && self.line_back[i].is_some() {
                 let mut d = self.line_data(l).unwrap();
                 if d.sync_back(self) {
                     self.line_back[i] = d.back;
@@ -724,28 +724,28 @@ impl Network {
             }
             let once = self.runs_once(l, stops, path);
             let partner = || -> Option<RoutedBack> {
-                let mut bwd = crate::track::runs::run_nodes(&self.line_runs[i], stops, 1);
+                let mut bwd = crate::track::runs::run_nodes(self.line_circuit[i].runs(), stops, 1);
                 bwd.reverse();
-                let fwd = crate::track::runs::run_nodes(&self.line_runs[i], stops, 0);
+                let fwd = crate::track::runs::run_nodes(self.line_circuit[i].runs(), stops, 0);
                 let b = self.partner_offer(l, stops, path, rules, [&fwd, &bwd])?;
-                let ex1 = &self.line_runs[i][1];
-                let has_pin = crate::track::runs::any_pinned(&self.line_runs[i]);
-                if !ex1.is_empty() && (self.line_exact[i] || has_pin || crate::track::runs::asymmetric(self, &self.line_runs[i], self.line_exact[i], stops, path, once)) {
+                let ex1 = &self.line_circuit[i].runs()[1];
+                let has_pin = crate::track::runs::any_pinned(self.line_circuit[i].runs());
+                if !ex1.is_empty() && (self.line_exact[i] || has_pin || crate::track::runs::asymmetric(self, self.line_circuit[i].runs(), self.line_exact[i], stops, path, once)) {
                     if b.stops.len() != ex1.len() || b.stops.iter().zip(ex1).any(|(&s, x)| s != x.node) {
                         return None;
                     }
                     if has_pin {
-                        let picks = crate::track::runs::picks_of(&self.line_runs[i]);
+                        let picks = crate::track::runs::picks_of(self.line_circuit[i].runs());
                         let derived = self.derive_run_exact_stops(&b.stops, &b.path, rules.for_run(1), crate::track::runs::Pin::Pinned, &picks, path.last().copied());
                         if derived.len() != ex1.len() || !derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
                             return None;
                         }
                     }
                 }
-                self.check_route_with(l, stops, path, false, Some(&b), rules, &self.line_runs[i]).is_ok().then_some(b)
+                self.check_route_with(l, stops, path, false, Some(&b), rules, self.line_circuit[i].runs()).is_ok().then_some(b)
             };
             if self.line_back[i].is_some() {
-                if self.check_route_with(l, stops, path, once, self.line_back[i].as_ref(), rules, &self.line_runs[i]).is_ok() {
+                if self.check_route_with(l, stops, path, once, self.line_back[i].as_ref(), rules, self.line_circuit[i].runs()).is_ok() {
                     continue;
                 }
                 if once {

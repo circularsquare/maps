@@ -467,11 +467,11 @@ pub(super) fn quickest_runs(
     #[cfg(test)]
     if !ORDER.get() { return (None, None); }
     let net = &api.w.net;
-    if d.exact || d.balloon() || exact_closed(&d.runs[0]) { return (None, None); }
+    if d.exact || d.balloon() || exact_closed(&d.circuit.runs()[0]) { return (None, None); }
     let old = if net.line_ok(id) { net.line_stops(id) } else { &[] };
     if super::route_search::closed(old) { return (None, None); }
     let before: HashSet<_> = old.iter().copied().collect();
-    let after: HashSet<_> = d.runs.iter().flatten().map(|s| s.serves).collect();
+    let after: HashSet<_> = d.circuit.runs().iter().flatten().map(|s| s.serves).collect();
     if after.len() < 3 || before == after { return (None, None); }
 
     // Runs are authoritative here. The edit still carries the previous line's stop list.
@@ -488,17 +488,17 @@ pub(super) fn quickest_runs(
     }
     let auto = api.turnbacks_enabled();
     let mut base = d.clone();
-    if net.line_ok(id) { base.runs = net.line_runs(id).clone(); }
+    if net.line_ok(id) { base.circuit.set_runs(net.line_runs(id).clone()); }
     let pick_price = api.w.stop_memo.pick.as_ref().and_then(|((pid, _, p_auto), res)| {
         let pick = res.as_ref().ok()?;
-        (*pid == id && *p_auto == auto && pick.line.runs == d.runs && pick.price.cost.is_finite()
+        (*pid == id && *p_auto == auto && pick.line.circuit.runs() == d.circuit.runs() && pick.price.cost.is_finite()
             && net.line_data(id).as_ref() == Some(&base))
             .then_some(pick.price)
     });
     let price = |net: &Network, runs: &Runs, initial| {
         #[cfg(test)]
         PRICED.set(PRICED.get() + 1);
-        super::slot_price::choose_runs_in(net, id, &base, &[LineData { runs: runs.clone(), ..base.clone() }], auto, initial)
+        super::slot_price::choose_runs_in(net, id, &base, &[LineData { circuit: base.circuit.with_runs(runs.clone()), ..base.clone() }], auto, initial)
             .map(|v| (v.1, v.3)).filter(|v| v.0.cost.is_finite())
     };
     let mut clicked_route: Option<RouteMemo> = None;
@@ -507,13 +507,13 @@ pub(super) fn quickest_runs(
             if let Some(p) = pick_price {
                 #[cfg(test)]
                 if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-                    let fresh = super::slot_price::choose_runs_in(net, id, &base, &[LineData { runs: d.runs.clone(), ..base.clone() }], auto, None)
+                    let fresh = super::slot_price::choose_runs_in(net, id, &base, &[LineData { circuit: base.circuit.with_runs(d.circuit.runs().clone()), ..base.clone() }], auto, None)
                         .map(|v| v.1).filter(|p| p.cost.is_finite());
                     let key = |p: Price| (p.cost.key(), p.on_track);
                     assert_eq!(fresh.map(key), Some(key(p)), "stale pick price for line {id}");
                 }
                 *best = Some(p);
-            } else if let Some((own, route)) = price(net, &d.runs, None) {
+            } else if let Some((own, route)) = price(net, d.circuit.runs(), None) {
                 *best = Some(own);
                 *clicked_route = Some(route);
             }
@@ -540,7 +540,7 @@ pub(super) fn quickest_runs(
     let table = api.w.order_table.as_deref_mut().unwrap();
     let stations: Vec<_> = stops.iter().map(|&id| {
         let mut st = Station { id, pin: [None; 2], only: None, limited: one_way_by_track(net, id) };
-        for (r, run) in d.runs.iter().enumerate() {
+        for (r, run) in d.circuit.runs().iter().enumerate() {
             for s in run.iter().filter(|s| s.serves == id) {
                 if s.one { st.only = Some(r); }
                 if s.is_pinned() && s.side < 2 { st.pin[r] = Some(s.side); }
@@ -566,8 +566,8 @@ pub(super) fn quickest_runs(
         (near, distance)
     };
     let (near, distance) = neighbours(table);
-    let outward = if !d.runs[1].is_empty() && stations.iter().any(|s| s.only.is_some() || s.pin != [None; 2]) {
-        d.runs[0].iter().map(|s| index[&s.serves]).collect()
+    let outward = if !d.circuit.runs()[1].is_empty() && stations.iter().any(|s| s.only.is_some() || s.pin != [None; 2]) {
+        d.circuit.runs()[0].iter().map(|s| index[&s.serves]).collect()
     } else { vec![] };
     let mut solve = Solve { net, table, stations, outward, positions: vec![0; n], near, distance, steps: vec![None; n*n], limit, auto };
     let clicked: Vec<_> = (0..n).collect();
@@ -594,8 +594,8 @@ pub(super) fn quickest_runs(
         if seen.contains(&order) { continue; }
         seen.push(order.clone());
         if !solve.cost(&indices).better_than(own, EPS) { continue; }
-        let runs = autofill_in(net, &d.runs, &order, d.one_way, PathHint::Search(sees), &cx);
-        if !d.runs.iter().flatten().filter(|s| s.one || s.is_pinned()).all(|s| runs.iter().flatten().any(|t|
+        let runs = autofill_in(net, d.circuit.runs(), &order, d.one_way, PathHint::Search(sees), &cx);
+        if !d.circuit.runs().iter().flatten().filter(|s| s.one || s.is_pinned()).all(|s| runs.iter().flatten().any(|t|
             s.serves == t.serves && (!s.one || t.one) && (!s.is_pinned() || t.is_pinned() && s.same_plat(t))
         )) { continue; }
         let Some(bound) = current_best(net, &mut best, &mut clicked_route) else { return (winner, clicked_route); };
@@ -611,15 +611,15 @@ pub(super) fn quickest_runs(
 
 /// Time between consecutive stops of `d`'s run `r` along its stored `path`.
 fn run_seg_times(net: &Network, d: &LineData, r: usize, path: &[PathEntry]) -> Vec<f64> {
-    let run = &d.runs[r];
+    let run = &d.circuit.runs()[r];
     if run.len() < 2 || path.is_empty() {
         return vec![0.0; run.len().saturating_sub(1)];
     }
     let nodes: Vec<u32> = run.iter().map(|s| s.node).collect();
     let sn = net.stop_nodes_for(path, &nodes);
     let turns = net.stop_turns(&sn, path);
-    let rules = crate::track::net::StopRules { vias: &d.vias, run: r as u8, ..crate::track::net::StopRules::NONE };
-    let Some((at, _)) = net.match_rows(&sn.nodes, &nodes, &crate::track::runs::both_stands(&d.runs, d.one_way), &turns, rules, &sn.arr) else {
+    let rules = crate::track::net::StopRules { vias: d.circuit.vias(), run: r as u8, ..crate::track::net::StopRules::NONE };
+    let Some((at, _)) = net.match_rows(&sn.nodes, &nodes, &crate::track::runs::both_stands(d.circuit.runs(), d.one_way), &turns, rules, &sn.arr) else {
         return vec![0.0; run.len() - 1];
     };
     let mut prefix = Vec::with_capacity(sn.arr.len() + 1);
@@ -665,14 +665,14 @@ struct OneWayAsk {
 /// give no place (another kind of station or line, no stored round trip, or none within the limit): the caller
 /// then prices every place. None where the hover pauses.
 pub(super) fn unpassed_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_xo: bool) -> Option<Vec<OneWayPlace>> {
-    net.hover.step(|| OneWayAsk { runs: d.runs.clone(), station, auto_xo }, || find_one_way_places(net, id, d, station, auto_xo))
+    net.hover.step(|| OneWayAsk { runs: d.circuit.runs().clone(), station, auto_xo }, || find_one_way_places(net, id, d, station, auto_xo))
 }
 
 fn find_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_xo: bool) -> Vec<OneWayPlace> {
     if d.exact
         || crate::track::runs::stops_closed(&d.stops)
         || d.stops.len() < 2
-        || d.runs[1].is_empty()
+        || d.circuit.runs()[1].is_empty()
         || !net.one_way_station(station)
         || !net.one_way_kept(station)
     {
@@ -697,7 +697,7 @@ fn find_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_
         return vec![];
     };
 
-    let mut stops_set: HashSet<u32> = d.runs.iter().flatten().map(|s| s.node).collect();
+    let mut stops_set: HashSet<u32> = d.circuit.runs().iter().flatten().map(|s| s.node).collect();
     stops_set.insert(station);
     let mut all_stops = d.stops.clone();
     all_stops.push(station);
@@ -758,8 +758,8 @@ fn find_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_
     let mut scored: Vec<((bool, u64, bool, usize, usize), Cand)> = vec![];
     // Interior places: insert `station` between consecutive stops of run 0 or run 1.
     for r in 0..2 {
-        for k in 0..d.runs[r].len().saturating_sub(1) {
-            let (a, b) = (d.runs[r][k], d.runs[r][k + 1]);
+        for k in 0..d.circuit.runs()[r].len().saturating_sub(1) {
+            let (a, b) = (d.circuit.runs()[r][k], d.circuit.runs()[r][k + 1]);
             let a_sides: &[u8] = if a.side < 2 { std::slice::from_ref(&a.side) } else { &[0, 1] };
             let b_sides: &[u8] = if b.side < 2 { std::slice::from_ref(&b.side) } else { &[0, 1] };
             let mut best: Option<(bool, f64)> = None;
@@ -819,7 +819,7 @@ fn find_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_
     scored.sort_by_key(|x| x.0);
     scored.into_iter().map(|(_, c)| match c {
         Cand::Mid(r, pos) => {
-            let mut runs = d.runs.clone();
+            let mut runs = d.circuit.runs().clone();
             runs[r].insert(pos, RunStop::auto(station));
             OneWayPlace::Mid(runs)
         }

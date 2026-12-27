@@ -913,7 +913,7 @@ fn t7403_locals_use_passing_tracks_built_later() {
         // Construct clears the player's undo, so its edit is taken back by its inverse, as the quote's trial is.
         let (op, _, _) = a.construct_batch(a.construct_all_ops()).unwrap();
         let (inv, _, _) = a.w.apply_rerouted(op, true).unwrap();
-        assert_ne!(a.w.net.line_runs(local), &before.runs, "rh={rh}: Construct moves the local");
+        assert_ne!(a.w.net.line_runs(local), before.circuit.runs(), "rh={rh}: Construct moves the local");
         a.w.apply_rerouted(inv, false).unwrap();
         assert_eq!(a.w.net.line_data(local).unwrap(), before, "rh={rh}: undoing Construct restores the local");
         construct(&mut a);
@@ -939,7 +939,7 @@ fn t7403_locals_use_passing_tracks_built_later() {
         for r in 0..2 {
             let net = &a.w.net;
             assert_ne!(routes(&a, local)[r], routes(&a, express)[r], "rh={rh} run {r}: the express runs on the through track");
-            let old = runs_places(&before.runs).into_iter().find(|x| x.0 == st[1] && x.1 == r as u8).unwrap().2;
+            let old = runs_places(before.circuit.runs()).into_iter().find(|x| x.0 == st[1] && x.1 == r as u8).unwrap().2;
             assert!(net.side_places(st[1], r as u8).len() == 2 && place(&a, r as u8) != old, "rh={rh} side {r}: the local left the through track");
             let hold = a.w.svc.lines[local as usize].runs[r].stop_holds[0][1];
             assert!(hold > 0.0, "rh={rh} run {r}: the local waits at B, got {hold}");
@@ -955,14 +955,14 @@ fn t7403_locals_use_passing_tracks_built_later() {
         let out = routes(&load(&a.save(), LEVEL), local);
         let put_inside = |a: &mut TrackApi, pin: Pin| {
             let mut d = a.w.net.line_data(local).unwrap();
-            for s in d.runs.iter_mut().flatten().filter(|s| s.node == st[1]) {
+            d.circuit.each_stop(|s| if s.node == st[1] {
                 let inner = a.w.net.side_places(st[1], s.side).into_iter().find(|&p| Some(p) != s.place).unwrap();
                 (s.place, s.pin) = (Some(inner), Pin::Pinned);
-            }
+            });
             d.sync_stops(&a.w.net);
             // (routed with the platform picked, since an automatic stop would leave the express's track)
             assert!(crate::track::net::CycleInput::on_track(&a.w.net, local, &mut d, crate::track::net::View::of_built(true)));
-            d.runs.iter_mut().flatten().filter(|s| s.node == st[1]).for_each(|s| s.pin = pin);
+            d.circuit.each_stop(|s| if s.node == st[1] { s.pin = pin });
             a.w.net.set_line(local, Some(d)).unwrap();
             assert_ne!(routes(a, local), out, "rh={rh}: the local is on the through track");
         };

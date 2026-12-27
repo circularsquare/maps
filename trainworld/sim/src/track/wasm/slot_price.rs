@@ -26,9 +26,9 @@ fn beats_choice(
         return false;
     }
     let appended = |r: &Runs| {
-        !d0.runs[0].is_empty()
-            && r[0].first().map(|s| s.serves) == d0.runs[0].first().map(|s| s.serves)
-            && r[0].last().map(|s| s.serves) != d0.runs[0].last().map(|s| s.serves)
+        !d0.circuit.runs()[0].is_empty()
+            && r[0].first().map(|s| s.serves) == d0.circuit.runs()[0].first().map(|s| s.serves)
+            && r[0].last().map(|s| s.serves) != d0.circuit.runs()[0].last().map(|s| s.serves)
     };
     let (a_old, a_new) = (appended(r_old), appended(r_new));
     if a_new != a_old {
@@ -283,7 +283,7 @@ fn price_slots(
             }
             let xo_limit = (!on_track_only && floors[i] <= cost_limit + 0.001).then_some(cost_limit);
             let line = (slots.line)(i)?;
-            let cand = &line.runs;
+            let cand = line.circuit.runs();
             if slots.left_out.contains(cand) {
                 continue;
             }
@@ -316,7 +316,7 @@ fn price_slots(
             let wins = match &mut best {
                 None => true,
                 Some((b, ..)) if other_kind(b) => own.on_track,
-                Some((b, least, spread)) => beats_choice(net, id, d0, (b.0, *least, &(slots.line)(b.0)?.runs, b.2.as_ref()), spread, (i, cost, cand, routed.as_ref())),
+                Some((b, least, spread)) => beats_choice(net, id, d0, (b.0, *least, &(slots.line)(b.0)?.circuit.runs(), b.2.as_ref()), spread, (i, cost, cand, routed.as_ref())),
             };
             if wins {
                 let least = best.as_ref().filter(|(b, ..)| !other_kind(b)).map_or(cost, |b| b.1.min(cost));

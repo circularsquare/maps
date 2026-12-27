@@ -48,7 +48,8 @@ fn t7558_a_missing_return_counts_as_the_way_out_run_back() {
         net.set_line(l, Some(line)).unwrap();
         net.load_table.lines.resize_with(i + 1, Default::default);
         net.load_table.lines[i].ones.extend(one.map(|side| (mid, side)));
-        (net.line_runs[i], net.line_back[i]) = ([vec![], vec![]], None);
+        net.line_back[i] = None;
+        net.set_line_runs(i as u32, [vec![], vec![]]);
         net.cycle_lenient = true;
         // With no partner track, the load can't fill the return from the way out.
         for track in net.edge_recs[piece as usize].recs_mut() {

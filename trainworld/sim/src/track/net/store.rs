@@ -145,8 +145,7 @@ impl Network {
             line_alive: vec![],
             line_day: vec![],
             line_exact: vec![],
-            line_runs: vec![],
-            line_vias: vec![],
+            line_circuit: vec![],
             line_xo_drops: vec![],
             line_ones: vec![],
             line_beside: vec![],
@@ -545,8 +544,7 @@ impl Network {
         self.line_broken.push(false);
         self.line_day.push(0);
         self.line_exact.push(false);
-        self.line_runs.push([vec![], vec![]]);
-        self.line_vias.push(vec![]);
+        self.line_circuit.push(Default::default());
         self.line_xo_drops.push(vec![]);
         self.line_ones.push(vec![]);
         self.line_beside.push(false);
@@ -658,8 +656,7 @@ impl Network {
                 outer: self.line_group_outer[i].clone(),
                 day: self.line_day[i],
                 exact: self.line_exact[i],
-                runs: self.line_runs[i].clone(),
-                vias: self.line_vias[i].clone(),
+                circuit: self.line_circuit[i].clone(),
                 xo_drops: self.line_xo_drops[i].clone(),
                 back: self.line_back[i].clone(),
                 only: self.line_only[i].clone(),
@@ -1002,7 +999,7 @@ impl Network {
     /// T-5416: a rail line's per-run stored stop lists (`LineData::runs`).
     pub fn line_runs(&self, l: u32) -> &Runs {
         static EMPTY: Runs = [Vec::new(), Vec::new()];
-        self.line_runs.get(l as usize).unwrap_or(&EMPTY)
+        self.line_circuit.get(l as usize).map_or(&EMPTY, |c| c.runs())
     }
     /// T-4013: a line's boarding-only and getting-off-only stops (`LineData::only`).
     pub fn line_only(&self, l: u32) -> &[(u32, u8)] {

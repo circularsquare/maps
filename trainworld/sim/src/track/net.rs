@@ -659,14 +659,8 @@ pub struct LineData {
     /// T-3980 (stage 11a of notes/T-3444-design/04-stops.md): editor mode for exact stops (`TrackApi::line_visits`).
     /// Saved in `LXS1`.
     pub exact: bool,
-    /// T-5416: single per-run stop list (`0` out, `1` back; `run 1` empty on one-way lines or closed loops) for every
-    /// rail line. `stops` is a derived view written solely by `LineData::sync_stops`.
-    /// Saved in `LRS1`.
-    pub runs: Runs,
-    /// T-4929, T-5175: the points the line passes through without stopping, in running order, each on one single track
-    /// and bound to an exact hop and run (`track/vias.rs`). A rail line's alone, a hidden twin none. Forward-run
-    /// waypoints saved in `LRW1`, return-run waypoints in `LRW2`.
-    pub vias: Vec<super::vias::Via>,
+    /// Every rail line's stops per run and its waypoints.
+    pub circuit: Circuit,
     /// T-5834: a point on each auto-laid crossover the player removed from this line; the placer never lays a
     /// crossover for this line through one of these spots again. A rail line's alone; saved in `LXD1`.
     pub xo_drops: Vec<[f64; 2]>,
@@ -674,6 +668,7 @@ pub struct LineData {
     pub back: Option<RoutedBack>,
 }
 
+pub use crate::track::circuit::Circuit;
 pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact_stops_has_new_dup, reclose_exact_loop, stops_closed};
 
 /// Sentinel side in `SavedStops::ones` for a newly-toggled one-way stop whose side (0 or 1) is not yet settled
@@ -692,7 +687,7 @@ impl LineData {
     fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
         let bare = |d: &LineData| {
-            let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None, ..d.clone() };
+            let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, circuit: Default::default(), xo_drops: vec![], back: None, ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
                 // (a bus stop losing its station's name, as its deletion leaves it, sets no rates either)
@@ -709,13 +704,13 @@ impl LineData {
     /// trains the line's own track can take. (A kept return's change is `Touch::backs`; stops changing kind under the
     /// line, or another boat, are found by what the line stands, `TrackWorld::services_settle`.)
     pub fn same_route(&self, o: &LineData) -> bool {
-        self.stops == o.stops && self.path == o.path && self.runs == o.runs && self.vias == o.vias
+        self.stops == o.stops && self.path == o.path && self.circuit.runs() == o.circuit.runs() && self.circuit.vias() == o.circuit.vias()
             && self.one_way == o.one_way && self.pick == o.pick && self.limit == o.limit
     }
 
     /// T-4771: its `StopRules`, as line `line`'s, borrowing `rr` from `run_rules`.
     pub fn rules<'a>(&'a self, rr: &'a RunRules, line: u32) -> StopRules<'a> {
-        StopRules { ones: &rr.ones, plats: &rr.plats, vias: &self.vias, line: Some(line), run: 0 }
+        StopRules { ones: &rr.ones, plats: &rr.plats, vias: self.circuit.vias(), line: Some(line), run: 0 }
     }
 }
 
@@ -1277,10 +1272,8 @@ pub struct Network {
     pub line_day: Vec<u32>,
     /// T-3980: per line, whether it is on exact stops (`LineData::exact`).
     pub line_exact: Vec<bool>,
-    /// T-5416: per rail line, its stored per-run stop lists (`LineData::runs`).
-    pub line_runs: Vec<Runs>,
-    /// T-4929: per line, its waypoints (`LineData::vias`).
-    pub line_vias: Vec<Vec<super::vias::Via>>,
+    /// Per line, its `LineData::circuit`.
+    pub line_circuit: Vec<Circuit>,
     /// T-5834: per line, a point on each removed auto-laid crossover (`LineData::xo_drops`).
     pub line_xo_drops: Vec<Vec<[f64; 2]>>,
     /// Read cache of the runs' one-way stops (`write_line_views`).

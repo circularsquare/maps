@@ -227,22 +227,22 @@ impl TrackApi {
             };
             // a simple line whose route still holds keeps it and its return run: only its runs settle again, as after
             // a track edit (`plat_ops`), where re-routing would lose the turn it already has
-            let pinned_ok = d.runs.iter().all(|r| r.iter().all(|s| (!s.is_pinned() && !s.one) || stop_valid(s)));
+            let pinned_ok = d.circuit.runs().iter().all(|r| r.iter().all(|s| (!s.is_pinned() && !s.one) || stop_valid(s)));
             if pinned_ok && super::platforms::routes_simply(&d) && !d.path.is_empty() {
                 let once = net.runs_once(l, &d.stops, &d.path);
                 let back = net.line_back[l as usize].as_ref();
                 let back_path = net.back_path(l).unwrap_or_default();
-                let old_runs = d.runs.clone();
+                let old_runs = d.circuit.runs().clone();
                 let hint = crate::track::runs::PathHint::Run0(&d.path, (!back_path.is_empty() && net.path_runs(&back_path)).then_some(&back_path));
-                let next_runs = crate::track::runs::autofill_in(net, &d.runs, &d.stops, d.one_way, hint, &cx);
+                let next_runs = crate::track::runs::autofill_in(net, d.circuit.runs(), &d.stops, d.one_way, hint, &cx);
                 if net.check_route_with(l, &d.stops, &d.path, once, back, net.line_rules(l), &next_runs).is_ok() {
-                    d.runs = next_runs;
+                    d.circuit.set_runs(next_runs);
                     d.sync_stops(net);
                     let balloon = d.balloon();
-                    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back_path.clone()], balloon, d.exact, &d.vias);
+                    d.circuit.settle_auto(net, &[d.path.clone(), back_path.clone()], balloon, d.exact);
                     d.sync_kept(net);
-                    if !net.runs_off_path(&d.runs, [&d.path, &back_path], balloon) {
-                        if d.runs != old_runs {
+                    if !net.runs_off_path(d.circuit.runs(), [&d.path, &back_path], balloon) {
+                        if *d.circuit.runs() != old_runs {
                             ops.push(Op::Line { id: l, data: Some(d) });
                         }
                         continue;
@@ -250,24 +250,22 @@ impl TrackApi {
                 }
             }
             d.drop_stops(net, |_, _, s| stop_valid(s));
-            for run in &mut d.runs {
-                for rs in run.iter_mut() {
-                    if rs.node == node && !rs.is_pinned() && rs.side < 2 {
-                        let stale = if net.by_track(node) {
-                            let sp = net.reachable_places(node, rs.side);
-                            sp.is_empty() || rs.place.is_some_and(|p| !sp.contains(&p))
-                        } else {
-                            net.one_side(node).is_some_and(|w| w != rs.side)
-                        };
-                        if stale {
-                            if rs.pin == crate::track::runs::Pin::Auto {
-                                rs.side = crate::track::runs::EXACT_ONLY;
-                            }
-                            rs.place = None;
+            d.circuit.each_stop(|rs| {
+                if rs.node == node && !rs.is_pinned() && rs.side < 2 {
+                    let stale = if net.by_track(node) {
+                        let sp = net.reachable_places(node, rs.side);
+                        sp.is_empty() || rs.place.is_some_and(|p| !sp.contains(&p))
+                    } else {
+                        net.one_side(node).is_some_and(|w| w != rs.side)
+                    };
+                    if stale {
+                        if rs.pin == crate::track::runs::Pin::Auto {
+                            rs.side = crate::track::runs::EXACT_ONLY;
                         }
+                        rs.place = None;
                     }
                 }
-            }
+            });
             let view = crate::track::net::View::of_built(running);
             let mut planned = self.plan_removal_ops(l, d.clone(), view);
             // If an Auto stop at `node` made the line unroutable or fail `check_route_with` (e.g. `OneTrackStop`
@@ -283,12 +281,12 @@ impl TrackApi {
                     Some(ld) => {
                         let once = net.runs_once(l, &ld.stops, &ld.path);
                         let rr = ld.run_rules(net);
-                        net.check_route_with(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(&rr, l), &ld.runs).is_err()
+                        net.check_route_with(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(&rr, l), ld.circuit.runs()).is_err()
                     }
                 }
             };
             let auto_here = |s: &crate::track::runs::RunStop| s.node == node && s.pin == crate::track::runs::Pin::Auto;
-            if plan_bad && d.runs.iter().flatten().any(auto_here) && d.drop_stops(&self.w.net, |_, _, s| !auto_here(s)) {
+            if plan_bad && d.circuit.runs().iter().flatten().any(auto_here) && d.drop_stops(&self.w.net, |_, _, s| !auto_here(s)) {
                 planned = self.plan_removal_ops(l, d, view);
             }
             ops.extend(planned);

@@ -72,7 +72,7 @@ fn trim_terminus(line: &mut LineData, old_line: Option<&LineData>, node: u32, ol
     let old_paths: Vec<&[PathEntry]> = old_line.map_or_else(Vec::new, |ol| {
         std::iter::once(ol.path.as_slice()).chain(ol.back.iter().map(|b| b.path.as_slice())).collect()
     });
-    for (idx, (run, path)) in line.runs.iter().zip(std::iter::once(&mut line.path).chain(line.back.iter_mut().map(|b| &mut b.path))).enumerate() {
+    for (idx, (run, path)) in line.circuit.runs().iter().zip(std::iter::once(&mut line.path).chain(line.back.iter_mut().map(|b| &mut b.path))).enumerate() {
         if run.first().is_some_and(|s| s.node == node) {
             if let Some(i) = path.iter().position(|&p| path_edge(p) == edge && path_part(p) == k + 1 - path_dir(p)) {
                 if path[..i].iter().all(|&p| walked.contains(&path_edge(p))) {

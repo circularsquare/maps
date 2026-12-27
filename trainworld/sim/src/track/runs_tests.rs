@@ -7,9 +7,9 @@ use crate::track::wasm::{PlatReach, TrackApi, REACH_STRIDE};
 fn t6392_a_stop_in_neither_run_fails_the_line_check() {
     let mut s = scenes::double_line();
     let net = &mut s.a.w.net;
-    for run in &mut net.line_runs[s.line as usize] {
+    net.update_line_runs(s.line, |runs| for run in runs {
         run.retain(|stop| stop.serves != s.mid);
-    }
+    });
     assert!(matches!(net.check_line(s.line), Err(crate::track::net::Issue::StopsOffPath { line }) if line == s.line));
 }
 
@@ -55,7 +55,7 @@ fn t7508_a_run_passes_by_a_stop_only_the_other_run_makes() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     let (missed, i, net) = (scenes::station_named(&a, "Missed"), l as usize, &mut a.w.net);
     assert!(net.check_line(l).is_ok(), "premise: {:?}", net.check_line(l));
-    net.line_runs[i][0].insert(2, RunStop::auto(missed));
+    net.update_line_runs(l, |runs| runs[0].insert(2, RunStop::auto(missed)));
     net.line_stops[i] = net.stops.replace(net.line_stops[i], &[west, out, missed, back, east]);
     net.line_back[i].as_mut().unwrap().stops = vec![east, back, missed, out, west];
     assert!(matches!(net.check_line(l), Err(crate::track::net::Issue::OneTrackStop { node, .. }) if node == missed), "{:?}", net.check_line(l));
@@ -144,8 +144,8 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     }
     let mut d = s.a.w.net.line_data(l).unwrap();
     for (r, gone) in [(0, s.mid), (1, next)] {
-        d.runs[r].retain(|x| x.serves != gone);
-        d.runs[1 - r].iter_mut().find(|x| x.serves == gone).unwrap().one = true;
+        d.circuit.update_runs(|runs| runs[r].retain(|x| x.serves != gone));
+        d.circuit.update_runs(|runs| runs[1 - r].iter_mut().find(|x| x.serves == gone).unwrap().one = true);
     }
     assert!(crate::track::net::CycleInput::on_track(&s.a.w.net, l, &mut d, crate::track::net::View::Planned));
     s.a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
@@ -399,7 +399,7 @@ fn migrated_ring_with_one_way_stops() -> (TrackApi, u32, [u32; 5]) {
     let i = l as usize;
     net.load_table.lines.resize_with(i + 1, Default::default);
     net.load_table.lines[i] = row;
-    net.line_runs[i] = [vec![], vec![]];
+    net.set_line_runs(l, [vec![], vec![]]);
     net.line_back[i] = None;
     t.w.reload();
     (t, l, stops)
@@ -433,7 +433,7 @@ fn t6423_a_ring_lap_made_again_keeps_its_one_way_stop() {
     };
     let net = &mut t.w.net;
     let i = l as usize;
-    net.line_runs[i][1].clear();
+    net.update_line_runs(l, |runs| runs[1].clear());
     net.line_back[i] = None;
     let path = net.line_path(l);
     let filled = autofill_in(net, net.line_runs(l), net.line_stops(l), false, PathHint::Run0(path, None), &ComplexesOnce::new());
@@ -472,7 +472,7 @@ fn t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs() {
     let i = l as usize;
     t.w.net.load_table.lines.resize_with(i + 1, Default::default);
     t.w.net.load_table.lines[i] = row;
-    t.w.net.line_runs[i] = [vec![], vec![]];
+    t.w.net.set_line_runs(l, [vec![], vec![]]);
     t.w.net.migrate_runs();
 
     let runs = t.w.net.line_runs(l);
@@ -503,7 +503,7 @@ fn t6392_migration_keeps_partner_when_neither_run_serves_a_stop() {
     net.set_station(mid, Some(station)).unwrap();
     net.load_table.lines.resize_with(i + 1, Default::default);
     net.load_table.lines[i].ones.push((mid, 0));
-    net.line_runs[i] = [vec![], vec![]];
+    net.set_line_runs(l, [vec![], vec![]]);
     net.cycle_lenient = true;
 
     assert!(!net.migrate_runs().is_empty());
@@ -812,7 +812,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         assert!(net.line_breaks(l).is_empty(), "rh={right_hand}: I2 clean");
 
         // With E Pinned in run 1, `autofill_in` keeps node E so W does not come back.
-        let mut pinned_runs = d.runs.clone();
+        let mut pinned_runs = d.circuit.runs().clone();
         for rs in &mut pinned_runs[1] {
             if rs.serves == e_st {
                 rs.node = e_st;
@@ -1138,13 +1138,13 @@ fn t5674_reload_resplits_and_routes_predating_line() {
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
         // Simulate a predating save: N listed in both runs (no stand-in at S) while N's leg is one-way.
-        let saved_runs = a.w.net.line_runs[l as usize].clone();
-        a.w.net.line_runs[l as usize] = [
+        let saved_runs = a.w.net.line_runs(l).clone();
+        a.w.net.set_line_runs(l, [
             vec![RunStop::auto(p), RunStop::auto(n), RunStop::auto(q)],
             vec![RunStop::auto(q), RunStop::auto(n), RunStop::auto(p)],
-        ];
+        ]);
         let bytes = encode(&a.w.net);
-        a.w.net.line_runs[l as usize] = saved_runs;
+        a.w.net.set_line_runs(l, saved_runs);
         let (net2, _) = decode_read(&bytes).expect("decode");
         let w2 = crate::track::world::TrackWorld::loaded(net2, true);
         assert!(!w2.net.line_broken[l as usize], "rh={right_hand}: reloaded line is not broken: {:?}", w2.net.check_line(l));
@@ -1178,11 +1178,11 @@ fn t5674_reload_resplits_and_routes_predating_line() {
         assert_eq!(dp.a.construct_all(), 0, "{}", dp.a.issue_text());
         let dl = dp.a.new_line_id();
         assert_eq!(dp.a.set_line_with_trains(dl, &[dp.west, pe, dp.east], 4, 2, 0, 30.0, 180.0, 0, 0, "Pair".into()), 0, "{}", dp.a.issue_text());
-        let saved_r = dp.a.w.net.line_runs[dl as usize].clone();
+        let saved_r = dp.a.w.net.line_runs(dl).clone();
         let saved_b = dp.a.w.net.line_back[dl as usize].clone();
-        dp.a.w.net.line_runs[dl as usize] = Default::default();
+        dp.a.w.net.set_line_runs(dl, Default::default());
         let raw = dp.a.save();
-        dp.a.w.net.line_runs[dl as usize] = saved_r;
+        dp.a.w.net.set_line_runs(dl, saved_r);
         dp.a.w.net.line_back[dl as usize] = saved_b;
         let mut b = TrackApi::new(0.0, 0.0, right_hand);
         assert!(b.load(&raw));
@@ -1195,12 +1195,12 @@ fn t5674_reload_resplits_and_routes_predating_line() {
         // A 0.4 line whose one-way stop only the way back stands at keeps both ways as the file's way out has them.
         let rev_l = dp.a.new_line_id();
         assert_eq!(dp.a.set_line_with_trains(rev_l, &[dp.east, pe, dp.west], 4, 2, 0, 30.0, 180.0, 0, 0, "Rev04".into()), 0, "{}", dp.a.issue_text());
-        let saved_r = dp.a.w.net.line_runs[rev_l as usize].clone();
+        let saved_r = dp.a.w.net.line_runs(rev_l).clone();
         let saved_b = dp.a.w.net.line_back[rev_l as usize].clone();
-        dp.a.w.net.line_runs[rev_l as usize] = Default::default();
+        dp.a.w.net.set_line_runs(rev_l, Default::default());
         dp.a.w.net.line_back[rev_l as usize] = None;
         let raw_rev = dp.a.save();
-        dp.a.w.net.line_runs[rev_l as usize] = saved_r;
+        dp.a.w.net.set_line_runs(rev_l, saved_r);
         dp.a.w.net.line_back[rev_l as usize] = saved_b;
         let mut b_rev = TrackApi::new(0.0, 0.0, right_hand);
         b_rev.set_load_level(crate::track::save::LEGACY_04_LEVEL);
@@ -1345,10 +1345,10 @@ fn t7155_reload_syncs_and_routes_unjoined_line() {
     let mut d = t.w.net.line_data(l).expect("line_data");
     d.exact = true;
     d.stops = vec![bukhara];
-    d.runs = [
+    d.circuit.set_runs([
         vec![orig_runs[1][2]],
         vec![RunStop::pinned(mirabad, crate::track::net::EXACT_ONLY, None), orig_runs[0][2], orig_runs[1][1]],
-    ];
+    ]);
     d.path.clear();
     d.back = None;
     let saved = t.w.net.put_line_with_service(l, Some(d), false).expect("put_line_with_service");

@@ -143,7 +143,7 @@ impl TrackApi {
         }
         let Some(d) = net.line_data(id) else { return out };
         let rules = net.line_rules(id);
-        let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
+        let fwd = crate::track::runs::run_nodes(d.circuit.runs(), &d.stops, 0);
         let (own, stands) = (net.line_run_stops(id), net.line_stands(id));
         out.extend(split_run_hops(net, &fwd, &own[0], &stands, &d.path, rules));
         if !(closed(&d.stops) && d.one_way) {
@@ -177,7 +177,7 @@ impl TrackApi {
         if !is_detour(cycle_len_m(net, &cycle, &now.runs), now_s, cycle_len_m(net, &cycle, &best.cycle.runs), best.cycle.cost_s) {
             return;
         }
-        let via_xys = d.vias.iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
+        let via_xys = d.circuit.vias().iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
         // (one candidate per round, as an edit lays them: a split piece leaves a second candidate on it a dead id)
         let mut laid = Laid { from, ..Laid::default() };
         let edit = PendingLineEdit::Detour { id, data: d, via_xys };

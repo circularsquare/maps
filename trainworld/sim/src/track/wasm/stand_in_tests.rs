@@ -115,7 +115,7 @@ fn t4909_tap_on_the_other_nodes_moves_the_forward_run() {
     let bp = n.back_path(l).unwrap_or_default();
     assert!(crate::track::runs::resplit(n, n.line_runs(l), n.line_exact[l as usize], n.line_stops(l), n.line_one_way[l as usize], Some([n.line_path(l), &bp]), crate::track::net::View::Planned, &cx).is_none(), "resplit on own path is None");
     let same = super::lines::set_stops_data(n, l, &[term[0], west, term[1]]).expect("set_stops_data");
-    assert_eq!(same.runs, *n.line_runs(l), "set_stops_data with same stops gives same runs");
+    assert_eq!(same.circuit.runs(), n.line_runs(l), "set_stops_data with same stops gives same runs");
     // the stand-in run 0 uses is a stop of the line to the tap: it takes the stop out; one undo restores it
     assert_eq!(tier(&a, l, east), 0.0);
     assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());

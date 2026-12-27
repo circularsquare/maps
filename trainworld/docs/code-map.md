@@ -30,6 +30,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `bundle_ways.rs`: one-time load step (`store_old_votes`) storing old body-level 11-13 voted ways on 3+ tracks
 - `bus.rs`, `bus/busway.rs`, `bus/keep.rs`, `bus/lanes.rs`: bus routes, stops, pace, busways, kept stops, BRT lanes
 - `capacity.rs`, `capacity/limits.rs`, `capacity/places.rs`, `capacity/sections.rs`: track resources, Kingman delay, per-line limits, place index, track sections
+- `circuit.rs`: a rail line's stops and waypoints in one type, and the doors that write them
 - `compile.rs`: derived track graph, track ends, node moves, turns
 - `complexes.rs`: station complex partition shared with demand
 - `cost.rs`: prices, water masks, terrain class grids

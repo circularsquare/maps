@@ -495,7 +495,7 @@ impl Network {
         }
         static EMPTY: Runs = [Vec::new(), Vec::new()];
         let old = if self.line_ok(id) { self.line_runs(id) } else { &EMPTY };
-        exact_stops_has_new_dup(self, old, &d.runs)
+        exact_stops_has_new_dup(self, old, d.circuit.runs())
     }
 }
 
@@ -708,8 +708,13 @@ fn return_stops(outward: &[RunStop]) -> impl Iterator<Item = &RunStop> {
 /// Fill an empty run 1 on a two-way line before its return is routed (a loop: `return_lap`, else exact: reversed run 0
 /// as Auto stops).
 pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path: &[PathEntry]) {
-    if exact_closed(&d.runs[0]) { d.runs[1] = return_lap(net, &d.runs[0], &[], path); }
-    else { d.runs[1] = return_stops(&d.runs[0]).map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..*s }).collect(); }
+    if exact_closed(&d.circuit.runs()[0]) {
+        let lap = return_lap(net, &d.circuit.runs()[0], &[], path);
+        d.circuit.update_runs(|runs| runs[1] = lap);
+    } else {
+        let back = return_stops(&d.circuit.runs()[0]).map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..*s }).collect();
+        d.circuit.update_runs(|runs| runs[1] = back);
+    }
 }
 
 /// Simple-mode stop-list builder: builds `[run 0, run 1]` for `order`, preserving existing stops from `old`
@@ -1300,21 +1305,21 @@ pub(crate) fn resplit_routed<T>(
     cx: &ComplexesOnce,
     mut route: impl FnMut(&LineData) -> Option<([Vec<PathEntry>; 2], T)>,
 ) -> Option<(Runs, [Vec<PathEntry>; 2], T)> {
-    let cand = resplit(net, &d.runs, d.exact, &d.stops, d.one_way, base, view, cx)?;
+    let cand = resplit(net, d.circuit.runs(), d.exact, &d.stops, d.one_way, base, view, cx)?;
     let mut trial = d.clone();
-    trial.runs = cand.clone();
+    trial.circuit.set_runs(cand.clone());
     let (cy_runs, extra) = route(&trial)?;
     let mut settled = cand.clone();
-    settle_auto(net, &mut settled, &cy_runs, d.balloon(), d.exact, &d.vias);
+    settle_auto(net, &mut settled, &cy_runs, d.balloon(), d.exact, d.circuit.vias());
     if let Some(base) = base {
         let base_runs = !base[0].is_empty()
             && net.path_runs(base[0])
-            && (d.runs[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1])));
+            && (d.circuit.runs()[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1])));
         if base_runs {
             if let Some(base_rank) = CycleInput::of(net, l, d, view)
                 .and_then(|inp| net.cycle_rank(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))
             {
-                trial.runs = settled.clone();
+                trial.circuit.set_runs(settled.clone());
                 let cand_rank = CycleInput::of(net, l, &trial, view)
                     .and_then(|inp| net.cycle_rank(&inp.runs(), &cy_runs));
                 let laps = |r: [&[PathEntry]; 2]| if r[1].is_empty() { 1.0 } else { 2.0 };
@@ -1485,20 +1490,20 @@ impl LineData {
     /// Sole writer of the derived `stops` view from `self.runs`.
     /// Called by `Network::set_line` for every non-share rail line.
     pub fn sync_stops(&mut self, net: &Network) {
-        share_ends(&mut self.runs, self.loop_kind);
+        self.circuit.update_runs(|runs| share_ends(runs, self.loop_kind));
         // Merge run-1-only stations (e.g. opposite-leg or return-side one-way stops) into `stops` where run 0 passes
         // them, since every reader matches the whole list against each run's path; one it doesn't pass goes just before
         // run 1's neighbouring stop.
-        let (mut stops, back_only) = self.listed(net, &self.runs);
+        let (mut stops, back_only) = self.listed(net, self.circuit.runs());
         if !back_only.is_empty() {
-            let closed0 = exact_closed(&self.runs[0]);
-            let r1_rev: Vec<u32> = self.runs[1].iter().rev().map(|s| s.serves).collect();
+            let closed0 = exact_closed(&self.circuit.runs()[0]);
+            let r1_rev: Vec<u32> = self.circuit.runs()[1].iter().rev().map(|s| s.serves).collect();
             let start = usize::from(closed0);
             let [own, _] = crate::track::net::run_stop_nodes(self);
             let sn = net.stop_nodes_for(&self.path, &own);
-            let ones = ones_of(net, &self.runs);
+            let ones = ones_of(net, self.circuit.runs());
             let rules = crate::track::net::StopRules { ones: &ones, ..crate::track::net::StopRules::NONE };
-            let fwd = service_rows(&self.runs[0], &stops, false).0;
+            let fwd = service_rows(&self.circuit.runs()[0], &stops, false).0;
             let matched = net.match_run(&sn.nodes, &fwd, &net.stop_turns(&sn, &self.path), rules, &sn.arr);
             // Whether the list as it stands has these stops, in both runs' order.
             let in_order = |run: &[u32]| {
@@ -1567,13 +1572,13 @@ impl LineData {
     /// Derive owned `ones` and `plats` from `self.runs` for one `StopRules` borrow.
     pub fn run_rules(&self, net: &Network) -> RunRules {
         RunRules {
-            ones: ones_of(net, &self.runs),
-            plats: net.runs_plats(&self.runs, true),
+            ones: ones_of(net, self.circuit.runs()),
+            plats: net.runs_plats(self.circuit.runs(), true),
         }
     }
 
     fn asymmetric(&self, net: &Network) -> bool {
-        asymmetric(net, &self.runs, self.exact, &self.stops, &self.path, crate::track::net::line_runs_once(self))
+        asymmetric(net, self.circuit.runs(), self.exact, &self.stops, &self.path, crate::track::net::line_runs_once(self))
     }
 
     pub fn routed_back_stops(&self, net: &Network, _id: u32) -> Vec<u32> {
@@ -1583,7 +1588,7 @@ impl LineData {
     /// Exact and asymmetric returns have their own order. A simple return shares the
     /// line's station rows in reverse, including stations served only on the way out.
     pub(crate) fn return_rows(&self, net: &Network) -> (Vec<u32>, Vec<Range<usize>>) {
-        let back = &self.runs[1];
+        let back = &self.circuit.runs()[1];
         if back.is_empty() {
             let [_, nodes] = crate::track::net::run_stop_nodes(self);
             return own_rows(&nodes, |&n| n, |&n| n);
@@ -1658,16 +1663,16 @@ impl Network {
     pub(super) fn check_line_views(&self) {
         for i in 0..self.line_count() {
             if self.rail_line(i) {
-                assert_eq!(self.line_plats[i], self.runs_plats(&self.line_runs[i], false), "platforms on line {i}");
-                assert_eq!(self.line_ones[i], ones_of(self, &self.line_runs[i]), "one-way stops on line {i}");
+                assert_eq!(self.line_plats[i], self.runs_plats(self.line_circuit[i].runs(), false), "platforms on line {i}");
+                assert_eq!(self.line_ones[i], ones_of(self, self.line_circuit[i].runs()), "one-way stops on line {i}");
                 assert_eq!(self.line_beside[i], self.way_beside(i as u32), "one-way platforms on line {i}");
             }
         }
     }
 
     pub(crate) fn write_line_views(&mut self, i: usize, mid_batch: bool) {
-        self.line_plats[i] = self.runs_plats(&self.line_runs[i], mid_batch);
-        self.line_ones[i] = ones_of(self, &self.line_runs[i]);
+        self.line_plats[i] = self.runs_plats(self.line_circuit[i].runs(), mid_batch);
+        self.line_ones[i] = ones_of(self, self.line_circuit[i].runs());
         self.line_beside[i] = self.way_beside(i as u32);
     }
 

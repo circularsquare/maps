@@ -1028,7 +1028,7 @@ fn t7526_a_04_stop_on_one_way_track_stays_one_way() {
 
         // 0.4 stored the way out only.
         a.allow_invariant_breaks();
-        a.w.net.line_runs[l as usize] = Default::default();
+        a.w.net.set_line_runs(l, Default::default());
         a.w.net.line_back[l as usize] = None;
         let bytes = save_split_as_04(&mut a, joints, legs[0], legs[1], false);
         let mut b = api_rich_side(true);

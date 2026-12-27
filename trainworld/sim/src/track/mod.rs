@@ -54,6 +54,7 @@ pub mod building;
 pub mod bus;
 pub mod bundle_ways;
 pub mod capacity;
+pub mod circuit;
 pub mod compile;
 pub mod complexes;
 pub mod cost;
