@@ -6,5 +6,13 @@
     "since": "2026-12-26",
     "by": "orch15",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-26-29",
+    "title": "A few more track panel words",
+    "text": "A few more words for the track panel, same style as the ones already asked. OK? 1) With 3 or more tracks selected as one bundle of normal rail: the grey line says \"train track\", and with one of them picked \"Part of a bundle of 4 train tracks\". 2) The upkeep hover beside a blueprint gets the same short lines, starting with \"Once constructed\", and also \"Station: $50k per day\" and \"Underground station: $200k per day\" when the blueprint has those. 3) On a straight, flat track nothing slows trains down, so the speed limit row goes, or says \"Top speed\" when only one track is picked.",
+    "since": "2026-12-26",
+    "by": "orch15",
+    "role": "main"
   }
 ]
