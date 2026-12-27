@@ -216,10 +216,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading. Part b must not land without part d: replacing every_pass alone loses a one-sided stop on the stem. A loop drawn stop by stop gets its second lap from autofill_in, not return_lap (T-7661).
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
-- T-7674 [P3] {L:small-fixes} A new kind of vehicle lists every text it needs
-  - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
-  - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
-  - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
 - T-7734 [P3] {L:small-fixes} Drop the plainer drawing fallback for lines
   - Context: strokeCache.ts retries drawing in a plainer way when the picture fails (fits, asked, the retry). No report supports that it helps. Judge on the reports of the release with T-7665 and T-7650.
   - Goal: If no report says 'picture 0x' or 'no picture', the fallback is deleted
@@ -228,9 +224,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
-- T-8018 [P2] {L:small-fixes} Narrower boxes in the track bar
-  - Context: Anita 12-27, with a screenshot: the boxes for flyover speed, track spacing and track count are wider than their numbers need. All share one 72 px minimum in style-main.css. She also wants 'Flyover target max speed' shortened to 'Flyover speed'.
-  - Goal: Each box is as wide as its widest ordinary value and doesn't jump while stepping; the label reads Flyover speed, in every language. Also hers, 12-27: the "31 disabled" line in the Build tab goes (its hover moves to the disabled cost), and the Bus and Ferry buttons' icons are purple and teal. In dark mode all mode icons are a bit brighter.
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m), and 'I5 drawn gap' there (2 places) once line 94 loses a waypoint (T-7993); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
@@ -241,7 +234,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: move_train.rs#move_range starts from the trip as it ran, so on a train already out the value stays 0min and each click stores the same 1 min again as a new undo step. The move counts from the next such departure. Read by T-7242's builder, not tested.
   - Goal: The arrows count from the stored move and the panel shows it, so clicks add up; no new text if it can be avoided
 - T-8024 [P2] {L:small-fixes} Four timing rules hold at the new train speeds
-  - Context: Four Rust tests fail under the next rules' train numbers and are pinned to today's (T-8014): a nudged timed pair keeps its timetables, a moved local leaves its run's others alone, end gaps survive a reload, lines built together get one headway in either order (480 against 485 s). They should hold at any speed.
+  - Context: Four Rust tests fail under the next rules' train numbers and are pinned to today's (T-8014): a nudged timed pair keeps its timetables, a moved local leaves its run's others alone, end gaps survive a reload, two lines built together share alike (480 against 485 s, a real small fault, today too). They should hold at any speed.
   - Goal: Each holds under the next rules, or the fault is fixed, before 0.6 makes those numbers live; the four guards go
 - T-8025 [P3] {L:small-fixes} The open ground click test sometimes fails
   - Context: t7237_open_ground_click_does_no_train_work failed once under --next and passed the next run untouched (T-8014, 12-27): a shared count or the order of tests.
@@ -393,7 +386,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: Plan: notes/T-7985-plan.md
-- T-7996 [P2] {L:other-modes} Station upkeep follows riders under the next rules (taking, 2026-12-27, agent t7996)
+- T-7996 [P2] {L:other-modes} Station upkeep follows riders under the next rules
   - Context: Anita agreed the figures 12-24: a small flat amount a day and a little each time a rider gets on or off, at the country's prices. Second of three parts, after T-7983. Published play doesn't change.
   - Goal: A quiet station is cheap to keep, a busy one pays more, and every panel shows what is charged
   - Other: Plan: notes/T-7996-plan.md
@@ -529,7 +522,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds
+- T-7827 [P3] {L:track-drawing} Station hover on a Y shows the platforms it builds (taking, 2026-12-27, agent t7827)
   - Context: Seen 12-25 while landing T-7802, on master too: two single tracks 10 degrees apart. The hover is one straight box along the leg pointed at, the other platform parallel to it; the click builds a platform along each leg, so they spread apart. Pictures: artifacts/trainworld/review/t7802_y_hover0.png, t7802_y_click0.png. The station plan already has both legs (StationPlan, across.rs).
   - Goal: The hover box has the shape of the platforms the click builds, on a Y as on straight track
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
@@ -804,6 +797,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-8026 [P3] {L:code-health} Fortnightly code health review
+  - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
+  - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -865,14 +861,14 @@ T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
-- T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones
-  - Context: Her 12-27: "why is sochi called "the resort town of sochi" lol", also "krasnodar municipality" and "borzinsky district". Unnamed zones and places take the boundary file's official name: Russia's okrugs and formations, "City of ...", "Bristol, City of", "Tomsk municipal region region". docs/zones.md "Names" has the rule for shown names; most of these zones have no hand-set one.
-  - Goal: A place around one city has the city's everyday name, any other its area's without the kind of authority; no two in a country share a name
-  - Other: She sees old -> new for the 20 biggest and anything doubtful. notes/T-1995.md
 - T-6033 [P3] {L:region-redraws} Tiny exclaves join the zone around them everywhere
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
+- T-8027 [P2] {L:region-redraws} Places have everyday names, not official ones
+  - Context: Her 12-27: "why is sochi called "the resort town of sochi" lol", also "krasnodar municipality" and "borzinsky district". Unnamed zones and places take the boundary file's official name: Russia's okrugs and formations, "City of ...", "Bristol, City of", "Tomsk municipal region region". docs/zones.md "Names" has the rule for shown names; most of these zones have no hand-set one.
+  - Goal: A place around one city has the city's everyday name, any other its area's without the kind of authority; no two in a country share a name
+  - Other: She sees old -> new for the 20 biggest and anything doubtful. notes/T-1995.md
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
@@ -921,7 +917,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Code in, every live zone file has the number (12-26); the new rows equal master's in all 4,944 but for it and the retired dep. They wait beside master until 0.5.2's commit is chosen (Trainworld's word). Left: put them on master, a freeze with H2's (it measures 117 countries again), and market_check.py's pass for a world without it goes.
   - Goal: Every zone file and row has near_open, and every trip figure is equal
   - Other: Plan: notes/T-6730-plan.md section B; a fill, the rows, the corridor file and a freeze, after 0.5.2's final freeze
-- T-7840 [P2] {L:world-rebuild} Holiday visitors arrive at the hotels inside a zone (taking, 2026-12-27, agent t7840)
+- T-7840 [P2] {L:world-rebuild} Holiday visitors arrive at the hotels inside a zone
   - Context: Anita 12-25: 'ok, if u think its easy. if it tunrs out to be hard we dont have to do it urgently.' Hotels choose the 6 km zone, but inside it arrivals follow people and jobs, 1-2 km off around Disney World. Zone files get rooms by square; the sim reads one arriving share per square.
   - Goal: In Orlando's hotel zones, holiday arrivals follow hotel rooms; ordinary arrivals and all totals are unchanged
   - Other: notes/T-7600-holidays.md section 2, Follow-up (60 to 80 min, a guess). For 0.6 only if it stays small; else later. Pipeline half world data's, sim half the trainworld orchestrator's
