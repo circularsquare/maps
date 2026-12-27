@@ -319,7 +319,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Step 3a of the switch, in tree t7790. The zone files already hold each holiday place's extra visitors, unread. The sim reads them, and the old resort rules leave the sim and the app. The rows of T-7790 and T-7933 must be made and copied before this starts, because it changes the row builder.
   - Goal: The sim's tests pass with extra visitors in the zone files, and no old resort rule is left in the sim or the app
   - Other: Plan: notes/T-7600-h3a.md
-- T-7940 [P3] {L:demand-ideas} {after:T-7939} Data, docs and wiki for domestic trips to holiday places
+- T-7940 [P3] {L:demand-ideas} {after:T-7939} Data, docs and wiki for domestic trips to holiday places (taking, 2026-12-26, agent t7790)
   - Context: Step 3b of the switch, right after T-7939 in the same tree, by the same kind of builder. Python, docs, wiki and deletions. It needs no turn in the world queue; one rows run by the orchestrator follows it.
   - Goal: New York - Orlando and Tokyo - Okinawa get about twice the trips they have after T-7933, and no country makes more trips because of its holiday places
   - Other: Plan: notes/T-7600-h3b.md
@@ -595,6 +595,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
+- T-7953 [P2] {L:track-simplify} A double click on track carries on past crossovers (taking, 2026-12-26, agent t7953)
+  - Context: Landing 2 of T-7760's plan (section 4), once T-7388. Anita 12-21: 'yes but doesnt matter that much'. Double clicking track picks up to the next junction, and every crossover counts as one.
+  - Goal: A double click on track picks on to the next junction that isn't a crossover
+  - Other: notes/T-7760-plan.md section 4, checked with it
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
