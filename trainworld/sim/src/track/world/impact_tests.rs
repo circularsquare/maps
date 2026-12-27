@@ -91,6 +91,175 @@ fn t5417_unrelated_frozen() {
     assert!(!a.line_broken(lb));
     let imp = a.edit_impact();
     assert!(!imp.chunks(3).any(|c| c[0] as u32 == lb), "B has no impact row: {imp:?}");
+    a_line_on_a_detour_takes_a_shorter_way();
+    only_an_edit_that_opens_the_shorter_way_moves_a_line();
+    for drawn_first in [false, true] {
+        a_shorter_way_moves_only_the_detour_it_shortens(drawn_first);
+    }
+}
+
+fn node_end(a: &TrackApi, x: f64) -> [f64; 5] {
+    let n = &a.w.net;
+    let k = (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| {
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize]);
+        d(p).total_cmp(&d(q))
+    }).unwrap();
+    [1.0, k as f64, n.node_x[k as usize], n.node_y[k as usize], 0.0]
+}
+
+/// Single track with a station every 6 km, and between each two, over the 4 km from `x = 2000`, only a way round `hs[i]`
+/// m to the side. A constructed line runs over all of it.
+fn round_ways(hs: &[f64]) -> (TrackApi, Vec<u32>, u32) {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    let at = |i: usize| 6000.0 * i as f64;
+    for i in 0..=hs.len() {
+        assert_eq!(a.add_route(&ends(free(at(i), 0.0), free(at(i) + 2000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    }
+    for (i, &h) in hs.iter().enumerate() {
+        let x = at(i) + 2000.0;
+        let round = [x + 300.0, 20.0, 0.0, 0.0, x + 1000.0, h, 0.0, 0.0, x + 3000.0, h, 0.0, 0.0, x + 3700.0, 20.0, 0.0, 0.0];
+        let e = ends(node_end(&a, x), node_end(&a, x + 4000.0));
+        assert_eq!(a.add_route(&e, &round, 1, false), 0, "{}", a.issue_text());
+    }
+    let stops: Vec<u32> = (0..=hs.len()).map(|i| add_st(&mut a, at(i) + 1000.0, 0.0, &format!("S{i}"))).collect();
+    let l = make_line(&mut a, &stops, "L");
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert!(a.w.net.line_constructed(l) && !a.line_broken(l));
+    (a, stops, l)
+}
+
+/// Straight single track between the nodes at `x0` and `x1`, as a blueprint.
+fn draw_straight(a: &mut TrackApi, x0: f64, x1: f64) -> u32 {
+    let e = ends(node_end(a, x0), node_end(a, x1));
+    assert_eq!(a.add_route(&e, &[], 1, false), 0, "{}", a.issue_text());
+    edge_near(a, 0.5 * (x0 + x1), 0.0)
+}
+
+/// T-7960: a shortcut drawn moves nothing; constructed, drawn again or turned back, a line on a detour takes it.
+fn a_line_on_a_detour_takes_a_shorter_way() {
+    let (mut a, stops, l) = round_ways(&[4000.0]);
+    let round = line_snap(&a.w, l);
+    let moved = [l as f64, Impact::Bridged as u8 as f64, 0.0];
+    assert_eq!(a.add_route(&ends(free(0.0, 9000.0), free(3000.0, 9000.0)), &[], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_eq!(line_snap(&a.w, l), round, "track elsewhere");
+    let cut = draw_straight(&mut a, 2000.0, 6000.0);
+    assert_eq!(line_snap(&a.w, l), round, "a blueprint shortcut");
+    assert!(a.edit_impact().is_empty());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let uses = |a: &TrackApi, e: u32| [a.w.net.line_path(l).to_vec(), a.w.net.back_path(l).unwrap()].map(|p| p.iter().any(|&p| path_edge(p) == e));
+    assert_eq!(uses(&a, cut), [true; 2], "a constructed shortcut");
+    assert_eq!(a.edit_impact(), moved);
+    let straight = route(&a.w, l);
+
+    assert_eq!(a.delete_edge(cut), 0, "{}", a.issue_text());
+    assert!(!a.line_broken(l) && route(&a.w, l) != straight, "round again without it");
+    let cut = draw_straight(&mut a, 2000.0, 6000.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_eq!((route(&a.w, l), a.edit_impact()), (straight.clone(), moved.to_vec()), "drawn again");
+
+    assert_eq!(a.set_edge_oneway(cut, 1), 0, "{}", a.issue_text());
+    assert_eq!(uses(&a, cut).iter().filter(|&&u| u).count(), 1, "one way");
+    let one_way = line_snap(&a.w, l);
+    assert_eq!(a.set_tracks_way(&[cut], &[0], &[3]), 0, "{}", a.issue_text());
+    assert_eq!((route(&a.w, l), a.edit_impact()), (straight.clone(), moved.to_vec()), "turned back");
+    assert_eq!(a.undo(), 0);
+    assert_eq!(line_snap(&a.w, l), one_way, "undo");
+    assert_eq!(a.redo(), 0);
+    assert_eq!(route(&a.w, l), straight, "redo");
+
+    let (mut a, _, l) = round_ways(&[4000.0]);
+    let arc = edge_near(&a, 4000.0, 4000.0);
+    for (run, from, to) in [(0, stops[0], stops[1]), (1, stops[1], stops[0])] {
+        assert_eq!(a.add_line_via_at(l, arc, 0, 0.5, run, 0, from as i32, to as i32, None), 0, "{}", a.issue_text());
+    }
+    let round = line_snap(&a.w, l);
+    draw_straight(&mut a, 2000.0, 6000.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_eq!(line_snap(&a.w, l), round, "waypoints on the long way");
+}
+
+/// T-7960: a speed limit cleared, two tracks joined and a track constructed open a shorter way. Turning track one way
+/// opens nothing, and a blueprint track nothing for a running line.
+fn only_an_edit_that_opens_the_shorter_way_moves_a_line() {
+    let (mut a, _, l) = round_ways(&[4000.0]);
+    let round = a.w.net.line_data(l).unwrap();
+    let moved = [l as f64, Impact::Bridged as u8 as f64, 0.0];
+    let cut = draw_straight(&mut a, 2000.0, 6000.0);
+    assert_eq!(a.set_edges_limit(&[cut], 5), 0, "{}", a.issue_text());
+    let slow = line_snap(&a.w, l);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_eq!(line_snap(&a.w, l), slow, "a shorter way that is slower");
+    assert_eq!(a.set_edges_limit(&[cut], 0), 0, "{}", a.issue_text());
+    let straight = route(&a.w, l);
+    assert!(a.w.net.line_path(l).iter().any(|&p| path_edge(p) == cut), "limit cleared");
+    assert_eq!(a.edit_impact(), moved);
+
+    let n = node_end(&a, 2000.0)[1] as u32;
+    let joined = a.w.net.conns_at(n).to_vec();
+    let ends: Vec<u32> = a.w.net.node_ends(n).iter().filter(|x| x.edge == cut).map(|x| x.at.id).collect();
+    let apart: Vec<_> = joined.iter().copied().filter(|p| !ends.contains(&p.0) && !ends.contains(&p.1)).collect();
+    assert!(apart.len() < joined.len());
+    assert_eq!(a.run(Op::Conns { node: n, conns: apart }), 0, "{}", a.issue_text());
+    assert!(!a.line_broken(l) && route(&a.w, l) != straight, "round again where the tracks don't meet");
+    assert_eq!(a.run(Op::Conns { node: n, conns: joined }), 0, "{}", a.issue_text());
+    assert_eq!((route(&a.w, l), a.edit_impact()), (straight, moved.to_vec()), "two tracks joined");
+
+    a.w.apply(Op::Line { id: l, data: Some(round) }).unwrap();
+    let round = line_snap(&a.w, l);
+    assert!(!a.line_broken(l) && !round.0.iter().any(|&p| path_edge(p) == cut), "on the long way beside the shorter one");
+    assert_eq!(a.set_edge_oneway(cut, 1), 0, "{}", a.issue_text());
+    assert_eq!(line_snap(&a.w, l), round, "turned one way");
+
+    assert_eq!(a.undo(), 0);
+    let round = line_snap(&a.w, l);
+    assert_eq!(a.add_track(&[cut], 1), 0, "{}", a.issue_text());
+    assert_eq!(line_snap(&a.w, l), round, "a blueprint track beside the constructed one");
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert!(a.w.net.line_path(l).iter().any(|&p| path_edge(p) == cut), "the second track constructed");
+    assert_eq!(a.edit_impact(), moved);
+}
+
+/// T-7960: a way only 1.2 times shorter moves nothing, and a much shorter one that lacks its crossover doesn't make the
+/// line take the first. The crossover constructed, it takes both, also where it was drawn before the track under it was
+/// constructed (`drawn_first`), so that constructing it changes no other piece.
+fn a_shorter_way_moves_only_the_detour_it_shortens(drawn_first: bool) {
+    let (mut a, _, l) = round_ways(&[4000.0, 1000.0]);
+    let round = line_snap(&a.w, l);
+    draw_straight(&mut a, 8000.0, 12000.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_eq!(line_snap(&a.w, l), round, "1.2 times shorter");
+
+    // Double track in the middle, reached from the west on one track and from the east on the other.
+    assert_eq!(a.add_route(&ends(free(3000.0, 0.0), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let double = edge_near(&a, 4000.0, 0.0);
+    assert_eq!(a.set_tracks_way(&[double, double], &[0, 1], &[3, 3]), 0, "{}", a.issue_text());
+    a.set_route_join(&[f64::NAN, f64::NAN, 3000.0, 2.0]);
+    draw_straight(&mut a, 2000.0, 3000.0);
+    a.set_route_join(&[5000.0, -2.0, f64::NAN, f64::NAN]);
+    draw_straight(&mut a, 5000.0, 6000.0);
+    let draw_crossover = |a: &mut TrackApi| {
+        let double = edge_near(a, 4000.0, 0.0);
+        a.set_route_pick(&[double as f64, 0.0, 900.0, double as f64, 1.0, 1100.0]);
+        let on = |x: f64| [2.0, double as f64, x, 0.0, 0.0];
+        assert_eq!(a.add_route(&ends(on(3900.0), on(4100.0)), &[], 1, false), 0, "{}", a.issue_text());
+    };
+    if drawn_first {
+        draw_crossover(&mut a);
+    }
+    let track: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize] && !a.w.net.is_crossover_single(e)).collect();
+    assert_eq!(a.construct(&track, &[]), 0, "{}", a.issue_text());
+    assert_eq!(line_snap(&a.w, l), round, "no crossover on the shorter way");
+    if !drawn_first {
+        draw_crossover(&mut a);
+    }
+    assert_eq!(line_snap(&a.w, l), round, "a blueprint crossover");
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_eq!(a.edit_impact(), [l as f64, Impact::Bridged as u8 as f64, 0.0]);
+    let net = &a.w.net;
+    let straight = |p: &[PathEntry]| p.iter().all(|&p| net.node_y[net.path_nodes(p).1 as usize].abs() < 10.0) && p.iter().map(|&p| net.entry_len(p)).sum::<f64>() < 12_500.0;
+    assert!(straight(net.line_path(l)) && straight(&net.back_path(l).unwrap()));
 }
 
 fn broken_across_stubs() -> (TrackApi, u32) {

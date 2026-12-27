@@ -199,14 +199,14 @@ impl TrackApi {
     /// A save from 0.5 (`saved_since_04`) doesn't say which detours an earlier load's mend stored, so its other lines with
     /// one are routed again too, on existing track.
     pub(super) fn relay_detours(&mut self, saved_since_04: bool) {
-        let lines = self.mend.mended.iter().copied().filter(|&l| self.has_detour(l)).collect();
+        let lines = self.mend.mended.iter().copied().filter(|&l| self.w.net.has_detour(l)).collect();
         let laid = self.relay_load_lines(lines, Some(MidRun::LastTry));
         self.mend.laid.extend(laid);
         self.mend.laid.sort_unstable();
         self.mend.laid.dedup();
         if saved_since_04 {
             let lines = self.rail_lines()
-                .filter(|&l| self.mend.mended.binary_search(&l).is_err() && self.routed_by_game(l) && self.has_detour(l))
+                .filter(|&l| self.mend.mended.binary_search(&l).is_err() && self.routed_by_game(l) && self.w.net.has_detour(l))
                 .collect();
             self.relay_load_lines(lines, None);
         }

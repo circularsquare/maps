@@ -226,10 +226,7 @@ fn edge_now(n: &Network, e: usize) -> EdgeK {
     };
     let c = n.edge_cost[e];
     // (a constructed piece's tracks still in the blueprint are not in the built cost, as `total_and_built_cost`)
-    let bbox = n.edge_pieces(e as u32).iter().map(|p| p.bbox()).reduce(|a, b| {
-        [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
-    });
-    EdgeK { bbox, ends: Some([n.edge_a[e], n.edge_b[e]]), up, km, cost: [Fx::of(c), if n.edge_built[e] { Fx::of(n.built_edge_cost(e as u32)) } else { Fx::default() }] }
+    EdgeK { bbox: n.edge_box(e as u32), ends: Some([n.edge_a[e], n.edge_b[e]]), up, km, cost: [Fx::of(c), if n.edge_built[e] { Fx::of(n.built_edge_cost(e as u32)) } else { Fx::default() }] }
 }
 
 fn node_now(n: &Network, i: usize, held: &mut BTreeSet<u32>) -> NodeK {

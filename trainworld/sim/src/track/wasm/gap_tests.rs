@@ -691,7 +691,7 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     via.hop_idx = 1;
     let stops = [b, w, b, w];
     let vias = net.cycle_vias(&stops, &[via], 0);
-    let hops = detour::active_hops(&[false, true, true, true], &vias).collect::<Vec<_>>();
+    let hops = crate::track::net::detour::active_hops(&[false, true, true, true], &vias).collect::<Vec<_>>();
     assert_eq!(hops, [(2, 3, None)]);
 }
 

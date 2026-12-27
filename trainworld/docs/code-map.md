@@ -54,6 +54,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `net/conns.rs`: explicit per-node track-end connections
 - `net/split_pairs.rs`: one-time pairing of a 0.4 save's double that splits into two singles
 - `net/costs.rs`: blueprint and built construction/upkeep costs
+- `net/detour.rs`: what a detour is, and a line's hops between stops
 - `net/derive.rs`: derived rebuild and crossing updates
 - `net/edit.rs`: network setters and ground installs
 - `net/keeps.rs`: kept bus stop storage and edits

@@ -180,7 +180,9 @@ impl TrackWorld {
         };
         let mut pre = rerouted.then(|| {
             let info = pre_info.unwrap_or_else(|| impact::op_info(&self.net, &op));
-            (impact::Frozen::capture(&self.net, &info, drawn_xos, |l| self.was_built(l)), info)
+            let mut frozen = impact::Frozen::capture(&self.net, &info, drawn_xos, |l| self.was_built(l));
+            if allow_mend { frozen.ways = self.net.edge_infer.clone(); }
+            (frozen, info)
         });
         let outer = if rerouted { outer_stations(&op) } else { vec![] };
         let (mut inv, mut t, mut der) = self.apply_and_derive_inner(op, LineChecks::watching(watch), !trial, rerouted)?;

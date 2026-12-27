@@ -1,12 +1,9 @@
 //! The line view measures each hop against usable track. Crossover offers compare whole cycles.
 
 use super::*;
+use crate::track::net::detour::{stored_runs, visit_s, Hop};
 use crate::track::net::{line_runs_once, path_key, with_key, Candidates, CycleRuns, LineView};
 use crate::track::runs::Stand;
-use crate::track::vias::HopVia;
-
-const HOP_RATIO: f64 = 1.5;
-const HOP_EXTRA_M: f64 = 2000.0;
 
 /// Detour length ratio trigger: offer when the line's cycle is >= 1.5x as long as the one with crossovers.
 pub(super) const DETOUR_LEN_RATIO: f64 = 1.5;
@@ -15,25 +12,6 @@ pub(in crate::track::wasm) const DETOUR_TIME_S: f64 = 120.0;
 
 /// One stop-to-stop hop of a live run path.
 pub(in crate::track::wasm) type RunHop = (u32, u32, Vec<PathEntry>);
-
-struct Hop<'a> {
-    run: usize,
-    start: usize,
-    end: usize,
-    from: u32,
-    to: u32,
-    arrival: Option<PathEntry>,
-    run_path: &'a [PathEntry],
-    visits: &'a crate::track::runs::Visits,
-    onward: &'a [PathEntry],
-}
-
-fn visit_s(run: &crate::track::service::Run, k: usize) -> Option<f64> {
-    run.visits()
-        .find(|v| v.idx as usize == k && !run.passes(v.row))
-        .or_else(|| run.visits().find(|v| v.idx as usize == k))
-        .map(|v| v.s)
-}
 
 pub(in crate::track::wasm) fn cycle_len_m(net: &Network, cycle: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> f64 {
     let e = net.shunt_m(&cycle.runs);
@@ -44,37 +22,6 @@ pub(in crate::track::wasm) fn cycle_len_m(net: &Network, cycle: &CycleRuns, runs
             net.entry_runs(e, &nodes, &runs[r]).into_iter().map(|x| x.0).sum::<f64>()
         })
         .sum()
-}
-
-// A pass can precede the visit to the same station. Use the service walk's entry and waypoint indices.
-pub(in crate::track::wasm) fn active_hops<'a>(served: &[bool], vias: &'a [(usize, HopVia)]) -> impl Iterator<Item = (usize, usize, Option<usize>)> + 'a {
-    let active: Vec<_> = (0..served.len()).filter(|&k| served[k]).collect();
-    (1..active.len()).filter_map(move |i| {
-        let (a, b) = (active[i - 1], active[i]);
-        (!vias.iter().any(|v| (a..b).contains(&v.0))).then(|| (a, b, active.get(i + 1).copied()))
-    })
-}
-
-fn line_hops(net: &Network, d: &LineData, cycle: &CycleRuns, mut visit: impl FnMut(Hop)) {
-    let back = d.back.as_ref().map_or(&[][..], |b| &b.path[..]);
-    let paths = [&d.path[..], back];
-    for (run, path) in paths.into_iter().enumerate() {
-        let stops = cycle.runs[run];
-        let visits = crate::track::runs::run_visits(net, cycle, run, path);
-        let prior = if closed(&d.stops) { path } else { paths[1 - run] };
-        for (i, j, k) in active_hops(&visits.served, cycle.vias[run]) {
-            let (start, end) = (visits.at[i] as usize, visits.at[j] as usize);
-            let next = k.map_or(end, |k| visits.at[k] as usize);
-            visit(Hop {
-                run, start, end,
-                from: stops[i], to: stops[j],
-                arrival: path[..start].last().or_else(|| prior.last()).copied(),
-                run_path: path,
-                visits: &visits,
-                onward: &path[end..next],
-            });
-        }
-    }
 }
 
 fn split_run_hops(net: &Network, stops: &[u32], own: &[u32], stands: &[Vec<Stand>; 2], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
@@ -131,18 +78,19 @@ impl TrackApi {
         let net = &self.w.net;
         let mut out = vec![];
         // A one-way circle goes round one way on purpose, so a long hop there is no detour to show.
-        if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) || self.line_broken(id)
-            || net.line_data(id).is_some_and(|d| line_runs_once(&d))
-        {
+        if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) || self.line_broken(id) {
             return out;
         }
+        let Some(d) = net.line_data(id).filter(|d| !line_runs_once(d)) else { return out };
+        let edit = net.edit_from(id);
+        let view = edit.see(net, &d);
         let frame = net.frame();
         let Some(ls) = self.svc_line(id) else { return out };
         let real_m = |h: &Hop| {
             let run = &ls.runs[h.run];
             Some(visit_s(run, h.end)? - visit_s(run, h.start)?)
         };
-        self.each_detour(id, real_m, |h, view, real, least, short| {
+        net.each_detour(id, &d, stored_runs(&d), view, real_m, |h, real, least, short| {
             let place = detour_place(net, view, h.arrival, &short, h.onward);
             let (lng, lat) = place.map_or((f64::NAN, f64::NAN), |n| frame.to_lonlat(net.node_x[n as usize], net.node_y[n as usize]));
             let windows: Vec<[f64; 2]> = short.iter().map(|&p| net.path_window(p).unwrap().into()).collect();
@@ -184,38 +132,6 @@ fn is_detour(actual_len: f64, actual_time: f64, short_len: f64, short_time: f64)
 }
 
 impl TrackApi {
-    /// Calls `found` with each hop of rail line `id` that is past the detour limit, its length by `real_m`, and the
-    /// shortest way with its length. A shorter way that is no quicker is no detour.
-    fn each_detour(&self, id: u32, real_m: impl Fn(&Hop) -> Option<f64>, mut found: impl FnMut(&Hop, LineView, f64, f64, Vec<PathEntry>)) {
-        let net = &self.w.net;
-        let Some(d) = net.line_data(id) else { return };
-        let edit = net.edit_from(id);
-        let view = edit.see(net, &d);
-        let tram = net.line_tram(id);
-        let Some(input) = CycleInput::of(net, id, &d, view) else { return };
-        let cycle = input.runs();
-        let shunt_m = net.shunt_m(&cycle.runs);
-        line_hops(net, &d, &cycle, |h| {
-            let Some(real) = real_m(&h) else { return };
-            let limit = (real / HOP_RATIO).min(real - HOP_EXTRA_M);
-            let Some((least, short)) = net.least_hop_m(h.from, h.to, tram, view, limit) else { return };
-            let short_s: f64 = short.iter().map(|&p| net.entry_time(p)).sum();
-            let served = h.visits.nodes(net, h.run_path);
-            let real_s: f64 = net.entry_runs(shunt_m, &served, h.run_path)[h.start..h.end].iter().map(|x| x.1).sum();
-            if real_s > short_s {
-                found(&h, view, real, least, short);
-            }
-        });
-    }
-
-    /// Whether running rail line `id` has a detour, by whole pieces: a load asks before the service is built.
-    pub(in crate::track::wasm) fn has_detour(&self, id: u32) -> bool {
-        let mut any = false;
-        let whole_m = |h: &Hop| Some(h.run_path[h.start..h.end].iter().map(|&p| self.w.net.entry_len(p)).sum());
-        self.each_detour(id, whole_m, |_, _, _, _, _| any = true);
-        any
-    }
-
     /// Snapshot every hop `(from, to, hop_path)` of line `id`'s forward and return runs before a line edit,
     /// so `check_detour_offer` only inspects hops added or changed by this edit (preventing re-nagging on
     /// previously declined detours).

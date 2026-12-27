@@ -367,7 +367,7 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     let back = &d.back.as_ref().unwrap().path;
     assert_ne!(d.path.last(), back.last());
     let mut arrivals = Vec::new();
-    line_hops(net, &d, &cycle.runs(), |h| {
+    net.line_hops(&d, &cycle.runs(), stored_runs(&d), |h| {
         if (h.from, h.to) == (st_a, st_b) {
             arrivals.push(h.arrival);
         }
