@@ -2,7 +2,22 @@
 
 Track lead, 12-26, from the code in tree t7969 and counts on its WASM. Rewritten the same night after `T-7970-check1.md`: the trip is carried over each cut and laid by today's own code, no search is skipped at the end, and it is for clicks only. **Start when T-7969 is on master.** Two landings, one builder (Claude Opus): landing 1 about 100 min, landing 2 (landing 3 of `T-7935-plan.md`) after a new count. No rule row changes, no new text. `platforms.rs` and `stop_places.rs` belong to T-7973, which may be building: don't touch them.
 
-## Answer to the stop of 12-27 (track lead; it wins over everything below)
+## Answers to the second stop of 12-27 (track lead; they win over everything below)
+
+I read `lay_rest` and `earns` in the tree: they do what the rule says.
+
+1. **Hiding: yes, with `unlink_ops`, in the same batch after the `DeleteEdge`s.** Call it once with all the crossovers hidden for that question, not once for each: two that share a node are only seen as gone together that way. It can't join track that shouldn't be joined. It acts only where exactly two pieces are left at the node, on opposite sides, with every track of one already paired with its own track across, and it leaves the node's pairs as they are.
+   - An older crossover at the same cut: three pieces are left, so it does nothing, and the node is as it was with the older one alone.
+   - Two crossovers on one piece at different nodes: its one op for that piece covers both ends.
+   - A crossover at a planned node: no link to undo, `DeleteEdge` takes the node out.
+   - Where it does nothing and the line still can't get through, the crossover counts as needed. That is at worst one too many, never one too few. No extra code for it.
+   - Don't join the pieces up again (`drop_turnback_ops`' second half): the route doesn't need it.
+2. **Cost: accepted.** A trip that can't be followed or judged worth it costs its laying, and no new rule for giving up. The limit, for each of the five clicks: **the whole click at most 3% over master's, and 1:0's laying at most 110 G.** Over either is a stop.
+3. **No test with three crossovers: fine.** The 30 clicks follow and judge trips of three and four at Boston 5515 and keep them, with master's result. The answer "no" is tested with two (`t6124_shared_crossover_only_while_quicker`, `t7112_her_day56_gets_an_auto_crossover`), and with three it takes the same way back. Say in the report that a "no" for a trip of three has never run.
+
+Left to do: the three tests that failed, `t7112_her_day56_crossover_changes_no_way` and t6315 pass with their expected results as they were; the prints come out; the five clicks counted again; the 30 clicks again, with 52:12481's numbering still the one accepted difference; then the plan's own list (section 6).
+
+## Answer to the first stop of 12-27 (track lead; it wins over what is below it)
 
 You found it: the plan's "the whole trip was cheaper than stopping halfway" is wrong, and D1 and the three tests are right as they stand. Keep all three expected results. The rule you propose is a good first test but not enough for a trip of three or more: with the first laid, the third still needed and the second no longer, a route on the track there is doesn't close, or is far slower than the trip, so the second goes in, then the third, and nothing takes the second off. The same where the third is refused after the second went in.
 
@@ -13,7 +28,7 @@ You found it: the plan's "the whole trip was cheaper than stopping halfway" is w
 1. Remember `first = out.mark()` and the length of `laid_for`. Lay the rest one by one with `lay_next` and `after_first`, as now. `after_first` must tell "nothing left" from "can't be followed".
 2. Any that isn't laid, for whatever reason: take off all but the first (step 5).
 3. All laid: `existing_cycle` on the track there is, ranked with `laid_rank`: `all`. No round trip: step 5.
-4. For each crossover after the first, by its own singles (from its index in `laid_for` to the next one's), and, where there are two or more, once more for all of them together: sketch `Op::DeleteEdge` for those singles only (a planned node goes with them, real cuts stay, nothing is joined up again), route on what is left, rank with `laid_rank`, and unsketch. With `n` hidden crossovers, `all` has to beat that route by more than `n * XO_TIE_S` (`RouteCost::better_than`; no route counts as beaten). If not: step 5. Nothing from these routes goes into `known`.
+4. For each crossover after the first, by its own singles (from its index in `laid_for` to the next one's), and, where there are two or more, once more for all of them together: sketch `Op::DeleteEdge` for those singles and `unlink_ops` for all of them at once (a planned node goes with them, real cuts stay, nothing is joined up again), route on what is left, rank with `laid_rank`, and unsketch. With `n` hidden crossovers, `all` has to beat that route by more than `n * XO_TIE_S` (`RouteCost::better_than`; no route counts as beaten). If not: step 5. Nothing from these routes goes into `known`.
 5. `unlay_to(first)`, `laid_for` cut back to its length, nothing disabled, `refused` not set. The next round routes and searches as today.
 
 - **Bound those routes**: only one no slower than `all.secs + n * XO_TIE_S` matters, so use `route_cycle_under` with `search_ub` of that limit and `.next_up()`, as `CycleInput` does in `net/cycle.rs` (`search_ub` may become `pub(crate)`). No bound where `all.past`.
@@ -24,7 +39,7 @@ You found it: the plan's "the whole trip was cheaper than stopping halfway" is w
 
 **Not letting a search turn both ends at one crossover still to lay.** That would be the truer fix, but the search would have to run trains on past each stop to every crossover it might lay, in the search that already costs 25 G, and every caller's prices would move. Section 4 says don't change the search.
 
-**Cost, my estimate**: at 60:5515:1:0 four routes of at most about 4 G each on top of 71.9, so about 88 (yours: 92). Count the five clicks again. **Stop if 1:0's laying is over 110 G, or if any of the five costs more than on master.**
+**Cost, my estimate**: at 60:5515:1:0 four routes of at most about 4 G each on top of 71.9, so about 88 (yours: 92). Count the five clicks again. **Stop at the limits in the answers above.**
 
 **Tests.** The three failing ones pass with their expected results unchanged, and so does your addition to t6315 with its counts of searches. New, in `t6124_shared_crossover_only_while_quicker`'s scene (A at 700 m, B at 1,450 m): a line that also needs a third crossover, for a lane change to a waypoint or a stop on the other track, so that the trip has three and only two are worth it. Expected: what a search after each one lays (print it once by never following a trip). If no such scene shows up within 20 minutes, leave the test out and say so in the report. Then the 30 clicks against master again: 52:12481's numbering stays the one accepted difference; any other is a stop.
 
