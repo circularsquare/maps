@@ -1,1 +1,33 @@
-[]
+[
+  {
+    "id": "a-2026-12-27-4",
+    "title": "Two gear buttons in the track bar: give Advanced a different icon?",
+    "text": "Under the new modes rules the track bar has two gears: a new one beside the train icons that opens the Modes window (pick which kinds of transport you build), and the old one at the right end for the advanced track settings. Keep both as gears, or give the advanced settings another icon? My pick: a sliders icon for the advanced settings. Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t7981\\bar.png",
+    "since": "2026-12-27",
+    "by": "orch15",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-27-5",
+    "title": "OK to stop three stuck test runs? They use 3 cores",
+    "text": "Three test runs of the Modes window builder hung and have been running since 01:34 to 01:37 on 12-27, using about 3 of the 14 cores and 1.6 GB between them. They are node.exe 35004, 21612 and 25484, all running src/game/modes.test.ts from the folder .tw-trees/t7981, which has landed. The builder tried to stop them and was refused, because its folder is gone, so I left them. May I stop exactly those three (checking each one's command line first) and then remove what is left of that folder? Nothing else is touched.",
+    "since": "2026-12-27",
+    "by": "orch15",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-27-6",
+    "title": "Try Line 8 in Edinburgh on 8800",
+    "text": "Test: on 8800, open the North America save, Line 8, Edit stops. Take Broomhill off and add it back: the line should run. Then with only The Shore, add Lorne: about 1.6 km, no detour (with Auto-build off it offers 2 crossovers, and Build crossovers should build them).",
+    "since": "2026-12-27",
+    "by": "track-lead"
+  },
+  {
+    "id": "a-2026-12-27-7",
+    "title": "OK to run the big city measurement for the new long trips?",
+    "text": "The new long trips are finished and tested, holidays included. Before they go onto master I want to know how much more work the biggest cities take to calculate: New York, Japan and Saudi Arabia, about 5 minutes in all. The builder made the measuring program (demand_mem.exe, in the new long trips' own copy of the code), but its permissions don't let it run programs like that, so nobody has run it. If it's fine with you, I run it three times. It only reads files. If a city takes over 15% more than today I stop and tell you, otherwise the long trips go onto master (about 3 hours, 8800 keeps working).",
+    "since": "2026-12-27",
+    "by": "orch15",
+    "role": "main"
+  }
+]
