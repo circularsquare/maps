@@ -576,7 +576,7 @@ impl TrackWorld {
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
         if !checked {
-            return self.apply_and_derive_trial(op).map(|(inv, _, _)| inv);
+            return self.sketch_cuts(op).map(|(inv, _)| inv);
         }
         let again = op.clone();
         let (inv, t, der) = self.apply_and_derive_with(op, false, false)?;
@@ -591,6 +591,12 @@ impl TrackWorld {
             return Err(added);
         }
         self.apply_and_derive_with(again, false, false).map(|(inv, _, _)| inv)
+    }
+
+    /// Unchecked `sketch`, with the cuts it made, in order.
+    #[cfg(feature = "track-api")]
+    pub(crate) fn sketch_cuts(&mut self, op: Op) -> Result<(Op, Vec<super::TrackRemap>), Vec<Issue>> {
+        self.apply_and_derive_trial(op).map(|(inv, t, _)| (inv, t.cuts))
     }
 
     /// Unchecked `sketch` followed by the op's laid ends eased in the drawn frame,

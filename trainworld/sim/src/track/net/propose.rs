@@ -1,6 +1,7 @@
 //! Crossover proposer: candidate generation, tie-break recounting, and clash resolution over `cycle::Pass`.
 
 use super::*;
+use crate::track::world::TrackRemap;
 
 /// Where along its piece a candidate is laid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -48,6 +49,16 @@ impl Candidate {
         let share = [self.a_key, self.b_key].iter().any(|k| *k == o.a_key || *k == o.b_key);
         let scissors = (self.a_key, self.b_key) == (o.b_key, o.a_key) && (self.s0_dm, self.s1_dm) == (o.s0_dm, o.s1_dm);
         self != o && overlap && share && !scissors
+    }
+
+    /// This candidate once `cut` has cut its piece; None where the cut falls inside its span.
+    fn past_cut(self, cut: &TrackRemap) -> Option<Self> {
+        let TrackRemap::Split { edge, new_edge, len1, c, .. } = *cut else { return None };
+        let at = (len1 * 10.0).round() as i32;
+        if self.piece != edge || self.s1_dm <= at {
+            return Some(self);
+        }
+        (self.s0_dm >= at).then(|| Self { piece: new_edge, part: self.part - c, s0_dm: self.s0_dm - at, s1_dm: self.s1_dm - at, ..self })
     }
 }
 
@@ -103,6 +114,21 @@ impl Candidates {
 pub struct Proposal {
     pub cycle: Cycle,
     pub laid: Vec<Candidate>,
+}
+
+impl Proposal {
+    /// This trip once its first crossover is laid, over the `cuts` that made. None where the trip
+    /// can't be followed over them: a cut inside a crossover still to lay, or a planned node, which numbers the
+    /// stretches of its piece anew. The path runs both tracks over all of a part that was cut where it changes track, so
+    /// it no longer crosses there (`crossing_at`).
+    pub(crate) fn after_first(mut self, cuts: &[TrackRemap]) -> Option<Self> {
+        self.laid.remove(0);
+        for cut in cuts {
+            self.laid = self.laid.into_iter().map(|c| c.past_cut(cut)).collect::<Option<_>>()?;
+            self.cycle.runs = self.cycle.runs.map(|r| cut.path(&r));
+        }
+        Some(self)
+    }
 }
 
 /// What laying a crossover costs a trip over its running time, s, by what trains do there: carry on (`mid`) or turn.

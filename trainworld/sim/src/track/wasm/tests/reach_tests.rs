@@ -167,6 +167,7 @@ fn t6437_terminal_scissors_move() {
 
 #[test]
 fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
+    use crate::track::net::{Candidates, CycleInput, Network, View};
     let (mut a, n, _, l) = terminus_line(true);
     let before = a.line_crossovers(l);
     assert!(before.iter().any(|&xo| a.is_blueprint_turnback(xo) && a.crossover_spot(xo)[0] < 304.0));
@@ -179,6 +180,40 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
     let used = a.line_crossovers(l);
     assert!(!used.is_empty() && used.iter().all(|&xo| a.crossover_spot(xo)[0] > 304.0));
     assert!(live_edges(&a).into_iter().all(|e| !a.is_blueprint_turnback(e) || used.contains(&e)));
+
+    // An edit lays both crossovers of the trip one search found and searches once more. A repair searches after each and
+    // lays the same. On short track the first leaves no room for the second, which the next search settles for both.
+    for (len, laid_n) in [(2400.0, 2), (300.0, 1)] {
+        let mut s = scenes::straight(2, len, &[(10.0, "A"), (len - 10.0, "B")]);
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+        let l = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(l, &[], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+        for &st in &s.stations {
+            assert_eq!(s.a.add_stop(l, st), 0, "{}", s.a.issues());
+        }
+        let (clicked, price) = (crossover_spots(&s.a, l), s.a.blueprint_cost());
+        // The last click again, before anything is laid for it.
+        let mut d = s.a.w.net.line_data(l).unwrap();
+        assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+        d.path.clear();
+        d.back.iter_mut().for_each(|b| b.path.clear());
+        s.a.w.sketch(crate::track::world::Op::Line { id: l, data: Some(d) }, false).unwrap();
+        let inp = CycleInput::line(&s.a.w.net, l, View::Planned).unwrap();
+        let trip = s.a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).unwrap().laid;
+        assert_eq!(trip.len(), 2, "{len}: {trip:?}");
+        let mut lay = |mid| {
+            let mut laid = crossovers::Laid::default();
+            Network::take_search_counts();
+            s.a.lay_line(l, false, mid, true, false, View::Planned, &mut laid, None).unwrap();
+            let searches = Network::take_search_counts().2;
+            assert_eq!(laid.singles.len(), laid_n, "{len}");
+            assert_eq!(crossover_spots(&s.a, l), clicked, "{len}");
+            assert!((s.a.blueprint_cost() - price).abs() < 1e-6, "{len}: {} not {price}", s.a.blueprint_cost());
+            s.a.unsketch_laid(&mut laid);
+            searches
+        };
+        assert_eq!([lay(crossovers::MidRun::Lay), lay(crossovers::MidRun::UntilClosed)], [2, laid_n + 1], "{len}");
+    }
 
     // A second try that loses leaves the first laying as it was, and nothing is asked for again. The try is made to
     // lose here: the first laying adds a crossover nothing runs over and changes the line, and the second lays

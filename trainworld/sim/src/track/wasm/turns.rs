@@ -15,6 +15,7 @@ pub(in crate::track::wasm) use crate::track::net::CycleInput;
 use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, EditFrom, LineView, PastStep, Place, Proposal, RouteCost, TurnNeed, View};
 use crate::track::shunt::WalkAction;
 use crate::track::throat::BRANCH_CLEAR;
+use crate::track::world::TrackRemap;
 
 /// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
 fn path_crossover(net: &Network, e: u32) -> bool {
@@ -33,6 +34,8 @@ pub(in crate::track::wasm) struct Laid {
     pub singles: Vec<u32>,
     pub previews: Vec<Vec<Pi>>,
     pub specs: Vec<CrossoverSpec>,
+    /// The cuts of the candidate `lay_input` is laying, in order.
+    pub cuts: Vec<TrackRemap>,
     /// A load repair keeps its sketch as the edit, and a sketch never makes a planned junction real.
     pub load_repair: bool,
     /// The line whose stops are being edited, as the edit found it (not running for any other laying).
@@ -422,25 +425,28 @@ impl TrackApi {
         }
     }
 
+    /// Sketch `ops` into `out`; false where they are refused.
+    fn lay_ops(&mut self, ops: Vec<Op>, out: &mut Laid) -> bool {
+        let Ok((inv, cuts)) = self.w.sketch_cuts(Op::Batch(ops.clone())) else { return false };
+        out.sketched.push(inv);
+        out.cuts.extend(cuts);
+        out.ops.extend(ops);
+        true
+    }
+
     /// Sketch crossover `plan` (joining track `keys`, a turnback where `turn`) into `out`; false where it does not fit.
     pub(super) fn lay_plan(&mut self, plan: PlannedCrossover, keys: [u8; 2], turn: bool, out: &mut Laid) -> bool {
-        match self.w.sketch(Op::Batch(plan.ops.clone()), false) {
-            Ok(inv) => {
-                out.sketched.push(inv);
-                out.ops.extend(plan.ops);
-                out.nodes.extend(plan.nodes);
-                out.edges.extend(plan.edges);
-                out.placed.push((plan.single, plan.single_end0));
-                out.singles.push(plan.single);
-                out.previews.push(plan.verts);
-                out.specs.push(CrossoverSpec { ends: [plan.ends[0].1, plan.ends[1].1], keys, way: 3, turn, node: None });
-                true
-            }
-            Err(_) => {
-                self.release(&plan.nodes, &plan.edges);
-                false
-            }
+        if !self.lay_ops(plan.ops, out) {
+            self.release(&plan.nodes, &plan.edges);
+            return false;
         }
+        out.nodes.extend(plan.nodes);
+        out.edges.extend(plan.edges);
+        out.placed.push((plan.single, plan.single_end0));
+        out.singles.push(plan.single);
+        out.previews.push(plan.verts);
+        out.specs.push(CrossoverSpec { ends: [plan.ends[0].1, plan.ends[1].1], keys, way: 3, turn, node: None });
+        true
     }
 
     /// Lay candidate `c` of proposal `cy`: a turnback behind where the train arrives at its stop, a crossover from the
@@ -575,6 +581,8 @@ impl TrackApi {
         if let Some(spec) = out.specs.last_mut() {
             spec.node = Some(n);
         }
+        let net = &self.w.net;
+        out.cuts.extend(out.nodes[mark[2]..].iter().filter_map(|&x| net.blueprint_host(x)).map(|(edge, i, _)| TrackRemap::Plan { edge, i }));
         // Cleanup and Construct know the game's own crossovers by the real splits at their ends.
         let ok = self.split_planned(nodes, out).is_some();
         if !ok {
@@ -723,20 +731,14 @@ impl TrackApi {
         let req = ManualCrossoverReq { segs: vec![ChainSeg { edge: e, fwd: !from_hi, s0, s1, slots }], ends, way: 3, fit };
         let xo_built = built && net.edge_built[e as usize];
         let Ok(plan) = self.plan_manual_crossover(&req, xo_built) else { return false };
-        match self.w.sketch(Op::Batch(plan.ops.clone()), false) {
-            Ok(inv) => {
-                out.sketched.push(inv);
-                out.ops.extend(plan.ops);
-                out.edges.extend(plan.edges);
-                out.placed.push((plan.single, plan.single_end0));
-                out.singles.push(plan.single);
-                true
-            }
-            Err(_) => {
-                self.release(&plan.nodes, &plan.edges);
-                false
-            }
+        if !self.lay_ops(plan.ops, out) {
+            self.release(&plan.nodes, &plan.edges);
+            return false;
         }
+        out.edges.extend(plan.edges);
+        out.placed.push((plan.single, plan.single_end0));
+        out.singles.push(plan.single);
+        true
     }
 
     /// Sketch real splits at whichever of `nodes` are blueprint nodes; whether there were any, None where they don't fit.
@@ -745,14 +747,15 @@ impl TrackApi {
         if splits.is_empty() {
             return Some(false);
         }
-        out.sketched.push(self.w.sketch(Op::Batch(splits.clone()), false).ok()?);
-        out.ops.extend(splits);
-        Some(true)
+        self.lay_ops(splits, out).then_some(true)
     }
 
     /// Lay the crossovers cycle `inp` needs, one per round so each subsequent candidate sees fresh piece ids after
     /// earlier splits, and the waypoints on the halves those left them on; on a refusal disable that candidate and search
-    /// again. Mid-run lane-change candidates as `mid` allows. Err with the stops either side of a candidate no room was found for when no cycle closes without it.
+    /// again. An edit (`MidRun::Lay`) lays all a found trip needs before it searches again, where each earns its place
+    /// (`lay_rest`). The other modes search after each, since what they may lay changes once a cycle closes. Mid-run
+    /// lane-change candidates as `mid` allows. Err with the stops either side of a candidate no room was found for when no
+    /// cycle closes without it.
     pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, refuse: bool, out: &mut Laid, known: &mut Known) -> Result<(), LayErr> {
         // A crossover laid at a track end for one line of an old save moves the lines mended after it, so a load lays one
         // there only for a line nothing else could mend.
@@ -827,6 +830,7 @@ impl TrackApi {
                 continue;
             }
             let mark = out.mark();
+            out.cuts.clear();
             match self.lay_candidate(c, &p, &now.runs(), built, out) {
                 // (not found on the cycle's path: searching again would offer it again every round)
                 Ok(_) if out.mark() == mark => cands.disabled.push(c),
@@ -839,6 +843,13 @@ impl TrackApi {
                 Ok(()) => {
                     if out.singles.len() > mark[5] {
                         laid_for.push((asked, mark[5]));
+                    }
+                    if mid == MidRun::Lay {
+                        let (first, asked) = (out.mark(), laid_for.len());
+                        if !self.lay_rest(p, read, read_at, built, &mut laid_for, out, known) {
+                            self.unlay_to(out, first);
+                            laid_for.truncate(asked);
+                        }
                     }
                 }
                 Err(stops) => {
@@ -859,6 +870,65 @@ impl TrackApi {
             return Ok(());
         }
         refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)))
+    }
+
+    /// Lay what is left of trip `p` once its first crossover is there. False where the trip can't be followed to its end
+    /// or a crossover after the first doesn't earn its place with the others there: a search has one crossover for each
+    /// turn, and can't know that one it hasn't laid will serve two (the caller takes off what this laid).
+    #[allow(clippy::too_many_arguments)]
+    fn lay_rest(&mut self, p: Proposal, read: &CycleInput, read_at: usize, built: bool, laid_for: &mut Vec<(Asked, usize)>, out: &mut Laid, known: &mut Known) -> bool {
+        let first = laid_for.len();
+        // (None once it can't be followed; at its end, a trip with nothing to lay)
+        let mut trip = p.after_first(&out.cuts);
+        while let Some(p) = trip.take_if(|p| !p.laid.is_empty()) {
+            let now = read.past_splits(&out.ops[read_at..]);
+            if !self.lay_next(&p, &now.runs(), built, laid_for, out) {
+                return false;
+            }
+            trip = p.after_first(&out.cuts);
+        }
+        let n = laid_for.len() - first;
+        if trip.is_none() || n == 0 {
+            return trip.is_some();
+        }
+        let now = read.past_splits(&out.ops[read_at..]);
+        let Some(all) = self.existing_cycle(&now, out, known).map(|cy| self.w.net.laid_rank(&now.runs(), &cy)) else { return false };
+        let at: Vec<usize> = laid_for[first..].iter().map(|x| x.1).chain([out.singles.len()]).collect();
+        (0..n).all(|i| self.earns(&now, out, &out.singles[at[i]..at[i + 1]], 1, all))
+            && (n == 1 || self.earns(&now, out, &out.singles[at[0]..], n, all))
+    }
+
+    /// Whether the line's trip `all` is quicker by `XO_TIE_S` for each of the `n` crossovers of `singles` than its trip
+    /// without them.
+    fn earns(&mut self, now: &CycleInput, out: &Laid, singles: &[u32], n: usize, all: RouteCost) -> bool {
+        let least = n as f64 * crate::track::params::XO_TIE_S;
+        let mut gone: Vec<Op> = singles.iter().map(|&id| Op::DeleteEdge { id }).collect();
+        // (left linked as the crossover needed them, the halves of a cut may let no train through)
+        gone.extend(self.unlink_ops(singles));
+        let Ok(inv) = self.w.sketch(Op::Batch(gone), false) else { return false };
+        let (net, runs) = (&self.w.net, out.runs(now));
+        // (only a trip no slower than this can say no)
+        let ub = if all.past { f64::INFINITY } else { runs.search_ub(all.secs + least).next_up() };
+        let without = net.route_cycle_under(&runs, ub).map(|cy| net.laid_rank(&now.runs(), &cy));
+        self.w.unsketch(inv);
+        without.is_none_or(|w| all.better_than(w, least))
+    }
+
+    /// Lay the first crossover of trip `p`, found before the ones laid since; false where it was laid for already, has no
+    /// room or falls on a spot the player removed (the caller takes off what it left).
+    fn lay_next(&mut self, p: &Proposal, runs: &CycleRuns, built: bool, laid_for: &mut Vec<(Asked, usize)>, out: &mut Laid) -> bool {
+        let (c, first) = (p.laid[0], out.singles.len());
+        let asked = Asked::of(&self.w.net, p, c);
+        out.cuts.clear();
+        if laid_for.iter().any(|x| x.0 == asked)
+            || self.lay_candidate(c, p, runs, built, out).is_err()
+            || out.singles.len() == first
+            || runs.line.is_some_and(|l| self.on_dropped(l, &out.singles[first..]))
+        {
+            return false;
+        }
+        laid_for.push((asked, first));
+        true
     }
 
     /// Write line `l`'s cheapest existing cycle in `view` onto the sketched world and into `out`,

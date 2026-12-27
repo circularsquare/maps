@@ -630,7 +630,7 @@ impl CycleRuns<'_> {
     }
 
     /// The search bound that keeps every trip able to tie one of `limit` real seconds.
-    pub(super) fn search_ub(&self, limit: f64) -> f64 {
+    pub(crate) fn search_ub(&self, limit: f64) -> f64 {
         limit + self.slot_ties() + 2.0 * QUICKER_TIE_S
     }
 
