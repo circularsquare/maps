@@ -1,7 +1,6 @@
 """T-5976: survey_targets refuses a row that counts something else than its caller, every row cites a
-card, compare prints each row and the share of the country built,
-and longhaul_fit reads its abroad figures from it; T-5960's pair rows are floors that never anchor a fit unless they
-count all modes."""
+card and compare prints each row and the share of the country built; T-5960's pair rows are floors that never anchor
+a fit unless they count all modes."""
 import sys
 import unittest
 from pathlib import Path
@@ -256,33 +255,6 @@ class Compare(unittest.TestCase):
     def test_refuses_another_countrys_packs(self):
         with self.assertRaisesRegex(ST.Mismatch, r"country: .*\['JP'\]"):
             ST.compare(FIXTURE, "FR", "both", out=lambda s: None)
-
-
-class LonghaulFit(unittest.TestCase):
-    """longhaul_fit's model is a weekday's, so it is refused until T-5960 moves it to the average day."""
-
-    @classmethod
-    def setUpClass(cls):
-        import longhaul_fit
-        cls.LF = longhaul_fit
-
-    def test_abroad_lookup(self):
-        us, other = self.LF.abroad(day="average")
-        want_us = {c: v * 2 / 365 / 328e6 for c, v in {1: 54.5e6, 2: 18.4e6, 3: 8.2e6, 4: 18.6e6}.items()}
-        want = {"jp": 0.16 * 2 / 365, "gb": 1.39 * 2 / 365, "in": 0.02 * 2 / 365}
-        self.assertEqual(sorted(us), sorted(want_us))
-        for c in want_us:
-            self.assertAlmostEqual(us[c] / want_us[c], 1, places=4)
-        for iso in want:
-            self.assertAlmostEqual(other[iso] / want[iso], 1, places=4)
-
-    def test_refused_until_t5960(self):
-        with self.assertRaisesRegex(ST.Mismatch, "day: "):
-            self.LF.abroad()
-        with self.assertRaisesRegex(ST.Mismatch, "scope: no US rows in scope both"):
-            self.LF.nhts(None, day="average")
-        with self.assertRaisesRegex(ST.Mismatch, "scope: no US region northeast rows"):
-            self.LF.nhts("northeast", day="average")
 
 
 if __name__ == "__main__":

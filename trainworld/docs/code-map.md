@@ -640,7 +640,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `world_run.py`, `solve_stage.py`, `run_redirect.py`, `built_dirs.py`: region-by-region pipeline runner (`build`, `solve`, `rebuild`, `stop`, `status`), staged joint solves, scratch-tree path redirection, and `data/built/res9` / `data/built/pairs` paths
 - `register.py`, `zones.py`, `zone_boxes.py`, `zone_outlines.py`, `zone_aliases.py`, `zone_successors.py`, `realms.py`: registry, boxes, outlines, aliases, successors, realms
 - `intercity.py`, `cross_everyday.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings and border factors
-- `world_field_build.py`, `world_field.py`, `longhaul_fit.py`, `longhaul.json`: global H3 r5 market field, historical fit and trip parameters
+- `world_field_build.py`, `world_field.py`, `longhaul.json`: global H3 r5 market field and trip parameters
 - `census_targets/` stores raw home-to-work counts between registered packs. `write.py <cc>` remaps a download after the pack set changes. `between(cc, packs)` counts both ends in the requested area and applies the work pack’s solved share only for sources that include home workers.
 - `fit_board.py` measures the survey and census comparisons for live packs and candidate solves. `tools/fitboard/index.html` reads its `fit.json` at `/twfit/`. See [Commute fit board](world-run.md#commute-fit-board).
 - `survey_targets.json`, `survey_targets.py`: every survey figure a fit or check uses, stored once as the game's trip, all purposes together; the reader refuses a mismatched scope, mode, day or band, and `compare` checks `trip_bands --json` against it and reports the share of the country's world field population covered by market rows
@@ -651,7 +651,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `longtrip_fit.py --check` compares the registry rule to the configuration and checks every survey pair has trips.
 - `border_fit.py` fits directed numbers in `border_factors.json`. `market_zones.py` puts them in the registry and writes each place's rates.
 - `tools/demandview/index.html` maps longer trips and real counts at `/twdemand/`. Root `serve.py` forwards `_ask` requests to `tools/demandview/helper.py`, which shares `Market.legs` with national rates and matches FR24 airports at startup.
-- `tools/gtmdview/build.py` builds `data.json` with 2019 trips abroad per million residents per day and ISO2 codes for the visitor map and demand explorer. `tools/gtmdview_plan.py` leaves `plan-countries.json` and `plan-places.json` unchanged when the T-6730 design round's saved terms lack the domestic far rate `fh`.
+- `tools/gtmdview/build.py` builds `data.json` with 2019 trips abroad per million residents per day and ISO2 codes for the visitor map and demand explorer. `tools/gtmdview_plan.py` writes `plan-countries.json` and `plan-places.json` from the game's own trips (`Market.legs`) for `/twtrips/`; run it after a rows run that changes long trips. Their figures from before the T-7790 switch are kept only in those two files.
 - `start_difficulty.py`, `freeze.py`, `run_commit.py`: start tiers, pack freezes (`freeze.py moved` compares zones with the latest publish), committing tracked game JSONs
 
 ### Real networks, calibration and adapters

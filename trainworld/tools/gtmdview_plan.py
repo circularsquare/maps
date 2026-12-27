@@ -1,41 +1,28 @@
-"""T-6730 preview: gtmdview/plan-countries.json and plan-places.json (the twtrips page's "Before and after",
-"Airports" and "Visitors" tabs).
+"""gtmdview/plan-countries.json and plan-places.json: the twtrips page's "Before and after", "Airports" and "Visitors".
 
-    venv/Scripts/python.exe trainworld/tools/gtmdview_plan.py     (from the tree root; about 10 min, one core)
+    venv/Scripts/python.exe trainworld/tools/gtmdview_plan.py     (from the tree root; about 10 min, two cores)
 
-Inputs: "Before and after" reads pipeline/border_factors.json (border_fit.py) and border_fit's unit trips and today's legs.
-The other two tabs read the round's scratch folder (ROUND: fit4c.npz, visitors.npz, terms.npz; its stage scripts
-say how they were made), the market rows and rule as committed (the round read the same), and FR24
-(flights/routes_fr24.json). Place-pair trips are worked out again here as the round's stage5.py did, for every pair at
-once, so the page's flight pairs and airport catchments come from one matrix. Read-only on the pipeline.
+After is the game: every trip comes from `longtrip_fit.Market.legs`, on the market rows and the registry's rule.
+border_factors.json (border_fit.py) says what each country pair's number is and what set it; GTMD's figures come from
+border_fit's inputs and flights from FR24 (flights/routes_fr24.json).
+Before is the market ahead of the long trips switch (T-7790), whose rule is gone from the code. Its figures live only in
+the two files, so each run reads them there and writes them back; a place or pair that is new since then has none.
 """
-import os
-
-os.environ.setdefault("OMP_NUM_THREADS", "1")
-import json  # noqa: E402
-import sys  # noqa: E402
-from collections import Counter  # noqa: E402
-from pathlib import Path  # noqa: E402
-
-import numpy as np  # noqa: E402
+import json
+import sys
+from collections import Counter
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "gtmdview"
 sys.path.insert(0, str(HERE.parent / "pipeline"))
-import border_fit  # noqa: E402
-import borders  # noqa: E402
+import border_fit  # noqa: E402  (sets the thread cap before numpy loads)
+import numpy as np  # noqa: E402
 import longtrip_fit as fit  # noqa: E402
 import world_field as W  # noqa: E402
 from progress import Progress, line_buffered  # noqa: E402
 
-
-def found(rel):
-    return next(root / rel for root in HERE.parents if (root / rel).exists())
-
-
-ROUND = found("artifacts/trainworld/scratch/t6730")
-FR24 = found("flights/routes_fr24.json")
-AIR_KM, FALL_KM, NEAREST_KM = 150.0, 50.0, 75.0  # plan part 2; the explorer's nearest-place mapping
+AIR_KM, FALL_KM, NEAREST_KM = 150.0, 50.0, 75.0  # a catchment's reach and fall; the explorer's nearest-place mapping
 
 
 def g3(x):
@@ -47,112 +34,72 @@ def col(xs, f=g3):
     return [f(x) for x in xs]
 
 
-def countries(m, log):
-    """Origin x destination country cells from border_fit's table (pipeline/border_factors.json), its unit trips and
-    today's legs: today, after (the game's factors), GTMD's own figure, source, factor and, where a figure other than
-    GTMD set it, the target; each origin's people in millions and totals, and the world's. Domestic trips do not move (the factors apply after
-    the normalisers)."""
+def log(*a):
+    print(*a, flush=True)
+
+
+def countries(inp, old):
+    """Origin x destination country cells, a day per million residents: before, after, GTMD's own figure, source, the
+    pair's number and, where a figure other than GTMD set it, the target; each origin's people in millions and totals,
+    and the world's."""
     table = json.loads(border_fit.OUT.read_text(encoding="utf8"))
-    inp = border_fit.Inputs(m)
-    n, code, iso3, pp = inp.n, inp.iso2, inp.iso3, inp.pp
-    level = np.zeros((n, n))
-    src = np.full((n, n), border_fit.SRC["none"])
-    target = np.full((n, n), np.nan)
-    at = {c: k for k, c in enumerate(code)}
-    for key, x in table["factors"].items():
-        a, b = (at[c] for c in key.split(">"))
-        level[a, b], src[a, b] = x, border_fit.SRC[table["sources"][key]]
-        target[a, b] = table["targets"].get(key, np.nan)
-    after = level * inp.kept(level)
-    abroad = lambda X: float(X.sum() - np.trace(X))
+    n, iso3, pp = inp.n, inp.iso3, inp.pp
+    after = border_fit.game_from_rows(inp)
     real = inp.gtmd_visits * 2 / 365
     per_m = lambda x, p: x / p * 1e6 if p > 0 else 0.0
     out, totals, millions = {}, {}, {}
     for a in np.nonzero(pp > 0)[0]:
-        cells = {}
+        cells, was = {}, old["cells"].get(iso3[a], {})
         for k in range(n):
             if k == a:
                 continue
-            today, aft = per_m(inp.M0[a, k], pp[a]), per_m(after[a, k], pp[a])
+            before, aft = was.get(iso3[k], [0])[0], per_m(after[a, k], pp[a])
             gt = per_m(real[a, k], inp.popA[a]) if np.isfinite(real[a, k]) else None
-            if max(today, aft, gt or 0) < 0.01:
+            if max(before, aft, gt or 0) < 0.01:
                 continue
-            row = [g3(today), g3(aft), None if gt is None else g3(gt), int(src[a, k]), g3(level[a, k])]
-            if src[a, k] != border_fit.SRC["gtmd"] and np.isfinite(target[a, k]):
-                row.append(g3(target[a, k]))
+            key = f"{inp.iso2[a]}>{inp.iso2[k]}"
+            source = table["sources"].get(key, "none")
+            row = [before, g3(aft), None if gt is None else g3(gt), border_fit.SRC[source], table["factors"].get(key, 0)]
+            if source != "gtmd" and key in table["targets"]:
+                row.append(table["targets"][key])
             cells[iso3[k]] = row
         out[iso3[a]], millions[iso3[a]] = cells, round(pp[a] / 1e6, 4)
-        # four digits, as the plan's table
-        totals[iso3[a]] = [float(f"{x:.4g}") for x in (
-            per_m(inp.M0[a].sum() - inp.M0[a, a], pp[a]), per_m(after[a].sum() - after[a, a], pp[a]),
-            per_m(np.nansum(real[a]), inp.popA[a]))]
+        totals[iso3[a]] = [old["totals"].get(iso3[a], [0])[0]] + [float(f"{x:.4g}") for x in (
+            per_m(after[a].sum(), pp[a]), per_m(np.nansum(real[a]), inp.popA[a]))]
     names = {c: inp.wf.countries[k].get("name") or c for k, c in enumerate(iso3)}
     for c in ("JPN", "USA", "FRA", "GBR", "SRB", "POL"):
-        log(f"{c}: abroad a resident a day today {totals[c][0] / 1e6:.5f}, after {totals[c][1] / 1e6:.5f}, "
+        log(f"{c}: abroad a resident a day before {totals[c][0] / 1e6:.5f}, after {totals[c][1] / 1e6:.5f}, "
             f"GTMD {totals[c][2] / 1e6:.5f}")
-    world = [round(abroad(X)) for X in (inp.M0, after)]
-    log(f"world: abroad a day today {world[0]:,}, after {world[1]:,}")
+    world = [old["world"][0], round(float(after.sum()))]
+    log(f"world: abroad a day before {world[0]:,}, after {world[1]:,}")
     return dict(world=world, sources=border_fit.SOURCES, cells=out, totals=totals, millions=millions, names=names)
 
 
-def place_pairs(m, R, ci, iso2, log):
-    """Average-day trips both ways between every two places, today and after the plan (stage5.py `pair`)."""
-    f4, vz = np.load(ROUND / "fit4c.npz"), np.load(ROUND / "visitors.npz")
-    bA, sg, st = f4["b"], f4["sg"], f4["st"]
-    E, kappa = vz["E"], float(vz["kappa"])
+def place_trips(m):
+    """Average-day trips both ways between every two places, and each place's faraway visitors a day from abroad."""
     n = len(m.ids)
-    floor = borders.long_floor_matrix(R, iso2)
-    gen = R["border"] * m.inc ** R["border_eps"]
-    vis = np.where(m.ta > 0, (m.ta + kappa * E) / np.where(m.ta > 0, m.ta, 1), 1.0)
-    every = np.arange(n)
-    Db, Da = np.zeros((n, n), np.float32), np.zeros((n, n), np.float32)
-    near = []
+    P, visitors, tour = np.zeros((n, n), np.float32), np.zeros(n), np.zeros(n)
     with Progress("place rows", n) as p:
         for i in range(n):
             p.count, p.label = i, m.ids[i]
-            d = m.km(i, every)
-            gr, tl = m.directed(R, i, every, d, m.g[i], m.t[i])
-            Db[i] = gr + tl
-            same = ci == ci[i]
-            b_old = np.maximum(floor[ci[i], ci], gen[i])
-            r = np.where(same, 1.0, np.where(b_old > 0, bA[ci[i], ci] / np.where(b_old > 0, b_old, 1), 0.0))
-            Da[i] = gr * r * sg[i] + tl * r * st[i] * vis
-            near += [(i, int(j)) for j in np.nonzero((d < R["near_km"]) & (every > i))[0]]
-    Pb, Pa = Db + Db.T, Da + Da.T
-    del Db, Da
-    place = [int(m.rows[z]["place"]) for z in m.ids]
-    for i, j in near:
-        v = m.near[i].get(place[j])
-        if v is None:
-            v = m.near[j].get(place[i], 0.0)
-        was = float(Pb[i, j])
-        Pb[i, j] = Pb[j, i] = 2 * v
-        Pa[i, j] = Pa[j, i] = 2 * v * float(Pa[i, j]) / was if was > 0 else 2 * v
-    log(f"near pairs {len(near)}; reading each place's touristiness")
-    tour = np.zeros(n)
-    with Progress("place tours", n) as p:
-        for i in range(n):
-            p.count, p.label = i, m.ids[i]
+            js, _, home, legs, unassigned = m.legs(i)
+            P[i, js] = fit.whole(legs) + unassigned
+            visitors[js] += np.where(home, 0.0, legs[1]) * m.day
             tour[i] = m.tour(i)
-    day = (m.day * (1 + m.tilt * (tour[:, None] + tour[None, :]))).astype(np.float32)
-    Pb *= day
-    Pa *= day
-    np.fill_diagonal(Pb, 0)
-    np.fill_diagonal(Pa, 0)
-    return Pb, Pa, E, kappa, vz["arr"]
+    P += P.T.copy()
+    P *= m.average_day(tour[:, None], tour[None, :]).astype(np.float32)
+    return P, visitors
 
 
 def verdict(ratio):
     return "past" if ratio < 1 else "near" if ratio <= 1.25 else "ok"
 
 
-def places_json(m, wf, R, ci, iso2, log):
+def places_json(m, wf, ci, iso3, old):
     reg = json.loads(fit.REG.read_text(encoding="utf-8"))
     names = {c["id"]: c["name"] for c in reg["cities"]}
-    iso3 = [c.get("iso3") or c["iso2"] for c in wf.countries]
-    Pb, Pa, E, kappa, arr = place_pairs(m, R, ci, iso2, log)
-    n = len(m.ids)
-    fr = json.loads(FR24.read_text(encoding="utf8"))
+    P, visitors = place_trips(m)
+    fr = json.loads(fit.market_zones.flights().read_text(encoding="utf8"))
     codes = list(fr["airports"])
     at = {k: x for x, k in enumerate(codes)}
     pax = np.zeros(len(codes))
@@ -167,11 +114,18 @@ def places_json(m, wf, R, ci, iso2, log):
     pc = np.array([wf.locate(x, y)[0] for x, y in zip(plon, plat)])
     # the explorer's mapping: each airport to the nearest place within 75 km
     nearest = np.full(len(codes), -1)
-    for x in range(len(codes)):
-        d = W.km(plon[x], plat[x], m.lon, m.lat)
-        k = int(d.argmin())
-        if d[k] <= NEAREST_KM:
-            nearest[x] = k
+    # catchments: a place's far trips split over the airports within 150 km by passengers x exp(-km / 50)
+    share = [[] for _ in codes]
+    D = np.array([W.km(x, y, m.lon, m.lat) for x, y in zip(plon, plat)])
+    close = D.argmin(1)
+    reach = D[np.arange(len(codes)), close] <= NEAREST_KM
+    nearest[reach] = close[reach]
+    w = np.where((D <= AIR_KM) & (pax[:, None] > 0), pax[:, None] * np.exp(-D / FALL_KM), 0.0)
+    total = w.sum(0)
+    for x, i in np.argwhere(w > 0):
+        share[x].append((i, w[x, i] / total[i]))
+    cx = [(np.array([i for i, _ in s], int), np.array([v for _, v in s])) for s in share]
+
     pair_real = Counter()
     for (x, y), v in route.items():
         i, j = nearest[x], nearest[y]
@@ -179,93 +133,59 @@ def places_json(m, wf, R, ci, iso2, log):
             pair_real[tuple(sorted((int(i), int(j))))] += v
     pairs = sorted(pair_real)
     pair_at = {q: k for k, q in enumerate(pairs)}
-    counts = {k: Counter() for k in ("today", "after", "today abroad", "after abroad")}
-    for (i, j) in pairs:
-        for k, P in (("today", Pb), ("after", Pa)):
-            v = verdict(P[i, j] / pair_real[(i, j)])
-            counts[k][v] += 1
-            if ci[i] != ci[j]:
-                counts[k + " abroad"][v] += 1
-    log(f"flight place pairs {len(pairs)}: " + "; ".join(f"{k} {dict(v)}" for k, v in counts.items()))
-    # catchments: a place's far trips split over the airports within 150 km by passengers x exp(-km / 50)
-    share = [[] for _ in codes]
-    for i in range(n):
-        d = W.km(m.lon[i], m.lat[i], plon, plat)
-        w = np.where((d <= AIR_KM) & (pax > 0), pax * np.exp(-d / FALL_KM), 0.0)
-        if w.sum() > 0:
-            for x in np.nonzero(w)[0]:
-                share[x].append((i, w[x] / w.sum()))
-    cx = [(np.array([i for i, _ in s], int), np.array([w for _, w in s])) for s in share]
-    rows = {k: [] for k in ("x", "y", "real", "pair", "cb", "cah", "caa")}
+    ids, was = old["places"]["id"], old["pairs"]
+    pair_was = {frozenset((ids[i], ids[j])): v for i, j, v in zip(was["i"], was["j"], was["before"])}
+    pair_before = [pair_was.get(frozenset((m.ids[i], m.ids[j]))) for i, j in pairs]
+    counts = Counter()
+    for (i, j), b in zip(pairs, pair_before):
+        for k, v in (("before", b), ("after", P[i, j])):
+            if v is not None:
+                counts[k, verdict(v / pair_real[(i, j)])] += 1
+    log(f"flight place pairs {len(pairs)}, {sum(b is None for b in pair_before)} with no figure from before: "
+        + ", ".join(f"{' '.join(k)} {v:,}" for k, v in sorted(counts.items())))
+
+    ports, was = [a[0] for a in old["airports"]], old["routes"]
+    route_was = {frozenset((ports[x], ports[y])): v for x, y, v in zip(was["x"], was["y"], was["before"])}
+    rows = {k: [] for k in ("x", "y", "real", "pair", "before", "after")}
     for (x, y), v in sorted(route.items(), key=lambda kv: -kv[1]):
         (ix, sx), (iy, sy) = cx[x], cx[y]
-        cb = cah = caa = 0.0
+        after = 0.0
         if len(ix) and len(iy):
-            w = np.outer(sx, sy)
             keep = ix[:, None] != iy[None, :]
-            cross = ci[ix][:, None] != ci[iy][None, :]
             if pc[x] != pc[y]:
-                keep &= cross
-            sub_b, sub_a = Pb[np.ix_(ix, iy)], Pa[np.ix_(ix, iy)]
-            cb = float((w * sub_b * keep).sum())
-            cah = float((w * sub_a * (keep & ~cross)).sum())
-            caa = float((w * sub_a * (keep & cross)).sum())
-        i, j = nearest[x], nearest[y]
-        q = tuple(sorted((int(i), int(j))))
-        for k, val in zip(rows, (x, y, g3(v), pair_at.get(q, -1) if i >= 0 and j >= 0 else -1, g3(cb), g3(cah), g3(caa))):
+                keep &= ci[ix][:, None] != ci[iy][None, :]
+            after = float((np.outer(sx, sy) * P[np.ix_(ix, iy)] * keep).sum())
+        q = tuple(sorted((int(nearest[x]), int(nearest[y]))))
+        for k, val in zip(rows, (x, y, g3(v), pair_at.get(q, -1), route_was.get(frozenset((codes[x], codes[y]))), g3(after))):
             rows[k].append(val)
-    # the plan's named pairs, to check against stage5.log
-    for a, c in (("par", "mae"), ("mad", "hud"), ("nyc", "abw"), ("lah", "riy"), ("lon", "par")):
-        i, j = m.at[a], m.at[c]
-        q = tuple(sorted((i, j)))
-        ai, aj = ({int(x) for x in np.nonzero((W.km(m.lon[k], m.lat[k], plon, plat) <= NEAREST_KM) & (pax > 0))[0]}
-                  for k in (i, j))
-        sel = [k for k, (x, y) in enumerate(zip(rows["x"], rows["y"])) if x in ai and y in aj or x in aj and y in ai]
-        log(f"{names[a]} - {names[c]}: real {pair_real.get(q, 0):,.0f}, today {Pb[i, j]:,.0f}, after {Pa[i, j]:,.0f}; "
-            f"catchments real {sum(rows['real'][k] for k in sel):,.0f}, today {sum(rows['cb'][k] for k in sel):,.0f}, "
-            f"after {sum(rows['cah'][k] + rows['caa'][k] for k in sel):,.0f}")
+    log(f"routes {len(rows['x'])}, {rows['before'].count(None)} with no figure from before")
     airports = []
     for x, k in enumerate(codes):
         lon, lat, city, country, *_ = fr["airports"][k]
         order = np.argsort(-cx[x][1])
         airports.append([k, city, country, round(lon, 3), round(lat, 3), g3(pax[x]), int(nearest[x]),
                          [int(cx[x][0][o]) for o in order], [round(float(cx[x][1][o]), 3) for o in order]])
-    vis_rows = np.flatnonzero(E > 0)
-    ta = m.ta[vis_rows]
-    visitors = dict(
-        place=[int(i) for i in vis_rows], arrivals=col(arr[vis_rows]), visitors=col(E[vis_rows]),
-        pull=col(np.where(ta > 0, 1 + kappa * E[vis_rows] / np.where(ta > 0, ta, 1), 1)))
+    holiday = np.array([m.rows[z].get("hx", 0.0) for z in m.ids])
+    drawn = np.flatnonzero(holiday > 0)
     places = dict(id=list(m.ids), name=[names.get(z, z) for z in m.ids], lon=col(m.lon, lambda x: round(float(x), 3)),
                   lat=col(m.lat, lambda x: round(float(x), 3)), people=col(m.pop), country=[iso3[k] for k in ci])
-    # six digits, so the page's past / near / ok counts come out as the plan's
+    # six digits, so a pair's past / near / ok comes out the same on the page
     g6 = lambda x: float(f"{float(x):.6g}")
     explorer = dict(i=[i for i, _ in pairs], j=[j for _, j in pairs], real=col((pair_real[q] for q in pairs), g6),
-                    today=col((Pb[i, j] for i, j in pairs), g6), after=col((Pa[i, j] for i, j in pairs), g6))
-    return dict(kappa=round(kappa, 1), places=places, airports=airports,
-                routes=rows, pairs=explorer, visitors=visitors)
+                    before=pair_before, after=col((P[i, j] for i, j in pairs), g6))
+    return dict(places=places, airports=airports, routes=rows, pairs=explorer,
+                visitors=dict(place=[int(i) for i in drawn], visitors=col(visitors[drawn]), holiday=col(holiday[drawn])))
 
 
 def main():
     line_buffered()
-    log = lambda *a: print(*a, flush=True)
-    terms = np.load(ROUND / "terms.npz")
-    if "fh" not in terms.files:
-        raise SystemExit("The saved preview uses the old rule for domestic trips. Both preview files were left unchanged.")
-    m = fit.Market()
-    wf = W.load()
-    R = m.rule
-    iso2 = [c["iso2"] for c in wf.countries]
-
-    def write(name, data):
+    inp = border_fit.Inputs()
+    for name, make in (("plan-countries.json", lambda old: countries(inp, old)),
+                       ("plan-places.json", lambda old: places_json(inp.m, inp.wf, inp.ci, inp.iso3, old))):
         path = OUT / name
+        data = make(json.loads(path.read_text(encoding="utf8")))
         path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf8")
         log(f"{name}: {path.stat().st_size:,} bytes")
-
-    write("plan-countries.json", countries(m, log))
-    if list(terms["ids"]) != m.ids:
-        raise SystemExit("the market rows changed since the design round: its per-place outputs no longer line up, "
-                         "so plan-places.json is left as it was")
-    write("plan-places.json", places_json(m, wf, R, terms["cidx"], iso2, log))
 
 
 if __name__ == "__main__":

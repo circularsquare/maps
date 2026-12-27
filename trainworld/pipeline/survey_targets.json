@@ -241,7 +241,7 @@
    "per_person_base": "126M residents",
    "year": "2019",
    "known_gaps": "foreign residents leaving Japan left out (inferred); a trip through several countries is still two legs",
-   "evidence": "20.1M departures / 126M (pipeline/longhaul_fit.py, T-376)"
+   "evidence": "20.1M departures / 126M (T-376)"
   },
   "ons_2019": {
    "name": "ONS Travel Trends 2019",
@@ -256,7 +256,7 @@
    "per_person_base": "66.8M residents",
    "year": "2019",
    "known_gaps": "a trip through several countries is still two legs",
-   "evidence": "93.1M visits abroad / 66.8M (pipeline/longhaul_fit.py, T-376)"
+   "evidence": "93.1M visits abroad / 66.8M (T-376)"
   },
   "ntto_2019": {
    "name": "NTTO US outbound travel 2019",
@@ -271,7 +271,7 @@
    "per_person_base": "328M residents",
    "year": "2019",
    "known_gaps": "a trip through several regions counts in one; two legs each",
-   "evidence": "about 99.7M outbound trips by 328M residents: Mexico 39M, Canada 15M, Europe 18M, Asia and Oceania 8M, the rest 18M (pipeline/longhaul_fit.py, T-376)"
+   "evidence": "about 99.7M outbound trips by 328M residents: Mexico 39M, Canada 15M, Europe 18M, Asia and Oceania 8M, the rest 18M (T-376)"
   },
   "india_2019": {
    "name": "India departures of nationals 2019",
@@ -286,7 +286,7 @@
    "per_person_base": "about 1.35B residents (inferred: 26.9M / 0.02 a head)",
    "year": "2019",
    "known_gaps": "publisher not recorded (inferred: the tourism ministry's yearly statistics)",
-   "evidence": "26.9M departures 2019, 0.02 a head a year (pipeline/longhaul_fit.py, T-376)"
+   "evidence": "26.9M departures 2019, 0.02 a head a year (T-376)"
   },
   "cnmc_2025": {
    "name": "CNMC INF/DTSP/269/25, Competitividad del modo ferroviario: Table 1 (2024 trips by relation from its generalised-cost model) and Table 5 (estimated and real shares of the collective modes)",
