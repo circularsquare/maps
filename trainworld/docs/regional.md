@@ -87,7 +87,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
     Multiply each extra by s and add it to that zone's corresponding draw. Density applies only
     to the resident part. The row's `hh` is the holiday share of `ta`, omitted when zero.
     The annual visits go directly into touristiness ([demand-market.md](demand-market.md) "Touristy zones").
-  - `hol_sq` holds rooms by 600 m square. The ground sum `zone_nh` and `near_open` count nearby
+  - `hol_sq` holds rooms by 600 m square. Inside a zone they place the holiday visitors (5.2). The ground sum `zone_nh` and `near_open` count nearby
     extras in the nearest cells of their own country. After changing the rooms or list, refresh
     these fields with `market_zones.py --holidays` before rebuilding the rows.
 - **Closed borders** have a commute factor of zero in `pipeline/borders.json`. Commutes
@@ -295,7 +295,11 @@ on routed drives.
 
 ## 5.2 Where a long-distance trip starts and ends
 
-Origin access is population-weighted; destination access uses population and jobs. Each site offers
+Origin access is population-weighted; destination access uses population and jobs. In a zone with a
+holiday extra and hotels, a part x of the arriving longer trips, Holidays and Long trips alike, goes by its
+squares' hotel rooms instead (`Market::arriving`, T-7840): x is the holiday part of what the zone draws from
+nearby, `hol_a / draw_a`, and stands for visitors from anywhere. The zone's trips stay the same, and so do
+its commutes and outings. Each site offers
 nearby stations through the local layer's walk and, where it applies, rides (5.3). Each zone end
 keeps up to 8 stations (`ACCESS_MAX`): its 6 best-weighted stations, then up to 2 line slots
 (`LINE_SLOTS`) for the best station of each of the longest train lines none of the kept stations is
@@ -314,7 +318,8 @@ station list them by place and draw them by far zone, a selection's own zone's f
 local cells is mapped to the market through its 600 m squares: the sites were built from the same
 cells, so each selected cell falls in one site's square; a square counts the selected share of its
 people (homes) or attraction (destinations), and a site's share of its zone's departures is its
-population over the zone's (of arrivals, its attraction over the zone's). The numbers are the
+population over the zone's (of arrivals, its attraction over the zone's, with the hotels' part of the
+longer trips by rooms). The numbers are the
 market's own, summed from its zone pairs; a place whose pack is not open is counted by place only
 (a far one exactly, a near one as the places' trips times the selected zones' shares of their
 place's departures and attraction). A station's riders come from the same assignment that

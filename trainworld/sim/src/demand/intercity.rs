@@ -251,6 +251,9 @@ struct ZoneRaw {
     /// Pack-local zone, faraway and nearby people before income scaling, annual visits.
     #[serde(default)]
     hol: Vec<(usize, f64, f64, f64)>,
+    /// `[site, hotel rooms]` of the 600 m squares with hotels
+    #[serde(default)]
+    hol_sq: Vec<(u32, f32)>,
     /// commutes from this place: home zone, work place, work zone (that place's own), commuters a day
     #[serde(default)]
     commute_home: Vec<u32>,
@@ -430,6 +433,7 @@ struct ZoneIn {
     cell_pop: Col,
     near_open: f64,
     hol: Vec<(usize, f64, f64, f64)>,
+    hol_sq: Vec<(u32, f32)>,
     commute_home: Ix,
     commute_place: Ix,
     commute_work: Ix,
@@ -485,6 +489,7 @@ impl From<ZoneRaw> for ZoneIn {
             cell_pop: Col::of(z.cell_pop),
             near_open: z.near_open,
             hol: z.hol,
+            hol_sq: tight(z.hol_sq),
             commute_home: Ix::of(z.commute_home),
             commute_place: Ix::of(z.commute_place),
             commute_work: Ix::of(z.commute_work),
@@ -931,6 +936,9 @@ struct Zone {
     /// the holiday part of its two draws (`draw_ta`'s for visitors from its country)
     hol_a: f64,
     hol_ta: f64,
+    /// the part of its arriving longer trips spread over its squares by hotel rooms (`Market::arriving`): `hol_a`
+    /// over `draw_a`, 0 with no rooms. The nearby draw stands for the faraway one too.
+    hotel: f64,
     place: usize,
     /// parking for a car arriving here, perceived minutes (its sites' `site_park`, jobs-weighted)
     park: f32,
@@ -1018,6 +1026,9 @@ struct Market {
     comp_of_gid: Vec<u32>,
     groups: Vec<Group>,
     cell_zone: Vec<usize>,
+    /// the sites with hotels in zones whose `Zone::hotel` is over 0, ascending, each with its part of its
+    /// zone's rooms
+    hotels: Vec<(u32, f32)>,
     /// T-2216 stage 2: the sites off their pack's main part (global site, index into `land_codes`,
     /// as `Zone::land`), ascending; every other site is on its place's landmass
     site_land: Vec<(u32, u32)>,

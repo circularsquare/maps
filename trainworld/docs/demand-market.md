@@ -184,7 +184,8 @@ the market's whole period is about 7 MB on the real save), both from the same
 assignment pass that loads the lines. `selection_flows` sums the market's zone pairs (each
 selected zone's row computed when asked, T-174) for the 600 m
 squares a selection of local cells lies in (a partly selected square counts its selected share;
-homes by population share of the zone's departures, jobs by attraction share of its arrivals).
+homes by population share of the zone's departures, destinations by attraction share of its arrivals,
+the longer trips' with hotel rooms mixed in, [regional.md](regional.md) 5.2; `Market::square_shares`).
 A pair's trips are held each way, so a selection splits them by whose they are (`Market::residents`,
 the directed share): the starting end gets its own people's, the ending end the other places' [T-5624];
 `station_flows` reads the per-station row. Both answer by market (the inspector's places) and by

@@ -153,6 +153,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     let mut cell_zone: Vec<usize> = vec![];
     let mut groups: Vec<Group> = vec![];
     let mut site_park: Vec<f32> = vec![];
+    let mut hotels: Vec<(u32, f32)> = vec![];
     // Annual visits stay independent of income for touristiness.
     let mut resort: Vec<f64> = vec![];
     let mut pack_first_zone: Vec<usize> = vec![0; np];
@@ -207,7 +208,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         let f = frames[zi_];
         for k in 0..nz {
             let land = zin.zone_land.get(k).map_or(MAIN_LAND, |&l| if l == MAIN_LAND || l >= 0 { l } else { place_land(place, l) });
-            mz.push(Zone { x: 0., y: 0., u: [0.; 3], pop: 0., w_attr: 0., jobs: 0., rate_g: 0., draw_a: 0., draw_ta: 0., hol_a: 0., hol_ta: 0., place, park: 0., gid: places[place].off + k as u32, tour: 0., land, streets: Streets::default() });
+            mz.push(Zone { x: 0., y: 0., u: [0.; 3], pop: 0., w_attr: 0., jobs: 0., rate_g: 0., draw_a: 0., draw_ta: 0., hol_a: 0., hol_ta: 0., hotel: 0., place, park: 0., gid: places[place].off + k as u32, tour: 0., land, streets: Streets::default() });
         }
         let s_inc = zin.inc.min(1.).powf(rule.eps);
         let total_pop: f64 = zin.sites.pop.iter().sum();
@@ -278,6 +279,26 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 resort[first + k] += visits;
             }
         }
+        let mut rooms = vec![0f64; nz];
+        for &(s, n) in &zin.hol_sq {
+            if s as usize >= zin.sites.len() || !n.is_finite() || n < 0. {
+                return Err(format!("place {place}: invalid hotel square"));
+            }
+            rooms[zin.sites.zone.at(s as usize) as usize] += n as f64;
+        }
+        for (z, &n) in mz[first..].iter_mut().zip(&rooms) {
+            if n > 0. && z.hol_a > 0. {
+                z.hotel = z.hol_a / z.draw_a;
+            }
+        }
+        let from = hotels.len();
+        for &(s, n) in &zin.hol_sq {
+            let z = zin.sites.zone.at(s as usize) as usize;
+            if mz[first + z].hotel > 0. {
+                hotels.push(((pack_first_site[place] + s as usize) as u32, (n as f64 / rooms[z]) as f32));
+            }
+        }
+        hotels[from..].sort_unstable_by_key(|h| h.0);
         for k in 0..nz {
             let z = &mut mz[first + k];
             let w = (z.pop + z.w_attr).max(1e-12) as f32;
@@ -482,6 +503,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     let grouped = places.iter().any(|p| p.groups().iter().any(|g| g.1 != 1.));
     site_land.sort_unstable();
     site_land.shrink_to_fit();
+    hotels.shrink_to_fit();
     let mut m = Market {
         apart: Default::default(),
         site_land,
@@ -504,6 +526,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         comp_of_gid: vec![u32::MAX; n_gid],
         groups,
         cell_zone,
+        hotels,
         site_key: SiteKeys::default(),
         commutes: vec![],
         c_home: (vec![], vec![]),

@@ -37,6 +37,7 @@ impl Market {
         r.add(format!("{at}near (place pairs)"), self.near.capacity() * (size_of::<((u32, u32), f64)>() + 1));
         r.add(format!("{at}zones (Zone)"), vb(&self.zones));
         r.add(format!("{at}gid_place, comp_of_gid, cell_zone, site_key"), vb(&self.gid_place) + vb(&self.comp_of_gid) + vb(&self.cell_zone) + vb(&self.site_key.0));
+        r.add(format!("{at}hotel squares (hotels)"), vb(&self.hotels));
         let mut gc = 0;
         for g in &self.groups {
             let mut sub = Report::default();
@@ -120,7 +121,7 @@ impl MarketPacks {
         r.add("world attractions", vb(&self.world.attractions));
         let mut z = 0;
         for p in self.zones.values() {
-            z += p.zone.capacity() + p.country.capacity() + vb(&p.zones) + vb(&p.zone_nh) + vb(&p.sites.x) + vb(&p.sites.y) + col(&p.sites.pop) + col(&p.sites.jobs) + ix(&p.sites.zone) + vb(&p.site_park) + col(&p.cell_pop) + vb(&p.hol)
+            z += p.zone.capacity() + p.country.capacity() + vb(&p.zones) + vb(&p.zone_nh) + vb(&p.sites.x) + vb(&p.sites.y) + col(&p.sites.pop) + col(&p.sites.jobs) + ix(&p.sites.zone) + vb(&p.site_park) + col(&p.cell_pop) + vb(&p.hol) + vb(&p.hol_sq)
                 + ix(&p.commute_home) + ix(&p.commute_place) + ix(&p.commute_work) + vb(&p.commute_trips) + ix(&p.everyday_home) + ix(&p.everyday_place) + ix(&p.everyday_zone) + vb(&p.everyday_kind) + vb(&p.everyday_trips) + vb(&p.everyday_walk) + vb(&p.airports) + nested(&p.air_direct);
         }
         r.add("market packs (ZoneIn)", z);

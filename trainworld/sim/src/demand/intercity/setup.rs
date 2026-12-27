@@ -450,6 +450,7 @@ impl IntercityApi {
                 let zz = &m.zones[z];
                 let w = g.city.pop[c] / zz.pop.max(1e-12) as f32;
                 let jw = g.city.jobs[c] / zz.w_attr.max(1e-12) as f32;
+                let aw = m.arriving(g.lo + c, jw as f64, 1.) as f32;
                 let cjw = ((g.city.jobs[c] - g.city.pop[c]) / 2.).max(0.) / zz.jobs.max(1e-12) as f32;
                 let kz = g.kz.cell_zone[c] as usize;
                 let mut home = &h_rides[h_off[kz] as usize..h_off[kz + 1] as usize];
@@ -473,7 +474,7 @@ impl IntercityApi {
                     }
                 }
                 add_access(&mut weights[z], &walks, home, theta, w);
-                add_access(&mut work[z], &walks, far, theta, jw);
+                add_access(&mut work[z], &walks, far, theta, aw);
                 if commuting {
                     add_access(&mut cw_home[z], &walks, home, theta, w);
                     add_access(&mut cw_walk[z], &walks, &[], theta, w);

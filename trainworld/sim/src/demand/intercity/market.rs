@@ -554,6 +554,30 @@ impl Market {
         let i = v.partition_point(|&s| self.site_key_of(s as usize) < key);
         v.get(i).map(|&s| s as usize).filter(|&s| self.site_key_of(s) == key)
     }
+    /// The part `f` of site `s`'s share of its zone's arriving longer trips, `share` being that part by people plus
+    /// twice the jobs: the zone's `hotel` part goes by hotel rooms instead.
+    #[inline]
+    pub(super) fn arriving(&self, s: usize, share: f64, f: f64) -> f64 {
+        let x = self.zones[self.cell_zone[s]].hotel;
+        if x <= 0. {
+            return share;
+        }
+        let rooms = self.hotels.binary_search_by_key(&(s as u32), |h| h.0).map_or(0., |i| self.hotels[i].1 as f64);
+        (1. - x) * share + x * f * rooms
+    }
+    /// The part `f` of site `s`'s shares of its zone.
+    pub(super) fn square_shares(&self, s: usize, f: f64) -> Shares {
+        let zz = &self.zones[self.cell_zone[s]];
+        let (g, i) = self.site(s);
+        let (pop, attr) = (g.city.pop[i], g.city.jobs[i]);
+        let visits = f * attr as f64 / zz.w_attr.max(1e-12);
+        Shares {
+            people: f * pop as f64 / zz.pop.max(1e-12),
+            visits,
+            jobs: if zz.jobs > 0. { f * ((attr - pop) as f64 / 2.).max(0.) / zz.jobs } else { 0. },
+            arriving: self.arriving(s, visits, f),
+        }
+    }
     /// T-1204: the corridors' figures (`Corridors`): each corridor's longer trips a day (as
     /// `place_eachway` gives them, its pair factors worked out here rather than kept), the
     /// commutes on it from the rows (`commute_rows`, by place) or else from the composition's.
@@ -803,6 +827,34 @@ impl ClosedPlace {
                 (p, (ab + ba) * 0.5, share_of(ab, ba), [out, home])
             }
         }
+    }
+}
+
+/// What some squares hold of their zone's trips: of its people, of the outings coming to it (by people plus twice
+/// the jobs), of its jobs and of the longer trips arriving (`Market::arriving`). Each kind of trip goes by two of
+/// them: at the end its people live, and at the other end.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Shares {
+    pub(super) people: f64,
+    pub(super) visits: f64,
+    pub(super) jobs: f64,
+    pub(super) arriving: f64,
+}
+impl Shares {
+    pub(super) fn plus(self, o: Shares) -> Shares {
+        Shares { people: self.people + o.people, visits: self.visits + o.visits, jobs: self.jobs + o.jobs, arriving: self.arriving + o.arriving }
+    }
+    pub(super) fn any(&self) -> bool {
+        [self.people, self.visits, self.jobs, self.arriving].iter().any(|&w| w > 0.)
+    }
+    pub(super) fn longer(&self) -> [f64; 2] {
+        [self.people, self.arriving]
+    }
+    pub(super) fn commutes(&self) -> [f64; 2] {
+        [self.people, self.jobs]
+    }
+    pub(super) fn outings(&self) -> [f64; 2] {
+        [self.people, self.visits]
     }
 }
 

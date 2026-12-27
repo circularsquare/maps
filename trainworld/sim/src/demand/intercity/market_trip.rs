@@ -77,49 +77,6 @@ pub(crate) fn unridden<L>(routes: Vec<(usize, f32, L)>) -> Vec<(usize, f32, L)> 
 }
 
 impl IntercityApi {
-    /// The selection's zone weights (`selection`'s): by people (`dir` 0) or attraction (1).
-    fn trip_weights(&self, market: u32, xy: &[f32], share: &[f32], dir: u32) -> Vec<f64> {
-        let m = &self.m;
-        let mut w = vec![0f64; m.zones.len()];
-        if xy.len() != 2 * share.len() || market as usize >= m.places.len() {
-            return w;
-        }
-        for (i, &f) in share.iter().enumerate() {
-            let key = ((xy[2 * i] / SITE_M).floor() as i32, (xy[2 * i + 1] / SITE_M).floor() as i32, market as usize);
-            let Some(c) = m.site_at(key) else { continue };
-            let f = (f as f64).clamp(0., 1.);
-            let z = m.cell_zone[c];
-            let (g, ci) = m.site(c);
-            let zz = &m.zones[z];
-            w[z] += if dir == 0 { f * g.city.pop[ci] as f64 / zz.pop.max(1e-12) } else { f * g.city.jobs[ci] as f64 / zz.w_attr.max(1e-12) };
-        }
-        w
-    }
-
-    /// T-880: the selection's zone weights for the commutes between zones, as `selection`'s: by
-    /// people (`dir` 0), or by the jobs over the people (1).
-    fn commute_weights(&self, market: u32, xy: &[f32], share: &[f32], dir: u32) -> Vec<f64> {
-        if dir == 0 {
-            return self.trip_weights(market, xy, share, 0);
-        }
-        let m = &self.m;
-        let mut w = vec![0f64; m.zones.len()];
-        if xy.len() != 2 * share.len() || market as usize >= m.places.len() {
-            return w;
-        }
-        for (i, &f) in share.iter().enumerate() {
-            let key = ((xy[2 * i] / SITE_M).floor() as i32, (xy[2 * i + 1] / SITE_M).floor() as i32, market as usize);
-            let Some(c) = m.site_at(key) else { continue };
-            let z = m.cell_zone[c];
-            let (g, ci) = m.site(c);
-            let zz = &m.zones[z];
-            if zz.jobs > 0. {
-                w[z] += (f as f64).clamp(0., 1.) * ((g.city.jobs[ci] - g.city.pop[ci]) as f64 / 2.).max(0.) / zz.jobs;
-            }
-        }
-        w
-    }
-
     /// The zones of place `place`, or only its 6 km zone `gid` (global id; -1 the whole place).
     fn zones_of(&self, place: u32, gid: i32) -> Vec<usize> {
         let m = &self.m;
@@ -138,11 +95,8 @@ impl IntercityApi {
     /// `far` (`dir` 0) or from `far` to `near` (1). The same answer, but the everyday outings
     /// are those between the two in both directions.
     pub fn market_trip_between(&self, q: usize, day: u32, near: u32, near_gid: i32, dir: u32, far: u32, far_gid: i32) -> Vec<f64> {
-        let mut w = vec![0f64; self.m.zones.len()];
-        for z in self.zones_of(near, near_gid) {
-            w[z] = 1.;
-        }
-        self.market_trip_w(q, day, w.clone(), w, near, dir, far, far_gid, true)
+        let whole = self.zones_of(near, near_gid).into_iter().map(|z| (z, [1.; 3])).collect();
+        self.market_trip_w(q, day, whole, near, dir, far, far_gid, true)
     }
 
     /// The trip explorer between zones (T-866) in solved period `q` on kind of day `day`: the
@@ -185,9 +139,11 @@ impl IntercityApi {
     /// Then per route, biggest first, as `DemandApi::trip`'s: its station pair's index, its share
     /// of the rail riders, its legs, and `trip::LEG_LEN` numbers a leg.
     pub fn market_trip(&self, q: usize, day: u32, market: u32, xy: &[f32], share: &[f32], dir: u32, far: u32, far_gid: i32) -> Vec<f64> {
-        let w = self.trip_weights(market, xy, share, dir);
-        let wc = self.commute_weights(market, xy, share, dir);
-        self.market_trip_w(q, day, w, wc, market, dir, far, far_gid, false)
+        let ok = xy.len() == 2 * share.len() && (market as usize) < self.m.places.len();
+        let sel = if ok { Self::selected_weights(&self.m, market as usize, xy, share).1 } else { vec![] };
+        let end = (dir != 0) as usize;
+        let near = sel.into_iter().map(|(z, w)| (z, [w.longer()[end], w.commutes()[end], w.outings()[end]])).collect();
+        self.market_trip_w(q, day, near, market, dir, far, far_gid, false)
     }
 }
 
@@ -211,10 +167,11 @@ impl IntercityApi {
         }
     }
 
-    /// `market_trip` for near zone weights `w` of place `near_place`, and `wc` for the commutes.
+    /// `market_trip` for the zones `near` of place `near_place`, each with its weights for the longer trips, the
+    /// commutes and the outings.
     /// The longer trips are the same each way; the everyday outings and commutes are those of
     /// `dir` (homes at the near end for 0, activities or work there for 1), or with `both` of both.
-    fn market_trip_w(&self, q: usize, day: u32, w: Vec<f64>, wc: Vec<f64>, near_place: u32, dir: u32, far: u32, far_gid: i32, both: bool) -> Vec<f64> {
+    fn market_trip_w(&self, q: usize, day: u32, mut near: Vec<(usize, [f64; 3])>, near_place: u32, dir: u32, far: u32, far_gid: i32, both: bool) -> Vec<f64> {
         let mut h = vec![0f64; MT_HEAD];
         let Some(per) = self.per(q) else { return h };
         h[0] = 1.;
@@ -229,7 +186,8 @@ impl IntercityApi {
         h[26] = -1.;
         h[29] = -1.;
         let m = &self.m;
-        let near: Vec<usize> = (0..w.len()).filter(|&z| w[z] > 0.).collect();
+        near.retain(|(_, w)| w[0] > 0. || w[2] > 0.);
+        let weighed = |k: usize| near.iter().map(move |&(z, w)| (z, w[k])).filter(|e| e.1 > 0.);
         let fars = self.zones_of(far, far_gid);
         if near.is_empty() || fars.is_empty() {
             // T-991: a place with no zones here still has its row: the distance and the car's
@@ -248,12 +206,12 @@ impl IntercityApi {
         let mut e_hits: Vec<(usize, f64)> = vec![];
         for end in if both { 0..2 } else { dir..dir + 1 } {
             let (off, items) = if end == 0 { &m.e_home } else { &m.e_act };
-            for &z in &near {
+            for (z, we) in weighed(2) {
                 for &i in &items[off[z] as usize..off[z + 1] as usize] {
                     let pair = &m.everyday[i as usize];
                     let other = if end == 0 { m.comp_of_gid[pair.a as usize] as usize } else { pair.h as usize };
                     if other < is_far.len() && is_far[other] {
-                        e_hits.push((i as usize, w[z]));
+                        e_hits.push((i as usize, we));
                     }
                 }
             }
@@ -263,12 +221,12 @@ impl IntercityApi {
         let mut c_hits: Vec<(usize, f64)> = vec![];
         for end in if both { 0..2 } else { dir..dir + 1 } {
             let (off, items) = if end == 0 { &m.c_home } else { &m.c_work };
-            for z in (0..wc.len().min(m.zones.len())).filter(|&z| wc[z] > 0.) {
+            for (z, wc) in weighed(1) {
                 for &c in &items[off[z] as usize..off[z + 1] as usize] {
                     let (h, wg, _) = m.commutes[c as usize];
                     let other = if end == 0 { m.comp_of_gid[wg as usize] as usize } else { h as usize };
                     if other < is_far.len() && is_far[other] {
-                        c_hits.push((c as usize, wc[z]));
+                        c_hits.push((c as usize, wc));
                     }
                 }
             }
@@ -283,7 +241,7 @@ impl IntercityApi {
                 }
             }
         }
-        for &z in if dir == 0 { &fars } else { &near } {
+        for z in if dir == 0 { fars.clone() } else { weighed(0).map(|e| e.0).collect() } {
             for &(st, _) in &self.access_work[z] {
                 want[st] = true;
             }
@@ -378,7 +336,7 @@ impl IntercityApi {
                 no_train = true;
             }
         };
-        for &z in &near {
+        for (z, w) in weighed(0) {
             // T-4720: a far place pair's zone pairs under `min_trips` (`Market::lumped`) join as one lump with no
             // rail, on the places' rule at their distance
             let (mut lump, mut lump_at) = (0f64, None);
@@ -396,7 +354,7 @@ impl IntercityApi {
                 // T-1373, T-1374, T-5958: a day's trips lean by their places and zones; a selection's
                 // are those of the residents of the end they start at, as `selection` counts them
                 let theirs = || if both { 1. } else { m.residents(za, zb) };
-                let t = || w[z] * trips * theirs() * sh * m.day_weight(day as usize, 0, za, Some(zb), zb.place);
+                let t = || w * trips * theirs() * sh * m.day_weight(day as usize, 0, za, Some(zb), zb.place);
                 let share = || {
                     let ([out, _], both_ways) = m.holiday_parts(PairEnd::Zone(za), PairEnd::Zone(zb));
                     if both { both_ways } else { out }

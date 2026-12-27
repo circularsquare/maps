@@ -1313,6 +1313,120 @@ fn zone_legs_add_up_to_a_whole_place_selection() {
         }
     }
 }
+/// docs/regional.md "5.2 Where a long-distance trip starts and ends": the holiday part of a zone's arriving longer
+/// trips goes by its squares' hotel rooms and the rest by people and jobs; every total, the trips leaving, the
+/// commutes and the outings are as without the rooms.
+#[test]
+fn holiday_visitors_arrive_at_the_hotels() {
+    // place 0's first zone: its centre, a square with hotels 4 km east and one with no homes or jobs
+    let mut packs = world_packs();
+    packs[0] = zpack(0, (0., 50.), "AA", 1.0, 0, &[(0., 0., 300000., 200000.), (4., 0., 20000., 10000.), (2., 3., 0., 0.), (10., 0., 100000., 30000.), (40., 5., 50000., 10000.)]);
+    packs[0] = with_everyday(&packs[0], [1000., 100.], true);
+    // place 1's people work and go out in that zone
+    let mut v: serde_json::Value = serde_json::from_str(&with_everyday(&packs[1], [800., 80.], true)).unwrap();
+    v["everyday_place"] = serde_json::json!([0, 0]);
+    for (k, x) in [("home", 0), ("place", 0), ("work", 0), ("trips", 500)] {
+        v[format!("commute_{k}")] = serde_json::json!([x]);
+    }
+    packs[1] = v.to_string();
+    let text = |hol: &serde_json::Value, rooms: &serde_json::Value| {
+        let mut packs = packs.clone();
+        let mut v: serde_json::Value = serde_json::from_str(&packs[0]).unwrap();
+        (v["hol"], v["hol_sq"]) = (hol.clone(), rooms.clone());
+        packs[0] = v.to_string();
+        packs
+    };
+    let world = |hol: &serde_json::Value, rooms: &serde_json::Value| {
+        let packs = text(hol, rooms);
+        let mut a = IntercityApi::new(&composition(&packs, Some(&rows_json(&packs)))).unwrap();
+        world_lines(&mut a, true, true);
+        solve_all(&mut a);
+        a
+    };
+    let (none, extra, rooms) = (serde_json::json!([]), serde_json::json!([[0, 300000, 900000, 0]]), serde_json::json!([[1, 500]]));
+    let (plain, hotels) = (world(&extra, &none), world(&extra, &rooms));
+    let two = world(&extra, &serde_json::json!([[2, 200], [1, 300]]));
+    let close = |x: f64, y: f64| (x - y).abs() <= 1e-6 * x.abs().max(y.abs()).max(1e-3);
+
+    let x = hotels.m.zones[0].hotel;
+    assert!(x > 0.5 && x < 1. && x == hotels.m.zones[0].hol_a / hotels.m.zones[0].draw_a, "{x}");
+    assert!(hotels.m.zones[1..].iter().all(|z| z.hotel == 0.));
+    for a in [&plain, &hotels, &two] {
+        let mut sum = vec![0f64; a.m.zones.len()];
+        for s in 0..a.m.n_sites() {
+            sum[a.m.cell_zone[s]] += a.m.square_shares(s, 1.).arriving;
+        }
+        assert!(sum.iter().all(|&s| (s - 1.).abs() < 1e-6), "{sum:?}");
+    }
+    let part = |a: &IntercityApi, s: usize| a.m.square_shares(s, 1.).arriving;
+    let today = 40000. / 740000.;
+    assert!(close(part(&plain, 1), today) && close(part(&hotels, 1), (1. - x) * today + x), "{} {}", part(&plain, 1), part(&hotels, 1));
+    assert!(close(part(&two, 1), (1. - x) * today + x * 0.6) && close(part(&two, 2), x * 0.4), "{} {}", part(&two, 1), part(&two, 2));
+
+    // the zone pairs and every access list but the arriving one
+    let pairs = |a: &IntercityApi| a.pairs.iter().map(|p| (p.a, p.b, p.trips.to_bits(), p.hol)).collect::<Vec<_>>();
+    assert!(!plain.pairs.is_empty() && pairs(&plain) == pairs(&hotels));
+    for (p, h) in [(&plain.access, &hotels.access), (&plain.access_c, &hotels.access_c), (&plain.access_cw, &hotels.access_cw), (&plain.access_c_walk, &hotels.access_c_walk), (&plain.access_ew, &hotels.access_ew)] {
+        assert_eq!(p, h);
+    }
+    assert_ne!(plain.access_work[0], hotels.access_work[0]);
+    assert_eq!(plain.access_work[1..], hotels.access_work[1..]);
+
+    // selections: the whole place, then the centre, the hotels and the empty square
+    let (np, ng, all_q) = (plain.m.places.len(), plain.m.n_gid, (1u32 << PERIODS) - 1);
+    let (tail, day) = (1 + 8 * np + 7 * ng, WEEKDAY as u32);
+    let g = &plain.m.groups[0];
+    let at: Vec<f32> = (0..g.city.len()).flat_map(|i| [g.city.x[i], g.city.y[i]]).collect();
+    let pick = |a: &IntercityApi, xy: &[f32], mask: u32| a.selection_all_day(0, xy, &vec![1.; xy.len() / 2], &[], day, mask);
+    let (w0, w1) = (pick(&plain, &at, all_q), pick(&hotels, &at, all_q));
+    assert!(w0.len() == w1.len() && w0.iter().zip(&w1).all(|(&p, &h)| close(p, h)), "a whole place's trips are the same");
+    let arriving = |v: &[f64]| (0..np).map(|p| v[1 + 8 * p + 4]).sum::<f64>();
+    let mut moved = 0.;
+    for s in 0..2 {
+        let xy = &at[2 * s..2 * s + 2];
+        let [p, h] = [&plain, &hotels].map(|a| a.unpack_selection(&pick(a, xy, all_q)));
+        assert!(p[tail..] == h[tail..] && p[tail..].iter().any(|&v| v > 0.), "square {s}: commutes and outings");
+        for j in 0..np {
+            assert_eq!(p[1 + 8 * j..5 + 8 * j], h[1 + 8 * j..5 + 8 * j], "square {s}: trips leaving to place {j}");
+        }
+        moved += arriving(&h) - arriving(&p);
+        assert!((arriving(&h) > arriving(&p)) == (s == 1), "square {s}");
+    }
+    assert!(moved.abs() < 1e-6 * arriving(&w0), "{moved}");
+
+    // the selection, the map's legs and the trip explorer hold the same trips of a square
+    for (a, s) in [(&hotels, 0), (&hotels, 1), (&two, 1), (&two, 2)] {
+        let xy = &at[2 * s..2 * s + 2];
+        let sel = pick(a, xy, all_q);
+        let legs = a.zone_legs_day(0, xy, day, all_q, 1, false);
+        assert!(arriving(&sel) > 0. && close(legs[4], selection::LEGS_OF_LONG * arriving(&sel)), "square {s}: {} {}", legs[4], arriving(&sel));
+        let rail = a.selection_rail_day(0, xy, &[1.], &[], day);
+        let rail: f64 = (0..np).map(|p| rail[1 + 8 * p + 5]).sum();
+        let rail_legs = a.zone_legs_day(0, xy, day, all_q, 1, true);
+        assert!(rail > 0. && close(rail_legs[5], selection::LEGS_OF_LONG * rail), "square {s}: {} {rail}", rail_legs[5]);
+        let whole = a.selection_flows_day(0, xy, &[1.], day);
+        assert!(close(arriving(&whole), arriving(&sel)));
+        let one = pick(a, xy, 1);
+        for far in [1usize, 2] {
+            let h = a.market_trip(0, day, 0, xy, &[1.], 1, far as u32, -1);
+            assert!(h[2] > 0. && close(h[2], one[1 + 8 * far + 4]), "square {s} place {far}: {} {}", h[2], one[1 + 8 * far + 4]);
+        }
+    }
+
+    // rooms with no extra, and an extra with no rooms: nothing moves
+    for (a, b) in [(world(&none, &rooms), world(&none, &none)), (world(&extra, &serde_json::json!([[1, 0]])), plain)] {
+        assert!(a.m.hotels.is_empty() && a.m.zones.iter().all(|z| z.hotel == 0.));
+        assert_eq!(a.access_work, b.access_work);
+        for s in 0..2 {
+            let xy = &at[2 * s..2 * s + 2];
+            assert_eq!(pick(&a, xy, all_q), pick(&b, xy, all_q));
+            assert_eq!(a.zone_legs_day(0, xy, day, all_q, u32::MAX, true), b.zone_legs_day(0, xy, day, all_q, u32::MAX, true));
+        }
+    }
+    for bad in [serde_json::json!([[5, 10]]), serde_json::json!([[1, -1]])] {
+        assert!(world_rows(&composition(&text(&extra, &bad), None)).is_err_and(|e| e.contains("hotel")));
+    }
+}
 /// T-4192: the figures that need no network, answered unsolved as on no network (`bare_*`), are a solved
 /// period's to the bit, with no rail
 #[test]
