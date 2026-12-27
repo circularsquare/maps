@@ -44,10 +44,11 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
     python trainworld/tools/agent_cargo.py [--tree <name>] checked
                                                    whether sim/ is as on the merge-base with master or as the last passing
                                                    `check` saw it; a worker's runner asks it before taking a report (T-5755)
-    python trainworld/tools/agent_cargo.py [--tree <name>] figures [--next] <args>
+    python trainworld/tools/agent_cargo.py [--tree <name>] figures [--next] [--own-rows] <args>
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --player typical --rounds 3 --lines FILE (T-5046, T-7590);
                                                    a relative FILE is from where you run it. After building, request just one core.
+                                                   --own-rows reads this tree's app/src/game instead (the figure diff stays on master's rows).
     python trainworld/tools/agent_cargo.py [--tree <name>] cargo <args>
                                                    any other cargo command, run from trainworld/sim; TW_GAME_JSON is master's committed game json
                                                    in a worker run (T-5743): build, check, test --no-run, clippy, tree or metadata
@@ -1346,8 +1347,14 @@ def _build_binary(env, sim, command, *args):
 
 
 def run_figures(env, sim, args):
-    env["TW_GAME_JSON"] = master_game_json()
+    if "--own-rows" in args:
+        args = [a for a in args if a != "--own-rows"]
+        game_json = os.path.abspath(os.path.join(APP, "src", "game"))
+    else:
+        game_json = master_game_json()
+    env["TW_GAME_JSON"] = game_json
     argv = figure_args(args)
+    print(f"game rows: {game_json}", flush=True)
     try:
         binary = _build_binary(env, sim, "build", "--features", "demand", "--bin", "demand_mem")
     except subprocess.CalledProcessError as e:

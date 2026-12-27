@@ -32,8 +32,9 @@ def own_target():
 
 
 class FigureClaimTests(unittest.TestCase):
-    def run_fake(self, *, build_error=False):
+    def run_fake(self, args=("--rounds", "3"), *, build_error=False, expected_json="master-json", expect_master=True):
         events = []
+        out = io.StringIO()
         name = "rust-" + os.path.basename(agent_cargo.TREE)
 
         def fake_run(cmd, **kwargs):
@@ -41,6 +42,7 @@ class FigureClaimTests(unittest.TestCase):
                 events.append("build")
                 self.assertEqual(cmd[1:8], ["build", "--profile", "agent", "--features", "demand", "--bin", "demand_mem"])
                 self.assertEqual(kwargs["env"]["CARGO_BUILD_JOBS"], "3")
+                self.assertEqual(out.getvalue(), f"game rows: {expected_json}\n")
                 if build_error:
                     raise subprocess.CalledProcessError(101, cmd)
                 return subprocess.CompletedProcess(cmd, 0, b'{"executable":"built.exe"}')
@@ -56,19 +58,22 @@ class FigureClaimTests(unittest.TestCase):
         def fake_call(cmd, **kwargs):
             events.append(cmd)
             self.assertEqual(kwargs["env"]["RAYON_NUM_THREADS"], "1")
-            self.assertEqual(kwargs["env"]["TW_GAME_JSON"], "master-json")
+            self.assertEqual(kwargs["env"]["TW_GAME_JSON"], expected_json)
+            self.assertEqual(out.getvalue(), f"game rows: {expected_json}\n")
             return 7
 
         with own_target(), \
-                mock.patch.object(agent_cargo, "master_game_json", return_value="master-json"), \
+                mock.patch.object(agent_cargo, "master_game_json", return_value="master-json") as master_json, \
                 mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                 mock.patch.object(agent_cargo, "_find_lld_link", return_value=None), \
                 mock.patch.object(agent_cargo.win_pin, "tie", lambda: events.append("tie")), \
                 mock.patch.object(agent_cargo.win_pin, "untie", lambda: events.append("untie")), \
                 mock.patch.object(subprocess, "run", fake_run), mock.patch.object(subprocess, "call", fake_call), \
+                mock.patch("sys.stdout", out), \
                 self.assertRaises(SystemExit) as exit_code:
-            agent_cargo._run("figures", ["--rounds", "3"])
+            agent_cargo._run("figures", list(args))
         self.assertEqual(exit_code.exception.code, 101 if build_error else 7)
+        self.assertEqual(master_json.call_count, 1 if expect_master else 0)
         return events
 
     def test_the_builds_claim_covers_the_run(self):
@@ -76,6 +81,27 @@ class FigureClaimTests(unittest.TestCase):
 
     def test_build_failure_releases_without_running(self):
         self.assertEqual(self.run_fake(build_error=True), [["claim", "3"], "tie", "build", "untie", "release"])
+
+    def test_own_rows_uses_tree_game_json_and_strips_flag(self):
+        own_json = os.path.abspath(os.path.join(agent_cargo.APP, "src", "game"))
+        events = self.run_fake(
+            ["--own-rows", "--rounds", "3", "--own-rows"],
+            expected_json=own_json,
+            expect_master=False,
+        )
+        self.assertEqual(events, [["claim", "3"], "tie", "build", ["built.exe", "--rounds", "3"], "untie", "release"])
+        with mock.patch.object(agent_cargo.twpaths, "worker_tree", return_value=agent_cargo.FILE_TREE), \
+                mock.patch.object(agent_cargo.twpaths, "worker_diagnosis", return_value=False):
+            self.assertIsNone(agent_cargo.worker_main_refusal("figures", ["--own-rows"], agent_cargo.FILE_TREE))
+            self.assertIn("own tree", agent_cargo.worker_main_refusal("figures", ["--own-rows"], os.path.dirname(agent_cargo.FILE_TREE)))
+        with mock.patch.object(agent_cargo.twpaths, "worker_diagnosis", return_value=True):
+            self.assertIn("diagnosis", agent_cargo.worker_main_refusal("figures", ["--own-rows"], agent_cargo.FILE_TREE))
+        with mock.patch.object(agent_cargo, "master_game_json") as master_json, \
+                mock.patch.object(agent_cargo, "_build_binary") as build, \
+                self.assertRaises(SystemExit):
+            agent_cargo.run_figures({}, agent_cargo.SIM, ["--own-rows", "--lines", "C:/tw-not-temp/x.tsv"])
+        master_json.assert_not_called()
+        build.assert_not_called()
 
 
 class DemandTouchedTests(unittest.TestCase):
