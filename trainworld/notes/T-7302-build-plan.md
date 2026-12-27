@@ -157,7 +157,7 @@ All in landing 6. No old model, switch or fallback stays, and the packing-off pa
   `MIN_SEG_M` unless it is its whole piece; no page errors. It adds the invariant at 0.2 steps from 13 to 18.5.
 - **About 6,250 lines out; about 2,100 in** (guess).
 
-**notes/T-7302-plan.md (older)** is void as a build, since it edits `ribbonSlots`. If this misses 0.5.1, its fix for a lone line's sudden thinning is the one to land in the old drawing.
+**notes/T-7302-thin-lines.md (older)** is void as a build, since it edits `ribbonSlots`. If this misses 0.5.1, its fix for a lone line's sudden thinning is the one to land in the old drawing.
 **Track rules:** none added or removed. R39 reworded (27 words): "Zoomed out, lines that would overlap draw side by side as one bundle; zoomed in, each draws on its own track, moved only where strokes would overlap." R38's code column changes.
 
 ## Risks for the merge

@@ -1,6 +1,6 @@
 # T-8050 plan: a line is one circle of stops (landing C)
 
-12-27. Read in tree t8011 (landing A, not on master) and against `T-8017-plan.md` (landing B, not built). Nothing was run: every count of lines, and every "same as today", is from reading. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`.
+12-27. Read in tree t8011 (landing A, not on master) and against `T-8017-plan.md` (landing B, not built). Second version, after `T-8050-check.md` (PASS WITH FIXES). Nothing was run: every count of lines, and every "same as today", is from reading. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`.
 
 **Where this differs from the ask, said first**
 - "An end stop is stored once" is fully met by the first landing for every line that isn't a loop. A loop has no ends, but its first stop is stored twice for another reason. That is the third landing, and it may turn out not to be worth doing.
@@ -40,11 +40,18 @@
 
 - **No block, no save level.** `LRS1` keeps writing both runs in full, so an older build reads a new save. Loading goes through the `set_runs` door.
 - **The door's reader, `of_runs`, takes any two lists.** It is today's `share_ends` for open lines, moved: the pinned copy wins, an end missing from the other run is put there (Tashkent's `[B] [M,T,M]` becomes `[B,M] [M,T,M,B]`), and one stop held twice at one platform becomes one.
-- **The outline said unjoined lines keep their two lists. They must not**: that is the old model kept beside the new one. After `of_runs` a line is unjoined only where each run's end is also elsewhere in the other run. Its two lists then follow one another in the circle, as `ring()` does today. Such a line has no route now (`CycleInput::of` returns None), so no running line changes.
-- **First step of the first landing, before any other code:** count over the held saves, after loading: lines unjoined, and of those with a route; lines where `of_runs(runs)` read back isn't `share_ends(runs)`. **A line with a route in either count is a stop**: report its two lists.
-- `share_run_ends` runs after block `LLT1`, `set_line_runs` at `LRS1`, so lines are now joined four blocks earlier (`LBZ1`, `LBL1`, `LKU1`, `LXD1` lie between). Check that none of the four finds a stop by run and index.
+- **After `of_runs` every open line is joined; no line keeps two loose lists** (the outline let them, which is the old model kept beside the new one). Today `share_ends` gives up when each run's end is also elsewhere in the other run. `of_runs` drops that last condition, so it has one test fewer:
+  - Where run 1 starts: if run 0 has that stop anywhere, run 0's last stop goes in front of run 1; if not, run 1's first stop goes at the end of run 0. The same at the other end.
+  - `[A,B,C] [B,A,C]` becomes `[A,B,C] [C,B,A,C,A]`, stored as `[B,C] [B,A,C,A]`. Read back, run 0 is `[A,B,C]`.
+  - **So an open line can't read back as a loop.** Either run 0 is untouched, and it was open; or it gets a stop at an end that it had nowhere, so its two ends still differ. Run 1 starts and ends at the same two stops the other way round. Simply laying the two lists one after the other, as the first version of this plan did, gave `[C,A,B,C]`.
+  - One list the rule doesn't reach: `[A] [A,B,A]`, where the way out has only the stop both ends share. The way out then goes on to the next stop: `[A,B] [B,A]`.
+  - These lines have no route now (`CycleInput::of` returns None), so no running line changes. The stops put in make the trip longer, never shorter than what was stored.
+- **First step of the first landing, before any other code:** count over the held saves, on the lists as loaded: open lines `share_ends` leaves unjoined; those with one stop on the way out; and lines `share_ends` does join where `of_runs`, read back, gives something else. **The third count must be 0, and a line with a route in the first two is a stop**: report its two lists.
+- `share_run_ends` runs after block `LLT1`, `set_line_runs` at `LRS1`, so lines are now joined four blocks earlier (`LBZ1`, `LBL1`, `LKU1`, `LXD1` lie between). None of the four reads a line's runs (the check looked).
 
 ## 3. The landings
+
+C1 is this task. C2 is section 15 and C3 is section 16, each written so a task can start from it.
 
 ### C1. T-8050, "An end stop is stored once"
 1. The count above.
@@ -52,24 +59,10 @@
 3. **`run_mut(run)` hands out both copies of an end. It is replaced** by a door that changes one stop, named by run and index; a leaving copy's index means the stop trains arrive at. `each_stop` goes over the laps, so an end is visited once. Writers to convert: section 5.
 4. `settle_auto` stops settling a leaving stop. It keeps its first-stop part for loops, and for a run whose other run is empty.
 5. `share_ends` loses its open half, and its callers `CycleInput::of`, `set_line_with_service`, `sync_stops`, `migrate_runs`, `settle_lines`, `remove_at` and `drop_stops_where` lose the call where the line is open. The balloon half stays until C3.
-6. `end_pin` and `departing` go where the reader wants "the stop trains arrive at": the reader asks the circuit for it.
+6. `end_pin` and `departing` go where the reader wants "the stop trains arrive at": the reader asks the circuit for it. `fill_exact_blanks` and `exact_stops_has_new_dup` take plain `Runs` today and find the leaving copy through those two. Both take the circuit instead: an end is then filled and counted once. An end's side is still worked out from the stop before it in its run, as for the arriving copy now.
 7. **Code that changes the runs in two steps may pass through a state where they don't join, and the door would then add an end that the second step meant to set.** Today joining waits for `sync_stops`. The clearest case is `reload_with`, which sets run 1 and then run 0; `migrate_runs` and `move_unserved_one_way` change one run too. B's rule (work on plain `Runs`, set once) has to hold in all of them: check each "one run in place" writer in section 5.
 
 Safe place to stop: after step 5, all green, with `end_pin` and `departing` still there.
-
-### C2. New task, "Edits on a line name a stop by its place in the circle"
-1. `Ring` goes as a type. The circuit gives a place for (run, index), and back, by counting; `at`, `places` and `ends` go. `with`, `insert`, `insertions`, `past_end`, `without` work on the circuit.
-2. `cut` goes. Its tidying (an end can't be one-way; a stop that is no longer an end can't be open to any platform) moves into the exact edits that move an end, as one function. **It must not move into the worked-out runs**: `share_ends` never did it to normal lines, and doing so would change what they store.
-3. `end_twin`, `pin_with_twin` and `OpenEnd.twins` go for open lines: there is no second copy to keep equal. `move_visit` keeps its balloon branch.
-4. `drop_stops_where` and `remove_at` keep only their loop half.
-5. The doubled end cases in `one_way_variants`, `one_way_slot`, `slot_fits`, `slot_price.rs`, `ring_places`, `click_visit` and `end_past_turn` go where the question was "which copy". `plan_click`'s one-stop-to-two pair goes if `insertions` gives the same two runs.
-6. `recut` still says where each stop went, for pick up and drop off only stations (`only_after`).
-
-Safe place to stop: after step 3.
-
-### C3. New task, "A loop's first stop is stored once"
-**Its first step decides whether it is built.** A circle's first copy holds the side trains leave by, a balloon's equals its last. Count on held saves the loops whose first copy differs from its closing stop in any other way, and list who reads that side: `runs_places` to `line_plats`, `stop_gap` (I2), `exact_platform_counts` (counts the first, not the last), `line_visits`, `LRS1`'s bytes. If every reader can take the side from the path, build it. If one can't, stop: the copy then holds something of its own, and the task closes with that as the reason.
-Goes: `leave_copy`, `reclose_exact_loop`, the rest of `share_ends`, `share_run_ends`, `remove_at`, `drop_stops_where`, `end_twin`, `move_visit`'s balloon branch.
 
 **Stops and waypoints:** both get C2's place in the circle, which is what T-7783 will send in its one message. Nothing differs between them here.
 
@@ -127,15 +120,15 @@ Nothing. No text, no changelog item, no save that reads differently.
 
 **Not asked for** (left alone; each is a plain question if someone wants it)
 - When the ends of an exact line move, trains the player moved and a daily timetable stay with "way out" and "way back" by number (`T-8017-plan.md` noticed this too). Should they follow the stops instead? No player has reported it.
-- A line whose two lists don't join has no route today. After this it is one circle and may get one the next time it is edited. Is that welcome? The first step says whether any exists.
+- A line whose two lists don't join has no route today. After this it is one circle and may get one when it is loaded or next edited. Is that welcome? The first step says whether any exists.
 
-## 9. For Anita
+## 9. For Anita (the orchestrator asks)
 
 Rule R22 says: "Each end of an open line is one stop shared by both runs: the arriving run holds the player's pick and the leaving run copies it." After C1 it can't be otherwise. May it come off the list of track rules? **C1 doesn't wait for the answer**: until then the row stays and only its code and test cells change.
 
 ## 10. Where the notes and the code disagree
 
-- `T-8011-plan.md`: "any other line keeps its lists". That would be two models. Section 2 converts all.
+- `T-8011-plan.md`: "any other line keeps its lists". That would be two models. Section 2 joins them all.
 - `T-8011.md`: the runs come from "today's `cut`". `cut` also tidies, so normal lines would change. They must come from what `share_ends` does.
 - `T-8011.md` has `remove_at` gone for open lines after its landing. In the code loops still use it, and so does `drop_visits`.
 - `T-8011.md`'s goal, that no edit asks whether a stop is an end, is this task's, and isn't fully reachable (section 4).
@@ -160,13 +153,14 @@ Rule R22 says: "Each end of an open line is one stop shared by both runs: the ar
 
 **C1**
 - `trainworld/sim/src/track/circuit.rs#*`
-- `trainworld/sim/src/track/runs.rs#exact_stop_blank#departing#end_pin#end_platform_set#exact_platform_counts#exact_stops_has_new_dup#remove_at#drop_stops_where#settle_auto#share_ends#sync_stops`
+- `trainworld/sim/src/track/runs.rs#exact_stop_blank#fill_exact_blanks#new_dup_refused#departing#end_pin#end_platform_set#exact_platform_counts#exact_stops_has_new_dup#remove_at#drop_stops_where#settle_auto#share_ends#sync_stops`
 - `trainworld/sim/src/track/net/cycle.rs#of#settle_runs`
 - `trainworld/sim/src/track/net/edit.rs#set_line_with_service`
 - `trainworld/sim/src/track/passing.rs#outer_plat_ops`
 - `trainworld/sim/src/track/save/blocks/late.rs#share_run_ends`
 - `trainworld/sim/src/track/save/migrate_runs.rs#*`
-- `trainworld/sim/src/track/world/load.rs#settle_lines#reload_with`
+- `trainworld/sim/src/track/world/load.rs#settle_lines#reload_with#settle_exact`
+- `trainworld/sim/src/track/net.rs#LineData` (and its list of names taken from `runs.rs`)
 - `trainworld/sim/src/track/world/impact.rs#*` (its one-run writer, step 7)
 - `trainworld/sim/src/track/service/build.rs#rail_line`
 - `trainworld/sim/src/track/wasm/lines.rs#line_visits#one_way_stop_in`
@@ -176,25 +170,15 @@ Rule R22 says: "Each end of an open line is one stop shared by both runs: the ar
 - `trainworld/sim/src/track/wasm/stopchip.rs#*`
 - `trainworld/docs/track-and-service.md`, `trainworld/docs/track-rules.md`, `trainworld/docs/code-map.md`
 
-**C2**
-- `trainworld/sim/src/track/circuit.rs#*`
-- `trainworld/sim/src/track/ring.rs#*`
-- `trainworld/sim/src/track/runs.rs#end_twin#remove_at#drop_stops_where`
-- `trainworld/sim/src/track/wasm/platforms.rs#*`
-- `trainworld/sim/src/track/wasm/lines.rs#one_way_stop_in#end_line_at#set_line_exact`
-- `trainworld/sim/src/track/wasm/stop_places.rs#ring_places`
-- `trainworld/sim/src/track/wasm/slot_price.rs#*`
-- the same three docs
+C2's and C3's are in their sections. No new source file; one new test save, `trainworld/checks/fixtures/t7155-unjoined.save` (section 13).
 
-**C3** is listed when its first step says it is built. No new file in any landing.
+## 13. Done when (C1; C2 takes it over but for the two t7155 points)
 
-## 13. Done when (C1 and C2 each)
-
-- **Held saves, master's sim against the tree's in the same run:** each line's runs, route and waypoints the same after loading, and the bytes of `LRS1`, `LRW1` and `LRW2` the same after saving. `node trainworld/checks/held-saves.mjs` on master first, then the tree, both quoted. It doesn't compare bytes: do that in a temporary probe, removed before the report.
-- **Existing tests, unchanged:** `t6030_shared_end_pin_stored_once`, `t6030_share_ends_one_stop_collapses_same_plat`, `t7155_turn_stop_removal_keeps_runs_joined`, `t7155_reload_syncs_and_routes_unjoined_line`, `t7155_her_tashkent_line2_loads_joined`, `t7864_a_click_changes_one_stop`, `t7864_ends_are_where_trains_turn`, `t6543_exact_end_uses_all_turning_room`, `t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs`, and the balloon tests. A test that calls a deleted function may call its replacement; a changed expected value is a stop.
-- **One test extended, no new one:** `t6030_share_ends_one_stop_collapses_same_plat` becomes a table on lists alone, no network. It must show that two lists go into a circuit and come back the same for: an open line, two stops, one stop, one stop with both sides, no way back yet, an end open to any platform, a one-way stop next to an end, Tashkent's shape, a both-ways loop, a one-way loop.
+- **Held saves, master's sim against the tree's in the same run:** each line's runs, route and waypoints the same after loading, and the bytes of `LRS1`, `LRW1` and `LRW2` the same after saving. Master first, `node trainworld/checks/held-saves.mjs --new C:/Users/anita/projects/maps/trainworld/app/src/wasm/track`, then the tree's own without `--new`; quote both. (A worker may not write `..` in a node command, so main's path is given in full.) Last known result: 41 saves, 1,849 lines, 0 failures, 12-27, on the hotfix and not on master itself; the landing agent has master's own run. It doesn't compare bytes: do that in a temporary probe, removed before the report.
+- **Existing tests, unchanged:** `t6030_shared_end_pin_stored_once`, `t6030_share_ends_one_stop_collapses_same_plat`, `t7155_turn_stop_removal_keeps_runs_joined`, `t7155_her_tashkent_line2_loads_joined`, `t7864_a_click_changes_one_stop`, `t7864_ends_are_where_trains_turn`, `t6543_exact_end_uses_all_turning_room`, `t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs`, and the balloon tests. A test that calls a deleted function may call its replacement; a changed expected value is a stop.
+- **`t7155_reload_syncs_and_routes_unjoined_line` must keep loading unjoined bytes.** It makes its save with `set_runs`, which after C1 joins the lists before they are written, so it would pass without testing anything. **Before `circuit.rs` changes**, write the bytes it encodes now to `trainworld/checks/fixtures/t7155-unjoined.save`; from then on the test loads that file as the other saves there are loaded, finds its stations by name, and keeps every expected value. `t7155_her_tashkent_line2_loads_joined` loads a player's real save in this shape and stays as it is.
+- **One test extended, no new one:** `t6030_share_ends_one_stop_collapses_same_plat` becomes a table on lists alone, no network. It must show that two lists go into a circuit and come back the same for: an open line, two stops, one stop, one stop with both sides, no way back yet, an end open to any platform, a one-way stop next to an end, a both-ways loop, a one-way loop. It must also show what these become, and that none reads as a loop: Tashkent's shape, `[A,B,C] [B,A,C]`, `[A] [A,B,A]`.
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`; `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `--saves big`, each against master in the same run, any rise explained by function; gates; typecheck.
-- C2 also: one game run on an exact line. Take off an end, extend past an end, open an end to any platform, undo each. One picture. If it can't be played in 2 runs, stop and report the shape you need.
 - `grep` finds none of the names in that landing's Deletes line, but for loops until C3.
 
 ## 14. Estimate and builder
@@ -206,5 +190,47 @@ Similar tasks, from launch to landing (`launches.jsonl`, `landings.jsonl`), chec
 - **C3: 20 min for its first step**, 90 more if built.
 
 So neither C1 nor C2 fits "about 90 minutes" by those records. Builder: **Opus** for all three. `TASKS.md` says so, against the planner brief's usual Neon, and a mistake here would be quiet: a pick lost at one end shows only when someone looks at that platform.
+
+## 15. C2, new task: "Edits on a line name a stop by its place in the circle"
+
+**Starts from:** C1 on master. A line stores each stop once, in two laps that follow one another (section 1), but edits still turn the two runs into a `Ring`, change that, and cut it into runs again, and many still look for the second copy of an end.
+**Goal:** an edit names one stop by its place in the circle, and no edit looks for a second copy of an end on a line that isn't a loop. A player notices nothing; without it the old code for two copies stays, working on copies that no longer exist.
+**Read:** sections 1, 4 (what still asks, and why) and 5 (run the grep again: line numbers will have moved).
+
+1. `Ring` goes as a type. The circuit gives a place for (run, index), and back, by counting; `at`, `places` and `ends` go. `with`, `insert`, `insertions`, `past_end`, `without` work on the circuit.
+2. `cut` goes. Its tidying (an end can't be one-way; a stop that is no longer an end can't be open to any platform) moves into the exact edits that move an end, as one function. **It must not move into the worked-out runs**: `share_ends` never did it to normal lines, and doing so would change what they store.
+3. `end_twin`, `pin_with_twin` and `OpenEnd.twins` go for open lines: there is no second copy to keep equal. `move_visit` keeps its balloon branch.
+4. `drop_stops_where` and `remove_at` keep only their loop half.
+5. The doubled end cases in `one_way_variants`, `one_way_slot`, `slot_fits`, `slot_price.rs`, `ring_places`, `click_visit` and `end_past_turn` go where the question was "which copy". `plan_click`'s one-stop-to-two pair goes if `insertions` gives the same two runs.
+6. `recut` still says where each stop went, for pick up and drop off only stations (`only_after`).
+
+Safe place to stop: after step 3.
+
+**Production files**
+- `trainworld/sim/src/track/circuit.rs#*`
+- `trainworld/sim/src/track/ring.rs#*`
+- `trainworld/sim/src/track/runs.rs#end_twin#remove_at#drop_stops_where`
+- `trainworld/sim/src/track/wasm/platforms.rs#*`
+- `trainworld/sim/src/track/wasm/lines.rs#one_way_stop_in#end_line_at#set_line_exact`
+- `trainworld/sim/src/track/wasm/stop_places.rs#ring_places`
+- `trainworld/sim/src/track/wasm/slot_price.rs#*`
+- the same three docs
+
+**Done when:** section 13, without the two t7155 points, and:
+- One game run on an exact line. Take off an end, extend past an end, open an end to any platform, undo each. One picture. If it can't be played in 2 runs, stop and report the shape you need.
+**Estimate:** 150 min, Opus.
+
+## 16. C3, new task: "A loop's first stop is stored once"
+
+**Starts from:** C2 on master. A loop's lap still holds the stop it closes at twice, first and last.
+**Goal:** a loop's stop is stored once too, or a written reason why not. A player notices nothing. Worth it only for the code that goes, so stopping after the first step is a good result.
+
+**Its first step decides whether it is built.** A circle's first copy holds the side trains leave by, a balloon's equals its last. Count on held saves the loops whose first copy differs from its closing stop in any other way, and list who reads that side: `runs_places` to `line_plats`, `stop_gap` (I2), `exact_platform_counts` (counts the first, not the last), `line_visits`, `LRS1`'s bytes. If every reader can take the side from the path, build it. If one can't, stop: the copy then holds something of its own, and the task closes with that as the reason.
+Goes: `leave_copy`, `reclose_exact_loop`, the rest of `share_ends`, `share_run_ends`, `remove_at`, `drop_stops_where`, `end_twin`, `move_visit`'s balloon branch.
+
+**Look at with it:** B's `grow_stem`, which adds a balloon's stem at both ends of a lap.
+**Production files:** listed when the first step says it is built.
+**Done when:** the first step's counts are in the report; if built, section 13 without the two t7155 points, and the balloon tests with their expected values unchanged.
+**Estimate:** 20 min for the first step, 90 more if built. Opus.
 
 VERDICT: simplest
