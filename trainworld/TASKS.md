@@ -239,6 +239,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8057 [P2] {L:small-fixes} Blueprint edits survive a planned move beside them
   - Context: By reading, from T-8000's plan: on blueprint track that has a planned move, elevation and type changes are lost. Example: extend built track, drag the joint, then change the blueprint's elevation. After T-8000.
   - Goal: An elevation or type change on such track is kept, or refused with its reason
+- T-8060 [P3] {L:small-fixes} Tutorial and trip hovers say buses, boats and rides
+  - Context: From T-8022's plan ('Not asked for'): the tutorial's crowding hover on a bus or ferry line says 'More trains would run mostly empty', and a trip's other routes can say 'waiting for a train with room' whatever they run. New strings in 15 languages.
+  - Goal: Both hovers name what the line or trip runs, or say ride
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.

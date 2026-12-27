@@ -117,3 +117,13 @@ Nothing has to wait for T-8042. T-8016 also waits for T-8006 and T-7302: if both
 About 80 lines in and 70 out. **About 60 minutes, Claude Opus**: a wrong order in the clock's restart loses the game's first messages without an error. The nearest finished task is T-7937 (162 in, 78 out), about 2 h 45 min from launch to landing with its reviews. T-8042's entry says 45 minutes; the game run adds the rest.
 
 VERDICT: simplest
+
+## Taken in from the check (these win over the text above)
+
+- Master results: `loadfail.mjs` passes since T-8047, `t2704-worker-retry.mjs` passes on all four cases (notes/T-7531.md). Nobody runs
+  `loadfail.mjs --dist` before T-8049 has taken the fake clock out of it.
+- `bootLimit` and `readyLimit` are worked out inside the interval callback, since `tookMs` is still 0 when `watchStart()` is called;
+  `?startMs=N` still overrides both.
+- When `again` ends in `FileFailed`, `startAgain` calls `this.failed(...)` and never `spawnWorker()`; `scriptFailed` stops the pool
+  through `this.h.fail(...)` (`gone`, or `await buildChanged()`), never `workerDied`.
+- `again` always sets `failedOnce`, so it goes past the browser's cache even for a file this `WholeFiles` hasn't fetched before.
