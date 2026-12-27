@@ -563,10 +563,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-7750 [P2] {L:track-simplify} Removing a crossover never changes a track's direction (taking, 2026-12-26, agent t7750)
-  - Context: From the bug fix review (T-7746): the game stopped making track two-way for turning on 12-04 (R12), but every load still guesses which directions to put back when a crossover goes. Track a player made two-way beside an automatic crossover may turn one-way after a reload; test that first.
-  - Goal: The guess at load and the put-back are gone (about 260 lines), and a test shows a removed crossover leaves directions alone
-  - Other: track lead, 12-26: the game sets no such direction today, so reconstruct_turnback_record and TurnbackRecord's contents can go (about 200 lines; wasm/turns.rs, crossovers.rs, saves.rs), see notes/T-7497-read-saves.md; notes/T-7746-crossovers.md family 1
 - T-7751 [P2] {L:track-simplify} One function for a crossover's place, time or refusal
   - Context: Landing 1 is in. Open: one function that gives a crossover's place, time saved or refusal reason (T-6898, T-6903, T-7406, T-7769, T-7338); offers after track edits; broken lines whose stops were connected all along; turning track back to both ways warns "Line 2 takes another way" about a line it fixes (notes/T-7751.md). Plan: notes/T-7751-plan.md.
   - Goal: One function gives the place, the time saved or the reason; after any edit a line gets the crossover it needs, and a quicker one is offered
@@ -681,6 +677,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7917 [P2] {L:track-rework} Drawing track with a move open stays fast
   - Context: 0.5.2's review (artifacts/trainworld/gemini/rel052-a-review.md, finding 1): with a built-track move pending, every track hover runs a full trial just to see if it's refused, summing the whole network's cost twice (wasm/draw.rs preview_route, T-7546). Suggests trial_check, and skipping it when the move isn't touched. Not measured. Finding 2 is cosmetic.
   - Goal: Hovering track with a move open costs about what it does without one
+- T-7950 [P1] {L:track-rework} Cutting track on a curve never moves a ramp
+  - Context: Anita 12-26, Edinburgh line 8: an offered crossover is refused with 'The platform would be on a ramp', so trains keep a 137 km detour between stops 1.6 km apart. A cut within about 50 m of a ramp's foot on a curve slides the ramp onto the platform. Also refuses hand-drawn branches there.
+  - Goal: A ramp stays where it was built when track beside it is cut; her line 8 runs to Lorne and to Broomhill
+  - Other: notes/T-7950-plan.md
+- T-7951 [P2] {L:track-rework} {after:T-7727 and T-7935} An offered crossover can always be built
+  - Context: The game offers and lays crossovers without checking that the build accepts them. One refused crossover drops the others too, so the line gets no route and the message names the wrong station (Anita 12-26, Broomhill). T-7950 fixes the ramp case; other refusals stay possible.
+  - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
+  - Other: notes/T-7950-plan.md
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
