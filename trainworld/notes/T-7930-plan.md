@@ -106,3 +106,7 @@ About 200 lines changed, about 60 fewer in all; 50 minutes. Sonnet can build it:
 4. wiki/ferries.md: capacities come from the rows too (`MEDIUM_BOAT.riders_scale`, `LARGE_BOAT.riders_scale`), no 2 and 8 by hand.
 5. Run times of short hops may differ from today's in the last digits (about 1e-12 s): fine, as long as the held saves' boat lines keep their fleets and schedules. Say so in the report.
 6. Starts once T-7928 is on master; it doesn't wait for the long trips switch (no shared files). T-7984 comes after it.
+
+## Accepted by the orchestrator, 12-27
+
+A departure within a billionth of a second of a period's edge can fall on the other side of it, because the two calculators round differently: helsinki-day-5's L9, switched to small boats for the test, leaves at 04:00 instead of 24:00 once a day. No line in the held saves changes (97 ferry lines, 1,694 others). No tolerance is added: it would touch every line's schedule, and no player hit it.
