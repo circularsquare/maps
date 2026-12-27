@@ -185,6 +185,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3 of T-7935. A Boston click that lays crossovers is still about 14 s after landing 1 and about 5 s after this one by the plan's numbers, so count the three clicks again and plan what is left. Files: wasm/turns.rs, crossovers.rs, net/propose.rs, xo_room.rs.
   - Goal: Such a click answers in under about 2 seconds, with the same answer
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
+- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
+  - Context: Where trains can get to a platform, every place on it is still priced before the hover or click answers; T-7778 left this out. Big save: line 28 at 573 about 65 s (339 G). Boston: line 60 at 5515 167 G, line 52 at 9506 104 G.
+  - Goal: These answer in under about 2 seconds, with the same answer
+  - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
@@ -228,7 +232,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
-- T-7971 [P2] {L:small-fixes} Picking one track highlights only that track
+- T-7971 [P2] {L:small-fixes} Picking one track highlights only that track (taking, 2026-12-26, agent t7971)
   - Context: Anita 12-26: with one arrow picked in the selection bar (panel says Track 1, Westbound), the map still shows the whole double track as selected, in Traffic at least. Confusing. notes/T-7971-diagnosis.md.
   - Goal: The map highlights exactly the tracks that are selected, in every view
 - T-7972 [P3] {L:small-fixes} Track panel says what the track is, with shorter upkeep (taking, 2026-12-26, agent t7972)
