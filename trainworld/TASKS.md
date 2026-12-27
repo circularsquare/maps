@@ -161,7 +161,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7778 [P2] {L:edit-speed} A platform click for a stop is quick
+- T-7778 [P2] {L:edit-speed} A platform click for a stop is quick (taking, 2026-12-26, agent t7778)
   - Context: Pointing is quick since T-7724, but a platform click still prices every place where one side can't reach its platform: big save, line 50 at 4991, about 60 s for two clicks (one-way station); line 28 at 621, about 1,000 searches and 70 s a click with Auto-build off (T-7727, 12-25). The same on master before T-7727.
   - Goal: On the big save, a platform click answers in under about 2 seconds on either side, same result
   - Other: notes/T-7724.md; after T-7724 and T-7744
@@ -641,7 +641,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-24: 'make waypoints consistent with stops so that we stop having to implement things twice'. Picking, pricing and hovering are written twice, so a waypoint shows no refusal reason or 'trains will reverse' before the click, and the buttons on stop rows show no route.
   - Goal: A waypoint's hover shows its route, any refusal reason and trains reversing, by the code stops use, and the second copy is gone
   - Other: notes/one-stop-model-plan.md landing 2; Plan: notes/T-7781-plan.md
-- T-7782 [P1] {L:track-rework} A waypoint names the stop it follows
+- T-7782 [P1] {L:track-rework} A waypoint names the stop it follows (taking, 2026-12-26, agent t7782)
   - Context: Stops sit in a line's stop list and waypoints beside it with a note of which stops they sit between, so every stop change has to find them again. About 17 of 22 waypoint tasks since 11-30 came from this. Anita 12-24: 'we need this to be better'. The one-way switch is T-7956.
   - Goal: A waypoint names the stop it follows, set when stops are written with no repair after each route; every line on the held saves runs the same route
   - Other: notes/T-7782-plan.md; after T-7727 B and the 0.5.2 update; one-way loops take off waypoints that only fit the other direction (her yes, 12-24)
@@ -978,7 +978,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
   - Goal: Ghosts keep up with the pointer while trips are calculating
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
-  - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button (T-7681 landing 2) is dropped. Of 26 lines looked at, the game's search cures 11, mostly by laying crossovers. Taking track that is already there is T-7960.
+  - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button is dropped. Counted 12-26: 4 of the 10 held-save lines with a detour lose it once the game may lay its own crossover, and nothing says so until the line is edited. Existing track is T-7960.
   - Goal: A line with a long detour gets a shorter way without a click, where one exists
   - Other: notes/T-7681-plan.md, notes/T-7847.md
 

@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "id": "a-2026-12-26-24",
+    "title": "Rule: lines take a shorter way you build",
+    "text": "Track rule R32, for T-7960. Old: 'An edit applies first, and lines it did not touch keep their stored cycle unchanged.' New: 'An edit applies first, and lines it did not touch or give a shorter way keep their stored cycle unchanged.' For a player: a line on a long detour moves to a shortcut you build as soon as it is constructed; every other line stays put. OK?",
+    "since": "2026-12-26",
+    "by": "track-lead"
+  }
+]
