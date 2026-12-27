@@ -56,7 +56,7 @@ Files: `sim/src/track/params.rs#*`, `sim/src/app_tables.rs#*`, `sim/src/track/ne
 ## B: the app asks for the type (T-7927)
 
 1. `LineStats.fast` becomes `type` (a key of `TRAIN_TYPES`, none for a bus or boat), read from `line_type`. `tram` is worked out from it in one place, stateRowsParts.ts, and stays: 100 readers ask it.
-   Readers of `fast` move to it: game/{bridge,fleets,format,lineFigures,money,moneyRules,newHeadway,regionRules,stretchMoney,vehicle}.ts, game/lineActions.ts and game/ui.ts (`newLine`), map/{aheadShow,lineAhead,lineTool,lineToolAhead,networkLines}.ts,
+   Readers of `fast` move to it: game/{boarding,bridge,fleets,format,lineFigures,money,moneyRules,newHeadway,regionRules,stretchMoney,vehicle}.ts, game/lineActions.ts and game/ui.ts (`newLine`), map/{aheadShow,lineAhead,lineTool,lineToolAhead,networkLines}.ts,
    LineInspector.tsx, LineTopSpeed.tsx, LineMoney.tsx, MoneyTab.tsx, diagram/graph.ts, workers/{clockEdits,clockDemand,clockSnapshot,stateRowsParts,protocolState}.ts.
    `GraphLine.fast` is optional, so the typecheck won't notice it missing and high-speed lines would lose their stripe on the diagram: make `type` required there. `trainKind(m, type)` reads the running cost and pool from the type's row.
 2. The edit `lineFast` becomes `lineType` with the type's key; editTraits.ts, buildSound.ts, lineToolAhead.ts and protocolEdits.ts follow. The panel's two buttons (Normal, High speed) send `train` and `highSpeed`. No string changes.

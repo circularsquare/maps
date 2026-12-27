@@ -25,13 +25,13 @@ What landing 4 leaves: `st.type` on a line, the edit `lineType` with the type's 
    ```
    Built from the type's row. High speed keeps its line about normal track. Under it, the line that is there today when the switch buys cars (`carsBought`), shown when the pick draws on another pool than the line does now, not merely when it is another type: metro, train and intercity share one. game/fleets.ts answers which pool a type is; if landing 4 left nothing that says so, app_tables.rs writes the row's `fleet`.
 4. **Longest train: a cap where the train's length is worked out, never a repair of the edit.** A line stores the cars the player asked for, 0 for "the most that fits", and service/build.rs:507 works out what runs: `fit` is what the platforms take. It becomes the smaller of that and the line type's `max_cars` (12 for Metro, 20 for the others). So a 16-car line made Metro runs 12, a "most that fits" line too, longer platforms don't get past it, and switching back or undoing gives 16 again, since the asked number never changed.
-   `line_cars_cap` (wasm.rs:684) takes the same cap, and so do the stepper (`TrainLength`, LineInspector.tsx:396) and the edit's check in workers/clockEdits.ts:588, which caps only trams today. At the type's own cap the offer to lengthen platforms doesn't come.
+   `line_cars_cap` (wasm.rs:684, read only by tests and edit_fuzz.rs today) takes the same cap, and so do the stepper (`TrainLength`, LineInspector.tsx:396) and the edit's check in workers/clockEdits.ts:588, which caps only trams today. At the type's own cap the offer to lengthen platforms doesn't come.
    Published play: Train's and High speed's 20 cars are what a 400 m platform takes, so nothing moves. Trams have 4 and an 80 m platform, the same.
 5. **Speed limit**, LineTopSpeed.tsx: `kindTop` is the type's `topKmh` (in published play a tram's stepper then stops at 75, where the simulation holds it already). A limit above it that was set on a faster type shows as the type's top and is kept, as when high speed is switched to normal today.
 6. **What holds a train back** (`stretchTip`, :558, and the simulation's reason 0, "the trains' top speed"): its text names 160 or 320 only through figures, so it holds. Check that a metro on a fast stretch says "top".
 7. **A new line's type** (map/lineTool.ts `autoFast`, `noteFast`): unchanged. It starts as Train, or High speed on high-speed track. No type is chosen for the player by stop spacing.
 8. **Names elsewhere**: the panel's heading, the lists and the Lines gear call all four trains (A2). A line's row in the Lines tab and its hover don't change.
-9. **Readers of `fast` left after landing 4**: found by search then. On master game/boarding.ts:241 `accountCars` is one that landing 4's list doesn't name.
+9. **Readers of `fast` left after landing 4**: found by search then. (game/boarding.ts `accountCars` was missing from landing 4's list; added there 12-27.)
 
 ## Not here
 
