@@ -1,0 +1,83 @@
+# T-7998: rubber-tyred metro, under the next rules (landing 11)
+
+Written 12-27 by reading master b4584634f and T-7930's tree (275b2b1b0); nothing was run. Not checked yet.
+
+**The rule:** rubber-tyred metro is one more row in each table monorail is in: a kind of track, a type of train, a pool of cars, a track type, a station kind. No code asks "is it rubber-tyred" but the map's look. Hers (12-23): "yeah rubber tired metro is basically monorail with its own thing / own tracks."
+
+No new track rule: R109 already says any other kind of track joins only its own kind. Published play has neither the buttons nor the rows' effects.
+
+## What a player gets
+
+A Rubber-tired metro track type and station kind after Monorail. Track goes at every level, underground too, at regular track's prices, on ramps down to 60 m a level (10%; train track 120 m). Trains reach 80 km/h, start faster than a metro (1.4 against 1.2), stand 25 s, hold 160 a car (240 full), up to 10 cars, and cost more to run than a metro (hers, 12-24).
+
+## Rows
+
+1. **Track**, `TrackKind::RubberTyred`, the next free number: 6 today (whichever of this and the cable car, T-7883, lands first takes 6, the other 7; both fit the save's 3 bits, so no save code changes). `TRACK_KINDS` and `ALL` grow; the row is the same in both tables:
+
+   | Field | Value | |
+   |---|---|---|
+   | family, join_group | 4, 3 | the next free ones |
+   | v_cap_kmh | 80 | |
+   | min_radius | regular's (25 m) | |
+   | prices, terrain, water, upkeep, stations | regular's (`..REGULAR`) | |
+   | ramp_floor | 60 | hers: 10% at a 6 m level |
+   | ramp_aim | 100 | 0.8 km/h a metre, so ramps the tools lay keep 80 |
+   | platform | 40 to 200 | 10 cars |
+   | quote_rows | 11 and 14 | 3 to 10 and 13 are taken |
+
+   The hill surcharge is regular's too: the first guess was half, but the sheet she was shown has train track's prices.
+2. **Train**, `TrainType::RubberTyred`, added at the end of `ALL` and of both tables (after T-7930's boats; the number is never saved): 80 km/h, accel 1.4, dwell 25, turnaround the default, riders 1.0, 10 cars, `new_cars: None`, $4 a train-km and $3 a car-km, fleet 9, and T-7930's `pull` as the trains have it. `of_line` gets `4 => RubberTyred`. Not in `PICKS`: its stations have one type, as monorail's do.
+3. **Pool**: fleet 9 in `FLEET_ROWS`, $2.5M a car (`RUBBER_CAR_PRICE`); `FLEET_FIELDS` gets `fleetRubber` at the end; `FLEETS`, `RAIL_FLEETS` and `TABLE` in game/fleets.ts get `rubberCars` after `monorailCars`. An absent field reads as zero, so old saves need nothing.
+4. **App lists**, one row each: `TRACK_TYPES` (`rubberTyred`, mode train, `snaps: "rail"`, `real: null`, `next: true`), `STATION_KIND_IDS`, `STATION_TRACKS` (start 120 m, saved as `rubberPlatform`), `STATION_KINDS`, `MODE_ICON_COLOURS` (`#2d7f96`, the sheet's) and `TRACK_TYPE_COLOURS`, `Icon.rubberTyred` (the sheet's tyre around a spoked wheel, below), `strokeLooks`, `LENGTH_ROW`, two rows in issues.ts (`JoinsOwnOnly:RubberTyred`, `KeepsKind:RubberTyred`), the pool's hover in MoneyTab.tsx, and `TRACK_TYPES` and `STATION_KINDS` in checks/lib/actions.mjs.
+   Like monorail it goes with trains in the Modes window for now; both become modes of their own in landing 14's second part.
+
+Icon: `<circle cx="8" cy="8" r="5.7" stroke-width="2.5"/><circle class="solid" cx="8" cy="8" r="1.2"/><path stroke-width="1.1" d="M8 8V3.9M8 8l3.9-1.3M8 8l2.4 3.3M8 8l-2.4 3.3M8 8L4.1 6.7"/>`
+
+## The look: regular track with a dark middle
+
+Hers, 12-24: "maybe rubber tyred metro can look slightly different"; the sketch (map-looks.png) "looks fine to me".
+
+- `F_RUBBER = F_HSR | F_BUSWAY`, one of the three combinations of the look bits still free. The shader compares the whole look (`strokeLook == ...`), so it is not taken for high speed or busway. visibility.ts gives it the train's bit through its default. `lineAhead.ts:150` keeps only `F_TRAM` for a line, so lines over it look like any train line, as over monorail.
+- Drawn as regular track at regular width, never wider. The dark middle takes the tram's wire path (rendererShaders.ts, the `tram && !casing && lm != 1` branch): one stripe down the middle while the pair is closed, one down each track once they part. Its offset is 0 and its colour is the track's own mixed half to black (`#58b04a` gives the sketch's `#2c5f27`). Not the high-speed stripe: that one is painted in the gap between parted tracks, which would read as a third track.
+- Width about 0.3 of the stroke, as in the sketch. strokeWidth.test.ts runs pieces of this shader: its list of names needs the new flag.
+
+## Traps
+
+- **The three select strings** that name a type (`lineInspector.sub`, `lineInspector.brokenSub`, `trackInspector.kind` and `.name`) fall to "train" or "single" with no error when a word is missing. All 17 languages need the new branch.
+- `kind_tests` in params.rs matches every kind, so it stops compiling until the row is in it: (false, 60, 100) in both rules. Expected lists that grow by one: trackKinds.test.ts, stationKinds.test.ts, fleets.test.ts, the table in fleet_tests.rs. No other expected result may change.
+- `trackSpecs.ts` is generated (app_tables.rs); write it with the ignored test, never by hand.
+- `upgrades.rs:66` calls every family but 0 "tram" and prices by the kind's own level table. That is right here (the table is regular's); rename the variable to what it means.
+- If T-7997 has landed, the row takes `upkeep_cut` 200 in the next rules, and the train's wear is the ordinary 0.5. If T-7997 lands after, its plan adds one more row.
+
+## Strings for Anita's review
+
+The game's English is American, so "tired", not "tyred". All new:
+- Track type and its icon's name: `Rubber-tired metro`
+- Station kind: `Rubber-tired metro station`
+- Price hover: `{level}, rubber-tired metro track`
+- Blueprint row: `{distance} rubber-tired metro track, {level}`
+- Refusal: `Rubber-tired metro track can only join other rubber-tired metro track.`
+- Vehicles list: `Rubber-tired metro cars`; its hover: `A rubber-tired metro car costs {price}. Running costs {rule}. Rubber-tired metro lines use only these.`
+- Under a line's name: `rubber-tired metro`; a track view's title and line: `Rubber-tired metro track`, `rubber-tired metro track`
+
+Changelog: none now; the new modes get their items with 0.6.
+
+## Files
+
+- `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/upgrades.rs#price`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`, `trainworld/sim/src/app_tables.rs` (only if a column changes), `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`
+- `trainworld/app/src/game/`: `trackSpecs.ts` (generated), `trackKinds.ts#TRACK_TYPES`, `ui.ts#STATION_KIND_IDS#STATION_TRACKS`, `modes.ts#STATION_KINDS`, `palette.ts`, `fleets.ts`, `issues.ts`, and the three tests named above
+- `trainworld/app/src/map/`: `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `icons.tsx`, `strokeWidth.test.ts`
+- `trainworld/app/src/ui/Blueprint.tsx#LENGTH_ROW`, `trainworld/app/src/ui/MoneyTab.tsx`, `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`
+- `trainworld/app/src/i18n/messages/*.json`, `sources/*.json`, `context.json`
+- `trainworld/checks/lib/actions.mjs`
+- `trainworld/docs/track-and-service.md` (the ramp list, "Trains and lines", the Vehicles list), `trainworld/docs/ui-building.md` "The track and station bars", `trainworld/docs/ui-map.md` (the track looks)
+
+About 160 lines plus translations, 60 min. Sonnet can build it, with the shader step looked at closely. After T-7930. It shares params.rs with T-7996 and T-7997, so not beside them.
+
+## Test and run
+
+Rust tests and typecheck. One row more in the fleet table test, and one test that rubber-tyred track refuses regular and monorail track and joins its own. One game run with `?channel=next`: draw a double piece from ground to -2 on 60 m ramps, two stations, a line, construct. Read the type, the speed (80), the pool (cars owned) and the price paid; save, reload, and read them again. Two screenshots, zoomed out and close enough for the tracks to part, one of them on the dark theme.
+
+**Done when** a rubber-tyred line can be drawn, constructed, run, saved and loaded under the next rules, its track can be told from regular track at a glance, and a page without them has the same buttons, prices and figures as master.
+
+Whether it is ever worth building beside a metro is landing 18's measurement. Real rubber-tyred lines in the real starts are landing 16's question.

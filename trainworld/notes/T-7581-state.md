@@ -65,7 +65,7 @@ brings each next landing with its plan, its check and its files.
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7995, T-7996, T-7997. The rest is checked.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-7995 to T-7998. The rest is checked.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | 1 | T-7995 the new train numbers measured on two player saves (landing 6, notes/T-7995-plan.md) | T-7930 | anything: it changes nothing on master |
 | 2 | T-7996 station upkeep by riders (landing 14, second; notes/T-7996-plan.md) | its check | T-7995 |
 | 3 | T-7997 track upkeep by trains (landing 14, last; notes/T-7997-plan.md) | T-7996, same files | T-7995 |
-| 4 | T-7998 rubber-tyred metro (landing 11): no plan yet, to be read against master with T-7930 in | T-7930 | T-7996 in the app, not in params.rs |
+| 4 | T-7998 rubber-tyred metro (landing 11; notes/T-7998-plan.md, not checked) | T-7930 | T-7995; not T-7996 or T-7997 (params.rs) |
 | her yes | T-7883 cable cars, stage 1 (notes/T-7883-plan.md), on question 2, asked as a-2026-12-27-13 | her two rule rows | |
 | her yes | landing 7, the new numbers | T-7995's figures | |
 | later | maglev (12), cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
@@ -88,7 +88,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-T-7998's plan once T-7930 is in, then maglev's. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+Maglev's plan (it needs the list of 320 km/h limits). If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.
