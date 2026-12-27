@@ -39,7 +39,7 @@ Copy to `<scratch>/switch-undo/`: `trainworld/tools/fitboard/fit.json` (has unco
 
 **2. New zone files in.** `python $R/work/holswap.py put-new`, seconds. Writes 47 `.market.json` in data/packs (17 countries). Go on: "hol-new same bytes and times: 47 of 47", exit 0. Stop: "neither old nor new, not touched" (someone changed one). From here master's `market_check.py` fails for these 47 until step 6: expected.
 
-**3. Measure the 17 countries now, not while the market is shut.** `OMP_NUM_THREADS=6 PY -I trainworld/pipeline/fit_board.py refresh`, in the background with a log, after `python cores.py claim 6 fit-refresh --pid <pid> "fit board for the switch"`.
+**3. Measure the 17 countries now, not while the market is shut.** `OMP_NUM_THREADS=6 PY trainworld/pipeline/fit_board.py refresh` (no -I: it can't run with it), in the background with a log, after `python cores.py claim 6 fit-refresh --pid <pid> "fit board for the switch"`.
 Writes fit.json. Without this, step 9's freeze does it with the market shut. On 12-26 16 of the 17 took 63 min (2 cores, by world data's word); on 6 cores about 25-30 min (est.; memory grows with the threads). Go on: `RESULT {"fit_held": [...]}` naming no country that wasn't held before. A hold doesn't stop the sync, but it stops a publish.
 These figures come from the old code, as after any sim change today; nothing measures them again on its own.
 

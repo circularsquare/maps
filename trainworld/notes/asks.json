@@ -1,21 +1,5 @@
 [
   {
-    "id": "a-2026-12-27-4",
-    "title": "Two gear buttons in the track bar: give Advanced a different icon?",
-    "text": "Under the new modes rules the track bar has two gears: a new one beside the train icons that opens the Modes window (pick which kinds of transport you build), and the old one at the right end for the advanced track settings. Keep both as gears, or give the advanced settings another icon? My pick: a sliders icon for the advanced settings. Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t7981\\bar.png",
-    "since": "2026-12-27",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-27-5",
-    "title": "OK to stop three stuck test runs? They use 3 cores",
-    "text": "Three test runs of the Modes window builder hung and have been running since 01:34 to 01:37 on 12-27, using about 3 of the 14 cores and 1.6 GB between them. They are node.exe 35004, 21612 and 25484, all running src/game/modes.test.ts from the folder .tw-trees/t7981, which has landed. The builder tried to stop them and was refused, because its folder is gone, so I left them. May I stop exactly those three (checking each one's command line first) and then remove what is left of that folder? Nothing else is touched.",
-    "since": "2026-12-27",
-    "by": "orch15",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-27-6",
     "title": "Try Line 8 in Edinburgh on 8800",
     "text": "Test: on 8800, open the North America save, Line 8, Edit stops. Take Broomhill off and add it back: the line should run. Then with only The Shore, add Lorne: about 1.6 km, no detour (with Auto-build off it offers 2 crossovers, and Build crossovers should build them).",
@@ -23,9 +7,41 @@
     "by": "track-lead"
   },
   {
-    "id": "a-2026-12-27-7",
-    "title": "OK to run the big city measurement for the new long trips?",
-    "text": "The new long trips are finished and tested, holidays included. Before they go onto master I want to know how much more work the biggest cities take to calculate: New York, Japan and Saudi Arabia, about 5 minutes in all. The builder made the measuring program (demand_mem.exe, in the new long trips' own copy of the code), but its permissions don't let it run programs like that, so nobody has run it. If it's fine with you, I run it three times. It only reads files. If a city takes over 15% more than today I stop and tell you, otherwise the long trips go onto master (about 3 hours, 8800 keeps working).",
+    "id": "a-2026-12-27-15",
+    "title": "New train and high speed numbers for 0.6?",
+    "text": "Put these numbers in for 0.6? Train: top speed 160 to 140 km/h, riders per car 160 (240 packed) to 150 (225). High speed: 30 to 60 s at each stop, speeds up at 0.8 instead of 1.0, riders per car 160 (240) to 140 (210). Measured on two players' games, against 0.6 without them: typical save riders -2.2%, profit $2,005M to $1,950M a day (-2.7%); big save riders -3.9%, profit $3,543M to $3,226M (-9.0%, still 9.6% over today's game). Most of the loss is on high speed lines. No line stops and neither game is short of cars. My pick: yes. Running costs stay as they are until the long trips are in.",
+    "since": "2026-12-27",
+    "by": "orch15",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-27-16",
+    "title": "Give old games their missing cars free when they open?",
+    "text": "When an update changes train numbers, some old games own fewer cars than their lines need, and the player's next edit is charged for them. 10 of 31 normal players' games we hold already open short today, by up to $545M. New rule: when a game opens, the cars, buses and boats its lines are missing are given free, and one line says so: 'Your lines needed 919 more cars, so you got them for free'. No way was found to get free cars by reloading. It would also help today's players at the next update. My pick: yes, before the new train numbers.",
+    "since": "2026-12-27",
+    "by": "orch15",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-27-17",
+    "title": "is #5fd3bd right for monorail? It is a",
+    "text": "Ask Anita: is #5fd3bd right for monorail? It is a guess, 10 from the tram blue where we'd want 15. (from r-fc174adb T-8001, report)",
+    "since": "2026-12-27",
+    "by": "t8001",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-27-18",
+    "title": "does the gray plus look big enough in",
+    "text": "Ask Anita: does the gray plus look big enough in the track bar? (from r-fc174adb T-8001, report)",
+    "since": "2026-12-27",
+    "by": "t8001",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-27-19",
+    "title": "Monorail's color in the trip bars",
+    "text": "Monorail gets a light green, #5fd3bd, in the trip share bars and the lists under them. It sits between the ferry's dark green and the tram's light blue. Picture: artifacts/trainworld/scratch/t8001/share-bar-transit-only.png. Fine, or another color? My pick: keep it.",
     "since": "2026-12-27",
     "by": "orch15",
     "role": "main"
