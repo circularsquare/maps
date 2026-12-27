@@ -44,3 +44,10 @@ Changelog: none, it is 0.6's text.
 About 90 lines, 35 minutes, Sonnet. Beside T-7928 and T-7930; T-7984 shares only the two text files.
 
 **Done when** a monorail line's schedule hover names the price that is charged, the Money tab counts monorail cars in a row of their own, and published play reads as on master.
+
+## Fixes from the check (T-7991-check.md, 12-27; they win over the text above)
+
+1. The fleet numbers stand once, in `FLEET_ROWS` (game/fleets.ts). boats.ts and buses.ts keep no numbers of their own: `boatStock` and `busStock` go through `fleetStock`, or fleets.ts exports one function for each. Don't leave a second map in either file.
+2. `game/fleets.test.ts` cites the heading "Trains and lines" in docs/track-and-service.md at its top (or the section on car pools there, if it has one of its own by then).
+3. Dropping `tramPrice` also drops the `TRAIN_TYPES` import it needed in clockMoney.ts.
+4. Order: after the long trips switch (tree t7790 holds en.json and context.json) and after T-7927.
