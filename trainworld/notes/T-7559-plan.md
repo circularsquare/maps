@@ -1,6 +1,6 @@
 # T-7559 first step plan: Europe's open borders at 0.10, and worker counts on five borders
 
-Written 12-27 against master b4e78e6e2 for the first step only. The task stays open afterwards (goal Demand 6).
+Written 12-27 against master b4e78e6e2 for the first step only. Plan check: notes/T-7559-check.md, pass with fixes, all four in. The task stays open afterwards (goal Demand 6).
 No solve was run. Checked by a scratch copy of the placing step on the live packs: `artifacts/trainworld/scratch/t7559-plan/final.py`.
 
 ## Where this differs from what Anita was told
@@ -78,9 +78,9 @@ Order inside the one Europe run: solve (commutes, then everyday trips per unit),
 
 ## Changes, by file
 - `pipeline/borders.json`: the 43 pairs to 0.10; rewrite the note's sentence on open-area borders (0.10, IT-SI 0.05, IN-NP 0.07).
-- `pipeline/net_commuting.json`: the 15 rows. `workers` is the placed figure; `definition` says the published count, the total aimed at, and what was left out as not daily. Remove the five placed directions from `pairs`; AT to SK and DK to SE stay there, AT to SK with the 2013 count added. Hubs are pack ids from the table.
+- `pipeline/net_commuting.json`: the 15 rows. `workers` is the placed figure; `definition` says the published count, the total aimed at, and what was left out as not daily. Remove the five placed directions from `pairs`; AT to SK and DK to SE stay there, AT to SK with the 2013 count added. Hubs are pack ids from the table. **Keep this row order** (each row uses up its home zones before the next): nrd, vie, moi, grx; vie, nrd; cop; rge, pss, ere, zwi, bmb, drd; ber, mcn.
 - `pipeline/test_crossunit_borders.py` `test_national_factors`: **expected results change, approved here:** FR-DE, GB-IE, CH-FR 0.07 to 0.10. Add one assert each for DK-SE 0.05 and IN-NP 0.07.
-- Docs: `SPEC.md` (the borders sentence in the demand section), `docs/demand-worldwide.md` (the same sentence, and the paragraph "Cross-border job-magnet hubs": which countries have rows, one row per receiving zone, workers = target minus the border number's share), `docs/zones.md` (0.07), `docs/data-register.md` (row "Cross-border workers, Europe": sources used, and the ones not opened).
+- Docs: `SPEC.md` (the borders sentence in the demand section), `docs/demand-worldwide.md` (the same sentence, and the paragraph "Cross-border job-magnet hubs": which countries have rows, one row per receiving zone, workers = target minus the border number's share), `docs/zones.md` (0.07), `docs/demand-kernel.md` ("Open European land borders take 0.07"), `docs/data-register.md` (row "Cross-border workers, Europe": sources used, and the ones not opened).
 - Stop rule: if a hub id isn't in `world_plan.json` under the row's country, `test_border_slice.py` fails: fix the row, not the test.
 
 ## Readers (grep, master)
@@ -97,7 +97,7 @@ Owner of the numbers: `borders.json` and `net_commuting.json`.
 - a light pass redraws everyday trips across European borders at 0.10 with commutes still at 0.07;
 - kept solve stages of every country are thrown away.
 
-So build and review now, keep the branch, and **land it right before the run is queued, with the queue empty** and nothing else queued until the run ends.
+So build and review now, keep the branch, and **land it right before the run is queued, with the queue empty** and nothing else queued until the run is synced, or undone and the settings commit reverted (a run held on its fits leaves master at 0.10 and the live data at 0.07).
 
 ## The overnight run (the orchestrator's, not the builder's)
 - **Countries (28, each with an end on a changed border):** `AT,BE,BG,CH,CZ,DE,DK,EE,ES,FI,FR,GB,GR,HR,HU,IE,IT,LT,LU,LV,NL,NO,PL,PT,RO,SE,SI,SK`. Liechtenstein rides in St. Gallen.
@@ -121,6 +121,7 @@ So build and review now, keep the branch, and **land it right before the run is 
 
 4. Luxembourg and Switzerland within 20% of their counts. Expected highest: Germany to Switzerland 77,400 against 66,799 (+16%, now +11%), since the border number adds on top. If one passes 20%, lower that row in the next run, don't rerun.
 5. Fit board: for each of the 28, trips a person, share over 10 km and commuters between zones: no country that passes in the run's `fit-before.json` fails afterwards. Several already sit under the 22-28% share (Estonia 14%, Spain 17%); that isn't this run's to fix.
+- **How 2, 3 and 4 are measured:** no committed tool adds up commutes by country pair. The builder writes `artifacts/trainworld/scratch/t7559/after.py`: it reads `commute` in market-rows.json (path as an argument) and prints, for the five borders, the four fitted ones and every placed row of Luxembourg and Switzerland, both directions, the game's workers, the count and pass or miss against the ranges here. Run on today's file it must give this plan's "Now" figures.
 - A miss in 2 or 3 is reported with its figure, not rerun the same night. A miss in 1 or 5 holds the sync.
 
 ## What the player will see
@@ -146,6 +147,7 @@ Nothing is built beyond the ask. Edit time: none, no game code changes. Derived 
 - trainworld/SPEC.md
 - trainworld/docs/demand-worldwide.md
 - trainworld/docs/zones.md
+- trainworld/docs/demand-kernel.md
 - trainworld/docs/data-register.md
 
 ## Done command and tests
