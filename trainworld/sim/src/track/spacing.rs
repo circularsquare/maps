@@ -123,14 +123,29 @@ fn crowding(meets: &[Meet], h: f64, phase: f64, shift: f64, share: f64) -> f64 {
     sum
 }
 
+/// The running rail lines sharing a resource with any of `lines`, without them.
+pub fn beside(net: &Network, svc: &Service, lines: &[u32]) -> Vec<u32> {
+    let mine = line_flags(net.line_count(), lines);
+    let near = svc.cap.resources_of_lines(lines.iter().copied(), false);
+    let mut out: Vec<u32> = near.into_iter().flat_map(|r| svc.cap.users_of(r as usize)).map(|u| u.line).filter(|&o| runs_on_rail(svc, o) && !mine[o as usize]).collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+pub fn runs_on_rail(svc: &Service, l: u32) -> bool {
+    svc.lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus())
+}
+
 /// Place the departures of `lines` (any order; placed in id order, each against the phases as
 /// they then stand) into `phase` and where their spare time stands into `split` (by line id, grown
 /// as needed). Each headway line's spare stands within its ends' turning room (`share_range`),
-/// nearest the unshared end when only one end shares track (`seed_share`); meeting lines with spare
+/// nearest the unshared end when only one end shares track (`seed_share`). `beside`: the running rail
+/// lines sharing track with `lines` now or before the edit (any of `lines` in it is left out); those with spare
 /// time are seeded before `lines` are placed (and `lines` re-seeded if any moved), then those
 /// without a fixed share move only where theirs stands against `lines`, and `lines` are placed once
 /// more if any moved. Returns the lines whose phase or split moved.
-pub fn place(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32; SLOTS]>, split: &mut Vec<[f32; SLOTS]>) -> Vec<u32> {
+pub fn place(net: &Network, svc: &Service, lines: &[u32], beside: &[u32], phase: &mut Vec<[f32; SLOTS]>, split: &mut Vec<[f32; SLOTS]>) -> Vec<u32> {
     phase.resize(phase.len().max(net.line_count()), [0.0; SLOTS]);
     split.resize(split.len().max(net.line_count()), [0.5; SLOTS]);
     let mut moved = vec![];
@@ -140,8 +155,7 @@ pub fn place(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32; 
         }
     }
     let mine = line_flags(net.line_count(), lines);
-    let near = svc.cap.resources_of_lines(lines.iter().copied(), false);
-    let mut others: Vec<u32> = near.into_iter().flat_map(|r| svc.cap.users_of(r as usize)).map(|u| u.line).filter(|&o| !mine[o as usize]).collect();
+    let mut others: Vec<u32> = beside.iter().copied().filter(|&o| !mine[o as usize]).collect();
     others.sort_unstable();
     others.dedup();
     others.retain(|&o| net.slots().any(|lev| svc.spare(net, o as usize, lev) >= 1.0));
@@ -178,22 +192,23 @@ fn move_holds(net: &Network, svc: &Service, l: u32) -> [bool; SLOTS] {
     if net.placing_rest { [false; SLOTS] } else { svc.move_holds(net, l as usize) }
 }
 
-/// Other running rail lines sharing the track at the end of line `l`'s run `r` (`r == 0` last stop, `r == 1` first stop).
-fn other_lines_on_end<'a>(net: &'a Network, svc: &'a Service, l: u32, r: usize) -> impl Iterator<Item = u32> + 'a {
+/// Other running rail lines with trains in slot `lev` sharing the track at the end of line `l`'s run `r` (`r == 0` last
+/// stop, `r == 1` first stop).
+fn other_lines_on_end<'a>(net: &'a Network, svc: &'a Service, l: u32, r: usize, lev: usize) -> impl Iterator<Item = u32> + 'a {
     let path = net.line_path(l);
     let edge = if r == 0 { path.last() } else { path.first() }.map(|&p| path_edge(p));
     edge.into_iter().flat_map(move |e| {
-        net.lines_on_edge(e).iter().copied().filter(move |&o| o != l && svc.lines.get(o as usize).is_some_and(|x| x.running && !x.is_bus()))
+        net.lines_on_edge(e).iter().copied().filter(move |&o| o != l && runs_on_rail(svc, o) && net.line_tph[o as usize][lev] > 0.0)
     })
 }
 
 /// T-2972, T-7106: the preferred share of a headway line's spare time stood at its last stop when
-/// only one end shares track with another running rail line (all at the unshared end), or `None`
-/// when both ends or neither are shared.
-fn seed_share(net: &Network, svc: &Service, l: u32) -> Option<f32> {
+/// only one end shares track with another running rail line in slot `lev` (all at the unshared end), or
+/// `None` when both ends or neither are shared.
+fn seed_share(net: &Network, svc: &Service, l: u32, lev: usize) -> Option<f32> {
     if net.line_path(l).is_empty() { return None; }
-    let shared_first = other_lines_on_end(net, svc, l, 1).next().is_some();
-    let shared_last = other_lines_on_end(net, svc, l, 0).next().is_some();
+    let shared_first = other_lines_on_end(net, svc, l, 1, lev).next().is_some();
+    let shared_last = other_lines_on_end(net, svc, l, 0, lev).next().is_some();
     match (shared_first, shared_last) {
         (true, false) => Some(1.0),
         (false, true) => Some(0.0),
@@ -212,10 +227,8 @@ fn end_room(net: &Network, svc: &Service, split: &[[f32; SLOTS]], l: u32, r: usi
     let h = 3600.0 / tph;
     let places = ls.end_places(net, l as usize)[r] as f64;
     let mut others = 0.0;
-    for o in other_lines_on_end(net, svc, l, r) {
-        let otph = net.line_tph[o as usize][lev] as f64;
-        if otph <= 0.0 { continue; }
-        let oh = 3600.0 / otph;
+    for o in other_lines_on_end(net, svc, l, r, lev) {
+        let oh = 3600.0 / net.line_tph[o as usize][lev] as f64;
         let ols = &svc.lines[o as usize];
         for or in 0..ols.live_runs() {
             if !ols.carries_on[or] && ols.runs[or].nodes.last() == Some(&end_node) {
@@ -242,10 +255,9 @@ fn share_range(net: &Network, svc: &Service, split: &[[f32; SLOTS]], l: u32, lev
 /// preferred share (`seed_share` when only one end is shared, else where it stands now). True when
 /// any slot moved.
 fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) -> bool {
-    if !svc.lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus()) || net.daily_of(l as usize).is_some() {
+    if !runs_on_rail(svc, l) || net.daily_of(l as usize).is_some() {
         return false;
     }
-    let pref_seed = seed_share(net, svc, l);
     let mut moved = false;
     // T-4545: and a slot with a train the player moved
     let held = move_holds(net, svc, l);
@@ -256,7 +268,7 @@ fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) 
             continue;
         }
         let (a, b) = share_range(net, svc, split, l, lev, spare);
-        let pref = pref_seed.map_or(split[l as usize][lev] as f64, |w| w as f64);
+        let pref = seed_share(net, svc, l, lev).map_or(split[l as usize][lev] as f64, |w| w as f64);
         let want = pref.clamp(a, b) as f32;
         if (split[l as usize][lev] - want).abs() > 1e-6 {
             split[l as usize][lev] = want;
@@ -266,10 +278,11 @@ fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) 
     moved
 }
 
-/// One pass of `place`; `split_only`: each line keeps its phase.
+/// One pass of `place`; `split_only`: each line keeps its phase. A line that meets nobody in a slot stands
+/// half its spare time at each end, within their room.
 fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32; SLOTS]>, split: &mut Vec<[f32; SLOTS]>, split_only: bool) -> Vec<u32> {
     let cap = &svc.cap;
-    let mut todo: Vec<u32> = lines.iter().copied().filter(|&l| svc.lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus())).collect();
+    let mut todo: Vec<u32> = lines.iter().copied().filter(|&l| runs_on_rail(svc, l)).collect();
     todo.sort_unstable();
     todo.dedup();
     if todo.is_empty() {
@@ -335,13 +348,11 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
         if net.daily_of(l as usize).is_some() {
             continue;
         }
-        let Some(Some(lat)) = lats[l as usize].as_ref() else { continue };
         let mut p = phase[l as usize];
         let mut x = split[l as usize];
         let held = move_holds(net, svc, l);
-        let has_seed = seed_share(net, svc, l).is_some();
         for lev in net.slots() {
-            let tph = lat.tph[lev] as f64;
+            let tph = net.line_tph[l as usize][lev] as f64;
             // T-3742: a slot the player nudged is held: the others are placed around its times (T-4545: a moved train's too)
             if tph <= 0.0 || net.offset_at(l, lev).is_some() || held[lev] {
                 continue;
@@ -349,9 +360,10 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
             let h = 3600.0 / tph;
             // (the lattices were made with every line's spare time half at each end: `split` is out
             // of the network while it is placed, as `phase` is)
-            let base = |lat: &super::service::Lattice, line: u32, run: u8| {
+            let base = |line: u32, run: u8| {
+                let lat = lats[line as usize].as_ref()?.as_ref()?;
                 let share = if line == l { x[lev] } else { split[line as usize][lev] } as f64;
-                -lat.lead - lat.shift + if run == 1 { lat.off[lev] + (share - 0.5) * svc.spare(net, line as usize, lev) } else { 0.0 }
+                Some(-lat.lead - lat.shift + if run == 1 { lat.off[lev] + (share - 0.5) * svc.spare(net, line as usize, lev) } else { 0.0 })
             };
             // per pair of directions, the first place they meet along this line's run
             first.clear();
@@ -366,9 +378,9 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
                             continue;
                         }
                         let key = (v.line, v.run, u.run);
-                        let Some(Some(other)) = &lats[v.line as usize] else { continue };
-                        let b = base(other, v.line, v.run) + phase[v.line as usize][lev] as f64 + time(v.line, v.run, lev, v.at);
-                        let a = base(&lat, l, u.run) + tu;
+                        let (Some(mine), Some(theirs)) = (base(l, u.run), base(v.line, v.run)) else { continue };
+                        let b = theirs + phase[v.line as usize][lev] as f64 + time(v.line, v.run, lev, v.at);
+                        let a = mine + tu;
                         let clear = if junction { u.occ.max(v.occ) } else { f64::INFINITY };
                         match first.iter_mut().find(|x| x.0 == key) {
                             Some(x) if x.1 <= tu => {}
@@ -378,7 +390,12 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
                     }
                 }
             }
+            let spare = svc.spare(net, l as usize, lev);
+            let range = (spare >= 1.0 && seed_share(net, svc, l, lev).is_none()).then(|| share_range(net, svc, split, l, lev, spare));
             if first.is_empty() {
+                if let Some((a, b)) = range {
+                    x[lev] = 0.5f64.clamp(a, b) as f32;
+                }
                 continue;
             }
             let meets: Vec<Meet> = first
@@ -389,11 +406,11 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
                     // with passing stations the plan's offset is where its stretch starts, as each
                     // train reaches it
                     let plan = plan.map(|(o, at)| {
-                        if let Some(Some(other)) = &lats[v as usize] {
+                        if let (Some(own), Some(other)) = (base(l, ur), base(v, vr)) {
                             let reach = |line: u32, run: u8, s: f64| time(line, run, lev, s - 0.5);
                             let (mine, theirs) = if behind > 0.0 { (at[1], at[0]) } else { (at[0], at[1]) };
-                            a = base(&lat, l, ur) + reach(l, ur, mine);
-                            b = base(other, v, vr) + phase[v as usize][lev] as f64 + reach(v, vr, theirs);
+                            a = own + reach(l, ur, mine);
+                            b = other + phase[v as usize][lev] as f64 + reach(v, vr, theirs);
                         }
                         o
                     });
@@ -413,9 +430,8 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
             let cur = (p[lev] as f64).rem_euclid(h);
             // T-2972: with spare time, the share stood at the last stop is tried too: run 1 leaves
             // (share - its share now) x spare later
-            let (spare, xs) = (svc.spare(net, l as usize, lev), x[lev] as f64);
-            let shares: Vec<f64> = if spare >= 1.0 && !has_seed {
-                let (a, b) = share_range(net, svc, split, l, lev, spare);
+            let xs = x[lev] as f64;
+            let shares: Vec<f64> = if let Some((a, b)) = range {
                 let mut s: Vec<f64> = (0..=SPLITS).map(|j| j as f64 / SPLITS as f64).filter(|&sh| sh >= a - 1e-9 && sh <= b + 1e-9).collect();
                 if !s.iter().any(|&sh| (sh - xs).abs() < 1e-6) { s.push(xs); }
                 s
@@ -809,5 +825,54 @@ mod tests {
         assert!(spare_solo > 120.0, "Scene B precondition spare > 120: {spare_solo:.1}");
         assert_eq!(ep_solo, [1, 2], "dead end=1, Terminal=2");
         assert!(peak_dead <= 1, "(d) never two trains standing at the dead end: peak={peak_dead}, split={}", w2.net.line_split_of(solo)[HIGH]);
+
+        // Scene C (T-7266): scene A's Y without Terminals, both lines at 600 s; A's spare time stands by the lines
+        // it shares track with now
+        let mut w3 = world();
+        let t = node(&mut w3, 0.0, 0.0, 0);
+        let j = node(&mut w3, 2000.0, 0.0, 0);
+        let m = node(&mut w3, 3200.0, 0.0, 0);
+        let br = node(&mut w3, 2800.0, 900.0, 0);
+        let away = [node(&mut w3, 0.0, 5000.0, 0), node(&mut w3, 3200.0, 5000.0, 0)];
+        edge(&mut w3, t, j, &[], 0).unwrap();
+        edge(&mut w3, j, m, &[], 0).unwrap();
+        edge(&mut w3, j, br, &[(2300.0, 0.0)], 0).unwrap();
+        edge(&mut w3, away[0], away[1], &[], 0).unwrap();
+        for s in [t, m, br, away[0], away[1]] { station(&mut w3, s, 200); }
+        let [a3, b3, c3] = [[t, br], [t, m], away].map(|stops| {
+            let l = line(&mut w3, &stops, [0.0; 3]);
+            let n = auto_trains(w3.svc.lines[l as usize].round_trip[HIGH], 600);
+            w3.apply(Op::AutoTrains { id: l, auto: Some([600; 3]), trains: Some([n; 3]) }).unwrap();
+            l
+        });
+        let spare_a = w3.svc.spare(&w3.net, a3 as usize, HIGH);
+        assert!((400.0..=600.0).contains(&spare_a), "Scene C precondition spare 400-600: {spare_a:.1}");
+        assert!((3600.0 / w3.net.line_tph[a3 as usize][HIGH] as f64 - 600.0).abs() < 0.01, "A at 600 s");
+        let split = |w: &TrackWorld| w.net.line_split_of(a3)[HIGH];
+        assert_eq!(split(&w3), 1.0, "beside B, all at A's own end");
+        let away_data = {
+            let (d, own) = (w3.net.line_data(c3).unwrap(), w3.net.line_data(b3).unwrap());
+            super::super::net::LineData { trains: own.trains, auto: own.auto, tph: own.tph, ..d }
+        };
+        for (what, op) in [
+            ("deleted", Op::Line { id: b3, data: None }),
+            ("at 0 trains", Op::AutoTrains { id: b3, auto: Some([0; 3]), trains: Some([0; 3]) }),
+            ("rerouted", Op::Line { id: b3, data: Some(away_data) }),
+        ] {
+            w3.apply(op).unwrap();
+            assert_eq!(split(&w3), 0.5, "B {what}: half at each end");
+            for r in [0, 1] {
+                let held = mean_stand(&w3, a3, r) + TERMINUS_MARGIN_S;
+                assert!(held <= 600.0, "B {what}: A's run {r} end held {held:.1} s");
+            }
+            w3.undo().unwrap().unwrap();
+            assert_eq!(split(&w3), 1.0, "B {what}, undone");
+        }
+        // and on weekends, at a rate of its own then
+        w3.apply(Op::Weekend { id: a3, weekend: super::super::net::Weekend { share: 50, counts: None, headways: [0; 3] } }).unwrap();
+        assert!(w3.net.runs_own_weekend(a3 as usize));
+        assert_eq!(w3.net.line_split_rest_of(a3)[HIGH], 1.0, "weekends beside B");
+        w3.apply(Op::Line { id: b3, data: None }).unwrap();
+        assert_eq!([split(&w3), w3.net.line_split_rest_of(a3)[HIGH]], [0.5; 2], "B deleted: weekdays and weekends");
     }
 }

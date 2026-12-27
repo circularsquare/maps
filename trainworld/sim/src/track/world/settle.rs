@@ -271,7 +271,7 @@ impl TrackWorld {
     pub(super) fn services_settle(&mut self, b: &mut Begun, t: &super::net::Touch, snap: &RunSnap, edit: &EditAhead) {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
-        let Begun { lines, changed, has_settle, restored, svc, scope, .. } = b;
+        let Begun { lines, changed, has_settle, restored, svc, scope, was_sharing, .. } = b;
         let (lines, changed) = (&*lines, &*changed);
         self.settle_scope = Some(scope.clone());
         // (an undo or redo puts back rates already settled; a nudge settles only in the timing)
@@ -333,13 +333,17 @@ impl TrackWorld {
             direct.extend_from_slice(&t.schedules);
             direct.sort_unstable();
             direct.dedup();
-            self.place_departures(&direct);
+            // (a line the edit took off its track shares none with its old neighbours after it)
+            let mut beside = spacing::beside(&self.net, &self.svc, &direct);
+            beside.extend(was_sharing.iter().copied().filter(|&l| spacing::runs_on_rail(&self.svc, l)));
+            self.place_departures(&direct, &beside);
             #[cfg(test)]
             crate::track::scans::lap(&mut t_step, "tw.place_week");
+            beside.extend(spacing::beside(&self.net, &self.svc, &t.weekend));
             direct.extend_from_slice(&t.weekend);
             direct.sort_unstable();
             direct.dedup();
-            self.place_weekend(&direct, &edit.nudged);
+            self.place_weekend(&direct, &edit.nudged, &beside);
             #[cfg(test)]
             crate::track::scans::lap(&mut t_step, "tw.place_weekend");
         }

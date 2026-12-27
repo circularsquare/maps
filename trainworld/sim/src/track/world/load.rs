@@ -416,15 +416,16 @@ impl TrackWorld {
         // in id order; a reload for new water keeps them
         if !self.net.phases_placed {
             let all: Vec<u32> = (0..self.net.line_count() as u32).collect();
-            self.place_departures(&all);
+            self.place_departures(&all, &[]);
             self.net.phases_placed = true;
         }
         // T-3735: the weekends' too, where a save carried none (`LWP1`)
         if !self.net.rest_solved || self.net.line_phase_rest.is_empty() {
             let all: Vec<u32> = (0..self.net.line_count() as u32).collect();
-            self.place_weekend(&all, &[]);
+            self.place_weekend(&all, &[], &[]);
         } else if !moved.is_empty() {
-            self.place_weekend(&moved, &[]);
+            let beside = super::spacing::beside(&self.net, &self.svc, &moved);
+            self.place_weekend(&moved, &[], &beside);
         }
         let old_load = std::mem::take(&mut self.net.end_k_old);
         if old_load {
@@ -706,7 +707,8 @@ impl TrackWorld {
             if !rest.is_empty() {
                 let w_moved = self.settle_weekend_for(&rest);
                 if !w_moved.is_empty() {
-                    self.place_weekend(&w_moved, &[]);
+                    let beside = super::spacing::beside(&self.net, &self.svc, &w_moved);
+                    self.place_weekend(&w_moved, &[], &beside);
                 }
             }
         }
@@ -848,11 +850,11 @@ impl TrackWorld {
     }
 
     /// T-1925: place `lines`' departures (`spacing::place`) into `Network::line_phase`, and where
-    /// their spare time stands into `line_split` (T-2972).
-    pub(super) fn place_departures(&mut self, lines: &[u32]) {
+    /// their spare time stands into `line_split` (T-2972), with where that of the lines `beside` them stands.
+    pub(super) fn place_departures(&mut self, lines: &[u32], beside: &[u32]) {
         let mut phase = std::mem::take(&mut self.net.line_phase);
         let mut split = std::mem::take(&mut self.net.line_split);
-        super::spacing::place(&self.net, &self.svc, lines, &mut phase, &mut split);
+        super::spacing::place(&self.net, &self.svc, lines, beside, &mut phase, &mut split);
         self.net.line_phase = phase;
         self.net.line_split = split;
     }
@@ -873,9 +875,11 @@ impl TrackWorld {
     /// swaps them. The service placed on is the weekdays': weekend trains run its timetables. Every
     /// other line keeps a copy of its weekday phases and splits, as it runs its weekday departures.
     ///
-    /// T-7462: only the lines in scope, which hold `lines` and every line sharing track with them, and those a nudge
+    /// Of the lines `beside` them, only those running their own weekend rates are placed (`place_departures`).
+    ///
+    /// T-7462: only the lines in scope, which hold `lines`, `beside` and every line sharing track with them, and those a nudge
     /// moved (`nudged`) are read and written; every line where no weekend departures are kept yet.
-    pub(super) fn place_weekend(&mut self, lines: &[u32], nudged: &[u32]) {
+    pub(super) fn place_weekend(&mut self, lines: &[u32], nudged: &[u32], beside: &[u32]) {
         if self.clear_weekend_if_shared() {
             return;
         }
@@ -899,10 +903,11 @@ impl TrackWorld {
             }
         };
         share(&self.net, &mut phase, &mut split);
-        let todo: Vec<u32> = lines.iter().copied().filter(|l| walk.binary_search(l).is_ok_and(|k| own[k])).collect();
+        let with_own = |ls: &[u32]| -> Vec<u32> { ls.iter().copied().filter(|l| walk.binary_search(l).is_ok_and(|k| own[k])).collect() };
+        let (todo, beside_own) = (with_own(lines), with_own(beside));
         #[cfg(test)]
-        assert!(lines.iter().all(|&l| walk.binary_search(&l).is_ok() || !self.net.runs_own_weekend(l as usize)), "a line to place on weekends is outside the settle's scope");
-        if !todo.is_empty() {
+        assert!(lines.iter().chain(beside).all(|&l| walk.binary_search(&l).is_ok() || !self.net.runs_own_weekend(l as usize)), "a line to place on weekends is outside the settle's scope");
+        if !todo.is_empty() || !beside_own.is_empty() {
             let counts = self.weekend_own_of(walk.iter().copied());
             let week = self.swap_in_weekend(&counts);
             std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
@@ -911,7 +916,7 @@ impl TrackWorld {
             // (the lattices read while placing are the weekends', in the weekdays' fields)
             self.net.rest_solved = false;
             self.net.placing_rest = true;
-            self.place_departures(&todo);
+            self.place_departures(&todo, &beside_own);
             self.net.placing_rest = false;
             self.net.rest_solved = true;
             std::mem::swap(&mut self.net.line_phase, &mut phase);

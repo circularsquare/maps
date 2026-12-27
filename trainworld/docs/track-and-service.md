@@ -2306,12 +2306,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `end_stand = close_stand + gaps_s`, `others` counting whole places `ceil((whole_stand + 60 s) / headway)` for each other running rail line turning
   at that station from the same end track, `TERMINUS_MARGIN_S = 60 s`). The share stays inside the range
   `[min(lo, hi), max(lo, hi)]` (`hi = min(1, room(last) / spare)`, `lo = max(0, 1 - room(first) / spare)`)
-  that leaves the least spare beyond those rooms. Where only one end's track is shared with another running
-  rail line (`spacing::seed_share`), the line keeps the share in that range nearest its unshared end (all
+  that leaves the least spare beyond those rooms. Only lines with trains in a period count in it. A line that
+  meets no other stands half its spare time at each end, within that range. Where only one end's track is shared
+  with another running rail line (`spacing::seed_share`), the line keeps the share in that range nearest its unshared end (all
   at its own end when it has room; otherwise filling the shared end to its room and keeping the least
-  overflow at its own end so only its own trains wait). Where both ends or neither are shared, the share
-  starts clamped to that range from where it stood and is placed with the phase over the 9 grid shares
-  inside the range (plus its current share). Meeting lines with spare time are seeded before the edit's
+  overflow at its own end so only its own trains wait). Where both ends or neither are shared and it meets
+  another, the share starts clamped to that range from where it stood and is placed with the phase over the 9
+  grid shares inside the range (plus its current share). Meeting lines with spare time, those that shared track
+  with the edit's lines before the edit or do after it (`spacing::beside`, `Begun::was_sharing`), are seeded before the edit's
   lines are placed (re-seeding the edit's lines if any meeting line moved); after that pass, meeting lines
   without a fixed share move only their share against them, and the edit's lines are placed once more if
   any moved. So both directions take even turns
