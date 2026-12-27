@@ -832,7 +832,7 @@ class RerunCap(unittest.TestCase):
             mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]),
             mock.patch.object(agent_cargo, "stamp_matches", return_value=True),
             mock.patch.object(agent_cargo, "sim_tree", return_value="tested"),
-            mock.patch.object(agent_cargo, "seed_target") as seed,
+            mock.patch.object(agent_cargo, "build_folder") as folder,
             mock.patch.object(agent_cargo, "compile_check", return_value=0),
             mock.patch.object(agent_cargo, "claim", return_value=1) as claim,
             mock.patch.object(agent_cargo, "win_pin"),
@@ -856,7 +856,7 @@ class RerunCap(unittest.TestCase):
                 check(args, 3)
             with mock.patch.object(agent_cargo, "_acquire_lock", return_value=False):
                 check(["foo"], 3)
-            seed.assert_not_called()
+            folder.assert_not_called()
             claim.assert_not_called()
             with mock.patch.dict(os.environ, {"TW_WORKER_RUN": "other"}):
                 self.failing(times=3)
@@ -984,7 +984,7 @@ class Grants1207(Rooted):
         roots = {twpaths._prefix(r) for r in wl.sandbox_roots(tree, run_dir)}
         excluded = {
             twpaths._prefix(twpaths._tempdir()),
-            twpaths._prefix(maps / ".tw-trees" / "_seed" / "readers"),
+            twpaths._prefix(maps / ".tw-trees" / "_build"),
             twpaths._prefix(twpaths.wasm_store()),
             twpaths._prefix(tree),
         }

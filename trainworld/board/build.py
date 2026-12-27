@@ -525,7 +525,7 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
     open_trees = {
         w["name"].lower(): w["name"]
         for w in (worktrees_list or [])
-        if w.get("name") and not w.get("main") and w["name"] != "_seed"
+        if w.get("name") and not w.get("main")
     }
 
     items = []

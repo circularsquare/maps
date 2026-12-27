@@ -24,7 +24,6 @@
 //   node trainworld/checks/agent-tree.mjs hold <name> "<why>" [--minutes 120]   merge window: other trees' landings wait until <name> lands
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
-//   node trainworld/checks/agent-tree.mjs warm-seed [--force] [--bg] [--dry-run]   refreshes .tw-trees/_seed/target for master's sim/ when stale (60 GB disk guard)
 //   node trainworld/checks/agent-tree.mjs park [--dry-run]   without a worker, removes clean closed trees and parks sim/target after 1 h idle
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]   refuses without --force while a worker runs in the tree
 //        (or the run folders can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
@@ -115,156 +114,6 @@ const gitLoud = (cwd, ...args) => run('git', ['-C', cwd, ...args]);
 // GIT_EDITOR takes precedence over `-c core.editor`, so callers with GIT_EDITOR=false would otherwise fail rebase/merge continues.
 const noEditorEnv = () => ({ ...process.env, GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true' });
 const fail = (msg) => { if (LOG) throw new Error(msg); console.error(msg); process.exit(1); };
-
-// agent_cargo.py copies the seed on first build. Sharing a target would let Cargo mistake another
-// tree's build for this one's (same crate hash, older source mtimes). Swaps must wait for copy readers.
-const seedRoot = path.join(trees, '_seed');
-const seedDir = path.join(seedRoot, 'target');
-const stamp = path.join(seedRoot, 'stamp');
-const seedLock = path.join(seedRoot, 'seed.lock');
-const seedReadersDir = path.join(seedRoot, 'readers');
-const SEED_MAX_AGE_H = 12;
-const SEED_LOCK_STALE_MS = 45 * 60e3;
-const SEED_READER_STALE_MS = 30 * 60e3;
-
-function readSeedStamp() {
-  try {
-    const raw = fs.readFileSync(stamp, 'utf8').trim();
-    if (!raw) return null;
-    try {
-      const j = JSON.parse(raw);
-      if (j && typeof j === 'object') return j;
-    } catch { /* legacy plain-text stamp */ }
-    return { sim: null, from: raw };
-  } catch { return null; }
-}
-function seedFresh(ref = 'master') {
-  const masterSim = simAt(maps, ref);
-  if (!masterSim || !fs.existsSync(path.join(seedDir, 'agent'))) return false;
-  const st = readSeedStamp();
-  return Boolean(st && st.sim && st.sim === masterSim);
-}
-function seedLockLive() {
-  let j = null, mtime;
-  try { j = JSON.parse(fs.readFileSync(seedLock, 'utf8')); } catch { /* being written */ }
-  try { mtime = fs.statSync(seedLock).mtimeMs; } catch { return false; }
-  const age = Date.now() - mtime;
-  if (!j) return age < 10e3;
-  if (j.pid && age < SEED_LOCK_STALE_MS && pidAlive(j.pid, mtime / 1000)) return true;
-  try { fs.rmSync(seedLock, { force: true }); } catch { /* gone */ }
-  return false;
-}
-function acquireSeedLock(action, waitMs = 10e3) {
-  fs.mkdirSync(seedRoot, { recursive: true });
-  const deadline = Date.now() + waitMs;
-  const body = JSON.stringify({ pid: process.pid, since: new Date().toISOString(), action });
-  for (;;) {
-    try { fs.writeFileSync(seedLock, body, { flag: 'wx' }); return true; } catch (e) { if (e.code !== 'EEXIST') throw e; }
-    if (!seedLockLive()) continue;
-    if (Date.now() >= deadline) return false;
-    sleepMs(500);
-  }
-}
-function releaseSeedLock() {
-  try {
-    const j = JSON.parse(fs.readFileSync(seedLock, 'utf8'));
-    if (j && j.pid === process.pid) fs.rmSync(seedLock, { force: true });
-  } catch { /* gone */ }
-}
-function waitSeedReaders(waitMs = 30e3) {
-  const deadline = Date.now() + waitMs;
-  for (;;) {
-    let names = [];
-    try { names = fs.readdirSync(seedReadersDir).filter((n) => n.endsWith('.json')); } catch { return true; }
-    let live = 0;
-    for (const n of names) {
-      const p = path.join(seedReadersDir, n);
-      let j = null, mtime;
-      try { j = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { /* being written */ }
-      try { mtime = fs.statSync(p).mtimeMs; } catch { continue; }
-      const age = Date.now() - mtime;
-      if (!j) { if (age < 10e3) live++; continue; }
-      if (j.pid && age < SEED_READER_STALE_MS && pidAlive(j.pid, mtime / 1000)) live++;
-      else { try { fs.rmSync(p, { force: true }); } catch { /* gone */ } }
-    }
-    if (!live) return true;
-    if (Date.now() >= deadline) return false;
-    sleepMs(500);
-  }
-}
-function cleanupOldSeeds() {
-  let names = [];
-  try { names = fs.readdirSync(seedRoot).filter((n) => n.startsWith('target.old-')); } catch { return; }
-  for (const n of names) { try { fs.rmSync(path.join(seedRoot, n), { recursive: true, force: true }); } catch { /* best effort */ } }
-}
-function keepSeed(dir) {
-  const tgt = path.join(dir, 'trainworld', 'sim', 'target');
-  const hasAgent = fs.existsSync(path.join(tgt, 'agent'));
-  if (!hasAgent) return;
-  const hasWasm = fs.existsSync(path.join(tgt, 'wasm32-unknown-unknown', 'agent'));
-  try {
-    const masterSim = simAt(maps, 'master');
-    const treeSim = simAt(dir, 'HEAD');
-    const st = readSeedStamp();
-    const haveSeed = fs.existsSync(path.join(seedDir, 'agent'));
-    const seedIsMaster = Boolean(haveSeed && masterSim && st?.sim === masterSim);
-    const treeIsMaster = Boolean(masterSim && treeSim === masterSim);
-    const stampFreshAge = fs.existsSync(stamp) && (Date.now() - fs.statSync(stamp).mtimeMs < SEED_MAX_AGE_H * 3600e3);
-    if (haveSeed) {
-      if (seedIsMaster && (!treeIsMaster || stampFreshAge)) return;
-      if (!seedIsMaster && !treeIsMaster && stampFreshAge) return;
-    }
-    if (!acquireSeedLock('keepSeed', 10e3)) {
-      warn('could not update the Rust warm cache: seed.lock is held by another refresh');
-      return;
-    }
-    let oldDir = null;
-    try {
-      if (!waitSeedReaders(30e3)) {
-        warn('could not update the Rust warm cache: another build is still copying _seed/target');
-        return;
-      }
-      cleanupOldSeeds();
-      let movedOld = false;
-      if (fs.existsSync(seedDir)) {
-        oldDir = path.join(seedRoot, `target.old-${process.pid}-${Date.now()}`);
-        fs.renameSync(seedDir, oldDir);
-        movedOld = true;
-      }
-      try {
-        fs.renameSync(tgt, seedDir);
-      } catch (e) {
-        if (movedOld) { try { fs.renameSync(oldDir, seedDir); } catch { /* best effort */ } }
-        throw e;
-      }
-      if (!hasWasm && movedOld && fs.existsSync(path.join(oldDir, 'wasm32-unknown-unknown', 'agent'))) {
-        try { fs.renameSync(path.join(oldDir, 'wasm32-unknown-unknown'), path.join(seedDir, 'wasm32-unknown-unknown')); } catch { /* best effort */ }
-      }
-      try { fs.rmSync(path.join(seedDir, 'debug'), { recursive: true, force: true }); } catch { /* best effort */ }
-      const meta = {
-        sim: treeSim,
-        commit: git(dir, 'rev-parse', '--short', 'HEAD'),
-        at: new Date().toISOString(),
-        from: path.basename(dir),
-      };
-      fs.writeFileSync(`${stamp}.part`, `${JSON.stringify(meta, null, 2)}\n`);
-      fs.renameSync(`${stamp}.part`, stamp);
-      say(`kept ${path.basename(dir)}'s Rust target as the warm cache for new trees (${meta.commit})`);
-    } finally {
-      releaseSeedLock();
-    }
-    if (oldDir) { try { fs.rmSync(oldDir, { recursive: true, force: true }); } catch { /* best effort */ } }
-  } catch (e) { warn(`could not keep the Rust cache: ${e.message.split('\n')[0]}`); }
-}
-function maybeWarmSeed() {
-  if (seedFresh('master')) return;
-  const cargoPy = path.join(maps, 'trainworld', 'tools', 'agent_cargo.py');
-  if (!fs.existsSync(cargoPy)) return;
-  const r = spawnSync(pythonExe(), [cargoPy, 'warm-seed', '--bg'], { cwd: maps, encoding: 'utf8', windowsHide: true });
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
-  if (r.status !== 0) warn(`warm-seed trigger failed (exit ${r.status}): ${out}`);
-  else if (out) say(`warm-seed: ${out}`);
-}
 
 // T-4672: a tree is a sparse checkout: trainworld/ (all the code and docs an agent works in) and .claude/ (hooks, skills), plus the
 // files at the root (cores.py, CLAUDE.md ...), which cone mode always keeps. The other map projects, about 1.5 GB of the 1.6 GB
@@ -643,7 +492,6 @@ function removeTree(dir, branch, { force = false } = {}) {
     }
     gitLoud(maps, 'worktree', 'prune');
   }
-  if (fs.existsSync(path.join(dir, '.git'))) keepSeed(dir);
   if (fs.existsSync(dir)) {
     unlinkJunctions(dir);
     try { gitLoud(maps, 'worktree', 'remove', '--force', dir); } catch (e) {
@@ -1753,7 +1601,6 @@ async function finishRound(specs, listProcesses) {
     if (done.includes(s)) drop(s);
   });
   if (!failures.length) {
-    if (!dry && wasm.todo) maybeWarmSeed();
     if (!dry) console.log(`log: ${LOG}${warned ? ` (${warned} warning(s) in it)` : ''}`);
     else console.log(`dry run: nothing changed${warned ? `; ${warned} warning(s) above` : ''}`);
     return;
@@ -1843,7 +1690,7 @@ if (cmd === 'commit') {
     ? "WARNING: the main tree's WASM is being rebuilt after a sim/ landing, so the tree's copy may be part old: run agent_cargo.py wasm in it before a game run"
     : "WARNING: the main tree's WASM is older than master's sim/ (a landing's rebuild failed: node trainworld/checks/agent-tree.mjs wasm), and so is the tree's copy: run agent_cargo.py wasm in it before a game run");
   console.log(`\n${dir}\nbranch ${branch} from ${git(dir, 'rev-parse', '--short', 'HEAD')}`);
-  console.log("Sparse checkout: trainworld/ and .claude/ (other folders at the maps root are not in the tree). Rust builds into the tree's own trainworld/sim/target; its first agent_cargo.py run copies the warm cache in (T-4672).");
+  console.log("Sparse checkout: trainworld/ and .claude/ (other folders at the maps root are not in the tree). agent_cargo.py builds Rust in a folder the trees share in turns, .tw-trees/_build/1 to 6.");
   warnGameJson(dir, 'new', copied);
 } else if (cmd === 'list') {
   const json = [name, ...rest].includes('--json');
@@ -1913,7 +1760,6 @@ if (cmd === 'commit') {
   afterLanding();
   if (commit) {
     if (RUST_AFTER) try { console.log(testMaster(dir, commit, { run, tell })); } catch (e) { fail(e.message); }
-    maybeWarmSeed();
   }
 } else if (cmd === 'rebase') {
   const { dir } = treeOf(name);
@@ -1975,12 +1821,6 @@ if (cmd === 'commit') {
   // T-4881: after a failed rebuild, or one by hand (npm run wasm leaves built.json behind); queued like a landing's
   oweWasm();
   try { console.log(`the main tree's WASM: ${payWasm()}`); } catch (e) { fail(`the main tree's WASM rebuild failed: ${e.message.split('\n')[0]}`); }
-} else if (cmd === 'warm-seed') {
-  const localCargo = path.join(here, 'trainworld', 'tools', 'agent_cargo.py');
-  const cargoPy = fs.existsSync(localCargo) ? localCargo : path.join(maps, 'trainworld', 'tools', 'agent_cargo.py');
-  const pass = [name, ...rest].filter((x) => x !== undefined);
-  const r = spawnSync(pythonExe(), [cargoPy, 'warm-seed', ...pass], { cwd: maps, stdio: 'inherit', windowsHide: true });
-  process.exit(r.status ?? 1);
 } else if (cmd === 'park') {
   const closed = closedTrees(path.join(maps, 'trainworld/notes/launches.jsonl'), isArchived);
   parkTrees({ trees, live: liveTreeNames(null, '--park'), lock: liveHolder, dry: [name, ...rest].includes('--dry-run'), fail, closed, remove: removeNamed });

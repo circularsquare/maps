@@ -31,7 +31,6 @@ _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 sys.path.append(str(Path(_TOOLS_DIR).parent / "pipeline"))
-from agent_cargo import touch_crate_roots  # noqa: E402
 from progress import Progress  # noqa: E402
 import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
@@ -226,6 +225,13 @@ def seed_target(src, dest):
         # A partial copy would be trusted next time.
         shutil.rmtree(dest, ignore_errors=True)
         print(f"could not seed {dest} ({str(e)[:200]}); building it cold")
+
+
+def touch_crate_roots(sim):
+    """Makes cargo run build.rs and compile the sim crate again: it compares timestamps only, so output copied from another
+    tree passes for this one's when this tree's sources are older."""
+    for root in ("build.rs", "src/lib.rs"):
+        os.utime(os.path.join(sim, root))
 
 
 def compile_modules(app, track_dir, demand_dir, granted):

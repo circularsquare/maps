@@ -236,16 +236,15 @@ def writable():
     file's does not, so the .tmp and .lock beside it pass too. None for anywhere.
       - a test process (in_test(), or a test root set, which children inherit): the temp folder only;
       - a worker run: the temp folder, its tree and agent_cargo's files in the tree's git dir, its scratch folder, the runner's flag files, the
-        cores ledger, WASM store and the warm seed's lock and reader marks (agent_cargo.py);
+        cores ledger, WASM store and the shared Rust build folders (agent_cargo.py);
       - anything else (the orchestrator, the pipeline, the board): None."""
     if os.environ.get(OVERRIDE) or in_test():
         return [_prefix(_tempdir())]
     if not worker_run():
         return None
     temp = [_prefix(_tempdir())]
-    seed = maps() / ".tw-trees" / "_seed"
-    files = [*ledgers().values(), seed / "seed.lock", *filter(None, map(os.environ.get, WORKER_FLAGS))]
-    out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(seed / "readers"), _prefix(wasm_store())]
+    files = [*ledgers().values(), *filter(None, map(os.environ.get, WORKER_FLAGS))]
+    out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(maps() / ".tw-trees" / "_build"), _prefix(wasm_store())]
     tree = worker_tree()
     if tree:
         out += [_prefix(tree), _prefix(scratch(tree))] + [_prefix(git_dir(Path(tree)) / f, folder=False) for f in GIT_DIR_FILES]

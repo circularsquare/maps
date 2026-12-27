@@ -215,23 +215,6 @@ def _remove(path, info):
         remove()
 
 
-def _seed_available(lock, readers, dry_run, stack):
-    for marker in (lock, readers):
-        try:
-            _inspect(marker)
-        except FileNotFoundError:
-            pass
-    # Both passes leave ambiguous markers alone. A live pass still needs
-    # exclusive ownership before checking readers, even after this preview.
-    if agent_cargo._lock_live(lock, agent_cargo.LOCK_STALE_SEC, read_only=True):
-        return False
-    if not dry_run:
-        if not agent_cargo._acquire_lock(lock, "prune"):
-            return False
-        stack.callback(agent_cargo._release_lock, lock)
-    return not agent_cargo._live_readers(readers, read_only=True)
-
-
 def _scratch_references(tw):
     """({name: source} from open work, {name: source} from code and docs, the task headings)."""
     import tasks
@@ -378,7 +361,7 @@ class _Prune:
                         _remove(item, info)
                         started = True
                     if stat.S_ISREG(info.st_mode):
-                        # Seed copies share files. Count only the last link.
+                        # rustc links kept files between its sessions. Count only the last link.
                         if info.st_nlink > 1:
                             key = info.st_dev, info.st_ino
                             links[key] += 1
@@ -592,19 +575,22 @@ class _Prune:
             self.skip(repo, exc)
 
     def rust(self, root, cutoff):
-        trees, _, seed, _, lock, _, readers = map(Path, agent_cargo.seed_paths(root))
+        trees = root / ".tw-trees"
         targets = [tree / "trainworld/sim/target" for tree in [root, *self.children(trees)]]
         with ExitStack() as stack:
-            if self.children(seed):
+            for folder in self.children(trees / "_build"):
+                if not folder.name.isdigit():   # its link to artifacts/
+                    continue
                 try:
-                    if _seed_available(lock, readers, self.dry_run, stack):
-                        targets.append(seed)
-                    else:
-                        self.skip(seed, "seed lock or readers")
+                    lock = agent_cargo.lock_build(folder)
                 except OSError as exc:
-                    self.skip(seed, exc)
-                if seed not in targets:
-                    stack.close()
+                    self.skip(folder, exc)
+                    continue
+                if lock:
+                    stack.enter_context(lock)
+                    targets.append(folder / "target")
+                else:
+                    self.skip(folder, "a build is using it")
             hashes = defaultdict(list)
             for target in targets:
                 for top in self.children(target):

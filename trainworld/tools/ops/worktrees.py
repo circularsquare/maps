@@ -10,7 +10,7 @@ import subprocess
 import time
 
 STALE_HOURS = 24
-ALWAYS_SKIP = frozenset({"_seed"})
+ALWAYS_SKIP = frozenset({"_build"})
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 

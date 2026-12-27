@@ -25,7 +25,7 @@ class PruneTest(unittest.TestCase):
         self.temp = self.root / "temp"
         self.maps = self.root / "maps"
         self.cli = self.home / ".gemini/antigravity-cli"
-        self.seed = self.maps / ".tw-trees/_seed"
+        self.build = self.maps / ".tw-trees/_build/1"
         self.now = 1700000000
 
     def file(self, path, days=8):
@@ -399,7 +399,7 @@ class PruneTest(unittest.TestCase):
         self.assertFalse(other.exists())
 
     def test_newest_file_across_native_and_cross_targets_wins_despite_new_folder_times(self):
-        roots = [self.seed / "target/agent", self.maps / "trainworld/sim/target/debug",
+        roots = [self.build / "target/agent", self.maps / "trainworld/sim/target/debug",
                  self.maps / ".tw-trees/t1/trainworld/sim/target/wasm32-unknown-unknown/agent"]
         old = [self.file(root / "incremental/old/hash/session", 4) for root in roots]
         kept = [self.file(root / "incremental/warm/hash/session", 4) for root in roots]
@@ -412,7 +412,6 @@ class PruneTest(unittest.TestCase):
         self.assertEqual(self.prune(), (3, 9, 3))
         self.assertTrue(all(path.exists() for path in kept))
         self.assertFalse(any(path.parent.parent.exists() for path in old))
-        self.assertFalse((self.seed / "seed.lock").exists())
 
     def test_empty_directories_need_age_even_before_first_file(self):
         roots = [self.cli / "brain", self.home / ".claude/projects", self.temp / "claude",
@@ -425,7 +424,7 @@ class PruneTest(unittest.TestCase):
             os.utime(folder, (0, 0))
         (recent[0] / "child").mkdir()
         os.utime(recent[0] / "child", (0, 0))
-        recent.append(self.file(self.seed / "target/debug/incremental/abc/old"))
+        recent.append(self.file(self.build / "target/debug/incremental/abc/old"))
         with redirect_stdout(io.StringIO()):
             preview = self.prune(dry_run=True)
         self.assertEqual(preview, (len(old), 0, len(recent)))
@@ -433,65 +432,25 @@ class PruneTest(unittest.TestCase):
         self.assertTrue(all(path.exists() for path in recent))
         self.assertFalse(any(path.exists() for path in old))
 
-    def test_preview_observes_stale_markers_without_removing_them(self):
-        old = self.file(self.seed / "target/agent/incremental/old/data")
-        warm = self.file(self.maps / "trainworld/sim/target/debug/incremental/warm/data")
-        self.file(self.seed / "target/agent/incremental/warm/data", 1)
-        lock = self.seed / "seed.lock"
-        reader = self.seed / "readers/123.json"
-        reader.parent.mkdir()
-        for path in (lock, reader):
-            path.write_text('{"pid": 123}', encoding="utf-8")
-        with mock.patch.object(disk.agent_cargo, "_pid_alive", return_value=False):
-            with redirect_stdout(io.StringIO()) as output:
-                preview = self.prune(dry_run=True)
-            self.assertEqual(preview, (1, 3, 2))
-            self.assertIn(f"delete {old.parent}", output.getvalue())
-            self.assertTrue(lock.exists() and reader.exists() and old.exists())
-            self.assertEqual(self.prune(), preview)
-        self.assertTrue(warm.exists())
-        self.assertFalse(old.exists() or lock.exists())
+    def test_a_build_folder_is_pruned_only_under_its_lock(self):
+        old = self.file(self.build / "target/agent/incremental/old/data")
+        other = self.file(self.build.with_name("2") / "target/agent/incremental/other/data")
+        with disk.agent_cargo.lock_build(str(self.build)):
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(self.prune(dry_run=True), (1, 3, 1))
+            self.assertEqual(self.prune(), (1, 3, 1))
+        self.assertTrue(old.exists() and not other.exists())
+        self.build.with_name("artifacts").mkdir()
+        remove = disk._remove
 
-    def test_live_or_unreadable_markers_protect_seed_in_both_modes(self):
-        old = self.file(self.seed / "target/agent/incremental/old/data")
-        for marker in (self.seed / "seed.lock", self.seed / "readers/123.json"):
-            marker.parent.mkdir(exist_ok=True)
-            for body in ('{"pid": 123}', '{', '{}'):
-                marker.write_text(body, encoding="utf-8")
-                with mock.patch.object(disk.agent_cargo, "_pid_alive", return_value=True):
-                    with redirect_stdout(io.StringIO()):
-                        self.assertEqual(self.prune(dry_run=True), (0, 0, 1))
-                    self.assertEqual(self.prune(), (0, 0, 1))
-                self.assertTrue(old.exists() and marker.exists())
-            marker.unlink()
+        def under_lock(path, info):
+            self.assertIsNone(disk.agent_cargo.lock_build(str(self.build)))
+            remove(path, info)
 
-    def test_busy_seed(self):
-        file = self.file(self.seed / "target/agent/incremental/old/data")
-        lock = self.seed / "seed.lock"
-        with mock.patch.object(disk.agent_cargo, "_acquire_lock", return_value=False):
-            self.assertEqual(self.prune(), (0, 0, 1))
-
-        def readers(_, *, read_only):
-            self.assertTrue(lock.exists())
-            return [1]
-
-        main = self.maps / "trainworld/sim/target"
-        tree = self.maps / ".tw-trees/t1/trainworld/sim/target"
-        inspect = disk._inspect
-
-        def check_released(path):
-            if path in (main, tree):
-                self.assertFalse(lock.exists())
-            return inspect(path)
-
-        for result in (readers, PermissionError("cannot list readers")):
-            other = [self.file(root / "debug/incremental/old/data") for root in (main, tree)]
-            with mock.patch.object(disk.agent_cargo, "_live_readers", side_effect=result), \
-                    mock.patch.object(disk, "_inspect", check_released):
-                self.assertEqual(self.prune(), (2, 6, 1))
-            self.assertFalse(any(path.exists() for path in other))
-        self.assertTrue(file.exists())
-        self.assertFalse(lock.exists())
+        with mock.patch.object(disk, "_remove", under_lock):
+            self.assertEqual(self.prune(), (1, 3, 0))
+        self.assertFalse(old.exists() or self.build.with_name("artifacts").joinpath("lock").exists())
+        disk.agent_cargo.lock_build(str(self.build)).close()
 
 
 if __name__ == "__main__":

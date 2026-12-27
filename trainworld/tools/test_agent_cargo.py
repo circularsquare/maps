@@ -3,6 +3,7 @@
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_agent_cargo.py
 """
+import contextlib
 import io
 import json
 import os
@@ -22,6 +23,12 @@ if str(TOOLS) not in sys.path:
 
 import agent_cargo  # noqa: E402
 import testroot  # noqa: E402
+
+
+def own_target():
+    """build_folder in the tree's own sim/target, whatever tree these tests run in."""
+    real = agent_cargo.build_folder
+    return mock.patch.object(agent_cargo, "build_folder", lambda shared=True: real(shared=False))
 
 
 class FigureClaimTests(unittest.TestCase):
@@ -52,7 +59,7 @@ class FigureClaimTests(unittest.TestCase):
             self.assertEqual(kwargs["env"]["TW_GAME_JSON"], "master-json")
             return 7
 
-        with mock.patch.object(agent_cargo, "seed_target"), \
+        with own_target(), \
                 mock.patch.object(agent_cargo, "master_game_json", return_value="master-json"), \
                 mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                 mock.patch.object(agent_cargo, "_find_lld_link", return_value=None), \
@@ -124,14 +131,14 @@ class TestPlanTests(unittest.TestCase):
             with self.subTest(args=args), self.assertRaisesRegex(ValueError, "--secs"):
                 parse(["--secs", *args])
 
-    def test_sandbox_refusal_precedes_seed_and_compile(self):
+    def test_sandbox_refusal_precedes_build_folder_and_compile(self):
         with mock.patch.dict(os.environ, {agent_cargo.twpaths.SANDBOXED_RUN: "1"}), \
              mock.patch.object(agent_cargo._cores(), "Locked", side_effect=SystemExit("ledger denied")), \
-             mock.patch.object(agent_cargo, "seed_target") as seed, \
+             mock.patch.object(agent_cargo, "build_folder") as folder, \
              mock.patch.object(agent_cargo, "compile_check") as compile_check:
             with self.assertRaisesRegex(SystemExit, "ledger denied"):
                 agent_cargo.main(["test", "t620", "--", "--ignored"])
-            seed.assert_not_called()
+            folder.assert_not_called()
             compile_check.assert_not_called()
 
     def test_parse_test_rejects_unsafe(self):
@@ -173,7 +180,7 @@ class TestPlanTests(unittest.TestCase):
             done = subprocess.CompletedProcess([], 0, stdout="test result: ok. 1 passed\n")
             try:
                 with mock.patch.object(agent_cargo, "claim", return_value=2), \
-                     mock.patch.object(agent_cargo, "seed_target"), \
+                     own_target(), \
                      mock.patch.object(agent_cargo.win_pin, "pin_self"), \
                      mock.patch.object(agent_cargo.win_pin, "tie"), \
                      mock.patch.object(agent_cargo.win_pin, "untie"), \
@@ -347,7 +354,7 @@ class TestPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agent_cargo, "SIM", tmp), \
                 mock.patch.object(agent_cargo.twpaths, "worker_run", return_value=""), \
                 mock.patch.object(agent_cargo.master_tests, "record"), \
-                mock.patch.object(agent_cargo, "claim") as claim, mock.patch.object(agent_cargo, "seed_target"), \
+                mock.patch.object(agent_cargo, "claim") as claim, own_target(), \
                 mock.patch.object(agent_cargo.win_pin, "pin_self"), mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                 mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
                 mock.patch.object(agent_cargo, "git_dir", return_value=None), \
@@ -379,7 +386,7 @@ class TestPlanTests(unittest.TestCase):
 
     def test_bin_tests_refused(self):
         """T-5802: compile_check refuses #[test] or #[cfg(test)] anywhere under src/bin/ before any cargo call."""
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agent_cargo, "SIM", tmp), \
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agent_cargo, "SIM", tmp), own_target(), \
                 mock.patch.object(agent_cargo, "git_dir", return_value=None), \
                 mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
                 mock.patch.object(agent_cargo, "stamp_matches", return_value=True), \
@@ -696,8 +703,8 @@ class TreeFlagTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent_cargo.resolve_tree_dir("missing", maps=tmp)
 
-            # Invalid names / traversal / _seed
-            for bad in ("", ".", "..", "_seed", "../x", "a/b", "a\\b", "bad name"):
+            # Invalid names / traversal / the build folders
+            for bad in ("", ".", "..", "_build", "../x", "a/b", "a\\b", "bad name"):
                 with self.assertRaises(ValueError):
                     agent_cargo.resolve_tree_dir(bad, maps=tmp)
 
@@ -867,7 +874,7 @@ class Lnk1120RetryTests(unittest.TestCase):
                      mock.patch.object(agent_cargo, "SIM", str(sim_dir)), \
                      mock.patch.object(agent_cargo, "APP", str(app_dir)), \
                      mock.patch.object(agent_cargo, "claim", return_value=2), \
-                     mock.patch.object(agent_cargo, "seed_target"), \
+                     own_target(), \
                      mock.patch.object(agent_cargo.win_pin, "pin_self"), \
                      mock.patch.object(agent_cargo.win_pin, "tie"), \
                      mock.patch.object(agent_cargo.win_pin, "untie"), \
@@ -941,50 +948,216 @@ class LldLinkTests(unittest.TestCase):
         self.assertEqual(env["PATH"].split(sep), [cargo_bin, "C:\\Tools\\Bin", "C:\\Windows\\System32"])
 
 
-class SeedCopyTests(unittest.TestCase):
-    def test_parts_never_include_debug(self):
-        names = [n for n, _ in agent_cargo.seed_parts(False)]
-        self.assertIn("agent", names)
-        self.assertNotIn("debug", names)
-        self.assertNotIn("wasm32-unknown-unknown", names)
-        self.assertIn("wasm32-unknown-unknown", [n for n, _ in agent_cargo.seed_parts(True)])
+class BuildFolders(unittest.TestCase):
+    """Trees a and b in a folder of their own, with `count` build folders."""
 
-    def test_links_only_files_rustc_replaces(self):
-        f = lambda p: agent_cargo.seed_file_action(p.split("/"))
-        session = "agent/incremental/trainworld_sim-x/s-abc-def/"
-        for p in ("agent/deps/libserde-1.rlib", "agent/deps/libserde-1.rmeta", session + "dep-graph.bin",
-                  session + "query-cache.bin", session + "work-products.bin", session + "0abc.o", session + "metadata.rmeta"):
-            self.assertEqual(f(p), "link", p)
-        # rewritten in place by cargo, a build script or rustc's ThinLTO step, or a per-tree lock: copied
-        for p in (session + "0abc.pre-lto.bc", session + "thin-lto-past-keys.bin", "agent/incremental/trainworld_sim-x/s-abc.lock",
-                  "agent/.fingerprint/serde-1/lib-serde", "agent/build/serde-1/output", "agent/build/x-1/out/a.o",
-                  "agent/deps/serde-1.d", "agent/deps/sim-1.exe", "agent/deps/sim-1.pdb", "agent/.cargo-lock"):
-            self.assertEqual(f(p), "copy", p)
-        self.assertEqual(f("agent/deps/trainworld_sim-1.0abc.1pytlo9.rcgu.o"), "skip")
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.trees = Path(temp.name).resolve() / ".tw-trees"
+        self.build = self.trees / "_build"
+        for name in "ab":
+            (self.trees / name / "trainworld" / "sim").mkdir(parents=True)
+        (self.trees.parent / "artifacts").mkdir()
+        for patch in (mock.patch.object(agent_cargo.win_pin, "tie"), mock.patch.object(agent_cargo.win_pin, "untie"),
+                      mock.patch.object(agent_cargo, "BUILD_FOLDERS", 1)):
+            patch.start()
+            self.addCleanup(patch.stop)
 
-    @unittest.skipUnless(shutil.which("robocopy"), "the warm copy needs robocopy")
-    def test_seeded_output_is_older_than_the_trees_crate_roots(self):
-        maps = testroot.make(self).parent
-        tree = maps / ".tw-trees" / "t1"
-        sim = tree / "trainworld" / "sim"
-        out = Path("agent", "build", "sim-1", "output")
-        seeded = maps / ".tw-trees" / "_seed" / "target" / out
-        roots = [sim / "build.rs", sim / "src" / "lib.rs"]
-        now = time.time()
-        for path, age_s in ((seeded, 1000), *((r, 2000) for r in roots)):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("x")
-            os.utime(path, (now - age_s, now - age_s))
-        with mock.patch.object(agent_cargo, "TREE", str(tree)), mock.patch.object(agent_cargo, "SIM", str(sim)), \
-             mock.patch.object(agent_cargo, "free_disk_gb", return_value=100.0), \
-             mock.patch.dict(os.environ), mock.patch("sys.stdout", new_callable=io.StringIO):
-            os.environ.pop("TW_NO_SEED", None)
-            agent_cargo.seed_target()
-        copied = (sim / "target" / out).stat().st_mtime
-        self.assertAlmostEqual(copied, now - 1000, delta=5)
-        for root in roots:
-            self.assertGreater(root.stat().st_mtime, copied, root)
+    @contextlib.contextmanager
+    def folder(self, name):
+        tree = self.trees / name
+        with mock.patch.object(agent_cargo, "TREE", str(tree)), \
+                mock.patch.object(agent_cargo, "SIM", str(tree / "trainworld" / "sim")), agent_cargo.build_folder() as place:
+            yield place
 
+
+@unittest.skipUnless(os.name == "nt", "the build folders are Windows junctions")
+class BuildFolderTests(BuildFolders):
+    def test_two_trees_never_share_a_folder(self):
+        with mock.patch.object(agent_cargo, "BUILD_FOLDERS", 2):
+            with self.folder("a") as a, self.folder("b") as b:
+                self.assertNotEqual(a.target, b.target)
+                for place, name in ((a, "a"), (b, "b")):
+                    self.assertTrue(os.path.samefile(place.tree, self.trees / name))
+                self.assertIsNone(agent_cargo._take_folder(str(self.build), "c"))
+            with mock.patch.object(agent_cargo, "_switch") as switch:   # each finds its own again, unswitched
+                with self.folder("b") as again, self.folder("a") as other:
+                    self.assertEqual((again, other), (b, a))
+                switch.assert_not_called()
+
+    def test_the_path_from_sim_to_artifacts_is_a_trees(self):
+        (self.trees.parent / "artifacts" / "x.save").write_text("x")
+        for name in "ab":
+            with self.folder(name) as place:
+                self.assertTrue(os.path.exists(place.sim + "/../../../../artifacts/x.save"))
+
+    def test_a_killed_holder_frees_its_folder(self):
+        (self.build / "1").mkdir(parents=True)
+        code = ("import sys, time; sys.path[:0] = sys.argv[1:3]; import agent_cargo; "
+                "lock = agent_cargo.lock_build(sys.argv[3]); print(bool(lock), flush=True); time.sleep(60)")
+        with subprocess.Popen([sys.executable, "-c", code, str(TOOLS), str(TOOLS.parents[1]), str(self.build / "1")],
+                              stdout=subprocess.PIPE, text=True, creationflags=agent_cargo.CREATE_NO_WINDOW) as holder:
+            try:
+                self.assertEqual(holder.stdout.readline().strip(), "True")
+                self.assertIsNone(agent_cargo._take_folder(str(self.build), "a"))
+            finally:
+                # the venv's python.exe is a launcher; its child holds the lock and dies with it
+                holder.kill()
+        with self.folder("a"):
+            pass
+
+    def test_a_tree_looking_for_a_folder_never_stops_a_switch(self):
+        with self.folder("a"):
+            pass
+        with open(self.build / "1" / "last"), self.folder("b") as place:
+            self.assertTrue(os.path.samefile(place.tree, self.trees / "b"))
+        with mock.patch.object(agent_cargo, "open", side_effect=PermissionError, create=True):
+            self.assertFalse(agent_cargo._built_last(str(self.build / "1"), "b"))
+
+    def test_an_interrupted_build_keeps_its_folder_and_programs_tied_until_it_ends(self):
+        code = ("import subprocess, sys; sys.path[:0] = sys.argv[1:3]; import agent_cargo as ac\n"
+                "ac.set_tree(sys.argv[3]); ac.BUILD_FOLDERS = 1; ac.win_pin.untie = lambda: print('untied', flush=True)\n"
+                "try:\n"
+                "    with ac.build_folder():\n"
+                "        child = subprocess.Popen(['ping', '-n', '30', '127.0.0.1'], stdout=subprocess.DEVNULL, creationflags=ac.CREATE_NO_WINDOW)\n"
+                "        print(child.pid, flush=True)\n"
+                "        raise KeyboardInterrupt\n"
+                "except KeyboardInterrupt:\n"
+                "    print('interrupted', flush=True)\n"
+                "    sys.stdin.read()\n")
+        with subprocess.Popen([sys.executable, "-c", code, str(TOOLS), str(TOOLS.parents[1]), str(self.trees / "a")],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                              creationflags=agent_cargo.CREATE_NO_WINDOW) as holder:
+            pid = int(holder.stdout.readline())
+            said = holder.stdout.readline()
+            early = agent_cargo.lock_build(str(self.build / "1"))
+            if early:
+                early.close()
+        self.assertEqual((said, early), ("interrupted\n", None))
+        until = time.monotonic() + 1   # Windows may end the ping a few ms after its parent
+        while (running := agent_cargo.win_pin._process_image_name(pid)) and time.monotonic() < until:
+            pass
+        self.assertIsNone(running)
+        agent_cargo.lock_build(str(self.build / "1")).close()
+
+    def test_a_junction_to_a_removed_tree_is_replaced_and_the_tree_behind_it_left_alone(self):
+        kept = self.trees / "b" / "trainworld" / "sim" / "kept"
+        kept.write_text("x")
+        with self.folder("a"):
+            pass
+        shutil.rmtree(self.trees / "a")
+        for name in "ba":
+            (self.trees / name).mkdir(exist_ok=True)
+            with self.folder(name) as place:
+                self.assertTrue(os.path.samefile(place.tree, self.trees / name))
+        self.assertTrue(kept.exists())
+
+    def test_the_compile_check_gives_its_folder_back_before_the_claim(self):
+        testroot.make(self)
+        seen = []
+
+        def call(cmd, **kwargs):
+            seen.append(Path(kwargs["cwd"]))
+            self.assertIsNone(agent_cargo.lock_build(str(self.build / "1")))
+            return 0
+
+        def claim(*args, **kwargs):
+            agent_cargo.lock_build(str(self.build / "1")).close()
+            raise SystemExit("claimed")
+
+        tree = self.trees / "a"
+        with mock.patch.object(agent_cargo, "TREE", str(tree)), \
+                mock.patch.object(agent_cargo, "SIM", str(tree / "trainworld" / "sim")), \
+                mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]), \
+                mock.patch.object(agent_cargo, "sim_tree", return_value=None), \
+                mock.patch.object(agent_cargo, "git_dir", return_value=None), \
+                mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
+                mock.patch.object(agent_cargo.subprocess, "call", call), \
+                mock.patch.object(agent_cargo, "claim", claim), self.assertRaisesRegex(SystemExit, "claimed"):
+            agent_cargo._run("test", ["--full"])
+        self.assertEqual(seen, [self.build / "1" / "tree" / "trainworld" / "sim"] * len(agent_cargo.CHECKS))
+
+
+@unittest.skipUnless(os.name == "nt" and shutil.which("cargo", path=agent_cargo._cargo_env(1)["PATH"]), "needs cargo on Windows")
+class BuildFolderCargoTest(BuildFolders):
+    """Real cargo on a small crate: a wrong program would be silent. The second tree's files are older than the first's build."""
+
+    def setUp(self):
+        super().setUp()
+        self.log = self.trees / "cwd.log"
+        self.wrapper = self.trees / "wrapper.cmd"
+        self.wrapper.write_text(f'@cd>>"{self.log}"\n@%*\n')
+        for name in "ab":
+            sim = self.trees / name / "trainworld" / "sim"
+            files = {"Cargo.toml": '[package]\nname = "trainworld-sim"\nversion = "0.1.0"\nedition = "2021"\n',
+                     "src/main.rs": "mod one;\nmod two;\nmod word;\n"
+                                    'fn main() { println!("{} {} {}", one::f(3), two::f(4), word::word()); }\n',
+                     "src/one.rs": "#[inline(never)]\npub fn f(n: u32) -> String { format!(\"{n:?}\") }\n",
+                     "src/two.rs": "#[inline(never)]\npub fn f(n: u32) -> u32 { (0..n).sum() }\n",
+                     "src/word.rs": f'pub fn word() -> &\'static str {{ "tree-{name}" }}\n'}
+            for rel, text in files.items():
+                path = sim / rel
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(text)
+                if name == "b":
+                    os.utime(path, (1e9, 1e9))
+
+    def built(self, name):
+        with self.folder(name) as place:
+            env = dict(agent_cargo._cargo_env(2, place.target), RUSTC_WRAPPER=str(self.wrapper))
+            run = subprocess.run([agent_cargo.cargo_exe(env), "run", "--offline"], cwd=place.sim, env=env, capture_output=True,
+                                 text=True, creationflags=agent_cargo.CREATE_NO_WINDOW)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            return run.stdout.split()[-1]
+
+    def test_the_second_tree_keeps_saved_work_and_runs_its_own_program(self):
+        self.assertEqual(self.built("a"), "tree-a")
+        first = set(self.build.glob("1/target/debug/incremental/*/s-*"))
+        self.assertEqual(self.built("b"), "tree-b")
+        sim = self.build / "1" / "tree" / "trainworld" / "sim"
+        self.assertEqual({Path(line) for line in self.log.read_text().splitlines()}, {sim})
+        objects = [o for s in set(self.build.glob("1/target/debug/incremental/*/s-*")) - first for o in s.glob("*.o")]
+        self.assertTrue(any(o.stat().st_nlink > 1 for o in objects), f"no saved work kept of {len(objects)} files")
+
+    def test_a_switch_cut_short_anywhere_is_done_again(self):
+        import _winapi
+
+        def after(owner, name):
+            real = getattr(owner, name)
+
+            def cut(*args, **kwargs):
+                real(*args, **kwargs)
+                raise KeyboardInterrupt
+            return mock.patch.object(owner, name, cut)
+
+        def write(number):
+            """Cuts at the switch's first write of `last` (once emptied) or its second (not yet written)."""
+            writes = []
+
+            def cut(path, mode="r", **kwargs):
+                if mode == "w":
+                    writes.append(path)
+                    if len(writes) == number:
+                        if number == 1:
+                            open(path, mode).close()
+                        raise KeyboardInterrupt
+                return open(path, mode, **kwargs)
+            return mock.patch.object(agent_cargo, "open", cut, create=True)
+
+        cuts = {"last emptied": write(1), "junction removed": after(os, "rmdir"),
+                "junction made": after(_winapi, "CreateJunction"),
+                "one fingerprint gone": after(shutil, "rmtree"),
+                "all but last": write(2)}
+        for step, cut in cuts.items():
+            with self.subTest(step):
+                self.assertEqual(self.built("a"), "tree-a")
+                with cut, self.assertRaises(KeyboardInterrupt), self.folder("b"):
+                    pass
+                self.assertEqual(self.built("b"), "tree-b")
+
+
+class PassthroughTests(unittest.TestCase):
     def test_passthrough_adds_agent_profile(self):
         f = agent_cargo.cargo_passthrough_args
         self.assertEqual(f(["build", "--lib"]), ["build", "--profile", "agent", "--lib"])
@@ -1021,14 +1194,14 @@ class WorkerCargoTests(unittest.TestCase):
         testroot.make(self)
         with mock.patch.object(agent_cargo.twpaths, "worker_run", return_value="run-a"), \
              mock.patch.object(agent_cargo.twpaths, "worker_tree", return_value=agent_cargo.FILE_TREE), \
-             mock.patch.object(agent_cargo, "claim") as claim, mock.patch.object(agent_cargo, "seed_target") as seed, \
+             mock.patch.object(agent_cargo, "claim") as claim, mock.patch.object(agent_cargo, "build_folder") as folder, \
              mock.patch.object(agent_cargo.win_pin, "pin_self"), mock.patch("sys.stderr", new_callable=io.StringIO):
-            for argv in (["warm-seed", "--dry-run"], ["cargo", "run"], ["cargo"], ["check", "--target-dir", "x"]):
+            for argv in (["cargo", "run"], ["cargo"], ["check", "--target-dir", "x"]):
                 with self.assertRaises(SystemExit) as ex:
                     agent_cargo.main(argv)
                 self.assertEqual(ex.exception.code, 2, argv)
             claim.assert_not_called()
-            seed.assert_not_called()
+            folder.assert_not_called()
         self.assertEqual(agent_cargo.worker_main_refusal("test", [], agent_cargo.FILE_TREE), None)
         with mock.patch.object(agent_cargo.twpaths, "worker_tree", return_value=agent_cargo.FILE_TREE):
             self.assertIn("own tree", agent_cargo.worker_main_refusal("test", [], os.path.dirname(agent_cargo.FILE_TREE)))
@@ -1053,13 +1226,11 @@ class LockOwnerTests(unittest.TestCase):
                 marker.write_text(json.dumps({"pid": os.getpid()}), encoding="utf-8")
                 return open(*args, **kw)
 
-            for live in (lambda: agent_cargo._lock_live(str(marker), agent_cargo.LOCK_STALE_SEC),
-                         lambda: agent_cargo._live_readers(d) == [os.getpid()]):
-                marker.write_text(json.dumps({"pid": 99999999}), encoding="utf-8")
-                os.utime(marker, (1000, 1000))
-                with mock.patch.object(agent_cargo, "open", replaced, create=True):
-                    self.assertTrue(live())
-                self.assertTrue(marker.exists())
+            marker.write_text(json.dumps({"pid": 99999999}), encoding="utf-8")
+            os.utime(marker, (1000, 1000))
+            with mock.patch.object(agent_cargo, "open", replaced, create=True):
+                self.assertTrue(agent_cargo._lock_live(str(marker)))
+            self.assertTrue(marker.exists())
 
 
 if __name__ == "__main__":

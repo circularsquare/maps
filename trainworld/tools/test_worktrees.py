@@ -88,7 +88,7 @@ class ParsePorcelainTests(unittest.TestCase):
 
 
 class ScanTests(unittest.TestCase):
-    def test_skips_seed_kept_owned_and_fresh(self):
+    def test_skips_build_folders_kept_owned_and_fresh(self):
         now = 1_800_000_000.0
         old = now - 72 * 3600
         fresh = now - 2 * 3600
@@ -96,9 +96,9 @@ class ScanTests(unittest.TestCase):
             root = _make_maps(
                 tmp,
                 agents=[{"name": "worker-1", "tree": "owned-old"}],
-                handoff_text="- Trees kept: `_seed`, `busmerge-subzones` (`T-3993`, parked).\n",
+                handoff_text="- Trees kept: `busmerge-subzones` (`T-3993`, parked).\n",
             )
-            _mk_tree_dir(root, "_seed", old)
+            _mk_tree_dir(root, "_build", old)
             _mk_tree_dir(root, "busmerge-subzones", old)
             _mk_tree_dir(root, "owned-old", old)
             _mk_tree_dir(root, "fresh-unowned", fresh)

@@ -69,7 +69,6 @@ export function targetUse(dir, since = Infinity) {
 
 // Why a tree is not parked, or null when it is. `use` is targetUse(), `live` the live tree map, `lock` liveHolder().
 export function parkVerdict(name, use, live, lock, now = Date.now(), hours = PARK_HOURS) {
-  if (name === '_seed' || name === 'seed-copies') return 'seed';
   if (live.has(name.toLowerCase())) return live.get?.(name.toLowerCase()) || 'a worker runs in it';
   if (use && (use.recent || now - use.newest < hours * 3600e3)) return `target written in the last ${hours} h`;
   if (lock) return 'landing.lock is held, so nothing is parked now';
@@ -89,7 +88,7 @@ export function parkTrees({ trees, live, lock, dry, fail, closed, remove }) {
     if (!fs.lstatSync(path.join(dir, '.git'), { throwIfNoEntry: false })?.isFile()) continue;
     const keep = use => parkVerdict(name, use, live, lock(), now) ?? landingHold(dir);
     const guard = keep(null);
-    if (guard) { if (guard !== 'seed') console.log(`keep ${name}: ${guard}`); continue; }
+    if (guard) { console.log(`keep ${name}: ${guard}`); continue; }
     try {
       if (closed(name)) {
         const reason = remove(name, dry);

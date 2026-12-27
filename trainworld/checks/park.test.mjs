@@ -19,8 +19,6 @@ test('parkVerdict parks only an old target with no live agent and no landing', (
   assert.match(parkVerdict('a', { ...old, newest: now - H / 2 }, new Set(), null, now), /written in the last 1 h/);
   assert.match(parkVerdict('a', { ...old, recent: true }, new Set(), null, now), /written/);
   assert.match(parkVerdict('a', old, new Set(), { pid: 1 }, now), /landing\.lock/);
-  assert.equal(parkVerdict('_seed', old, new Set(), null, now), 'seed');
-  assert.equal(parkVerdict('seed-copies', old, new Set(), null, now), 'seed');
 });
 
 test('only the last launch can close a tree, and only with archived tasks', (t) => {
@@ -28,7 +26,7 @@ test('only the last launch can close a tree, and only with archived tasks', (t) 
   t.after(() => fs.rmSync(trees, { recursive: true, force: true }));
   const file = path.join(trees, 'launches.jsonl');
   const rows = [];
-  for (const tree of ['_seed', 'seed-copies', 'busy', 'open', 'empty', 'closed', 'dirty', 'broken', 'unknown']) {
+  for (const tree of ['busy', 'open', 'empty', 'closed', 'dirty', 'broken', 'unknown']) {
     fs.mkdirSync(path.join(trees, tree));
     fs.writeFileSync(path.join(trees, tree, '.git'), '');
     if (tree !== 'unknown') rows.push({ tree, tasks: ['T-1'] });
