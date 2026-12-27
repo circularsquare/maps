@@ -1633,7 +1633,7 @@ impl TrackApi {
 
     /// T-5416 §2.1: plan a click on `(station, side, place)` for line `id`: the line, the kind of edit, and whether the stop
     /// may have other places, which `left_out` then asks for (`put_stop`).
-    fn plan_click(&mut self, id: u32, station: u32, side: u8, place: u32, left_out: &[Runs]) -> Result<(LineData, EditKind, bool), PlatReach> {
+    pub(super) fn plan_click(&mut self, id: u32, station: u32, side: u8, place: u32, left_out: &[Runs]) -> Result<(LineData, EditKind, bool), PlatReach> {
         let Some(mut d) = self.w.net.line_data(id) else { return Err(PlatReach::NoRoute) };
         d.end_at_turns(&self.w.net);
         let d = d;
@@ -1744,10 +1744,13 @@ impl TrackApi {
             return Ok((with_runs(&d, [vec![RunStop::pinned(station, side, place_opt)], vec![]]), EditKind::Add, false));
         }
 
-        let quickest = |a: &Self, cands: &[LineData]| {
-            a.best_or_nearest(id, &d, cands, false, left_out).map(|(line, more)| (line, EditKind::Add, more)).ok_or(PlatReach::NoRoute)
-        };
         let new_stop = RunStop::pinned(station, side, place_opt);
+        // (places are left out only after one had a route)
+        let cut_off = left_out.is_empty() && self.w.net.cut_off(&d, &new_stop, Some(&Default::default()));
+        let quickest = |a: &Self, cands: &[LineData]| {
+            let pick = if cut_off { a.nearest_cut_off(id, &d, cands) } else { a.best_or_nearest(id, &d, cands, false, left_out) };
+            pick.map(|(line, more)| (line, EditKind::Add, more)).ok_or(PlatReach::NoRoute)
+        };
         if let Some(ring) = &ring {
             // Another platform of a station the line stops at goes in right before or after that stop.
             let n = ring.stops.len();
@@ -1782,24 +1785,19 @@ impl TrackApi {
                     })
                     .collect()
             };
+            let places = super::stop_places::StopPlaces::new(net, id, &d, station, &cx);
+            if cut_off {
+                return quickest(self, &places.all().flat_map(pinned).collect::<Vec<_>>());
+            }
             for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).into_iter().take(2) {
-                let base = match p {
-                    super::order_table::OneWayPlace::Mid(r) => r,
-                    super::order_table::OneWayPlace::End(front) => {
-                        let mut order = d.stops.clone();
-                        if front { order.insert(0, station); } else { order.push(station); }
-                        super::lines::slot_cand(net, id, &d, &order, &cx)
-                    }
-                };
-                if let Some(best) = self.pick_best_runs(id, &d, pinned(&base), left_out) {
+                if let Some(best) = self.pick_best_runs(id, &d, pinned(&p.runs(net, id, &d, station, &cx)), left_out) {
                     return Ok((best, EditKind::Add, true));
                 }
             }
-            let places = super::stop_places::StopPlaces::new(net, id, &d, station, &cx);
             // the cheapest insert served both ways is where the station goes (§2.1 step 5), pinned in the priced stop
             // order (`routed.stops` after `simple_split`); other inserts only where the clicked platform can't be
             // reached there
-            let at = places.choose(&[], self.turnbacks_enabled()).map(|(i, _, ld, ..)| {
+            let at = places.quickest(&[], self.turnbacks_enabled()).map(|(i, _, ld, ..)| {
                 ld.map_or_else(|| places.runs(i).clone(), |routed| super::lines::slot_cand(net, id, &d, &routed.stops, &cx))
             });
             if let Some(best) = at.and_then(|b| self.pick_best_runs(id, &d, pinned(&b), left_out)) {

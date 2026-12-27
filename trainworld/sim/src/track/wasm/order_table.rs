@@ -637,6 +637,19 @@ pub(super) enum OneWayPlace {
     End(bool),
 }
 
+impl OneWayPlace {
+    pub(super) fn runs(self, net: &Network, id: u32, d: &LineData, station: u32, cx: &crate::track::complexes::ComplexesOnce) -> Runs {
+        match self {
+            OneWayPlace::Mid(runs) => runs,
+            OneWayPlace::End(front) => {
+                let mut order = d.stops.clone();
+                order.insert(if front { 0 } else { order.len() }, station);
+                super::lines::slot_cand(net, id, d, &order, cx)
+            }
+        }
+    }
+}
+
 /// Ranked candidate places for an unpassed one-way station on an open simple two-way line,
 /// using two `HopTable::search` calls (forward and backward) bounded by the line's present round trip.
 /// Best first: no unbuilt track, then least extra time, the price of new crossovers included. Empty where hop times

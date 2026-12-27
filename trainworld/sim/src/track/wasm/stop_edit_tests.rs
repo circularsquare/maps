@@ -364,7 +364,46 @@ fn t7618_a_bound_drops_no_winner() {
         s.a.toggle_stop(s.line, p);
         let runs = !s.a.line_broken(s.line) && s.a.w.net.line_stops(s.line).contains(&p);
         assert_eq!(runs, !cut_off, "{tag}: {}", s.a.issues());
+        if !joined {
+            assert_eq!(s.a.undo(), 0, "{tag}");
+            for side in 0..2 {
+                click_out_of_reach(&mut s, side, ["A B", "B P A"], &tag);
+            }
+        }
     }
+    // The same for a platform trains don't come in to, of a station they do get to: on a one-way track, against its way.
+    for way in [1, 2] {
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 8000.0, &[(500.0, "A"), (7500.0, "B")]);
+        let main = |a: &TrackApi, x: f64| [2.0, scenes::piece_near(a, x, 0.0) as f64, x, 0.0, 0.0];
+        let at = [main(&a, 1500.0), main(&a, 6500.0)].concat();
+        a.set_route_ways(&[way]);
+        assert_eq!(a.add_route(&at, &[2600.0, 700.0, 0.0, 0.0, 5400.0, 700.0, 0.0, 0.0], 1, false), 0, "way {way}: {}", a.issues());
+        a.set_route_ways(&[]);
+        let e = scenes::piece_near(&a, 4000.0, 700.0);
+        assert_eq!(a.add_station(3, e, 4000.0, 700.0, 120, "P".into()), 0, "way {way}: {}", a.issues());
+        assert_eq!(a.construct_all(), 0, "way {way}: {}", a.issues());
+        let p = scenes::station_named(&a, "P");
+        let mut s = one_way_line(a, &stations, p);
+        let served = u32::from(way == 2);
+        assert_eq!(s.a.platform_stop(s.line, p, served, 255), 0, "way {way}: {}", s.a.issues());
+        assert!(!s.a.line_broken(s.line), "way {way}");
+        assert_eq!(s.a.undo(), 0, "way {way}");
+        click_out_of_reach(&mut s, 1 - served, ["A P B", "B A"], &format!("way {way}"));
+    }
+}
+
+/// Clicks a platform trains can't come to: no place is priced, and the stop goes in where it is nearest, with no route.
+fn click_out_of_reach(s: &mut OneWayStop, side: u32, want: [&str; 2], tag: &str) {
+    use crate::track::net::{with_bound, Bound};
+    Network::take_search_counts();
+    assert!(with_bound(Bound::On, || s.a.plan_click(s.line, s.stop, side as u8, 255, &[])).is_ok(), "{tag}: side {side}");
+    assert_eq!(Network::take_search_counts().0, 0, "{tag}: side {side}: places priced");
+    assert_eq!(s.a.platform_stop(s.line, s.stop, side, 255), 0, "{tag}: side {side}: {}", s.a.issues());
+    let net = &s.a.w.net;
+    let runs = net.line_runs(s.line).each_ref().map(|r| r.iter().map(|x| net.station_name(x.node)).collect::<Vec<_>>().join(" "));
+    assert_eq!(runs, want, "{tag}: side {side}");
+    assert!(s.a.line_broken(s.line), "{tag}: side {side}");
+    assert_eq!(s.a.undo(), 0, "{tag}: side {side}");
 }
 
 /// A line, and a station off it, in most scenes one whose platform serves one direction.

@@ -113,7 +113,7 @@ impl<'a> StopPlaces<'a> {
     /// The quickest place whose runs are not in `left_out`; none is priced where trains can't get between the station and
     /// the line's stops (`Network::cut_off`).
     pub(super) fn choose(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
-        if self.net.cut_off(self.d, self.new.station, Some(&crate::track::net::Candidates::default())) {
+        if self.net.cut_off(self.d, &RunStop::auto(self.new.station), Some(&crate::track::net::Candidates::default())) {
             #[cfg(test)]
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
                 assert!(self.quickest(left_out, auto_xo).is_none(), "station {} of line {} is no cut off", self.new.station, self.id);
@@ -123,7 +123,8 @@ impl<'a> StopPlaces<'a> {
         self.quickest(left_out, auto_xo)
     }
 
-    fn quickest(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
+    /// `choose` where `Network::cut_off` has said already that there may be a way.
+    pub(super) fn quickest(&self, left_out: &[Runs], auto_xo: bool) -> Option<Choice> {
         let choose = |lines: &[&LineData]| {
             choose_slots(self.net, self.id, self.d, &Slots { n: lines.len(), line: &|i| lines[i], floors: None, left_out, allow_dup: false }, auto_xo, None, None)
         };
@@ -316,6 +317,15 @@ impl TrackApi {
         }
     }
 
+    /// `best_or_nearest` of places that `Network::cut_off` says have no route, so none is priced.
+    pub(super) fn nearest_cut_off(&self, id: u32, d0: &LineData, cands: &[LineData]) -> Option<(LineData, bool)> {
+        #[cfg(test)]
+        if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+            assert!(choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), &[], false).is_none(), "the new stop of line {id} is no cut off");
+        }
+        self.nearest_runs(id, cands, false).map(|line| (line, false))
+    }
+
     /// Commits line `id` with a stop in one place. `after`: right after a stop the player named, so the order is kept and
     /// the stop may be a second one at its platform.
     fn try_place(&mut self, id: u32, line: &LineData, after: bool) -> Result<u32, PlatReach> {
@@ -394,26 +404,16 @@ impl TrackApi {
             && crate::track::runs::stand_in_to_stop(&before.runs, station).is_none()
         {
             for p in super::order_table::unpassed_one_way_places(&self.w.net, id, &before, station, self.turnbacks_enabled()).into_iter().take(2) {
-                let runs = match p {
-                    OneWayPlace::Mid(r) => {
-                        // Between two stops the click tells where the line goes, not the hover (E25), also after an
-                        // end was tried and refused.
-                        if let Some(dry) = self.dry.as_mut() {
-                            dry.tried = false;
-                            self.issues.clear();
-                            self.last_click_tier = (-1.0, -1.0);
-                            return 0;
-                        }
-                        r
-                    }
-                    OneWayPlace::End(front) => {
-                        let mut order = before.stops.clone();
-                        if front { order.insert(0, station); } else { order.push(station); }
-                        slot_cand(&self.w.net, id, &before, &order, cx)
-                    }
-                };
+                // Between two stops the click tells where the line goes, not the hover (E25), also after an end was tried
+                // and refused.
+                if let (OneWayPlace::Mid(_), Some(dry)) = (&p, self.dry.as_mut()) {
+                    dry.tried = false;
+                    self.issues.clear();
+                    self.last_click_tier = (-1.0, -1.0);
+                    return 0;
+                }
                 self.issues.clear();
-                let line = with_runs(&before, runs);
+                let line = with_runs(&before, p.runs(&self.w.net, id, &before, station, cx));
                 let res = self.try_place(id, &line, false);
                 if self.place_stands(&res) {
                     return self.finish_line_edit(id, line, false, false, crossovers::EditKind::Add, res);

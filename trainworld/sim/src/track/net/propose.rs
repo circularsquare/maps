@@ -366,15 +366,20 @@ impl<'a> Pass<'a> {
     /// behind the platform (the facing diagonal of the turn there), runs in against its way, stops, and leaves on it its
     /// own way. Each with the entry it leaves on, what the stop, the turn and the S cost, and the candidate.
     pub(super) fn into_cands(&self, parts: &mut Successors, st: PathEntry, ku: usize, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
-        let net = self.net;
         let Layer::Stop { stand, .. } = self.layers[ku] else { return vec![] };
-        let node = net.path_nodes(st).1;
-        let Some(side) = stand.matches_node(node).then(|| net.arrive_side(st)).flatten() else { return vec![] };
         let end = ku == self.k0 || ku == self.layers.len() - 1;
         let stop_s = self.c.turn_s.of(Turn::at_stop(end)) + if end { self.c.turn_s.terminus_s } else { 0.0 };
+        self.crossing_in(parts, st, &stand, off).into_iter().map(|(q, s, cand)| (q, stop_s + s, cand)).collect()
+    }
+
+    /// `into_cands` for a stop at `stand`, each with what the S alone costs.
+    pub(super) fn crossing_in(&self, parts: &mut Successors, st: PathEntry, stand: &Stand, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
+        let net = self.net;
+        let node = net.path_nodes(st).1;
+        let Some(side) = stand.matches_node(node).then(|| net.arrive_side(st)).flatten() else { return vec![] };
         self.cands(parts, st, true, &Candidates::default())
             .filter(|x| !x.cand.past_stop() && net.track_of(x.q)
-                .and_then(|t| crate::track::runs::stand_on(net, &stand, node, side, t)).is_some())
+                .and_then(|t| crate::track::runs::stand_on(net, stand, node, side, t)).is_some())
             .filter_map(|CandStep { q, s, cand: c, .. }| {
                 let mut cand = Candidate { a_key: c.b_key, b_key: c.a_key, ..c };
                 if !self.turn_fits(st, cand, true) {
@@ -383,7 +388,7 @@ impl<'a> Pass<'a> {
                     }
                     cand.short = true;
                 }
-                (!off.disabled.contains(&cand)).then_some((q, stop_s + s, cand))
+                (!off.disabled.contains(&cand)).then_some((q, s, cand))
             })
             .collect()
     }
