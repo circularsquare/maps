@@ -877,8 +877,18 @@ fn assert_prices_agree(a: &mut TrackApi, tag: &str) -> f64 {
     charged
 }
 
+fn block_side(a: &mut TrackApi, x: f64) {
+    let e = edge_under(a, x, 0.0);
+    assert_eq!(a.add_station_as(3, e, x, 0.0, 80, "Block".into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    let st = a.last_stations()[0];
+    assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+}
+
 fn assert_disabled_price(xo_a: f64, xo_b: f64, waited: bool) {
     let (mut a, mid, _, _) = t7329_scene_at(xo_a, xo_b, 520.0);
+    if !waited {
+        block_side(&mut a, 760.0);
+    }
     assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
     let before = a.blueprint_cost();
     assert_eq!(a.add_route(&[free(0.0, 5000.0), free(2000.0, 5000.0)].concat(), &[], 2, false), 0, "{}", a.issues());
@@ -910,7 +920,9 @@ fn t7329_blueprint_lengthen_leaves_built_crossover_until_construct() {
     for (xo_a, xo_b, tag) in [(360.0, 440.0, "no_waited"), (620.0, 700.0, "with_waited")] {
         assert_disabled_price(xo_a, xo_b, tag == "with_waited");
         let (mut a, mid, xo, l) = t7329_scene_at(xo_a, xo_b, 520.0);
-        if tag == "with_waited" {
+        if tag == "no_waited" {
+            block_side(&mut a, 760.0);
+        } else {
             assert!(live_edges(&a).into_iter().any(|e| a.is_blueprint_turnback(e)), "with_waited must have a waited blueprint crossover");
         }
         let cash0 = a.cash();
@@ -944,7 +956,9 @@ fn t7329_blueprint_lengthen_leaves_built_crossover_until_construct() {
 
     // Station alone: quote == charge == built-first twin's construct + lengthen.
     let (mut a, mid, _, l) = t7329_scene_at(360.0, 440.0, 520.0);
+    block_side(&mut a, 760.0);
     let (mut twin, twin_mid, _, _) = t7329_scene_at(360.0, 440.0, 520.0);
+    block_side(&mut twin, 760.0);
     let twin_cash0 = twin.cash();
     assert_eq!(twin.construct(&[], &[twin_mid]), 0, "{}", twin.issues());
     assert_eq!(twin.set_station_props(twin_mid, 340, "Mid".into()), 0, "{}", twin.issues());
@@ -988,6 +1002,7 @@ fn t7329_island_blueprint_lengthen_over_built_crossover() {
     let make = || {
         let mut s = scenes::straight(2, 2400.0, &[(200.0, "A"), (2200.0, "B")]);
         draw_xo(&mut s.a, 860.0, -2.0, 940.0, 2.0);
+        draw_xo(&mut s.a, 1220.0, -2.0, 1300.0, 2.0);
         draw_xo(&mut s.a, 1920.0, 2.0, 2000.0, -2.0);
         assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
         let l = s.a.new_line_id();
@@ -1055,6 +1070,7 @@ fn t7329_island_quad_and_beside_crossover() {
             draw_xo_on(&mut a, e2, 860.0, y2 - 2.0 * k, 940.0, y2 + 2.0 * k);
         } else {
             draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+            draw_xo(&mut a, 1220.0, -2.0 * k, 1300.0, 2.0 * k);
         }
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let e = edge_under(&a, 1020.0, 0.0);
@@ -1097,6 +1113,7 @@ fn t7329_island_facing_partner_and_curve() {
     a.set_route_beside(u32::MAX, u32::MAX);
     draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    block_side(&mut a, 1260.0);
     let rails0 = a.rail_polylines();
     let e = edge_under(&a, 1020.0, 0.0);
     assert_eq!(a.add_station_as(3, e, 1020.0, 0.0, 80, "Side".into(), scenes::TEMPLATE_SIDE, 2, 1020.0, 0.0), 0, "{}", a.issues());
@@ -1116,8 +1133,12 @@ fn t7329_island_facing_partner_and_curve() {
     let (x0, y0, th0) = crate::track::geom::pos_at(c.w.net.edge_pieces(ce), len * 0.42);
     let (x1, y1, th1) = crate::track::geom::pos_at(c.w.net.edge_pieces(ce), len * 0.42 + 80.0);
     let (mx, my, _) = crate::track::geom::pos_at(c.w.net.edge_pieces(ce), len * 0.42 + 160.0);
+    let (x2, y2, th2) = crate::track::geom::pos_at(c.w.net.edge_pieces(ce), len * 0.42 + 360.0);
+    let (x3, y3, th3) = crate::track::geom::pos_at(c.w.net.edge_pieces(ce), len * 0.42 + 440.0);
     let ck = c.w.net.k_at(y0);
     draw_xo_on(&mut c, ce, x0 + (-th0.sin()) * 2.0 * ck, y0 + th0.cos() * 2.0 * ck, x1 - (-th1.sin()) * 2.0 * ck, y1 - th1.cos() * 2.0 * ck);
+    let ce2 = edge_under(&c, x2, y2);
+    draw_xo_on(&mut c, ce2, x2 + (-th2.sin()) * 2.0 * ck, y2 + th2.cos() * 2.0 * ck, x3 - (-th3.sin()) * 2.0 * ck, y3 - th3.cos() * 2.0 * ck);
     assert_eq!(c.construct_all(), 0, "{}", c.issues());
     let c_rails0 = c.rail_polylines();
     let me = edge_under(&c, mx, my);
@@ -1152,6 +1173,7 @@ fn t7329_prices_joined_passage_and_scissors() {
         let sb = a.last_stations()[0];
         if with_xo {
             draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+            draw_xo(&mut a, 1220.0, -2.0 * k, 1300.0, 2.0 * k);
         }
         draw_xo(&mut a, 1620.0, 2.0 * k, 1700.0, -2.0 * k);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -1170,6 +1192,7 @@ fn t7329_prices_joined_passage_and_scissors() {
 
     // 2. Passage-linked blueprint station over a built crossover.
     let (mut p, pmid, _, _) = t7329_scene_at(360.0, 440.0, 520.0);
+    block_side(&mut p, 760.0);
     let pk = p.w.net.k_at(0.0);
     assert_eq!(p.add_route(&[free(400.0, 120.0 * pk), free(1000.0, 120.0 * pk)].concat(), &[], 2, false), 0, "{}", p.issues());
     let pe = p.route_pieces[0];
@@ -1193,10 +1216,11 @@ fn t7329_prices_joined_passage_and_scissors() {
 
     // 4. Two blueprint stations reaching the same built crossover: paid once.
     let (mut t, m1, _, _) = t7329_scene_at(620.0, 700.0, 520.0);
+    block_side(&mut t, 980.0);
     let e2 = edge_under(&t, 800.0, 0.0);
     assert_eq!(t.add_station_as(3, e2, 800.0, 0.0, 80, "Mid2".into(), scenes::TEMPLATE_SIDE, 2, 800.0, 0.0), 0, "{}", t.issues());
     let m2 = t.last_stations()[0];
-    assert_eq!(t.set_station_props(m1, 240, "Mid".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_station_props(m1, 340, "Mid".into()), 0, "{}", t.issues());
     assert_eq!(t.set_station_props(m2, 240, "Mid2".into()), 0, "{}", t.issues());
     assert_prices_agree(&mut t, "two_stations_one_xo");
 
@@ -1217,6 +1241,7 @@ fn t7329_prices_joined_passage_and_scissors() {
         .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
         .collect();
     assert_eq!(s.a.construct(&xo2_edges, &[]), 0, "{}", s.a.issues());
+    block_side(&mut s.a, 1060.0);
     let e2 = edge_under(&s.a, 790.0, 0.0);
     assert_eq!(s.a.add_station_as(3, e2, 790.0, 0.0, 80, "M2".into(), scenes::TEMPLATE_SIDE, 2, 790.0, 0.0), 0, "{}", s.a.issues());
     let m2 = s.a.last_stations()[0];
@@ -1252,6 +1277,7 @@ fn t7329_reload_two_way_and_twice_and_between_ends() {
         let far_x = mid_x + 260.0;
         let far = edge_under(&a, far_x, 0.0);
         assert_eq!(a.set_tracks_way(&[far, far], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        block_side(&mut a, mid_x + 215.0);
         let me = edge_under(&a, mid_x, 0.0);
         assert_eq!(a.add_station_as(3, me, mid_x, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, mid_x, 0.0), 0, "{}", a.issues());
         let mid = a.last_stations()[0];
@@ -1284,6 +1310,7 @@ fn t7329_reload_two_way_and_twice_and_between_ends() {
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     let l2 = s.a.new_line_id();
     assert_eq!(s.a.set_line_with_trains(l2, &[s.stations[0], s.stations[1]], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L2".into()), 0, "{}", s.a.issues());
+    block_side(&mut s.a, 870.0);
     let e = edge_under(&s.a, 620.0, 0.0);
     assert_eq!(s.a.add_station_as(3, e, 620.0, 0.0, 80, "Twice".into(), scenes::TEMPLATE_SIDE, 2, 620.0, 0.0), 0, "{}", s.a.issues());
     let tw = s.a.last_stations()[0];
@@ -1393,11 +1420,13 @@ fn t7329_beside_station_lengthened_past_neighbor_crossover() {
             let y2 = a.w.net.node_y[a.w.net.edge_a[e2_init as usize] as usize];
             a.set_route_beside(u32::MAX, u32::MAX);
             if xo_built {
-                draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+                draw_xo(&mut a, 860.0, 2.0 * k, 940.0, -2.0 * k);
+                draw_xo(&mut a, 1275.0, -2.0 * k, 1355.0, 2.0 * k);
                 assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
             } else {
+                draw_xo(&mut a, 1275.0, -2.0 * k, 1355.0, 2.0 * k);
                 assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
-                draw_xo(&mut a, 860.0, -2.0 * k, 940.0, 2.0 * k);
+                draw_xo(&mut a, 860.0, 2.0 * k, 940.0, -2.0 * k);
             }
             let rails0 = a.rail_polylines();
             let e = edge_under(&a, s1_x, 0.0);
@@ -1557,18 +1586,43 @@ fn t7818_a_longer_platform_takes_the_side_with_room() {
         check_row(fails, "track end 10m", &mut a, st, 260, true, 73.0);
     });
 
-    // 6. A crossover with automatic crossovers off on one side.
-    run_row(&mut fails, "crossover auto off", |fails| {
-        let (mut a, _) = terminus_track(3000.0);
-        let k = a.w.net.k_at(0.0);
-        draw_xo(&mut a, 820.0, -2.0 * k, 900.0, 2.0 * k);
-        assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        let e = edge_under(&a, 1000.0, 0.0);
-        assert_eq!(a.add_station_as(3, e, 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
-        let st = a.last_stations()[0];
-        assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        auto_off(&mut a);
-        check_row(fails, "crossover auto off", &mut a, st, 260, true, 31.0);
+    // 6. A crossover on one side, with automatic crossovers off and on: same shift, crossover stays, platform-only charge.
+    run_row(&mut fails, "crossover one side", |fails| {
+        let mut ref_shift: Option<f64> = None;
+        let mut ref_price: Option<f64> = None;
+        for auto in [false, true] {
+            let label = if auto { "crossover auto on" } else { "crossover auto off" };
+            let (mut a, _) = terminus_track(3000.0);
+            let k = a.w.net.k_at(0.0);
+            let xo = draw_xo(&mut a, 820.0, -2.0 * k, 900.0, 2.0 * k);
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            let e = edge_under(&a, 1000.0, 0.0);
+            assert_eq!(a.add_station_as(3, e, 1000.0, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+            let st = a.last_stations()[0];
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            if !auto {
+                auto_off(&mut a);
+            }
+            let old_x = a.w.net.node_x[st as usize];
+            let cash0 = a.cash();
+            check_row(fails, label, &mut a, st, 260, true, 31.0);
+            let shift = a.w.net.node_x[st as usize] - old_x;
+            let charged = cash0 - a.cash();
+            if !(a.w.net.edge_ok(xo) && a.w.net.edge_built[xo as usize]) {
+                fails.push(format!("{label}: crossover was removed"));
+            }
+            if let (Some(rs), Some(rp)) = (ref_shift, ref_price) {
+                if (shift - rs).abs() > 1e-3 {
+                    fails.push(format!("{label}: shift {shift} != auto-off shift {rs}"));
+                }
+                if (charged - rp).abs() > 1e-6 {
+                    fails.push(format!("{label}: charged {charged} != platform-only {rp}"));
+                }
+            } else {
+                ref_shift = Some(shift);
+                ref_price = Some(charged);
+            }
+        }
     });
 
     // 7. An island by a 2-track Y-branch: no narrowing ease, and the spread curve closes before the branch.
@@ -1589,6 +1643,118 @@ fn t7818_a_longer_platform_takes_the_side_with_room() {
         let st = a.last_stations()[0];
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         check_row(fails, "island by branch", &mut a, st, 260, true, 7.1);
+    });
+
+    // 7b. Island with a branch on one side and a built crossover on the other: moves the crossover rather than refusing NoRoomToSpread.
+    run_row(&mut fails, "island branch and crossover", |fails| {
+        let mut a = api_rich();
+        let mut r2 = free_at(900.0, 0.0, 0);
+        r2.extend(free_at(3000.0, 0.0, 0));
+        assert_eq!(a.add_route(&r2, &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        let joint = a.w.net.edge_a[e as usize];
+        let mut b1 = vec![1.0, joint as f64, 900.0, 0.0, 0.0];
+        b1.extend(free_at(600.0, 300.0, 0));
+        assert_eq!(a.add_route(&b1, &[], 2, false), 0, "{}", a.issues());
+        let mut b2 = vec![1.0, joint as f64, 900.0, 0.0, 0.0];
+        b2.extend(free_at(600.0, -300.0, 0));
+        assert_eq!(a.add_route(&b2, &[], 2, false), 0, "{}", a.issues());
+        let k = a.w.net.k_at(0.0);
+        draw_xo(&mut a, 1170.0, -2.0 * k, 1250.0, 2.0 * k);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let e = edge_under(&a, 1060.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 1060.0, 0.0, 100, "S".into(), scenes::TEMPLATE_ISLAND, 2, 1060.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_row(fails, "island branch and crossover", &mut a, st, 260, true, 7.1);
+    });
+
+    // 7c. Crossover (planned or built) on a passing loop: loop still grows both ways as on master.
+    for xo_built in [false, true] {
+        let label = if xo_built { "built crossover on passing loop" } else { "planned crossover on passing loop" };
+        run_row(&mut fails, label, |fails| {
+            let mut a = api_rich();
+            for (x, to) in [(0.0, 1800.0), (2240.0, 4000.0)] {
+                assert_eq!(a.add_route(&[free(x, 0.0), free(to, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+            }
+            let w = a.w.net.edge_b[edge_under(&a, 900.0, 0.0) as usize];
+            let o = a.w.net.edge_a[edge_under(&a, 3000.0, 0.0) as usize];
+            assert_eq!(a.add_route(&[[1.0, w as f64, 1800.0, 0.0, 0.0], [1.0, o as f64, 2240.0, 0.0, 0.0]].concat(), &[], 2, false), 0, "{}", a.issues());
+            let e = edge_under(&a, 2020.0, 0.0);
+            assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 120, "S".into(), scenes::TEMPLATE_SIDE, 2, 2020.0, 0.0), 0, "{}", a.issues());
+            let st = a.last_stations()[0];
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            let k = a.w.net.k_at(0.0);
+            draw_xo(&mut a, 2100.0, -2.0 * k, 2180.0, 2.0 * k);
+            if xo_built {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            check_row(fails, label, &mut a, st, 280, true, 0.1);
+        });
+    }
+
+    // 7d. Island with a branch at the crossover's joint: accepted, keeping full spread room before the joint.
+    run_row(&mut fails, "island branch at crossover joint", |fails| {
+        let (mut a, drawn) = terminus_track(900.0);
+        let joint = a.w.net.edge_b[drawn[0] as usize];
+        let mut br = vec![1.0, joint as f64, 900.0, 0.0, 0.0];
+        br.extend(free_at(600.0, 300.0, 0));
+        assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
+        let k = a.w.net.k_at(0.0);
+        a.set_route_join(&[820.0, -2.0 * k, 900.0, 2.0 * k]);
+        let xo_pts = [[2.0, drawn[0] as f64, 820.0, -2.0 * k, 0.0], [1.0, joint as f64, 900.0, 2.0 * k, 0.0]].concat();
+        assert_eq!(a.add_route(&xo_pts, &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(a.w.net.ports_at(joint).ends().iter().any(|&c| a.w.net.is_crossover_single(c >> 1)), "joint must hold a crossover");
+        let e = edge_under(&a, 1020.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 1020.0, 0.0, 100, "S".into(), scenes::TEMPLATE_ISLAND, 2, 1020.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_row(fails, "island branch at crossover joint", &mut a, st, 260, true, 50.0);
+    });
+
+    // 7e. Automatic crossovers OFF, built 100 m island, branch 140 m west, crossover 150 m east, lengthened to 260 m:
+    // accepted with master's shift (~12 m east), unaffected by the first-try crossover spread rule.
+    run_row(&mut fails, "island auto off branch west xo east", |fails| {
+        let (mut a, drawn) = terminus_track(900.0);
+        let joint = a.w.net.edge_b[drawn[0] as usize];
+        let mut br = vec![1.0, joint as f64, 900.0, 0.0, 0.0];
+        br.extend(free_at(600.0, 300.0, 0));
+        assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
+        let k = a.w.net.k_at(0.0);
+        draw_xo(&mut a, 1190.0, -2.0 * k, 1270.0, 2.0 * k);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let e = edge_under(&a, 1040.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 1040.0, 0.0, 100, "S".into(), scenes::TEMPLATE_ISLAND, 2, 1040.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        auto_off(&mut a);
+        let old_x = a.w.net.node_x[st as usize];
+        check_row(fails, "island auto off branch west xo east", &mut a, st, 260, true, 16.0);
+        let shift = a.w.net.node_x[st as usize] - old_x;
+        if !(8.0..=16.0).contains(&shift) {
+            fails.push(format!("island auto off branch west xo east: expected ~12 m east shift, got {shift}"));
+        }
+    });
+
+    // 7f. Automatic crossovers OFF, built 120 m side-platform station on a loop, west end 160 m, built crossover 140 m east,
+    // lengthened to 280 m: slides ~1 m west as on master instead of extending the loop into the crossover.
+    run_row(&mut fails, "loop auto off built xo", |fails| {
+        let mut a = api_rich();
+        for (x, to) in [(0.0, 1800.0), (2240.0, 4000.0)] {
+            assert_eq!(a.add_route(&[free(x, 0.0), free(to, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+        }
+        let w = a.w.net.edge_b[edge_under(&a, 900.0, 0.0) as usize];
+        let o = a.w.net.edge_a[edge_under(&a, 3000.0, 0.0) as usize];
+        assert_eq!(a.add_route(&[[1.0, w as f64, 1800.0, 0.0, 0.0], [1.0, o as f64, 2240.0, 0.0, 0.0]].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e = edge_under(&a, 1960.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 1960.0, 0.0, 120, "S".into(), scenes::TEMPLATE_SIDE, 2, 1960.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        let k = a.w.net.k_at(0.0);
+        draw_xo(&mut a, 2100.0, -2.0 * k, 2180.0, 2.0 * k);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        auto_off(&mut a);
+        check_row(fails, "loop auto off built xo", &mut a, st, 280, true, 2.0);
     });
 
     // 8a. Middle crosses a joint under a running line, toward the line, with no Scan::TotalCost.

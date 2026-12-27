@@ -155,9 +155,27 @@ impl Network {
         out
     }
 
+    /// Whether lengthening `node` grows a passing loop both ways rather than sliding toward one side.
+    /// `ignore_xos`: true when deciding whether to skip keeping crossovers, so a built crossover cutting the loop is
+    /// judged the same before and after clearing.
+    pub(crate) fn extends_loop(&self, node: u32, ignore_xos: bool) -> bool {
+        let on = if ignore_xos {
+            crate::track::loops::on_loop_ignoring_xos(self, node)
+        } else {
+            crate::track::loops::on_loop(self, node, false)
+        };
+        if !on {
+            return false;
+        }
+        let old = self.platform_len(node);
+        !self.anchor_of(node).is_some_and(|(e, mid)| {
+            self.loose_end_reached(e, mid, &self.anchor_keys(node, e), Self::platform_clear(old) + END_PAD, self.over_crossovers(node)).is_some()
+        })
+    }
+
     /// Shift (m along the anchor's home piece, positive toward b) for resizing anchor `node` to `platform` m (E31).
     /// Returns `(home_piece, mid, shift)`, or `None` if `node` is not an anchor or no shift is needed.
-    /// `remove_xos`: when true, a side whose nearest obstacle is a removable crossover counts as open.
+    /// `remove_xos`: when true, a removable crossover gives way only when the platform does not fit without touching it (E32).
     pub(crate) fn platform_shift(&self, node: u32, platform: u16, remove_xos: bool) -> Option<(u32, f64, f64)> {
         let (e, mid) = self.anchor_of(node)?;
         if !self.edge_ok(e) {
@@ -195,80 +213,85 @@ impl Network {
         }
         let walk_over = over && remove_xos;
         let walk_reach = max_end + spread_need[0].max(spread_need[1]).max(END_PAD);
-        let sides = self.platform_walk_from(e, mid, &keys, walk_reach, walk_over)?;
         let len = self.edge_len[e as usize];
         // Quantization pad kept inside `hard` so 1 mm `anchor_mid` rounding does not step into an obstacle.
         const PAD: f64 = 0.001;
-        // (dist, raw, hard, want, is_xo, is_bp_branch) per side, collected once and evaluated with/without planned branches.
-        let mut side_obs: [Vec<(f64, f64, f64, f64, bool, bool)>; 2] = [vec![], vec![]];
-        for (side, path) in sides.iter().enumerate() {
-            let obs_out = &mut side_obs[side];
-            for stop in &path.stops {
-                let at = self.end_node(stop.piece, stop.end);
-                let st_reach = if self.platform_len(at) > 0 { self.platform_reach(at) } else { 0.0 };
-                let dist = stop.covered - st_reach;
-                let is_xo = stop.meets == Meets::Junction
-                    && self.ports_at(at).ends().iter().any(|&c| {
-                        let xo = c >> 1;
-                        self.is_crossover_single(xo) && !(walk_over && self.edge_built[xo as usize])
-                    });
-                let is_loose_end = stop.meets == Meets::End && self.port_count(at) < 2;
-                let hard = 1.0 + PAD;
-                let want = if is_loose_end {
-                    END_PAD
-                } else if !is_xo && spread_need[side] > 0.0 {
-                    spread_need[side].max(1.0) + PAD
-                } else {
-                    hard
+        // (dist, raw, hard, want, is_xo, is_bp_branch) per side, collected once and evaluated with/without crossovers or planned branches.
+        let gather = |walk_over: bool| -> Option<([PlatformSide; 2], [Vec<(f64, f64, f64, f64, bool, bool)>; 2], bool)> {
+            let sides = self.platform_walk_from(e, mid, &keys, walk_reach, walk_over)?;
+            let passed_xo = sides.iter().any(|s| !s.passed_xos.is_empty());
+            let mut side_obs: [Vec<(f64, f64, f64, f64, bool, bool)>; 2] = [vec![], vec![]];
+            for (side, path) in sides.iter().enumerate() {
+                let obs_out = &mut side_obs[side];
+                for stop in &path.stops {
+                    let at = self.end_node(stop.piece, stop.end);
+                    let st_reach = if self.platform_len(at) > 0 { self.platform_reach(at) } else { 0.0 };
+                    let dist = stop.covered - st_reach;
+                    let is_xo = stop.meets == Meets::Junction
+                        && self.ports_at(at).ends().iter().any(|&c| {
+                            let xo = c >> 1;
+                            self.is_crossover_single(xo) && !(walk_over && self.edge_built[xo as usize])
+                        });
+                    let is_loose_end = stop.meets == Meets::End && self.port_count(at) < 2;
+                    let hard = 1.0 + PAD;
+                    let want = if is_loose_end {
+                        END_PAD
+                    } else if !is_xo && spread_need[side] > 0.0 {
+                        spread_need[side].max(1.0) + PAD
+                    } else {
+                        hard
+                    };
+                    obs_out.push((dist, 1.0, hard, want, is_xo, false));
+                }
+                let mut push_span = |obs: SpanObstacle, dist: f64| {
+                    match obs.kind {
+                        ObstacleKind::Ramp | ObstacleKind::Station(_) => obs_out.push((dist, 0.0, PAD, PAD, false, false)),
+                        // `crossing_hits_span` is inclusive (`<= 1.0`), so exact 1.0 still hits.
+                        ObstacleKind::Crossing => obs_out.push((dist, 1.0 + PAD, 1.0 + PAD, 1.0 + PAD, false, false)),
+                        ObstacleKind::BpCrossover => obs_out.push((dist, 1.0, 1.0 + PAD, 1.0 + PAD, true, false)),
+                        ObstacleKind::BpBranch => {
+                            let hard = 1.0 + PAD;
+                            let want = if spread_need[side] > 0.0 { spread_need[side].max(1.0) + PAD } else { hard };
+                            obs_out.push((dist, 1.0, hard, want, false, true));
+                        }
+                    }
                 };
-                obs_out.push((dist, 1.0, hard, want, is_xo, false));
-            }
-            let mut push_span = |obs: SpanObstacle, dist: f64| {
-                match obs.kind {
-                    ObstacleKind::Ramp | ObstacleKind::Station(_) => obs_out.push((dist, 0.0, PAD, PAD, false, false)),
-                    // `crossing_hits_span` is inclusive (`<= 1.0`), so exact 1.0 still hits.
-                    ObstacleKind::Crossing => obs_out.push((dist, 1.0 + PAD, 1.0 + PAD, 1.0 + PAD, false, false)),
-                    ObstacleKind::BpCrossover => obs_out.push((dist, 1.0, 1.0 + PAD, 1.0 + PAD, true, false)),
-                    ObstacleKind::BpBranch => {
-                        let hard = 1.0 + PAD;
-                        let want = if spread_need[side] > 0.0 { spread_need[side].max(1.0) + PAD } else { hard };
-                        obs_out.push((dist, 1.0, hard, want, false, true));
-                    }
-                }
-            };
-            // Obstacles on the home piece on this side of `mid`.
-            if side == 0 {
-                for obs in self.span_obstacles(node, e, (mid - max_end).max(0.0), mid, &keys, None) {
-                    if obs.from < mid {
-                        push_span(obs, (mid - obs.to).max(0.0));
-                    }
-                }
-            } else {
-                for obs in self.span_obstacles(node, e, mid, (mid + max_end).min(len), &keys, None) {
-                    if obs.to > mid {
-                        push_span(obs, (obs.from - mid).max(0.0));
-                    }
-                }
-            }
-            // Obstacles on hop pieces reached on this side.
-            for hop in &path.hops {
-                if hop.covered >= max_end + 1.0 {
-                    continue;
-                }
-                let hlen = self.edge_len[hop.piece as usize];
-                let reach_on = (max_end - hop.covered).max(0.0).min(hlen);
-                if hop.end == 0 {
-                    for obs in self.span_obstacles(node, hop.piece, 0.0, reach_on, &hop.keys, None) {
-                        push_span(obs, hop.covered + obs.from.max(0.0));
+                // Obstacles on the home piece on this side of `mid`.
+                if side == 0 {
+                    for obs in self.span_obstacles(node, e, (mid - max_end).max(0.0), mid, &keys, None) {
+                        if obs.from < mid {
+                            push_span(obs, (mid - obs.to).max(0.0));
+                        }
                     }
                 } else {
-                    for obs in self.span_obstacles(node, hop.piece, (hlen - reach_on).max(0.0), hlen, &hop.keys, None) {
-                        push_span(obs, hop.covered + (hlen - obs.to).max(0.0));
+                    for obs in self.span_obstacles(node, e, mid, (mid + max_end).min(len), &keys, None) {
+                        if obs.to > mid {
+                            push_span(obs, (obs.from - mid).max(0.0));
+                        }
+                    }
+                }
+                // Obstacles on hop pieces reached on this side.
+                for hop in &path.hops {
+                    if hop.covered >= max_end + 1.0 {
+                        continue;
+                    }
+                    let hlen = self.edge_len[hop.piece as usize];
+                    let reach_on = (max_end - hop.covered).max(0.0).min(hlen);
+                    if hop.end == 0 {
+                        for obs in self.span_obstacles(node, hop.piece, 0.0, reach_on, &hop.keys, None) {
+                            push_span(obs, hop.covered + obs.from.max(0.0));
+                        }
+                    } else {
+                        for obs in self.span_obstacles(node, hop.piece, (hlen - reach_on).max(0.0), hlen, &hop.keys, None) {
+                            push_span(obs, hop.covered + (hlen - obs.to).max(0.0));
+                        }
                     }
                 }
             }
-        }
-        let compute = |with_bp_branches: bool| -> (bool, f64) {
+            Some((sides, side_obs, passed_xo))
+        };
+        let (sides, side_obs, passed_xo) = gather(walk_over)?;
+        let compute = |side_obs: &[Vec<(f64, f64, f64, f64, bool, bool)>; 2], with_bp_branches: bool, xos_go: bool, xo_spread: bool| -> (bool, bool, f64) {
             let mut hard_avail = [f64::INFINITY; 2];
             let mut raw_avail = [f64::INFINITY; 2];
             let mut want_avail = [f64::INFINITY; 2];
@@ -288,9 +311,15 @@ impl Network {
                         nearest_xo = is_xo;
                     }
                     nearest_raw = nearest_raw.min(ra);
-                    min_want = min_want.min(dist - want);
+                    // In the keep-crossovers pass, a crossover can share or hide a branch, so require full spread room.
+                    let w = if xo_spread && is_xo && spread_need[side] > 0.0 {
+                        want.max(spread_need[side] + PAD)
+                    } else {
+                        want
+                    };
+                    min_want = min_want.min(dist - w);
                 }
-                if !(remove_xos && nearest_xo) {
+                if !(xos_go && nearest_xo) {
                     hard_avail[side] = nearest_hard;
                     raw_avail[side] = nearest_raw;
                     want_avail[side] = min_want;
@@ -299,26 +328,55 @@ impl Network {
             let hard_lo = (new_half - hard_avail[0]).max(-h);
             let hard_hi = (hard_avail[1] - new_half).min(h);
             if hard_lo <= hard_hi {
-                let want_lo = (new_half - want_avail[0]).clamp(hard_lo, hard_hi);
-                let want_hi = (want_avail[1] - new_half).clamp(hard_lo, hard_hi);
-                let shift = if want_lo <= want_hi {
-                    0.0f64.clamp(want_lo, want_hi)
+                let raw_want_lo = (new_half - want_avail[0]).max(hard_lo);
+                let raw_want_hi = (want_avail[1] - new_half).min(hard_hi);
+                let wanted = raw_want_lo <= raw_want_hi;
+                let shift = if wanted {
+                    0.0f64.clamp(raw_want_lo, raw_want_hi)
                 } else {
-                    0.0f64.clamp(hard_lo, hard_hi)
+                    let want_lo = (new_half - want_avail[0]).clamp(hard_lo, hard_hi);
+                    let want_hi = (want_avail[1] - new_half).clamp(hard_lo, hard_hi);
+                    if want_lo <= want_hi {
+                        0.0f64.clamp(want_lo, want_hi)
+                    } else {
+                        0.0f64.clamp(hard_lo, hard_hi)
+                    }
                 };
-                return (true, shift);
+                return (true, wanted, shift);
             }
             // Fall back to the unpadded limit only where total slack is under 2 mm.
             let raw_lo = (new_half - raw_avail[0]).max(-h);
             let raw_hi = (raw_avail[1] - new_half).min(h);
             if raw_lo <= raw_hi {
-                return (true, 0.0f64.clamp(raw_lo, raw_hi));
+                return (true, false, 0.0f64.clamp(raw_lo, raw_hi));
             }
             let shift = if raw_avail[0] < raw_avail[1] { h } else if raw_avail[1] < raw_avail[0] { -h } else { 0.0 };
-            (false, shift)
+            (false, false, shift)
         };
-        let (fits, shift) = compute(true);
-        let shift = if fits { shift } else { compute(false).1 };
+        let middle_built = |sides: &[PlatformSide; 2], shift: f64| -> bool {
+            if (0.0..=len).contains(&(mid + shift)) {
+                return self.edge_built[e as usize];
+            }
+            let side = usize::from(shift > 0.0);
+            let d = shift.abs();
+            sides[side].hops.iter().any(|h| d >= h.covered && d <= h.covered + self.edge_len[h.piece as usize] + 1e-6 && self.edge_built[h.piece as usize])
+        };
+        if remove_xos && !self.extends_loop(node, true) {
+            let has_xo = side_obs.iter().flatten().any(|o| o.4);
+            if passed_xo || has_xo {
+                let keep = if passed_xo { Some(gather(false)?) } else { None };
+                let (keep_sides, keep_obs) = match &keep {
+                    Some((s, o, _)) => (s, o),
+                    None => (&sides, &side_obs),
+                };
+                let (_, wanted, shift) = compute(keep_obs, true, false, true);
+                if wanted && (!self.station_built(node) || middle_built(keep_sides, shift)) {
+                    return Some((e, mid, shift));
+                }
+            }
+        }
+        let (fits, _, shift) = compute(&side_obs, true, remove_xos, false);
+        let shift = if fits { shift } else { compute(&side_obs, false, remove_xos, false).2 };
         Some((e, mid, shift))
     }
 }

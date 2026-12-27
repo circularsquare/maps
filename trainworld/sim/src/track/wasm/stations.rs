@@ -1594,14 +1594,9 @@ impl TrackApi {
         let none = (vec![], vec![]);
         let net = &self.w.net;
         let old = net.platform_len(node);
-        if d.platform > old && crate::track::loops::on_loop(net, node, false) {
-            let at_end = net.anchor_of(node).is_some_and(|(e, mid)| {
-                net.loose_end_reached(e, mid, &net.anchor_keys(node, e), Network::platform_clear(old) + END_PAD, net.over_crossovers(node)).is_some()
-            });
-            if !at_end {
-                if let Some(extended) = self.extend_loop_op(node, d.clone()) {
-                    return Ok(extended);
-                }
+        if d.platform > old && net.extends_loop(node, false) {
+            if let Some(extended) = self.extend_loop_op(node, d.clone()) {
+                return Ok(extended);
             }
         }
         let net = &self.w.net;

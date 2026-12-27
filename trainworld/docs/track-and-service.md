@@ -97,8 +97,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station against that end, even across a joint the platform can cross (E14). The platform normally
   stops 3 m short.
   A longer platform takes the place nearest to today's that fits while still covering all of today's, growing toward the side with room; a shorter platform ending less than 4 m short of a loose end keeps that end (E31).
-  With automatic crossovers on, lengthening removes every crossover in the way, including
-  ones the player drew and Terminal scissors (E32). For a blueprint station inside a piece,
+  With automatic crossovers on, lengthening removes every crossover in the way when the platform fits nowhere else, including
+  ones the player drew and Terminal scissors (E32); a station on a passing loop still grows both ways. For a blueprint station inside a piece,
   built crossovers stay in place until Construct, which removes them and lays their
   replacements; blueprint crossovers still move at the click. Each affected line can reuse a reachable
   crossover or get a new one beyond the platform, shortened if needed. Replacing a built

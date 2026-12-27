@@ -1106,6 +1106,10 @@ fn t7760_longer_platform_moves_a_crossover_across_singles(mut a: TrackApi, w: u3
 
     let x = end_x + 100.0;
     let leg = scenes::piece_near(&a, x, end_y);
+    let (bx, by, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg), a.w.net.project(leg, x + 170.0, end_y).0);
+    assert_eq!(a.add_station(3, leg, bx, by, 80, "Blk".into()), 0, "{}", a.issues());
+    let blk = a.last_stations()[0];
+    assert_eq!(a.construct(&[], &[blk]), 0, "{}", a.issues());
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg), a.w.net.project(leg, x, end_y).0);
     assert_eq!(a.add_station(3, leg, px, py, 80, "Mid".into()), 0, "{}", a.issues());
     let mid = a.last_stations()[0];

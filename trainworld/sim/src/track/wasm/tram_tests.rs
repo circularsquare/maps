@@ -913,11 +913,13 @@ fn t7319_lengthen_over_waited_crossover() {
         let xo0 = waited0[0];
         let sx = a.crossover_spot(xo0)[0];
         if lengthen_mid {
-            let need_len = ((((420.0 - sx).abs() + 20.0) * 2.0 / 20.0).ceil() as u16 * 20).clamp(100, 340);
+            let near_end = a.w.net.node_x[a.w.net.edge_a[xo0 as usize] as usize]
+                .max(a.w.net.node_x[a.w.net.edge_b[xo0 as usize] as usize]);
+            let need_len = ((((420.0 - sx).abs() + 20.0) * 2.0).max(620.0 - near_end) / 20.0).ceil() as u16 * 20;
+            let need_len = need_len.clamp(100, 340);
             assert_eq!(a.set_station_props(mid, need_len, "Mid".into()), 0, "{tag} len={need_len}: {}", a.issues());
         } else {
-            let need_len = ((((sx - 200.0).abs() + 20.0) * 2.0 / 20.0).ceil() as u16 * 20).clamp(100, 300);
-            assert_eq!(a.set_station_props(first, need_len, "First".into()), 0, "{tag} len={need_len}: {}", a.issues());
+            assert_eq!(a.set_station_props(first, 300, "First".into()), 0, "{tag} len=300: {}", a.issues());
         }
         let after = bp_xos(&a);
         assert_eq!(after.len(), 1, "{tag}: one replacement blueprint crossover: {after:?}");
@@ -2367,6 +2369,8 @@ fn t7339_moved_crossover_keeps_the_line_off_a_drawn_bypass() {
     use super::reach_tests::t7329_scene_at;
     for same_act in [false, true] {
         let (mut a, mid, _, l) = t7329_scene_at(360.0, 440.0, 520.0);
+        let blk = t7339_place(&mut a, 760.0, "Blk");
+        assert_eq!(a.construct(&[], &[blk]), 0, "{}", a.issues());
         let mut stations = vec![mid];
         if same_act {
             let x = t7339_place(&mut a, 1100.0, "X");
@@ -2390,8 +2394,9 @@ fn t7339_lengthened_station_keeps_the_line_off_a_drawn_bypass() {
     let was = turn_x(&a).unwrap();
     let bypass = t7339_turn_beyond_first(&mut a, [-200.0, -280.0]);
     // (built out of the line's way, then lengthened over its crossover)
+    let blk = t7339_place(&mut a, 1150.0, "Blk");
     let past = t7339_place(&mut a, 900.0, "Past");
-    assert_eq!(a.construct(&[], &[past]), 0, "{}", a.issues());
+    assert_eq!(a.construct(&[], &[blk, past]), 0, "{}", a.issues());
     assert_eq!(a.set_station_props(past, 400, "Past".into()), 0, "{}", a.issues());
     t7337_assert_runs_on_built_track(&mut a, l);
     let now = turn_x(&a).expect("still turns on a crossover past First");
@@ -2404,7 +2409,7 @@ fn t7339_lengthened_terminal_builds_its_leg_again_beside_a_drawn_one() {
     use crate::track::upgrades::TERMINAL;
     use crate::track::wasm::test_util::{api_rich, draw_xo};
     let mut a = api_rich();
-    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    assert_eq!(route(&mut a, (195.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
     let term = t7339_place(&mut a, 300.0, "Term");
     let far = t7339_place(&mut a, 1600.0, "Far");
     let lost = draw_xo(&mut a, 390.0, -2.0, 450.0, 2.0);
@@ -2433,6 +2438,8 @@ fn t7339_two_blueprint_stations_beside_a_built_crossover() {
     use super::reach_tests::t7329_scene_at;
     for delete in [false, true] {
         let (mut a, mid, _, l) = t7329_scene_at(620.0, 700.0, 480.0);
+        let blk = t7339_place(&mut a, 1130.0, "Blk");
+        assert_eq!(a.construct(&[], &[blk]), 0, "{}", a.issues());
         let other = t7339_place(&mut a, 880.0, "Other");
         assert_eq!(a.set_station_props(other, 400, "Other".into()), 0, "{}", a.issues());
         t7337_assert_runs_on_built_track(&mut a, l);

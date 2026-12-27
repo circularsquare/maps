@@ -445,6 +445,9 @@ fn over_a_crossover() -> Layout {
     route(&mut a, on(-2.0, -80.0), on(2.0, -160.0), 1);
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     let piece = piece_near(&a, 0.0, 0.0);
+    assert_eq!(a.add_station_as(2, piece, 0.0, 250.0, 80, "Blk".into(), TEMPLATE_SIDE, 2, 0.0, 250.0), 0, "{}", a.issue_kinds());
+    let blk = node_near(&a, 0.0, 250.0);
+    assert_eq!(a.construct(&[], &[blk]), 0, "{}", a.issue_kinds());
     assert_eq!(a.add_station_as(2, piece, 0.0, 0.0, 80, "S".into(), TEMPLATE_SIDE, 2, 0.0, 0.0), 0, "{}", a.issue_kinds());
     let station = node_near(&a, 0.0, 0.0);
     assert_eq!(a.set_station_props(station, 340, "S".into()), 0, "{}", a.issue_kinds());
