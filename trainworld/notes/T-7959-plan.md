@@ -1,6 +1,6 @@
 # T-7959: track stores where its ramps are
 
-Track lead, 12-26. Anita: "maybe we should store where the ramp is? that does seem potentially more honest to me." The code was read by a helper and me; nothing is built. Function names are as on master a93eff1c5, paths under `sim/src/track/`.
+Track lead, 12-26; the track lead's idea, which Anita liked: "yeah maybe we should store where the ramp is? that does seem potentially more honest to me." The code was read by a helper and me; nothing is built. Function names are as on master a93eff1c5, paths under `sim/src/track/`.
 
 ## 1. The fault
 
@@ -64,7 +64,7 @@ T-7958 (the edit check also watches heights) folds into landing 1.
 - **Reshaping track leaves the ramp where it is on the ground.** Today it moves to the middle between its two corners: drag the end of a straight 1 km piece out by 500 m and its ramp slides 250 m.
 - New track looks as today. Old saves open with every ramp exactly where it is; one that slid earlier stays where it slid.
 
-## 7. Rules, for Anita before landing 1
+## 7. Rules (Anita 12-26: "yes rules good")
 
 - **R7**, old: "Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset profiles, while joins put profiles end to end." New: "Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset and height profiles, while joins put profiles end to end."
 - **New row**: "A ramp stays where it is on the ground until its track's level, kind or target speed is changed, unless reshaped track leaves it no room."
