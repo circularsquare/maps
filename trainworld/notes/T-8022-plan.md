@@ -62,7 +62,7 @@ Nothing simpler works. Only dropping the defaults in `issues.ts` would make ever
 Nothing changes. Every text that names a vehicle is already given one, or falls to the same word as before. No new strings, no changelog item.
 
 ## Not asked for (out of the build until Anita says yes)
-- **Weekend trains for all lines, refused for money:** it says "Not enough money to buy trains", even if you only run trams, because the edit names no line. Use the existing "Not enough money. This costs ..." there? I'd say yes.
+- **Weekend trains for all lines, refused for money:** it says "Not enough money to buy trains", even if you only run trams, because the edit names no line. Use the existing "Not enough money. This costs ..." there? Settled by the orchestrator: yes, build it; the string exists already.
 - **The tutorial's crowding hover on a bus or ferry line:** it says "More trains would run mostly empty". Word it for buses and boats too? I'd say yes, as its own small task, since 15 translations need the same words.
 - **A trip's other routes:** the hover comparing one with the main route can say "waiting for a train with room" when that route has no such wait, whatever it runs. Say "ride" there?
 
@@ -105,6 +105,8 @@ No new test: the typecheck enforces the rule. `rowDot.test.ts` passes a vehicle 
 - `trainworld/app/src/ui/inspector/schedule.tsx#LevelName`
 - `trainworld/app/src/ui/inspector/TripInspector.tsx#termLabelCap`
 - `trainworld/docs/localization.md`
+
+## Beside others
 
 None of these is `clockClient.ts`, `clockMain.ts`, `clock.worker.ts` or `protocolEdits.ts`, and none is in the plans of T-8006, T-7302 or T-8016.
 

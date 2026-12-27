@@ -73,6 +73,8 @@ Nothing. No new text.
 - trainworld/docs/code-map.md (the `move_draw.rs` line)
 - trainworld/changelog/next.json
 
+## Beside others
+
 T-8000 also edits `links.rs`, `move_plan_tests.rs`, `track-and-service.md` and `next.json`.
 
 ## Test
