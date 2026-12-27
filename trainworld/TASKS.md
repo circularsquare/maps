@@ -176,7 +176,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-7935-plan.md, Landing 2 (needs its own short plan file to launch)
 - T-7970 [P2] {L:edit-speed} {after:T-7969} One search lays all the crossovers a stop click needs
   - Context: Each crossover of a trip gets its own full search, 25 G each on Boston's line 60 at 5515, where the first search already found the whole trip. Landing 1 lays the trip whole. Landing 2 is T-7935's landing 3 (crossovers that can't be laid aren't offered), after a new count.
-  - Goal: The trial build at 5515 goes from 173 to about 60 G, same answers
+  - Goal: The trial build at 5515 goes from 173 to about 77 G, same answers
   - Other: notes/T-7935-plan.md, Landing 3 (needs its own short plan file to launch)
 - T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick (taking, 2026-12-26, agent t7973)
   - Context: Two faults, counted 12-26. Each platform hover works out again where its station goes: 286 of 339 G on the big save (line 28 at 573). And where no place works, every place is searched to its end, 55 s for the station hover alone. Boston's line 60 at 5515 is slow over new crossovers, partly T-7969's and T-7970's.
