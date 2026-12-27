@@ -673,10 +673,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7917 [P2] {L:track-rework} Drawing track with a move open stays fast
   - Context: 0.5.2's review (artifacts/trainworld/gemini/rel052-a-review.md, finding 1): with a built-track move pending, every track hover runs a full trial just to see if it's refused, summing the whole network's cost twice (wasm/draw.rs preview_route, T-7546). Suggests trial_check, and skipping it when the move isn't touched. Not measured. Finding 2 is cosmetic.
   - Goal: Hovering track with a move open costs about what it does without one
-- T-7950 [P1] {L:track-rework} Cutting track on a curve never moves a ramp (taking, 2026-12-26, agent t7950)
-  - Context: Anita 12-26, Edinburgh line 8: an offered crossover is refused with 'The platform would be on a ramp', so trains keep a 137 km detour between stops 1.6 km apart. A cut within about 50 m of a ramp's foot on a curve slides the ramp onto the platform. Also refuses hand-drawn branches there.
-  - Goal: A ramp stays where it was built when track beside it is cut; her line 8 runs to Lorne and to Broomhill
-  - Other: notes/T-7950-plan.md
 - T-7951 [P2] {L:track-rework} {after:T-7935} An offered crossover can always be built
   - Context: The game offers and lays crossovers without checking that the build accepts them. One refused crossover drops the others too, so the line gets no route and the message names the wrong station (Anita 12-26, Broomhill). T-7950 fixes the ramp case; other refusals stay possible.
   - Goal: A crossover that can't be built moves to the next spot or is left out, and the line runs on the others
@@ -685,11 +681,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Setting a loop to one way is refused when a waypoint only works the other way round. Anita 12-24: 'yes ok to take off waypoints that work in other direction'. Split off from T-7782.
   - Goal: The switch goes in, waypoints that still work stay, the others come off, and one undo brings both back
   - Other: notes/T-7956-plan.md; not at the same time as T-7782 (same test files)
-- T-7958 [P2] {L:track-rework} {after:T-7950} {goal:T1} The placed-track check also watches height
+- T-7958 [P2] {L:track-rework} {goal:T1} The placed-track check also watches height
   - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
   - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
   - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
-- T-7959 [P1] {L:track-rework} {after:T-7950 and T-7935} {goal:T1} Track stores where its ramps are
+- T-7959 [P1] {L:track-rework} {after:T-7935} {goal:T1} Track stores where its ramps are
   - Context: Anita 12-26: 'yeah maybe we should store where the ramp is? that does seem potentially more honest to me.' Ramps are worked out from corners, so about 1 in 5 cuts near one on a curve moves it. Planned in T-7959-plan.md, two landings; takes in T-7958. Its two rules are OK'd. Waits for its check, T-7950 and T-7935 landing 1.
   - Goal: No cut or join near a ramp can move it, and the code that puts ramps back is gone
   - Other: notes/T-7959-plan.md (checked before it starts)
@@ -833,7 +829,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deleting a stretch beside a planned branch raises the red rule banner (I3, a rail moved 62.5 m) in dev builds and on 8800, though nothing moved: the cut at the branch probably reuses the deleted half's id. Players see nothing, but it misleads testing.
   - Goal: That delete raises nothing, and a rail that really moves still does
   - Other: notes/T-7762.md
-- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
+- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes (taking, 2026-12-26, agent t7903)
   - Context: landings 3 (only a new fault fails a call) and 4 (one read for a line or a station, framed pictures); landing 5 waits to be judged a few days after landing 2
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
