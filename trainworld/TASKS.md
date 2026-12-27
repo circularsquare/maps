@@ -896,6 +896,9 @@ T-1345's LODES lumps (T-043).
   - Context: Her 12-27: "why is sochi called "the resort town of sochi" lol", also "krasnodar municipality" and "borzinsky district". Unnamed zones and places take the boundary file's official name: Russia's okrugs and formations, "City of ...", "Bristol, City of", "Tomsk municipal region region". docs/zones.md "Names" has the rule for shown names; most of these zones have no hand-set one.
   - Goal: A place around one city has the city's everyday name, any other its area's without the kind of authority; no two in a country share a name
   - Other: She sees old -> new for the 20 biggest and anything doubtful. notes/T-1995.md
+- T-8039 [P3] {L:region-redraws} {after:T-8027} Indian zones carry their main town's name
+  - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
+  - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
