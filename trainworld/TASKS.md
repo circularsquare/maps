@@ -216,7 +216,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Adding or removing a stop on a loop works out the second lap by turning the first one's list around. A station with a platform on one side only can then be asked for where trains have no platform, or be dropped from the lap that serves it. Found by reading. Part b must not land without part d: replacing every_pass alone loses a one-sided stop on the stem. A loop drawn stop by stop gets its second lap from autofill_in, not return_lap (T-7661).
   - Goal: Every stop edit on a loop gives each lap the stops its own track has platforms for
   - Other: notes/T-7661-check.md, parts b and d
-- T-7674 [P3] {L:small-fixes} A new kind of vehicle lists every text it needs (taking, 2026-12-27, agent t7674)
+- T-7674 [P3] {L:small-fixes} A new kind of vehicle lists every text it needs
   - Context: Anita 12-24: 'if we add future mode like cable cars its a quick switch rather than having to find and ask about every single case'. What a line or station runs is decided in one file, but about 116 texts hold their own wording per vehicle, and one that forgets a vehicle says train without a warning.
   - Goal: Adding a kind of vehicle gives one list of all the texts to word, and none can say train by accident
   - Other: notes/T-7563.md; app/src/game/vehicle.ts, checks/i18n.mjs
@@ -234,6 +234,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8019 [P3] {L:small-fixes} Three saves open with a track check banner
   - Context: Seen in passing, 12-27: Boston 'I5 routed rows apart' (line 126, node 8427, 3.96 m); trainsworld-sao-paulo-day-925 'I5 parted rails' and 'I5 drawn gap'; caracas-day-45 'I5 parted rails' on Line 1a. Players don't see the banner, but may see lines drawn slightly off.
   - Goal: The cause of each is known, and a gap a player can see is gone
+- T-8022 [P3] {L:small-fixes} No function assumes train when the vehicle is left out
+  - Context: About 12 vehicle functions (capacityKind, spotName, fullTitle, fullParts, describeIssue, crowdLevel, capacityTip and others) read a missing vehicle as train. The text check of T-7674 can't see that. List: notes/T-7674.md.
+  - Goal: Callers must pass the vehicle, so a cable car line can't show train wording in capacity, issues or crowding
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -652,7 +655,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
-- T-7964 [P2] {L:track-rework} Drawn bridges stop adding corners for their ramps (taking, 2026-12-27, agent t7964)
+- T-7964 [P2] {L:track-rework} Drawn bridges stop adding corners for their ramps
   - Context: Once a piece stores its ramps (T-7959), nothing needs the extra corners a drawn bridge adds to hold them, nor the separate code for long routes. About 320 lines go. Some new bridges on curves start nearer the water. The app stops sending a level per corner. About 4 h.
   - Goal: Ten new bridges, before and after pictures seen by the track lead
   - Other: Plan: notes/T-7964-plan.md (checked as landing 2 of T-7959)
@@ -890,7 +893,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
-- T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries
+- T-6730 [P2] {L:world-rebuild} Too many far trips abroad from some countries (taking, 2026-12-27, agent t6730g)
   - Context: Goes out in 0.6 with the new modes (Anita, 12-25), after 0.5.2 is out. Hold lifted by Anita 12-25 (typed in the trips abroad session: "things are no longer on hold"). Her 12-23: 'i think this is pretty high prio to fix' (Cairo to Tokyo 7k, Dhaka to China). Design being talked through with her: the domestic rule over the whole world, times one number per country pair. Plan checked (pass, fixes in; the fixed text had no second read). T-7797 and T-7798 come first; T-7796 lands with F. Left here: F, the switch (step 4 of the switch days; sim and app trainworld's, pipeline and runs world data's), HELD until the joint release with T-7600, then G, the viewer and leftovers (world data's). She wants no new factors; big cities of neighboring countries come out low, a known weak point. notes/T-6730-plan.md
   - Goal: Bangladesh to China near real travel, trips abroad still generous overall, trips at home unchanged
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
