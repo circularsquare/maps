@@ -1,9 +1,9 @@
 [
   {
-    "id": "a-2026-12-26-30",
-    "title": "Delete the old 15 GB of build files",
-    "text": "Delete the old shared copy of compiled build files, .tw-trees/_seed (15 GB), once the new build folders (T-7947) are in? It only holds compiled files and test logs that builds make again, but agents in older trees would crash with it still there. Deleting it cannot be undone; nothing in it is needed.",
-    "since": "2026-12-26",
+    "id": "a-2026-12-27-2",
+    "title": "Drop the script that starts landings?",
+    "text": "Finished work waits only about 1.5 minutes on average before it goes in, so a script would win very little, and it can't know when Anita or I want something held. Instead: small changes go in while a big one that is already on master runs its last tests. Asked in chat 12-27 00:24; she asked back whether I'd want the script, I said no (00:28). My pick: drop it and add the rule (notes/T-7976-plan.md, section 4).",
+    "since": "2026-12-27",
     "by": "orch15",
     "role": "main"
   }

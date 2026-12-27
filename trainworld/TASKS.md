@@ -396,7 +396,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: The game has one set of rules, the new ones, and no code reads the switch
   - Other: notes/T-7694-plan.md
 - T-7883 [P2] {L:other-modes} {after:T-7928} Cable cars run as a kind of track
-  - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. Its ends need not be stations. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
+  - Context: First of six stages, in the simulation. Anita, 12-26: 'i lean towards making it like a train tbh', without some of the restrictions. Cable is a kind of track and its cabin a train type. A line ends at stations, the cable may run on past them. No button makes one yet, so nobody sees it. The build plan is written once T-7928 is in.
   - Goal: A cable line with a bend runs at the designed times and survives a save
   - Other: Design: notes/T-7883-track-design.md (notes/T-7883-plan.md is replaced)
 - T-7927 [P1] {L:other-modes} {after:T-7929} The app reads a line's train type from the sim
@@ -848,18 +848,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7904 [P3] {L:checks} The two unused MCP servers are gone
   - Context: Anita's yes 12-26 ('lets edlete the servers'). trainworld/mcp/, tools/mcp_server.mjs, tools/claude_play.py, tools/test_claude_play.py, and what names them: docs/code-map.md, tools/agent_watch.py, tools/worker_allowlist.py, .agents/hooks/orchestrator_agy.py (has uncommitted edits, not ours). Keep app/src/game/bridge.ts and artifacts/trainworld/claude-play/. After 0.5.2's commit.
   - Goal: Nothing in the repo starts or names the two servers, and the game page's bridge still works
-- T-7974 [P3] {L:checks} Held saves accept a line's approved stop count change (taking, 2026-12-26, agent t7974)
-  - Context: Polska line 24 fails the held saves check on every landing: it opens with the player's own 22 stops, where older builds added 19. Anita said 22 is right (a-2026-12-26-3). The pin command refuses any line whose stop count changed, except by replacing the whole reference.
-  - Goal: One named line's stop count is accepted with a reason, and polska line 24 is
-  - Other: notes/heldsave-polska-24-cause.md; a flag of its own on held-saves.mjs pin and on finish, the old and new count printed; nothing else accepted by it
 - T-7975 [P3] {L:checks} Test edits with play.mjs end with a running line (taking, 2026-12-26, agent t7975)
   - Context: The across and line edits of checks/play.mjs construct a line, but the game adds blueprint crossovers after the harness's constructAll, so the line stays planned and wait.final times out. Found in T-7944's game run. Agents measure edits with these.
   - Goal: across and line edits end with a running line, and wait.final ends
   - Other: checks/lib/play.mjs; construct again once the crossovers are placed
-- T-7978 [P2] {L:checks} The board's In progress lists only what someone works on (taking, 2026-12-27, agent t7978)
-  - Context: Anita 12-27: she dislikes so many tasks under In progress marked Paused, and asks what the point of pausing is. Nothing was paused: the board says Paused when a builder has stopped and its work isn't on master. Six of 13 were the trips switch, written and held to land together.
-  - Goal: In progress has only tasks with something running; written work waiting has its own group, and nothing says Paused
-  - Other: board/build.py stages, board.js groups, board/test_running_now.py; a task with a helper or review running counts as running
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
