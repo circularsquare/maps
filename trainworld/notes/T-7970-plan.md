@@ -1,6 +1,6 @@
 # T-7970: one search lays a trip's crossovers
 
-**Accepted at the end of landing 1 (orchestrator, 12-27 03:33):** edit-work's `planned` step (a new two-stop line far from the others) does 3.6% more on the typical save (225 to 233M instructions) and 3.2% on the big one (1,360 to 1,403M). That is a few milliseconds, for judging a second crossover; the slowest click saves 84,000M. "No step does more work" holds for the other 92.
+**Accepted at the end of landing 1 (orchestrator, 12-27 03:19):** edit-work's `planned` step (a new two-stop line far from the others) does 3.6% more on the typical save (225 to 233M instructions) and 3.2% on the big one (1,360 to 1,403M). That is a few milliseconds, for judging a second crossover; the slowest click saves 84,000M. "No step does more work" holds for the other 92.
 
 Track lead, 12-26, from the code in tree t7969 and counts on its WASM. Rewritten the same night after `T-7970-check1.md`: the trip is carried over each cut and laid by today's own code, no search is skipped at the end, and it is for clicks only. **Start when T-7969 is on master.** Two landings, one builder (Claude Opus): landing 1 about 100 min, landing 2 (landing 3 of `T-7935-plan.md`) after a new count. No rule row changes, no new text. `platforms.rs` and `stop_places.rs` belong to T-7973, which may be building: don't touch them.
 
