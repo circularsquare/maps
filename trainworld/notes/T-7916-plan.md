@@ -149,3 +149,9 @@ trainworld/docs/demand-runtime.md
 trainworld/docs/architecture.md
 trainworld/docs/code-map.md
 trainworld/changelog/next.json
+
+## Added while building, agreed (12-27, orchestrator)
+
+While the game isn't in yet and nothing has moved for 20 s, "No progress for 20 s" takes the time left's place; the time comes back with the
+next progress. This replaces T-7937's plan, which had that line only while there was no time left to show: with a dead connection the card
+would go on saying "About 20 s left". Once the game is in, the line doesn't show.
