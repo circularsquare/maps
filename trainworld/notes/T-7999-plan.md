@@ -18,7 +18,7 @@ A Maglev track type and station kind after Rubber-tired metro. Trains reach 600 
 
    | Field | Value | |
    |---|---|---|
-   | family, join_group | 5, 4 | the next free ones after rubber-tyred |
+   | family, join_group | 6, 5 | the next free ones after rubber-tyred (4, 3) and the cable car (5, 4). With T-7883 in, the track kind is 8 and the fleet 11, and `of_line` gets `6 => Maglev`; if T-7883 stopped, one less each |
    | v_cap_kmh | 600 | hers |
    | min_radius | 100 m | about 38 km/h |
    | level_mult | ground 2.25; +1 2.667, then +0.5 a level; below ground 4.5 times regular's | US$168.75M a km at ground and $337.5M at -1, three times high speed's; $200M at +1 |
@@ -29,7 +29,7 @@ A Maglev track type and station kind after Rubber-tired metro. Trains reach 600 
    | stations, section, conflict | regular's (`..REGULAR`) | |
    | quote_rows | the next two free codes | |
 
-2. **Train**, `TrainType::Maglev`, last in `ALL` and both tables: 600 km/h, accel 1.4, dwell 90, turnaround the default, `riders_scale` 0.625 (100 a car, 150 full), 16 cars, `new_cars: None`, $10 a train-km and $5 a car-km, wear 0.1 ($10 a train-km in game money), the next free fleet, `pull` as the trains have it. `of_line` gets `5 => Maglev`. Not in `PICKS`.
+2. **Train**, `TrainType::Maglev`, last in `ALL` and both tables: 600 km/h, accel 1.4, dwell 90, turnaround the default, `riders_scale` 0.625 (100 a car, 150 full), 16 cars, `new_cars: None`, $10 a train-km and $5 a car-km, wear 0.1 ($10 a train-km in game money), the next free fleet, `pull` as the trains have it. `of_line` gets `6 => Maglev` (`5` if T-7883 isn't in). Not in `PICKS`.
 3. **Pool**: $10M a car (`MAGLEV_CAR_PRICE`), `fleetMaglev` at the end of `FLEET_FIELDS`, `maglevCars` in game/fleets.ts after `rubberCars`. An absent field reads as zero.
 4. **App lists**: every list in T-7998-plan.md's step 4 and its fixes, one row each (`maglev`, a mode of its own as T-7998's is: `MODES` after rubber-tyred, `gear: false`, `next: true`, `MODE_BIT` 128, `MODE_OF_TYPE`, `TRANSIT_COLOURS` `#7481d6`; `snaps: "rail"`, `real: null`, `next: true`; saved platform `maglevPlatform`, start 200 m; colour `#7481d6`, hers). It takes high speed's default headways (`headwayKind`), so nothing new is saved.
 
@@ -73,6 +73,7 @@ Hers, 12-24: "ok looks fine to me" (artifacts/trainworld/scratch/t7581/map-looks
 - Regular width in the track's own colour, with a middle of 0.7 of the stroke in the colour high speed's middle has. It is drawn on the path T-7998 made for its dark middle (one down the stroke while the pair is closed, one down each track once they part), with another width and colour. High speed's middle is far narrower, so the two are told apart; compare them side by side.
 - `F_MAGLEV = F_HSR | F_TRAM`. Both free combinations hold the tram bit, so the three places that read that bit alone must read the whole look (`F_TRAM` or `BUSWAY_LOOK`): lineAhead.ts:150 (a line over maglev would be drawn as a tram until the clock answers), pick.ts:216 (a click would find it at a tram's width) and drawnJoins.ts:84 (its joins would be a tram's width). One helper for the three; busways keep today's. The shader and visibility.ts already compare the whole look.
 - strokeWidth.test.ts: its list of names needs the new flag.
+- **One picture of the looks together**, for the planning session (T-7581) to judge and show Anita: regular, high speed, monorail, rubber-tyred and maglev, bare and with a line over them, close in, at ordinary zoom and at zoom 15, light and dark. T-7998's dark middle was faint at ordinary zoom (12-27); it is changed, if at all, from this picture and not before.
 
 ## Traps
 

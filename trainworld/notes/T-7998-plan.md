@@ -40,6 +40,7 @@ Hers, 12-24: "maybe rubber tyred metro can look slightly different"; the sketch 
 
 - `F_RUBBER = F_HSR | F_BUSWAY`, one of the three combinations of the look bits still free. The shader compares the whole look (`strokeLook == ...`), so it is not taken for high speed or busway. Its look gets its own row in visibility.ts's table (T-8001), so it hides as its own kind. `lineAhead.ts:150` keeps only `F_TRAM` for a line, so lines over it look like any train line, as over monorail.
 - Drawn as regular track at regular width, never wider. The dark middle takes the tram's wire path (rendererShaders.ts, the `tram && !casing && lm != 1` branch): one stripe down the middle while the pair is closed, one down each track once they part. Its offset is 0 and its colour is the track's own mixed half to black (`#58b04a` gives the sketch's `#2c5f27`). Not the high-speed stripe: that one is painted in the gap between parted tracks, which would read as a third track.
+- Built 12-27: clear close in, only a little darker than regular track at ordinary zoom in light, hard to tell in dark, the same at zoom 15. Kept: she asked for "slightly different" and said yes to this sketch. Judged again with the other kinds in T-7999's picture.
 - Width about 0.3 of the stroke, as in the sketch. strokeWidth.test.ts runs pieces of this shader: its list of names needs the new flag.
 
 ## Traps
