@@ -3,6 +3,8 @@
 Worked out 2026-12-27 by `artifacts/trainworld/scratch/t8027/names.py` over all 4,944 zones. 89 change: 53 by the rule and 36 by a hand-set name in `zone-names.json`. People are the zone plan's.
 No two zones of one country share a name afterwards (Yingde and Qingyuan do today). Luliang and Lüliang in China differ only by the dots, as now.
 
+**Anita, 12-27, shown the 20 biggest and the doubtful ones:** "the changes all look fine to me. for the ones where we are swapping a region name out for a city one, if the region name is more recognized than the city one , we can maybe keep the region. but up to you really." So Border became Donegal; the others that go from a region to a city had a statistical or little-known name.
+
 ## Counts
 
 | Country | Kind of name | Zones | How |
@@ -65,7 +67,7 @@ No two zones of one country share a name afterwards (Yingde and Qingyuan do toda
 | Tuymazinsky District | Tuymazy | RU | 622,710 | Oktyabrsky (114,000) is bigger, 20 km from Tuymazy (67,000) | `tuk` |
 | Naro-Fominsky District | Naro-Fominsk | RU | 532,924 | Obninsk (116,000) is bigger, but 32 km out; the zone is centred on Naro-Fominsk (62,000) | `naf` |
 | Weilheim-Schongau | Garmisch-Partenkirchen | DE | 468,246 | no main city; the zone is four counties of the Alps' edge, Oberland to locals | `wei` |
-| Border | Letterkenny | IE | 430,537 | no main city; counties Donegal to Monaghan. The other choice is Donegal | `bod` |
+| Border | Donegal | IE | 430,537 | no main city; counties Donegal to Monaghan. Donegal is far better known than its biggest town, Letterkenny | `bod` |
 | Noginsky District | Noginsk | RU | 427,614 | Elektrostal (158,000) is bigger, 8 km from Noginsk (103,000) | `ngi` |
 | Olhava District | Volkhov | RU | 368,664 | Tikhvin (58,000) is bigger, but 72 km out; the zone is centred on Volkhov (38,000) | `olh` |
 | Pangkajene Dan Kepulauan | Pangkep | ID | 344,010 | a short form I know only from Indonesian use | `paj` |
@@ -148,7 +150,7 @@ For `zone-names.json`. The registry's name stays searchable by itself.
 - `nox` Noord-Drenthe -> Drenthe: the zone is the whole province
 - `zui` Zuidoost-Noord-Brabant -> Eindhoven
 - `mis` Mid-East -> Drogheda
-- `bod` Border -> Letterkenny
+- `bod` Border -> Donegal: the best known of its counties
 - `nom` North Hampshire -> Basingstoke
 - `ceh` Cheshire East -> Cheshire: Cheshire East and Cheshire West together
 - `cum` Cumberland -> Cumbria: both halves of old Cumbria
