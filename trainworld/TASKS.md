@@ -232,6 +232,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-26: 'we might wanna do anothe rlittle hotfix before 06. for stuff like this "minus" thing, and some other minor things we've worked on since 0.5.2'. On master since: T-7906, T-7919 step 1, T-7921, T-7922; coming: T-7943, T-7918, T-7945, T-7750, T-7727.
   - Goal: Players get the small fixes made since 0.5.2 without 0.6's new modes or new long trips; published on her word
   - Other: notes/plan-0.5.2.1.md
+- T-7971 [P2] {L:small-fixes} Picking one track highlights only that track
+  - Context: Anita 12-26: with one arrow picked in the selection bar (panel says Track 1, Westbound), the map still shows the whole double track as selected, in Traffic at least. Confusing. notes/T-7971-diagnosis.md.
+  - Goal: The map highlights exactly the tracks that are selected, in every view
+- T-7972 [P3] {L:small-fixes} Track panel says what the track is, with shorter upkeep
+  - Context: Anita 12-26: call normal rail 'train track' in the track panel, as against high speed and tram; 'Slowest limit' is confusing, say curve or ramp speed limit; the upkeep hover is hard to read, reword it and show only the price and multipliers that apply to this track. Draft: notes/T-7972-draft.md.
+  - Goal: The panel names the track's kind and the limit's cause, and the hover holds only this track's upkeep
+  - Other: Strings to Anita before landing
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
