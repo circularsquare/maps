@@ -65,7 +65,7 @@ brings each next landing with its plan, its check and its files.
 T-7941 (pillars keep their place on the ground, notes/T-7941-plan.md) is being built.
 
 ### What waits on what (12-27)
-Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-8001, T-8002. The rest is checked.
+Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most sequential stuff we have". Written and not checked yet: T-8001, T-8002, T-7985. The rest is checked.
 
 | Order | Task | Waits for | Builder can work beside |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Anita, 12-27: new modes work goes up a little in priority, "cuz it's the most se
 | her yes | T-7883 cable cars, stage 1 (notes/T-7883-plan.md), on question 2, asked as a-2026-12-27-13 | her two rule rows | |
 | her yes | landing 7, the new numbers | T-7995's figures | |
 | later | cable stages 2 to 6, real starts rebuilt (16) | as in the plan's own table | |
-| with 0.6 | T-7985 the offer to turn old lines into Metro | T-7984 | |
+| 6 | T-7985 the offer to turn old lines into Metro (landing 5's last part; notes/T-7985-plan.md, not checked) | its check; seen only with 0.6 | T-7995, T-7996, T-8001 |
 
 One builder at a time fits on the upkeep pair; the measurement runs beside it.
 Then: landing 10's second part (monorail in the bar) from landing B of notes/T-4486-plan.md, with `nextRules()` (T-7979, T-7980), landing 15's first part (T-7981), landing 5 (T-7984), landing 14's first of three (T-7983); cable car stages 2 to 6 after T-7883. Landing 9 run 2 is almost empty: the Build tab already has bus and ferry icons, only an icon a size is left.
@@ -90,7 +90,7 @@ Anita, 12-26: "we should maybe run simplification passes for new modes plans to 
 Every plan's own check asks for the simplest model; the pass across all of them together started 12-26.
 
 ## Next step
-T-7985's plan (the offer to turn old lines into Metro). If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
+Fold in the checks of T-8001, T-8002 and T-7985. The rest waits for her two cable rules, or for T-7995's figures and her yes on them. If she comes back with a change: put her words in the calls table at the top of notes/T-7581.md, then
 change the plan, rebuild the sheet if a figure moved, commit by explicit path, and tell the trainworld orchestrator
 when a landing changes. Landing 6 (the measurement on two player saves) brings figures back to her before landing 7's
 numbers go in; that yes is hers and goes through the orchestrator.
