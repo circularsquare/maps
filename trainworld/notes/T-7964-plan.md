@@ -52,7 +52,13 @@ Changelog: none, unless the pictures show a difference a player would notice.
 - `trainworld/sim/src/track/wasm/edits.rs#edge_pis#set_edge_pis#preview_edge#EDGE_PI_N`
 - `trainworld/sim/src/track/wasm/move_plan.rs#set_edge_pis_plan#preview_edge_plan#add_point_move_plan`
 - `trainworld/app/src/map/edgeEdit.ts`, `trainworld/app/src/workers/clockEdits.ts#pisArr`, `trainworld/app/src/workers/clock.worker.ts`, `trainworld/app/src/workers/clockClient.ts#previewEdge`, `trainworld/app/src/workers/protocolEdits.ts#PiInput`
-- tests: the seven files named in section 4, under `trainworld/sim/src/track/wasm/`
+- `trainworld/sim/src/track/wasm/bridge_tests.rs`
+- `trainworld/sim/src/track/wasm/connect_tests.rs`
+- `trainworld/sim/src/track/wasm/kept_tests.rs`
+- `trainworld/sim/src/track/wasm/lane_preview_tests.rs`
+- `trainworld/sim/src/track/wasm/move_plan_tests.rs`
+- `trainworld/sim/src/track/wasm/ramp_speed_tests.rs`
+- `trainworld/sim/src/track/wasm/tram_tests.rs`
 - `trainworld/docs/track-and-service.md` (bridges on drawn routes, lines 780 to 802: the 25 m steps and `bridge_long`)
 
 ## Fixes from the check against master of 12-27 (T-7964-check.md; they win over the text above)
