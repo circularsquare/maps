@@ -56,5 +56,5 @@ The app needs nothing: an open group panel closes itself when its group is gone 
 3. Changelog with `--area bug --fix --task T-7839 --by <tree>`; `agent_cargo.py wasm` before the game run.
 4. No question in the report: an unnamed group without a bullet of its own goes, whoever made it (settled).
 
-## Plan change accepted by the orchestrator (12-27 08:59, from the Opus review)
+## Plan change accepted by the orchestrator (12-27 08:57, from the Opus review)
 The rule is about the outermost group, not the deleted line's own: unnamed top-level group G holds line X and a nested group H with line A alone; deleting A ends H, and G must not stay with X alone. A nested group left with one line still stays, because that line's own group is not the outermost one. No extra branch. The test grows by this case (delete A: X is in no group; undo: G, H and A are back).
