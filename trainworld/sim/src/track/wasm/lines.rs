@@ -616,7 +616,7 @@ impl TrackApi {
     /// The stations a line passes without stopping (T-646, T-2920): `[gap, node]` pairs in path
     /// order, gap i lying between stop i and stop i + 1. Only stations on the line's own path
     /// count, not those on a quad pair beside it; each once per gap, including a station that is
-    /// already a stop elsewhere when the path passes it again.
+    /// already a stop elsewhere when the path passes it again where its trains could stop.
     pub fn passed_stations(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         let Some(d) = net.line_data(line) else { return vec![] };
@@ -632,14 +632,16 @@ impl TrackApi {
         let Some((at, _)) = net.match_rows(&sn.nodes, &fwd, &stands, &must, net.line_rules(line), &sn.arr) else {
             return vec![];
         };
-        let mut out = vec![];
+        // A stop's platform for the other way stands beside the track this way takes, and is no station passed.
+        let stopped = |n: u32| crate::track::net::made(&d).into_iter().flatten().any(|s| (s.node == n || s.serves == n) && stops.contains(&s.serves));
+        let offered = |n: u32, e: PathEntry| net.is_station(n) && (!stopped(n) || crate::track::runs::path_stands(net, &[e], n));
         let mut by_gap: Vec<Vec<u32>> = vec![vec![]; stops.len() - 1];
         for gap in 0..stops.len() - 1 {
             let (lo, hi) = (at[gap], at[gap + 1]);
-            for &n in sn.nodes.get(lo + 1..hi).unwrap_or(&[]) {
-                if net.is_station(n) && n != stops[gap] && n != stops[gap + 1] && n != fwd[gap] && n != fwd[gap + 1] && !by_gap[gap].contains(&n) {
+            for k in lo + 1..hi {
+                let n = sn.nodes[k];
+                if offered(n, sn.arr[k - 1]) && n != stops[gap] && n != stops[gap + 1] && n != fwd[gap] && n != fwd[gap + 1] && !by_gap[gap].contains(&n) {
                     by_gap[gap].push(n);
-                    out.extend([gap as f64, n as f64]);
                 }
             }
         }
@@ -654,20 +656,24 @@ impl TrackApi {
                     for j in 0..stops.len() - 1 {
                         let gap = stops.len() - 2 - j;
                         let (lo, hi) = (bat[j], bat[j + 1]);
-                        for &n in bsn.nodes.get(lo + 1..hi).unwrap_or(&[]) {
-                            if net.is_station(n) && net.one_way_station(n)
+                        // Stations both ways pass say where the ones only this way passes go.
+                        let mut place = 0;
+                        for k in (lo + 1..hi).rev() {
+                            let n = bsn.nodes[k];
+                            if let Some(i) = by_gap[gap].iter().position(|&x| x == n) {
+                                place = i + 1;
+                            } else if net.one_way_station(n) && offered(n, bsn.arr[k - 1])
                                 && n != stops[gap] && n != stops[gap + 1] && n != bwd[j] && n != bwd[j + 1]
-                                && !by_gap[gap].contains(&n)
                             {
-                                by_gap[gap].push(n);
-                                out.extend([gap as f64, n as f64]);
+                                by_gap[gap].insert(place, n);
+                                place += 1;
                             }
                         }
                     }
                 }
             }
         }
-        out
+        by_gap.iter().enumerate().flat_map(|(gap, ns)| ns.iter().flat_map(move |&n| [gap as f64, n as f64])).collect()
     }
 
     /// T-5432: line `line`'s whole plan as its panel shows it, `[length m, crossovers only]`: the length of

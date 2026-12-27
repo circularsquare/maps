@@ -772,6 +772,33 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         assert_eq!(col2(w_st), Some(1.0), "rh={right_hand}: W marked one-way in marker_tiers");
         assert_eq!(col2(s.west), Some(-1.0), "rh={right_hand}: two-way station marked -1");
 
+        // T-7869: with the other platform picked for the other way, the pair is one stop and neither is a station passed.
+        for (stop, other, way) in [(e_st, w_st, PI), (w_st, e_st, 0.0)] {
+            let l = s.a.new_line_id();
+            assert_eq!(s.a.set_line_with_trains(l, &[s.west, stop, s.east], 4, 2, 0, 30.0, 180.0, 0, 0, "Pair".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
+            let offers = |a: &TrackApi| a.passed_stations(l).chunks_exact(2).map(|c| (c[0] as u32, c[1] as u32)).collect::<Vec<_>>();
+            assert!(offers(&s.a).iter().any(|x| x.1 == other), "rh={right_hand}: offered until picked: {:?}", offers(&s.a));
+            assert_eq!(s.a.set_stop_pick(l, stop, way, other), 0, "rh={right_hand}: {}", s.a.issue_text());
+            let after = offers(&s.a);
+            assert!(after.iter().all(|x| x.1 != other && x.1 != stop), "rh={right_hand}: {after:?}");
+            assert!(after.iter().any(|x| x.1 == s.mid), "rh={right_hand}: Mid still offered: {after:?}");
+            assert_eq!((s.a.undo(), s.a.undo()), (0, 0));
+        }
+        // A station only the way back passes stands in its place along the way out, between two both ways pass.
+        let (mut a, [p, q, n, south]) = kerbside_complex(right_hand);
+        for (x, name) in [(1000.0, "Near"), (5000.0, "Far")] {
+            let e = scenes::piece_near(&a, x, 0.0);
+            assert_eq!(a.add_station(2, e, x, 0.0, 120, name.into()), 0, "{}", a.issue_text());
+        }
+        let (near, far) = (scenes::station_named(&a, "Near"), scenes::station_named(&a, "Far"));
+        let l_pq = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l_pq, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "PQ".into()), 0, "{}", a.issue_text());
+        let (out, back) = if a.w.net.serves_heading(n, 0.0) { (n, south) } else { (south, n) };
+        let got = a.passed_stations(l_pq);
+        assert!(got.chunks_exact(2).any(|c| c[1] as u32 == out), "rh={right_hand}: {got:?}");
+        let order: Vec<u32> = got.chunks_exact(2).map(|c| c[1] as u32).filter(|&x| x != out).collect();
+        assert_eq!(order, [near, back, far], "rh={right_hand}: {got:?}");
+
         // Stored stand-in (as from a save) routes cleanly on existing track with I2 clean, and survives edits + save/load.
         crate::track::wasm::test_util::store_stand_in(&mut s.a, l, e_st, w_st);
         let net = &s.a.w.net;

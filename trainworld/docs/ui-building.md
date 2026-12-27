@@ -1503,7 +1503,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   row), and the round trip gains a "Reversing partway" row counting both.
 - **Stations passed** [T-646, T-2920, `TrackApi::passed_stations`]: while editing, the stop list shows,
   between two stops whose stretch of the line's own path runs through other stations (including a station
-  already stopped at elsewhere on the line when the path passes it again without stopping), a row
+  already stopped at elsewhere on the line when the path passes it again, without stopping, at a platform its
+  trains could use; a stop's platform for the other way is not one, T-7869), a row
   "+ 2 stations passed" (its hover lists them: "Add Foo, Bar and Baz") [T-814]. A click on it
   puts Add and Cancel in its place, Add stretched wide so it is under the pointer, with the stations
   listed below as faint "+ Name" rows in path order; Add makes them stops in one undoable edit. A
