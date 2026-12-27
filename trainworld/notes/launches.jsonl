@@ -2520,3 +2520,5 @@
 {"t": "2026-12-27T00:14:40Z", "name": "t7790", "tasks": ["T-7940"], "tree": "t7790"}
 {"t": "2026-12-27T00:17:12Z", "name": "t7953", "tasks": ["T-7953"], "tree": "t7953", "trivial": "One function in blueprintPick.ts and its test; planned and checked as landing 2 of T-7760."}
 {"t": "2026-12-27T00:23:09Z", "name": "t7950", "tasks": ["T-7950"], "tree": "t7950"}
+{"t": "2026-12-27T00:47:08Z", "name": "t7782", "tasks": ["T-7782"], "tree": "t7782"}
+{"t": "2026-12-27T00:48:04Z", "name": "t7778", "tasks": ["T-7778"], "tree": "t7778"}
