@@ -1,5 +1,7 @@
 # T-7960: a line on a detour takes a shortcut you build
 
+Call made mid-build, 2026-12-26 (orchestrator): Construct does 5.4% (typical) and 7% (big save) more work, over the 5% bar; accepted, since it is 0.07 G instructions on one click and nothing else rises. Opened places are one question: pieces laid, constructed, given other tracks, ways or joins, and the pieces at a crossover's ends.
+
 Track lead, 12-26, on master 2cfe6656b. Read, nothing built. Causes and saves: `notes/T-7960.md`.
 
 ## 1. The rule
