@@ -40,14 +40,14 @@ Strings for her review: "Monorail" (the button's hover), "monorail track" (where
 
 - `app/src/game/trackKinds.test.ts` (new, citing the track bar's heading in the docs): every row's kind is one of the simulation's, and the types offered without the next rules are exactly the four of today. `ui.ts`'s level rule: -2, Monorail, Regular gives -2, 0, -2.
 - Typecheck, and one game run on `?channel=next`: draw monorail at +1 and at ground, a branch joined to it, a crossing over train track with the ramp switch on, Select it (no Monorail button, no level below ground). The same page without the query: no Monorail icon. One screenshot of the bar with a beam drawn.
-- Budget row: App logic. No benchmark. Changelog: none, nobody can reach it before 0.6. Docs: docs/interface.md's section on the track bar gets one line; track rules none.
+- Budget row: App logic. No benchmark. Changelog: none, nobody can reach it before 0.6. Docs: docs/ui-building.md "The track and station bars" gets one line; track rules none.
 
 ## Production files
 
 - `trainworld/app/src/game/trackKinds.ts#*`
 - `trainworld/app/src/game/modes.ts#trackTypeShown`
 - `trainworld/app/src/game/ui.ts#offeredLevel#setTrackType#buildLevel#levelBeforeTram`
-- `trainworld/app/src/game/blueprintPick.ts#pickedState`
+- `trainworld/app/src/game/blueprintPick.ts#pickedState#levelPicked`
 - `trainworld/app/src/game/rebuild.ts#*`
 - `trainworld/app/src/game/trackKinds.test.ts` (new)
 - `trainworld/app/src/game/palette.ts#MODE_ICON_COLOURS#TRACK_TYPE_COLOURS`
@@ -55,6 +55,7 @@ Strings for her review: "Monorail" (the button's hover), "monorail track" (where
 - `trainworld/app/src/map/trackTagRows.ts#*`
 - `trainworld/app/src/ui/ToolBar.tsx#TrackBar`
 - `trainworld/app/src/ui/Blueprint.tsx#*`
+- `trainworld/app/src/ui/TrackInspector.tsx#*`
 - `trainworld/app/src/ui/widgets.tsx#LevelButtons#LevelStepper#trackTypeIcons`
 - `trainworld/app/src/main.ts` (the level keys)
 - `trainworld/app/src/i18n/*`
@@ -67,3 +68,24 @@ About 130 lines plus translations, 50 minutes. Sonnet can build it: every choice
 T-7929 is simulation code and trackSpecs.ts (generated; this task reads it, never writes it). T-7927 edits `newLine` in game/ui.ts and none of the items above. So this can run beside all three.
 
 **Done when** monorail can be drawn, selected, moved, deleted and constructed under the next rules, and a page without them has the same four types as master.
+
+## From its check (T-7979-check.md, 12-27; it wins over the steps above)
+
+- **Missed `offeredLevel` reader**: [blueprintPick.ts] (`levelPicked`) writes `buildLevel.value = level` directly. If Monorail is active in the track bar (`lowestLevel = 0`) and the player re-levels a picked regular blueprint piece to `-2`, `buildLevel` becomes `-2` while Monorail is selected (the effect in [ui.ts] only watches `levelReach` and `trackType`). Fix: `buildLevel.value = offeredLevel(level)`.
+   - **Missed readers naming track kinds**:
+     - [TrackInspector.tsx] is missing from `Production files`; lines 57 and 60 will label monorail `"Double train track"` / `"Single train track"`.
+     - [Blueprint.tsx] (`rowName`) falls through to `"blueprint.lengthLevel"` (ordinary train track) for `TRACK_SPECS.monorail`.
+     - [ToolBar.tsx] (price hover) falls through to `"toolBar.priceTip"` with `hsr: false` (ordinary train track) instead of naming monorail track.
+   - **Inaccurate claims about master**:
+     - Step 1 says `map/networkEdges.ts` only uses `game/trackShare.ts`'s `trackLook`; it also imports `trackLook as kindLook` from `../game/trackKinds` ([networkEdges.ts], [L603], [L660]), passing `0` (rail) to `rampMarks` for monorail (benign, does not break).
+     - Step 7 asks to update `crossingCheapest` in [trackTagRows.ts], which **already** checks `spec.lowestLevel <= -2` on master.
+     - "Test and run" names `docs/interface.md` for the track bar section and test citation; [interface.md] is only an index — the track bar section is [ui-building.md] `"The track and station bars"`.
+   - **Minor**: [ui.ts] declares `buildLevel` before `REACH`/`levelReach`/`offeredLevel`, so initializing `buildLevel` via `offeredLevel` requires moving `buildLevel` below `offeredLevel`. In [rebuild.ts], Shift+clicking a built monorail piece onto a built regular pick that already has `rebuildLevel < 0` leaves `rebuildLevel` below `pickedState.lowest` (clamping or clearing it keeps the bar consistent).
+   - **Commands & budget**: `checks/l10n.mjs`, `npm run test:ts --prefix trainworld/app src/game/trackKinds.test.ts` (note: importing `ui.ts` in Node needs `import "./bubbleTestEnv"` as in [blueprintPick.test.ts]), typecheck, and 1 game run + screenshot are allowed by [worker_allowlist.py] and fit the `App logic` budget row.
+
+### Specific questions
+- **Published play without `nextRules()` (saves & shortcuts included)**: Yes, stays as on master. `trackTypeShown("monorail")` is `false` when `!nextRules()`, hiding it from [ToolBar.tsx]; [Blueprint.tsx] excludes monorail by `joinGroup` under both rulesets; `saveFile.ts:646` blocks `rules: "next"` saves; `modes.ts:122` resets a browser-stored `build.type: "monorail"` back to Regular (and `setTrackType(2)` resets `designSpeed` to 160); and all four published track types have `lowestLevel: -30`, so `Shift+1..7` and `Shift+=/-` are unchanged.
+- **Every reader of track type / offered level named?**: No — missed [blueprintPick.ts], [TrackInspector.tsx], [Blueprint.tsx], [ToolBar.tsx], and [networkEdges.ts] (listed under Gaps above).
+- **Collision with `notes/T-7581-landing4-plan.md` part B in `app/src/game/ui.ts`?**: No. Part B (`T-7927`) only touches `newLine` at [ui.ts] (plus imports at lines 15–17). `T-7979` touches lines 586–596 and 716–740 and needs no new imports.
+
+#
