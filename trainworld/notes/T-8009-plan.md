@@ -14,23 +14,25 @@ The target max speed takes any number from 20 km/h up. A corner is as wide as th
 - The flyover target speed keeps its limit: she asked for curves, and a flyover's legs grow with it.
 
 ## Steps
-1. `app/src/game/ui.ts`: the target speed's clamp loses its upper end; the flyover's keeps it (one function with the maximum as an argument, not two copies). A number that isn't finite falls back as today.
-2. `sim/src/track/wasm/stroke.rs` `design_kmh`: no upper clamp for the drawing tool, node and corner drags, and previews. The flyover's own clamp in `draw.rs` `set_flyover_speed` stays.
-3. **Ramps and station spreads don't grow with it.** `route_kmh` also sizes the ramps drawn (R114): a ramp is laid for the smaller of the target and 320, as today's largest. Find every reader of the target speed and say for each whether it means the corner radius (no limit) or a length along the track (held at 320).
-4. Large numbers stay sane: a radius that is far larger than any leg must end as the leg's own limit, with no overflow, no endless loop over samples and no slower search. Real network snapping (`realSnap.ts` sends the target too) is one of the readers.
+1. `app/src/game/ui.ts` `clampDesign`: takes the maximum as an argument (one function, not two copies). The target speed's is 1,000,000 km/h, the flyover's stays 320. `ToolBar.tsx` `SpeedStepper` passes it on. A number that isn't finite falls back as today.
+2. `sim/src/track/wasm/stroke.rs` `design_kmh`: the same 1,000,000 in place of 320. The flyover's own clamp in `draw.rs` `set_flyover_speed` stays; in `draw.rs` only `set_design_speed`'s comment changes.
+3. Nothing for ramps or station spreads: `bridges.rs` `ramp_tries` already holds the target at the track kind's top speed, and spreads never read it (checked). Only the test proves it.
 
-## Traps
-- `DESIGN_SPEEDS` has two copies: the app's steps and the sim's four; the sim's last one is used as the maximum in more than one place.
-- A saved piece keeps its corners' radii as drawn: check that a radius over 7,000 m fits the save's format, and what an older build does with it.
-- The speed label under a drawn curve shows the kind's limit, not 500.
+**Why 1,000,000 and not nothing:** its radius is 70 million km, straight on any map, so no player meets it as a limit. Without it a typed 1e200 overflows to infinity, and radii above about 1e12 m lose their digits in `geom.rs` `Piece::at_plane`. At 1,000,000 the radius (7.01e10 m) fits the save's format, and older builds load it with no upper clamp. Name the constant for what it is: a guard on the numbers.
+
+## Checked by reading (T-8009-check.md)
+Every reader of the radius ends at what the legs leave room for, with fixed loops and sample counts: corners, lead-ins, arcs, turn-ins beside track, real network and road snapping. Labels show the track kind's own limit. No row of `docs/track-rules.md` changes.
+
+## Files other trees hold
+T-7964 (drawn bridges) works in `stroke.rs` and `draw.rs`, T-8001 in `ToolBar.tsx` and `ui-building.md`, all in other functions. Start after T-8001; whichever of this and T-7964 lands second rebases.
 
 ## Test and run
 Row: App logic plus Rust tests (`agent_cargo.py test --full`, plain and `--next`: drawing goes through it).
-One Rust test: with target 1,000, a corner with long legs is wider than with 320, one with short legs is the same as with 320, and the ramp beside it is the same as with 320.
+No new unrowed track test: extend `ramp_speed_tests.rs` `high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed` or `bridge_tests.rs` `a_traced_line_keeps_its_wide_curves_at_a_high_design_speed`: with target 1,000, a corner with long legs is wider than with 320, one with short legs is the same as with 320, and the ramp beside it is the same as with 320.
 One game run: type 1000 in the box, draw a corner with long legs, picture beside the same corner at 320, in your scratch folder.
 Expected results that change: none.
 Strings: none. Changelog (track): "target max speed can be set above 320 km/h, for wider curves".
-Docs: the target speed's line in `docs/ui-building.md`.
+Docs: the target speed's line in `docs/ui-building.md`, and "any speed from 20 to 320 km/h" in `docs/track-and-service.md`.
 Size: about 40 lines, 45 minutes, Sonnet.
 
 ## Production files
@@ -39,3 +41,4 @@ Size: about 40 lines, 45 minutes, Sonnet.
 - trainworld/sim/src/track/wasm/stroke.rs
 - trainworld/sim/src/track/wasm/draw.rs
 - trainworld/docs/ui-building.md
+- trainworld/docs/track-and-service.md
