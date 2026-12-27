@@ -591,10 +591,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the bug fix review (T-7746): the page works out the stretches a delete takes in about nine small functions with their own 4 m and 7 m margins, and the sim decides again. About 160 app lines out, 100 in. After T-7762 and T-7667.
   - Goal: The sim sends each piece cut into its stretches, and the page's copies are gone
   - Other: notes/T-7746-app-rest.md
-- T-7953 [P2] {L:track-simplify} A double click on track carries on past crossovers (taking, 2026-12-26, agent t7953)
-  - Context: Landing 2 of T-7760's plan (section 4), once T-7388. Anita 12-21: 'yes but doesnt matter that much'. Double clicking track picks up to the next junction, and every crossover counts as one.
-  - Goal: A double click on track picks on to the next junction that isn't a crossover
-  - Other: notes/T-7760-plan.md section 4, checked with it
+- T-7962 [P3] {L:track-simplify} {after:T-7951} Crossovers fit where the player can fit them
+  - Context: The game drops a crossover when one piece of track, or the space beside a platform, is a little short: 20 m free where it wants 28. Drawn by hand over several pieces it works. Seen on 4 saved lines with long detours.
+  - Goal: The game finds room for a crossover wherever the player's own tool does
+  - Other: notes/T-7960.md; net/propose.rs build_joins, net/xo_room.rs; T-7558's two fixes were never built
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -689,6 +689,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Setting a loop to one way is refused when a waypoint only works the other way round. Anita 12-24: 'yes ok to take off waypoints that work in other direction'. Split off from T-7782.
   - Goal: The switch goes in, waypoints that still work stay, the others come off, and one undo brings both back
   - Other: notes/T-7956-plan.md; not at the same time as T-7782 (same test files)
+- T-7958 [P2] {L:track-rework} {after:T-7950} {goal:T1} The placed-track check also watches height
+  - Context: After each edit on 8800 a check notes track that moved, but it only compares sideways positions. Cuts near a ramp slid the ramp up to 32 m and nothing noticed until Anita's Edinburgh line broke (12-26).
+  - Goal: On 8800, an edit that changes the height of track it didn't edit is noted the way a sideways move is
+  - Other: sim/src/track/invariants.rs (I3); needs a short plan from the track lead
+- T-7959 [P2] {L:track-rework} {after:T-7950 and T-7935} {goal:T1} Track stores where its ramps are
+  - Context: A ramp's place is worked out from the curve's corners, so cutting track moves it and three places in the code work around that. Anita 12-26: 'maybe we should store where the ramp is? that does seem potentially more honest to me'. Sideways spacing is stored this way already.
+  - Goal: No cut or join near a ramp can move it, and the code that puts ramps back is gone
+  - Other: notes/T-7959-plan.md (a design, its section 5 is open)
+- T-7960 [P2] {L:track-rework} {after:T-7727} A line on a detour takes a shortcut you build
+  - Context: Build a shortcut, redraw deleted track or turn one-way track back, and a line on a long detour stays on it: it only looks again when track it already runs on changes. Also a crossover drawn to cure the detour. Anita agreed 12-25: where track for a shorter way exists, the game takes it.
+  - Goal: After such an edit a line with a detour takes the shorter way, unless the player picked its way; other lines stay put
+  - Other: notes/T-7960.md; world/impact.rs affected_lines; compare R32
+- T-7961 [P3] {L:track-rework} Crossovers where trains must turn away from a stop
+  - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
+  - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
+  - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -966,7 +982,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
   - Goal: Ghosts keep up with the pointer while trips are calculating
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
-  - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button (T-7681 landing 2) is dropped. In the held saves the game's search with crossovers cures 12 of 63 lines with a detour.
+  - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button (T-7681 landing 2) is dropped. Of 26 lines looked at, the game's search cures 11, mostly by laying crossovers. Taking track that is already there is T-7960.
   - Goal: A line with a long detour gets a shorter way without a click, where one exists
   - Other: notes/T-7681-plan.md, notes/T-7847.md
 
