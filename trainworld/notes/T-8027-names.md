@@ -63,6 +63,7 @@ No two zones of one country share a name afterwards (Yingde and Qingyuan do toda
 | Ostalbkreis | Aalen | DE | 689,485 | three towns of one size: Aalen, Schwäbisch Gmünd, Göppingen. The other choice is Ostalb | `osk` |
 | Karabudakhkentsky District | Izberbash | RU | 641,026 | Karabudakhkent (17,000) gives the area its name; Izberbash (58,000) is its biggest town | `krb` |
 | Tuymazinsky District | Tuymazy | RU | 622,710 | Oktyabrsky (114,000) is bigger, 20 km from Tuymazy (67,000) | `tuk` |
+| Naro-Fominsky District | Naro-Fominsk | RU | 532,924 | Obninsk (116,000) is bigger, but 32 km out; the zone is centred on Naro-Fominsk (62,000) | `naf` |
 | Weilheim-Schongau | Garmisch-Partenkirchen | DE | 468,246 | no main city; the zone is four counties of the Alps' edge, Oberland to locals | `wei` |
 | Border | Letterkenny | IE | 430,537 | no main city; counties Donegal to Monaghan. The other choice is Donegal | `bod` |
 | Noginsky District | Noginsk | RU | 427,614 | Elektrostal (158,000) is bigger, 8 km from Noginsk (103,000) | `ngi` |
@@ -98,7 +99,6 @@ No two zones of one country share a name afterwards (Yingde and Qingyuan do toda
 | Trier-Saarburg | Trier | DE | 556,342 | hand | `trb` |
 | Noord-Overijssel | Zwolle | NL | 552,309 | hand | `noe` |
 | Yeysky District | Yeysk | RU | 540,778 | rule | `yed` |
-| Naro-Fominsky District | Naro-Fominsk | RU | 532,924 | rule | `naf` |
 | Novomoskovsky District | Novomoskovsk | RU | 506,997 | rule | `noy` |
 | Noord-Drenthe | Drenthe | NL | 504,809 | hand | `nox` |
 | Cumberland | Cumbria | GB | 499,836 | hand | `cum` |

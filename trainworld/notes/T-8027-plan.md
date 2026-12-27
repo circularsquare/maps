@@ -1,5 +1,7 @@
 # T-8027 plan: places have everyday names, not official ones
 
+The check (`notes/T-8027-check.md`) passed this plan, and its fixes are in the text below.
+
 Written 2026-12-27 against master 3faf20a66. Paths start at `trainworld/`. The names, old -> new: `notes/T-8027-names.md`. Nothing in data/ or app/ was written; the rule was run by a scratch script over the live packs.
 
 ## What is wrong, and where it isn't
@@ -21,11 +23,12 @@ Written 2026-12-27 against master 3faf20a66. Paths start at `trainworld/`. The n
 - **The rule:**
   - A registry name with no word for a kind of authority only loses its brackets and " CC", as today.
   - The words: district, rayon (raion, rajon), okrug, municipality, municipal, resort town, "city of", "town of", governorate, oblast. Not county, parish, borough, Kreis or "X City": those are everyday names somewhere (Kern County, Batangas City).
-  - With such a word, the zone takes the name of its main city: the city or town in its list with the most people for its distance from the zone's centre, people / (10 km + distance). Names must be in Latin script.
+  - With such a word, the zone takes the name of its main city: the city or town in its list with the most people for its distance from the zone's centre, people / (10 km + distance). The name is the town's own (`p[0]` of its row in `places.json`) if that is in Latin letters, else the first of its other names (`p[5]`) that is; a town with neither is passed over.
   - With no town of known population, it keeps its own name without those words.
 - **Tried on names set by hand:** of the 107 hand-named zones whose registry name has such a word, the rule gives the hand-set name in 90. 9 of the other 17 are the same town in another spelling (Bərdə for Barda) or with "City"; in 7 the hand picked another city of the zone or the area's own name (Novorossiysk, not Anapa); one has no town with people, where the rule gives "Local of Madibeng". Spellings are what hand-set names are for; 5 of Russia's need one.
-- **A name once written stays** (the script reads its own last file first), so a change in OSM's populations can't flip Noginsk to Elektrostal in a later run. Delete the line to have it worked out again.
-- **Clashes:** a name another zone of the country already shows is not written; the zone keeps the registry's name and the script prints a line asking for a hand-set one. None today.
+- **A name once written stays while its town does.** The script reads its own last file first, so a change in OSM's populations can't flip Noginsk to Elektrostal in a later run. A zone with a kind word keeps its earlier name only if that is still the name (as above) of a city or town with people in its list; otherwise it is worked out again. So a zone redrawn away from its town gets a new name, and a stripped name gives way once the zone has a town with people. Every other zone is worked out afresh each run. A redraw that leaves the old town inside keeps the name; delete the line to have it worked out again.
+- **What gets no line:** an id no longer in the registry, and a zone with a hand-set name (hand-set always wins over a kept one).
+- **Clashes** (the same name twice in one country): a hand-set name, or a registry name shown as it is, wins over a written one. Between two written names, kept or new, the zone with more `localTrips` in the registry keeps it (the registry has no head count; this is there for every zone and grows with it). The loser shows its registry name, and the script prints a line asking for a hand-set one. None today.
 
 Why nothing simpler works:
 - *Hand-set names only* (no code) fixes today's list, but the next country or redraw brings the same fault back.
@@ -35,12 +38,12 @@ Why nothing simpler works:
 Track rule rows: none added or removed. Goals: none touched.
 
 ## What changes
-1. **`pipeline/zone_aliases.py`**: new `shown_name` (the rule, one zone) and `shown_names` (all zones: hand-set names skipped, earlier names kept, clashes left out and printed). `main` writes both files.
+1. **`pipeline/zone_aliases.py`**: new `shown_name` (the rule, one zone) and `shown_names` (all zones: gone ids and hand-set zones left out, earlier names kept while their town is there, clashes settled and printed). `main` writes both files.
 2. **`app/src/game/zone-shown.json`** (new): copied from `../artifacts/trainworld/scratch/t8027/zone-shown.json`, one entry a line. It lands with the code, since the app imports it.
 3. **`app/src/game/zoneNames.ts`**: `zoneName` reads hand-set, then `zone-shown.json`, then the raw name. `cleanName` goes. `zoneAliases` is unchanged and keeps the registry's name searchable.
-4. **`app/src/game/achievements.ts` `cityShown`**: a record keeps the city's name as text, so "Krasnodar Municipality" would no longer find its city. When no city shows that name, look for the city that has it as an alias.
+4. **Achievement records**: a record keeps the city's name as text, so "Krasnodar Municipality" would no longer find its city. A new `cityOfRecord(name)` in `app/src/game/cities.ts` finds the city that shows the name, else the one whose registry name or hand-set alias it is (`zoneNames.ts` exports a small test for that; Sochi's old form is a hand-set alias). It never reads the town names in `zone-aliases.json`. In `achievements.ts`, `cityShown` uses it, for the city steps, bus, tram, water and intercity lines only. Corridors keep today's lookup by shown name, under its own name `stationShown`, because theirs are station names: "San Jose" is a hand-set alias of Southern Mindoro.
 5. **`tools/place_names_rules.mjs`**: `cleanName` goes; a new `shownName(id, raw)` reads the two files. `tools/place_names.mjs` and `checks/place_names_match.mjs` call it. `textsOf` uses the raw name as it is (a bracketed one is never within 2 letters of the shown name).
-6. **`checks/pack_gate.py` `browser_row`**: the same three steps instead of its own copy of the cleaning.
+6. **`checks/pack_gate.py` `browser_row`**: the same three steps instead of its own copy of the cleaning. **`tools/place_names_check.py` `main`** reads `zone-shown.json` between the hand-set and the registry name too.
 7. **`pipeline/freeze.py`**: `zone-shown.json` joins `CARRIED_GAME` (it is keyed by zone id like its neighbours), so freezes, the sync and the game copies take it along. `tools/country/backup.py` `SHARED` and `tools/claude_audit.py`'s list get it too.
 8. **Docs**: `docs/zones.md` "Names" (the "Automatically" bullet becomes the rule; "Hand-set names" says what is still theirs: statistical areas, spellings, English names, clashes), `docs/world-run.md` (the `zone_aliases.py` step, the `freeze.GAME` list), `docs/adding-a-country.md` step 4, `docs/code-map.md`.
 
@@ -48,8 +51,9 @@ Track rule rows: none added or removed. Goals: none touched.
 Owner of the shown name after this: `zone_aliases.py` for the worked-out one, `zone-names.json` for the hand-set one.
 - `cleanName`: `zoneNames.ts:17,34`; `place_names_rules.mjs:92,116`; `place_names.mjs:25,124` (`:25` the import); `place_names_match.mjs:11,30`; a copy as three regexes at `pack_gate.py:1084-1086`
 - `zoneName`: `cities.ts:41`, `saveFile.ts:1431`, `zoneNames.ts:39`
-- `zone-names.json`: `zoneNames.ts:8`, `pack_gate.py:1083`, `place_names_match.mjs:21`, `place_names.mjs:29`, `place_names_check.py:87` (compares characters for CJK names, needs nothing), `plan_sources.py:75` with `plan_zones.py` `carried_names` (below), `tools/zonediff/build.py:47` (a review page, untracked, leave it)
+- `zone-names.json`: `zoneNames.ts:8`, `pack_gate.py:1083`, `place_names_match.mjs:21`, `place_names.mjs:29`, `place_names_check.py:87,98` (change 6), `plan_sources.py:75` with `plan_zones.py` `carried_names` (below), `tools/zonediff/build.py:47` (a review page, untracked, leave it)
 - `zone-aliases.json`: unchanged
+- `cityShown`: `achievements.ts:167-171` (city records), `:178` (corridors, which move to `stationShown`)
 
 ## What a rename could break
 | Keyed by name? | Finding |
@@ -67,7 +71,7 @@ No registry write, pack, row or solve is needed.
 1. **Land the code with the rebuild queue empty** (landings of `pipeline/` are refused while a job runs). It fixes the 53 names the rule gets right, and 5 more except for spelling. The landing may include `zone-shown.json` because master's own list doesn't have it yet.
 2. **The orchestrator adds the hand-set names** from `../artifacts/trainworld/scratch/t8027/hand-names.json` (36 names and Sochi's alias) to the main checkout's `zone-names.json`, uncommitted, as `docs/adding-a-country.md` says, then runs `venv\Scripts\python.exe trainworld\pipeline\zone_aliases.py` once. Expect the 5 respelled zones to leave `zone-shown.json`, and no other change in it.
 3. **They reach master with the next freeze and sync.** If steps 1 and 2 are done before T-7559 is queued, its own freeze carries them. If not, wait for that run to end; nothing in either task depends on the other.
-4. **After the sync**, `node trainworld/tools/place_names.mjs --zones --redo <ids>`, the 89 ids in `../artifacts/trainworld/scratch/t8027/redo-ids.txt` (named, because "Krasnodar Municipality" still passes as a match for Krasnodar), then `node trainworld/checks/place_names_match.mjs`. Commit `app/src/i18n/place-names-zones.json`. Both ask Wikidata.
+4. **After the sync**, `node trainworld/tools/place_names.mjs --zones --redo <ids>`, the 89 ids in `../artifacts/trainworld/scratch/t8027/redo-ids.txt` (named, because "Krasnodar Municipality" still passes as a match for Krasnodar), then `tools/place_names_check.py --dry` (China and Taiwan; needs pypinyin, its header says how) and, if it drops only wrong matches, without `--dry`; then `node trainworld/checks/place_names_match.mjs`. Commit `app/src/i18n/place-names-zones.json`. `place_names.mjs` asks Wikidata.
 
 ## What the player will see
 Sochi, Krasnodar, Borzya and 86 other places have the name people use, everywhere the game names them. Searching for the old name still finds them. No new controls and no in-game strings; place names need no string review. Changelog: one item, area "other", such as "Places in Russia and a few other countries now have their everyday names, like Sochi and Krasnodar".
@@ -90,12 +94,15 @@ Edit time: nothing runs per edit; two small lookups per zone at load, less work 
 - `trainworld/pipeline/test_zone_aliases.py` (new)
 - `trainworld/pipeline/freeze.py#CARRIED_GAME`
 - `trainworld/app/src/game/zone-shown.json` (new)
-- `trainworld/app/src/game/zoneNames.ts#zoneName#cleanName`
-- `trainworld/app/src/game/achievements.ts#cityShown`
+- `trainworld/app/src/game/zoneNames.ts#zoneName#cleanName#wasNamed` (`wasNamed` new)
+- `trainworld/app/src/game/cities.ts#cityOfRecord` (new)
+- `trainworld/app/src/game/cityOfRecord.test.ts` (new)
+- `trainworld/app/src/game/achievements.ts#cityShown#stationShown#FIRSTS`
 - `trainworld/tools/place_names_rules.mjs#cleanName#shownName#textsOf` (`shownName` new)
 - `trainworld/tools/place_names.mjs#cities`
 - `trainworld/checks/place_names_match.mjs#places`
 - `trainworld/checks/pack_gate.py#browser_row`
+- `trainworld/tools/place_names_check.py#main`
 - `trainworld/tools/country/backup.py#SHARED`
 - `trainworld/tools/claude_audit.py#KNOWN_DIRTY_GAME_JSON#SYSTEM_PROMPT`
 - `trainworld/docs/zones.md`, `trainworld/docs/world-run.md`, `trainworld/docs/adding-a-country.md`, `trainworld/docs/code-map.md`
@@ -104,12 +111,17 @@ Edit time: nothing runs per edit; two small lookups per zone at load, less work 
 New `pipeline/test_zone_aliases.py`; its comment cites docs/zones.md "Names". Fixture: a temporary root with a small registry and town lists, as `pipeline/test_register.py` `_setup_root` makes them. It must show:
 - a kind word gives the main city, also where the names share nothing (Kavkazsky District, Kropotkin)
 - a bigger town far away doesn't win (Voskresensk over Orekhovo-Zuyevo), a big city 8 km off does (Perm)
-- no town with people: the name without its kind; a town with no Latin name is passed over
+- no town with people: the name without its kind; a town whose own name isn't Latin goes by its first Latin other name, and is passed over with none
 - Kern County, Batangas City and Oberbergischer Kreis stay; "Rotterdam [The Hague]" is Rotterdam
-- a hand-set name gets no line; a name already written stays when populations change; a clash is left out
+- a hand-set name gets no line, also where the last file had one; an id gone from the registry loses its line
+- a kept name stays when populations change, goes when its town leaves the list, and a stripped one goes once a town has people
+- a clash: hand-set and registry names win; of two written ones the zone with more `localTrips` keeps it, also when the smaller one's was kept
+
+New `app/src/game/cityOfRecord.test.ts`, on the real files, citing the same section: "Krasnodar Municipality" and "Krasnodar" both find Krasnodar, "Rotterdam [The Hague]" finds Rotterdam, "The Hague" and "Yokohama" find nothing. It also reads `achievements.ts` as text and fails if the corridor line calls `cityShown` ("San Jose" would become Southern Mindoro). Sochi's old form needs step 2's alias, so the test leaves it out.
 
 Commands, from the maps root (all allowed for a Claude worker by `tools/worker_allowlist.py`):
 - `venv/Scripts/python.exe -m unittest trainworld.pipeline.test_zone_aliases` (new)
+- `npm run test:ts --prefix trainworld/app src/game/cityOfRecord.test.ts` (new)
 - `venv/Scripts/python.exe -m unittest trainworld.pipeline.test_run_done` (on master: 25 pass, under 1 s)
 - `venv/Scripts/python.exe -m unittest trainworld.pipeline.test_freeze_carry` (on master: 35 pass, 55 s)
 - the typecheck: `npx --prefix trainworld/app tsc --noEmit -p trainworld/app`, and `node trainworld/checks/gates.mjs`
