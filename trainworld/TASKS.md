@@ -300,7 +300,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-7838 [P2] {L:demand-ideas} Waits stop at 30 minutes, rare trains reach fewer people
   - Context: Anita 12-25: a flat 30 minute limit on everyday waits, 'its just that only a fraction of people would take the trip at all'; no soft limit. Today the wait has no limit, and the share with a train in time only adds a few minutes. For 0.6; plan first, checks on saves.
   - Goal: An everyday first wait never counts over 30 minutes, and only people with a train soon enough can take it
-- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow
+- T-7842 [P2] {L:demand-ideas} Holidays are their own purpose, in yellow (taking, 2026-12-27, agent t7790)
   - Context: Landing 1 is in: one walk loads all weighted copies, 0.6% less work per solve on the players' build, every figure equal to the bit on both saves. Left, for 0.6: landing 2, the holiday share as a third weight. It is accepted at +0.85 G on the typical save; the patch is artifacts/trainworld/scratch/t7842/lane3.patch, the figures are in notes/T-7842.md.
   - Goal: Holiday trips show as Holidays in the dropdown and charts, the rest as Long trips, and no trip count changes
 - T-7933 [P3] {L:demand-ideas} {after:T-7790} Domestic faraway trips follow each region's income (taking, 2026-12-26, agent t7790)
@@ -443,6 +443,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-24: 'on first load of old game i think offering to convert lines to metro would be nice yeah. optional.' It lists lines whose stops are under 2.55 km apart on average, with 12 cars or fewer.
   - Goal: The first time an old game opens under the 0.6 rules, the player can turn its close-stop lines into Metro in one click, or decline.
   - Other: No plan yet. Goes in beside the 0.6 release: old games open under the new rules only then
+- T-7986 [P3] {L:other-modes} {after:T-7979} Refusals name monorail track
+  - Context: The simulation refuses to join or retype monorail with other track, but the app has no words for it, so a player gets the generic refusal; Busway has its own. Retyping a mixed pick of train track and monorail reaches it. Only under the next rules.
+  - Goal: A player is told monorail joins only monorail, where today the generic refusal shows
+  - Other: game/issues.ts; small, fold it into T-7980. From T-7979's report
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
