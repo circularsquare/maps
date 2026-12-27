@@ -13,7 +13,8 @@ Areas are the AREAS table below, first match wins; files that match none land in
 there instead of vanishing. Only code counts (CODE_EXT): data files, generated WASM glue and retired checks are
 left out of sizes and churn alike. Function lengths come from line shapes, not a parser (Python uses ast): a
 function starts at a declaration line and ends at the first closing brace at the same indent, which holds for
-rustfmt and prettier layouts. A fix commit is one whose subject matches FIX_WORDS and that touches the area's code.
+rustfmt and prettier layouts. A fix commit is one logged as change == "fix" in notes/landings.jsonl (prefix match), or
+if not logged, whose subject matches FIX_WORDS, and that touches the area's code.
 """
 import argparse
 import ast
@@ -40,7 +41,7 @@ AREAS = [
     ("checks", ("checks/",)),
     ("tools", ("tools/", "board/")),
 ]
-FIX_WORDS = re.compile(r"\b(fix|fixes|fixed|fixing|bug|bugs|regression|no longer|broke|broken|revert|reverted|findings)\b", re.I)
+FIX_WORDS = re.compile(r"\b(fix|fixes|fixed|bug|bugs|regression|revert|reverted)\b", re.I)
 FLAG_FILE = "trainworld/app/src/perfFlags.ts"
 BIG_FN = 100  # a function this long (lines) counts in the "long functions" column
 
@@ -177,6 +178,42 @@ def scan_python(text):
     return out
 
 
+def read_landings(root):
+    """{lowercase commit hash: change} from the main checkout's notes/landings.jsonl (empty if absent)."""
+    common = git(root, "rev-parse", "--git-common-dir").strip()
+    main = os.path.dirname(os.path.abspath(os.path.join(root, common)))
+    path = os.path.join(main, "trainworld", "notes", "landings.jsonl")
+    out = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for lineno, line in enumerate(f, 1):
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError as e:
+                    print("code_health: skipping bad JSON in %s:%d: %s" % (path, lineno, e), file=sys.stderr)
+                    continue
+                commit = row.get("commit")
+                if isinstance(commit, str) and commit:
+                    out[commit.lower()] = row.get("change")
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def is_fix_commit(commit_hash, subject, landings):
+    """True if logged as change == 'fix' (prefix match either way), else if subject matches FIX_WORDS."""
+    h = commit_hash.lower()
+    if h:
+        if h in landings:
+            return landings[h] == "fix"
+        for k, change in landings.items():
+            if k.startswith(h) or h.startswith(k):
+                return change == "fix"
+    return bool(FIX_WORDS.search(subject))
+
+
 # ---- perfOff ---------------------------------------------------------------------------------------------------
 
 def declared_flags(root):
@@ -220,13 +257,14 @@ def collect(root, since, top):
                 a["perf_names"].add(nm)
 
     # churn, from numstat of the window; a commit counts for an area when it touches that area's code
-    log = git(root, "log", "--since=" + since, "--no-renames", "--numstat", "--format=@%h\x1f%ad\x1f%s", "--date=short", "--", "trainworld")
+    landings = read_landings(root)
+    log = git(root, "log", "--since=" + since, "--no-renames", "--numstat", "--format=@%H\x1f%h\x1f%ad\x1f%s", "--date=short", "--", "trainworld")
     commits = []
     cur = None
     for line in log.split("\n"):
         if line.startswith("@"):
-            h, d, s = line[1:].split("\x1f", 2)
-            cur = {"hash": h, "date": d, "subject": s, "fix": bool(FIX_WORDS.search(s)), "files": []}
+            full, h, d, s = line[1:].split("\x1f", 3)
+            cur = {"hash": h, "date": d, "subject": s, "fix": is_fix_commit(full, s, landings), "files": []}
             commits.append(cur)
         elif line.strip() and cur is not None:
             p = line.split("\t")
