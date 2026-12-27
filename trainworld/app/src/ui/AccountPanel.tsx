@@ -224,10 +224,10 @@ export function AccountButton({ kind }: { kind: "start" | "settings" }) {
     onClick={() => (accountOpen.value = !accountOpen.peek())}><Icon.person /></button>;
 }
 
-/** T-1728: who is logged in, for the text beside Settings' account icon and its Account row. */
+/** T-1728: who is signed in, for the text beside Settings' account icon, its Account row and the saved games cloud. */
 export function loginText(): string {
   const a = session.value?.account;
-  return !a ? t("accountPanel.notLoggedIn") : a.username ? t("accountPanel.loggedInAs", { name: a.username }) : a.logins.includes("google") ? t("accountPanel.loggedInGoogle") : t("accountPanel.loggedIn");
+  return !a ? t("accountPanel.notSignedIn") : a.username ? t("accountPanel.signedInAs", { name: a.username }) : a.logins.includes("google") ? t("accountPanel.signedInGoogle") : t("accountPanel.signedIn");
 }
 
 /** T-1139: Settings' Account row, in words beside the icon at its top: who is signed in, and the button

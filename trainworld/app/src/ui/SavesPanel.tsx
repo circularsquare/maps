@@ -42,6 +42,7 @@ import { tipKeys } from "./tip";
 import { openFailText } from "../game/openFailures";
 import { tPlace } from "../i18n/places";
 import { composing } from "../game/keys";
+import { loginText } from "./AccountPanel";
 
 /** The saves panel is open. */
 export const savesOpen = signal(false);
@@ -425,7 +426,7 @@ function HeadMark() {
   const s = session.value;
   if (accountState.value === "on") {
     const a = s?.account;
-    const tip = !a ? t("savesPanel.signedOutTip") : a.username ? t("savesPanel.signedInAs", { name: a.username }) : a.logins.includes("google") ? t("savesPanel.signedInGoogle") : t("savesPanel.signedIn");
+    const tip = a ? loginText() : t("savesPanel.signedOutTip");
     return <button class="btn icon save-head-mark" data-tip={tip} aria-label={a ? t("savesPanel.account") : t("savesPanel.signIn")} onClick={() => (accountOpen.value = true)}>{a ? <Icon.cloud /> : <Icon.cloudOff />}</button>;
   }
   if (storageKept.value === false) return <span class="save-head-mark" data-tip={t("savesPanel.mayBeLost")}><Icon.cloudOff /></span>;
