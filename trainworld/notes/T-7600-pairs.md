@@ -59,7 +59,10 @@ Tested on 1,622 pairs (`s3/ten/lift.py`, `lift2.py`): every place keeps its numb
 - **B gets nearest on the short pairs** and overshoots New York - Los Angeles by half, San Francisco - Los Angeles by 43%.
 - Also tried: a flatter fall with distance (1.0, 0.7) moves China by 0.02 to 0.04 and puts New York - Los Angeles at 1.6 to 2.0; bigger places drawing more than their size, about the same as density alone.
   Nothing general lifts Madrid - Barcelona or Hanoi - Ho Chi Minh City past 0.85 without putting the US far over.
-- **Accepted as planned for 0.6** (Anita to orchestrator 15, 12-26 ~19:20, passed on by it: "city pairs look fine, and as expected from what i was seeing earlier"). Asked again only if step 3's real rows put a pair clearly further from real than the trial.
+- **Her newer word, 12-26 evening, to this session: "yeah i think we can just do A."** A goes into 0.6. Building plan: `T-7600-draws.md`.
+- Before that: accepted as planned for 0.6 (Anita to orchestrator 15, 12-26 ~19:20, passed on by it: "city pairs look fine, and as expected from what i was seeing earlier"). Asked again only if step 3's real rows put a pair clearly further from real than the trial.
 - Recommended before that: as planned for 0.6. Cost of A or B: about step 2's size for a builder (45 minutes), domestic only through its own factor or shared with trips abroad (`ta`), then the holiday list's sizes. Cheapest decided before
   step 3's rows run; after that the rows and sizes are done twice.
+- **Some of China's air count is people changing planes**: a fifth of its domestic air passengers (140M; China's paper to ICAO, ATConf/7 WP/26, 2026) and 15.7% of Pudong's (2024, city transport report via The Paper). No figure for a single route. At a fifth, Beijing - Shanghai by air is about 19 and in all about 45, not 23.6 and 50;
+  Shanghai - Guangzhou about 23, not 27. With A they are then at about 0.5 and 0.8. Trains hardly have it: their count is of tickets, end to end.
 - The trial moves whole places at their centres; the real rule would sum over cells. Good enough to choose by, not final figures.
