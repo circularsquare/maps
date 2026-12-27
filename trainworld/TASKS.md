@@ -175,7 +175,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7778.md (counts). Needs a plan from the track lead
 - T-7977 [P2] {L:edit-speed} A hover the player has left stops working
-  - Context: One pointer read runs to its end, up to a minute on huge saves, and a click made meanwhile waits behind it (line 28 at 573, 57 s; T-7805's waypoints too). Planned in notes/T-7977-plan.md: a hover stops between two places every half second, lets what waits go first, and goes on from there. After T-7973 part B.
+  - Context: One pointer read runs to its end, up to a minute on huge saves, and a click made meanwhile waits behind it (line 28 at 573, 57 s; T-7805's waypoints too). Planned in notes/T-7977-plan.md: a hover stops between two places every half second, lets what waits go first, and goes on from there. After T-7973 part A.
   - Goal: No click waits more than about 2 seconds for a hover, and hovers left behind stop
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
