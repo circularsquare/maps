@@ -40,17 +40,64 @@ If the game is short of cars at that load for another reason (landing 7's rule, 
 
 Changelog: none now; it belongs to 0.6's item about train types.
 
-## Files
+## Production files
 
-- `trainworld/app/src/workers/`: `saveFile.ts`, `clockState.ts`, `clockSaveOpen.ts`, `clockMain.ts` (beside `skipLegacy`), `clockClient.ts` (beside `legacyPromptPending`), `clock.worker.ts`, `clockEdits.ts`, `clockFollowUpOrder.ts`, `protocolEdits.ts`
-- `trainworld/app/src/game/`: `sharedSave.ts`, `ui.ts`, `metroOffer.ts` (new)
-- `trainworld/app/src/ui/ToolNotes.tsx`
-- `trainworld/app/src/map/lineToolAhead.ts` and `buildSound.ts` (their lists of ops)
+- `trainworld/app/src/workers/saveFile.ts#*`
+- `trainworld/app/src/workers/clockState.ts#*`
+- `trainworld/app/src/workers/clockSaveOpen.ts#*`
+- `trainworld/app/src/workers/clockMain.ts#*`
+- `trainworld/app/src/workers/clockClient.ts#*`
+- `trainworld/app/src/workers/clock.worker.ts#*`
+- `trainworld/app/src/workers/clockEdits.ts#*`
+- `trainworld/app/src/workers/clockFollowUpOrder.ts#*`
+- `trainworld/app/src/workers/protocolEdits.ts#*`
+- `trainworld/app/src/game/sharedSave.ts#*`
+- `trainworld/app/src/game/ui.ts#*`
+- `trainworld/app/src/game/metroOffer.ts#*`
+- `trainworld/app/src/game/metroOffer.test.ts#*`
+- `trainworld/app/src/ui/ToolNotes.tsx#*`
+- `trainworld/app/src/map/lineToolAhead.ts#*`
+- `trainworld/app/src/map/buildSound.ts#*`
 - `trainworld/sim/src/track/wasm/money.rs#set_line_type`
-- `trainworld/app/src/i18n/messages/*.json`, `sources/*.json`, `context.json`
-- `trainworld/docs/architecture.md` (the save's header)
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/messages/ar.json`
+- `trainworld/app/src/i18n/messages/ca.json`
+- `trainworld/app/src/i18n/messages/de.json`
+- `trainworld/app/src/i18n/messages/es.json`
+- `trainworld/app/src/i18n/messages/fr.json`
+- `trainworld/app/src/i18n/messages/id.json`
+- `trainworld/app/src/i18n/messages/it.json`
+- `trainworld/app/src/i18n/messages/ja.json`
+- `trainworld/app/src/i18n/messages/ko.json`
+- `trainworld/app/src/i18n/messages/pl.json`
+- `trainworld/app/src/i18n/messages/pt.json`
+- `trainworld/app/src/i18n/messages/ru.json`
+- `trainworld/app/src/i18n/messages/tr.json`
+- `trainworld/app/src/i18n/messages/zh-Hans.json`
+- `trainworld/app/src/i18n/messages/zh-TW.json`
+- `trainworld/app/src/i18n/sources/ar.json`
+- `trainworld/app/src/i18n/sources/ca.json`
+- `trainworld/app/src/i18n/sources/de.json`
+- `trainworld/app/src/i18n/sources/es.json`
+- `trainworld/app/src/i18n/sources/fr.json`
+- `trainworld/app/src/i18n/sources/id.json`
+- `trainworld/app/src/i18n/sources/it.json`
+- `trainworld/app/src/i18n/sources/ja.json`
+- `trainworld/app/src/i18n/sources/ko.json`
+- `trainworld/app/src/i18n/sources/pl.json`
+- `trainworld/app/src/i18n/sources/pt.json`
+- `trainworld/app/src/i18n/sources/ru.json`
+- `trainworld/app/src/i18n/sources/tr.json`
+- `trainworld/app/src/i18n/sources/zh-Hans.json`
+- `trainworld/app/src/i18n/sources/zh-TW.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/docs/architecture.md`
+
+## Size and order
 
 About 130 lines plus text, 50 min, Sonnet. Beside T-7995, T-7996 (shares only the text files and clockMain.ts, at another place) and T-8001.
+
+Nothing changes without the player's click, and nothing of this runs in published play.
 
 ## Test and run
 

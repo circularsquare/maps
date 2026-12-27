@@ -90,23 +90,115 @@ All new:
 - Blueprint row: `{distance} maglev track, {level}`
 - Refusal: `Maglev track can only join other maglev track.`
 - Vehicles list: `Maglev cars`; its hover: `A maglev car costs {price}. Running costs {rule}. Maglev lines use only these.`
-- The mode's name: `Maglev`; its button's hover in the Show row: `Hide maglevs`, `Show maglevs`
+- The mode's name: `Maglev`; its button's hover in the Show row: `Hide maglevs`, `Show maglevs`; in a station's timetable `{station} has 12 scheduled maglevs today` (`stationInspector.scheduledMode`, which falls back to "ferries")
 - Under a line's name: `maglev`; a track view's title and line: `Maglev track`, `maglev track`
 - Fares row: `Maglev`; its hover: `Multiplies only the distance fare above the base for rides on maglev lines.`; its label for screen readers: `maglev fare`
 
 Changelog: none now for maglev; the new modes get their items with 0.6. One fix, in the area track: `corners added to train track with the tram tool selected are no longer laid for tram speeds`
 
-## Files
+## Production files
 
-- `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/net/aims.rs#new#table`, `trainworld/sim/src/track/wasm/stroke.rs#edit_cap#design_kmh`, `trainworld/sim/src/track/wasm/edits.rs` (`edit_cap`'s two callers), `trainworld/sim/src/track/wasm/draw.rs#set_flyover_speed`, `trainworld/sim/src/track/wasm/bridges.rs#stored_ramp`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`, `trainworld/sim/src/app_tables.rs#*`, `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`, `trainworld/sim/src/track/wasm/ramp_speed_tests.rs`
-- Only if 6 and 7 are both taken: `trainworld/sim/src/track/save.rs`, `trainworld/sim/src/track/save/encode.rs`, `trainworld/sim/src/track/save/decode.rs`
-- `trainworld/app/src/game/`: `trackSpecs.ts` (generated), `trackKinds.ts`, `ui.ts`, `modes.ts`, `transitModes.ts`, `palette.ts`, `fleets.ts`, `issues.ts`, `trainTypes.ts`, `income.ts`, `regionMoney.ts#lineRunFactor`, `pointsRules.ts#coverLine`, `fareCurve.ts`, `moneyRules.ts`, and trackKinds, stationKinds and fleets tests
-- `trainworld/app/src/workers/`: `clockMoney.ts#regionLines`, `clockDemand.ts`, `demandPack.ts`, `demandCache.ts`, `demandClientCores.ts`, `protocolDemand.ts`, `demandProtocol.ts`, `saveFile.ts#FLEET_FIELDS`, `clockEdits.ts#reshapeFor`, `clock.worker.ts`, `clockClient.ts`, `protocolEdits.ts`
-- `trainworld/app/src/map/`: `visibility.ts`, `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `lineAhead.ts`, `pick.ts`, `drawnJoins.ts`, `trackTagRows.ts#curveLabelled#curveLabels#legCurveLabels`, `blueprintBox.ts`, `edgeEdit.ts`, `nodeDrag.ts`, `tools.ts`, `toolMarks.ts`, `icons.tsx`, `strokeWidth.test.ts`
-- `trainworld/app/src/ui/`: `ToolBar.tsx`, `Blueprint.tsx#LENGTH_ROW`, `MoneyTab.tsx`, `AdvancedFares.tsx`, `inspector/LineMoney.tsx`, `inspector/Speedometer.tsx`, `inspector/TrainInspector.tsx`
-- `trainworld/app/src/i18n/messages/*.json`, `sources/*.json`, `context.json`; `trainworld/checks/lib/actions.mjs`
-- `trainworld/docs/track-and-service.md`, `trainworld/docs/ui-building.md` "The track and station bars", `trainworld/docs/ui-map.md` (track looks, the Speed display)
+- `trainworld/sim/src/track/params.rs#*`
+- `trainworld/sim/src/track/net/aims.rs#new#table`
+- `trainworld/sim/src/track/wasm/stroke.rs#edit_cap#design_kmh`
+- `trainworld/sim/src/track/wasm/edits.rs#*`
+- `trainworld/sim/src/track/wasm/draw.rs#set_flyover_speed`
+- `trainworld/sim/src/track/wasm/bridges.rs#stored_ramp`
+- `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`
+- `trainworld/sim/src/track/wasm/ramp_speed_tests.rs#*`
+- `trainworld/sim/src/app_tables.rs#*`
+- `trainworld/app/src/game/trackSpecs.ts#*`
+- `trainworld/app/src/game/trackKinds.ts#*`
+- `trainworld/app/src/game/ui.ts#*`
+- `trainworld/app/src/game/modes.ts#*`
+- `trainworld/app/src/game/transitModes.ts#*`
+- `trainworld/app/src/game/palette.ts#*`
+- `trainworld/app/src/game/fleets.ts#*`
+- `trainworld/app/src/game/issues.ts#*`
+- `trainworld/app/src/game/trainTypes.ts#*`
+- `trainworld/app/src/game/income.ts#*`
+- `trainworld/app/src/game/regionMoney.ts#lineRunFactor`
+- `trainworld/app/src/game/pointsRules.ts#coverLine`
+- `trainworld/app/src/game/fareCurve.ts#*`
+- `trainworld/app/src/game/moneyRules.ts#*`
+- `trainworld/app/src/game/trackKinds.test.ts#*`
+- `trainworld/app/src/game/stationKinds.test.ts#*`
+- `trainworld/app/src/game/fleets.test.ts#*`
+- `trainworld/app/src/workers/clockMoney.ts#regionLines`
+- `trainworld/app/src/workers/clockDemand.ts#*`
+- `trainworld/app/src/workers/demandPack.ts#*`
+- `trainworld/app/src/workers/demandCache.ts#*`
+- `trainworld/app/src/workers/demandClientCores.ts#*`
+- `trainworld/app/src/workers/protocolDemand.ts#*`
+- `trainworld/app/src/workers/demandProtocol.ts#*`
+- `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`
+- `trainworld/app/src/workers/clockEdits.ts#reshapeFor`
+- `trainworld/app/src/workers/clock.worker.ts#*`
+- `trainworld/app/src/workers/clockClient.ts#*`
+- `trainworld/app/src/workers/protocolEdits.ts#*`
+- `trainworld/app/src/map/visibility.ts#*`
+- `trainworld/app/src/map/networkTypes.ts#*`
+- `trainworld/app/src/map/trackStrokes.ts#strokeLooks`
+- `trainworld/app/src/map/rendererShaders.ts#*`
+- `trainworld/app/src/map/lineAhead.ts#*`
+- `trainworld/app/src/map/pick.ts#*`
+- `trainworld/app/src/map/drawnJoins.ts#*`
+- `trainworld/app/src/map/trackTagRows.ts#curveLabelled#curveLabels#legCurveLabels`
+- `trainworld/app/src/map/blueprintBox.ts#*`
+- `trainworld/app/src/map/edgeEdit.ts#*`
+- `trainworld/app/src/map/nodeDrag.ts#*`
+- `trainworld/app/src/map/tools.ts#*`
+- `trainworld/app/src/map/toolMarks.ts#*`
+- `trainworld/app/src/map/icons.tsx#*`
+- `trainworld/app/src/map/strokeWidth.test.ts#*`
+- `trainworld/app/src/ui/ToolBar.tsx#*`
+- `trainworld/app/src/ui/Blueprint.tsx#LENGTH_ROW`
+- `trainworld/app/src/ui/MoneyTab.tsx#*`
+- `trainworld/app/src/ui/AdvancedFares.tsx#*`
+- `trainworld/app/src/ui/inspector/LineMoney.tsx#*`
+- `trainworld/app/src/ui/inspector/Speedometer.tsx#*`
+- `trainworld/app/src/ui/inspector/TrainInspector.tsx#*`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/messages/ar.json`
+- `trainworld/app/src/i18n/messages/ca.json`
+- `trainworld/app/src/i18n/messages/de.json`
+- `trainworld/app/src/i18n/messages/es.json`
+- `trainworld/app/src/i18n/messages/fr.json`
+- `trainworld/app/src/i18n/messages/id.json`
+- `trainworld/app/src/i18n/messages/it.json`
+- `trainworld/app/src/i18n/messages/ja.json`
+- `trainworld/app/src/i18n/messages/ko.json`
+- `trainworld/app/src/i18n/messages/pl.json`
+- `trainworld/app/src/i18n/messages/pt.json`
+- `trainworld/app/src/i18n/messages/ru.json`
+- `trainworld/app/src/i18n/messages/tr.json`
+- `trainworld/app/src/i18n/messages/zh-Hans.json`
+- `trainworld/app/src/i18n/messages/zh-TW.json`
+- `trainworld/app/src/i18n/sources/ar.json`
+- `trainworld/app/src/i18n/sources/ca.json`
+- `trainworld/app/src/i18n/sources/de.json`
+- `trainworld/app/src/i18n/sources/es.json`
+- `trainworld/app/src/i18n/sources/fr.json`
+- `trainworld/app/src/i18n/sources/id.json`
+- `trainworld/app/src/i18n/sources/it.json`
+- `trainworld/app/src/i18n/sources/ja.json`
+- `trainworld/app/src/i18n/sources/ko.json`
+- `trainworld/app/src/i18n/sources/pl.json`
+- `trainworld/app/src/i18n/sources/pt.json`
+- `trainworld/app/src/i18n/sources/ru.json`
+- `trainworld/app/src/i18n/sources/tr.json`
+- `trainworld/app/src/i18n/sources/zh-Hans.json`
+- `trainworld/app/src/i18n/sources/zh-TW.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/checks/lib/actions.mjs#*`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/ui-building.md`
+- `trainworld/docs/ui-map.md`
 
+## Size and order
+
+Only if 6 and 7 are both taken: `trainworld/sim/src/track/save.rs`, `trainworld/sim/src/track/save/encode.rs`, `trainworld/sim/src/track/save/decode.rs`
 About 320 lines plus translations, 120 min. Opus: the 320 list crosses the simulation, the page and the trip workers.
 
 ## Test and run

@@ -66,13 +66,49 @@ New unless marked. Column names are the sketch's, which she worded.
 
 The sketch's hovers that told how a number was worked out are dropped (her rule of 10-30). The builder greps for a name before adding it. No changelog item before 0.6.
 
-## Files
+## Production files
 
-- `trainworld/sim/src/app_tables.rs`, `trainworld/sim/src/track/params.rs` (only if a constant must be made public)
-- `trainworld/app/src/game/trackSpecs.ts` (generated), `trainworld/app/src/game/modeFigures.ts` (new)
-- `trainworld/app/src/ui/ModesSheet.tsx`, `trainworld/app/src/ui/style.css` ("the Modes window")
-- `trainworld/app/src/i18n/messages/*.json`, `sources/*.json`, `context.json`
-- `trainworld/docs/ui-building.md` "The Build tab"
+- `trainworld/sim/src/app_tables.rs#*`
+- `trainworld/sim/src/track/params.rs#*`
+- `trainworld/app/src/game/trackSpecs.ts#*`
+- `trainworld/app/src/game/modeFigures.ts#*`
+- `trainworld/app/src/ui/ModesSheet.tsx#*`
+- `trainworld/app/src/ui/style.css`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/messages/ar.json`
+- `trainworld/app/src/i18n/messages/ca.json`
+- `trainworld/app/src/i18n/messages/de.json`
+- `trainworld/app/src/i18n/messages/es.json`
+- `trainworld/app/src/i18n/messages/fr.json`
+- `trainworld/app/src/i18n/messages/id.json`
+- `trainworld/app/src/i18n/messages/it.json`
+- `trainworld/app/src/i18n/messages/ja.json`
+- `trainworld/app/src/i18n/messages/ko.json`
+- `trainworld/app/src/i18n/messages/pl.json`
+- `trainworld/app/src/i18n/messages/pt.json`
+- `trainworld/app/src/i18n/messages/ru.json`
+- `trainworld/app/src/i18n/messages/tr.json`
+- `trainworld/app/src/i18n/messages/zh-Hans.json`
+- `trainworld/app/src/i18n/messages/zh-TW.json`
+- `trainworld/app/src/i18n/sources/ar.json`
+- `trainworld/app/src/i18n/sources/ca.json`
+- `trainworld/app/src/i18n/sources/de.json`
+- `trainworld/app/src/i18n/sources/es.json`
+- `trainworld/app/src/i18n/sources/fr.json`
+- `trainworld/app/src/i18n/sources/id.json`
+- `trainworld/app/src/i18n/sources/it.json`
+- `trainworld/app/src/i18n/sources/ja.json`
+- `trainworld/app/src/i18n/sources/ko.json`
+- `trainworld/app/src/i18n/sources/pl.json`
+- `trainworld/app/src/i18n/sources/pt.json`
+- `trainworld/app/src/i18n/sources/ru.json`
+- `trainworld/app/src/i18n/sources/tr.json`
+- `trainworld/app/src/i18n/sources/zh-Hans.json`
+- `trainworld/app/src/i18n/sources/zh-TW.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/docs/ui-building.md`
+
+## Size and order
 
 About 260 lines plus text, 90 min, Sonnet: the sketch and this table settle what it shows. Not beside T-7998 or T-7999 (same generated file). The wiki's mode pages are not in it; they come with 0.6, when the switch goes.
 

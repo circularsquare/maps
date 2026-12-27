@@ -58,20 +58,77 @@ The game's English is American, so "tired", not "tyred". All new:
 - Blueprint row: `{distance} rubber-tired metro track, {level}`
 - Refusal: `Rubber-tired metro track can only join other rubber-tired metro track.`
 - Vehicles list: `Rubber-tired metro cars`; its hover: `A rubber-tired metro car costs {price}. Running costs {rule}. Rubber-tired metro lines use only these.`
-- The mode's name: `Rubber-tired metro`; its button's hover in the Show row: `Hide rubber-tired metros`, `Show rubber-tired metros` (`widgets.modeToggle` falls back without an error too)
+- The mode's name: `Rubber-tired metro`; its button's hover in the Show row: `Hide rubber-tired metros`, `Show rubber-tired metros` (`widgets.modeToggle` falls back without an error too); in a station's timetable `{station} has 12 scheduled rubber-tired metro trains today` (`stationInspector.scheduledMode`, which falls back to "ferries")
 - Under a line's name: `rubber-tired metro`; a track view's title and line: `Rubber-tired metro track`, `rubber-tired metro track`
 
 Changelog: none now; the new modes get their items with 0.6.
 
-## Files
+## Production files
 
-- `trainworld/sim/src/track/params.rs#*`, `trainworld/sim/src/track/upgrades.rs#price`, `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`, `trainworld/sim/src/app_tables.rs` (only if a column changes), `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`
-- `trainworld/app/src/game/`: `trackSpecs.ts` (generated), `trackKinds.ts#TRACK_TYPES`, `ui.ts#STATION_KIND_IDS#STATION_TRACKS`, `modes.ts`, `transitModes.ts`, `trainTypes.ts`, `palette.ts`, `fleets.ts`, `issues.ts`, and the three tests named above
-- `trainworld/app/src/map/`: `visibility.ts`, `networkTypes.ts`, `trackStrokes.ts#strokeLooks`, `rendererShaders.ts`, `icons.tsx`, `strokeWidth.test.ts`
-- `trainworld/app/src/ui/Blueprint.tsx#LENGTH_ROW`, `trainworld/app/src/ui/MoneyTab.tsx`, `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`
-- `trainworld/app/src/i18n/messages/*.json`, `sources/*.json`, `context.json`
-- `trainworld/checks/lib/actions.mjs`
-- `trainworld/docs/track-and-service.md` (the ramp list, "Trains and lines", the Vehicles list), `trainworld/docs/ui-building.md` "The track and station bars", `trainworld/docs/ui-map.md` (the track looks)
+- `trainworld/sim/src/track/params.rs#*`
+- `trainworld/sim/src/track/upgrades.rs#price`
+- `trainworld/sim/src/track/wasm/money.rs#FLEET_ROWS`
+- `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`
+- `trainworld/sim/src/app_tables.rs#*`
+- `trainworld/app/src/game/trackSpecs.ts#*`
+- `trainworld/app/src/game/trackKinds.ts#TRACK_TYPES`
+- `trainworld/app/src/game/ui.ts#STATION_KIND_IDS#STATION_TRACKS`
+- `trainworld/app/src/game/modes.ts#*`
+- `trainworld/app/src/game/transitModes.ts#*`
+- `trainworld/app/src/game/trainTypes.ts#*`
+- `trainworld/app/src/game/palette.ts#*`
+- `trainworld/app/src/game/fleets.ts#*`
+- `trainworld/app/src/game/issues.ts#*`
+- `trainworld/app/src/game/trackKinds.test.ts#*`
+- `trainworld/app/src/game/stationKinds.test.ts#*`
+- `trainworld/app/src/game/fleets.test.ts#*`
+- `trainworld/app/src/map/visibility.ts#*`
+- `trainworld/app/src/map/networkTypes.ts#*`
+- `trainworld/app/src/map/trackStrokes.ts#strokeLooks`
+- `trainworld/app/src/map/rendererShaders.ts#*`
+- `trainworld/app/src/map/icons.tsx#*`
+- `trainworld/app/src/map/strokeWidth.test.ts#*`
+- `trainworld/app/src/ui/Blueprint.tsx#LENGTH_ROW`
+- `trainworld/app/src/ui/MoneyTab.tsx#*`
+- `trainworld/app/src/workers/saveFile.ts#FLEET_FIELDS`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/messages/ar.json`
+- `trainworld/app/src/i18n/messages/ca.json`
+- `trainworld/app/src/i18n/messages/de.json`
+- `trainworld/app/src/i18n/messages/es.json`
+- `trainworld/app/src/i18n/messages/fr.json`
+- `trainworld/app/src/i18n/messages/id.json`
+- `trainworld/app/src/i18n/messages/it.json`
+- `trainworld/app/src/i18n/messages/ja.json`
+- `trainworld/app/src/i18n/messages/ko.json`
+- `trainworld/app/src/i18n/messages/pl.json`
+- `trainworld/app/src/i18n/messages/pt.json`
+- `trainworld/app/src/i18n/messages/ru.json`
+- `trainworld/app/src/i18n/messages/tr.json`
+- `trainworld/app/src/i18n/messages/zh-Hans.json`
+- `trainworld/app/src/i18n/messages/zh-TW.json`
+- `trainworld/app/src/i18n/sources/ar.json`
+- `trainworld/app/src/i18n/sources/ca.json`
+- `trainworld/app/src/i18n/sources/de.json`
+- `trainworld/app/src/i18n/sources/es.json`
+- `trainworld/app/src/i18n/sources/fr.json`
+- `trainworld/app/src/i18n/sources/id.json`
+- `trainworld/app/src/i18n/sources/it.json`
+- `trainworld/app/src/i18n/sources/ja.json`
+- `trainworld/app/src/i18n/sources/ko.json`
+- `trainworld/app/src/i18n/sources/pl.json`
+- `trainworld/app/src/i18n/sources/pt.json`
+- `trainworld/app/src/i18n/sources/ru.json`
+- `trainworld/app/src/i18n/sources/tr.json`
+- `trainworld/app/src/i18n/sources/zh-Hans.json`
+- `trainworld/app/src/i18n/sources/zh-TW.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/checks/lib/actions.mjs#*`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/ui-building.md`
+- `trainworld/docs/ui-map.md`
+
+## Size and order
 
 About 160 lines plus translations, 60 min. Sonnet can build it, with the shader step looked at closely. After T-7930 and T-8001. It shares params.rs with T-7996 and T-7997, so not beside them.
 
