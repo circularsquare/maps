@@ -195,7 +195,8 @@ uniform ivec2 u_ahead_n;     // how many line and edge ids those cover, 0 none
 uniform int u_ahead;         // T-4114: 1 for the passes drawing the strokes ahead
 uniform int u_only_sel;
 uniform int u_bp_part;       // T-695: 0 every stroke, 1 all but blueprint, 2 blueprint only
-uniform vec4 u_lanes;        // T-658: 4 m in px, how far the tracks have parted (0-1), how far the
+uniform int u_roads;         // 0 every stroke, 1 built busway roads only, 2 all but those
+uniform vec4 u_lanes;       // T-658: 4 m in px, how far the tracks have parted (0-1), how far the
                              // stroke has grown to their width (0-1), a blueprint track's width apart
 uniform float u_lane_off;    // T-5836: px bare double track's tracks lie off its middle (laneOffPx, the snap's too)
 uniform int u_lane_mode;     // 0 one stroke, 1 the band under both tracks, 2 the right track, 3 the left
@@ -437,7 +438,7 @@ void main() {
   // T-3378: a built busway, drawn as one road, never two tracks parting; it has no casing: the bus lines are drawn under
   // the track, and show through its road
   road = busway && !blueprint && !placement;
-  if ((u_only_sel == 1 && !sel) || (u_casing > 0.0 && blueprint && !placement && !bpTrack) || (road && u_kind == 0 && u_casing > 0.0) || (u_bp_part == 1 && blueprint) || (u_bp_part == 2 && !blueprint)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((u_only_sel == 1 && !sel) || (u_casing > 0.0 && blueprint && !placement && !bpTrack) || (road && u_kind == 0 && u_casing > 0.0) || (u_bp_part == 1 && blueprint) || (u_bp_part == 2 && !blueprint) || (u_roads != 0 && road != (u_roads == 1))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // a line planned along blueprint fills the track's middle (T-331: narrower than a line now), but at its stored place it
   // is drawn as a built line is, in its lighter colour and without a casing, which would cut into the built lines under it
   bpLine = blueprint && !placement && u_kind == 1 && !u_places;
@@ -789,6 +790,7 @@ ${TOUCHED_GLSL}
 float unpackWireFade(highp int flags) { return float(flags >> 16) / 255.0; }
 ${PROFIT_GLSL}
 uniform int u_paint;
+uniform int u_roads;
 uniform vec4 u_reach;
 ${REACH_PLACE_GLSL}
 vec3 reachRgb() {
@@ -945,6 +947,12 @@ void main() {
     float k = clamp(abs(v_cap.z) - (v_cap.w - kerb) + 0.5, 0.0, 1.0);
     // Zoomed out, fade the kerbs before they cover the bus line.
     a *= strokeFlag(KERBS) ? k * smoothstep(kerb, 2.0 * kerb, v_cap.w) : max(max(0.3, k), wire);
+  }
+  // The depth test lets a pixel take the roads once, at the strongest bit covering it. In steps, so that
+  // interpolation noise can't let a second equal bit through; a bit that draws nothing must write no depth.
+  if (u_roads == 1) {
+    if (a * picked <= 0.0) discard;
+    gl_FragDepth = 1.0 - max(1.0, floor(a * picked * 64.0 + 0.5)) / 64.0;
   }
   o = vec4(c * a, a) * picked;
 }`;

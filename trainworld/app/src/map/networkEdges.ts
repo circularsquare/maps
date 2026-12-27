@@ -480,10 +480,12 @@ export function edgeIndex(edges: readonly ClockEdge[]): Int32Array {
   return idx;
 }
 
-/** The edges' ids in drawing order: built track first so blueprints draw over it (T-695). */
+/** The edges' ids in drawing order: built busways, so other track draws over them, then the rest of the built track,
+ * then blueprints (T-695). */
 export function drawOrder(edges: readonly ClockEdge[]): number[] {
   const out: number[] = [];
-  for (const e of edges) if (e.built) out.push(e.id);
+  for (const e of edges) if (e.built && e.kind === 4) out.push(e.id);
+  for (const e of edges) if (e.built && e.kind !== 4) out.push(e.id);
   for (const e of edges) if (!e.built) out.push(e.id);
   return out;
 }

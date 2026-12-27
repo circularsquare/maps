@@ -226,6 +226,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   const fullPass = rnd.anyFull;
   const fullScale = interp(zoom, [[9, 0.3], [12, 0.6], [15, 1]]) * dpr * k;
   gl.uniform1i(u.u_full_pass, 0);
+  gl.uniform1i(u.u_roads, 0);
   gl.uniform1f(u.u_full_px, 1.75 * fullScale);
   gl.uniform1f(u.u_full_out, 1 * fullScale);
   gl.uniform1f(u.u_full_dash, 16 * dpr);
@@ -328,20 +329,34 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       gl.uniform1i(u.u_full_pass, full);
       // At city scale parallel rail strokes can overlap almost completely. Keep the nearer centre.
       const nearest = opt.paint === "reach" && s0 === rnd.track && cas === 0; // view: trackOverlay
+      const drawModes = () => {
+        for (const mode of strokeModes) {
+          if (cap > 0 && mode === 1) continue;
+          if (look === "band" && mode > 1 && (cas > 0 || full)) continue;
+          if (look === "line" && (cas > 0 || full) && mode === 1) continue;
+          if (phase === "under" && cas === 0 && mode !== 1) continue;
+          if (phase === "over" && mode === 1) continue;
+          gl.uniform1i(u.u_lane_mode, mode);
+          drawAll();
+        }
+      };
+      // a built busway's see-through road goes first, once a pixel (STROKE_FS), and other track over it
+      const roads = rnd.hasRoads && kind === 0 && cas === 0 && phase !== "under" && !blueprint;
+      if (roads) {
+        gl.uniform1i(u.u_roads, 1);
+        gl.enable(gl.DEPTH_TEST);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        drawModes();
+        gl.uniform1i(u.u_roads, 2);
+        gl.disable(gl.DEPTH_TEST);
+      }
       if (nearest) {
         gl.enable(gl.DEPTH_TEST);
         gl.clear(gl.DEPTH_BUFFER_BIT);
       }
-      for (const mode of strokeModes) {
-        if (cap > 0 && mode === 1) continue;
-        if (look === "band" && mode > 1 && (cas > 0 || full)) continue;
-        if (look === "line" && (cas > 0 || full) && mode === 1) continue;
-        if (phase === "under" && cas === 0 && mode !== 1) continue;
-        if (phase === "over" && mode === 1) continue;
-        gl.uniform1i(u.u_lane_mode, mode);
-        drawAll();
-      }
+      drawModes();
       if (nearest) gl.disable(gl.DEPTH_TEST);
+      if (roads) gl.uniform1i(u.u_roads, 0);
     }
     if (ranges) bindAt(rnd, s, 0);
     gl.uniform1i(u.u_full_pass, 0);
@@ -357,12 +372,12 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     const selLine = opt.selLine >= 0 || !!opt.selLines?.length || selTrack;
     // (what goes under is not asked about: the strokes themselves come over it)
     const asked = (set: StrokeSet, phase: "all" | "under" | "over", draw: () => void) => (cap > 0 || phase === "under" ? draw() : around(set, draw));
-    const drawTrack = (c: number, phase: "all" | "under" | "over") => {
-      asked("track", phase, () => stroke(rnd.track, 0, trackW, selTrack, c, phase));
+    const drawTrack = (c: number, phase: "all" | "under" | "over", blueprint = false) => {
+      asked("track", phase, () => stroke(rnd.track, 0, trackW, selTrack, c, phase, blueprint));
       // T-4145: track drawn ahead of the network
       if (rnd.aheadTrackVao) {
         gl.uniform1i(u.u_ahead, 1);
-        stroke(rnd.aheadTrackVao, 0, trackW, selTrack, c, phase);
+        stroke(rnd.aheadTrackVao, 0, trackW, selTrack, c, phase, blueprint);
         gl.uniform1i(u.u_ahead, 0);
       }
     };
@@ -386,7 +401,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
         drawTrack(c, "over");
         drawLines(lineCap, "over");
       } else {
-        drawTrack(c, "all");
+        drawTrack(c, "all", part === 2);
         if (!byOverlay) drawLines(lineCap, "all", part === 2); // view: trackOverlay
       }
       // T-4864: pending built-track moves (`MovePlan`) drawn in blueprint blue over laid track and lines
