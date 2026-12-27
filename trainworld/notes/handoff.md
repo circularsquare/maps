@@ -1,7 +1,6 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session a0a286b0-606b-4b2c-9471-0eb71b02477d, name trainworld orchestrator 15, account 1 (app), since 2026-12-26 15:43
-Previous: session bee0f665-2711-4543-8060-9d0d267e325d, name trainworld orchestrator 22, handed over 2026-12-26 15:43, finishing in-flight work
 Updated: 2026-12-26 20:15
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
